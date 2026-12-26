@@ -98,11 +98,11 @@ pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, Fail> {
     fs::read(path).map_err(|error| os_fail(&error, path))
 }
 
-pub(crate) fn decode_utf8(bytes: Vec<u8>) -> Result<String, Fail> {
-    String::from_utf8(bytes).map_err(|error| {
-        let start = error.utf8_error().valid_up_to();
-        let bytes = error.as_bytes();
-        let (end, reason) = match error.utf8_error().error_len() {
+/// Python `bytes.decode("utf-8")`.
+pub(crate) fn decode_utf8(bytes: &[u8]) -> Result<&str, Fail> {
+    std::str::from_utf8(bytes).map_err(|error| {
+        let start = error.valid_up_to();
+        let (end, reason) = match error.error_len() {
             None => (bytes.len(), "unexpected end of data"),
             Some(length) if matches!(bytes[start], 0xc2..=0xf4) => {
                 (start + length, "invalid continuation byte")
@@ -128,7 +128,7 @@ pub(crate) fn universal_newlines(text: &str) -> String {
 
 /// Python `path.read_text(encoding="utf-8")`.
 pub(crate) fn read_text(path: &Path) -> Result<String, Fail> {
-    decode_utf8(read_bytes(path)?).map(|text| universal_newlines(&text))
+    decode_utf8(&read_bytes(path)?).map(universal_newlines)
 }
 
 /// Python `path.read_text(encoding="utf-8", errors="replace")`.

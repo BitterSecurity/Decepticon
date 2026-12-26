@@ -1,0 +1,1432 @@
+{
+ "specs": {
+  "web_research": {
+   "description": "Search the web for security-relevant information.\n\nWHEN TO USE: When you need external knowledge during an engagement:\nCVE details, exploit techniques, WAF bypass methods, tool usage,\nor security documentation not in your training data.\n\nThis uses available search providers (Exa, Perplexity, or DuckDuckGo).\n\nArgs:\n    query: Search query (be specific: include CVE IDs, tool names, versions)\n    max_results: Maximum results to return (default 5)",
+   "properties": {
+    "query": {
+     "type": "string"
+    },
+    "max_results": {
+     "type": "integer",
+     "default": 5
+    }
+   },
+   "required": [
+    "query"
+   ]
+  },
+  "web_get_contents": {
+   "description": "Fetch and extract text content from up to 10 URLs.\n\nWHEN TO USE: After web_research returns URLs, fetch the full page\ncontent for detailed analysis.\n\nArgs:\n    urls_json: JSON array of URLs to fetch (max 10)",
+   "properties": {
+    "urls_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "urls_json"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "no key",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"none\",\n  \"note\": \"No search API key configured (EXA_API_KEY or PERPLEXITY_API_KEY)\",\n  \"manual_urls\": [\n    \"https://www.google.com/search?q=CVE-2024-1+\\\"poc\\\"+é\",\n    \"https://duckduckgo.com/?q=CVE-2024-1+\\\"poc\\\"+é\",\n    \"https://cve.mitre.org/cgi-bin/cvekey.cgi?keyword=CVE-2024-1+\\\"poc\\\"+é\"\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "blank key",
+   "env": {
+    "EXA_API_KEY": "",
+    "PERPLEXITY_API_KEY": ""
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "a  b+c&d"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"none\",\n  \"note\": \"No search API key configured (EXA_API_KEY or PERPLEXITY_API_KEY)\",\n  \"manual_urls\": [\n    \"https://www.google.com/search?q=a++b+c&d\",\n    \"https://duckduckgo.com/?q=a++b+c&d\",\n    \"https://cve.mitre.org/cgi-bin/cvekey.cgi?keyword=a++b+c&d\"\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa results",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"title\": \"T\", \"url\": \"u\", \"text\": \"Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©\", \"publishedDate\": \"2024\"}, {\"text\": [\"a\", \"b\"]}, {\"highlights\": [\"h\"]}, {\"highlights\": \"h\"}, {\"text\": \"\", \"highlights\": [\"h\"]}, {\"title\": null, \"text\": \"x\"}, {}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é",
+      "max_results": 3
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":3,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": [\n    {\n      \"title\": \"T\",\n      \"url\": \"u\",\n      \"snippet\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\n      \"published\": \"2024\"\n    },\n    {\n      \"title\": \"\",\n      \"url\": \"\",\n      \"snippet\": \"a\",\n      \"published\": \"\"\n    },\n    {\n      \"title\": \"\",\n      \"url\": \"\",\n      \"snippet\": \"h\",\n      \"published\": \"\"\n    },\n    {\n      \"title\": \"\",\n      \"url\": \"\",\n      \"snippet\": \"\",\n      \"published\": \"\"\n    },\n    {\n      \"title\": \"\",\n      \"url\": \"\",\n      \"snippet\": \"\",\n      \"published\": \"\"\n    },\n    {\n      \"title\": null,\n      \"url\": \"\",\n      \"snippet\": \"x\",\n      \"published\": \"\"\n    },\n    {\n      \"title\": \"\",\n      \"url\": \"\",\n      \"snippet\": \"\",\n      \"published\": \"\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa before perplexity",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa",
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": []}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é",
+      "max_results": 11
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 84\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":10,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "count -4",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é",
+      "max_results": -4
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 84\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":-4,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "count 0",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é",
+      "max_results": 0
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":0,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "count 10",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é",
+      "max_results": 10
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 84\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":10,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "count 10000",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é",
+      "max_results": 100000000000000000000
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 84\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":10,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "count -1000",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é",
+      "max_results": -100000000000000000000
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 104\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":-100000000000000000000,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa null results",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": null}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'NoneType' object is not iterable\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa object results",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": {\"a\": 1}}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'str' object has no attribute 'get'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa number results",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": 3}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'int' object is not iterable\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa text result",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [\"x\"]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'str' object has no attribute 'get'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa null text",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"text\": null}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'NoneType' object is not subscriptable\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa number text",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"text\": 5}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'int' object is not subscriptable\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa empty text list",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"text\": []}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: list index out of range\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa null highlights",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"highlights\": null}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": [\n    {\n      \"title\": \"\",\n      \"url\": \"\",\n      \"snippet\": \"\",\n      \"published\": \"\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa object text",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"text\": {\"a\": 1}}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: slice(None, 500, None)\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa list body",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n[1]"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'list' object has no attribute 'get'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa null body",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nnull"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'NoneType' object has no attribute 'get'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa bad json",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa empty body",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: Expecting value: line 1 column 1 (char 0)\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa not utf8",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"a\":\"ÿ\"}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'utf-8' codec can't decode byte 0xff in position 6: invalid start byte\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa cut utf8",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n\"â"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'utf-8' codec can't decode bytes in position 1-2: unexpected end of data\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa bom",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nï»¿{\"results\":[]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"exa\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"results\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa error",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 429 Slow\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nÃ©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa API returned 429\",\n  \"body\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa redirect",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 302 X\r\nConnection: close\r\nLocation: /x\r\nContent-Length: 0\r\n\r\n"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa API returned 302\",\n  \"body\": \"\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa no answer",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /search HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 83\r\nContent-Type: application/json\r\n\r\n{\"query\":\"CVE-2024-1 \\\"poc\\\" Ã©\",\"numResults\":5,\"type\":\"auto\",\"useAutoprompt\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: Server disconnected without sending a response.\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa key not ascii",
+   "env": {
+    "EXA_API_KEY": "é"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: 'ascii' codec can't encode character '\\\\xe9' in position 7: ordinal not in range(128)\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa key with newline",
+   "env": {
+    "EXA_API_KEY": "a\nb"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    ""
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: Illegal header value b'Bearer a\\\\nb'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa bad proxy",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa",
+    "HTTP_PROXY": "http://h:x"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Exa search failed: Invalid port: 'x'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"choices\": [{\"message\": {\"content\": \"answer Ã©\"}}], \"citations\": [\"u\"]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"perplexity\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"answer\": \"answer é\",\n  \"citations\": [\n    \"u\"\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity empty",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"perplexity\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"answer\": \"\",\n  \"citations\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity no choices",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"choices\": []}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Perplexity search failed: list index out of range\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity null choices",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"choices\": null}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Perplexity search failed: 'NoneType' object is not subscriptable\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity text choice",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"choices\": [\"a\"]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Perplexity search failed: 'str' object has no attribute 'get'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity choice object",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"choices\": {\"a\": 1}}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Perplexity search failed: 0\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity null message",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"choices\": [{\"message\": null}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Perplexity search failed: 'NoneType' object has no attribute 'get'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity null content",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"choices\": [{\"message\": {\"content\": null}}], \"citations\": null}"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"provider\": \"perplexity\",\n  \"query\": \"CVE-2024-1 \\\"poc\\\" é\",\n  \"answer\": null,\n  \"citations\": null\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity bad json",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nx"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Perplexity search failed: Expecting value: line 1 column 1 (char 0)\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "perplexity error",
+   "env": {
+    "PERPLEXITY_API_KEY": "synthetic-pplx"
+   },
+   "responses": [
+    "HTTP/1.1 500 X\r\nConnection: close\r\n\r\nno"
+   ],
+   "steps": [
+    {
+     "tool": "web_research",
+     "args": {
+      "query": "CVE-2024-1 \"poc\" é"
+     }
+    }
+   ],
+   "requests": [
+    "POST /chat/completions HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-pplx\r\nContent-Length: 361\r\nContent-Type: application/json\r\n\r\n{\"model\":\"sonar\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.\"},{\"role\":\"user\",\"content\":\"CVE-2024-1 \\\"poc\\\" Ã©\"}]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"Perplexity API returned 500\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "bad json",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "{"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"invalid urls_json\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "too long number",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "ValueError",
+      "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "empty list",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[]"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [],\n  \"fetched\": 0,\n  \"failed\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "empty text",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": ""
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"invalid urls_json\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "pages",
+   "env": {},
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/html; charset=utf-8\r\n\r\nÃ©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©",
+    "HTTP/1.1 404 No\r\nConnection: close\r\nContent-Type: text/html; charset=iso-8859-1\r\n\r\né",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/html; charset=nope\r\n\r\nÃ©"
+   ],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"http://127.0.0.1:PORT/a\", \"http://127.0.0.1:PORT/b\", \"http://127.0.0.1:PORT/c\"]"
+     }
+    }
+   ],
+   "requests": [
+    "GET /a HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\n\r\n",
+    "GET /b HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\n\r\n",
+    "GET /c HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\n\r\n"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [\n    {\n      \"url\": \"http://127.0.0.1:PORT/a\",\n      \"status\": 200,\n      \"text\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"\n    },\n    {\n      \"url\": \"http://127.0.0.1:PORT/b\",\n      \"status\": 404,\n      \"text\": \"é\"\n    },\n    {\n      \"url\": \"http://127.0.0.1:PORT/c\",\n      \"status\": 200,\n      \"text\": \"é\"\n    }\n  ],\n  \"fetched\": 3,\n  \"failed\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "cookies are shared",
+   "env": {},
+   "responses": [
+    "HTTP/1.1 302 X\r\nConnection: close\r\nSet-Cookie: s=1\r\nLocation: /r\r\nContent-Length: 0\r\n\r\n",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nok",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nok"
+   ],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"http://127.0.0.1:PORT/a\", \"http://127.0.0.1:PORT/b\"]"
+     }
+    }
+   ],
+   "requests": [
+    "GET /a HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\n\r\n",
+    "GET /r HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\nCookie: s=1\r\n\r\n",
+    "GET /b HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\nCookie: s=1\r\n\r\n"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [\n    {\n      \"url\": \"http://127.0.0.1:PORT/a\",\n      \"status\": 200,\n      \"text\": \"ok\"\n    },\n    {\n      \"url\": \"http://127.0.0.1:PORT/b\",\n      \"status\": 200,\n      \"text\": \"ok\"\n    }\n  ],\n  \"fetched\": 2,\n  \"failed\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "single url",
+   "env": {},
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nok"
+   ],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "\"http://127.0.0.1:PORT/x\""
+     }
+    }
+   ],
+   "requests": [
+    "GET /x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\n\r\n"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [\n    {\n      \"url\": \"http://127.0.0.1:PORT/x\",\n      \"status\": 200,\n      \"text\": \"ok\"\n    }\n  ],\n  \"fetched\": 1,\n  \"failed\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "odd urls",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"\", 5, null, {\"a\": \"b\"}, 1.5, true, [\"u\"], \"ftp://x/\", \"/rel\", \"http://127.0.0.1:1/\"]"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [],\n  \"fetched\": 0,\n  \"failed\": [\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": 5,\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'int'>: 5\"\n    },\n    {\n      \"url\": null,\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'NoneType'>: None\"\n    },\n    {\n      \"url\": {\n        \"a\": \"b\"\n      },\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'dict'>: {'a': 'b'}\"\n    },\n    {\n      \"url\": 1.5,\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'float'>: 1.5\"\n    },\n    {\n      \"url\": true,\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'bool'>: True\"\n    },\n    {\n      \"url\": [\n        \"u\"\n      ],\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'list'>: ['u']\"\n    },\n    {\n      \"url\": \"ftp://x/\",\n      \"error\": \"Request URL has an unsupported protocol 'ftp://'.\"\n    },\n    {\n      \"url\": \"/rel\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"http://127.0.0.1:1/\",\n      \"error\": \"All connection attempts failed\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "eleven urls",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\", \"\"]"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [],\n  \"fetched\": 0,\n  \"failed\": [\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    },\n    {\n      \"url\": \"\",\n      \"error\": \"Request URL is missing an 'http://' or 'https://' protocol.\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "object",
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "{\"a\": 1}"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [],\n  \"fetched\": 0,\n  \"failed\": [\n    {\n      \"url\": {\n        \"a\": 1\n      },\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'dict'>: {'a': 1}\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "bad proxy",
+   "env": {
+    "ALL_PROXY": "ftp://h/"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"http://127.0.0.1:PORT\"]"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "ValueError",
+      "Unknown scheme for proxy URL URL('ftp://h/')"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "exa contents",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"url\": \"u1\", \"title\": \"T\", \"text\": \"Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©Ã©\"}, {}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"u1\", \"u2\"]"
+     }
+    }
+   ],
+   "requests": [
+    "POST /contents HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 31\r\nContent-Type: application/json\r\n\r\n{\"ids\":[\"u1\",\"u2\"],\"text\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [\n    {\n      \"url\": \"u1\",\n      \"title\": \"T\",\n      \"text\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"\n    },\n    {\n      \"url\": \"\",\n      \"title\": \"\",\n      \"text\": \"\"\n    }\n  ],\n  \"fetched\": 2\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa contents fails",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 500 X\r\nConnection: close\r\n\r\n{}",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\ndirect"
+   ],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"http://127.0.0.1:PORT/a\"]"
+     }
+    }
+   ],
+   "requests": [
+    "POST /contents HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 48\r\nContent-Type: application/json\r\n\r\n{\"ids\":[\"http://127.0.0.1:PORT/a\"],\"text\":true}",
+    "GET /a HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\n\r\n"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [\n    {\n      \"url\": \"http://127.0.0.1:PORT/a\",\n      \"status\": 200,\n      \"text\": \"direct\"\n    }\n  ],\n  \"fetched\": 1,\n  \"failed\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa contents malformed",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"text\": null}]}",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\ndirect"
+   ],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"http://127.0.0.1:PORT/a\"]"
+     }
+    }
+   ],
+   "requests": [
+    "POST /contents HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 48\r\nContent-Type: application/json\r\n\r\n{\"ids\":[\"http://127.0.0.1:PORT/a\"],\"text\":true}",
+    "GET /a HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: Mozilla/5.0\r\n\r\n"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [\n    {\n      \"url\": \"http://127.0.0.1:PORT/a\",\n      \"status\": 200,\n      \"text\": \"direct\"\n    }\n  ],\n  \"fetched\": 1,\n  \"failed\": []\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa contents with nan",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[NaN]"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [],\n  \"fetched\": 0,\n  \"failed\": [\n    {\n      \"url\": NaN,\n      \"error\": \"Invalid type for url.  Expected str or httpx.URL, got <class 'float'>: nan\"\n    }\n  ]\n}"
+    }
+   ]
+  },
+  {
+   "name": "exa contents bad proxy",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa",
+    "ALL_PROXY": "http://[z]"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"http://127.0.0.1:PORT\"]"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "InvalidURL",
+      "Invalid IPv6 address: '[z]'"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "exa contents text list",
+   "env": {
+    "EXA_API_KEY": "synthetic-exa"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"results\": [{\"text\": [\"a\", \"a\", \"a\"]}]}"
+   ],
+   "steps": [
+    {
+     "tool": "web_get_contents",
+     "args": {
+      "urls_json": "[\"u\"]"
+     }
+    }
+   ],
+   "requests": [
+    "POST /contents HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nAuthorization: Bearer synthetic-exa\r\nContent-Length: 25\r\nContent-Type: application/json\r\n\r\n{\"ids\":[\"u\"],\"text\":true}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"pages\": [\n    {\n      \"url\": \"\",\n      \"title\": \"\",\n      \"text\": [\n        \"a\",\n        \"a\",\n        \"a\"\n      ]\n    }\n  ],\n  \"fetched\": 1\n}"
+    }
+   ]
+  }
+ ]
+}

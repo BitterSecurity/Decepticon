@@ -148,8 +148,8 @@ fn launch_error(error: &std::io::Error, launcher: &str) -> Result<Value, Fail> {
 
 fn collect_result(output: Output, out_path: &Path) -> Result<Value, Fail> {
     let code = return_code(&output);
-    let stdout = universal_newlines(&decode_utf8(output.stdout)?);
-    let stderr = universal_newlines(&decode_utf8(output.stderr)?);
+    let stdout = universal_newlines(decode_utf8(&output.stdout)?);
+    let stderr = universal_newlines(decode_utf8(&output.stderr)?);
     if !out_path.exists() {
         // analyzeHeadless exits 0 even when its script fails, so the missing
         // file is the sign of failure.

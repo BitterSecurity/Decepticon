@@ -4,6 +4,7 @@ use quantum_agent_harness::prelude::Fail;
 use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory, get_general_category};
 
+use crate::python_object::Py;
 use crate::python_tool::{python_error, strip, truthy, type_name};
 
 /// Python `map.get(key) or <default>`: the value unless it is missing or falsy.
@@ -102,24 +103,7 @@ pub(crate) fn round(value: f64, digits: usize) -> f64 {
 
 /// Python `repr(value)`.
 pub(crate) fn python_repr(value: &Value) -> String {
-    match value {
-        Value::Null => "None".into(),
-        Value::Bool(true) => "True".into(),
-        Value::Bool(false) => "False".into(),
-        Value::Number(number) => python_number(number),
-        Value::String(text) => python_repr_str(text),
-        Value::Array(items) => {
-            let items: Vec<_> = items.iter().map(python_repr).collect();
-            format!("[{}]", items.join(", "))
-        }
-        Value::Object(map) => {
-            let items: Vec<_> = map
-                .iter()
-                .map(|(key, item)| format!("{}: {}", python_repr_str(key), python_repr(item)))
-                .collect();
-            format!("{{{}}}", items.join(", "))
-        }
-    }
+    Py::from(value).repr()
 }
 
 fn printable(ch: char) -> bool {
@@ -171,17 +155,8 @@ pub(crate) fn python_repr_str(text: &str) -> String {
     out
 }
 
-/// Python's text for a number, also for one that was not read by `loads`.
-pub(crate) fn python_number(number: &serde_json::Number) -> String {
-    let raw = number.to_string();
-    if raw.contains('.') || raw.contains('e') || raw.contains('E') {
-        python_float(number.as_f64().unwrap_or(f64::NAN))
-    } else {
-        raw
-    }
-}
-
-fn python_float(value: f64) -> String {
+/// Python `repr(value)` for a float.
+pub(crate) fn python_float(value: f64) -> String {
     if value.is_nan() {
         return "nan".into();
     }

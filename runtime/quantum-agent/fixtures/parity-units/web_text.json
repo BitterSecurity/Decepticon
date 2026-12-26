@@ -1,0 +1,2052 @@
+[
+ {
+  "tool": "jwt_parse",
+  "name": "plain token",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiYWxpY2UiLCAiZXhwIjogOTk5OTk5OTk5OSwgInJvbGUiOiAidXNlciJ9.SCtuA-0FWJ6rHMMZ_-BijswCk8C5ZtM6NM4oRObaP7o"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"sub\": \"alice\",\n    \"exp\": 9999999999,\n    \"role\": \"user\"\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "claims reordered, extras last",
+  "args": {
+   "token": "eyJ0eXAiOiAiYXQrand0IiwgInppcCI6ICJERUYiLCAiYWxnIjogIlJTMjU2In0.eyJ6IjogMSwgImp0aSI6ICJqIiwgImlhdCI6IDUsICJuYmYiOiA0LCAiZXhwIjogOTk5OTk5OTk5OSwgImF1ZCI6IFsiYSIsICJiIl0sICJzdWIiOiAicyIsICJpc3MiOiAiaSIsICJhIjogeyJuIjogbnVsbH19.ruU8KJAgXoH_mmZC8w0hmn0deAu04BaLRFZfofB-D7M"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"at+jwt\",\n    \"zip\": \"DEF\"\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"sub\": \"s\",\n    \"aud\": [\n      \"a\",\n      \"b\"\n    ],\n    \"exp\": 9999999999,\n    \"nbf\": 4,\n    \"iat\": 5,\n    \"jti\": \"j\",\n    \"z\": 1,\n    \"a\": {\n      \"n\": null\n    }\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "unsigned expired",
+  "args": {
+   "token": "eyJhbGciOiAibm9uZSJ9.eyJleHAiOiA1fQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 5\n  },\n  \"findings\": [\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "jku with hs256",
+  "args": {
+   "token": "eyJhbGciOiAiaHMyNTYiLCAiamt1IjogImh0dHBzOi8vZS5pbnZhbGlkL2sifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"hs256\",\n    \"typ\": \"JWT\",\n    \"jku\": \"https://e.invalid/k\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"jku points at an attacker-influenced host — key confusion\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "jku x5u kid traversal",
+  "args": {
+   "token": "eyJhbGciOiAiUlMyNTYiLCAiamt1IjogInUiLCAieDV1IjogInYiLCAia2lkIjogIi4uLy4uL2Rldi9udWxsIn0.e30."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../dev/null\",\n    \"jku\": \"u\",\n    \"x5u\": \"v\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "encoded kid traversal",
+  "args": {
+   "token": "eyJhbGciOiAiUlMyNTYiLCAia2lkIjogImElMkZiIn0.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"a%2Fb\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"kid contains path traversal — file read / SQLi candidate\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "null header fields",
+  "args": {
+   "token": "eyJhbGciOiBudWxsLCAidHlwIjogbnVsbCwgImtpZCI6IG51bGwsICJqa3UiOiBudWxsfQ.eyJleHAiOiBudWxsLCAiaXNzIjogbnVsbH0."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": null,\n    \"typ\": null\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "header fields of other types",
+  "args": {
+   "token": "eyJhbGciOiA1LCAia2lkIjogeyJwIjogWyIuLi94Il19LCAiamt1IjogWyJoIl0sICJ4NXUiOiAwfQ.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": 5,\n    \"typ\": \"JWT\",\n    \"kid\": {\n      \"p\": [\n        \"../x\"\n      ]\n    },\n    \"jku\": [\n      \"h\"\n    ],\n    \"x5u\": 0\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "falsy jku is still text",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYiLCAiamt1IjogZmFsc2UsICJ4NXUiOiAiIn0.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"jku\": false,\n    \"x5u\": \"\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"jku points at an attacker-influenced host — key confusion\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "empty token",
+  "args": {
+   "token": ""
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"malformed: expected 3 segments, got 1\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "blank token",
+  "args": {
+   "token": "  \n"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"malformed: expected 3 segments, got 1\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "one segment",
+  "args": {
+   "token": "abc"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"malformed: expected 3 segments, got 1\",\n    \"header not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "two segments",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"malformed: expected 3 segments, got 2\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "four segments",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ.mREQq_i-AcnmzaPbx0G8Ruy5oCFs8uyt3jm_YWan6Ew.extra.more"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"malformed: expected 3 segments, got 5\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "surrounding whitespace",
+  "args": {
+   "token": "\t eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ.mREQq_i-AcnmzaPbx0G8Ruy5oCFs8uyt3jm_YWan6Ew \u001c"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "bad base64 everywhere",
+  "args": {
+   "token": "a.a.a"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"body not valid base64url JSON\",\n    \"signature not valid base64url\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "non ascii segments",
+  "args": {
+   "token": "é.ü.ñ"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"body not valid base64url JSON\",\n    \"signature not valid base64url\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "skipped characters",
+  "args": {
+   "token": "ey!JhbGciOiAiSFMyNTYifQ.ey!JleHAiOiA5OTk5OTk5OTk5fQ.mREQq_i-AcnmzaPbx0G8Ruy5oCFs8uyt3jm_YWan6Ew"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"body not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "data after padding",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ==zz.eyJleHAiOiA5OTk5OTk5OTk5fQ.aaaa"
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "not json",
+  "args": {
+   "token": "aGVsbG8.WzEs."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"body not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "invalid utf8 becomes replacement",
+  "args": {
+   "token": "eyJhbGciOiJIU_8yNTYifQ.eyJleHAiOjk5OTk5OTk5OTksIngiOiLDKCJ9."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS�256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"x\": \"�(\"\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "header list",
+  "args": {
+   "token": "WzFd.e30."
+  },
+  "raises": [
+   "AttributeError",
+   "'list' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "header null",
+  "args": {
+   "token": "bnVsbA.e30."
+  },
+  "raises": [
+   "AttributeError",
+   "'NoneType' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "body string",
+  "args": {
+   "token": "e30.Ingi."
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "body number",
+  "args": {
+   "token": "e30.Nw."
+  },
+  "raises": [
+   "AttributeError",
+   "'int' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "expiry text",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAic29vbiJ9."
+  },
+  "raises": [
+   "TypeError",
+   "'<' not supported between instances of 'str' and 'int'"
+  ]
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "expiry list",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiBbMV19."
+  },
+  "raises": [
+   "TypeError",
+   "'<' not supported between instances of 'list' and 'int'"
+  ]
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "expiry bool",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiB0cnVlfQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": true\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "expiry float",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAxNTAwLjB9."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 1500.0\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "expiry huge",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAxMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwfQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 1000000000000000000000000000000\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "expiry negative huge",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAtMTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMH0."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": -1000000000000000000000000000000\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "expiry zero",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAwfQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 0\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "number formats",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOjk5OTk5OTk5OTksImEiOjFlNSwiYiI6MUUtNywiYyI6LTAsImQiOi0wLjAsImUiOjEuMTAsImYiOjEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MCwiZyI6MWUyMiwiaCI6MC4wMDAxLCJpIjowLjAwMDAxfQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"a\": 100000.0,\n    \"b\": 1e-07,\n    \"c\": 0,\n    \"d\": -0.0,\n    \"e\": 1.1,\n    \"f\": 123456789012345678901234567890,\n    \"g\": 1e+22,\n    \"h\": 0.0001,\n    \"i\": 1e-05\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "duplicate keys",
+  "args": {
+   "token": "eyJhbGciOiJub25lIiwiYWxnIjoiSFMyNTYifQ.eyJ4IjoxLCJleHAiOjk5OTk5OTk5OTksIngiOjJ9."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"x\": 2\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "unicode and escapes",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5LCAibiI6ICJcdTAwZTlcdTIwMjhcdTAwMDdcdTAwN2ZcIlxcL1x1ZDgzZFx1ZGUwMCJ9."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"n\": \"é \\u0007\\\"\\\\/😀\"\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "byte order mark",
+  "args": {
+   "token": "77u_e30.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "too long integer",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJ4IjoxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMX0."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"body not valid base64url JSON\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "unsigned",
+  "args": {
+   "claims_json": "{\"sub\":\"admin\",\"exp\":9999999999}"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJleHAiOjk5OTk5OTk5OTksInN1YiI6ImFkbWluIn0.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "signed HS256",
+  "args": {
+   "claims_json": "{\"b\":1,\"a\":{\"z\":1,\"y\":[1,2.50,null,true]}}",
+   "alg": "HS256",
+   "secret": "sécret"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.qChXIEsEyUtSmTZO0ubN0dpASphGAiwzZOtAIzsM9Fk\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "signed hs384",
+  "args": {
+   "claims_json": "{\"b\":1,\"a\":{\"z\":1,\"y\":[1,2.50,null,true]}}",
+   "alg": "hs384",
+   "secret": "sécret"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.L-dHqHiGNA5caqJeWA_iWA3fUp5HsROQGna5xD-gG25aemLWiSizy8IeSoqycoM9\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "signed HS512",
+  "args": {
+   "claims_json": "{\"b\":1,\"a\":{\"z\":1,\"y\":[1,2.50,null,true]}}",
+   "alg": "HS512",
+   "secret": "sécret"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0._1gnPnHoWhxuOFmn8KvSjMbDm-SBOHZ5Ozcl4wYJZ5DPD2QPlvBSPgYgKIwtptIX0IRDhKTiJxzUD-8Yu44umA\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "extra header",
+  "args": {
+   "claims_json": "{}",
+   "alg": "HS256",
+   "secret": "k",
+   "header_json": "{\"kid\":\"../../dev/null\",\"jku\":\"https://e.invalid\",\"typ\":\"at+jwt\",\"alg\":\"none\"}"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsImprdSI6Imh0dHBzOi8vZS5pbnZhbGlkIiwia2lkIjoiLi4vLi4vZGV2L251bGwiLCJ0eXAiOiJhdCtqd3QifQ.e30.fLXZ8okFBMblsH0ut3-akM24G8IMTtfX04kShhQa8n8\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "empty claims",
+  "args": {
+   "claims_json": ""
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "no secret",
+  "args": {
+   "claims_json": "{}",
+   "alg": "HS256"
+  },
+  "text": "{\n  \"error\": \"secret required for HMAC alg\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "unknown alg",
+  "args": {
+   "claims_json": "{}",
+   "alg": "rs256"
+  },
+  "text": "{\n  \"error\": \"unsupported alg: RS256 — use none/HS256/HS384/HS512\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "empty alg",
+  "args": {
+   "claims_json": "{}",
+   "alg": ""
+  },
+  "text": "{\n  \"error\": \"unsupported alg:  — use none/HS256/HS384/HS512\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "alg checked before claims type",
+  "args": {
+   "claims_json": "5",
+   "alg": "ES256"
+  },
+  "text": "{\n  \"error\": \"unsupported alg: ES256 — use none/HS256/HS384/HS512\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "bad claims json",
+  "args": {
+   "claims_json": "{'a':1}"
+  },
+  "text": "{\n  \"error\": \"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "bad header json",
+  "args": {
+   "claims_json": "{}",
+   "header_json": "{"
+  },
+  "text": "{\n  \"error\": \"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "non ascii claims",
+  "args": {
+   "claims_json": "{\"n\":\"é😀\\u007f<\"}"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJuIjoiXHUwMGU5XHVkODNkXHVkZTAwXHUwMDdmPCJ9.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "falsy header",
+  "args": {
+   "claims_json": "{}",
+   "header_json": "[]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "null header",
+  "args": {
+   "claims_json": "{}",
+   "header_json": "null"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "header list of pairs",
+  "args": {
+   "claims_json": "{}",
+   "header_json": "[[\"kid\",\"1\"],[\"kid\",\"2\"]]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwia2lkIjoiMiIsInR5cCI6IkpXVCJ9.e30.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims pairs",
+  "args": {
+   "claims_json": "[[\"b\",1],[\"a\",2]]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhIjoyLCJiIjoxfQ.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims text pairs",
+  "args": {
+   "claims_json": "[\"ab\",\"cd\"]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhIjoiYiIsImMiOiJkIn0.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims number keys",
+  "args": {
+   "claims_json": "[[10,\"x\"],[2,\"y\"],[1.5,\"z\"],[true,\"t\"],[1,\"one\"]]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0cnVlIjoib25lIiwiMS41IjoieiIsIjIiOiJ5IiwiMTAiOiJ4In0.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims null key",
+  "args": {
+   "claims_json": "[[null,1]]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJudWxsIjoxfQ.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims dict pair",
+  "args": {
+   "claims_json": "[{\"k\":1,\"v\":2}]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJrIjoidiJ9.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims mixed keys",
+  "args": {
+   "claims_json": "[[\"a\",1],[2,3]]"
+  },
+  "raises": [
+   "TypeError",
+   "'<' not supported between instances of 'int' and 'str'"
+  ]
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "header number key",
+  "args": {
+   "claims_json": "{}",
+   "header_json": "[[1,2]]"
+  },
+  "raises": [
+   "TypeError",
+   "'<' not supported between instances of 'str' and 'int'"
+  ]
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims list key",
+  "args": {
+   "claims_json": "[[[\"x\"],1]]"
+  },
+  "raises": [
+   "TypeError",
+   "unhashable type: 'list'"
+  ]
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims list wrong length",
+  "args": {
+   "claims_json": "[[\"a\",1],[1,2,3]]"
+  },
+  "text": "{\n  \"error\": \"dictionary update sequence element #1 has length 3; 2 is required\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims list of numbers",
+  "args": {
+   "claims_json": "[1]"
+  },
+  "raises": [
+   "TypeError",
+   "cannot convert dictionary update sequence element #0 to a sequence"
+  ]
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims number",
+  "args": {
+   "claims_json": "7"
+  },
+  "raises": [
+   "TypeError",
+   "'int' object is not iterable"
+  ]
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims null",
+  "args": {
+   "claims_json": "null"
+  },
+  "raises": [
+   "TypeError",
+   "'NoneType' object is not iterable"
+  ]
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims text",
+  "args": {
+   "claims_json": "\"abc\""
+  },
+  "text": "{\n  \"error\": \"dictionary update sequence element #0 has length 1; 2 is required\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "claims empty text",
+  "args": {
+   "claims_json": "\"\""
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "nan claim",
+  "args": {
+   "claims_json": "{\"x\":NaN,\"y\":-Infinity}"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ4IjpOYU4sInkiOi1JbmZpbml0eX0.\"\n}"
+ },
+ {
+  "tool": "jwt_forge",
+  "name": "float keys text",
+  "args": {
+   "claims_json": "[[1e30,1],[-2.0,2]]"
+  },
+  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyItMi4wIjoyLCIxZSszMCI6MX0.\"\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "default list HS256",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJhIjogMX0.C4f7W7fMILf80JvQNM_CD3uvtpfumQm4pv9TvqF-Jao"
+  },
+  "text": "{\n  \"cracked\": true,\n  \"secret\": \"changeme\",\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "default list hs384",
+  "args": {
+   "token": "eyJhbGciOiAiaHMzODQifQ.eyJhIjogMX0._5RbAtqmk3CYfJB9G7_CQIan6Bq4W0HKhTQrp-BZbRAbyGSPPX7pnsyU6isUCivh"
+  },
+  "text": "{\n  \"cracked\": true,\n  \"secret\": \"changeme\",\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "default list HS512",
+  "args": {
+   "token": "eyJhbGciOiAiSFM1MTIifQ.eyJhIjogMX0.5emosQ0eNLMdX-xgvBaL0pcteC3puvzr0CKRuExGFuaNgWnBtmb94THA5p2jRDapI4WrsIQZ6glqPsGmwpt-Xg"
+  },
+  "text": "{\n  \"cracked\": true,\n  \"secret\": \"changeme\",\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "empty secret",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJhIjogMX0.DpF5VhO5sHn1Z5ChEADuJyrX04LsP9AxVvm5cU5yJcs"
+  },
+  "text": "{\n  \"cracked\": true,\n  \"secret\": \"\",\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "not in default list",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.RssUaPWOSGhFKh6e5ZrT3lkrHr5rics-bK0OsvNyYRI"
+  },
+  "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "wordlist line breaks",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
+   "wordlist": "a\r\nb\rc\u000bd hit\n"
+  },
+  "text": "{\n  \"cracked\": true,\n  \"secret\": \"hit\",\n  \"tried\": 5\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "wordlist blank line",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4_h2myxFcn1g_P5m_Fm_Q7p-pM_rA2V1gbTd2Hiy_bQ",
+   "wordlist": "x\n\ny"
+  },
+  "text": "{\n  \"cracked\": true,\n  \"secret\": \"\",\n  \"tried\": 3\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "wordlist miss",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
+   "wordlist": "hit \nHIT"
+  },
+  "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 2\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "other alg",
+  "args": {
+   "token": "eyJhbGciOiAiUlMyNTYifQ.e30.Y_USgNXAg3DtGlEzldYCzwDwXnU48HRwhfJI1qeQXCU"
+  },
+  "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "alg none",
+  "args": {
+   "token": "x.y.z"
+  },
+  "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "missing signature",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.e30"
+  },
+  "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "four segments",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.5KNTEYfNPL-QJUl4K82yzs1w52fYinqwB3nbF5jC2R8.x"
+  },
+  "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "alg number",
+  "args": {
+   "token": "eyJhbGciOiA1fQ.e30.cUMlbJ-Ddmfo2nPZNLu-6L4661Aq_AM8NWyHvJvnwmE"
+  },
+  "raises": [
+   "AttributeError",
+   "'int' object has no attribute 'upper'"
+  ]
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "alg null",
+  "args": {
+   "token": "eyJhbGciOiBudWxsfQ.e30.HhN7BSdPF7XLmTSB2H3TA9aoBTiQ5YjFdx3m8EorHQs"
+  },
+  "raises": [
+   "AttributeError",
+   "'NoneType' object has no attribute 'upper'"
+  ]
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "body not ascii",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.é.AAAA"
+  },
+  "raises": [
+   "UnicodeEncodeError",
+   "'ascii' codec can't encode character '\\xe9' in position 23: ordinal not in range(128)"
+  ]
+ },
+ {
+  "tool": "jwt_crack",
+  "name": "unicode secret",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.v9m5sQI0RkaAODlTfdBShInUnDbI65Taz9SudBKnpfg",
+   "wordlist": "clé"
+  },
+  "text": "{\n  \"cracked\": true,\n  \"secret\": \"clé\",\n  \"tried\": 1\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "wrapped in data",
+  "args": {
+   "introspection_json": "{\"data\": {\"__schema\": {\"queryType\": {\"name\": \"Query\"}, \"mutationType\": {\"name\": \"Mutation\"}, \"subscriptionType\": null, \"types\": [{\"kind\": \"OBJECT\", \"name\": \"Query\", \"fields\": [{\"name\": \"user\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}], \"isDeprecated\": false}, {\"name\": \"users\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}}, \"args\": [{\"name\": \"ids\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}}, {\"name\": \"filter\", \"type\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"order\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"Order\", \"ofType\": null}, \"args\": [{\"name\": \"orderId\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, {\"name\": \"n\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}, {\"name\": \"f\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Float\", \"ofType\": null}}, {\"name\": \"b\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Boolean\", \"ofType\": null}}, {\"name\": \"s\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"when\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Date\", \"ofType\": null}}, {\"name\": \"e\", \"type\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}}, {\"name\": \"in\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"ofType\": null}}}, {\"name\": \"deep\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"ofType\": null}}}, {\"name\": \"opt\", \"type\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"ofType\": null}}, {\"name\": \"optnn\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"ofType\": null}}}, {\"name\": \"u\", \"type\": {\"kind\": \"X\", \"name\": \"Nope\", \"ofType\": null}}, {\"name\": \"unn\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"X\", \"name\": \"Nope\", \"ofType\": null}}}, {\"name\": \"l\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}}, {\"name\": \"ln\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}}}}], \"isDeprecated\": false}, {\"name\": \"me\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"byUUID\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"userID\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"snake\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"user_id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"no\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"identity\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"Id2\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"ID\\n\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"nl\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"x\\nid\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"x\\nId\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}]}, {\"kind\": \"OBJECT\", \"name\": \"Mutation\", \"fields\": [{\"name\": \"del\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Boolean\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}], \"isDeprecated\": false}, {\"name\": \"dup\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [{\"name\": \"Id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"dup\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}, {\"name\": \"z\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}], \"isDeprecated\": false}]}, {\"kind\": \"OBJECT\", \"name\": \"User\", \"fields\": [{\"name\": \"posts\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"friend\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"name\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"color\", \"type\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"born\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Date\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}]}, {\"kind\": \"INTERFACE\", \"name\": \"Order\", \"fields\": [{\"name\": \"a0\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a1\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a2\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a3\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a4\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a5\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a6\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a7\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"late\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}]}, {\"kind\": \"SCALAR\", \"name\": \"Date\"}, {\"kind\": \"ENUM\", \"name\": \"Color\", \"enumValues\": [{\"name\": \"RED\"}, {\"name\": \"BLUE\"}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"inputFields\": [{\"name\": \"q\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}}, {\"name\": \"opt\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"tags\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}}, {\"name\": \"c\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}}}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"inputFields\": [{\"name\": \"next\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"ofType\": null}}}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"inputFields\": [{\"name\": \"x\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}]}]}}}"
+  },
+  "text": "{\n  \"query_type\": \"Query\",\n  \"mutation_type\": \"Mutation\",\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"user\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { user(id: \\\"1\\\") { id name color } }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"order\",\n      \"args\": [\n        \"orderId\",\n        \"n\",\n        \"f\",\n        \"b\",\n        \"s\",\n        \"when\",\n        \"e\",\n        \"in\",\n        \"deep\",\n        \"opt\",\n        \"optnn\",\n        \"u\",\n        \"unn\",\n        \"l\",\n        \"ln\"\n      ],\n      \"sample_query\": \"query { order(orderId: \\\"1\\\", n: 1, f: 1, b: true, s: \\\"test\\\", when: \\\"test\\\", e: RED, in: { q: \\\"test\\\", tags: [\\\"1\\\"], c: RED }, deep: { next: { next: { next: { next: {} } } } }, opt: null, optnn: {}, u: null, unn: \\\"test\\\", l: [1], ln: [\\\"test\\\"]) }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"byUUID\",\n      \"args\": [\n        \"userID\"\n      ],\n      \"sample_query\": \"query { byUUID(userID: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"snake\",\n      \"args\": [\n        \"user_id\"\n      ],\n      \"sample_query\": \"query { snake(user_id: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"no\",\n      \"args\": [\n        \"identity\",\n        \"Id2\",\n        \"ID\\n\"\n      ],\n      \"sample_query\": \"query { no(identity: \\\"test\\\", Id2: \\\"test\\\", ID\\n: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"del\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"mutation { del(id: \\\"1\\\") }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"dup\",\n      \"args\": [\n        \"Id\"\n      ],\n      \"sample_query\": \"mutation { dup(id: 1, z: 1) }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"dup\",\n      \"args\": [\n        \"id\",\n        \"z\"\n      ],\n      \"sample_query\": \"mutation { dup(id: 1, z: 1) }\"\n    }\n  ],\n  \"query_count\": 8,\n  \"mutation_count\": 3\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "bare",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Query\"}, \"mutationType\": {\"name\": \"Mutation\"}, \"subscriptionType\": null, \"types\": [{\"kind\": \"OBJECT\", \"name\": \"Query\", \"fields\": [{\"name\": \"user\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}], \"isDeprecated\": false}, {\"name\": \"users\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}}, \"args\": [{\"name\": \"ids\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}}, {\"name\": \"filter\", \"type\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"order\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"Order\", \"ofType\": null}, \"args\": [{\"name\": \"orderId\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, {\"name\": \"n\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}, {\"name\": \"f\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Float\", \"ofType\": null}}, {\"name\": \"b\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Boolean\", \"ofType\": null}}, {\"name\": \"s\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"when\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Date\", \"ofType\": null}}, {\"name\": \"e\", \"type\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}}, {\"name\": \"in\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"ofType\": null}}}, {\"name\": \"deep\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"ofType\": null}}}, {\"name\": \"opt\", \"type\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"ofType\": null}}, {\"name\": \"optnn\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"ofType\": null}}}, {\"name\": \"u\", \"type\": {\"kind\": \"X\", \"name\": \"Nope\", \"ofType\": null}}, {\"name\": \"unn\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"X\", \"name\": \"Nope\", \"ofType\": null}}}, {\"name\": \"l\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}}, {\"name\": \"ln\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}}}}], \"isDeprecated\": false}, {\"name\": \"me\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"byUUID\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"userID\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"snake\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"user_id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"no\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"identity\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"Id2\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"ID\\n\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"nl\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"x\\nid\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"x\\nId\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}]}, {\"kind\": \"OBJECT\", \"name\": \"Mutation\", \"fields\": [{\"name\": \"del\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Boolean\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}], \"isDeprecated\": false}, {\"name\": \"dup\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [{\"name\": \"Id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"dup\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}, {\"name\": \"z\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}], \"isDeprecated\": false}]}, {\"kind\": \"OBJECT\", \"name\": \"User\", \"fields\": [{\"name\": \"posts\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"friend\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"name\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"color\", \"type\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"born\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Date\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}]}, {\"kind\": \"INTERFACE\", \"name\": \"Order\", \"fields\": [{\"name\": \"a0\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a1\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a2\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a3\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a4\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a5\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a6\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a7\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"late\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}]}, {\"kind\": \"SCALAR\", \"name\": \"Date\"}, {\"kind\": \"ENUM\", \"name\": \"Color\", \"enumValues\": [{\"name\": \"RED\"}, {\"name\": \"BLUE\"}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"inputFields\": [{\"name\": \"q\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}}, {\"name\": \"opt\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"tags\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}}, {\"name\": \"c\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}}}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"inputFields\": [{\"name\": \"next\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"ofType\": null}}}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"inputFields\": [{\"name\": \"x\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Query\",\n  \"mutation_type\": \"Mutation\",\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"user\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { user(id: \\\"1\\\") { id name color } }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"order\",\n      \"args\": [\n        \"orderId\",\n        \"n\",\n        \"f\",\n        \"b\",\n        \"s\",\n        \"when\",\n        \"e\",\n        \"in\",\n        \"deep\",\n        \"opt\",\n        \"optnn\",\n        \"u\",\n        \"unn\",\n        \"l\",\n        \"ln\"\n      ],\n      \"sample_query\": \"query { order(orderId: \\\"1\\\", n: 1, f: 1, b: true, s: \\\"test\\\", when: \\\"test\\\", e: RED, in: { q: \\\"test\\\", tags: [\\\"1\\\"], c: RED }, deep: { next: { next: { next: { next: {} } } } }, opt: null, optnn: {}, u: null, unn: \\\"test\\\", l: [1], ln: [\\\"test\\\"]) }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"byUUID\",\n      \"args\": [\n        \"userID\"\n      ],\n      \"sample_query\": \"query { byUUID(userID: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"snake\",\n      \"args\": [\n        \"user_id\"\n      ],\n      \"sample_query\": \"query { snake(user_id: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"no\",\n      \"args\": [\n        \"identity\",\n        \"Id2\",\n        \"ID\\n\"\n      ],\n      \"sample_query\": \"query { no(identity: \\\"test\\\", Id2: \\\"test\\\", ID\\n: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"del\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"mutation { del(id: \\\"1\\\") }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"dup\",\n      \"args\": [\n        \"Id\"\n      ],\n      \"sample_query\": \"mutation { dup(id: 1, z: 1) }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"dup\",\n      \"args\": [\n        \"id\",\n        \"z\"\n      ],\n      \"sample_query\": \"mutation { dup(id: 1, z: 1) }\"\n    }\n  ],\n  \"query_count\": 8,\n  \"mutation_count\": 3\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "schema key",
+  "args": {
+   "introspection_json": "{\"schema\": {\"queryType\": {\"name\": \"Query\"}, \"mutationType\": {\"name\": \"Mutation\"}, \"subscriptionType\": null, \"types\": [{\"kind\": \"OBJECT\", \"name\": \"Query\", \"fields\": [{\"name\": \"user\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}], \"isDeprecated\": false}, {\"name\": \"users\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}}, \"args\": [{\"name\": \"ids\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}}, {\"name\": \"filter\", \"type\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"order\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"Order\", \"ofType\": null}, \"args\": [{\"name\": \"orderId\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, {\"name\": \"n\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}, {\"name\": \"f\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Float\", \"ofType\": null}}, {\"name\": \"b\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Boolean\", \"ofType\": null}}, {\"name\": \"s\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"when\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Date\", \"ofType\": null}}, {\"name\": \"e\", \"type\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}}, {\"name\": \"in\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"ofType\": null}}}, {\"name\": \"deep\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"ofType\": null}}}, {\"name\": \"opt\", \"type\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"ofType\": null}}, {\"name\": \"optnn\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"ofType\": null}}}, {\"name\": \"u\", \"type\": {\"kind\": \"X\", \"name\": \"Nope\", \"ofType\": null}}, {\"name\": \"unn\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"X\", \"name\": \"Nope\", \"ofType\": null}}}, {\"name\": \"l\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}}, {\"name\": \"ln\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}}}}], \"isDeprecated\": false}, {\"name\": \"me\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"byUUID\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"userID\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"snake\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"user_id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"no\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"identity\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"Id2\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"ID\\n\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"nl\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"x\\nid\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"x\\nId\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}]}, {\"kind\": \"OBJECT\", \"name\": \"Mutation\", \"fields\": [{\"name\": \"del\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Boolean\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}], \"isDeprecated\": false}, {\"name\": \"dup\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [{\"name\": \"Id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}], \"isDeprecated\": false}, {\"name\": \"dup\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}, {\"name\": \"z\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}], \"isDeprecated\": false}]}, {\"kind\": \"OBJECT\", \"name\": \"User\", \"fields\": [{\"name\": \"posts\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"friend\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"User\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"name\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"color\", \"type\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"born\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Date\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}]}, {\"kind\": \"INTERFACE\", \"name\": \"Order\", \"fields\": [{\"name\": \"a0\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a1\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a2\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a3\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a4\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a5\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a6\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"a7\", \"type\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, \"args\": [], \"isDeprecated\": false}, {\"name\": \"late\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [], \"isDeprecated\": false}]}, {\"kind\": \"SCALAR\", \"name\": \"Date\"}, {\"kind\": \"ENUM\", \"name\": \"Color\", \"enumValues\": [{\"name\": \"RED\"}, {\"name\": \"BLUE\"}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"F\", \"inputFields\": [{\"name\": \"q\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}}, {\"name\": \"opt\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"tags\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"LIST\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}}}, {\"name\": \"c\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"ENUM\", \"name\": \"Color\", \"ofType\": null}}}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"inputFields\": [{\"name\": \"next\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"Loop\", \"ofType\": null}}}]}, {\"kind\": \"INPUT_OBJECT\", \"name\": \"Opt\", \"inputFields\": [{\"name\": \"x\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Query\",\n  \"mutation_type\": \"Mutation\",\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"user\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { user(id: \\\"1\\\") { id name color } }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"order\",\n      \"args\": [\n        \"orderId\",\n        \"n\",\n        \"f\",\n        \"b\",\n        \"s\",\n        \"when\",\n        \"e\",\n        \"in\",\n        \"deep\",\n        \"opt\",\n        \"optnn\",\n        \"u\",\n        \"unn\",\n        \"l\",\n        \"ln\"\n      ],\n      \"sample_query\": \"query { order(orderId: \\\"1\\\", n: 1, f: 1, b: true, s: \\\"test\\\", when: \\\"test\\\", e: RED, in: { q: \\\"test\\\", tags: [\\\"1\\\"], c: RED }, deep: { next: { next: { next: { next: {} } } } }, opt: null, optnn: {}, u: null, unn: \\\"test\\\", l: [1], ln: [\\\"test\\\"]) }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"byUUID\",\n      \"args\": [\n        \"userID\"\n      ],\n      \"sample_query\": \"query { byUUID(userID: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"snake\",\n      \"args\": [\n        \"user_id\"\n      ],\n      \"sample_query\": \"query { snake(user_id: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Query\",\n      \"field\": \"no\",\n      \"args\": [\n        \"identity\",\n        \"Id2\",\n        \"ID\\n\"\n      ],\n      \"sample_query\": \"query { no(identity: \\\"test\\\", Id2: \\\"test\\\", ID\\n: \\\"test\\\") }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"del\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"mutation { del(id: \\\"1\\\") }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"dup\",\n      \"args\": [\n        \"Id\"\n      ],\n      \"sample_query\": \"mutation { dup(id: 1, z: 1) }\"\n    },\n    {\n      \"kind\": \"Mutation\",\n      \"field\": \"dup\",\n      \"args\": [\n        \"id\",\n        \"z\"\n      ],\n      \"sample_query\": \"mutation { dup(id: 1, z: 1) }\"\n    }\n  ],\n  \"query_count\": 8,\n  \"mutation_count\": 3\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "empty data",
+  "args": {
+   "introspection_json": "{\"data\": {}}"
+  },
+  "text": "{\n  \"query_type\": null,\n  \"mutation_type\": null,\n  \"idor_candidates\": [],\n  \"query_count\": 0,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "no schema",
+  "args": {
+   "introspection_json": "{\"errors\": [1]}"
+  },
+  "text": "{\n  \"query_type\": null,\n  \"mutation_type\": null,\n  \"idor_candidates\": [],\n  \"query_count\": 0,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "null schema",
+  "args": {
+   "introspection_json": "{\"__schema\": null, \"schema\": {\"queryType\": {\"name\": \"Q\"}}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [],\n  \"query_count\": 0,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "data null",
+  "args": {
+   "introspection_json": "{\"data\": null}"
+  },
+  "raises": [
+   "TypeError",
+   "argument of type 'NoneType' is not iterable"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "list",
+  "args": {
+   "introspection_json": "[]"
+  },
+  "text": "{\n  \"query_type\": null,\n  \"mutation_type\": null,\n  \"idor_candidates\": [],\n  \"query_count\": 0,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "list with data",
+  "args": {
+   "introspection_json": "[\"data\"]"
+  },
+  "raises": [
+   "TypeError",
+   "list indices must be integers or slices, not str"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "list with schema",
+  "args": {
+   "introspection_json": "[\"__schema\"]"
+  },
+  "raises": [
+   "AttributeError",
+   "'list' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "text",
+  "args": {
+   "introspection_json": "\"x\""
+  },
+  "text": "{\n  \"query_type\": null,\n  \"mutation_type\": null,\n  \"idor_candidates\": [],\n  \"query_count\": 0,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "text with data",
+  "args": {
+   "introspection_json": "\"data\""
+  },
+  "raises": [
+   "TypeError",
+   "string indices must be integers, not 'str'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "text with schema",
+  "args": {
+   "introspection_json": "\"schema\""
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "number",
+  "args": {
+   "introspection_json": "5"
+  },
+  "raises": [
+   "TypeError",
+   "argument of type 'int' is not iterable"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "null",
+  "args": {
+   "introspection_json": "null"
+  },
+  "raises": [
+   "TypeError",
+   "argument of type 'NoneType' is not iterable"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "no mutation type",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { q(id: \\\"1\\\") }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "null field name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": null, \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": null,\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { None(id: \\\"1\\\") }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "number field name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": 1.5, \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": 1.5,\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { 1.5(id: \\\"1\\\") }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "list field name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": [1], \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "unhashable type: 'list'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "missing field name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "raises": [
+   "KeyError",
+   "'name'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "missing arg name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "raises": [
+   "KeyError",
+   "'name'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "null arg name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": null, \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "expected string or bytes-like object, got 'NoneType'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "number arg after id",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, {\"name\": 3, \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}]}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\",\n        3\n      ],\n      \"sample_query\": \"query { q(id: \\\"1\\\", 3: 1) }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "list arg name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": [], \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "unhashable type: 'list'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "arg not object",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [\"x\"]}]}]}}"
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "args object",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": {\"id\": 1}}]}]}}"
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "args number",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": 4}]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "'int' object is not iterable"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "duplicate args",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}, {\"name\": \"b\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"Int\", \"ofType\": null}}]}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\",\n        \"b\"\n      ],\n      \"sample_query\": \"query { q(id: 1, b: \\\"test\\\") }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "untyped arg",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\"}]}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { q(id: null) }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "type is text",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": \"ID\"}]}]}]}}"
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "type name number",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"name\": 7}}]}]}]}}"
+  },
+  "raises": [
+   "AttributeError",
+   "'int' object has no attribute 'lower'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "wrapper without inner",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\"}}, {\"name\": \"l\", \"type\": {\"kind\": \"LIST\", \"ofType\": null}}]}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\",\n        \"l\"\n      ],\n      \"sample_query\": \"query { q(id: \\\"test\\\", l: [null]) }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "return type list name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"name\": [1]}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "unhashable type: 'list'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "enum empty",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"ENUM\", \"name\": \"E\", \"ofType\": null}}]}]}, {\"name\": \"E\", \"kind\": \"ENUM\", \"enumValues\": []}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { q(id: null) }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "enum null name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"ENUM\", \"name\": \"E\", \"ofType\": null}}]}]}, {\"name\": \"E\", \"kind\": \"ENUM\", \"enumValues\": [{\"name\": null}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { q(id: null) }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "enum number name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"ENUM\", \"name\": \"E\", \"ofType\": null}}]}]}, {\"name\": \"E\", \"kind\": \"ENUM\", \"enumValues\": [{\"name\": 4}]}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { q(id: 4) }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "enum missing name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"ENUM\", \"name\": \"E\", \"ofType\": null}}]}]}, {\"name\": \"E\", \"kind\": \"ENUM\", \"enumValues\": [{}]}]}}"
+  },
+  "raises": [
+   "KeyError",
+   "'name'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "enum object",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"ENUM\", \"name\": \"E\", \"ofType\": null}}]}]}, {\"name\": \"E\", \"kind\": \"ENUM\", \"enumValues\": {\"a\": 1}}]}}"
+  },
+  "raises": [
+   "KeyError",
+   "0"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "enum texts",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"ENUM\", \"name\": \"E\", \"ofType\": null}}]}]}, {\"name\": \"E\", \"kind\": \"ENUM\", \"enumValues\": [\"A\"]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "string indices must be integers, not 'str'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "selection object fields",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"O\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}, {\"name\": \"O\", \"kind\": \"OBJECT\", \"fields\": {\"a\": 1}}]}}"
+  },
+  "raises": [
+   "KeyError",
+   "slice(None, 8, None)"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "selection text fields",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"O\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}, {\"name\": \"O\", \"kind\": \"OBJECT\", \"fields\": \"ab\"}]}}"
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "selection number fields",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"O\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}, {\"name\": \"O\", \"kind\": \"OBJECT\", \"fields\": 3}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "'int' object is not subscriptable"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "selection null fields",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"O\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}, {\"name\": \"O\", \"kind\": \"OBJECT\", \"fields\": null}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"q\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { q(id: \\\"1\\\") }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "selection nameless",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"O\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}, {\"name\": \"O\", \"kind\": \"OBJECT\", \"fields\": [{\"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}]}]}}"
+  },
+  "raises": [
+   "KeyError",
+   "'name'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "selection number name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"O\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}, {\"name\": \"O\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"a\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}, {\"name\": 2, \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "sequence item 1: expected str instance, int found"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "selection list type name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"OBJECT\", \"name\": \"O\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}]}]}, {\"name\": \"O\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"a\", \"type\": {\"name\": [2]}}]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "unhashable type: 'list'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "input nameless",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"kind\": \"OBJECT\", \"fields\": [{\"name\": \"q\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"INPUT_OBJECT\", \"name\": \"N\", \"ofType\": null}}}]}]}, {\"name\": \"N\", \"kind\": \"INPUT_OBJECT\", \"inputFields\": [{\"type\": {\"kind\": \"NON_NULL\", \"name\": null, \"ofType\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}}}]}]}}"
+  },
+  "raises": [
+   "KeyError",
+   "'name'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "query type text",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": \"Q\"}}"
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "query type list name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": [\"Q\"]}}}"
+  },
+  "raises": [
+   "TypeError",
+   "unhashable type: 'list'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "query type number name",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": 1}, \"types\": [{\"name\": true, \"fields\": [{\"name\": \"a\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}], \"isDeprecated\": false}]}]}}"
+  },
+  "text": "{\n  \"query_type\": 1,\n  \"mutation_type\": null,\n  \"idor_candidates\": [\n    {\n      \"kind\": \"Query\",\n      \"field\": \"a\",\n      \"args\": [\n        \"id\"\n      ],\n      \"sample_query\": \"query { a(id: \\\"1\\\") }\"\n    }\n  ],\n  \"query_count\": 1,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "schema list",
+  "args": {
+   "introspection_json": "{\"__schema\": [1]}"
+  },
+  "raises": [
+   "AttributeError",
+   "'list' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "types object",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"types\": {\"a\": 1}}}"
+  },
+  "raises": [
+   "AttributeError",
+   "'str' object has no attribute 'get'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "types number",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"types\": 3}}"
+  },
+  "raises": [
+   "TypeError",
+   "'int' object is not iterable"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "type name list",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"types\": [{\"name\": [1]}]}}"
+  },
+  "raises": [
+   "TypeError",
+   "unhashable type: 'list'"
+  ]
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "later type wins",
+  "args": {
+   "introspection_json": "{\"__schema\": {\"queryType\": {\"name\": \"Q\"}, \"types\": [{\"name\": \"Q\", \"fields\": [{\"name\": \"a\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"String\", \"ofType\": null}, \"args\": [{\"name\": \"id\", \"type\": {\"kind\": \"SCALAR\", \"name\": \"ID\", \"ofType\": null}}], \"isDeprecated\": false}]}, {\"name\": null}, {\"name\": \"Q\", \"fields\": null}]}}"
+  },
+  "text": "{\n  \"query_type\": \"Q\",\n  \"mutation_type\": null,\n  \"idor_candidates\": [],\n  \"query_count\": 0,\n  \"mutation_count\": 0\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 0",
+  "args": {
+   "introspection_json": ""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 1",
+  "args": {
+   "introspection_json": "{"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 2",
+  "args": {
+   "introspection_json": "[1,"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 4 (char 3)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 3",
+  "args": {
+   "introspection_json": "[1,]"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Illegal trailing comma before end of array: line 1 column 3 (char 2)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 4",
+  "args": {
+   "introspection_json": "{\"a\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting ':' delimiter: line 1 column 5 (char 4)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 5",
+  "args": {
+   "introspection_json": "{\"a\":"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 6 (char 5)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 6",
+  "args": {
+   "introspection_json": "{\"a\":1,"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting property name enclosed in double quotes: line 1 column 8 (char 7)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 7",
+  "args": {
+   "introspection_json": "{\"a\":1,}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Illegal trailing comma before end of object: line 1 column 7 (char 6)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 8",
+  "args": {
+   "introspection_json": "{a:1}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 9",
+  "args": {
+   "introspection_json": "{\"a\":1 \"b\"}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting ',' delimiter: line 1 column 8 (char 7)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 10",
+  "args": {
+   "introspection_json": "[1 2]"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting ',' delimiter: line 1 column 4 (char 3)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 11",
+  "args": {
+   "introspection_json": "\"abc"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Unterminated string starting at: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 12",
+  "args": {
+   "introspection_json": "\"a\\x\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Invalid \\\\escape: line 1 column 3 (char 2)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 13",
+  "args": {
+   "introspection_json": "\"a\\u12\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Invalid \\\\uXXXX escape: line 1 column 4 (char 3)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 14",
+  "args": {
+   "introspection_json": "\"a\\"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Unterminated string starting at: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 15",
+  "args": {
+   "introspection_json": "\"a\nb\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Invalid control character at: line 1 column 3 (char 2)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 16",
+  "args": {
+   "introspection_json": "nul"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 17",
+  "args": {
+   "introspection_json": "-"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 18",
+  "args": {
+   "introspection_json": "1."
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Extra data: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 19",
+  "args": {
+   "introspection_json": "01"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Extra data: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 20",
+  "args": {
+   "introspection_json": "1e"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Extra data: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 21",
+  "args": {
+   "introspection_json": "1e+"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Extra data: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 22",
+  "args": {
+   "introspection_json": "1 2"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Extra data: line 1 column 3 (char 2)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 23",
+  "args": {
+   "introspection_json": "﻿{}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 24",
+  "args": {
+   "introspection_json": "{1:2}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 25",
+  "args": {
+   "introspection_json": "["
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 26",
+  "args": {
+   "introspection_json": "{\"a\":1"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting ',' delimiter: line 1 column 7 (char 6)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 27",
+  "args": {
+   "introspection_json": "é"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 28",
+  "args": {
+   "introspection_json": "[\"é\" x]"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting ',' delimiter: line 1 column 6 (char 5)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 29",
+  "args": {
+   "introspection_json": "\n\n x"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 3 column 2 (char 3)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 30",
+  "args": {
+   "introspection_json": "[1,\n 2,\n x]"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 3 column 2 (char 9)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 31",
+  "args": {
+   "introspection_json": "tru"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 32",
+  "args": {
+   "introspection_json": "\"\\u00zz\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Invalid \\\\uXXXX escape: line 1 column 3 (char 2)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 33",
+  "args": {
+   "introspection_json": "\"\\u0041"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Unterminated string starting at: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 34",
+  "args": {
+   "introspection_json": "\"\\ud83d\\u12\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Invalid \\\\uXXXX escape: line 1 column 9 (char 8)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 35",
+  "args": {
+   "introspection_json": "\"\\ud83d\\uzzzz\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Invalid \\\\uXXXX escape: line 1 column 9 (char 8)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 36",
+  "args": {
+   "introspection_json": "\"\\ud83d\\ude00"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Unterminated string starting at: line 1 column 1 (char 0)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 37",
+  "args": {
+   "introspection_json": "{\"a\" 1}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting ':' delimiter: line 1 column 6 (char 5)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 38",
+  "args": {
+   "introspection_json": "{\"a\":x}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 6 (char 5)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 39",
+  "args": {
+   "introspection_json": "{,}"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 40",
+  "args": {
+   "introspection_json": "[,]"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Expecting value: line 1 column 2 (char 1)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 41",
+  "args": {
+   "introspection_json": "[1 , ]"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Illegal trailing comma before end of array: line 1 column 4 (char 3)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 42",
+  "args": {
+   "introspection_json": "{ } x"
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Extra data: line 1 column 5 (char 4)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "json error 43",
+  "args": {
+   "introspection_json": "\"\\ué\""
+  },
+  "text": "{\n  \"error\": \"introspection must be JSON: Invalid \\\\uXXXX escape: line 1 column 3 (char 2)\"\n}"
+ },
+ {
+  "tool": "graphql_plan",
+  "name": "too long integer",
+  "args": {
+   "introspection_json": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "raises": [
+   "ValueError",
+   "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+  ]
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "django opaque",
+  "args": {
+   "name": "sessionid",
+   "value": "abc"
+  },
+  "text": "{\n  \"name\": \"sessionid\",\n  \"value\": \"abc\",\n  \"framework\": \"Django\",\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 1.585,\n  \"char_classes\": {\n    \"lower\": 3,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 3,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"low Shannon entropy (1.58) — predictable session ID candidate\",\n    \"cookie value too short (3 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "all flags",
+  "args": {
+   "name": "SessionID",
+   "value": "x9$Kq2!vLm8@Zt4#",
+   "secure": true,
+   "http_only": true,
+   "same_site": "Strict"
+  },
+  "text": "{\n  \"name\": \"SessionID\",\n  \"value\": \"x9$Kq2!vLm8@Zt4#\",\n  \"framework\": \"Django\",\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 5,\n    \"upper\": 3,\n    \"digit\": 4,\n    \"base64\": 0,\n    \"hex\": 4,\n    \"other\": 4\n  },\n  \"findings\": []\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "same site none",
+  "args": {
+   "name": "a",
+   "value": "x9$Kq2!vLm8@Zt4#",
+   "same_site": "NONE"
+  },
+  "text": "{\n  \"name\": \"a\",\n  \"value\": \"x9$Kq2!vLm8@Zt4#\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 5,\n    \"upper\": 3,\n    \"digit\": 4,\n    \"base64\": 0,\n    \"hex\": 4,\n    \"other\": 4\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "jwt",
+  "args": {
+   "name": "session",
+   "value": "eyJhbGciOiAiSFMyNTYifQ.eyJ1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk"
+  },
+  "text": "{\n  \"name\": \"session\",\n  \"value\": \"eyJhbGciOiAiSFMyNTYifQ.eyJ1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk\",\n  \"framework\": \"Flask\",\n  \"format\": \"jwt\",\n  \"decoded\": {\n    \"header\": {\n      \"alg\": \"HS256\"\n    },\n    \"body\": {\n      \"u\": 1\n    }\n  },\n  \"shannon_entropy\": 5.356,\n  \"char_classes\": {\n    \"lower\": 36,\n    \"upper\": 30,\n    \"digit\": 9,\n    \"base64\": 1,\n    \"hex\": 22,\n    \"other\": 2\n  },\n  \"findings\": [\n    \"cookie is a JWT — run parse_token for deep analysis\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "jwt bad json",
+  "args": {
+   "name": "s",
+   "value": "aaaa.bbbb.cccc"
+  },
+  "text": "{\n  \"name\": \"s\",\n  \"value\": \"aaaa.bbbb.cccc\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 1.95,\n  \"char_classes\": {\n    \"lower\": 12,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 12,\n    \"other\": 2\n  },\n  \"findings\": [\n    \"low Shannon entropy (1.95) — predictable session ID candidate\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "jwt invalid utf8",
+  "args": {
+   "name": "s",
+   "value": "Iv8i.e30.x"
+  },
+  "text": "{\n  \"name\": \"s\",\n  \"value\": \"Iv8i.e30.x\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 3.122,\n  \"char_classes\": {\n    \"lower\": 4,\n    \"upper\": 1,\n    \"digit\": 3,\n    \"base64\": 0,\n    \"hex\": 4,\n    \"other\": 2\n  },\n  \"findings\": [\n    \"cookie value too short (10 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "base64 json",
+  "args": {
+   "name": "PHPSESSID",
+   "value": "eyJ1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19"
+  },
+  "text": "{\n  \"name\": \"PHPSESSID\",\n  \"value\": \"eyJ1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19\",\n  \"framework\": \"PHP\",\n  \"format\": \"base64-json\",\n  \"decoded\": {\n    \"user\": \"é\",\n    \"n\": [\n      1,\n      1000.0\n    ]\n  },\n  \"shannon_entropy\": 4.59,\n  \"char_classes\": {\n    \"lower\": 19,\n    \"upper\": 24,\n    \"digit\": 5,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"cookie is base64-encoded JSON — signed-cookie candidate\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "base64 null",
+  "args": {
+   "name": "x",
+   "value": "bnVsbA=="
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"bnVsbA==\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 2.5,\n  \"char_classes\": {\n    \"lower\": 4,\n    \"upper\": 2,\n    \"digit\": 0,\n    \"base64\": 2,\n    \"hex\": 3,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"low Shannon entropy (2.50) — predictable session ID candidate\",\n    \"cookie value too short (8 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "base64 null long",
+  "args": {
+   "name": "x",
+   "value": "bnVsbCAgICAgICAgICAgIA"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"bnVsbCAgICAgICAgICAgIA\",\n  \"framework\": null,\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 2.75,\n  \"char_classes\": {\n    \"lower\": 8,\n    \"upper\": 14,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 11,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "base64 number",
+  "args": {
+   "name": "x",
+   "value": "MTIz"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"MTIz\",\n  \"framework\": null,\n  \"format\": \"base64-json\",\n  \"decoded\": 123,\n  \"shannon_entropy\": 2.0,\n  \"char_classes\": {\n    \"lower\": 1,\n    \"upper\": 3,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 0,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"cookie is base64-encoded JSON — signed-cookie candidate\",\n    \"cookie value too short (4 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "base64 opaque",
+  "args": {
+   "name": "x",
+   "value": "Zm9vYmFyYmF6cXV4enp6"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"Zm9vYmFyYmF6cXV4enp6\",\n  \"framework\": null,\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 3.784,\n  \"char_classes\": {\n    \"lower\": 9,\n    \"upper\": 7,\n    \"digit\": 4,\n    \"base64\": 0,\n    \"hex\": 8,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "base64 fifteen",
+  "args": {
+   "name": "x",
+   "value": "AAAAAAAAAAAAAAA"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"AAAAAAAAAAAAAAA\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 0.0,\n  \"char_classes\": {\n    \"lower\": 0,\n    \"upper\": 15,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 15,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"low Shannon entropy (0.00) — predictable session ID candidate\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "base64 sixteen",
+  "args": {
+   "name": "x",
+   "value": "AAAAAAAAAAAAAAAA"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"AAAAAAAAAAAAAAAA\",\n  \"framework\": null,\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 0.0,\n  \"char_classes\": {\n    \"lower\": 0,\n    \"upper\": 16,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "trailing newline",
+  "args": {
+   "name": "x",
+   "value": "QUJDREVGR0hJSktM\n"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"QUJDREVGR0hJSktM\\n\",\n  \"framework\": null,\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 3.852,\n  \"char_classes\": {\n    \"lower\": 3,\n    \"upper\": 12,\n    \"digit\": 1,\n    \"base64\": 0,\n    \"hex\": 3,\n    \"other\": 1\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "two newlines",
+  "args": {
+   "name": "x",
+   "value": "QUJDREVGR0hJSktM\n\n"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"QUJDREVGR0hJSktM\\n\\n\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 3.837,\n  \"char_classes\": {\n    \"lower\": 3,\n    \"upper\": 12,\n    \"digit\": 1,\n    \"base64\": 0,\n    \"hex\": 3,\n    \"other\": 2\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "too much padding",
+  "args": {
+   "name": "x",
+   "value": "QUJDREVGR0hJSk==="
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"QUJDREVGR0hJSk===\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 3.572,\n  \"char_classes\": {\n    \"lower\": 2,\n    \"upper\": 11,\n    \"digit\": 1,\n    \"base64\": 3,\n    \"hex\": 3,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "empty value",
+  "args": {
+   "name": "",
+   "value": ""
+  },
+  "text": "{\n  \"name\": \"\",\n  \"value\": \"\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 0.0,\n  \"char_classes\": {\n    \"lower\": 0,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 0,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"low Shannon entropy (0.00) — predictable session ID candidate\",\n    \"cookie value too short (0 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "value of 120",
+  "args": {
+   "name": "x",
+   "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 0.0,\n  \"char_classes\": {\n    \"lower\": 120,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 0,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"low Shannon entropy (0.00) — predictable session ID candidate\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "value of 121",
+  "args": {
+   "name": "x",
+   "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé...\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 0.0,\n  \"char_classes\": {\n    \"lower\": 121,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 0,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"low Shannon entropy (0.00) — predictable session ID candidate\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "eleven",
+  "args": {
+   "name": "x",
+   "value": "abcdefghijk"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"abcdefghijk\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 3.459,\n  \"char_classes\": {\n    \"lower\": 11,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 6,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"cookie value too short (11 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "twelve",
+  "args": {
+   "name": "x",
+   "value": "abcdefghijkl"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"abcdefghijkl\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 3.585,\n  \"char_classes\": {\n    \"lower\": 12,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 6,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "character classes",
+  "args": {
+   "name": "x",
+   "value": "aFzZ09+/=-_ !éÉǅª²٣①½Ⅷ一😀"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"aFzZ09+/=-_ !éÉǅª²٣①½Ⅷ一😀\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.585,\n  \"char_classes\": {\n    \"lower\": 4,\n    \"upper\": 4,\n    \"digit\": 5,\n    \"base64\": 5,\n    \"hex\": 4,\n    \"other\": 6\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "bad base64 length",
+  "args": {
+   "name": "x",
+   "value": "A"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"A\",\n  \"framework\": null,\n  \"format\": \"opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 0.0,\n  \"char_classes\": {\n    \"lower\": 0,\n    \"upper\": 1,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 1,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"low Shannon entropy (0.00) — predictable session ID candidate\",\n    \"cookie value too short (1 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "unknown framework over http",
+  "args": {
+   "name": "tracking",
+   "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+  },
+  "text": "{\n  \"name\": \"tracking\",\n  \"value\": \"vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\",\n  \"framework\": null,\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 0.0,\n  \"char_classes\": {\n    \"lower\": 40,\n    \"upper\": 0,\n    \"digit\": 0,\n    \"base64\": 0,\n    \"hex\": 0,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework csrftoken",
+  "args": {
+   "name": "csrftoken",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"csrftoken\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Django\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework session",
+  "args": {
+   "name": "session",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"session\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Flask\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework _session_id",
+  "args": {
+   "name": "_session_id",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"_session_id\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Rails\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework _rails_session",
+  "args": {
+   "name": "_rails_session",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"_rails_session\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Rails\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework rack.session",
+  "args": {
+   "name": "rack.session",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"rack.session\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Rack\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework connect.sid",
+  "args": {
+   "name": "connect.sid",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"connect.sid\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Express (connect)\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework express.sid",
+  "args": {
+   "name": "express.sid",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"express.sid\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Express\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework laravel_session",
+  "args": {
+   "name": "laravel_session",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"laravel_session\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Laravel\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework XSRF-TOKEN",
+  "args": {
+   "name": "XSRF-TOKEN",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"XSRF-TOKEN\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Angular\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework ASP.NET_SessionId",
+  "args": {
+   "name": "ASP.NET_SessionId",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"ASP.NET_SessionId\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"ASP.NET\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework .ASPXAUTH",
+  "args": {
+   "name": ".ASPXAUTH",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \".ASPXAUTH\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"ASP.NET Forms\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework JSESSIONID",
+  "args": {
+   "name": "JSESSIONID",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"JSESSIONID\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Java Servlet\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework ci_session",
+  "args": {
+   "name": "ci_session",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"ci_session\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"CodeIgniter\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework symfony",
+  "args": {
+   "name": "symfony",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"symfony\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Symfony\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework YII_CSRF_TOKEN",
+  "args": {
+   "name": "YII_CSRF_TOKEN",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"YII_CSRF_TOKEN\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Yii2\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework dmg_session",
+  "args": {
+   "name": "dmg_session",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"dmg_session\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Spring Security\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "framework remember_token",
+  "args": {
+   "name": "remember_token",
+   "value": "0123456789abcdef"
+  },
+  "text": "{\n  \"name\": \"remember_token\",\n  \"value\": \"0123456789abcdef\",\n  \"framework\": \"Devise / custom\",\n  \"format\": \"base64-opaque\",\n  \"decoded\": null,\n  \"shannon_entropy\": 4.0,\n  \"char_classes\": {\n    \"lower\": 6,\n    \"upper\": 0,\n    \"digit\": 10,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "nan and infinity",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOkluZmluaXR5LCJhIjpOYU4sImIiOi1JbmZpbml0eSwiYyI6MWU5OTl9."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": Infinity,\n    \"a\": NaN,\n    \"b\": -Infinity,\n    \"c\": Infinity\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "jwt_parse",
+  "name": "nan expiry",
+  "args": {
+   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOk5hTn0."
+  },
+  "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": NaN\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
+ },
+ {
+  "tool": "cookie_audit",
+  "name": "json nan",
+  "args": {
+   "name": "x",
+   "value": "W05hTl0"
+  },
+  "text": "{\n  \"name\": \"x\",\n  \"value\": \"W05hTl0\",\n  \"framework\": null,\n  \"format\": \"base64-json\",\n  \"decoded\": [\n    NaN\n  ],\n  \"shannon_entropy\": 2.522,\n  \"char_classes\": {\n    \"lower\": 2,\n    \"upper\": 2,\n    \"digit\": 3,\n    \"base64\": 0,\n    \"hex\": 3,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"cookie is base64-encoded JSON — signed-cookie candidate\",\n    \"cookie value too short (7 chars)\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+ }
+]

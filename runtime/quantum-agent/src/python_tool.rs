@@ -165,7 +165,7 @@ pub(crate) fn read_json(path: &Path) -> Result<Option<Value>, Fail> {
     let Ok(bytes) = fs::read(path) else {
         return Ok(None);
     };
-    Ok(loads(&decode_utf8(bytes)?).ok())
+    Ok(loads(decode_utf8(&bytes)?).ok())
 }
 
 #[cfg(test)]

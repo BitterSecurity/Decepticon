@@ -1,7 +1,6 @@
 //! The threat model every agent shares, one file per normalized target.
 
 use std::fs;
-use std::net::Ipv6Addr;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
@@ -13,6 +12,7 @@ use crate::python_tool::{
     UNBOUND, error_json, now_seconds, object, os_error, pretty, python_error, python_tool, strip,
     text_arg, type_name,
 };
+use crate::python_url::SplitUrl;
 use crate::python_value::python_repr;
 
 const MAX_SIZE: usize = 512 * 1024;
@@ -29,8 +29,6 @@ const PARAMS_SCHEMES: [&str; 16] = [
     "", "ftp", "hdl", "prospero", "http", "imap", "https", "shttp", "rtsp", "rtsps", "rtspu",
     "sip", "sips", "mms", "sftp", "tel",
 ];
-/// Characters whose NFKC form contains one of `/?#@:`; Python refuses them in a host.
-const HOST_LOOKALIKES: &str = "\u{2047}\u{2048}\u{2049}\u{2100}\u{2101}\u{2105}\u{2106}\u{2a74}\u{fe13}\u{fe16}\u{fe55}\u{fe56}\u{fe5f}\u{fe6b}\u{ff03}\u{ff0f}\u{ff1a}\u{ff1f}\u{ff20}";
 
 static MODELS_LOCK: Mutex<()> = Mutex::new(());
 static CREDENTIALS: LazyLock<Regex> =
@@ -44,27 +42,13 @@ fn value_error(message: &str) -> Fail {
 
 /// Splits a URL as Python's `urlparse` does; gives `(netloc, path)`.
 fn split_url(target: &str) -> Result<(String, String), Fail> {
-    let cleaned: String = target
-        .trim_start_matches(|ch: char| ch <= ' ')
-        .chars()
-        .filter(|ch| !matches!(ch, '\t' | '\r' | '\n'))
-        .collect();
-    let is_scheme = |text: &str| {
-        text.starts_with(|ch: char| ch.is_ascii_alphabetic())
-            && text
-                .chars()
-                .all(|ch| ch.is_ascii_alphanumeric() || "+-.".contains(ch))
-    };
-    let (scheme, rest) = match cleaned.split_once(':') {
-        Some((scheme, rest)) if is_scheme(scheme) => (scheme.to_lowercase(), rest),
-        _ => (String::new(), cleaned.as_str()),
-    };
-    let (netloc, rest) = match rest.strip_prefix("//") {
-        Some(rest) => rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len())),
-        None => ("", rest),
-    };
-    check_netloc(netloc)?;
-    let mut path = rest.split(['?', '#']).next().unwrap_or("");
+    let SplitUrl {
+        scheme,
+        netloc,
+        path,
+        ..
+    } = SplitUrl::parse(target)?;
+    let mut path = path.as_str();
     if PARAMS_SCHEMES.contains(&scheme.as_str()) {
         let last_segment = path.rfind('/').unwrap_or(0);
         if let Some(params) = path[last_segment..].find(';') {
@@ -72,55 +56,12 @@ fn split_url(target: &str) -> Result<(String, String), Fail> {
         }
     }
     // A target without a scheme is not a URL, even when it starts with `//`.
-    let netloc = if scheme.is_empty() { "" } else { netloc };
-    Ok((netloc.into(), path.into()))
-}
-
-pub(crate) fn check_netloc(netloc: &str) -> Result<(), Fail> {
-    let invalid = || value_error("Invalid IPv6 URL");
-    match (netloc.contains('['), netloc.contains(']')) {
-        (false, false) => {}
-        (true, true) => {
-            let host = netloc.rsplit('@').next().unwrap_or(netloc);
-            let bracketed = match host.split_once('[') {
-                Some(("", bracketed)) => {
-                    let (address, port) = bracketed.split_once(']').unwrap_or((bracketed, ""));
-                    if !port.is_empty() && !port.starts_with(':') {
-                        return Err(invalid());
-                    }
-                    address
-                }
-                Some(_) => return Err(invalid()),
-                None => host.split(':').next().unwrap_or(host),
-            };
-            if !valid_bracketed_host(bracketed) {
-                return Err(value_error("invalid address in brackets"));
-            }
-        }
-        _ => return Err(invalid()),
-    }
-    if netloc.contains(|ch| HOST_LOOKALIKES.contains(ch)) {
-        return Err(value_error(
-            "netloc contains invalid characters under NFKC normalization",
-        ));
-    }
-    Ok(())
-}
-
-fn valid_bracketed_host(host: &str) -> bool {
-    if let Some(future) = host.strip_prefix(['v', 'V']) {
-        return future.split_once('.').is_some_and(|(version, address)| {
-            !version.is_empty()
-                && version.bytes().all(|byte| byte.is_ascii_hexdigit())
-                && !address.is_empty()
-        });
-    }
-    let (address, zone) = match host.split_once('%') {
-        Some((address, zone)) => (address, Some(zone)),
-        None => (host, None),
+    let netloc = if scheme.is_empty() {
+        String::new()
+    } else {
+        netloc
     };
-    address.parse::<Ipv6Addr>().is_ok()
-        && zone.is_none_or(|zone| !zone.is_empty() && !zone.contains('%'))
+    Ok((netloc, path.into()))
 }
 
 /// The lower-cased host and the port, when the URL has a host.
