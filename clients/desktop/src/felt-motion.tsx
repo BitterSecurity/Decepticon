@@ -15,10 +15,11 @@ export type FeltMotion = { state: FeltMotionState; turnId?: string };
 export const idleFeltMotion: FeltMotion = { state: "idle" };
 
 /** Manul FeltMotionPortrait logic for the Decepticon skink only. */
-export function FeltMotionPortrait({ motion, active, restWhenIdle }: {
+export function FeltMotionPortrait({ motion, active, restWhenIdle, size = 320 }: {
   motion: FeltMotion;
   active: boolean;
   restWhenIdle?: boolean;
+  size?: number;
 }) {
   const [allowMotion, setAllowMotion] = useState(false);
   const [settled, setSettled] = useState<string>();
@@ -76,7 +77,8 @@ export function FeltMotionPortrait({ motion, active, restWhenIdle }: {
     data-felt-character="decepticon"
     data-felt-motion={active ? state : "still"}
     src={eligible && readySrc === target ? target : still}
-    alt="" draggable={false} width={320} height={320}
+    alt="" draggable={false} width={size} height={size}
+    style={{ width: size, height: size }}
     onError={event => {
       const img = event.currentTarget;
       if (img.getAttribute("src") !== still) img.src = still;

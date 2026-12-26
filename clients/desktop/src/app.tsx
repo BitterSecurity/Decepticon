@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ComposerExecutionMode } from "./composer-execution-mode";
 import { AtmosphereSwitch } from "./atmosphere-switch";
 import { CompanionAvatar } from "./companion-avatar";
+import { WelcomeSkink } from "./welcome-skink";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
@@ -370,7 +371,7 @@ export function App() {
   const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError || historyError || executionError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
   const chatCurrent = page === "chat" && selected === null ? "page" : undefined;
 
-  return <div className="desktop-companion" data-atmosphere={atmosphere} data-habitat-phase={atmosphere} data-backdrop="habitat" data-native-mac={nativeMac || undefined}>
+  return <div className="desktop-companion" data-shell-release="manul-parity" data-atmosphere={atmosphere} data-habitat-phase={atmosphere} data-backdrop="habitat" data-native-mac={nativeMac || undefined}>
     <div className="desktop-habitat-layer" aria-hidden="true">
       <div className="desktop-habitat-tone" data-habitat-phase="day" />
       <div className="desktop-habitat-tone" data-habitat-phase="dusk" />
@@ -442,11 +443,11 @@ export function App() {
             <header className="desktop-bar">
               <div className="desktop-identity">
                 <div className="identity-mascot">
-                  <button type="button" className="identity-back" aria-label="Back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>‹</button>
-                  <CompanionAvatar size={168} label="Decepticon" />
+                  {canGoBack ? <button type="button" className="identity-back" aria-label="Back" onClick={() => navigateHistory(-1)}>‹</button> : null}
+                  {!active ? <WelcomeSkink size={168} /> : <CompanionAvatar size={168} label="Security" />}
                 </div>
                 <div className="desktop-identity-labels">
-                  <span className="desktop-identity-name">Decepticon</span>
+                  <span className="desktop-identity-name">Security</span>
                   <span className="desktop-presence sr-only" role="status">{presence}</span>
                 </div>
                 {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}

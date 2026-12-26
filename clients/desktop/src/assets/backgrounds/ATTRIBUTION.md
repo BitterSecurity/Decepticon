@@ -4,7 +4,7 @@ The desktop day habitat uses an original generated landscape (`habitat-overcast-
 
 # Companion art
 
-`assets/companion/manul/idle.webp`, `rest.webp`, and `still.png` are the Manul Decepticon skink motion sprites copied from the Manul reference at `5cc6b036564f9258a6c3c4dc5b134bff67ca9c9a` (`src/assets/brand/decepticon-motion/`). They are used on the welcome identity only, not as an in-app product logo.
+`assets/companion/welcome-skink.png` is the MS Choi welcome reference felt skink (single avatar on the welcome screen). `assets/companion/decepticon-motion/*` are Manul motion sprites for in-chat felt animation after an engagement starts. None are used as in-app product logos.
 
 # Workspace lake photography
 

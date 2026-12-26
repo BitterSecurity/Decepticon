@@ -564,6 +564,10 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   border-color: color-mix(in srgb, #ffffff88, #ffffff33 var(--habitat-night-mix));
   color: color-mix(in srgb, var(--ink), #f3f3f3 var(--habitat-ink-mix));
 }
+.welcome-skink {
+  object-fit: contain;
+  filter: drop-shadow(0 10px 16px #0000002e);
+}
 .companion-avatar,
 .identity-mascot .desktop-felt-motion-portrait {
   position: relative;
@@ -571,6 +575,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   width: var(--felt-portrait-size);
   height: var(--felt-portrait-size);
   object-fit: contain;
+  background: transparent;
   margin-bottom: -54px;
   user-select: none;
   filter: drop-shadow(0 10px 16px #0000002e);

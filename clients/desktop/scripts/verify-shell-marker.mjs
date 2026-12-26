@@ -1,0 +1,17 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const dist = join(import.meta.dirname, "..", "dist", "assets");
+const js = readdirSync(dist).find(name => /^index-.*\.js$/.test(name));
+if (!js) {
+  console.error("verify-shell-marker: missing dist/assets/index-*.js — run vite build");
+  process.exit(1);
+}
+const bundle = readFileSync(join(dist, js), "utf8");
+const markers = ["desktop-composer-mode", "desktop-rail-home", "welcome-skink", "Decepticon execution mode", "Security"];
+const missing = markers.filter(m => !bundle.includes(m));
+if (missing.length) {
+  console.error("verify-shell-marker: bundle missing", missing.join(", "));
+  process.exit(1);
+}
+console.log("verify-shell-marker: ok", js);
