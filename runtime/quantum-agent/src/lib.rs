@@ -9,6 +9,7 @@ pub mod blue;
 pub mod browser;
 pub mod budget;
 pub mod cloud;
+pub mod contracts;
 pub mod dc_v1;
 pub mod engagement;
 pub mod engagement_backend;
