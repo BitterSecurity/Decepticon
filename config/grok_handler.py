@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 import time
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
@@ -75,7 +76,10 @@ def _grok_auth_path() -> Path:
 
 _cli_auth_cache = FileBackedCache(_grok_auth_path(), read_json_file)
 _legacy_file_cache = FileBackedCache(GROK_TOKENS_PATH, read_json_file)
+# The mount is read-only, so a rotated refresh token may exist only here.
 _refreshed_cli: dict[str, Any] | None = None
+_refreshed_from: str | None = None  # on-disk refresh token it descends from
+_cli_lock = threading.Lock()
 
 
 def _parse_expires_at(value: Any) -> float | None:
@@ -134,7 +138,8 @@ def _cli_session_expired(entry: dict[str, Any]) -> bool:
 def _refresh_cli_session(
     store: dict[str, Any], scope: str, entry: dict[str, Any]
 ) -> dict[str, Any]:
-    global _refreshed_cli
+    global _refreshed_cli, _refreshed_from
+    on_disk = store[scope].get("refresh_token")
     refresh_token = entry.get("refresh_token")
     if not isinstance(refresh_token, str) or not refresh_token:
         raise litellm.AuthenticationError(
@@ -185,6 +190,7 @@ def _refresh_cli_session(
     except OSError:
         _log.info("Grok CLI credential mount is read-only; using the refreshed session in memory")
     _refreshed_cli = updated
+    _refreshed_from = on_disk
     return updated
 
 
@@ -197,6 +203,13 @@ def _cli_store() -> dict[str, Any] | None:
 
 
 def _cli_access_token(force_refresh: bool = False) -> str | None:
+    # Parallel agents must not send the same single-use refresh token twice.
+    with _cli_lock:
+        return _cli_access_token_locked(force_refresh)
+
+
+def _cli_access_token_locked(force_refresh: bool) -> str | None:
+    global _refreshed_cli
     store = _cli_store()
     if not store:
         return None
@@ -204,10 +217,11 @@ def _cli_access_token(force_refresh: bool = False) -> str | None:
     if found is None:
         return None
     scope, entry = found
-    if _refreshed_cli and not force_refresh and not _cli_session_expired(_refreshed_cli):
-        token = _refreshed_cli.get("key")
-        if isinstance(token, str) and token:
-            return token
+    if _refreshed_cli:
+        if entry.get("refresh_token") == _refreshed_from:
+            entry = _refreshed_cli
+        else:
+            _refreshed_cli = None  # the host logged in again
     if force_refresh or _cli_session_expired(entry):
         entry = _refresh_cli_session(store, scope, entry)
     token = entry.get("key")
@@ -302,16 +316,21 @@ def _legacy_access_token(force_refresh: bool = False) -> str | None:
 
 def get_grok_access_token(force_refresh: bool = False) -> str:
     if force_refresh:
-        global _refreshed_cli
-        _refreshed_cli = None
         _cli_auth_cache.invalidate()
         _legacy_file_cache.invalidate()
-    token = _cli_access_token(force_refresh=force_refresh)
+    cli_error: Exception | None = None
+    try:
+        token = _cli_access_token(force_refresh=force_refresh)
+    except litellm.AuthenticationError as exc:
+        # A stale CLI store must not hide a configured fallback credential.
+        cli_error, token = exc, None
     if token:
         return token
     token = _legacy_access_token(force_refresh=force_refresh)
     if token:
         return token
+    if cli_error:
+        raise cli_error
     raise litellm.AuthenticationError(
         message=(
             "No Grok subscription credentials found. Run 'grok login' so "

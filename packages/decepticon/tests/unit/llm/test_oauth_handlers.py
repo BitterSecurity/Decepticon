@@ -683,6 +683,43 @@ class TestGrokCLISubscription:
         grok._refreshed_cli = None
         assert grok.get_grok_access_token() == "subscription-session"
 
+    def _expired_store(self, tmp_path, monkeypatch) -> None:
+        path = tmp_path / "auth.json"
+        entry = {"key": "old", "refresh_token": "r1", "expires_at": "2000-01-01T00:00:00Z"}
+        path.write_text(json.dumps({grok.GROK_CLI_SCOPE: entry}))
+        monkeypatch.setenv("GROK_AUTH_PATH", str(path))
+        monkeypatch.delenv("GROK_ACCESS_TOKEN", raising=False)
+        monkeypatch.delenv("GROK_SESSION_TOKEN", raising=False)
+        # Stands in for the read-only mount.
+        monkeypatch.setattr(grok, "write_json_atomic", lambda *_args: False)
+        monkeypatch.setattr(grok, "_refreshed_cli", None)
+        grok._cli_auth_cache.invalidate()
+
+    def test_forced_refresh_uses_the_rotated_token(self, tmp_path, monkeypatch) -> None:
+        self._expired_store(tmp_path, monkeypatch)
+        sent: list[str] = []
+
+        def fake_refresh(_url: str, payload: dict[str, str], **_kwargs: Any) -> dict[str, Any]:
+            sent.append(payload["refresh_token"])
+            return {"access_token": "new", "refresh_token": "r2", "expires_in": 3600}
+
+        monkeypatch.setattr(grok, "oauth_refresh_request", fake_refresh)
+        grok.get_grok_access_token()
+        grok.get_grok_access_token(force_refresh=True)
+        assert sent == ["r1", "r2"]
+
+    def test_failed_cli_refresh_falls_back_to_env_token(self, tmp_path, monkeypatch) -> None:
+        self._expired_store(tmp_path, monkeypatch)
+        monkeypatch.setenv("GROK_ACCESS_TOKEN", "from-env")
+
+        def reject(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+            raise grok.litellm.AuthenticationError(
+                message="invalid_grant", model="grok-sub", llm_provider="grok-sub"
+            )
+
+        monkeypatch.setattr(grok, "oauth_refresh_request", reject)
+        assert grok.get_grok_access_token() == "from-env"
+
     def test_proxy_request_uses_cli_headers_and_stream(self, monkeypatch) -> None:
         captured: dict[str, Any] = {}
 
