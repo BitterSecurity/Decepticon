@@ -1,6 +1,4 @@
-import { useEffect, useLayoutEffect } from "react";
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useLayoutEffect } from "react";
 import { nativeMac } from "./window-caption";
 
 export type HabitatAtmosphere = "day" | "dusk" | "night";
@@ -22,11 +20,4 @@ export function useAtmosphereChrome(atmosphere: HabitatAtmosphere) {
     el.dataset.nativeMac = nativeMac ? "true" : "false";
     el.dataset.habitatPhase = atmosphere;
   }, [appearance, atmosphere, dark]);
-
-  useEffect(() => {
-    if (!isTauri()) return;
-    void getCurrentWindow()
-      .setTheme(dark ? "dark" : "light")
-      .catch(() => { /* native chrome is best-effort in browser preview */ });
-  }, [dark]);
 }

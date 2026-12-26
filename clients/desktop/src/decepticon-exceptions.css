@@ -50,9 +50,26 @@ button:disabled { cursor: default; }
   width: auto; min-width: 0; height: 30px; padding: 0 8px; border: 0; border-radius: 999px;
   background: transparent; box-shadow: none; font-size: 12px; color: var(--scene-muted);
 }
-html[data-native-mac="true"] .desktop-toolbar {
+.desktop-companion[data-habitat-phase=day] {
+  --habitat-canvas-chrome: #e8e8e8;
+}
+.desktop-companion[data-habitat-phase=dusk] {
+  --habitat-canvas-chrome: #c4c0bc;
+}
+.desktop-companion[data-habitat-phase=night] {
+  --habitat-canvas-chrome: #0b0b0b;
+}
+html[data-native-mac="true"] .desktop-companion[data-backdrop=habitat] {
+  background-color: var(--habitat-canvas-chrome, var(--canvas));
+}
+html[data-native-mac="true"] .desktop-toolbar,
+html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   min-height: 40px;
   padding: 4px 9px 4px 78px;
+  background-color: var(--habitat-canvas-chrome, var(--canvas));
+}
+html[data-native-mac="true"] .desktop-titlebar-drag {
+  background-color: var(--habitat-canvas-chrome, var(--canvas));
 }
 .desktop-menubar-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 8;
@@ -162,6 +179,10 @@ html[data-native-mac="true"] .desktop-toolbar {
 }
 .desktop-transcript {
   padding-inline: 16px;
+}
+.bubble-row.assistant > .welcome-card {
+  width: 100%;
+  margin: 0;
 }
 .welcome-card {
   align-self: flex-start;
