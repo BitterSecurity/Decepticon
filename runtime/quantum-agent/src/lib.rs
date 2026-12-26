@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub mod artifact;
+pub mod assistant_limits;
 pub mod attack_lookup;
 pub mod bash;
 pub mod browser;
