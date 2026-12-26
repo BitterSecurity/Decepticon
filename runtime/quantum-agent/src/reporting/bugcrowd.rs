@@ -1,3 +1,5 @@
+use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
+use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Value, json};
 
 use super::kg::{
@@ -116,10 +118,42 @@ pub async fn report_bugcrowd_csv(min_severity: &str) -> Result<String, String> {
     Ok(python_json(&json!({"rows": rows, "csv": csv})))
 }
 
+pub fn tool() -> ToolRef {
+    tool_fn(
+        "report_bugcrowd_csv",
+        "Render the current graph as a Bugcrowd CSV submission bundle.",
+        json!({
+            "type": "object",
+            "properties": {
+                "min_severity": {"type": "string", "default": "medium"}
+            }
+        }),
+        |args, _runtime: ToolRuntime| async move {
+            let min_severity = args
+                .get("min_severity")
+                .and_then(Value::as_str)
+                .unwrap_or("medium");
+            match report_bugcrowd_csv(min_severity).await {
+                Ok(payload) => Ok::<_, Fail>(Value::String(payload)),
+                Err(error) => Err(Fail::Py("ValueError", error)),
+            }
+        },
+    )
+    .into_ref()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
+
+    use crate::agent::{AgentBuild, build_agent};
     use crate::reporting::kg::Node;
+    use crate::reporting::kg::tests::{clear_report_env, env_lock};
+    use crate::roles;
+    use quantum_agent_harness::prelude::{
+        BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
+    };
     use serde_json::{Map, json};
 
     fn vuln(label: &str, severity: &str, created_at: f64, extra: Map<String, Value>) -> Node {
@@ -173,5 +207,128 @@ mod tests {
         let lines: Vec<_> = csv.split("\r\n").filter(|line| !line.is_empty()).collect();
         assert_eq!(lines[1], "earlier,high,,,,,,,");
         assert_eq!(lines[2], "later,high,,,,,,,");
+    }
+
+    async fn wait_until_reporting_idle() {
+        for _ in 0..300 {
+            let busy = {
+                let _guard = env_lock();
+                crate::reporting::kg::active_engagement().is_some()
+            };
+            if !busy {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let _guard = env_lock();
+        clear_report_env();
+    }
+
+    async fn invoke_unattached(args: Value) -> String {
+        for _ in 0..40 {
+            wait_until_reporting_idle().await;
+            if let Ok(payload) = try_invoke_unattached(args.clone()).await {
+                return payload;
+            }
+        }
+        panic!("report_bugcrowd_csv stayed blocked by another reporting env");
+    }
+
+    async fn try_invoke_unattached(args: Value) -> Result<String, String> {
+        let backend: BackendRef = Arc::new(StateBackend);
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "report_bugcrowd_csv",
+                        args,
+                        "bugcrowd-1",
+                    )],
+                ),
+                json!("Done."),
+            ])),
+            role: "analyst".into(),
+            system_prompt: "Export the report.".into(),
+            backend,
+            subagents: vec![],
+            tools: vec![tool()],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap();
+        let state = Arc::new(graph)
+            .invoke(json!({"messages": [{"role": "user", "content": "Write the Bugcrowd CSV"}]}))
+            .await
+            .map_err(|error| format!("{error:?}"))?
+            .value;
+        let message = state["messages"]
+            .as_array()
+            .and_then(|messages| {
+                messages.iter().find(|message| {
+                    message.get("tool_call_id").and_then(Value::as_str) == Some("bugcrowd-1")
+                })
+            })
+            .ok_or_else(|| "missing report_bugcrowd_csv tool message".to_string())?;
+        Ok(untrusted_payload(&messages::content_text(message)))
+    }
+
+    fn untrusted_payload(text: &str) -> String {
+        text.strip_prefix("<untrusted_tool_output>\n")
+            .and_then(|value| value.strip_suffix("\n</untrusted_tool_output>"))
+            .unwrap_or(text)
+            .to_owned()
+    }
+
+    #[test]
+    fn tool_schema_keeps_optional_min_severity() {
+        let schema = tool();
+        assert_eq!(schema.name(), "report_bugcrowd_csv");
+        let properties = schema.args_schema()["properties"].as_object().unwrap();
+        assert_eq!(
+            properties["min_severity"],
+            json!({"type": "string", "default": "medium"})
+        );
+        assert!(schema.args_schema().get("required").is_none());
+    }
+
+    #[tokio::test]
+    async fn unattached_tool_defaults_min_severity_to_medium() {
+        let payload = invoke_unattached(json!({})).await;
+        assert_eq!(
+            payload,
+            "{\n  \"rows\": 0,\n  \"csv\": \"title,severity,cwe,url,description,recommendation,poc,cvss_vector,cvss_score\\r\\n\"\n}"
+        );
+    }
+
+    #[tokio::test]
+    async fn unattached_tool_honors_explicit_min_severity() {
+        let payload = invoke_unattached(json!({"min_severity": "low"})).await;
+        assert_eq!(
+            payload,
+            "{\n  \"rows\": 0,\n  \"csv\": \"title,severity,cwe,url,description,recommendation,poc,cvss_vector,cvss_score\\r\\n\"\n}"
+        );
+    }
+
+    #[test]
+    fn tools_stay_unattached_on_live_roles() {
+        let backend: BackendRef = Arc::new(StateBackend);
+        for role in ["analyst", "recon", "exploit", "finding_reporter"] {
+            let names: Vec<_> = roles::standard_tools(role, &[], &[], &[], &backend)
+                .iter()
+                .map(|tool| tool.name().to_string())
+                .collect();
+            assert!(
+                !names
+                    .iter()
+                    .any(|attached| attached == "report_bugcrowd_csv"),
+                "{role} attached report_bugcrowd_csv"
+            );
+        }
     }
 }

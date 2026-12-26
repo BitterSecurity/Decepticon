@@ -1,3 +1,5 @@
+use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
+use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Value, json};
 
 use super::kg::{KnowledgeGraph, Node, load_for_reporting, prop_or_empty, python_json, python_str};
@@ -185,11 +187,40 @@ pub async fn report_hackerone(finding_id: &str) -> Result<String, String> {
     ))
 }
 
+pub fn tool() -> ToolRef {
+    tool_fn(
+        "report_hackerone",
+        "Render a HackerOne-style markdown report for a finding or vulnerability node.",
+        json!({
+            "type": "object",
+            "properties": {
+                "finding_id": {"type": "string"}
+            },
+            "required": ["finding_id"]
+        }),
+        |args, _runtime: ToolRuntime| async move {
+            let finding_id = args.get("finding_id").and_then(Value::as_str).unwrap_or("");
+            match report_hackerone(finding_id).await {
+                Ok(payload) => Ok::<_, Fail>(Value::String(payload)),
+                Err(error) => Err(Fail::Py("ValueError", error)),
+            }
+        },
+    )
+    .into_ref()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
+
+    use crate::agent::{AgentBuild, build_agent};
     use crate::reporting::kg::tests::{clear_report_env, env_lock};
     use crate::reporting::kg::{Edge, Node};
+    use crate::roles;
+    use quantum_agent_harness::prelude::{
+        BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
+    };
     use serde_json::{Map, json};
 
     fn finding(label: &str, props: Map<String, Value>) -> Node {
@@ -333,5 +364,113 @@ mod tests {
         assert!(!error.is_empty());
         let _guard = env_lock();
         clear_report_env();
+    }
+
+    async fn wait_until_reporting_idle() {
+        for _ in 0..300 {
+            let busy = {
+                let _guard = env_lock();
+                crate::reporting::kg::active_engagement().is_some()
+            };
+            if !busy {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let _guard = env_lock();
+        clear_report_env();
+    }
+
+    async fn invoke_unattached(args: Value) -> String {
+        for _ in 0..40 {
+            wait_until_reporting_idle().await;
+            if let Ok(payload) = try_invoke_unattached(args.clone()).await {
+                return payload;
+            }
+        }
+        panic!("report_hackerone stayed blocked by another reporting env");
+    }
+
+    async fn try_invoke_unattached(args: Value) -> Result<String, String> {
+        let backend: BackendRef = Arc::new(StateBackend);
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "report_hackerone",
+                        args,
+                        "hackerone-1",
+                    )],
+                ),
+                json!("Done."),
+            ])),
+            role: "analyst".into(),
+            system_prompt: "Export the report.".into(),
+            backend,
+            subagents: vec![],
+            tools: vec![tool()],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .unwrap();
+        let state = Arc::new(graph)
+            .invoke(
+                json!({"messages": [{"role": "user", "content": "Write the HackerOne report"}]}),
+            )
+            .await
+            .map_err(|error| format!("{error:?}"))?
+            .value;
+        let message = state["messages"]
+            .as_array()
+            .and_then(|messages| {
+                messages.iter().find(|message| {
+                    message.get("tool_call_id").and_then(Value::as_str) == Some("hackerone-1")
+                })
+            })
+            .ok_or_else(|| "missing report_hackerone tool message".to_string())?;
+        Ok(untrusted_payload(&messages::content_text(message)))
+    }
+
+    fn untrusted_payload(text: &str) -> String {
+        text.strip_prefix("<untrusted_tool_output>\n")
+            .and_then(|value| value.strip_suffix("\n</untrusted_tool_output>"))
+            .unwrap_or(text)
+            .to_owned()
+    }
+
+    #[test]
+    fn tool_schema_requires_finding_id() {
+        let schema = tool();
+        assert_eq!(schema.name(), "report_hackerone");
+        let properties = schema.args_schema()["properties"].as_object().unwrap();
+        assert!(properties.contains_key("finding_id"));
+        assert_eq!(schema.args_schema()["required"], json!(["finding_id"]));
+    }
+
+    #[tokio::test]
+    async fn unattached_tool_returns_missing_node_json() {
+        let payload = invoke_unattached(json!({"finding_id": "missing"})).await;
+        assert_eq!(payload, "{\n  \"error\": \"no node missing in graph\"\n}");
+    }
+
+    #[test]
+    fn tools_stay_unattached_on_live_roles() {
+        let backend: BackendRef = Arc::new(StateBackend);
+        for role in ["analyst", "recon", "exploit", "finding_reporter"] {
+            let names: Vec<_> = roles::standard_tools(role, &[], &[], &[], &backend)
+                .iter()
+                .map(|tool| tool.name().to_string())
+                .collect();
+            assert!(
+                !names.iter().any(|attached| attached == "report_hackerone"),
+                "{role} attached report_hackerone"
+            );
+        }
     }
 }
