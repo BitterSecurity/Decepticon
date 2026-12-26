@@ -6,8 +6,9 @@
 .desktop-chat-message-user, .desktop-chat-message-assistant {
   padding: 10px 16px;
   border-radius: 18px;
-  width: fit-content;
+  width: max-content;
   max-width: 85%;
+  overflow-wrap: break-word;
   background: var(--muted);
 }
 .desktop-chat-message-user { align-self: flex-end; }

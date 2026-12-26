@@ -190,8 +190,9 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   margin-top: 8px;
 }
 .welcome-card .desktop-chat-message-assistant {
-  width: fit-content;
+  width: max-content;
   max-width: 85%;
+  overflow-wrap: break-word;
 }
 .welcome-card .desktop-chat-message-assistant p {
   margin: 0;
@@ -207,8 +208,14 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 .bubble {
   padding: 10px 16px; border: 1px solid var(--shell-edge); border-radius: 18px;
   background: var(--scene-control); color: var(--scene-ink);
-  font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap;
-  text-align: start; width: fit-content; max-width: min(85%, 42rem);
+  font-size: 14px; line-height: 1.7; overflow-wrap: break-word; white-space: pre-wrap;
+  text-align: start; max-width: min(85%, 42rem);
+}
+.bubble-row.assistant .bubble {
+  width: max-content;
+}
+.bubble-row.user .bubble {
+  width: max-content;
 }
 .bubble-row.user .bubble { background: var(--secondary); }
 .pending-note { display: flex; align-items: center; gap: 8px; margin-top: 5px; color: var(--muted-foreground); font-size: 11px; }
