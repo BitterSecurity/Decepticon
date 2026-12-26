@@ -28,11 +28,15 @@ the obligation list; the map and the contract do not close an obligation.
 ### Claude OAuth refusal as `content_filter`
 
 - Source: #1456, #1822. The shared LiteLLM handler now reports refusals as
-  `finish_reason: content_filter` with `stop_details`.
-- Rust: expected to raise `ContentFilterFinishReasonError` on
-  `content_filter`; not yet exercised end to end.
-- Closed by: a Rust run against a refusal response surfaces the content-filter
-  error instead of an empty turn.
+  `finish_reason: content_filter` with `stop_details`. Maintainer decision:
+  ordinary invoke and stream match Python.
+- Rust: On `3ccb3ed8`, ordinary invoke and stream keep the empty turn and
+  `finish_reason: content_filter`, matching Python. They do not raise
+  `ContentFilterFinishReasonError`.
+- Closed by: A later merged PR independently verifies a Rust ordinary invoke
+  and stream against a refusal response. Both keep the empty turn and
+  `finish_reason: content_filter`. Neither raises
+  `ContentFilterFinishReasonError`.
 
 ## Closed
 
