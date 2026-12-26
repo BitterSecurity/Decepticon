@@ -5,6 +5,7 @@ use decepticon_quantum_runtime::opscontrol::{self, OpsClient, OpsNotificationMid
 use decepticon_quantum_runtime::{
     AgentBuild,
     agent::{intake, prompt},
+    assistant_limits,
     bash::admitted_bash_tools,
     browser::admitted_browser_tools,
     build_agent, build_autohunt_agent, dc_v1,
@@ -122,7 +123,7 @@ fn main() {
     unsafe {
         std::env::set_var(
             "QUANTUM_AGENT_DEFAULT_RECURSION_LIMIT",
-            step_budget::effective_recursion_limit(step_limit).to_string(),
+            step_budget::effective_recursion_limit(step_limit, None).to_string(),
         );
     }
     let healthcheck = std::env::args().nth(1).as_deref() == Some("healthcheck");
@@ -316,9 +317,11 @@ fn main() {
             let environment = specialist_environment.clone();
             setup.graph("vulnresearch", move || environment.build_vulnresearch())?;
         }
+        let limits = assistant_limits::graph_limits(&setup.graphs, step_limit);
         setup.routes(
             operator_api::routes(setup.graphs.ids()).merge(dc_v1::routes(dc_v1::loopback_base())),
         );
+        assistant_limits::spawn_seed(limits);
         Ok(())
     });
 }
