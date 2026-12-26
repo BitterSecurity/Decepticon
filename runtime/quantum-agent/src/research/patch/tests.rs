@@ -5,6 +5,7 @@ use std::sync::Mutex as StdMutex;
 use crate::roles;
 use crate::sandbox::client::SessionRequest;
 use crate::{AgentBuild, build_agent};
+use neo4rs::query;
 use quantum_agent_harness::prelude::{
     BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
 };
@@ -252,7 +253,10 @@ async fn propose_links_existing_finding_and_skips_missing() {
         let graph = store.graph.lock().expect("graph");
         assert_eq!(graph.nodes[patch_id].props["finding_id"], finding_id);
         assert!(graph.edges.values().any(|edge| {
-            edge.src == patch_id && edge.dst == finding_id && edge.kind == "PATCHES"
+            edge.src == patch_id
+                && edge.dst == finding_id
+                && edge.kind == "PATCHES"
+                && edge.id == edge_id(patch_id, "PATCHES", &finding_id, "finding")
         }));
     }
     let skipped = parse(
@@ -752,6 +756,130 @@ async fn production_tools_fail_closed_without_neo4j() {
         error.contains("KGStore missing required env vars") || error.contains("KGStoreConfigError"),
         "{error}"
     );
+}
+
+fn neo4j_configured() -> bool {
+    [
+        "DECEPTICON_NEO4J_URI",
+        "DECEPTICON_NEO4J_USER",
+        "DECEPTICON_NEO4J_PASSWORD",
+    ]
+    .iter()
+    .all(|key| {
+        std::env::var(key)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .is_some()
+    })
+}
+
+#[tokio::test]
+#[ignore = "requires DECEPTICON_NEO4J_* and an isolated live Neo4j database"]
+async fn live_neo4j_matches_python_edge_identity_and_scope() {
+    assert!(neo4j_configured(), "DECEPTICON_NEO4J_* must be set");
+    let engagement = format!("patch-live-{}", uuid::Uuid::new_v4().simple());
+    let store = Neo4jPatchStore::default();
+    store.ready().await.expect("neo4j");
+    let graph = store.graph().await.expect("graph");
+    let vuln_id = legacy_id("Vulnerability", "app.py:search_products:sqli");
+    let finding_id = legacy_id("Finding", "finding::demo");
+    let host_id = legacy_id("Host", "edge-host");
+    graph
+        .run(
+            query(
+                "MERGE (v:Vulnerability {key: $vkey, engagement: $engagement}) \
+                 SET v.label = 'SQLi in product search', v._legacy_id = $vid, \
+                     v.severity = 'high', v.validated = true \
+                 MERGE (f:Finding {key: $fkey, engagement: $engagement}) \
+                 SET f.label = 'demo finding', f._legacy_id = $fid \
+                 MERGE (h:Host {key: $hkey, engagement: $engagement}) \
+                 SET h.label = 'edge-host', h._legacy_id = $hid \
+                 MERGE (h)-[r:HAS_VULN]->(v) SET r.weight = 1.0",
+            )
+            .param("engagement", engagement.as_str())
+            .param("vkey", "app.py:search_products:sqli")
+            .param("vid", vuln_id.as_str())
+            .param("fkey", "finding::demo")
+            .param("fid", finding_id.as_str())
+            .param("hkey", "edge-host")
+            .param("hid", host_id.as_str()),
+        )
+        .await
+        .expect("seed");
+    let raw = propose(
+        &store,
+        &engagement,
+        &vuln_id,
+        "--- a/app.py\n+++ b/app.py\n- old\n+ new\n",
+        "fix(api): parameterize product search",
+        &finding_id,
+        false,
+    )
+    .await
+    .expect("propose");
+    let result = parse(&raw);
+    assert_eq!(result["stats"]["edges"], 2);
+    assert_eq!(result["stats"]["edge.PATCHES"], 2);
+    assert!(result["stats"].get("edge.HAS_VULN").is_none());
+    let loaded = store.load(&engagement).await.expect("load");
+    let finding_edge = loaded
+        .edges
+        .values()
+        .find(|edge| edge.dst == finding_id)
+        .expect("finding edge");
+    assert_eq!(
+        finding_edge.id,
+        edge_id(result["id"].as_str().unwrap(), "PATCHES", &finding_id, "")
+    );
+    let mut keys = graph
+        .execute(
+            query(
+                "MATCH (s)-[r:PATCHES]->(d) WHERE s.engagement = $engagement \
+                 RETURN r.key AS key ORDER BY r.key",
+            )
+            .param("engagement", engagement.as_str()),
+        )
+        .await
+        .expect("keys");
+    let mut stored = Vec::new();
+    while let Some(row) = keys.next().await.expect("row") {
+        stored.push(row.get::<String>("key").expect("key"));
+    }
+    stored.sort();
+    assert_eq!(
+        stored,
+        vec!["4e69f47a1d4e3053".to_string(), "finding".to_string()]
+    );
+    let mut unscoped = graph
+        .execute(
+            query(
+                "MATCH (h:Host)-[r:HAS_VULN]->(v:Vulnerability) \
+                 WHERE h.engagement = $engagement \
+                 RETURN r.engagement AS engagement, r.key AS key",
+            )
+            .param("engagement", engagement.as_str()),
+        )
+        .await
+        .expect("unscoped");
+    let row = unscoped.next().await.expect("row").expect("has_vuln");
+    assert!(
+        row.get::<Option<String>>("engagement")
+            .ok()
+            .flatten()
+            .is_none()
+    );
+    assert!(unscoped.next().await.expect("end").is_none());
+
+    let python_engagement = "py-verify-b";
+    let python_loaded = store.load(python_engagement).await.expect("python graph");
+    if python_loaded.nodes.contains_key(&vuln_id) {
+        let loaded_finding = python_loaded
+            .edges
+            .values()
+            .find(|edge| edge.dst == finding_id && edge.kind == "PATCHES")
+            .expect("python finding edge");
+        assert_eq!(loaded_finding.id, "82a116282a63bbfe");
+    }
 }
 
 #[test]

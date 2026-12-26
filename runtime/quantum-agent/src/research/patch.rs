@@ -754,8 +754,9 @@ impl PatchStore for Neo4jPatchStore {
                 graph,
                 query(
                     "MATCH (s)-[r]->(d) \
-                     WHERE s.engagement = $engagement AND d.engagement = $engagement \
-                     RETURN type(r) AS kind, coalesce(r.weight, 1.0) AS weight, r.key AS key, \
+                     WHERE s.engagement = $engagement AND r.engagement = $engagement \
+                       AND d.engagement = $engagement \
+                     RETURN type(r) AS kind, coalesce(r.weight, 1.0) AS weight, \
                             s._legacy_id AS src_id, s.key AS src_key, head(labels(s)) AS src_kind, \
                             d._legacy_id AS dst_id, d.key AS dst_key, head(labels(d)) AS dst_kind, \
                             properties(r) AS props",
@@ -775,13 +776,7 @@ impl PatchStore for Neo4jPatchStore {
                     .filter(|value| !value.is_empty())
                     .unwrap_or_else(|| legacy_id(&dst_kind, &dst_key));
                 let kind: String = field(&row, "kind")?;
-                let key: String = field(&row, "key").unwrap_or_default();
                 let weight: f64 = field(&row, "weight").unwrap_or(1.0);
-                let id = if key.is_empty() {
-                    edge_id(&src, &kind, &dst, "")
-                } else {
-                    key.clone()
-                };
                 let mut props: Value = field(&row, "props").unwrap_or_else(|_| json!({}));
                 if let Some(map) = props.as_object_mut() {
                     for reserved in [
@@ -796,6 +791,13 @@ impl PatchStore for Neo4jPatchStore {
                         map.remove(reserved);
                     }
                 }
+                let props = props.as_object().cloned().unwrap_or_default();
+                let edge_key = props
+                    .get("key")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                let id = edge_id(&src, &kind, &dst, &edge_key);
                 snapshot.edges.insert(
                     id.clone(),
                     GraphEdge {
@@ -804,7 +806,7 @@ impl PatchStore for Neo4jPatchStore {
                         dst,
                         kind,
                         weight,
-                        props: props.as_object().cloned().unwrap_or_default(),
+                        props,
                     },
                 );
             }
@@ -850,15 +852,18 @@ impl PatchStore for Neo4jPatchStore {
                 if !CANONICAL_EDGE_KINDS.contains(&edge.kind.as_str()) {
                     return Err(format!("unsupported edge kind {}", edge.kind));
                 }
+                let props = BoltType::try_from(Value::Object(edge.props.clone()))
+                    .map_err(|error| error.to_string())?;
                 graph
                     .run(
                         query(&format!(
                             "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src \
                              MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst \
                              MERGE (s)-[r:{} {{key: $edge_key, engagement: $engagement}}]->(d) \
-                             ON CREATE SET r.firstseen = $now, r.created_by = 'legacy_shim', \
-                                 r.source_episode_id = 'legacy' \
-                             SET r.lastupdated = $now, r.weight = $weight",
+                             ON CREATE SET r.firstseen = $now, r.lastupdated = $now, \
+                                 r.weight = $weight, r.created_by = 'legacy_shim', \
+                                 r.source_episode_id = 'legacy', r += $props \
+                             ON MATCH SET r.lastupdated = $now, r.weight = $weight",
                             edge.kind
                         ))
                         .param("engagement", engagement)
@@ -866,7 +871,8 @@ impl PatchStore for Neo4jPatchStore {
                         .param("dst", edge.dst.as_str())
                         .param("edge_key", edge.id.as_str())
                         .param("now", now)
-                        .param("weight", edge.weight),
+                        .param("weight", edge.weight)
+                        .param("props", props),
                     )
                     .await
                     .map_err(|error| error.to_string())?;
