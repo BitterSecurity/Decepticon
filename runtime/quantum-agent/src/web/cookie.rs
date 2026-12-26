@@ -168,19 +168,21 @@ pub fn tool() -> ToolRef {
         json!({
             "type": "object",
             "properties": {
-                "name": {"type": "string"},
-                "value": {"type": "string"},
-                "secure": {"type": "boolean", "default": false},
-                "http_only": {"type": "boolean", "default": false},
-                "same_site": {"type": "string", "default": ""}
-            },
-            "required": ["name", "value"]
+                "name": {},
+                "value": {},
+                "secure": {},
+                "http_only": {},
+                "same_site": {}
+            }
         }),
         |args, _runtime: ToolRuntime| async move {
-            let (name, value, secure, http_only, same_site) = parse_args(&args)?;
-            Ok::<_, Fail>(Value::String(cookie_audit(
-                &name, &value, secure, http_only, &same_site,
-            )))
+            match parse_args(&args) {
+                Ok((name, value, secure, http_only, same_site)) => Ok::<_, Fail>(Value::String(
+                    cookie_audit(&name, &value, secure, http_only, &same_site),
+                )),
+                Err(Fail::Py(_, message)) => Ok(Value::String(message)),
+                Err(other) => Err(other),
+            }
         },
     )
     .into_ref()
@@ -1542,10 +1544,72 @@ mod tests {
             text,
             cookie_audit("sessionid", "abcdefghij1234567890abcdef", false, false, "")
         );
-        let missing = invoke_tool(json!({})).await;
-        assert!(
-            missing.contains("ValidationError") || missing.contains("Field required"),
-            "{missing}"
+        let missing = untrusted_payload(&invoke_tool(json!({})).await);
+        assert_eq!(
+            missing,
+            "2 validation errors for cookie_audit\nname\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nvalue\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing"
+        );
+    }
+
+    #[tokio::test]
+    async fn graph_path_matches_python_invoke_validation() {
+        let cases = [
+            (
+                json!({"name": "a", "value": "b", "secure": " true"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value=' true', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "true "}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='true ', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": " false"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value=' false', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "\ttrue"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='\\ttrue', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": " TRUE"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value=' TRUE', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "http_only": " yes"}),
+                "1 validation error for cookie_audit\nhttp_only\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value=' yes', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a"}),
+                "1 validation error for cookie_audit\nvalue\n  Field required [type=missing, input_value={'name': 'a'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+            ),
+            (
+                json!({"name": 1, "value": "b"}),
+                "1 validation error for cookie_audit\nname\n  Input should be a valid string [type=string_type, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "maybe"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='maybe', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "same_site": true}),
+                "1 validation error for cookie_audit\nsame_site\n  Input should be a valid string [type=string_type, input_value=True, input_type=bool]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+            ),
+        ];
+        for (args, expected) in cases {
+            let text = untrusted_payload(&invoke_tool(args.clone()).await);
+            assert_eq!(text, expected, "{args}");
+        }
+        let accepted = untrusted_payload(
+            &invoke_tool(json!({
+                "name": "sessionid",
+                "value": "abcdefghij1234567890abcdef",
+                "secure": "true"
+            }))
+            .await,
+        );
+        assert_eq!(
+            accepted,
+            cookie_audit("sessionid", "abcdefghij1234567890abcdef", true, false, "")
         );
     }
 }
