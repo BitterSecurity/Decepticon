@@ -437,7 +437,7 @@ export function App() {
               {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
                 <div ref={content} className="transcript-content">
-                  {!active && <div className="bubble-row assistant"><div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div></div>}
+                  {!active && <div className="desktop-chat-message desktop-chat-message-assistant welcome-card" role="region" aria-label="Welcome"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
                   {first && <div className="bubble-row user"><div className="bubble">{first.content}</div></div>}
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
                   {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><div className="bubble">{executionText(event)}</div></div>)}
