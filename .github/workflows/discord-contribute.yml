@@ -1,0 +1,37 @@
+name: Discord contribute notification
+
+# pull_request_target is required so merged fork PRs can read the
+# repository webhook secret. This workflow never checks out pull-request
+# code: checkout uses the default branch, and every pull-request field
+# is passed through env: before Python serializes the Discord payload.
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  pr-merged:
+    name: Notify Discord #contribute of a merged pull request
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Send pull request notification
+        env:
+          DISCORD_CONTRIBUTE_WEBHOOK: ${{ secrets.DISCORD_CONTRIBUTE_WEBHOOK }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+          REPOSITORY: ${{ github.repository }}
+        run: python3 .github/scripts/discord_notify.py pr-merged

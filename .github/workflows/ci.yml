@@ -89,6 +89,10 @@ jobs:
               # Scanner policy tests must also run for config-only changes.
               - '.github/workflows/todo-to-issue.yml'
               - '.github/todo-python-language.json'
+              - '.github/scripts/**'
+              - '.github/workflows/discord-releases.yml'
+              - '.github/workflows/discord-contribute.yml'
+              - '.github/workflows/vouch-command.yml'
             cli:
               - 'clients/cli/**'
               - 'clients/shared/**'

@@ -18,11 +18,13 @@ HARNESS = r"""
 const fs = require('fs');
 const [scriptPath, scenarioJson] = process.argv.slice(2);
 const run = new (Object.getPrototypeOf(async function () {}).constructor)(
-  'github', 'context', fs.readFileSync(scriptPath, 'utf8'));
+  'github', 'context', 'core', fs.readFileSync(scriptPath, 'utf8'));
 const scenario = JSON.parse(scenarioJson);
 const store = { content: scenario.initial, sha: 0, commits: 0 };
 const log = [];
+const outputs = [];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
+const core = { setOutput: (name, value) => outputs.push({ name, value }) };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 function client(author) {
@@ -60,21 +62,24 @@ const context = (author) => ({
   repo: { owner: 'BitterSecurity', repo: 'Decepticon' },
   payload: {
     comment: { user: { login: 'maintainer' } },
-    discussion: { number: 1, user: { login: author } },
+    discussion: { number: 1, user: { login: author }, html_url: `https://github.com/BitterSecurity/Decepticon/discussions/1` },
     repository: { default_branch: 'main' },
   },
 });
 
-Promise.allSettled(scenario.authors.map((a) => run(client(a), context(a)))).then((results) => {
+Promise.allSettled(scenario.authors.map((a) => run(client(a), context(a), core))).then((results) => {
   const errors = results.filter((r) => r.status === 'rejected').map((r) => String(r.reason.message));
-  process.stdout.write('\nRESULT ' + JSON.stringify({ content: store.content, commits: store.commits, log, errors }) + '\n');
+  process.stdout.write('\nRESULT ' + JSON.stringify({ content: store.content, commits: store.commits, log, errors, outputs }) + '\n');
 });
 """
 
 
 def vouch_script() -> str:
     workflow = yaml.safe_load(WORKFLOW.read_text())
-    return workflow["jobs"]["process-vouch"]["steps"][0]["with"]["script"]
+    for step in workflow["jobs"]["process-vouch"]["steps"]:
+        if step.get("id") == "vouch":
+            return step["with"]["script"]
+    raise AssertionError("vouch-command.yml is missing the process /vouch step")
 
 
 def run_vouch(
@@ -102,6 +107,8 @@ def test_concurrent_vouches_all_land(tmp_path: Path) -> None:
     assert result["commits"] == len(authors)
     for author in authors:
         assert {"author": author, "closed": True} in result["log"]
+        assert {"name": "newly_vouched", "value": "true"} in result["outputs"]
+        assert {"name": "handle", "value": author} in result["outputs"]
 
 
 def test_unreadable_vouch_list_fails_the_run(tmp_path: Path) -> None:
@@ -121,9 +128,21 @@ def test_already_vouched_closes_without_commit(tmp_path: Path) -> None:
         },
         {"author": "Contributor", "closed": True},
     ]
+    assert {"name": "newly_vouched", "value": "false"} in result["outputs"]
 
 
 def test_runs_are_not_queued_behind_a_concurrency_group() -> None:
     workflow = yaml.safe_load(WORKFLOW.read_text())
     assert "concurrency" not in workflow
     assert "concurrency" not in workflow["jobs"]["process-vouch"]
+
+
+def test_new_vouch_notifies_discord_without_failing_the_vouch() -> None:
+    workflow = yaml.safe_load(WORKFLOW.read_text())
+    steps = workflow["jobs"]["process-vouch"]["steps"]
+    notify = next(step for step in steps if step.get("name") == "Notify Discord of new vouch")
+    assert notify["if"] == "steps.vouch.outputs.newly_vouched == 'true'"
+    assert notify["continue-on-error"] is True
+    assert notify["env"]["VOUCH_HANDLE"] == "${{ steps.vouch.outputs.handle }}"
+    assert "DISCORD_CONTRIBUTE_WEBHOOK" in notify["env"]
+    assert "discord_notify.py vouch" in notify["run"]
