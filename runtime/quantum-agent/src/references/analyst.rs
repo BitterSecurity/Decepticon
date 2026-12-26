@@ -614,7 +614,7 @@ mod tests {
             )
             .unwrap();
         });
-        crate::references::generation::wait_for_publish_window_pause();
+        crate::references::generation::wait_for_publish_window_pause(root.path());
         assert!(!repo.exists());
         let load_root = root.path().to_path_buf();
         let (sender, receiver) = std::sync::mpsc::channel();
@@ -631,7 +631,7 @@ mod tests {
         let returned_during_window = receiver
             .recv_timeout(std::time::Duration::from_millis(200))
             .is_ok();
-        crate::references::generation::release_publish_window_pause();
+        crate::references::generation::release_publish_window_pause(root.path());
         swap.join().expect("publish swap");
         let hits = loader.join().expect("grep load");
         assert!(
