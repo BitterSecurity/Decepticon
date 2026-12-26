@@ -157,6 +157,20 @@ impl Command {
         copied
     }
 
+    /// `cmd.Start()` without a later wait: the child outlives the launcher.
+    pub fn start(self) -> Result<()> {
+        let path = resolve(&self.name)?;
+        let mut command = self.prepare(&path);
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        command
+            .spawn()
+            .map(drop)
+            .map_err(|err| start_error(&path, &err))
+    }
+
     /// `cmd.Output()`, keeping what the child printed before it failed.
     pub fn output(self, ctx: &Context) -> Output {
         let (out, err) = (Shared::default(), Shared::default());
