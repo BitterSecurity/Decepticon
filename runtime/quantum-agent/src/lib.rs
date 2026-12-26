@@ -35,6 +35,7 @@ pub mod opscontrol;
 pub mod orchestration;
 pub mod planning;
 pub mod prompt_injection_shield;
+pub mod proxy;
 pub(crate) mod proxy_key;
 pub(crate) mod python_json;
 pub(crate) mod python_tool;

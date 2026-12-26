@@ -29,8 +29,12 @@ pub(crate) fn loads(text: &str) -> Result<Py, Fail> {
 /// Python `json.loads(data)` for bytes in UTF-8, with or without a BOM.
 pub(crate) fn loads_bytes(data: &[u8]) -> Result<Py, Fail> {
     let data = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
-    let text = std::str::from_utf8(data).map_err(|error| utf8_error(data, error))?;
-    loads(text)
+    loads(decode_utf8(data)?)
+}
+
+/// Python `data.decode("utf-8")`.
+pub(crate) fn decode_utf8(data: &[u8]) -> Result<&str, Fail> {
+    std::str::from_utf8(data).map_err(|error| utf8_error(data, error))
 }
 
 fn utf8_error(data: &[u8], error: std::str::Utf8Error) -> Fail {

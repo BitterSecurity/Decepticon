@@ -1,0 +1,660 @@
+{
+ "specs": {
+  "proxy_list_requests": {
+   "description": "List captured HTTP requests from Caido's traffic history.\n\nArgs:\n    project: Optional Caido project ID to scope the listing.\n    limit: Maximum number of recent requests to return (default 50).\n    filter: Optional Caido filter expression (e.g. ``host=target.example``).",
+   "properties": {
+    "project": {
+     "type": "string",
+     "default": ""
+    },
+    "limit": {
+     "type": "integer",
+     "default": 50
+    },
+    "filter": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": null
+  },
+  "proxy_view_request": {
+   "description": "View a single captured HTTP request by id (full headers + body).",
+   "properties": {
+    "request_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "request_id"
+   ]
+  },
+  "proxy_send_request": {
+   "description": "Send a one-off HTTP request through Caido and capture the response.\n\nArgs:\n    method: HTTP verb, e.g. ``GET`` / ``POST``.\n    url: Absolute target URL.\n    headers_json: Optional JSON object of header name -> value.\n    body: Optional request body string.",
+   "properties": {
+    "method": {
+     "type": "string"
+    },
+    "url": {
+     "type": "string"
+    },
+    "headers_json": {
+     "type": "string",
+     "default": ""
+    },
+    "body": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "method",
+    "url"
+   ]
+  },
+  "proxy_repeat_request": {
+   "description": "Replay an existing captured request, optionally mutating fields.\n\nArgs:\n    request_id: Id of the captured request to replay.\n    mutations_json: Optional JSON object describing mutations\n        (e.g. ``{\"headers\": {\"X-User\": \"admin\"}, \"path\": \"/admin\"}``).",
+   "properties": {
+    "request_id": {
+     "type": "string"
+    },
+    "mutations_json": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "request_id"
+   ]
+  },
+  "proxy_scope_rules": {
+   "description": "Read or update Caido scope (in-scope / out-of-scope host patterns).\n\nArgs:\n    action: ``list`` (read) or ``set`` (replace) or ``add`` (append).\n    in_scope: Comma-separated host / CIDR patterns to include.\n    out_of_scope: Comma-separated patterns to exclude.",
+   "properties": {
+    "action": {
+     "type": "string",
+     "default": "list"
+    },
+    "in_scope": {
+     "type": "string",
+     "default": ""
+    },
+    "out_of_scope": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": null
+  },
+  "proxy_list_sitemap": {
+   "description": "List sitemap entries discovered by Caido for the current project.",
+   "properties": {
+    "project": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": null
+  },
+  "proxy_view_sitemap_entry": {
+   "description": "View a single sitemap entry (URL + parameter inventory) by id.",
+   "properties": {
+    "entry_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "entry_id"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "defaults",
+   "tool": "proxy_list_requests",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {},
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<list>\\n<--limit>\\n<50>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "all options",
+   "tool": "proxy_list_requests",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "project": "p 1",
+    "limit": -3,
+    "filter": "host=a & 'b'"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<list>\\n<--limit>\\n<-3>\\n<--json>\\n<--project>\\n<p 1>\\n<--filter>\\n<host=a & 'b'>\"\n}"
+   }
+  },
+  {
+   "name": "big limit",
+   "tool": "proxy_list_requests",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "limit": 100000000000000000000
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<list>\\n<--limit>\\n<100000000000000000000>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "view",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "7"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<7>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "view empty id",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": ""
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "id that looks like a flag",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "--help"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<--help>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "send",
+   "tool": "proxy_send_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "method": "get",
+    "url": "http://t.invalid/"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<send>\\n<--method>\\n<get>\\n<--url>\\n<http://t.invalid/>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "send all",
+   "tool": "proxy_send_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "method": "POST",
+    "url": "u",
+    "headers_json": "{\"a\": \"b\"}",
+    "body": "line1\nline2 é"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<send>\\n<--method>\\n<POST>\\n<--url>\\n<u>\\n<--json>\\n<--headers>\\n<{\\\"a\\\": \\\"b\\\"}>\\n<--body>\\n<line1\\nline2 é>\"\n}"
+   }
+  },
+  {
+   "name": "repeat",
+   "tool": "proxy_repeat_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "9"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<repeat>\\n<9>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "repeat mutated",
+   "tool": "proxy_repeat_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "9",
+    "mutations_json": "{\"path\": \"/x\"}"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<repeat>\\n<9>\\n<--json>\\n<--mutations>\\n<{\\\"path\\\": \\\"/x\\\"}>\"\n}"
+   }
+  },
+  {
+   "name": "scope list",
+   "tool": "proxy_scope_rules",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {},
+   "reply": {
+    "text": "{\n  \"raw\": \"<scope>\\n<list>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "scope set",
+   "tool": "proxy_scope_rules",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "action": "set",
+    "in_scope": "a,b",
+    "out_of_scope": "c"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<scope>\\n<set>\\n<--json>\\n<--in-scope>\\n<a,b>\\n<--out-of-scope>\\n<c>\"\n}"
+   }
+  },
+  {
+   "name": "sitemap",
+   "tool": "proxy_list_sitemap",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {},
+   "reply": {
+    "text": "{\n  \"raw\": \"<sitemap>\\n<list>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "sitemap project",
+   "tool": "proxy_list_sitemap",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "project": "p"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<sitemap>\\n<list>\\n<--json>\\n<--project>\\n<p>\"\n}"
+   }
+  },
+  {
+   "name": "sitemap entry",
+   "tool": "proxy_view_sitemap_entry",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "entry_id": "e"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<sitemap>\\n<view>\\n<e>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "say-nothing",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "say-nothing"
+   },
+   "reply": {
+    "text": "{}"
+   }
+  },
+  {
+   "name": "say-json",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "say-json"
+   },
+   "reply": {
+    "text": "{\n  \"b\": 2,\n  \"a\": [\n    \"é\",\n    null,\n    100000.0\n  ]\n}"
+   }
+  },
+  {
+   "name": "say-number",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "say-number"
+   },
+   "reply": {
+    "text": "7"
+   }
+  },
+  {
+   "name": "say-crlf",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "say-crlf"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"a\\nb\\nc\"\n}"
+   }
+  },
+  {
+   "name": "say-latin1",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "say-latin1"
+   },
+   "reply": {
+    "raises": [
+     "UnicodeDecodeError",
+     "'utf-8' codec can't decode byte 0xe9 in position 0: unexpected end of data"
+    ]
+   }
+  },
+  {
+   "name": "fail-both",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "fail-both"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI exited 3: err\"\n}"
+   }
+  },
+  {
+   "name": "fail-stdout",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "fail-stdout"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI exited 1: only out\"\n}"
+   }
+  },
+  {
+   "name": "fail-silent",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "fail-silent"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI exited 255: \"\n}"
+   }
+  },
+  {
+   "name": "fail-long",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "fail-long"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI exited 2: éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"\n}"
+   }
+  },
+  {
+   "name": "die",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "die"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI exited -9: \"\n}"
+   }
+  },
+  {
+   "name": "warn",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "warn"
+   },
+   "reply": {
+    "text": "{\n  \"ok\": true\n}"
+   }
+  },
+  {
+   "name": "null byte",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI"
+   },
+   "args": {
+    "request_id": "a\u0000b"
+   },
+   "reply": {
+    "raises": [
+     "ValueError",
+     "embedded null byte"
+    ]
+   }
+  },
+  {
+   "name": "timeout",
+   "tool": "proxy_send_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": " 1 "
+   },
+   "args": {
+    "method": "hang",
+    "url": "it's a ü",
+    "body": "$(x)"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI timed out after 1s: CLI requests send --method hang --url 'it'\\\"'\\\"'s a ü' --json --body '$(x)'\"\n}"
+   }
+  },
+  {
+   "name": "timeout zero",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": "0"
+   },
+   "args": {
+    "request_id": "hang"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI timed out after 0s: CLI requests view hang --json\"\n}"
+   }
+  },
+  {
+   "name": "timeout negative",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": "-1"
+   },
+   "args": {
+    "request_id": "hang"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI timed out after -1s: CLI requests view hang --json\"\n}"
+   }
+  },
+  {
+   "name": "timeout setting soon",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": "soon"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<1>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "timeout setting ",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": ""
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<1>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "timeout setting 1_0",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": "1_0"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<1>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "timeout setting +9",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": "+9"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<1>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "timeout setting 1.5",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI",
+    "CAIDO_TIMEOUT_SECONDS": "1.5"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "text": "{\n  \"raw\": \"<requests>\\n<view>\\n<1>\\n<--json>\"\n}"
+   }
+  },
+  {
+   "name": "missing cli",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "no-such-caido"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI not found: no-such-caido\"\n}"
+   }
+  },
+  {
+   "name": "missing cli path",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "/nonexistent/caido"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "text": "{\n  \"error\": \"Caido CLI not found: /nonexistent/caido\"\n}"
+   }
+  },
+  {
+   "name": "empty cli",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": ""
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "raises": [
+     "PermissionError",
+     "[Errno 13] Permission denied: ''"
+    ]
+   }
+  },
+  {
+   "name": "directory as cli",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "/"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "raises": [
+     "PermissionError",
+     "[Errno 13] Permission denied: '/'"
+    ]
+   }
+  },
+  {
+   "name": "file as directory",
+   "tool": "proxy_view_request",
+   "env": {
+    "CAIDO_CLI": "CLI/x"
+   },
+   "args": {
+    "request_id": "1"
+   },
+   "reply": {
+    "raises": [
+     "NotADirectoryError",
+     "[Errno 20] Not a directory: 'CLI/x'"
+    ]
+   }
+  }
+ ]
+}

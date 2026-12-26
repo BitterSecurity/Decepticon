@@ -381,6 +381,20 @@ pub(crate) fn encode_ascii(text: &str) -> Result<Vec<u8>, Fail> {
     ))
 }
 
+/// Python `int(text)`, when the number fits.
+pub(crate) fn python_int(text: &str) -> Option<i64> {
+    let text = text.trim();
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let grouped = digits
+        .split('_')
+        .all(|group| !group.is_empty() && group.bytes().all(|byte| byte.is_ascii_digit()));
+    if grouped {
+        text.replace('_', "").parse().ok()
+    } else {
+        None
+    }
+}
+
 /// Python `repr(data)` for bytes.
 pub(crate) fn bytes_repr(data: &[u8]) -> String {
     let quote = if data.contains(&b'\'') && !data.contains(&b'"') {

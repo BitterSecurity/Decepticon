@@ -8,6 +8,7 @@ use quantum_agent_harness::prelude::Fail;
 use crate::evidence::python_repr_str;
 use crate::python_tool::python_error;
 use crate::python_url::{unquote, urljoin};
+use crate::python_value::python_int;
 
 const MAX_LENGTH: usize = 65_536;
 const QUERY_UNSAFE: &str = " \"#<>";
@@ -135,20 +136,6 @@ fn encode_host(host: &str) -> Result<String, Fail> {
     match url::Host::parse(&host_name) {
         Ok(url::Host::Domain(domain)) if host_name.chars().all(is_idna_character) => Ok(domain),
         _ => Err(invalid(format!("Invalid IDNA hostname: {}", shown()))),
-    }
-}
-
-/// Python `int(text)`, for the sizes a port can have.
-fn python_int(text: &str) -> Option<i64> {
-    let text = text.trim();
-    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let grouped = digits
-        .split('_')
-        .all(|group| !group.is_empty() && group.bytes().all(|byte| byte.is_ascii_digit()));
-    if grouped {
-        text.replace('_', "").parse().ok()
-    } else {
-        None
     }
 }
 
