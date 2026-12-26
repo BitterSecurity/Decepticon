@@ -4,9 +4,15 @@
 use std::path::Path;
 
 pub mod go;
+pub(crate) mod goaddr;
+pub(crate) mod gojson;
+pub(crate) mod gourl;
+pub mod http;
 mod system;
 #[cfg(test)]
 pub mod testenv;
+#[cfg(test)]
+pub mod testserver;
 
 pub use system::{SystemInfo, detect, linux_distro};
 

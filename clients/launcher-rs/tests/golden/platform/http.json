@@ -1,0 +1,383 @@
+[
+ {
+  "body": "hello",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "plain",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\n\r\nhello",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "hello",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "until close",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nhello",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "hello",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "chunked",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nhel\r\n2\r\nlo\r\n0\r\n\r\n",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "hel",
+  "body_error": "unexpected EOF",
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "chunked cut",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nhel\r\n",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "hello",
+  "body_error": "unexpected EOF",
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "cut body",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 50\r\n\r\nhello",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "hello",
+  "body_error": "unexpected EOF",
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "cut body of an error",
+  "raw": "HTTP/1.1 404 x\r\nConnection: close\r\nContent-Length: 50\r\n\r\nhello",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 404,
+  "timeout_ms": 0
+ },
+ {
+  "body": "",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": "Get \"BASE/\": EOF",
+  "headers": [],
+  "keep_redirects": false,
+  "name": "no answer",
+  "raw": "",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 0,
+  "timeout_ms": 0
+ },
+ {
+  "body": "hello",
+  "body_error": "context deadline exceeded (Client.Timeout or context cancellation while reading body)",
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "body stalls, client",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 50\r\n\r\nhello",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": true,
+  "status": 200,
+  "timeout_ms": 100
+ },
+ {
+  "body": "hello",
+  "body_error": "context deadline exceeded",
+  "deadline_ms": 100,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "body stalls, context",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 50\r\n\r\nhello",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": true,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "content",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "gzip",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Encoding: gzip\r\nContent-Length: 32\r\n\r\n\u001f\b\u0000\u0000\u0000\u0000\u0000\u0000ÿ\u0000\u0007\u0000øÿcontent\u0003\u0000©0Åþ\u0007\u0000\u0000\u0000",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "content",
+  "body_error": "unexpected EOF",
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "gzip cut",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Encoding: gzip\r\n\r\n\u001f\b\u0000\u0000\u0000\u0000\u0000\u0000ÿ\u0000\u0007\u0000øÿcontent\u0003\u0000©0",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "\u001f\b\u0000\u0000\u0000\u0000\u0000\u0000ÿ\u0000\u0007\u0000øÿcontent\u0003\u0000©0Åþ\u0007\u0000\u0000\u0000",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [
+   [
+    "Accept-Encoding",
+    "gzip"
+   ]
+  ],
+  "keep_redirects": false,
+  "name": "gzip asked for",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Encoding: gzip\r\nContent-Length: 32\r\n\r\n\u001f\b\u0000\u0000\u0000\u0000\u0000\u0000ÿ\u0000\u0007\u0000øÿcontent\u0003\u0000©0Åþ\u0007\u0000\u0000\u0000",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": "Get \"/next\": stopped after 10 redirects",
+  "headers": [],
+  "keep_redirects": false,
+  "name": "endless redirect",
+  "raw": "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: /next\r\nContent-Length: 0\r\n\r\n",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 10,
+  "stall": false,
+  "status": 0,
+  "timeout_ms": 0
+ },
+ {
+  "body": "move",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": true,
+  "name": "redirect kept",
+  "raw": "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: /next\r\nContent-Length: 4\r\n\r\nmove",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 302,
+  "timeout_ms": 0
+ },
+ {
+  "body": "move",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [],
+  "keep_redirects": false,
+  "name": "redirect without location",
+  "raw": "HTTP/1.1 302 Found\r\nConnection: close\r\nContent-Length: 4\r\n\r\nmove",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 302,
+  "timeout_ms": 0
+ },
+ {
+  "body": "",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": "Get \"ftp://x/\": unsupported protocol scheme \"ftp\"",
+  "headers": [],
+  "keep_redirects": false,
+  "name": "redirect to another scheme",
+  "raw": "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: ftp://x/\r\nContent-Length: 0\r\n\r\n",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: Go-http-client/1.1",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 0,
+  "timeout_ms": 0
+ },
+ {
+  "body": "",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": null,
+  "headers": [
+   [
+    "User-Agent",
+    "own/1"
+   ],
+   [
+    "Accept",
+    "text/plain"
+   ],
+   [
+    "Authorization",
+    "Bearer t"
+   ]
+  ],
+  "keep_redirects": false,
+  "name": "headers",
+  "raw": "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+  "request": [
+   "GET / HTTP/1.1",
+   "User-Agent: own/1",
+   "Accept: text/plain",
+   "Authorization: Bearer t",
+   "Accept-Encoding: gzip"
+  ],
+  "requests": 1,
+  "stall": false,
+  "status": 200,
+  "timeout_ms": 0
+ },
+ {
+  "body": "",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": "Get \"BASE/\": net/http: invalid header field value for \"Authorization\"",
+  "headers": [
+   [
+    "Authorization",
+    "a\nb"
+   ]
+  ],
+  "keep_redirects": false,
+  "name": "bad header value",
+  "raw": "",
+  "requests": 0,
+  "stall": false,
+  "status": 0,
+  "timeout_ms": 0
+ },
+ {
+  "body": "",
+  "body_error": null,
+  "deadline_ms": 0,
+  "error": "Get \"BASE/\": net/http: invalid header field name \"a b\"",
+  "headers": [
+   [
+    "a b",
+    "c"
+   ]
+  ],
+  "keep_redirects": false,
+  "name": "bad header name",
+  "raw": "",
+  "requests": 0,
+  "stall": false,
+  "status": 0,
+  "timeout_ms": 0
+ }
+]

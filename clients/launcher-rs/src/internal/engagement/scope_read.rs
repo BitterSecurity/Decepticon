@@ -8,8 +8,8 @@ use chrono::{DateTime, FixedOffset};
 use regex::Regex;
 
 use super::direct_scope::ScopeOptions;
-use super::gojson::{self, Node, RawMessage, go_struct};
 use crate::internal::platform::go::read_file;
+use crate::internal::platform::gojson::{self, Node, RawMessage, go_struct};
 
 /// Longest difference that Go's `time.Duration` can hold.
 const LONGEST_WINDOW_DAYS: i64 = 106_751;

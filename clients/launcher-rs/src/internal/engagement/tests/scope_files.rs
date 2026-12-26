@@ -282,6 +282,7 @@ fn refused_drafts_read_as_in_go() {
         ("locked", draft("ok-one", &one)),
         ("bad_slug", draft("../x", &one)),
         ("empty", draft("ok-one", &none)),
+        ("not_a_dir", draft("file-one", &one)),
     ] {
         let error = error.replace(&*home.to_string_lossy(), "HOME");
         assert_eq!(error, expected[name], "{name}");

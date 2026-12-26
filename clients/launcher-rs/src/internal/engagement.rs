@@ -4,10 +4,6 @@
 mod cancel;
 mod direct_scope;
 mod discovery;
-mod goaddr;
-mod gojson;
-mod gourl;
-mod http;
 mod lifecycle;
 mod scope_preview;
 mod scope_read;
@@ -23,7 +19,6 @@ use std::path::{Path, PathBuf};
 use crate::internal::platform::go::join;
 
 pub use cancel::{RunHandle, cancel_run, find_active_run};
-pub use http::HttpClient;
 pub use lifecycle::{is_started, mark_started};
 pub use scope_read::ScopeSummary;
 pub use transcript::{

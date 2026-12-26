@@ -4,23 +4,25 @@
 
 mod decode;
 mod parse;
+#[cfg(test)]
+mod tests;
 
-pub(super) use decode::{GoValue, RawMessage, go_struct, mismatch, same_key};
-pub(super) use parse::Node;
+pub(crate) use decode::{GoValue, RawMessage, go_struct, mismatch, same_key};
+pub(crate) use parse::Node;
 
 use crate::internal::platform::go::Error;
 
 const UNEXPECTED_END: &str = "unexpected end of JSON input";
 
 /// `json.Unmarshal` into a fresh value.
-pub(super) fn unmarshal<T: GoValue>(data: &[u8]) -> Result<T, Error> {
+pub(crate) fn unmarshal<T: GoValue>(data: &[u8]) -> Result<T, Error> {
     let mut parser = parse::Parser::new(data);
     let node = parser.document()?;
     decode(&node)
 }
 
 /// `json.NewDecoder(body).Decode`: only the first value is read.
-pub(super) fn decode_first<T: GoValue>(data: &[u8]) -> Result<T, Error> {
+pub(crate) fn decode_first<T: GoValue>(data: &[u8]) -> Result<T, Error> {
     let mut parser = parse::Parser::new(data);
     if parser.at_end() {
         return Err(Error::new("EOF"));
@@ -35,7 +37,7 @@ pub(super) fn decode_first<T: GoValue>(data: &[u8]) -> Result<T, Error> {
 }
 
 /// Decodes an already parsed part of a document.
-pub(super) fn decode<T: GoValue>(node: &Node) -> Result<T, Error> {
+pub(crate) fn decode<T: GoValue>(node: &Node) -> Result<T, Error> {
     let mut value = T::default();
     value.merge(node, "")?;
     Ok(value)

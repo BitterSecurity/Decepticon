@@ -5,11 +5,12 @@ use serde_json::{Value, json};
 use super::super::discovery::{DiscoveryConfig, fetch_ct_subdomains, fetch_passive_dns};
 use super::super::transcript::{latest_run_engagement_name, search_thread_ids};
 use super::super::{
-    HttpClient, ThreadState, cancel_run, fetch_thread_state, find_active_run, find_busy_thread,
+    ThreadState, cancel_run, fetch_thread_state, find_active_run, find_busy_thread,
 };
-use super::server::{reply, serve};
 use super::{latin, rows};
 use crate::internal::platform::go::{Context, Error};
+use crate::internal::platform::http::HttpClient;
+use crate::internal::platform::testserver::{reply, serve};
 
 const THREAD: &str = "01a16679-e6af-4d09-a238-57ae6af4e79c";
 

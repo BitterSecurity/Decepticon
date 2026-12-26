@@ -5,13 +5,13 @@ use std::time::Duration;
 use super::super::discovery::{DiscoveryConfig, fetch_ct_subdomains, fetch_passive_dns};
 use super::super::transcript::latest_run_engagement_name;
 use super::super::{
-    HttpClient, cancel_run, fetch_thread_state, find_active_run, find_busy_thread,
-    resolve_thread_id,
+    cancel_run, fetch_thread_state, find_active_run, find_busy_thread, resolve_thread_id,
 };
-use super::server::{Reply, Request, reply, serve};
 use super::{golden, strings};
 use crate::internal::platform::go::{Context, ErrorKind};
+use crate::internal::platform::http::HttpClient;
 use crate::internal::platform::testenv::TestEnv;
+use crate::internal::platform::testserver::{Reply, Request, reply, serve};
 
 const THREAD: &str = "01a16679-e6af-4d09-a238-57ae6af4e79c";
 

@@ -3,9 +3,9 @@
 
 use std::time::Duration;
 
-use super::gojson::{self, Node, RawMessage, go_struct};
-use super::http::HttpClient;
 use crate::internal::platform::go::{Context, Error, quote};
+use crate::internal::platform::gojson::{self, Node, RawMessage, go_struct};
+use crate::internal::platform::http::{HttpClient, Request};
 
 const RUNS_LIMIT: usize = 4 << 20;
 const SEARCH_LIMIT: usize = 8 << 20;
@@ -128,11 +128,9 @@ pub(super) fn latest_run_engagement_name(
 ) -> Result<String, Error> {
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/runs?limit=1");
-    let response = client
-        .get(ctx, &url, RUNS_LIMIT)
-        .map_err(super::http::Failure::plain)?;
+    let response = client.send(ctx, &Request::get(url), RUNS_LIMIT)?;
     response.require_ok("run list")?;
-    let runs: Vec<InputRow> = gojson::decode_first(&response.body)?;
+    let runs: Vec<InputRow> = response.decode()?;
     let newest = runs.into_iter().next().unwrap_or_default();
     Ok(newest.kwargs.input.engagement_name.trim().to_owned())
 }
@@ -165,12 +163,14 @@ pub(super) fn search_thread_ids(
     query: &str,
 ) -> Result<Vec<String>, Error> {
     let url = format!("{}/threads/search", base_url.trim_end_matches('/'));
+    let request = Request::post(url, query).header("Content-Type", "application/json");
     let response = client
-        .post(ctx, &url, Some(query), SEARCH_LIMIT)
+        .send(ctx, &request, SEARCH_LIMIT)
         .map_err(|failure| failure.named("thread search"))?;
     response.require_ok("thread search")?;
-    let threads: Vec<ThreadRow> =
-        gojson::decode_first(&response.body).map_err(|error| error.wrap("thread search reply"))?;
+    let threads: Vec<ThreadRow> = response
+        .decode()
+        .map_err(|error| error.wrap("thread search reply"))?;
     let ids = threads.into_iter().map(|thread| thread.thread_id);
     Ok(ids.filter(|id| !id.is_empty()).collect())
 }
@@ -184,11 +184,11 @@ pub fn fetch_thread_state(
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/state");
     let response = client
-        .get(ctx, &url, STATE_LIMIT)
+        .send(ctx, &Request::get(url), STATE_LIMIT)
         .map_err(|failure| failure.named("thread state"))?;
     response.require_ok("thread state")?;
-    let reply: StateReply =
-        gojson::unmarshal(&response.body).map_err(|error| error.wrap("thread state reply"))?;
+    let reply: StateReply = gojson::unmarshal(response.read_all()?)
+        .map_err(|error| error.wrap("thread state reply"))?;
     let values = reply.values;
     // Some graphs store the snapshot as a string and others as an object.
     let snapshot = values.workflow_snapshot.0;

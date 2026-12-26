@@ -1,12 +1,10 @@
 mod discovery;
-mod gojson;
 mod lifecycle;
 mod replies;
 mod requests;
 mod resolve;
 mod scope;
 mod scope_files;
-mod server;
 mod threads;
 mod workspace;
 

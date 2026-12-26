@@ -2,7 +2,7 @@
 
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 pub struct Request {
     pub line: String,
@@ -72,4 +72,27 @@ fn answer(stream: TcpStream, handler: &dyn Fn(&Request) -> Reply) {
     let mut stream = reader.into_inner();
     // A client that gave up has closed the connection.
     let _ = stream.write_all(&[head.as_bytes(), &reply.body].concat());
+}
+
+/// Answers every connection with the same bytes, then closes it or, to stall,
+/// keeps it open. Also returns the requests that came in.
+pub fn serve_raw(answer: Vec<u8>, stall: bool) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&requests);
+    std::thread::spawn(move || {
+        let mut open = Vec::new();
+        for mut stream in listener.incoming().flatten() {
+            let mut buffer = [0; 8192];
+            let length = stream.read(&mut buffer).unwrap();
+            let request = String::from_utf8_lossy(&buffer[..length]).into_owned();
+            seen.lock().unwrap().push(request);
+            stream.write_all(&answer).unwrap();
+            if stall {
+                open.push(stream);
+            }
+        }
+    });
+    (base, requests)
 }

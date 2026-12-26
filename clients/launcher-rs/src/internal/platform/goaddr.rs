@@ -3,7 +3,7 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use crate::internal::platform::go::quote;
+use super::go::quote;
 
 /// `netip.ParseAddr`: the address and its zone.
 pub fn parse_addr(text: &str) -> Result<(IpAddr, String), String> {

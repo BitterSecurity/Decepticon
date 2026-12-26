@@ -1,8 +1,8 @@
 //! Finds and cancels an engagement's active run through the LangGraph API.
 
-use super::gojson::{self, go_struct};
-use super::http::HttpClient;
 use crate::internal::platform::go::{Context, Error};
+use crate::internal::platform::gojson::go_struct;
+use crate::internal::platform::http::{HttpClient, Request};
 
 const REPLY_LIMIT: usize = 4 << 20;
 const REFUSAL_LIMIT: usize = 2048;
@@ -33,11 +33,12 @@ pub fn find_active_run(
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/runs?limit=10");
     let response = client
-        .get(ctx, &url, REPLY_LIMIT)
+        .send(ctx, &Request::get(url), REPLY_LIMIT)
         .map_err(|failure| failure.named("run list"))?;
     response.require_ok("run list")?;
-    let runs: Vec<RunRow> =
-        gojson::decode_first(&response.body).map_err(|error| error.wrap("run list reply"))?;
+    let runs: Vec<RunRow> = response
+        .decode()
+        .map_err(|error| error.wrap("run list reply"))?;
     let cancellable = |run: &RunRow| matches!(&*run.status, "pending" | "running" | "cancelling");
     // The API lists the newest run first.
     let active = runs.into_iter().find(cancellable);
@@ -59,7 +60,7 @@ pub fn cancel_run(
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/runs/{run_id}/cancel");
     let response = client
-        .post(ctx, &url, None, REFUSAL_LIMIT)
+        .send(ctx, &Request::post(url, ""), REFUSAL_LIMIT)
         .map_err(|failure| failure.named("run cancel"))?;
     if matches!(response.status, 200 | 202 | 204) {
         return Ok(());

@@ -1,4 +1,4 @@
-use super::super::gojson::{Node, RawMessage, decode_first, unmarshal};
+use super::{Node, RawMessage, decode_first, unmarshal};
 
 fn parse(text: &str) -> Result<Node, String> {
     let value = unmarshal::<RawMessage>(text.as_bytes());

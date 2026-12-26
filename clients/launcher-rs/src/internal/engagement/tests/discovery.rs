@@ -2,13 +2,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use super::super::HttpClient;
 use super::super::discovery::{
     DiscoveryConfig, ScopeDiscovery, discover_scope, discovery_note, discovery_zone, in_zone,
 };
 use super::super::scope_targets::dedupe_scope_targets;
-use super::server::{Reply, reply, serve};
 use crate::internal::platform::go::{Context, Error, ErrorKind};
+use crate::internal::platform::http::HttpClient;
+use crate::internal::platform::testserver::{Reply, reply, serve};
 
 const SECOND: Duration = Duration::from_secs(1);
 

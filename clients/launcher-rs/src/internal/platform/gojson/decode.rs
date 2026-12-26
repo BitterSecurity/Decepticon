@@ -158,7 +158,7 @@ macro_rules! go_struct {
             $($field: $type,)*
         }
 
-        impl $crate::internal::engagement::gojson::GoValue for $name {
+        impl $crate::internal::platform::gojson::GoValue for $name {
             fn go_type() -> String {
                 let named: Option<&str> = None$(.or(Some($go)))?;
                 if let Some(name) = named {
@@ -167,7 +167,7 @@ macro_rules! go_struct {
                 let fields = [$(format!(
                     "{} {} \"json:\\\"{}\\\"\"",
                     $go_field,
-                    <$type as $crate::internal::engagement::gojson::GoValue>::go_type(),
+                    <$type as $crate::internal::platform::gojson::GoValue>::go_type(),
                     $key
                 )),*];
                 format!("struct {{ {} }}", fields.join("; "))
@@ -175,10 +175,10 @@ macro_rules! go_struct {
 
             fn merge(
                 &mut self,
-                node: &$crate::internal::engagement::gojson::Node,
+                node: &$crate::internal::platform::gojson::Node,
                 path: &str,
             ) -> Result<(), $crate::internal::platform::go::Error> {
-                use $crate::internal::engagement::gojson::{Node, mismatch, same_key};
+                use $crate::internal::platform::gojson::{Node, mismatch, same_key};
                 let members = match node {
                     Node::Null => return Ok(()),
                     Node::Object(members) => members,
@@ -187,7 +187,7 @@ macro_rules! go_struct {
                 for (key, value) in members {
                     $(if same_key(key, $key) {
                         let path = format!("{path}.{}", $key);
-                        $crate::internal::engagement::gojson::GoValue::merge(
+                        $crate::internal::platform::gojson::GoValue::merge(
                             &mut self.$field, value, &path,
                         )?;
                         continue;
@@ -198,4 +198,4 @@ macro_rules! go_struct {
         }
     };
 }
-pub(in crate::internal::engagement) use go_struct;
+pub(crate) use go_struct;

@@ -2,9 +2,9 @@
 //! vectors in `packages/decepticon-core/tests/testdata/roe-target-vectors.json`.
 //! Non-ASCII hosts are rejected here, while Python IDNA-encodes them.
 
-use super::goaddr::{is_ip, masked, parse_prefix};
-use super::gourl::GoUrl;
 use crate::internal::platform::go::{Error, quote};
+use crate::internal::platform::goaddr::{is_ip, masked, parse_prefix};
+use crate::internal::platform::gourl::GoUrl;
 
 const NO_TARGET: &str = "engagement scope requires at least one in-scope target";
 

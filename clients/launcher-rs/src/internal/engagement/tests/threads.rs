@@ -2,10 +2,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::super::{
-    HttpClient, TranscriptMessage, cancel_run, find_active_run, replay_limit, resolve_thread_id,
+    TranscriptMessage, cancel_run, find_active_run, replay_limit, resolve_thread_id,
 };
-use super::server::{reply, serve};
 use crate::internal::platform::go::Context;
+use crate::internal::platform::http::HttpClient;
+use crate::internal::platform::testserver::{reply, serve};
 
 const THREAD: &str = "01a16679-e6af-4d09-a238-57ae6af4e79c";
 

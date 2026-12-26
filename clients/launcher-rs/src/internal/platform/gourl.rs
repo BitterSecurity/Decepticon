@@ -1,7 +1,7 @@
 //! Go's `url.Parse`, reduced to its errors, the scheme and the host.
 
+use super::go::quote;
 use super::goaddr::parse_addr;
-use crate::internal::platform::go::quote;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct GoUrl {

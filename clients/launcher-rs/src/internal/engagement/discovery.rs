@@ -6,11 +6,11 @@
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use super::goaddr::{is_ip, parse_prefix};
-use super::gojson::{self, go_struct};
-use super::http::{Failure, HttpClient};
 use super::scope_targets::dedupe_scope_targets;
 use crate::internal::platform::go::{Context, Error, ErrorKind};
+use crate::internal::platform::goaddr::{is_ip, parse_prefix};
+use crate::internal::platform::gojson::{self, go_struct};
+use crate::internal::platform::http::{HttpClient, Request};
 
 const CT_LIMIT: usize = 8 << 20;
 const DNS_LIMIT: usize = 1 << 20;
@@ -157,12 +157,9 @@ fn query_escape(text: &str) -> String {
 pub(super) fn fetch_ct_subdomains(ctx: &Context, config: &DiscoveryConfig, zone: &str) -> Hosts {
     let query = query_escape(&format!("%.{zone}"));
     let url = format!("{}?output=json&q={query}", config.ct_base_url);
-    let response = config
-        .client
-        .get(ctx, &url, CT_LIMIT)
-        .map_err(Failure::plain)?;
+    let response = config.client.send(ctx, &Request::get(url), CT_LIMIT)?;
     response.require_ok("crt.sh")?;
-    let certificates: Vec<Certificate> = gojson::unmarshal(&response.body)
+    let certificates: Vec<Certificate> = gojson::unmarshal(response.read_all()?)
         .map_err(|error| error.wrap("crt.sh reply is not JSON"))?;
     // One certificate lists several names, one on each line.
     let names = certificates
@@ -176,13 +173,11 @@ pub(super) fn fetch_ct_subdomains(ctx: &Context, config: &DiscoveryConfig, zone:
 /// 200, so a line without a comma is one.
 pub(super) fn fetch_passive_dns(ctx: &Context, config: &DiscoveryConfig, zone: &str) -> Hosts {
     let url = format!("{}?q={}", config.dns_base_url, query_escape(zone));
-    let response = config
-        .client
-        .get(ctx, &url, DNS_LIMIT)
-        .map_err(Failure::plain)?;
+    let response = config.client.send(ctx, &Request::get(url), DNS_LIMIT)?;
     response.require_ok("hackertarget")?;
+    let text = String::from_utf8_lossy(response.read_all()?);
     let mut hosts = Vec::new();
-    for line in response.text().split('\n').map(str::trim) {
+    for line in text.split('\n').map(str::trim) {
         if line.is_empty() {
             continue;
         }
