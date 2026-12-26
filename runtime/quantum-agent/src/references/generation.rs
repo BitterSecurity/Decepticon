@@ -239,11 +239,13 @@ pub(super) fn copy_checkout(source: &Path, destination: &Path) -> Result<(), Str
                 .to_path_buf();
             let target = destination.join(relative);
             if metadata.file_type().is_symlink() {
-                let link = fs::read_link(entry.path())
-                    .map_err(|error| format!("cannot stage reference checkout: {error}"))?;
                 #[cfg(unix)]
-                std::os::unix::fs::symlink(&link, &target)
-                    .map_err(|error| format!("cannot stage reference checkout: {error}"))?;
+                {
+                    let link = fs::read_link(entry.path())
+                        .map_err(|error| format!("cannot stage reference checkout: {error}"))?;
+                    std::os::unix::fs::symlink(&link, &target)
+                        .map_err(|error| format!("cannot stage reference checkout: {error}"))?;
+                }
                 #[cfg(not(unix))]
                 return Err("reference checkout symlink staging is unsupported".into());
             } else if metadata.is_dir() {
