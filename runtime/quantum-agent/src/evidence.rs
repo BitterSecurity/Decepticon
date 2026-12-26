@@ -712,7 +712,7 @@ fn python_number(number: &serde_json::Number) -> String {
     }
 }
 
-fn python_float(value: f64) -> String {
+pub(crate) fn python_float(value: f64) -> String {
     if value.is_nan() {
         return "nan".into();
     }
@@ -779,16 +779,21 @@ pub(crate) fn python_repr_str(text: &str) -> String {
     out
 }
 
+/// Python `str.isprintable()` for one character.
 fn keep_in_python_repr(ch: char) -> bool {
+    use unicode_general_category::{GeneralCategory as Category, get_general_category};
     ch == ' '
-        || ch.is_ascii_graphic()
-        || (!ch.is_ascii()
-            && !ch.is_control()
-            && !ch.is_whitespace()
-            && ch != '\u{feff}'
-            && ch != '\u{200b}'
-            && ch != '\u{200c}'
-            && ch != '\u{200d}')
+        || !matches!(
+            get_general_category(ch),
+            Category::Control
+                | Category::Format
+                | Category::Surrogate
+                | Category::PrivateUse
+                | Category::Unassigned
+                | Category::LineSeparator
+                | Category::ParagraphSeparator
+                | Category::SpaceSeparator
+        )
 }
 
 fn push_unicode_escape(out: &mut String, ch: char) {

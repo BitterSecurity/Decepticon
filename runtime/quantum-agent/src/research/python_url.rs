@@ -4,9 +4,9 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use quantum_agent_harness::prelude::Fail;
 
-use super::threat_model::check_netloc;
 use crate::evidence::python_repr_str;
 use crate::python_tool::python_error;
+use crate::python_url::check_netloc;
 
 const MAX_URL_CHARS: usize = 65_536;
 const SUB_DELIMS: &str = "!$&'()*+,;=";
