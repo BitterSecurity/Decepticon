@@ -9,4 +9,10 @@ dependencies = [
   "langchain-openai==1.2.2",
   "langgraph==1.2.17",
   "litellm==1.103.3",
+  "meteorjson[orjson]>=3.13.0,<4",
 ]
+
+[tool.uv]
+required-version = ">=0.13.14"
+exclude-dependencies = ["orjson"]
+constraint-dependencies = ["filelock>=4.3.0", "wcmatch>=13"]

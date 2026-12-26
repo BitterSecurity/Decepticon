@@ -2,7 +2,13 @@
 name = "decepticon-llm-http-comparison"
 version = "0.0.0"
 requires-python = ">=3.13,<3.14"
-dependencies = ["langchain-openai==1.2.2", "langchain-core==1.7.0", "openai==2.54.0", "httpx==0.28.1", "uvicorn==0.40.0", "litellm==1.103.3"]
+dependencies = ["langchain-openai==1.2.2", "langchain-core==1.7.0", "openai==2.54.0", "httpx==0.28.1", "uvicorn==0.40.0", "litellm==1.103.3", "meteorjson[orjson]>=3.13.0,<4"]
+
+[tool.uv]
+required-version = ">=0.13.14"
+# Use the maintained compatibility shim for transitive orjson imports.
+exclude-dependencies = ["orjson"]
+constraint-dependencies = ["filelock>=4.3.0"]
 
 [tool.ruff]
 extend = "../../pyproject.toml"
