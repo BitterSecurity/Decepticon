@@ -126,6 +126,7 @@ def test_real_http_fallback_preserves_virtual_key_effort_and_order(
     for key, value in {
         "DECEPTICON_LLM__PROXY_URL": base,
         "DECEPTICON_LLM__PROXY_API_KEY": "sk-process",
+        "OPENAI_API_KEY": "sk-proj-realopenaitokenfortestingauthrouting12345",
         "DECEPTICON_LLM__MAX_RETRIES": "0",
         LLM_DISABLE_STREAMING_ENV: "true",
     }.items():

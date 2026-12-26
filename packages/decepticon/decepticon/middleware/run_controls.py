@@ -82,6 +82,13 @@ def emit_runtime_event(request: Any, event_type: str, payload: dict[str, Any]) -
         log.debug("runtime event persistence unavailable", exc_info=True)
 
 
+def _admit_fallback_request(request: Any) -> None:
+    """Stop a fatal config error from walking the fallback chain."""
+    from decepticon.llm.preflight import admit_bound_model_route
+
+    admit_bound_model_route(getattr(request, "model", None))
+
+
 def model_name(model: Any) -> str:
     value = getattr(model, "model_name", None) or getattr(model, "model", None)
     return value[:256] if isinstance(value, str) else type(model).__name__
@@ -129,6 +136,7 @@ def prepare_runtime_request(request: Any, role: str | None, *, host_policy: bool
 def _must_propagate(error: Exception) -> bool:
     from langgraph.errors import GraphBubbleUp
 
+    from decepticon.llm.preflight import ModelPreflightError
     from decepticon.middleware.budget import (
         BudgetCredentialCheckUnavailable,
         BudgetExceeded,
@@ -141,6 +149,7 @@ def _must_propagate(error: Exception) -> bool:
         (
             GraphBubbleUp,
             HostPolicyError,
+            ModelPreflightError,
             BudgetExceeded,
             BudgetSpendUntracked,
             BudgetCredentialCheckUnavailable,
@@ -212,6 +221,7 @@ class VisibleModelFallbackMiddleware(ModelFallbackMiddleware):
     def wrap_model_call(self, request, handler):
         if read_run_controls(request).fallback_models is not None:
             return handler(request)
+        _admit_fallback_request(request)
         attempt = 0
 
         def observed(candidate):
@@ -230,6 +240,7 @@ class VisibleModelFallbackMiddleware(ModelFallbackMiddleware):
     async def awrap_model_call(self, request, handler):
         if read_run_controls(request).fallback_models is not None:
             return await handler(request)
+        _admit_fallback_request(request)
         attempt = 0
 
         async def observed(candidate):

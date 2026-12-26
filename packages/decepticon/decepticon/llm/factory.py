@@ -814,8 +814,8 @@ def _fallback_credentials(*, priority_explicit: bool) -> Credentials:
             "~/.claude/.credentials.json to exist and contain a valid "
             "JSON object — a /dev/null mount fails this check). "
             "Falling back to all-API-methods so module imports "
-            "remain importable; every model call will 401 until "
-            "the priority chain is fixed.",
+            "remain importable; the first model call will refuse "
+            "until the priority chain is fixed.",
             os.getenv("DECEPTICON_AUTH_PRIORITY", ""),
         )
     else:
@@ -840,9 +840,8 @@ def _resolve_credentials() -> Credentials:
     onboard hasn't run — falls back to all four API methods. This keeps
     module-level ``graph = create_X_agent()`` calls importable so the
     test suite (and tools like langgraph Studio) can load agents
-    without API keys present. Real LLM calls under that fallback will
-    fail at request time with a provider 401, which is the correct
-    surface for that misconfiguration.
+    without API keys present. Real LLM calls under that fallback fail
+    before the request with a configuration error naming onboarding.
     """
     priority, priority_explicit = _parse_auth_priority()
 
@@ -1064,6 +1063,9 @@ class _ProxiedChatOpenAI(ChatOpenAI):
     def _get_request_payload(
         self, input_: LanguageModelInput, *, stop: list[str] | None = None, **kwargs: Any
     ) -> dict:
+        from decepticon.llm.preflight import require_callable_model_route
+
+        require_callable_model_route(self.model_name, require_provider=True)
         payload = super()._get_request_payload(input_, stop=stop, **kwargs)
         # LangChain applies disabled_params during helper/tool binding, but
         # explicit invoke kwargs can otherwise put forbidden fields back on
@@ -1090,6 +1092,10 @@ class _ProxiedChatOpenAI(ChatOpenAI):
         try:
             result = super().invoke(*args, **kwargs)
         except Exception as exc:
+            from decepticon.llm.preflight import ModelPreflightError
+
+            if isinstance(exc, ModelPreflightError):
+                raise
             _reraise_with_actionable_message(exc, self.model_name)
             raise
         _log_served_model(self.model_name, result)
@@ -1107,6 +1113,10 @@ class _ProxiedChatOpenAI(ChatOpenAI):
         except LLMTimeoutError:
             raise
         except Exception as exc:
+            from decepticon.llm.preflight import ModelPreflightError
+
+            if isinstance(exc, ModelPreflightError):
+                raise
             _reraise_with_actionable_message(exc, self.model_name)
             raise
         _log_served_model(self.model_name, result)
@@ -2035,15 +2045,9 @@ class LLMFactory:
         (DECEPTICON_FORCED_MODEL, per-role overrides) so a placeholder
         can never reach the first LLM call as an opaque provider 404.
         """
-        slug = model.split("/", 1)[1] if "/" in model else model
-        if is_placeholder_value(slug) or is_placeholder_value(model):
-            from decepticon.llm.preflight import ModelPreflightError
+        from decepticon.llm.preflight import require_callable_model_route
 
-            raise ModelPreflightError(
-                f"Model {model!r} is a placeholder, not a configured model. "
-                "Run `decepticon onboard` to select a provider and a real "
-                "model id, or fix the *_MODEL value in ~/.decepticon/.env."
-            )
+        require_callable_model_route(model, require_provider=False)
 
     def _create_chat_model(
         self, model: str, temperature: float | None, max_tokens: int | None = None

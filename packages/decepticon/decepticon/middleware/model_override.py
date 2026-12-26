@@ -184,6 +184,10 @@ class ModelOverrideMiddleware(AgentMiddleware):
         try:
             new_llm = _build_proxied_llm(override_id, request.model)
         except Exception as exc:
+            from decepticon.llm.preflight import ModelPreflightError
+
+            if isinstance(exc, ModelPreflightError):
+                raise
             log.warning("model_override %s failed to bind: %s", override_id, exc)
             return invoke_with_run_fallbacks(
                 prepare_runtime_request(request, self._role), handler, role=self._role
@@ -224,6 +228,10 @@ class ModelOverrideMiddleware(AgentMiddleware):
         try:
             new_llm = _build_proxied_llm(override_id, request.model)
         except Exception as exc:
+            from decepticon.llm.preflight import ModelPreflightError
+
+            if isinstance(exc, ModelPreflightError):
+                raise
             log.warning("model_override %s failed to bind: %s", override_id, exc)
             return await ainvoke_with_run_fallbacks(
                 prepare_runtime_request(request, self._role), handler, role=self._role

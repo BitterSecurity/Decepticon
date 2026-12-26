@@ -100,6 +100,21 @@ def test_sync_failure_falls_back_to_handler_and_logs(
     ), warn_records
 
 
+def test_sync_preflight_error_is_not_swallowed() -> None:
+    from decepticon.llm.preflight import ModelPreflightError
+
+    class _PreflightInner(_FakeInner):
+        def wrap_model_call(self, request: Any, handler: Any) -> Any:
+            self.sync_calls += 1
+            raise ModelPreflightError("No usable model provider is configured.")
+
+    inner = _PreflightInner(fail=False)
+    proxy = _SafeSummarizationProxy(inner)
+    with pytest.raises(ModelPreflightError, match="No usable model provider"):
+        proxy.wrap_model_call("REQ", _handler)
+    assert inner.sync_calls == 1
+
+
 def test_sync_success_passes_inner_result_through() -> None:
     inner = _FakeInner(fail=False)
     proxy = _SafeSummarizationProxy(inner)
@@ -125,6 +140,22 @@ async def test_async_failure_falls_back_to_handler_and_logs(
         "summarization" in rec.getMessage().lower() and rec.levelno == logging.WARNING
         for rec in warn_records
     ), warn_records
+
+
+@pytest.mark.asyncio
+async def test_async_preflight_error_is_not_swallowed() -> None:
+    from decepticon.llm.preflight import ModelPreflightError
+
+    class _PreflightInner(_FakeInner):
+        async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+            self.async_calls += 1
+            raise ModelPreflightError("No usable model provider is configured.")
+
+    inner = _PreflightInner(fail=False)
+    proxy = _SafeSummarizationProxy(inner)
+    with pytest.raises(ModelPreflightError, match="No usable model provider"):
+        await proxy.awrap_model_call("REQ", _ahandler)
+    assert inner.async_calls == 1
 
 
 @pytest.mark.asyncio

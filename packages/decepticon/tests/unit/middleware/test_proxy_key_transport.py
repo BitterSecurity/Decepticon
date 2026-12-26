@@ -136,6 +136,7 @@ def provider(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[str, list[dict[s
         base = f"http://127.0.0.1:{server.server_port}/v1"
         monkeypatch.setenv("DECEPTICON_LLM__PROXY_URL", base)
         monkeypatch.setenv("DECEPTICON_LLM__PROXY_API_KEY", "fixture-env-master")
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-api03-realtokenfortestingauthrouting12345")
         monkeypatch.setenv("DECEPTICON_LLM__TIMEOUT", "120")
         monkeypatch.setenv("DECEPTICON_LLM__MAX_RETRIES", "2")
         try:

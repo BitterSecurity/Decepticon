@@ -18,6 +18,11 @@ of the chain entirely; ``auth doctor`` additionally checks:
 Set ``DECEPTICON_SKIP_MODEL_PREFLIGHT=1`` to bypass endpoint checks
 (offline CI, air-gapped shells). Structural placeholder exclusion
 cannot be bypassed.
+
+``require_callable_model_route`` is the execution gate: graph import
+may still construct models without credentials, but the first payload
+or ``llm.call`` refuses an empty/placeholder model id or a process
+with no usable provider.
 """
 
 from __future__ import annotations
@@ -142,6 +147,67 @@ def validate_local_model(
     )
 
 
+_NO_PROVIDER_MESSAGE = (
+    "No usable model provider is configured. Run `decepticon onboard` "
+    "to select a provider (API key, subscription, or a local model "
+    "server), or set a non-placeholder credential in ~/.decepticon/.env. "
+    "Placeholder values from the stock template do not count as configured."
+)
+
+
+def require_callable_model_route(
+    model: str | None,
+    *,
+    require_provider: bool = True,
+) -> None:
+    """Refuse an empty, blank, or placeholder model before any LLM request.
+
+    ``require_provider`` also demands that ``auth_inventory()`` resolved
+    at least one real method. Graph constructors keep the import-time
+    all-API fallback so modules stay loadable; this gate is what stops
+    that fallback from becoming a 401 retry loop.
+    """
+    name = "" if model is None else model.strip()
+    slug = name.split("/", 1)[1] if "/" in name else name
+    if not name or is_placeholder_value(name) or is_placeholder_value(slug):
+        shown = name or "<empty>"
+        raise ModelPreflightError(
+            f"Model {shown!r} is missing or a placeholder, not a configured "
+            "model. Run `decepticon onboard` to select a provider and a real "
+            "model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+        )
+    if not require_provider:
+        return
+    from decepticon.llm.factory import auth_inventory
+
+    if not auth_inventory().any_active:
+        raise ModelPreflightError(_NO_PROVIDER_MESSAGE)
+
+
+def admit_bound_model_route(model: object | None) -> None:
+    """Refuse a doomed bound chat model before ``llm.call`` or fallback.
+
+    Factory ``ChatOpenAI`` routes always carry a model id and need a
+    usable provider. Scripted fakes used by planning tests have neither
+    a model id nor an HTTP route, so they stay callable.
+    """
+    from langchain_openai import ChatOpenAI
+
+    if model is None:
+        require_callable_model_route(None, require_provider=False)
+        return
+    raw = (
+        getattr(model, "model_name", None)
+        or getattr(model, "model", None)
+        or getattr(model, "name", None)
+    )
+    name = raw.strip() if isinstance(raw, str) else ""
+    routed = isinstance(model, ChatOpenAI)
+    if not name and not routed:
+        return
+    require_callable_model_route(name or None, require_provider=routed)
+
+
 def preflight_model_configuration(
     *,
     environ: Mapping[str, str] | None = None,
@@ -163,12 +229,7 @@ def preflight_model_configuration(
     inventory = inventory_fn()
     chain: list[AuthMethod] = list(getattr(inventory, "resolved_chain", ()) or ())
     if not chain:
-        raise ModelPreflightError(
-            "No usable model provider is configured. Run `decepticon onboard` "
-            "to select a provider (API key, subscription, or a local model "
-            "server), or set a non-placeholder credential in ~/.decepticon/.env. "
-            "Placeholder values from the stock template do not count as configured."
-        )
+        raise ModelPreflightError(_NO_PROVIDER_MESSAGE)
 
     if env.get(SKIP_ENV, "").strip().lower() in {"1", "true", "yes", "on"}:
         log.info("%s set; skipping model preflight endpoint checks", SKIP_ENV)

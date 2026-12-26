@@ -46,6 +46,7 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
 from typing_extensions import override
 
+from decepticon.llm.preflight import admit_bound_model_route
 from decepticon.middleware._tool_request import tool_args as _request_tool_args
 from decepticon.middleware._tool_request import tool_name as _request_tool_name
 from decepticon.runtime.event_log import EventLog, EventType
@@ -641,8 +642,13 @@ class EventLogMiddleware(AgentMiddleware):
 
     # ── middleware hooks ──────────────────────────────────────────────────
 
+    def _admit_model_call(self, request: Any) -> None:
+        """Refuse a doomed model route before ``llm.call`` is recorded."""
+        admit_bound_model_route(getattr(request, "model", None))
+
     @override
     def wrap_model_call(self, request, handler):
+        self._admit_model_call(request)
         self._emit_llm_call(request)
         response = handler(request)
         self._emit_llm_response(request, response)
@@ -651,6 +657,7 @@ class EventLogMiddleware(AgentMiddleware):
 
     @override
     async def awrap_model_call(self, request, handler):
+        self._admit_model_call(request)
         self._emit_llm_call(request)
         response = await handler(request)
         self._emit_llm_response(request, response)

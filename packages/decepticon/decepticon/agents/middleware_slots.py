@@ -386,7 +386,11 @@ class _SafeSummarizationProxy(AgentMiddleware):
 
         try:
             return self._scoped_inner(request).wrap_model_call(request, checked_handler)
-        except Exception:
+        except Exception as exc:
+            from decepticon.llm.preflight import ModelPreflightError
+
+            if isinstance(exc, ModelPreflightError):
+                raise
             if generation_started:
                 # The main model failed, not the summarizer. Do not submit it
                 # again or misreport a policy/auth/provider failure as compaction.
@@ -415,7 +419,11 @@ class _SafeSummarizationProxy(AgentMiddleware):
 
         try:
             return await self._scoped_inner(request).awrap_model_call(request, checked_handler)
-        except Exception:
+        except Exception as exc:
+            from decepticon.llm.preflight import ModelPreflightError
+
+            if isinstance(exc, ModelPreflightError):
+                raise
             if generation_started:
                 raise
             logger.warning(
