@@ -23,10 +23,11 @@ Migrate the Decepticon OSS backend and embedded engines to Rust, and make the
 Quantum Agent the single agent runtime across every supported execution path of
 the product. Keep every user-facing feature and execution flow that Decepticon
 OSS supports today working on both fresh installs and upgrades of existing
-installs. Remove legacy runtimes and execution dependencies that are no longer
-needed, preserve user data and supported behavior, and reduce the memory, CPU,
-and disk footprint on the user's machine. The final deliverable is a complete
-product that an OSS user can install and use normally.
+installs. OSS users still download a Docker image and run it. Preserve user
+data and supported behavior. After the switch, remove legacy runtimes and
+execution dependencies that are no longer needed. Resource numbers are
+records, not switch gates. The final deliverable is a complete product that
+an OSS user can install and use normally.
 
 **Execution priority is porting the Rust backend and embedded engines and
 switching every supported execution path to the Quantum Agent.** After that
@@ -41,15 +42,17 @@ a performance win on one Rust binary. To declare completion, conditions 1, 2,
 measurement record. It is not a completion gate.
 
 1. An OSS user can perform a fresh install and an upgrade of an existing install
-   from the real install artifacts, and use the supported CLI, services, TUI,
-   and desktop connection flows normally. Each path's backend and agent
+   from the real install artifacts, including the Docker image OSS users
+   download and run, and use the supported CLI, services, TUI, MCP, and
+   desktop connection flows normally. Each path's backend and agent
    execution runs on Rust and the Quantum Agent; the default configuration and
    shipped artifacts do not fall back to another agent runtime.
-2. Legacy backends, agent runtimes, execution dependencies, bridges, and
-   temporary fallback paths that are no longer needed are removed. Every
-   remaining component is justified in an exhaustive list, either as required by
-   the product or as an out-of-product development tool. Counting file
-   extensions is not evidence of removal.
+2. After the switch, legacy backends, agent runtimes, execution dependencies,
+   bridges, and temporary fallback paths that are no longer needed are
+   removed. This removal is not a switch gate. Every remaining component is
+   justified in an exhaustive list, either as required by the product or as
+   an out-of-product development tool. Counting file extensions is not
+   evidence of removal.
 3. Every user feature, execution flow, API, state transition, failure behavior,
    and data-preservation scenario that Decepticon OSS supports today is verified
    in the new implementation. Completion is not declared by deleting or
@@ -130,7 +133,7 @@ and packaging get their own real checks.
    runs diverge, classify the cause and do not normalize meaningful fields away.
 3. For each porting unit, record the original version, input, expected result,
    errors, side effects, and callers. Do not mark a unit complete before its
-   gate passes and caller-level performance is confirmed.
+   gate passes.
 4. Apply app-level record and replay to whole execution paths. While the old
    path remains, observe the fallback rate and call paths, and confirm the
    fallback is zero before promoting the new default path. Do not declare a full
@@ -149,9 +152,9 @@ a decision together with observed evidence, and block the affected unit.
 |---|---|---|
 | 0. Baseline and full map | Current/target ownership table, entry-point and dependency map, porting obligation list, product measurement tooling and raw data | All supported paths and unverified scope identified; existing representative flows reproduced |
 | 1. Data protection | Per-version preservation/read/resume support table, restore and rollback evidence | Original preservation and new-data separation verified for supported combinations; unsupported resume documented |
-| 2. Rust backend unit migration | Per-unit original record, Rust implementation, diff/gate/performance results | Each unit verified down to callers and failure paths; residual path list updated |
+| 2. Rust backend unit migration | Per-unit original record, Rust implementation, diff/gate results | Each unit verified down to callers and failure paths; residual path list updated |
 | 3. Quantum Agent integration | Execution ownership and client-contract verification, real start/interrupt/resume results | The Quantum Agent owns execution at supported entry points, with no implicit fallback to the old runtime |
-| 4. Default path switch | Compose/packaging/docs changes, legacy execution paths removed | Fresh install and existing-data upgrade pass on the real artifacts |
+| 4. Default path switch | Compose/packaging/docs changes | Fresh install and existing-data upgrade pass on the real artifacts, with CLI, TUI, MCP, and previously working features still working |
 | 5. Final verification and disclosed resource record | Before/after resource raw data in the same environment, disclosed as a record, plus the final `main` verification record | Conditions 1, 2, 3, and 5 in the first section are met. The resource record is disclosed and is not a pass gate |
 
 Stages express dependencies. Do not bundle a stage into one PR. One PR carries

@@ -11,8 +11,9 @@ already ported.
 
 Migrate the Decepticon OSS backend and embedded engines to Rust and make the
 Quantum Agent the single agent runtime on every supported execution path.
-Preserve every feature and flow on both fresh installs and upgrades, remove the
-legacy runtimes, and record memory, CPU, and disk as a disclosed comparison.
+Preserve every feature and flow on both fresh installs and upgrades. OSS users
+still download a Docker image and run it. After the switch, remove the legacy
+runtimes. Record memory, CPU, and disk as a disclosed comparison.
 The default switch is judged by feature parity. CLI, TUI, MCP, and remaining
 supported features must still work, and the default path must not fall back to
 another runtime. Completion is declared only when GOAL.md conditions 1, 2, 3,
@@ -42,7 +43,7 @@ deletion is a separate approval.
   CPU, disk, and startup time (extending the repo's product-runtime benchmark).
   Reduce the largest items first; rewriting the agent server in Rust alone only
   trims disk a few percent, so port exactly what is needed to delete the Python
-  agent-server image and port the rest only where a measured win is confirmed.
+  agent-server image and port the rest that the Rust and Quantum switch needs.
 - **A1 System map.** Inventory entry points, call relationships, and the
   current vs. target owner of each component exhaustively. The recorded
   inventory is [system-map.md](system-map.md). That document extends the
@@ -62,12 +63,14 @@ deletion is a separate approval.
   event parity with the TUI is recorded in
   [desktop-event-parity.md](desktop-event-parity.md).
 - **A3 Porting units.** Required: graphs, tools, middleware, and the optional
-  Blue autobot. Conditional (port only on a measured win or when it would
-  otherwise force a Python install onto the desktop): MCP, diagnostics, a
-  headless CLI, and the skill-knowledge service. Equivalence is proven by
+  Blue autobot. MCP, diagnostics, a headless CLI, and the skill-knowledge
+  service must still work after the switch. Port those units when the switch
+  needs them, including when leaving them unported would force a Python
+  install onto the desktop. Do not gate those ports on a measured win.
+  Equivalence is proven by
   byte-identical prompts/schemas across the scenario corpus. Use a
   record / port-per-unit / diff / gate workflow and do not mark a unit done
-  before its gate passes and caller-level performance is confirmed. Track open
+  before its gate passes. Track open
   obligations in [rust-port-obligations.md](../design/rust-port-obligations.md).
 - **A4 Data migration (v3.0.0, major).** This is a major version that permits a
   breaking data migration. Use a launcher-driven "migrate on consent": on
