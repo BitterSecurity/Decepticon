@@ -5,6 +5,7 @@ export interface ThreadEntry {
   readonly threadId: string;
   readonly assistantId: string;
   readonly lastUsed: string;
+  readonly createdAt: string;
   readonly title: string;
   readonly engagementName?: string;
   readonly workspacePath?: string;
@@ -20,7 +21,7 @@ let client: Client | undefined;
 function getClient(): Client {
   return client ??= new Client({ apiUrl: process.env.DECEPTICON_API_URL || "http://localhost:2024" });
 }
-function entry(thread: { thread_id: string; updated_at: string; metadata?: Record<string, unknown> | null }): ThreadEntry {
+function entry(thread: { thread_id: string; created_at: string; updated_at: string; metadata?: Record<string, unknown> | null }): ThreadEntry {
   const metadata = thread.metadata ?? {};
   const engagementName = typeof metadata.engagement_name === "string" ? metadata.engagement_name : undefined;
   return {
@@ -28,6 +29,7 @@ function entry(thread: { thread_id: string; updated_at: string; metadata?: Recor
     assistantId: typeof metadata.assistantId === "string" ? metadata.assistantId : typeof metadata.decepticon_assistant === "string" ? metadata.decepticon_assistant : "",
     title: typeof metadata.title === "string" ? metadata.title : `Session ${thread.thread_id.slice(0, 8)}`,
     lastUsed: thread.updated_at,
+    createdAt: thread.created_at,
     engagementName,
     workspacePath: typeof metadata.workspace_path === "string" ? metadata.workspace_path : undefined,
     legacyMetadata: engagementName === undefined,

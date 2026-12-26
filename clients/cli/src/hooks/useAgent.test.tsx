@@ -27,7 +27,7 @@ vi.mock("../utils/threadStore.js", async importOriginal => ({
   touchThread: vi.fn(async () => {}),
   loadThreadByIndex: vi.fn(async () => null),
   listThreads: vi.fn(async () => []),
-  validateThread: vi.fn(async (threadId: string) => ({ threadId, assistantId: "soundwave", engagementName: "eng-abc", workspacePath: "/tmp/ws", legacyMetadata: false })),
+  validateThread: vi.fn(async (threadId: string) => ({ threadId, assistantId: "soundwave", engagementName: "eng-abc", workspacePath: "/tmp/ws", legacyMetadata: false, createdAt: "2026-12-25T10:00:00.000Z", lastUsed: "2026-12-25T11:00:00.000Z" })),
 }));
 
 vi.mock("../commands/rolePurpose.js", () => ({
@@ -197,6 +197,127 @@ describe("useAgent — engagement handoff lifecycle", () => {
     await act(async () => { await vi.runAllTimersAsync(); });
     expect(result.current.runtimeStatus).toMatchObject({ route: "openai/fallback", servedModel: "served-model", contextTokens: 120, estimated: false, compaction: "checked", fallbackAttempt: 1 });
     expect(result.current.budgetUsage).toEqual({ spent: 0.5, cap: 1, pct: 50 });
+  });
+
+  it("exposes per-model token totals and counts a replayed message id once", async () => {
+    const stream = mockState.client!.runs.stream as Mock;
+    const first = { id: "ai-1", type: "ai", content: "one", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } } };
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [
+        first,
+        { ...first },
+        { id: "ai-2", type: "ai", content: "two", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: 50, completion_tokens: 10, total_tokens: 60 } } },
+      ] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage).toEqual({
+      models: [{ model: "anthropic/claude-sonnet-5", promptTokens: 150, completionTokens: 30, totalTokens: 180, cacheReadTokens: 0, cacheCreationTokens: 0 }],
+      promptTokens: 150,
+      completionTokens: 30,
+      totalTokens: 180,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+      spendWindowStartedAt: expect.any(String),
+    });
+  });
+
+  it("scopes token usage to the active thread after clearEvents", async () => {
+    const stream = mockState.client!.runs.stream as Mock;
+    const usageEvent = (id: string, total: number) => ({ id, type: "ai", content: "x", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: total - 20, completion_tokens: 20, total_tokens: total } } });
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [usageEvent("ai-1", 120)] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(120);
+
+    act(() => result.current.clearEvents());
+
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [usageEvent("ai-2", 60)] } },
+    ]));
+    act(() => result.current.submit("again"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(60);
+  });
+
+  it("seeds token usage from a restored thread history", async () => {
+    const client = mockState.client;
+    if (!client) throw new TypeError("Missing fixture");
+    const stream = client.runs.stream as Mock;
+    const usageMsg = (id: string, total: number) => ({ id, type: "ai", content: "x", response_metadata: { model_name: "anthropic/claude-sonnet-5", token_usage: { prompt_tokens: total - 20, completion_tokens: 20, total_tokens: total } } });
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [usageMsg("ai-1", 120)] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(120);
+
+    const histMsg = { id: "ai-hist", type: "ai", content: "x", response_metadata: { model_name: "anthropic/claude-sonnet-5" }, usage_metadata: { input_tokens: 80, output_tokens: 20, total_tokens: 100 } };
+    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous" }, histMsg] }, tasks: [] });
+    act(() => result.current.resume("other-thread", true));
+    await act(async () => { await vi.runAllTimersAsync(); });
+
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "custom", data: { type: "runtime_status", model: "anthropic/claude-sonnet-5", effort: "low" } },
+      { event: "values", data: { messages: [{ type: "human", content: "previous" }, histMsg, usageMsg("ai-new", 60)] } },
+    ]));
+    act(() => result.current.submit("continue"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.runtimeStatus?.tokenUsage?.totalTokens).toBe(160);
+  });
+
+  it("publishes token usage for /cost without a runtime_status event", async () => {
+    const stream = mockState.client!.runs.stream as Mock;
+    stream.mockReturnValueOnce(createMockStream([
+      { event: "values", data: { messages: [{
+        id: "ai-bare",
+        type: "ai",
+        content: "done",
+        response_metadata: { model_name: "anthropic/claude-sonnet-5" },
+        usage_metadata: { input_tokens: 12, output_tokens: 3, total_tokens: 15, input_token_details: { cache_read: 4, cache_creation: 1 } },
+      }] } },
+    ]));
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.submit("start"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.tokenUsage).toMatchObject({
+      promptTokens: 12,
+      completionTokens: 3,
+      totalTokens: 15,
+      cacheReadTokens: 4,
+      cacheCreationTokens: 1,
+    });
+  });
+
+  it("publishes restored cache counts before the next model turn", async () => {
+    const client = mockState.client;
+    if (!client) throw new TypeError("Missing fixture");
+    const histMsg = {
+      id: "ai-hist-cache",
+      type: "ai",
+      content: "restored",
+      response_metadata: { model_name: "anthropic/claude-sonnet-5" },
+      usage_metadata: { input_tokens: 80, output_tokens: 20, total_tokens: 100, input_token_details: { cache_read: 15, cache_creation: 5 } },
+    };
+    client.threads.getState.mockResolvedValueOnce({ values: { messages: [{ type: "human", content: "previous" }, histMsg] }, tasks: [] });
+    const { result } = renderHook(() => useAgent());
+    act(() => result.current.resume("other-thread", true));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.tokenUsage).toMatchObject({
+      totalTokens: 100,
+      cacheReadTokens: 15,
+      cacheCreationTokens: 5,
+      spendWindowStartedAt: "2026-12-25T10:00:00.000Z",
+    });
   });
 
   it("disconnects the client stream without cancelling server work when the CLI unmounts", async () => {

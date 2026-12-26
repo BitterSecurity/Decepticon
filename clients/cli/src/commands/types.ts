@@ -1,3 +1,5 @@
+import type { TokenUsageSummary } from "./cost.js";
+
 export interface ChoicePickerRequest {
   readonly title: string;
   readonly options: readonly { readonly label: string; readonly value: string; readonly description?: string }[];
@@ -14,6 +16,7 @@ export interface ChoicePickerRequest {
 /** Context passed to command handlers. */
 export interface CommandContext {
   readonly openPicker?: (request: ChoicePickerRequest) => void;
+  readonly costUsage?: TokenUsageSummary | null;
   readonly runLocalCommand?: (name: "status" | "doctor" | "sessions" | "export" | "queue" | "alerts" | "blue-inbox", args: string) => void | Promise<void>;
   /** Add a system event to the activity stream. */
   addSystemEvent: (content: string) => void;
