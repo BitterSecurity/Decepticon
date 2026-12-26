@@ -293,7 +293,7 @@ async fn role_purpose(
     let purpose = match role.as_str() {
         intake::GRAPH_ID => Purpose::Intake,
         "soundwave" => Purpose::Planning,
-        "blue_cell" => Purpose::Observation,
+        "blue_cell" | "autobot" => Purpose::Observation,
         _ => Purpose::Execution,
     };
     Ok(Json(RolePurpose { role, purpose }))

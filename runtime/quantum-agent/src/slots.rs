@@ -30,7 +30,7 @@ mod tests {
     fn python_slot_order_and_role_applicability_are_preserved() {
         let contract = builtin_slot_contract();
         assert_eq!(contract.order.len(), 20);
-        assert_eq!(contract.roles.len(), 26);
+        assert_eq!(contract.roles.len(), 27);
         assert_eq!(
             contract.order.first().map(String::as_str),
             Some("engagement-context")
@@ -62,6 +62,11 @@ mod tests {
                 .for_role("blue_cell")
                 .unwrap()
                 .contains(&"filesystem".into())
+        );
+        assert_eq!(contract.for_role("autobot").unwrap(), &[] as &[String]);
+        assert_ne!(
+            contract.for_role("autobot").unwrap(),
+            contract.for_role("blue_cell").unwrap()
         );
         assert_eq!(contract.safety_critical.len(), 7);
     }

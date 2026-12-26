@@ -201,6 +201,7 @@ impl WorkV1Builder<'_> {
             step_limit: self.config.step_limit,
             ops_tools: Vec::new(),
             ops_notification: None,
+            extra_subagents: Vec::new(),
         }
         .build_with_observation(contract.root_observation)
         .map(Arc::new)

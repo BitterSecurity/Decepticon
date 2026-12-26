@@ -857,7 +857,7 @@ fn default_engagement_name() -> String {
 fn role_purpose(assistant: &str) -> &'static str {
     match assistant {
         "soundwave" => "planning",
-        "blue_cell" => "observation",
+        "blue_cell" | "autobot" => "observation",
         _ => "execution",
     }
 }

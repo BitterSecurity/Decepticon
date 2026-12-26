@@ -74,6 +74,7 @@ pub struct CoordinatorEnvironment {
     pub step_limit: usize,
     pub ops_tools: Vec<ToolRef>,
     pub ops_notification: Option<MiddlewareRef>,
+    pub extra_subagents: Vec<CompiledSubAgent>,
 }
 
 impl CoordinatorEnvironment {
@@ -85,10 +86,13 @@ impl CoordinatorEnvironment {
         &self,
         observation: GraphObservationPolicy,
     ) -> Result<Graph, Fail> {
-        let subagents = roles::compile_standard_subagents(|spec| {
+        let mut subagents = roles::compile_standard_subagents(|spec| {
             self.specialists
                 .build_delegated_with_observation(&spec.name, observation)
         })?;
+        for extra in &self.extra_subagents {
+            crate::blue::insert_subagent(&mut subagents, extra.clone());
+        }
         let mut tools = attack_lookup::tools_for_role("decepticon");
         tools.extend(self.ops_tools.clone());
         let budget = self.specialists.budget.for_role(

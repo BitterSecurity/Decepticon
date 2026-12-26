@@ -7,6 +7,7 @@ use decepticon_quantum_runtime::{
     agent::{intake, prompt},
     assistant_limits,
     bash::admitted_bash_tools,
+    blue,
     browser::admitted_browser_tools,
     build_agent, build_autohunt_agent, dc_v1,
     engagement_backend::EngagementBackend,
@@ -140,6 +141,7 @@ fn main() {
     quantum_agent_api::launch::main_with(move |setup: &mut Setup| {
         let selected = selected_runtime_bundles()?;
         let route = route?;
+        let blue = blue::BlueEnable::from_env()?;
         let base_url = route.base_url;
         let key_file = route.key_file;
         let assignments = Arc::new(route.assignments);
@@ -293,6 +295,20 @@ fn main() {
                 .unwrap_or_default();
             #[cfg(not(unix))]
             let ops_tools = Vec::new();
+            let extra_subagents = match &blue {
+                blue::BlueEnable::On { model_name } => {
+                    match blue::compile_subagent(&assignments, &template, model_name) {
+                        Ok(subagent) => vec![subagent],
+                        Err(error) => {
+                            eprintln!(
+                                "Blue subagent factory failed for {model_name}; leaving the Red graph running: {error}"
+                            );
+                            Vec::new()
+                        }
+                    }
+                }
+                blue::BlueEnable::Off => Vec::new(),
+            };
             let coordinator = CoordinatorEnvironment {
                 specialists: specialist_environment.clone(),
                 model,
@@ -303,8 +319,18 @@ fn main() {
                 step_limit,
                 ops_tools,
                 ops_notification,
+                extra_subagents,
             };
             setup.graph("decepticon", move || coordinator.build())?;
+        }
+        if let blue::BlueEnable::On { model_name } = &blue {
+            let autobot_assignments = assignments.clone();
+            let autobot_template = template.clone();
+            let autobot_model = model_name.clone();
+            setup.graph(blue::GRAPH_ID, move || {
+                blue::build_graph(&autobot_assignments, &autobot_template, &autobot_model)
+            })?;
+            setup.describe(blue::GRAPH_ID, blue::SUBAGENT_DESCRIPTION);
         }
         if selected.plugins {
             for spec in roles::for_parent(&roster.specs, "vulnresearch", &["plugins"]) {
@@ -317,7 +343,10 @@ fn main() {
             let environment = specialist_environment.clone();
             setup.graph("vulnresearch", move || environment.build_vulnresearch())?;
         }
-        let limits = assistant_limits::graph_limits(&setup.graphs, step_limit);
+        let mut limits = assistant_limits::graph_limits(&setup.graphs, step_limit);
+        if setup.graphs.ids().iter().any(|id| id == blue::GRAPH_ID) {
+            limits.insert(blue::GRAPH_ID.into(), blue::RECURSION_LIMIT);
+        }
         setup.routes(
             operator_api::routes(setup.graphs.ids()).merge(dc_v1::routes(dc_v1::loopback_base())),
         );

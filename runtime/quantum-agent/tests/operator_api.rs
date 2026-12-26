@@ -407,6 +407,7 @@ async fn role_purpose_route_matches_the_existing_client_contract() {
     for (role, purpose) in [
         ("soundwave", "planning"),
         ("blue_cell", "observation"),
+        ("autobot", "observation"),
         ("recon", "execution"),
         ("autohunt", "execution"),
         ("unknown-plugin", "execution"),
