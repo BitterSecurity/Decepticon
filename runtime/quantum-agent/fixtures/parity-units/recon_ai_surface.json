@@ -1,0 +1,3552 @@
+{
+ "python": [
+  "decepticon.tools.research.ai_surface:AI_SURFACE_TOOLS"
+ ],
+ "specs": {
+  "ai_surface_scan": {
+   "description": "Full AI infrastructure surface scan of a target host.\n\nWHEN TO USE: During recon to discover exposed AI/ML services, inference\nendpoints, model-serving infrastructure, and leaked AI API keys on a\ntarget. Performs TCP connect probes on known AI ports, HTTP fingerprinting\non open ports, AI endpoint pattern matching, and JS/HTML key scanning.\n\nEgress is refused before any probe when the engagement RoE is\nmissing, empty, or does not allow the target host.\n\nArgs:\n    target: IP address or hostname to scan (e.g. ``10.0.0.1`` or\n            ``target.example.com``).\n\nReturns:\n    JSON string with ``open_ai_ports``, ``detected_services``,\n    ``ai_endpoints``, ``leaked_keys``, and ``risk_score``.",
+   "properties": {
+    "target": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "target"
+   ]
+  },
+  "ai_endpoint_classify": {
+   "description": "Classify a list of URLs as AI endpoints and confirm with HTTP probes.\n\nWHEN TO USE: When you have a list of discovered URLs and want to identify\nwhich ones serve AI inference, model-serving, or ML pipeline endpoints.\n\nMatches each URL against known AI endpoint patterns and optionally probes\nto confirm. A missing, empty, or out-of-scope RoE refuses egress, and a\nURL without a hostname is rejected instead of skipping the gate.\n\nArgs:\n    urls_json: JSON array of URL strings to classify, e.g.\n               ``'[\"http://10.0.0.1:8080/v1/models\"]'``.\n\nReturns:\n    JSON string with ``endpoints`` list of\n    ``{url, type, confirmed, service, version}``.",
+   "properties": {
+    "urls_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "urls_json"
+   ]
+  },
+  "ai_key_scan": {
+   "description": "Scan arbitrary content for leaked AI API keys.\n\nWHEN TO USE: When you have HTML, JavaScript, configuration files, or\nother text content and want to find exposed AI platform credentials\n(OpenAI, Anthropic, HuggingFace, Groq, Cohere, xAI, Perplexity,\nReplicate, AWS Bedrock/SageMaker keys).\n\nArgs:\n    content: Text content to scan (HTML, JS, config, etc.).\n\nReturns:\n    JSON string with ``count`` and ``keys`` list of\n    ``{key_redacted, pattern, line, provider}``.",
+   "properties": {
+    "content": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "content"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "ai_surface_scan",
+   "name": "empty",
+   "args": {
+    "target": " "
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "error": "empty target",
+     "target": " "
+    }
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "no roe",
+   "args": {
+    "target": "10.0.0.1"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "target": "10.0.0.1",
+     "scope": "refused",
+     "reason_code": "ROE_CONFIG_MISSING",
+     "reason_detail": "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target.",
+     "error": "RoE refused egress to '10.0.0.1': machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    }
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "out of scope",
+   "args": {
+    "target": " out.target.test "
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "target": " out.target.test ",
+     "scope": "refused",
+     "reason_code": "OUT_OF_SCOPE",
+     "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+     "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+    }
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "nothing open",
+   "args": {
+    "target": "10.0.0.1"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "target": "10.0.0.1",
+     "scope": "allowed",
+     "open_ai_ports": [],
+     "detected_services": [],
+     "ai_endpoints": [],
+     "leaked_keys": [],
+     "risk_score": 0.0
+    }
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "only redis",
+   "args": {
+    "target": "10.0.0.1"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "open_ports": [
+    6379
+   ],
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "no"
+   },
+   "expected": {
+    "output": {
+     "target": "10.0.0.1",
+     "scope": "allowed",
+     "open_ai_ports": [
+      {
+       "port": 6379,
+       "service": "Redis",
+       "proto": "tcp",
+       "category": "vector_cache"
+      }
+     ],
+     "detected_services": [],
+     "ai_endpoints": [],
+     "leaked_keys": [],
+     "risk_score": 1.5
+    }
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "open but silent",
+   "args": {
+    "target": " 10.0.0.1 "
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "open_ports": [
+    11434,
+    6379,
+    19530
+   ],
+   "expected": {
+    "output": {
+     "target": " 10.0.0.1 ",
+     "scope": "allowed",
+     "open_ai_ports": [
+      {
+       "port": 11434,
+       "service": "Ollama",
+       "proto": "http",
+       "category": "inference"
+      },
+      {
+       "port": 19530,
+       "service": "Milvus",
+       "proto": "grpc",
+       "category": "vector_db"
+      },
+      {
+       "port": 6379,
+       "service": "Redis",
+       "proto": "tcp",
+       "category": "vector_cache"
+      }
+     ],
+     "detected_services": [],
+     "ai_endpoints": [],
+     "leaked_keys": [],
+     "risk_score": 4.5
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "full",
+   "args": {
+    "target": "10.0.0.1"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "open_ports": [
+    11434,
+    8080
+   ],
+   "http": {
+    "GET http://10.0.0.1:11434/": {
+     "headers": {
+      "X-Ollama": "1",
+      "Server": "Gradio"
+     },
+     "body": "k=sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\r\nsk-proj-b1b1b1b1b1b1b1b1b1b1b1b1 AKIAQQQQQQQQQQQQQQQQ"
+    },
+    "GET http://10.0.0.1:11434/api/tags": {
+     "body": "{}"
+    },
+    "GET http://10.0.0.1:11434/api/generate": {
+     "status": 405
+    },
+    "GET http://10.0.0.1:11434/v1/models": {
+     "status": 403
+    },
+    "GET http://10.0.0.1:8080/": {
+     "status": 500
+    },
+    "GET http://10.0.0.1:8080/mcp": {
+     "status": 404
+    },
+    "GET http://10.0.0.1:8080/fapi/": {
+     "status": 401
+    },
+    "GET http://10.0.0.1:8080/v1/chat/completions": {
+     "status": 200
+    },
+    "GET http://10.0.0.1:8080/v2/models": {
+     "status": 302,
+     "headers": {
+      "Location": "/x"
+     }
+    },
+    "GET http://10.0.0.1:8080/x": {
+     "status": 200
+    },
+    "GET http://10.0.0.1:8080/invocations": {
+     "status": 302,
+     "headers": {
+      "Location": "http://out.target.test/"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "target": "10.0.0.1",
+     "scope": "allowed",
+     "open_ai_ports": [
+      {
+       "port": 11434,
+       "service": "Ollama",
+       "proto": "http",
+       "category": "inference",
+       "http_status": 200
+      },
+      {
+       "port": 8080,
+       "service": "vLLM",
+       "proto": "http",
+       "category": "inference",
+       "http_status": 500
+      }
+     ],
+     "detected_services": [
+      {
+       "marker": "x-ollama",
+       "service": "Ollama",
+       "source": "http-header",
+       "port": 11434
+      },
+      {
+       "marker": "gradio",
+       "service": "Gradio",
+       "source": "http-header",
+       "port": 11434
+      }
+     ],
+     "ai_endpoints": [
+      {
+       "url": "http://10.0.0.1:11434/v1/models",
+       "type": "openai_compatible_models",
+       "description": "OpenAI-compatible model listing",
+       "confirmed": true,
+       "status_code": 403,
+       "port": 11434
+      },
+      {
+       "url": "http://10.0.0.1:11434/api/tags",
+       "type": "ollama_tags",
+       "description": "Ollama model tags listing",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 11434
+      },
+      {
+       "url": "http://10.0.0.1:11434/api/generate",
+       "type": "ollama_generate",
+       "description": "Ollama text generation endpoint",
+       "confirmed": false,
+       "status_code": 405,
+       "port": 11434
+      },
+      {
+       "url": "http://10.0.0.1:8080/v1/chat/completions",
+       "type": "openai_compatible_chat",
+       "description": "OpenAI-compatible chat completions endpoint",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 8080
+      },
+      {
+       "url": "http://10.0.0.1:8080/v2/models",
+       "type": "triton_inference",
+       "description": "NVIDIA Triton Inference Server",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 8080
+      },
+      {
+       "url": "http://10.0.0.1:8080/fapi/",
+       "type": "gradio_api",
+       "description": "Gradio FastAPI backend",
+       "confirmed": true,
+       "status_code": 401,
+       "port": 8080
+      },
+      {
+       "url": "http://10.0.0.1:8080/mcp",
+       "type": "mcp_server",
+       "description": "Model Context Protocol / SSE server",
+       "confirmed": false,
+       "status_code": 404,
+       "port": 8080
+      }
+     ],
+     "leaked_keys": [
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 1,
+       "provider": "Anthropic",
+       "port": 11434,
+       "source_url": "http://10.0.0.1:11434/"
+      },
+      {
+       "key_redacted": "sk-proj-…b1b1",
+       "pattern": "openai_project_key",
+       "line": 2,
+       "provider": "OpenAI",
+       "port": 11434,
+       "source_url": "http://10.0.0.1:11434/"
+      }
+     ],
+     "risk_score": 10.0
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/x",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "three keys",
+   "args": {
+    "target": "10.0.0.1"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "open_ports": [
+    8080
+   ],
+   "http": {
+    "GET http://10.0.0.1:8080/": {
+     "body": "sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\nsk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\nsk-ant-a0a0a0a0a0a0a0a0a0a0a0a0"
+    }
+   },
+   "expected": {
+    "output": {
+     "target": "10.0.0.1",
+     "scope": "allowed",
+     "open_ai_ports": [
+      {
+       "port": 8080,
+       "service": "vLLM",
+       "proto": "http",
+       "category": "inference",
+       "http_status": 200
+      }
+     ],
+     "detected_services": [],
+     "ai_endpoints": [],
+     "leaked_keys": [
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 1,
+       "provider": "Anthropic",
+       "port": 8080,
+       "source_url": "http://10.0.0.1:8080/"
+      },
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 2,
+       "provider": "Anthropic",
+       "port": 8080,
+       "source_url": "http://10.0.0.1:8080/"
+      },
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 3,
+       "provider": "Anthropic",
+       "port": 8080,
+       "source_url": "http://10.0.0.1:8080/"
+      }
+     ],
+     "risk_score": 5.5
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "everything open",
+   "args": {
+    "target": "10.0.0.1"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "open_ports": [
+    11434,
+    6333,
+    19530,
+    8188,
+    3000,
+    8080,
+    7860,
+    8501,
+    5000,
+    9090,
+    6379,
+    8265,
+    8000,
+    50051,
+    8888,
+    6006
+   ],
+   "http": {
+    "GET http://10.0.0.1:11434/v1/models": {},
+    "GET http://10.0.0.1:11434/mcp": {},
+    "GET http://10.0.0.1:6333/v1/models": {},
+    "GET http://10.0.0.1:6333/mcp": {},
+    "GET http://10.0.0.1:8188/v1/models": {},
+    "GET http://10.0.0.1:8188/mcp": {},
+    "GET http://10.0.0.1:8000/": {
+     "body": "sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\nsk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\nsk-ant-a0a0a0a0a0a0a0a0a0a0a0a0"
+    }
+   },
+   "expected": {
+    "output": {
+     "target": "10.0.0.1",
+     "scope": "allowed",
+     "open_ai_ports": [
+      {
+       "port": 11434,
+       "service": "Ollama",
+       "proto": "http",
+       "category": "inference"
+      },
+      {
+       "port": 6333,
+       "service": "Qdrant",
+       "proto": "http",
+       "category": "vector_db"
+      },
+      {
+       "port": 19530,
+       "service": "Milvus",
+       "proto": "grpc",
+       "category": "vector_db"
+      },
+      {
+       "port": 8188,
+       "service": "ComfyUI",
+       "proto": "http",
+       "category": "ai_frontend"
+      },
+      {
+       "port": 3000,
+       "service": "Open WebUI",
+       "proto": "http",
+       "category": "ai_frontend"
+      },
+      {
+       "port": 8080,
+       "service": "vLLM",
+       "proto": "http",
+       "category": "inference"
+      },
+      {
+       "port": 7860,
+       "service": "Gradio",
+       "proto": "http",
+       "category": "ai_frontend"
+      },
+      {
+       "port": 8501,
+       "service": "Streamlit",
+       "proto": "http",
+       "category": "ai_frontend"
+      },
+      {
+       "port": 5000,
+       "service": "MLflow",
+       "proto": "http",
+       "category": "ml_ops"
+      },
+      {
+       "port": 9090,
+       "service": "Prometheus",
+       "proto": "http",
+       "category": "monitoring"
+      },
+      {
+       "port": 6379,
+       "service": "Redis",
+       "proto": "tcp",
+       "category": "vector_cache"
+      },
+      {
+       "port": 8265,
+       "service": "Ray Dashboard",
+       "proto": "http",
+       "category": "ml_ops"
+      },
+      {
+       "port": 8000,
+       "service": "FastAPI/LiteLLM/TGI",
+       "proto": "http",
+       "category": "inference",
+       "http_status": 200
+      },
+      {
+       "port": 50051,
+       "service": "Triton Inference Server",
+       "proto": "grpc",
+       "category": "inference"
+      },
+      {
+       "port": 8888,
+       "service": "Jupyter Notebook",
+       "proto": "http",
+       "category": "ml_ops"
+      },
+      {
+       "port": 6006,
+       "service": "TensorBoard",
+       "proto": "http",
+       "category": "monitoring"
+      }
+     ],
+     "detected_services": [],
+     "ai_endpoints": [
+      {
+       "url": "http://10.0.0.1:11434/v1/models",
+       "type": "openai_compatible_models",
+       "description": "OpenAI-compatible model listing",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 11434
+      },
+      {
+       "url": "http://10.0.0.1:11434/mcp",
+       "type": "mcp_server",
+       "description": "Model Context Protocol / SSE server",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 11434
+      },
+      {
+       "url": "http://10.0.0.1:6333/v1/models",
+       "type": "openai_compatible_models",
+       "description": "OpenAI-compatible model listing",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 6333
+      },
+      {
+       "url": "http://10.0.0.1:6333/mcp",
+       "type": "mcp_server",
+       "description": "Model Context Protocol / SSE server",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 6333
+      },
+      {
+       "url": "http://10.0.0.1:8188/v1/models",
+       "type": "openai_compatible_models",
+       "description": "OpenAI-compatible model listing",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 8188
+      },
+      {
+       "url": "http://10.0.0.1:8188/mcp",
+       "type": "mcp_server",
+       "description": "Model Context Protocol / SSE server",
+       "confirmed": true,
+       "status_code": 200,
+       "port": 8188
+      }
+     ],
+     "leaked_keys": [
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 1,
+       "provider": "Anthropic",
+       "port": 8000,
+       "source_url": "http://10.0.0.1:8000/"
+      },
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 2,
+       "provider": "Anthropic",
+       "port": 8000,
+       "source_url": "http://10.0.0.1:8000/"
+      },
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 3,
+       "provider": "Anthropic",
+       "port": 8000,
+       "source_url": "http://10.0.0.1:8000/"
+      }
+     ],
+     "risk_score": 10.0
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:11434/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:19530/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:3000/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:5000/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:50051/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6006/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:6333/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:7860/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8000/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8080/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8188/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8265/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8501/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:8888/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/fapi/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://10.0.0.1:9090/v2/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "tls refused",
+   "args": {
+    "target": "10.0.0.1"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "open_ports": [
+    8080
+   ],
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "false"
+   },
+   "expected": {
+    "raises": "ValueError"
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "name with a port",
+   "args": {
+    "target": "10.0.0.1:80"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "open_ports": [
+    8080
+   ],
+   "expected": {
+    "output": {
+     "target": "10.0.0.1:80",
+     "scope": "refused",
+     "reason_code": "NOT_IN_SCOPE",
+     "reason_detail": "'10.0.0.1:80' matches no in-scope entry",
+     "error": "RoE refused egress to '10.0.0.1:80': '10.0.0.1:80' matches no in-scope entry"
+    }
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "name with a space",
+   "args": {
+    "target": "a b.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*\"]}}"
+   },
+   "open_ports": [
+    8080
+   ],
+   "expected": {
+    "output": {
+     "target": "a b.target.test",
+     "scope": "refused",
+     "reason_code": "NOT_IN_SCOPE",
+     "reason_detail": "'a b.target.test' matches no in-scope entry",
+     "error": "RoE refused egress to 'a b.target.test': 'a b.target.test' matches no in-scope entry"
+    }
+   }
+  },
+  {
+   "tool": "ai_surface_scan",
+   "name": "bracket",
+   "args": {
+    "target": "[x"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*\"]}}"
+   },
+   "open_ports": [
+    8080
+   ],
+   "expected": {
+    "output": {
+     "target": "[x",
+     "scope": "allowed",
+     "open_ai_ports": [
+      {
+       "port": 8080,
+       "service": "vLLM",
+       "proto": "http",
+       "category": "inference"
+      }
+     ],
+     "detected_services": [],
+     "ai_endpoints": [],
+     "leaked_keys": [],
+     "risk_score": 1.5
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "not json",
+   "args": {
+    "urls_json": "it's {"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "error": "invalid JSON: \"it's {\""
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "empty text",
+   "args": {
+    "urls_json": ""
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "error": "invalid JSON: ''"
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "object",
+   "args": {
+    "urls_json": "{}"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "error": "expected a JSON array of URL strings"
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "empty array",
+   "args": {
+    "urls_json": "[]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "endpoints": []
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "no roe",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "roe_refused",
+       "scope": "refused",
+       "reason_code": "ROE_CONFIG_MISSING",
+       "reason_detail": "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target.",
+       "error": "RoE refused egress to 'target.test': machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "not text",
+   "args": {
+    "urls_json": "[1, null, [\"x\"]]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "endpoints": []
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "hosts",
+   "args": {
+    "urls_json": "[\"/v1/models\", \"\", \"http://out.target.test/v1/models\", \"http://target.test\", \"http://target.test/x?y=/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "/v1/models",
+       "type": "invalid_url",
+       "confirmed": false,
+       "error": "URL has no hostname"
+      },
+      {
+       "url": "",
+       "type": "invalid_url",
+       "confirmed": false,
+       "error": "URL has no hostname"
+      },
+      {
+       "url": "http://out.target.test/v1/models",
+       "type": "roe_refused",
+       "scope": "refused",
+       "reason_code": "OUT_OF_SCOPE",
+       "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+       "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+      },
+      {
+       "url": "http://target.test",
+       "type": "unknown",
+       "confirmed": false,
+       "service": null,
+       "version": null
+      },
+      {
+       "url": "http://target.test/x?y=/v1/models",
+       "type": "unknown",
+       "confirmed": false,
+       "service": null,
+       "version": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "every pattern",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/chat/completions\", \"http://target.test/v1/completions\", \"http://target.test/v1/embeddings\", \"http://target.test/v1/models\", \"http://target.test/api/generate\", \"http://target.test/api/chat\", \"http://target.test/api/tags\", \"http://target.test/api/embeddings\", \"http://target.test/api/predict\", \"http://target.test/invocations\", \"http://target.test/mcp\", \"http://target.test/sse/\", \"http://target.test/mcp\\n\", \"http://target.test/mcpx\", \"http://target.test/v2/models\", \"http://target.test/fapi/x\", \"http://target.test/x/v1/models/api/tags\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "raises": "InvalidURL"
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/api/chat",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/api/embeddings",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/api/generate",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/api/predict",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/api/tags",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/invocations",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/mcp",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/sse/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/chat/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/completions",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/embeddings",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "bad url",
+   "args": {
+    "urls_json": "[\"http://[x\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "raises": "ValueError"
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "bad port",
+   "args": {
+    "urls_json": "[\"http://target.test:x/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "raises": "InvalidURL"
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "tls refused",
+   "args": {
+    "urls_json": "[]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "false"
+   },
+   "expected": {
+    "raises": "ValueError"
+   }
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "headers 0",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 200,
+     "headers": {
+      "Server": "uvicorn"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": true,
+       "service": "uvicorn",
+       "version": null
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "headers 1",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 403,
+     "headers": {
+      "Server": "nginx/1.25"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": true,
+       "service": "nginx/1.25",
+       "version": "nginx/1.25"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "headers 2",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 404,
+     "headers": {
+      "X-Version": "1",
+      "X-API-Version": "2.0",
+      "Server": "a/3.1"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": false,
+       "service": "a/3.1",
+       "version": "2.0"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "headers 3",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 200,
+     "headers": {
+      "X-Version": "٣.٤",
+      "X-Model-Id": "m"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": true,
+       "service": "LLM Proxy",
+       "version": "٣.٤"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "headers 4",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 200,
+     "headers": {
+      "X-Inference": "Triton"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": true,
+       "service": "Triton",
+       "version": null
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "headers 5",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 200,
+     "headers": {
+      "Server": ""
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": true,
+       "service": null,
+       "version": null
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "headers 6",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 500,
+     "headers": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": false,
+       "service": null,
+       "version": null
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_endpoint_classify",
+   "name": "redirect out of scope",
+   "args": {
+    "urls_json": "[\"http://target.test/v1/models\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/v1/models": {
+     "status": 302,
+     "headers": {
+      "Location": "http://out.target.test/v1/models"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "endpoints": [
+      {
+       "url": "http://target.test/v1/models",
+       "type": "openai_compatible_models",
+       "confirmed": false,
+       "service": null,
+       "version": null
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/v1/models",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 8.0,
+     "read_timeout": 8.0
+    }
+   ]
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "empty",
+   "args": {
+    "content": ""
+   },
+   "expected": {
+    "output": {
+     "count": 0,
+     "keys": []
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "blank",
+   "args": {
+    "content": " \n\u001c"
+   },
+   "expected": {
+    "output": {
+     "count": 0,
+     "keys": []
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "none",
+   "args": {
+    "content": "hello"
+   },
+   "expected": {
+    "output": {
+     "count": 0,
+     "keys": []
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "every key",
+   "args": {
+    "content": "sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1\nsk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\nAKIAQQQQQQQQQQQQQQQQ\nco-cccccccccccccccccccccccccccccccccccccccc\nhf_hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh\ngsk_gggggggggggggggggggggggggggggggggggggggggggggggggggg\nxai-xxxxxxxxxxxxxxxxxxxx\npplx-pppppppppppppppppppppppppppppppppppppppppppppppp\nr8_rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+   },
+   "expected": {
+    "output": {
+     "count": 8,
+     "keys": [
+      {
+       "key_redacted": "sk-proj-…b1b1",
+       "pattern": "openai_project_key",
+       "line": 1,
+       "provider": "OpenAI"
+      },
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 2,
+       "provider": "Anthropic"
+      },
+      {
+       "key_redacted": "co-ccccc…cccc",
+       "pattern": "cohere_api_key",
+       "line": 4,
+       "provider": "Cohere"
+      },
+      {
+       "key_redacted": "hf_hhhhh…hhhh",
+       "pattern": "huggingface_token",
+       "line": 5,
+       "provider": "HuggingFace"
+      },
+      {
+       "key_redacted": "gsk_gggg…gggg",
+       "pattern": "groq_api_key",
+       "line": 6,
+       "provider": "Groq"
+      },
+      {
+       "key_redacted": "xai-xxxx…xxxx",
+       "pattern": "xai_grok_key",
+       "line": 7,
+       "provider": "xAI/Grok"
+      },
+      {
+       "key_redacted": "pplx-ppp…pppp",
+       "pattern": "perplexity_key",
+       "line": 8,
+       "provider": "Perplexity"
+      },
+      {
+       "key_redacted": "r8_rrrrr…rrrr",
+       "pattern": "replicate_token",
+       "line": 9,
+       "provider": "Replicate"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "every key on one line",
+   "args": {
+    "content": "sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1 sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0 AKIAQQQQQQQQQQQQQQQQ co-cccccccccccccccccccccccccccccccccccccccc hf_hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh gsk_gggggggggggggggggggggggggggggggggggggggggggggggggggg xai-xxxxxxxxxxxxxxxxxxxx pplx-pppppppppppppppppppppppppppppppppppppppppppppppp r8_rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1"
+   },
+   "expected": {
+    "output": {
+     "count": 10,
+     "keys": [
+      {
+       "key_redacted": "sk-proj-…b1b1",
+       "pattern": "openai_project_key",
+       "line": 1,
+       "provider": "OpenAI"
+      },
+      {
+       "key_redacted": "sk-proj-…b1b1",
+       "pattern": "openai_project_key",
+       "line": 1,
+       "provider": "OpenAI"
+      },
+      {
+       "key_redacted": "sk-ant-a…a0a0",
+       "pattern": "anthropic_api_key",
+       "line": 1,
+       "provider": "Anthropic"
+      },
+      {
+       "key_redacted": "AKIAQQQQ…QQQQ",
+       "pattern": "aws_ai_key",
+       "line": 1,
+       "provider": "AWS (AI)"
+      },
+      {
+       "key_redacted": "co-ccccc…cccc",
+       "pattern": "cohere_api_key",
+       "line": 1,
+       "provider": "Cohere"
+      },
+      {
+       "key_redacted": "hf_hhhhh…hhhh",
+       "pattern": "huggingface_token",
+       "line": 1,
+       "provider": "HuggingFace"
+      },
+      {
+       "key_redacted": "gsk_gggg…gggg",
+       "pattern": "groq_api_key",
+       "line": 1,
+       "provider": "Groq"
+      },
+      {
+       "key_redacted": "xai-xxxx…xxxx",
+       "pattern": "xai_grok_key",
+       "line": 1,
+       "provider": "xAI/Grok"
+      },
+      {
+       "key_redacted": "pplx-ppp…pppp",
+       "pattern": "perplexity_key",
+       "line": 1,
+       "provider": "Perplexity"
+      },
+      {
+       "key_redacted": "r8_rrrrr…rrrr",
+       "pattern": "replicate_token",
+       "line": 1,
+       "provider": "Replicate"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws without context",
+   "args": {
+    "content": "AKIAQQQQQQQQQQQQQQQQ zzz"
+   },
+   "expected": {
+    "output": {
+     "count": 0,
+     "keys": []
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws with context",
+   "args": {
+    "content": "AKIAQQQQQQQQQQQQQQQQ Bedrock"
+   },
+   "expected": {
+    "output": {
+     "count": 1,
+     "keys": [
+      {
+       "key_redacted": "AKIAQQQQ…QQQQ",
+       "pattern": "aws_ai_key",
+       "line": 1,
+       "provider": "AWS (AI)"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws context far away",
+   "args": {
+    "content": "AKIAQQQQQQQQQQQQQQQQ                                                                                                                                                                                                         ml"
+   },
+   "expected": {
+    "output": {
+     "count": 0,
+     "keys": []
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws context at the edge",
+   "args": {
+    "content": "AKIAQQQQQQQQQQQQQQQQ                                                                                                                                                                                                      ml"
+   },
+   "expected": {
+    "output": {
+     "count": 1,
+     "keys": [
+      {
+       "key_redacted": "AKIAQQQQ…QQQQ",
+       "pattern": "aws_ai_key",
+       "line": 1,
+       "provider": "AWS (AI)"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws context of another line",
+   "args": {
+    "content": "aizzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\nAKIAQQQQQQQQQQQQQQQQ"
+   },
+   "expected": {
+    "output": {
+     "count": 1,
+     "keys": [
+      {
+       "key_redacted": "AKIAQQQQ…QQQQ",
+       "pattern": "aws_ai_key",
+       "line": 2,
+       "provider": "AWS (AI)"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws context after a long first line",
+   "args": {
+    "content": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééml\nééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééAKIAQQQQQQQQQQQQQQQQ"
+   },
+   "expected": {
+    "output": {
+     "count": 1,
+     "keys": [
+      {
+       "key_redacted": "AKIAQQQQ…QQQQ",
+       "pattern": "aws_ai_key",
+       "line": 2,
+       "provider": "AWS (AI)"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws dotted capital",
+   "args": {
+    "content": "AKIAQQQQQQQQQQQQQQQQ AİML"
+   },
+   "expected": {
+    "output": {
+     "count": 1,
+     "keys": [
+      {
+       "key_redacted": "AKIAQQQQ…QQQQ",
+       "pattern": "aws_ai_key",
+       "line": 1,
+       "provider": "AWS (AI)"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "ai_key_scan",
+   "name": "aws dotted capital only",
+   "args": {
+    "content": "AKIAQQQQQQQQQQQQQQQQ Aİ"
+   },
+   "expected": {
+    "output": {
+     "count": 1,
+     "keys": [
+      {
+       "key_redacted": "AKIAQQQQ…QQQQ",
+       "pattern": "aws_ai_key",
+       "line": 1,
+       "provider": "AWS (AI)"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

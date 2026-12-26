@@ -1,6 +1,7 @@
 //! Security research domain logic shared by specialist tools.
 
 pub mod agent_todo;
+pub mod ai_surface;
 pub mod bounty;
 pub mod cache;
 pub mod coverage;
