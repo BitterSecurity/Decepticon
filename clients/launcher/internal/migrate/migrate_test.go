@@ -89,6 +89,7 @@ func TestRun_InteractiveRunsOnceThenAcked(t *testing.T) {
 }
 
 func TestTelemetryReconsent_Yes(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "")
 	defer swapConfirm(true)()
 	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off"}, true)
 	if _, err := applyTelemetryReconsent(c); err != nil {
@@ -101,6 +102,7 @@ func TestTelemetryReconsent_Yes(t *testing.T) {
 }
 
 func TestTelemetryReconsent_No(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "")
 	defer swapConfirm(false)()
 	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "off"}, true)
 	if _, err := applyTelemetryReconsent(c); err != nil {
@@ -171,6 +173,7 @@ var basicDisclosure = []string{
 func normalizeSpace(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func TestTelemetryReconsent_DisclosesBasicContent(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "")
 	var shown string
 	restore := confirm
 	confirm = func(title, desc, _, _ string, _ bool) bool { shown = title + "\n" + desc; return false }
@@ -198,6 +201,7 @@ func TestTelemetryReconsent_DisclosesBasicContent(t *testing.T) {
 }
 
 func TestRunAll_ExistingUserUpgrade(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "")
 	home := t.TempDir()
 	t.Setenv("DECEPTICON_HOME", home)
 	envPath := filepath.Join(home, ".env")

@@ -46,6 +46,8 @@ def next_allowed_at(now: datetime, rules: MachineEnforcement) -> datetime | None
     the end of every blackout window; the first one the window evaluation
     allows wins. ``None`` when no future instant is allowed.
     """
+    if not rules.configured or now.utcoffset() is None:
+        return None
     candidates = {now}
     candidates.update(start for start, _ in rules.authorized_windows if start > now)
     candidates.update(end for _, end in rules.blackout_windows if end > now)
@@ -89,9 +91,13 @@ class TimeWindowMiddleware(AgentMiddleware):
     def _check(self, state: Any, phase: str) -> dict[str, Any] | None:
         getter = getattr(state, "get", None)
         workspace = getter("workspace_path") if callable(getter) else None
-        rules = load_machine_enforcement(workspace)
-        if not rules.configured:
-            return None
+        # A supplied malformed binding must remain unconfigured, never be
+        # coerced to a path or replaced with an ambient engagement.
+        rules = (
+            load_machine_enforcement(workspace)
+            if isinstance(workspace, str) or workspace is None
+            else MachineEnforcement()
+        )
         while True:
             now = self._now()
             decision = evaluate_time_window(now, rules)

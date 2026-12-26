@@ -179,6 +179,31 @@ const INITIAL_ASSISTANT_ID =
 const SESSION_RESTORE_ERROR_PREFIX = "Session restore failed: ";
 let _nextEventId = 0;
 
+/** Bound metadata and server acknowledgments, including SDK retries. */
+async function runControlRequest<T>(
+  request: (signal: AbortSignal) => Promise<T>,
+  deadline: number,
+  timeoutMessage: string,
+  signal?: AbortSignal,
+): Promise<T> {
+  signal?.throwIfAborted();
+  const controller = new AbortController();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  try {
+    const stopped = new Promise<never>((_resolve, reject) => {
+      const stop = (reason: unknown) => { reject(reason); controller.abort(reason); };
+      onAbort = () => stop(signal?.reason);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      timeout = setTimeout(() => stop(new DOMException(timeoutMessage, "TimeoutError")), Math.max(0, deadline - performance.now()));
+    });
+    return await Promise.race([request(controller.signal), stopped]);
+  } finally {
+    clearTimeout(timeout);
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
+  }
+}
+
 async function assertIntakeGraphRegistered(apiUrl: string): Promise<void> {
   let registered: boolean;
   try {
@@ -252,8 +277,12 @@ export function useAgent({
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef<string | null>(null);
   const switchingRef = useRef(false);
+  const interruptRef = useRef<AbortController | null>(null);
+  const cancellingRef = useRef<{ stream: AbortController | null } | null>(null);
+  const queueGenerationRef = useRef(0);
   const streamReadyRef = useRef<Promise<void> | null>(null);
   const streamReadyResolveRef = useRef<(() => void) | null>(null);
+  const deferredCompletionRef = useRef<AbortController | null>(null);
   const queuedMessageRef = useRef<string[]>([]);
 
   useEffect(() => () => {
@@ -390,6 +419,7 @@ export function useAgent({
   );
 
   const clearQueuedMessage = useCallback(() => {
+    queueGenerationRef.current++;
     queuedMessageRef.current = [];
     setQueuedMessages([]);
   }, []);
@@ -444,13 +474,22 @@ export function useAgent({
           return;
         }
         if (runtimeType === "budget_spend_untracked") { serverErrorReceived = true; addSystemEvent("The selected route cannot verify spend for the configured cap; model execution is blocked."); return; }
+        // Keep malformed tagged events visible, but never let them fall back
+        // into an untagged legacy session. Do not coerce invocation identities.
+        const sessionId = raw.session_id;
+        const validIdentity = sessionId === undefined ||
+          (typeof sessionId === "string" && sessionId.trim().length > 0);
+        const delegatedIdentity = {
+          subagent: validIdentity ? data.agent : undefined,
+          sessionId: typeof sessionId === "string" && validIdentity ? sessionId : undefined,
+        };
         switch (data.type) {
           case "subagent_start":
             setActiveAgent(data.agent);
             addEvent({
               type: "subagent_start",
               content: data.prompt ?? `Starting ${data.agent}`,
-              subagent: data.agent,
+              ...delegatedIdentity,
             });
             break;
 
@@ -473,7 +512,7 @@ export function useAgent({
                 toolName: "bash",
                 toolArgs: data.args ?? {},
                 status,
-                subagent: data.agent,
+                ...delegatedIdentity,
               });
             } else {
               addEvent({
@@ -482,7 +521,7 @@ export function useAgent({
                 toolName: data.tool ?? "",
                 toolArgs: data.args ?? {},
                 status,
-                subagent: data.agent,
+                ...delegatedIdentity,
               });
             }
             break;
@@ -492,7 +531,7 @@ export function useAgent({
             addEvent({
               type: "ai_message",
               content: data.text ?? "",
-              subagent: data.agent,
+              ...delegatedIdentity,
             });
             break;
 
@@ -502,7 +541,7 @@ export function useAgent({
               content: data.elapsed
                 ? `Completed (${Math.floor(data.elapsed / 1000)}s)`
                 : "Completed",
-              subagent: data.agent,
+              ...delegatedIdentity,
               status: data.error ? "error" : "success",
             });
             setActiveAgent(threadAssistantRef.current);
@@ -529,7 +568,7 @@ export function useAgent({
               exitCode: exit ?? null,
               elapsed: data.elapsed,
               status,
-              subagent: data.agent,
+              ...delegatedIdentity,
             });
             break;
           }
@@ -539,6 +578,7 @@ export function useAgent({
               type: "system",
               content:
                 "Planning draft ready for review. Plan remains active; use /mode red after reviewing the documents.",
+              ...delegatedIdentity,
             });
             break;
           }
@@ -548,6 +588,7 @@ export function useAgent({
               type: "system",
               content:
                 "Planning complete. Review the scope, then use /mode red to start Red explicitly.",
+              ...delegatedIdentity,
             });
             break;
           }
@@ -570,7 +611,7 @@ export function useAgent({
             addEvent({
               type: "ask_user_question",
               content: question,
-              subagent: data.agent,
+              ...delegatedIdentity,
               sourceId,
               question,
               header,
@@ -599,16 +640,25 @@ export function useAgent({
       };
 
       let ready = (): void => {};
+      runIdRef.current = null;
       streamReadyRef.current = new Promise<void>((resolve) => { ready = resolve; });
       streamReadyResolveRef.current = ready;
       const recoveredStream = recoverStream(stream, {
-        canReconnect: () => !abortController.signal.aborted && !completionReceived && !serverErrorReceived &&
+        canReconnect: () => !abortController.signal.aborted && cancellingRef.current?.stream !== abortController && !completionReceived && !serverErrorReceived &&
           activeQuestionRef.current === null && threadIdRef.current !== null && runIdRef.current !== null,
         reconnect: lastEventId => clientRef.current.runs.joinStream(threadIdRef.current!, runIdRef.current!, {
           lastEventId, signal: abortController.signal, cancelOnDisconnect: false,
         }),
-        onReconnect: () => { setRunState("connecting"); addSystemEvent("Reconnecting to the existing run…"); },
-        onRecovered: () => { setRunState("streaming"); addSystemEvent("Reconnected to the existing run."); },
+        onReconnect: () => {
+          if (abortController.signal.aborted || cancellingRef.current?.stream === abortController) return;
+          setRunState("connecting");
+          addSystemEvent("Reconnecting to the existing run…");
+        },
+        onRecovered: () => {
+          if (abortController.signal.aborted || cancellingRef.current?.stream === abortController) return;
+          setRunState("streaming");
+          addSystemEvent("Reconnected to the existing run.");
+        },
       });
       for await (const event of recoveredStream) {
         if (abortController.signal.aborted) break;
@@ -622,6 +672,10 @@ export function useAgent({
           }
           continue;
         }
+
+        // Keep reading only until metadata arrives for a pending hard cancel.
+        // Aborting earlier would lose the identity of server-side work.
+        if (cancellingRef.current?.stream === abortController) continue;
 
         // Handle server-side errors (LLM connection failures, etc.)
         if (event.event === "error") {
@@ -797,7 +851,7 @@ export function useAgent({
         }
       }
 
-      if (abortController.signal.aborted) return;
+      if (abortController.signal.aborted || cancellingRef.current?.stream === abortController) return;
 
       // Detect unexpected disconnection: stream ended but no completion event.
       //
@@ -809,7 +863,7 @@ export function useAgent({
       // even though the run was sitting in a clean interrupt waiting for the
       // operator's pick.
       const interrupted = activeQuestionRef.current !== null;
-      if (!completionReceived && !serverErrorReceived && !abortController.signal.aborted && !interrupted) {
+      if (!completionReceived && !serverErrorReceived && !abortController.signal.aborted && !interrupted && !interruptRef.current && !switchingRef.current) {
         addSystemEvent(
           "\u26a0\ufe0f Connection to server lost. The run continues server-side. "
           + "Use /resume and select this saved session to reconnect.",
@@ -828,7 +882,14 @@ export function useAgent({
       if (abortController.signal.aborted) return;
       streamReadyResolveRef.current?.();
       streamReadyResolveRef.current = null;
+      if (cancellingRef.current?.stream === abortController) return;
       setStreamingText("");
+      // The server can end SSE before acknowledging its pause. Keep the run
+      // identity and active keyboard state until that control request settles.
+      if (interruptRef.current || switchingRef.current) {
+        deferredCompletionRef.current = abortController;
+        return;
+      }
 
       // The stream ended because the backend tool called langgraph.interrupt
       // and is waiting for the operator's pick. Keep runState=paused so the
@@ -845,12 +906,14 @@ export function useAgent({
 
       // Auto-submit queued message
       const pending = queuedMessageRef.current[0];
-      if (pending && drainQueue && !switchingRef.current) {
+      if (pending && drainQueue && !switchingRef.current && !interruptRef.current && !cancellingRef.current) {
         queuedMessageRef.current = queuedMessageRef.current.slice(1);
         setQueuedMessages(queuedMessageRef.current);
         const assistant = assistantIdRef.current;
+        const generation = queueGenerationRef.current;
         setTimeout(() => {
-          if (assistantIdRef.current === assistant && !switchingRef.current) submitRef.current(pending);
+          if (queueGenerationRef.current !== generation) return;
+          if (assistantIdRef.current === assistant && !switchingRef.current && !interruptRef.current && !cancellingRef.current) submitRef.current(pending);
           else {
             const saved = modeSessionsRef.current.get(assistant);
             if (saved) saved.queued = [pending, ...saved.queued];
@@ -862,43 +925,34 @@ export function useAgent({
     [resetStreamState],
   );
 
-  const pauseRun = useCallback(async (): Promise<RunState> => {
+  const flushDeferredCompletion = useCallback(() => {
+    const stream = deferredCompletionRef.current;
+    deferredCompletionRef.current = null;
+    if (stream) handleStreamComplete(stream, false);
+  }, [handleStreamComplete]);
+
+  const pauseRun = useCallback(async (signal?: AbortSignal): Promise<RunState> => {
     const deadline = performance.now() + 10_000;
-    if (abortRef.current && streamReadyRef.current) {
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          streamReadyRef.current,
-          new Promise<never>((_resolve, reject) => {
-            timeout = setTimeout(() => reject(new DOMException("Timed out waiting for the run ID; retry the mode switch.", "TimeoutError")), Math.max(0, deadline - performance.now()));
-          }),
-        ]);
-      } finally {
-        clearTimeout(timeout);
-      }
+    const stream = abortRef.current;
+    const ready = streamReadyRef.current;
+    if (stream && ready) {
+      await runControlRequest(() => ready, deadline, "Timed out waiting for the run ID; retry pausing or switching mode.", signal);
     }
+    signal?.throwIfAborted();
     const threadId = threadIdRef.current;
     const runId = runIdRef.current;
     const active = abortRef.current !== null;
-    if (active && streamReadyRef.current && threadId && runId) {
-      const controller = new AbortController();
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          clientRef.current.runs.cancel(threadId, runId, true, "interrupt", { signal: controller.signal }),
-          new Promise<never>((_resolve, reject) => {
-            timeout = setTimeout(() => {
-              const error = new DOMException("TimeoutError: server pause did not acknowledge within 10 seconds.", "TimeoutError");
-              controller.abort(error);
-              reject(error);
-            }, Math.max(0, deadline - performance.now()));
-          }),
-        ]);
-      } finally {
-        clearTimeout(timeout);
-      }
+    if (active && ready) {
+      if (!threadId || !runId) throw new Error("No run ID was received; server pause could not be confirmed.");
+      await runControlRequest(
+        requestSignal => clientRef.current.runs.cancel(threadId, runId, true, "interrupt", { signal: requestSignal }),
+        deadline,
+        "Server pause did not acknowledge within 10 seconds.",
+        signal,
+      );
     }
-    abortRef.current?.abort();
+    signal?.throwIfAborted();
+    stream?.abort();
     abortRef.current = null;
     streamReadyRef.current = null;
     return active && (runId || runStateRef.current === "paused") ? "paused" : active ? "idle" : runStateRef.current;
@@ -907,50 +961,90 @@ export function useAgent({
   // ── Interrupt (pause at checkpoint) ────────────────────────────
 
   const interrupt = useCallback(async (): Promise<void> => {
-    if (switchingRef.current) return;
-    switchingRef.current = true;
+    if (switchingRef.current || interruptRef.current || cancellingRef.current) return;
+    const operation = new AbortController();
+    interruptRef.current = operation;
     try {
-      const pausedState = await pauseRun();
+      const pausedState = await pauseRun(operation.signal);
+      operation.signal.throwIfAborted();
       resetStreamState();
       runStateRef.current = pausedState;
       setRunState(pausedState);
-      addSystemEvent("Paused. Type /resume to continue, or send a new message.");
+      addSystemEvent(pausedState === "paused"
+        ? "Paused. Type /resume to continue, or send a new message."
+        : "No active run to pause.");
     } catch (error) {
+      if (operation.signal.aborted) return;
       const message = `Could not pause: ${error instanceof Error ? error.message : String(error)}`;
       setError(message);
       addSystemEvent(message);
     } finally {
-      switchingRef.current = false;
+      if (interruptRef.current === operation) interruptRef.current = null;
+      flushDeferredCompletion();
     }
-  }, [addSystemEvent, pauseRun, resetStreamState]);
+  }, [addSystemEvent, pauseRun, resetStreamState, flushDeferredCompletion]);
 
   // ── Cancel (hard abort, no resume) ─────────────────────────────
 
   const cancel = useCallback(() => {
-    if (switchingRef.current) return;
-    // Abort local stream
-    abortRef.current?.abort();
-    abortRef.current = null;
-
-    // Hard cancel on server — destroys run state
+    // A hard cancel may supersede an operator pause, never a mode switch.
+    if (switchingRef.current || cancellingRef.current) return;
+    const stream = abortRef.current;
+    const ready = stream ? streamReadyRef.current : null;
     const threadId = threadIdRef.current;
-    const runId = runIdRef.current;
-    if (threadId && runId) {
-      clientRef.current.runs
-        .cancel(threadId, runId, false, "rollback")
-        .catch(() => {
-          addEvent({ type: "system", content: "Warning: server cancel failed." });
-        });
-    }
-
-    runIdRef.current = null;
-    // Clear queued message and any pending picker on hard cancel
+    const knownRunId = runIdRef.current;
+    const operation = { stream };
+    cancellingRef.current = operation;
+    interruptRef.current?.abort();
+    queueGenerationRef.current++;
     queuedMessageRef.current = [];
     setQueuedMessages([]);
+    activeQuestionRef.current = null;
     setActiveQuestion(null);
     resetStreamState();
-    addEvent({ type: "system", content: "Cancelled." });
-  }, [addEvent, resetStreamState]);
+    setError(null);
+
+    // Before dispatch, stopping the local preparation is sufficient. After
+    // dispatch, retain the stream just long enough to identify the SAME run.
+    if (knownRunId || !ready) stream?.abort();
+    if (!knownRunId && !ready) {
+      abortRef.current = null;
+      cancellingRef.current = null;
+      addSystemEvent("Stopped before a run was dispatched.");
+      return;
+    }
+    addSystemEvent("Cancelling run…");
+    const cancelRun = async () => {
+      const deadline = performance.now() + 10_000;
+      try {
+        if (!knownRunId && ready) {
+          await runControlRequest(() => ready, deadline, "Timed out waiting for the run ID.");
+        }
+        const runId = knownRunId ?? runIdRef.current;
+        stream?.abort();
+        if (!threadId || !runId) throw new Error("No run ID was received.");
+        await runControlRequest(
+          signal => clientRef.current.runs.cancel(threadId, runId, true, "rollback", { signal }),
+          deadline,
+          "Server cancellation did not acknowledge within 10 seconds.",
+        );
+        addSystemEvent("Cancelled.");
+      } catch (error) {
+        stream?.abort();
+        const message = `Local stream stopped, but server cancellation could not be confirmed: ${error instanceof Error ? error.message : String(error)} The run may still be active.`;
+        setError(message);
+        addSystemEvent(message);
+      } finally {
+        abortRef.current = null;
+        runIdRef.current = null;
+        streamReadyRef.current = null;
+        streamReadyResolveRef.current = null;
+        deferredCompletionRef.current = null;
+        if (cancellingRef.current === operation) cancellingRef.current = null;
+      }
+    };
+    void cancelRun();
+  }, [addSystemEvent, resetStreamState]);
 
   // ── Clear ──────────────────────────────────────────────────────
 
@@ -966,7 +1060,7 @@ export function useAgent({
   }, []);
 
   const clearEvents = useCallback(() => {
-    if (switchingRef.current || restoringRef.current) return;
+    if (switchingRef.current || interruptRef.current || cancellingRef.current || restoringRef.current) return;
     if (abortRef.current || runStateRef.current !== "idle" || activeQuestionRef.current || queuedMessageRef.current.length > 0) {
       addSystemEvent("Finish or cancel the current run and handle /queue before starting a fresh conversation.");
       return;
@@ -990,8 +1084,8 @@ export function useAgent({
       addSystemEvent("Wait for session restoration before switching mode.");
       return false;
     }
-    if (switchingRef.current) {
-      addSystemEvent("A mode switch is already in progress. Retry after it finishes.");
+    if (switchingRef.current || interruptRef.current || cancellingRef.current) {
+      addSystemEvent("A mode switch or run control operation is already in progress. Retry after it finishes.");
       return false;
     }
     const current = assistantIdRef.current;
@@ -1073,8 +1167,9 @@ export function useAgent({
       return false;
     } finally {
       switchingRef.current = false;
+      flushDeferredCompletion();
     }
-  }, [addSystemEvent, clearBlueRestoreBlock, resetStreamState, pauseRun]);
+  }, [addSystemEvent, clearBlueRestoreBlock, resetStreamState, pauseRun, flushDeferredCompletion]);
 
   // ── Submit (only when idle or paused) ──────────────────────────
 
@@ -1086,8 +1181,8 @@ export function useAgent({
         return;
       }
       // If streaming/connecting, callers should use enqueue() instead
-      if (switchingRef.current) {
-        addSystemEvent("Mode switch in progress. Send this message again after it finishes.");
+      if (switchingRef.current || interruptRef.current || cancellingRef.current) {
+        addSystemEvent("Mode switch or run control operation in progress. Send this message again after it finishes.");
         return;
       }
       if (abortRef.current) return;
@@ -1209,9 +1304,11 @@ export function useAgent({
         } catch (err) {
           // Ignore abort errors — triggered by interrupt() or cancel()
           if (abortController.signal.aborted) return;
-          const msg =
-            err instanceof Error ? err.message : "Unknown streaming error";
-          setError(msg);
+          if (cancellingRef.current?.stream !== abortController) {
+            const msg =
+              err instanceof Error ? err.message : "Unknown streaming error";
+            setError(msg);
+          }
         }
 
         handleStreamComplete(abortController, completed);
@@ -1251,7 +1348,7 @@ export function useAgent({
 
   const answerQuestion = useCallback(
     (value: string | string[]): void => {
-      if (switchingRef.current || abortRef.current) return;
+      if (switchingRef.current || interruptRef.current || cancellingRef.current || abortRef.current) return;
       streamReadyRef.current = null;
       const current = activeQuestionRef.current;
       if (!current) return;
@@ -1321,7 +1418,7 @@ export function useAgent({
           completed = (await processStream(stream, abortController)) === true;
         } catch (err) {
           if (abortController.signal.aborted) return;
-          setError(err instanceof Error ? err.message : "Answer submit failed");
+          if (cancellingRef.current?.stream !== abortController) setError(err instanceof Error ? err.message : "Answer submit failed");
         }
         handleStreamComplete(abortController, completed);
       };
@@ -1341,7 +1438,7 @@ export function useAgent({
 
   const resume = useCallback(
     (value?: string, restoreSession = false): void => {
-      if (switchingRef.current || abortRef.current || restoringRef.current) return;
+      if (switchingRef.current || interruptRef.current || cancellingRef.current || abortRef.current || restoringRef.current) return;
       streamReadyRef.current = null;
       const isPaused = runStateRef.current === "paused";
       const hasThread = !!threadIdRef.current;
@@ -1394,7 +1491,7 @@ export function useAgent({
             completed = (await processStream(stream, abortController)) === true;
           } catch (err) {
             if (abortController.signal.aborted) return;
-            setError(err instanceof Error ? err.message : "Resume failed");
+            if (cancellingRef.current?.stream !== abortController) setError(err instanceof Error ? err.message : "Resume failed");
           }
           handleStreamComplete(abortController, completed);
         };

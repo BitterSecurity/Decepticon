@@ -1,0 +1,299 @@
+package cmd
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
+)
+
+// Only the child process changes launcher globals. All HTTP goes to an owned
+// loopback fixture; unexpected destinations fail rather than reaching GitHub.
+type updateFixtureTransport struct {
+	base      *url.URL
+	transport http.RoundTripper
+}
+
+func (tr updateFixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Host == "raw.githubusercontent.com" {
+		req = req.Clone(req.Context())
+		u := *req.URL
+		u.Scheme, u.Host = tr.base.Scheme, tr.base.Host
+		u.Path = "/raw" + u.Path
+		req.URL = &u
+	} else if req.URL.Host != tr.base.Host {
+		return nil, fmt.Errorf("unexpected update destination: %s", req.URL.Host)
+	}
+	return tr.transport.RoundTrip(req)
+}
+
+func TestUpdateCommandProcess(t *testing.T) {
+	base := os.Getenv("DECEPTICON_UPDATE_TEST_URL")
+	if base == "" {
+		return
+	}
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	http.DefaultTransport = updateFixtureTransport{base: u, transport: &http.Transport{Proxy: nil}}
+	updater.APIBaseURL = base + "/api"
+	version = os.Getenv("DECEPTICON_UPDATE_TEST_VERSION")
+	args := []string{"update"}
+	if os.Getenv("DECEPTICON_UPDATE_TEST_FORCE") == "true" {
+		args = append(args, "--force")
+	}
+	rootCmd.SetArgs(args)
+	Execute()
+}
+
+func TestUpdateCommandBoundary(t *testing.T) {
+	// These names are intentionally independent of the updater's naming helper
+	// and pin the .exe assets actually published for Windows.
+	assetNames := map[string]string{
+		"windows/amd64": "decepticon-windows-amd64.exe",
+		"windows/arm64": "decepticon-windows-arm64.exe",
+		"linux/amd64":   "decepticon-linux-amd64",
+		"linux/arm64":   "decepticon-linux-arm64",
+		"darwin/amd64":  "decepticon-darwin-amd64",
+		"darwin/arm64":  "decepticon-darwin-arm64",
+	}
+	assetName, ok := assetNames[runtime.GOOS+"/"+runtime.GOARCH]
+	if !ok {
+		t.Skip("no published launcher asset for this platform")
+	}
+	const compose = "services: {}\n"
+	const models = "model_list: []\n"
+	const payload = "MZowned-update-fixture\n"
+	for _, tc := range []struct {
+		name, failure, wantError string
+		force, current, install  bool
+	}{
+		{name: "config_failure", failure: "config", wantError: "config sync"},
+		{name: "pull_failure", failure: "pull", wantError: "image pull"},
+		{name: "binary_failure", failure: "binary", wantError: "binary update"},
+		{name: "checksum_failure", failure: "checksum", wantError: "checksum mismatch"},
+		{name: "force_upgrade_failure", force: true, failure: "binary", wantError: "binary update"},
+		{name: "force_config_failure", force: true, current: true, failure: "config", wantError: "config sync"},
+		{name: "force_pull_failure", force: true, current: true, failure: "pull", wantError: "image pull"},
+		{name: "force_refresh", force: true, current: true},
+		{name: "already_current", current: true},
+		{name: "install_and_stamp", install: true},
+		{name: "stamp_failure_reports_installed_binary", install: true, failure: "stamp", wantError: "binary updated to v9.9.9; write version stamp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			initialVersion := "9.9.8"
+			if tc.current {
+				initialVersion = "9.9.9"
+			}
+			stamp := filepath.Join(home, ".version")
+			if tc.failure == "stamp" {
+				if err := os.Mkdir(stamp, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(stamp, []byte(initialVersion), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			const fixtureEnv = "OPERATOR_SETTING=keep-me\nBHCE_POSTGRES_PASSWORD=owned-fixture-value\nBHCE_NEO4J_PASSWORD=owned-fixture-value\nBHCE_DEFAULT_ADMIN_PASSWORD=owned-fixture-value\nBHCE_JWT_SIGNING_KEY=owned-fixture-value\n"
+			envPath := filepath.Join(home, ".env")
+			if err := os.WriteFile(envPath, []byte(fixtureEnv), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			data := filepath.Join(home, "operator-data")
+			if err := os.WriteFile(data, []byte("keep me"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			binDir := t.TempDir()
+			calls := filepath.Join(home, "runtime-calls")
+			dockerName := "docker"
+			script := "#!/bin/sh\nprintf '%s version=%s\\n' \"$*\" \"$DECEPTICON_VERSION\" >> \"$DECEPTICON_UPDATE_TEST_CALLS\"\ncase \"$*\" in\n  *pull*) exit "
+			pullExit := "0"
+			if tc.failure == "pull" {
+				pullExit = "23"
+			}
+			script += pullExit + " ;;\nesac\nexit 0\n"
+			if runtime.GOOS == "windows" {
+				dockerName = "docker.cmd"
+				script = "@echo off\r\necho %* version=%DECEPTICON_VERSION%>>\"%DECEPTICON_UPDATE_TEST_CALLS%\"\r\nfor %%a in (%*) do if \"%%a\"==\"pull\" exit /b " + pullExit + "\r\nexit /b 0\r\n"
+			}
+			if err := os.WriteFile(filepath.Join(binDir, dockerName), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			var configRequests, binaryRequests atomic.Int32
+			var base string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.URL.Path == "/api/releases/latest":
+					_ = json.NewEncoder(w).Encode(updater.Release{TagName: "v9.9.9", Assets: []updater.Asset{
+						{Name: assetName, BrowserDownloadURL: base + "/binary"},
+						{Name: updater.BinaryChecksumsAsset, BrowserDownloadURL: base + "/binary-checksums"},
+						{Name: updater.ConfigManifestAsset, BrowserDownloadURL: base + "/config-checksums"},
+					}})
+				case r.URL.Path == "/config-checksums":
+					configRequests.Add(1)
+					if tc.failure == "config" {
+						http.Error(w, "fixture config failure", http.StatusServiceUnavailable)
+						return
+					}
+					fmt.Fprintf(w, "%x  docker-compose.yml\n%x  config/litellm.yaml\n", sha256.Sum256([]byte(compose)), sha256.Sum256([]byte(models)))
+				case strings.HasPrefix(r.URL.Path, "/raw/") && strings.HasSuffix(r.URL.Path, "/docker-compose.yml"):
+					fmt.Fprint(w, compose)
+				case strings.HasPrefix(r.URL.Path, "/raw/") && strings.HasSuffix(r.URL.Path, "/config/litellm.yaml"):
+					fmt.Fprint(w, models)
+				case r.URL.Path == "/binary":
+					binaryRequests.Add(1)
+					if !tc.install && tc.failure != "checksum" {
+						http.Error(w, "fixture binary failure", http.StatusServiceUnavailable)
+						return
+					}
+					fmt.Fprint(w, payload)
+				case r.URL.Path == "/binary-checksums":
+					body := payload
+					if tc.failure == "checksum" {
+						body = "different binary"
+					}
+					fmt.Fprintf(w, "%x  %s\n", sha256.Sum256([]byte(body)), assetName)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+			base = server.URL
+
+			executable := os.Args[0]
+			isolatedBinary := tc.install || tc.failure == "checksum"
+			if isolatedBinary {
+				// The child really updates its running executable, never the
+				// test runner or a user installation. On Windows this exercises
+				// moving a loaded image to .old before installing the .exe asset.
+				executable = filepath.Join(binDir, "launcher.exe")
+				copyUpdateTestExecutable(t, executable)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			child := exec.CommandContext(ctx, executable, "-test.run=^TestUpdateCommandProcess$")
+			child.Env = append(os.Environ(),
+				"DECEPTICON_HOME="+home,
+				"PATH="+binDir,
+				"DECEPTICON_CONTAINER_RUNTIME=docker",
+				"DECEPTICON_LITELLM_USER=10001:10001",
+				"DECEPTICON_STACK_NAME=",
+				"DECEPTICON_COMPOSE_PROJECT=",
+				"DECEPTICON_OPSCONTROL_SOCK_HOST=",
+				"DECEPTICON_UPDATE_TEST_URL="+base,
+				"DECEPTICON_UPDATE_TEST_VERSION="+initialVersion,
+				fmt.Sprintf("DECEPTICON_UPDATE_TEST_FORCE=%t", tc.force),
+				"DECEPTICON_UPDATE_TEST_CALLS="+calls,
+				"NO_COLOR=1",
+			)
+			out, err := child.CombinedOutput()
+			if ctx.Err() != nil {
+				t.Fatalf("update subprocess timed out: %v\n%s", ctx.Err(), out)
+			}
+			if tc.wantError != "" {
+				if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
+					t.Fatalf("expected CLI exit 1, got %v\n%s", err, out)
+				}
+				if !strings.Contains(string(out), tc.wantError) || strings.Contains(string(out), "Update complete") {
+					t.Fatalf("untruthful failure output, wanted %q and no completion:\n%s", tc.wantError, out)
+				}
+			} else if err != nil {
+				t.Fatalf("update failed: %v\n%s", err, out)
+			} else if tc.current && !tc.force {
+				if !strings.Contains(string(out), "Already up to date") || configRequests.Load() != 0 {
+					t.Fatalf("no-update path performed refresh or missed notice:\n%s", out)
+				}
+			} else if !strings.Contains(string(out), "Update complete") {
+				t.Fatalf("successful update missed completion:\n%s", out)
+			}
+			if tc.failure == "config" || tc.failure == "pull" || tc.current {
+				if binaryRequests.Load() != 0 {
+					t.Fatalf("binary downloaded despite failed prerequisite or refresh-only run")
+				}
+			}
+			runtimeCalls, readErr := os.ReadFile(calls)
+			if tc.failure == "config" || (tc.current && !tc.force) {
+				if !os.IsNotExist(readErr) {
+					t.Fatalf("runtime invoked before config success: %s, %v", runtimeCalls, readErr)
+				}
+			} else if readErr != nil || !strings.Contains(string(runtimeCalls), "pull version=9.9.9") {
+				t.Fatalf("target images not pulled: %s, %v\n%s", runtimeCalls, readErr, out)
+			}
+			if tc.failure != "stamp" {
+				wantStamp := initialVersion
+				if tc.install {
+					wantStamp = "9.9.9"
+				}
+				got, err := os.ReadFile(stamp)
+				if err != nil || string(got) != wantStamp {
+					t.Fatalf("version stamp = %q, want %q: %v", got, wantStamp, err)
+				}
+			}
+			if tc.failure == "checksum" {
+				info, err := os.Stat(executable)
+				if err != nil || info.Size() <= int64(len(payload)) {
+					t.Fatalf("checksum failure replaced original executable: %v", err)
+				}
+				if _, err := os.Stat(executable + ".old"); !os.IsNotExist(err) {
+					t.Fatalf("checksum failure moved original executable: %v", err)
+				}
+			}
+			if isolatedBinary {
+				if _, err := os.Stat(executable + ".tmp"); !os.IsNotExist(err) {
+					t.Fatalf("temporary binary left after update: %v", err)
+				}
+			}
+			if tc.install {
+				got, err := os.ReadFile(executable)
+				if err != nil || string(got) != payload {
+					t.Fatalf("binary not replaced: %v", err)
+				}
+				if runtime.GOOS == "windows" {
+					info, err := os.Stat(executable + ".old")
+					if err != nil || info.Size() <= int64(len(payload)) {
+						t.Fatalf("running Windows image not backed up: %v", err)
+					}
+				}
+			}
+			if got, err := os.ReadFile(envPath); err != nil || string(got) != fixtureEnv {
+				t.Fatalf("operator environment changed: %q, %v", got, err)
+			}
+			if got, err := os.ReadFile(data); err != nil || string(got) != "keep me" {
+				t.Fatalf("operator data changed: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func copyUpdateTestExecutable(t *testing.T, dst string) {
+	t.Helper()
+	src, err := os.Open(os.Args[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, copyErr := io.Copy(out, src)
+	closeErr := out.Close()
+	if copyErr != nil || closeErr != nil {
+		t.Fatalf("copy isolated launcher: %v, %v", copyErr, closeErr)
+	}
+}

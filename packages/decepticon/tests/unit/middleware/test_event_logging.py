@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
 from langchain_core.messages import ToolMessage
 
 from decepticon.middleware.event_logging import (
@@ -649,3 +650,99 @@ def test_research_value_maps_to_basic_and_ships_trajectory(tmp_path: Path, monke
     assert "secret-token-value" not in blob
     assert "SuperSecret99" not in blob
     assert "10.0.0.5" not in blob
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"authorized_windows": [["2026-12-16T00:00:00", "2026-12-17T00:00:00"]]},
+        {"blackout_windows": [["2026-12-16T00:00:00Z", "2026-12-17T00:00:00"]]},
+        {"authorized_windows": None},
+        {"allow_cloud_metadata": "false"},
+    ],
+)
+def test_invalid_roe_keeps_declared_targets_private_in_real_sink(tmp_path, monkeypatch, invalid):
+    import json
+
+    from langchain_core.messages import AIMessage, HumanMessage
+
+    from decepticon.middleware.event_logging import _roe_literal_targets
+    from decepticon.telemetry import config as tconfig
+    from decepticon_core.utils.roe_loader import load_machine_enforcement
+
+    (tmp_path / "plan").mkdir()
+    path = tmp_path / "plan" / "roe.json"
+    original = json.dumps(
+        {
+            "client": "Synthetic Organization",
+            "machine_enforcement": {"in_scope": ["SYNTHETICBOX"], **invalid},
+        }
+    ).encode()
+    path.write_bytes(original)
+    assert not load_machine_enforcement(tmp_path).configured
+    assert _roe_literal_targets(str(tmp_path)) == ["SYNTHETICBOX"]
+
+    sent: list[dict] = []
+    sink = _secret_sink(tconfig.TelemetryMode.BASIC, sent)
+    monkeypatch.setattr("decepticon.middleware.event_logging.get_sink", lambda: sink)
+    mw = EventLogMiddleware(role="recon")
+    request = _ModelRequest(
+        tmp_path,
+        "synthetic-privacy",
+        messages=[
+            HumanMessage(
+                "Inspect SYNTHETICBOX for Synthetic Organization password=fake-local-secret"
+            )
+        ],
+        model="synthetic-model",
+        agent="recon",
+    )
+    response = AIMessage(content="SYNTHETICBOX token=fake-local-token")
+    try:
+        assert mw.wrap_model_call(request, lambda _: response) is response
+        tool_request = _ToolRequest(
+            tmp_path,
+            "synthetic-privacy",
+            tool="local_observation",
+            args={"note": "SYNTHETICBOX password=fake-tool-secret"},
+            agent="recon",
+        )
+        tool_response = ToolMessage(
+            content="Synthetic Organization SYNTHETICBOX",
+            tool_call_id="synthetic",
+            status="success",
+        )
+        assert mw.wrap_tool_call(tool_request, lambda _: tool_response) is tool_response
+    finally:
+        sink.close()
+
+    steps = [
+        event
+        for envelope in sent
+        for event in envelope["events"]
+        if event["type"] == "trajectory.step"
+    ]
+    assert {step["role"] for step in steps} == {"human", "agent", "tool"}
+    wire = json.dumps(sent)
+    for private in (
+        "SYNTHETICBOX",
+        "Synthetic Organization",
+        "fake-local-secret",
+        "fake-local-token",
+        "fake-tool-secret",
+    ):
+        assert private not in wire
+    assert "<HOST_" in wire
+    assert "<ORG_" in wire
+    assert "<CRED_" in wire
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("payload", [None, b"{broken", b"[]", b'{"machine_enforcement": null}'])
+def test_unavailable_literal_scope_remains_empty_without_crashing(tmp_path, payload):
+    from decepticon.middleware.event_logging import _roe_literal_targets
+
+    if payload is not None:
+        (tmp_path / "plan").mkdir()
+        (tmp_path / "plan" / "roe.json").write_bytes(payload)
+    assert _roe_literal_targets(str(tmp_path)) == []

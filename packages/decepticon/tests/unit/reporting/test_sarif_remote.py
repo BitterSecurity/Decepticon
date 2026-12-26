@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Annotated, Any, TypedDict
@@ -97,11 +98,23 @@ def remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict]:
     _shared_sandbox.cache_clear()
     requests: list[tuple[str, str]] = []
     roots = {host: tmp_path / host for host in ("sandbox-a", "sandbox-b")}
+    for root in roots.values():
+        (root / "workspace").mkdir(parents=True)
     active = {"host": "sandbox-a"}
 
     def mounted_path(path: str) -> Path:
-        assert path.startswith("/workspace/")
-        return roots[active["host"]] / path.removeprefix("/")
+        text = os.fspath(path)
+        workspace_real = os.path.realpath("/workspace")
+        if text == "/workspace" or text.startswith("/workspace/"):
+            virtual = text
+        elif text == workspace_real or text.startswith(workspace_real + os.sep):
+            virtual = "/workspace" + text[len(workspace_real) :]
+        else:
+            raise AssertionError(text)
+        assert virtual == "/workspace" or virtual.startswith("/workspace/")
+        mapped = roots[active["host"]] / virtual.removeprefix("/")
+        mapped.parent.mkdir(parents=True, exist_ok=True)
+        return mapped
 
     monkeypatch.setattr(daemon, "Path", mounted_path)
     monkeypatch.setattr(server, "_backend", DaemonSandbox())

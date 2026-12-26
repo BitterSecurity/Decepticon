@@ -19,7 +19,6 @@
     "@decepticon/streaming": "*",
     "@inkjs/ui": "^2.0.0",
     "@langchain/langgraph-sdk": "^1.8.8",
-    "@types/diff": "^8.0.0",
     "diff": "^8.0.4",
     "ink": "^6.0.0",
     "marked": "^15.0.12",

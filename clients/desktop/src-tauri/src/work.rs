@@ -279,7 +279,7 @@ impl WorkRuntime {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
-            .kill_on_drop(cfg!(not(any(unix, windows))))
+            .kill_on_drop(cfg!(any(test, not(any(unix, windows)))))
             .spawn()
             .map_err(|_| "Cannot start local work service")?;
         let mut startup_guard = StartupGuard(Some(Connection::Owned(OwnedChild {
@@ -608,44 +608,66 @@ pub(crate) async fn work_execution_record(
     runtime: State<'_, WorkRuntime>,
     id: String,
 ) -> Result<ExecutionRecordView, String> {
+    read_execution_record(&runtime, &id).await
+}
+
+async fn absent_execution_record(
+    runtime: &WorkRuntime,
+    id: &str,
+) -> Result<ExecutionRecordView, String> {
+    // Both absence endpoints use 404 for a missing Work too. Only an existing
+    // Work may report that execution has not started.
+    runtime
+        .request::<WorkView>(Method::GET, &work_path(id, "")?, None)
+        .await?;
+    Ok(empty_execution_record())
+}
+
+async fn read_execution_record(
+    runtime: &WorkRuntime,
+    id: &str,
+) -> Result<ExecutionRecordView, String> {
     let intent = match runtime
         .request::<ExecutionIntentId>(
             Method::GET,
-            &work_path(&id, "/execution-intents/current")?,
+            &work_path(id, "/execution-intents/current")?,
             None,
         )
         .await
     {
         Ok(intent) if valid_runtime_id(&intent.id) => intent,
         Ok(_) => return Err("Invalid execution intent.".into()),
-        Err(message) if missing_work(&message) => return Ok(empty_execution_record()),
+        Err(message) if missing_work(&message) => {
+            return absent_execution_record(runtime, id).await;
+        }
         Err(message) => return Err(message),
     };
     let mut events = Vec::new();
     let mut after = 0;
-    let mut status = None;
-    loop {
+    let status = loop {
         let suffix = format!(
             "/execution-intents/{}/quantum-run?page_size=100&after_sequence={after}",
             intent.id
         );
         let page = match runtime
-            .request::<ExecutionRunPage>(Method::GET, &work_path(&id, &suffix)?, None)
+            .request::<ExecutionRunPage>(Method::GET, &work_path(id, &suffix)?, None)
             .await
         {
             Ok(page) => page,
+            Err(message) if after == 0 && missing_work(&message) => {
+                return absent_execution_record(runtime, id).await;
+            }
             Err(message) => return Err(message),
         };
-        status = Some(page.status);
         if page.events.is_empty() {
-            break;
+            break Some(page.status);
         }
         if page.next_after <= after {
             return Err("Saved execution record did not advance.".into());
         }
         after = page.next_after;
         events.extend(page.events);
-    }
+    };
     Ok(ExecutionRecordView { status, events })
 }
 
@@ -686,6 +708,233 @@ pub(crate) async fn work_intake_turn(
 #[cfg(all(test, any(unix, windows)))]
 mod tests {
     use super::*;
+
+    const FIXTURE_TIME: &str = "2026-01-01T00:00:00+00:00";
+    const FIXTURE_INTENT: &str = "00000000-0000-4000-8000-000000000061";
+    const FIXTURE_CANDIDATE: &str = "00000000-0000-4000-8000-000000000062";
+    const FIXTURE_TURN: &str = "00000000-0000-4000-8000-000000000063";
+
+    fn synthetic_intent(database: &rusqlite::Connection, work: &str) {
+        // Durable readback fixture only: no admission, invocation, or model.
+        database.pragma_update(None, "foreign_keys", true).unwrap();
+        database
+            .execute(
+                "INSERT INTO roe_candidates \
+                 (id, work_id, version, turn_id, turn_sequence, document, document_sha256, \
+                  policy_sha256, created_at) VALUES (?1, ?2, 1, ?3, 1, X'010203', ?4, ?4, ?5)",
+                rusqlite::params![
+                    FIXTURE_CANDIDATE,
+                    work,
+                    FIXTURE_TURN,
+                    "11".repeat(32),
+                    FIXTURE_TIME,
+                ],
+            )
+            .unwrap();
+        database
+            .execute(
+                "INSERT INTO execution_intents \
+                 (id, work_id, client_request_id, owner_nonce, candidate_id, candidate_version, \
+                  turn_id, turn_sequence, operator_action_id, roe_sha256, policy_sha256, \
+                  sandbox_image, created_at) \
+                 SELECT ?1, id, 'synthetic-intent', owner_nonce, ?2, 1, ?3, 1, ?4, ?5, ?5, ?6, ?7 \
+                 FROM works WHERE id = ?8",
+                rusqlite::params![
+                    FIXTURE_INTENT,
+                    FIXTURE_CANDIDATE,
+                    FIXTURE_TURN,
+                    "00000000-0000-4000-8000-000000000064",
+                    "11".repeat(32),
+                    format!("registry.example/synthetic@sha256:{}", "55".repeat(32)),
+                    FIXTURE_TIME,
+                    work,
+                ],
+            )
+            .unwrap();
+    }
+
+    fn synthetic_ready_run(database: &rusqlite::Connection, work: &str) {
+        database
+            .execute(
+                "INSERT INTO sandbox_reconciliations \
+                 (work_id, intent_id, state, attempt_token, reason_code, created_at, updated_at) \
+                 VALUES (?1, ?2, 'reconciling', ?3, NULL, ?4, ?4)",
+                rusqlite::params![
+                    work,
+                    FIXTURE_INTENT,
+                    "00000000-0000-4000-8000-000000000065",
+                    FIXTURE_TIME,
+                ],
+            )
+            .unwrap();
+        database
+            .execute(
+                "INSERT INTO sandbox_bindings \
+                 (work_id, intent_id, workspace_id, workspace_name, sandbox_id, sandbox_name, \
+                  runtime_generation, effective_policy_version, effective_policy_sha256, \
+                  image_evidence, binding_digest, admitted_at) \
+                 VALUES (?1, ?2, 'synthetic-workspace', 'synthetic-workspace', ?3, \
+                  'synthetic-sandbox', 'synthetic-generation', 1, ?4, 'synthetic-image', ?4, ?5)",
+                rusqlite::params![
+                    work,
+                    FIXTURE_INTENT,
+                    "00000000-0000-4000-8000-000000000066",
+                    "44".repeat(32),
+                    FIXTURE_TIME,
+                ],
+            )
+            .unwrap();
+        database
+            .execute(
+                "INSERT INTO quantum_runs \
+                 (id, work_id, intent_id, binding_digest, runtime_generation, checkpoint_thread_id, \
+                  graph_id, graph_revision_sha256, state, active_attempt_id, latest_attempt_ordinal, \
+                  next_event_sequence, resume_checkpoint_namespace, resume_checkpoint_id, revision, \
+                  created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, 'synthetic-generation', ?5, 'work_v1', ?4, \
+                  'ready', NULL, 0, 1, NULL, NULL, 0, ?6, ?6)",
+                rusqlite::params![
+                    "00000000-0000-4000-8000-000000000067",
+                    work,
+                    FIXTURE_INTENT,
+                    "44".repeat(32),
+                    "00000000-0000-4000-8000-000000000068",
+                    FIXTURE_TIME,
+                ],
+            )
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn native_work_execution_readback_distinguishes_absence_and_errors() {
+        assert!(
+            std::env::var_os("DECEPTICON_QUANTUM_MODEL_BASE_URL").is_none(),
+            "Run this synthetic fixture without a configured model route"
+        );
+        let binary = PathBuf::from(std::env::var_os("DECEPTICON_DESKTOP_WORK_SERVER").unwrap());
+        let temporary = tempfile::tempdir().unwrap();
+        let home = temporary.path().join("synthetic-desktop-history");
+        let runtime = WorkRuntime::new(binary, home.clone());
+        let created: WorkView = runtime
+            .request(
+                Method::POST,
+                "/v1/works",
+                Some(serde_json::json!({
+                    "request_id": "synthetic-desktop-history",
+                    "first_message": "Synthetic saved first message; no provider"
+                })),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            runtime.connection.lock().await.as_ref(),
+            Some(Connection::Owned(_))
+        ));
+        let readiness: IntakeStatusView = runtime
+            .request(Method::GET, "/v1/intake-status", None)
+            .await
+            .unwrap();
+        assert!(!readiness.configured);
+
+        let absent = read_execution_record(&runtime, &created.id).await.unwrap();
+        assert_eq!(absent.status, None);
+        assert!(absent.events.is_empty());
+        let missing = read_execution_record(&runtime, "work-00000000-0000-4000-8000-000000000069")
+            .await
+            .err()
+            .expect("nonexistent Work must not become absent execution");
+        assert!(missing_work(&missing));
+        let _: WorkView = runtime
+            .request(
+                Method::POST,
+                &work_path(&created.id, "/provision").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+
+        let database =
+            rusqlite::Connection::open(home.join("state/engagements/index.sqlite")).unwrap();
+        database.busy_timeout(Duration::from_secs(5)).unwrap();
+        synthetic_intent(&database, &created.id);
+        let no_run = read_execution_record(&runtime, &created.id).await.unwrap();
+        assert_eq!(no_run.status, None);
+        assert!(no_run.events.is_empty());
+
+        synthetic_ready_run(&database, &created.id);
+        let saved = read_execution_record(&runtime, &created.id).await.unwrap();
+        assert_eq!(saved.status.as_deref(), Some("ready"));
+        assert!(saved.events.is_empty());
+        database
+            .execute(
+                "UPDATE quantum_runs SET updated_at = 'invalid-timestamp' WHERE work_id = ?1",
+                [&created.id],
+            )
+            .unwrap();
+        let failure = read_execution_record(&runtime, &created.id)
+            .await
+            .err()
+            .expect("storage failure must not become absent execution");
+        assert!(failure.contains("could not be saved"));
+        let first: FirstMessageView = runtime
+            .request(
+                Method::GET,
+                &work_path(&created.id, "/first-message").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(first.content, "Synthetic saved first message; no provider");
+        let history: Vec<IntakeTurnView> = runtime
+            .request(
+                Method::GET,
+                &work_path(&created.id, "/intake-turns?after_sequence=0").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(history[0].work_id, created.id);
+        assert_eq!(history[0].user_content, first.content);
+        drop(database);
+
+        // Exercise actual HTTP authentication and transport failures as well.
+        let mut connection = runtime.connection.lock().await;
+        let original_token = match connection.as_mut().unwrap() {
+            Connection::Owned(owned) => {
+                std::mem::replace(&mut owned.token, "invalid-fixture-token".into())
+            }
+            Connection::Attached(_) => unreachable!(),
+        };
+        let unauthorized = runtime
+            .request_with(
+                connection.as_ref().unwrap(),
+                Method::GET,
+                &work_path(&created.id, "/execution-intents/current").unwrap(),
+                None,
+            )
+            .await
+            .err()
+            .expect("invalid bootstrap token must be rejected");
+        assert!(unauthorized.reset_connection);
+        assert!(unauthorized.message.contains("lost its connection"));
+        if let Some(Connection::Owned(owned)) = connection.as_mut() {
+            owned.token = original_token;
+            owned.child.start_kill().unwrap();
+            owned.child.wait().await.unwrap();
+        }
+        let disconnected = runtime
+            .request_with(
+                connection.as_ref().unwrap(),
+                Method::GET,
+                &work_path(&created.id, "/execution-intents/current").unwrap(),
+                None,
+            )
+            .await
+            .err()
+            .expect("stopped service must not become absent execution");
+        assert!(disconnected.reset_connection);
+        assert!(disconnected.message.contains("unavailable"));
+    }
 
     #[tokio::test]
     async fn native_work_host_attaches_to_existing_service() {

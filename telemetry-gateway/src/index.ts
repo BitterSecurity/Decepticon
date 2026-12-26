@@ -59,19 +59,59 @@ export default {
       return json(415, { error: "unsupported_media_type" });
     }
 
-    // Body-size cap. We read as text with an explicit ceiling so a hostile
-    // client cannot stream an unbounded body through the free tier.
-    const maxBody = Number(env.MAX_BODY_BYTES ?? DEFAULT_MAX_BODY);
-    const declared = Number(request.headers.get("content-length") ?? "0");
-    if (declared > maxBody) return json(413, { error: "payload_too_large" });
-
-    let raw: string;
-    try {
-      raw = await request.text();
-    } catch {
-      return json(400, { error: "unreadable_body" });
+    // Configuration must never disable the cap through NaN, Infinity, zero or
+    // rounding. Content-Length is only an early rejection hint, not a budget.
+    const configured = env.MAX_BODY_BYTES;
+    const maxBody = configured === undefined ? DEFAULT_MAX_BODY : Number(configured);
+    if (
+      (configured !== undefined && !/^[0-9]+$/.test(configured)) ||
+      !Number.isSafeInteger(maxBody) ||
+      maxBody <= 0
+    ) {
+      void request.body?.cancel().catch(() => {});
+      return json(500, { error: "invalid_body_limit" });
     }
-    if (raw.length > maxBody) return json(413, { error: "payload_too_large" });
+    const length = request.headers.get("content-length");
+    if (length !== null) {
+      const declared = Number(length);
+      if (!/^[0-9]+$/.test(length) || !Number.isSafeInteger(declared)) {
+        void request.body?.cancel().catch(() => {});
+        return json(400, { error: "invalid_content_length" });
+      }
+      if (declared > maxBody) {
+        void request.body?.cancel().catch(() => {});
+        return json(413, { error: "payload_too_large" });
+      }
+    }
+
+    // Count raw bytes before decoding each chunk. Streaming UTF-8 decoding
+    // preserves split code points without retaining a second full byte buffer.
+    let raw = "";
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    try {
+      reader = request.body?.getReader();
+      if (reader) {
+        const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value.byteLength > maxBody - received) {
+            // Do not wait for, decode, or drain an untrusted remainder.
+            void reader.cancel().catch(() => {});
+            return json(413, { error: "payload_too_large" });
+          }
+          received += value.byteLength;
+          raw += decoder.decode(value, { stream: true });
+        }
+        raw += decoder.decode();
+      }
+    } catch {
+      void reader?.cancel().catch(() => {});
+      return json(400, { error: "unreadable_body" });
+    } finally {
+      reader?.releaseLock();
+    }
 
     let parsed: unknown;
     try {

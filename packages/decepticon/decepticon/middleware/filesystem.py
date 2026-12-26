@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import posixpath
+from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
@@ -36,6 +37,38 @@ PLAN_ONLY_ERROR = "Plan filesystem access is limited to /workspace/plan."
 LOCKED_ROE_ERROR = (
     "The operator-confirmed RoE is read-only. Change engagement rules outside Plan mode."
 )
+
+
+def _download_file_bounded(
+    backend: BackendProtocol, path: str, max_bytes: int
+) -> FileDownloadResponse:
+    """Keep raw planning reads on the same backend and composite route as tools."""
+    from deepagents.backends import CompositeBackend
+    from deepagents.backends.filesystem import FilesystemBackend
+
+    from decepticon.backends.daemon_client import SandboxDaemonClient
+
+    if isinstance(backend, CompositeBackend):
+        routed, key = backend._get_backend_and_key(path)
+        return replace(_download_file_bounded(routed, key, max_bytes), path=path)
+    if isinstance(backend, SandboxDaemonClient):
+        responses = backend.download_files([path], max_bytes=max_bytes)
+    elif isinstance(backend, FilesystemBackend):
+        # Local library composition has no transfer boundary; still avoid
+        # materializing an oversized file in the validation process.
+        with backend._resolve_path(path).open("rb") as stream:
+            content = stream.read(max_bytes + 1)
+        responses = [FileDownloadResponse(path=path, content=content)]
+    else:
+        # Other trusted backends retain their existing raw-download contract.
+        # They can supply a PlanningDocumentSource for storage-side bounds.
+        responses = backend.download_files([path])
+    if len(responses) != 1 or responses[0].path != path:
+        raise ValueError("File download could not be confirmed")
+    response = responses[0]
+    if response.content is not None and len(response.content) > max_bytes:
+        return FileDownloadResponse(path=path, content=None, error="file_too_large")
+    return response
 
 
 def _normalize_engagement_workspace(workspace_path: str | None) -> str | None:
@@ -314,7 +347,11 @@ class EngagementFilesystemBackend(BackendProtocol):
         result = self.glob(pattern, path=path)
         return result.matches or []
 
-    def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
+    def download_files(
+        self, paths: list[str], *, max_bytes: int | None = None
+    ) -> list[FileDownloadResponse]:
+        if max_bytes is not None and max_bytes <= 0:
+            raise ValueError("max_bytes must be positive")
         try:
             real_paths = [self._real(path) for path in paths]
         except ValueError:
@@ -322,7 +359,11 @@ class EngagementFilesystemBackend(BackendProtocol):
                 FileDownloadResponse(path=path, content=None, error="invalid_path")
                 for path in paths
             ]
-        result = self._backend.download_files(real_paths)
+        result = (
+            self._backend.download_files(real_paths)
+            if max_bytes is None
+            else [_download_file_bounded(self._backend, path, max_bytes) for path in real_paths]
+        )
         return [
             FileDownloadResponse(path=paths[i], content=response.content, error=response.error)
             for i, response in enumerate(result)
@@ -410,21 +451,24 @@ class _RunScopedFilesystemBackend(BackendProtocol):
 
     def __init__(self, unbound: BackendProtocol) -> None:
         self._unbound = unbound
-        self._active: ContextVar[EngagementFilesystemBackend | None] = ContextVar(
+        self._active: ContextVar[Callable[[], EngagementFilesystemBackend] | None] = ContextVar(
             "decepticon_engagement_filesystem", default=None
         )
 
     @contextmanager
-    def bind(self, backend: EngagementFilesystemBackend):
-        token = self._active.set(backend)
+    def bind(self, backend_provider: Callable[[], EngagementFilesystemBackend]):
+        # Resolve at actual IO, not before the tool's storage-error boundary.
+        token = self._active.set(backend_provider)
         try:
             yield
         finally:
             self._active.reset(token)
 
     def _current(self) -> EngagementFilesystemBackend:
-        backend = self._active.get()
-        return backend if backend is not None else EngagementFilesystemBackend(self._unbound, None)
+        provider = self._active.get()
+        return (
+            provider() if provider is not None else EngagementFilesystemBackend(self._unbound, None)
+        )
 
     def ls_info(self, path: str) -> list[FileInfo]:
         return self._current().ls_info(path)
@@ -481,7 +525,7 @@ class FilesystemMiddleware(BaseFilesystemMiddleware):
         # Keep the same restricted surface after that rebuild as at startup.
         return filesystem_tools_without_execute(super()._create_tools())
 
-    def _get_backend(self, runtime) -> BackendProtocol:
+    def _get_backend(self, runtime) -> EngagementFilesystemBackend:
         # Resolve the sandbox transport PER-RUN (config.sandbox_url) before
         # wrapping it in the engagement workspace scoper, so a shared langgraph
         # routes each engagement's filesystem ops to ITS OWN sandbox — matching
@@ -493,19 +537,21 @@ class FilesystemMiddleware(BaseFilesystemMiddleware):
         )
 
     def wrap_tool_call(self, request, handler):
-        with self._scoped_backend.bind(self._get_backend(request.runtime)):
+        with self._scoped_backend.bind(lambda: self._get_backend(request.runtime)):
             return super().wrap_tool_call(request, handler)
 
     async def awrap_tool_call(self, request, handler):
-        with self._scoped_backend.bind(self._get_backend(request.runtime)):
+        with self._scoped_backend.bind(lambda: self._get_backend(request.runtime)):
             return await super().awrap_tool_call(request, handler)
 
     def wrap_model_call(self, request, handler):
-        with self._scoped_backend.bind(self._get_backend(self._model_runtime(request))):
+        runtime = self._model_runtime(request)
+        with self._scoped_backend.bind(lambda: self._get_backend(runtime)):
             return super().wrap_model_call(request, handler)
 
     async def awrap_model_call(self, request, handler):
-        with self._scoped_backend.bind(self._get_backend(self._model_runtime(request))):
+        runtime = self._model_runtime(request)
+        with self._scoped_backend.bind(lambda: self._get_backend(runtime)):
             return await super().awrap_model_call(request, handler)
 
     @staticmethod

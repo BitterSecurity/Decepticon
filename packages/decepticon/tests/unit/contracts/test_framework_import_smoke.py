@@ -11,6 +11,7 @@ import textwrap
 def _fresh_boot(script: str) -> None:
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
     env.pop("DECEPTICON_SKIP_BOOT", None)
+    env.pop("DECEPTICON_NO_COMPAT", None)
     result = subprocess.run(
         [sys.executable, "-c", textwrap.dedent(script)],
         env=env,
@@ -108,16 +109,58 @@ def test_framework_llm_importable() -> None:
     assert callable(create_llm)
 
 
+def test_normal_boot_and_first_party_ad_imports_are_warning_free() -> None:
+    _fresh_boot("""
+        import warnings
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always", DeprecationWarning)
+            import decepticon
+            import decepticon.tools.ad.delegation
+            import decepticon.tools.ad.gpo
+            import decepticon.tools.ad.shadow_creds
+        assert not [w for w in captured if issubclass(w.category, DeprecationWarning)], captured
+        from decepticon_core.contracts.slots import SLOTS_PER_ROLE
+        from decepticon_core.registry import RoleRegistry
+        assert all(RoleRegistry.get(role) is not None for role in SLOTS_PER_ROLE)
+    """)
+
+
 def test_compat_register_legacy_imports_idempotent() -> None:
     _fresh_boot("""
-        import decepticon
         import warnings
         from decepticon.compat import register_legacy_imports
         with warnings.catch_warnings(record=True) as captured:
             warnings.simplefilter("always")
             register_legacy_imports()
             register_legacy_imports()
-        assert not [w for w in captured if "Phase 1 compat shims" in str(w.message)]
+        summaries = [w for w in captured if "Phase 1 compat shims" in str(w.message)]
+        assert len(summaries) == 1, summaries
+        assert summaries[0].category is DeprecationWarning
+    """)
+
+
+def test_external_legacy_imports_preserve_identity_and_warn_once() -> None:
+    _fresh_boot("""
+        import warnings
+        from decepticon_core.types.engagement import RoE as CanonicalRoE
+        from decepticon_core.types.kg import KnowledgeGraph as CanonicalGraph
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always", DeprecationWarning)
+            from decepticon.core.schemas import RoE
+            from decepticon.core.schemas import RoE as RepeatedRoE
+            from decepticon.tools.research.graph import KnowledgeGraph
+            from decepticon.tools.research.graph import KnowledgeGraph as RepeatedGraph
+        assert RoE is RepeatedRoE is CanonicalRoE
+        assert KnowledgeGraph is RepeatedGraph is CanonicalGraph
+        for legacy, canonical in (
+            ("decepticon.core.schemas.RoE", "decepticon_core.types.engagement.RoE"),
+            ("decepticon.tools.research.graph.KnowledgeGraph",
+             "decepticon_core.types.kg.KnowledgeGraph"),
+        ):
+            matching = [w for w in captured if legacy in str(w.message)]
+            assert len(matching) == 1, captured
+            assert canonical in str(matching[0].message)
+            assert matching[0].category is DeprecationWarning
     """)
 
 

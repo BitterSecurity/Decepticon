@@ -31,10 +31,10 @@ def load_machine_enforcement_file(roe_path: Path) -> MachineEnforcement:
     """
     try:
         data = json.loads(roe_path.read_text(encoding="utf-8"))
+        return MachineEnforcement.from_document(data)
     except (OSError, ValueError) as exc:
         log.warning("roe: failed to read %s: %s; refusing egress (fail-closed)", roe_path, exc)
         return MachineEnforcement()
-    return MachineEnforcement.from_document(data)
 
 
 def load_machine_enforcement(workspace_path: str | Path | None) -> MachineEnforcement:

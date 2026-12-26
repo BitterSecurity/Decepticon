@@ -1,0 +1,75 @@
+{
+  "$comment": "Modified from a2ui-project/a2ui at 19919ef4c8ad3185867f70386fa4669284d7714c under Apache-2.0: documentation annotations were removed. See README.md and LICENSE-APACHE-2.0.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://a2ui.org/specification/v0_9/client_capabilities.json",
+  "title": "A2UI Client Capabilities Schema",
+  "type": "object",
+  "properties": {
+    "v0.9": {
+      "type": "object",
+      "properties": {
+        "supportedCatalogIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "inlineCatalogs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Catalog" }
+        }
+      },
+      "required": ["supportedCatalogIds"]
+    }
+  },
+  "required": ["v0.9"],
+  "$defs": {
+    "FunctionDefinition": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "parameters": {
+          "type": "object",
+          "$ref": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "returnType": {
+          "type": "string",
+          "enum": [
+            "string",
+            "number",
+            "boolean",
+            "array",
+            "object",
+            "any",
+            "void"
+          ]
+        }
+      },
+      "required": ["name", "parameters", "returnType"],
+      "additionalProperties": false
+    },
+    "Catalog": {
+      "type": "object",
+      "properties": {
+        "catalogId": { "type": "string" },
+        "components": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "https://json-schema.org/draft/2020-12/schema"
+          }
+        },
+        "functions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FunctionDefinition" }
+        },
+        "theme": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "https://json-schema.org/draft/2020-12/schema"
+          }
+        }
+      },
+      "required": ["catalogId"],
+      "additionalProperties": false
+    }
+  }
+}

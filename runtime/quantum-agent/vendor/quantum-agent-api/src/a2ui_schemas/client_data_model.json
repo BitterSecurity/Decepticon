@@ -1,0 +1,16 @@
+{
+  "$comment": "Modified from a2ui-project/a2ui at 19919ef4c8ad3185867f70386fa4669284d7714c under Apache-2.0: documentation annotations were removed. See README.md and LICENSE-APACHE-2.0.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://a2ui.org/specification/v0_9/client_data_model.json",
+  "title": "A2UI Client Data Model Schema",
+  "type": "object",
+  "properties": {
+    "version": { "const": "v0.9" },
+    "surfaces": {
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    }
+  },
+  "required": ["version", "surfaces"],
+  "additionalProperties": false
+}

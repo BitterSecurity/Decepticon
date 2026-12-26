@@ -19,15 +19,14 @@ from decepticon import _sandbox_aliases as _sandbox_aliases  # noqa: E402
 
 _sandbox_aliases.install()
 
-# Phase 2 framework boot — register OSS roles with RoleRegistry,
-# materialize the PluginRegistry singleton, and surface the legacy
-# import paths via the compat shim. All idempotent / opt-out via env.
+# Phase 2 framework boot — register OSS roles with RoleRegistry and
+# materialize the PluginRegistry singleton. Legacy re-export modules work
+# independently and warn when a deprecated attribute is actually imported.
 #
 # The sandbox runtime lives in the separate ``decepticon_sandbox`` package
 # and never imports this one. DECEPTICON_SKIP_BOOT=1 remains an explicit
 # opt-out for embedders that need the package without the registries.
 if not _os.environ.get("DECEPTICON_SKIP_BOOT"):
-    from decepticon import _boot, compat
+    from decepticon import _boot
 
     _boot.run()
-    compat.register_legacy_imports()

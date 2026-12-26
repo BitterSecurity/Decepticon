@@ -412,6 +412,7 @@ dependencies = [
  "cookie",
  "fastrand",
  "glob",
+ "http-body-util",
  "indexmap",
  "psl",
  "regex",

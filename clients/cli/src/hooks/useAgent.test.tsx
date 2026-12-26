@@ -2,6 +2,7 @@
 import { transferableAbortController } from "node:util";
 import { createServer } from "node:http";
 import { renderHook, act } from "@testing-library/react";
+import { useSubAgentSessions } from "./useSubAgentSessions.js";
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import {
   createMockStream,
@@ -83,6 +84,114 @@ describe("useAgent — engagement handoff lifecycle", () => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
+
+  it.each([["first", "second"], ["second", "first"]])(
+    "keeps concurrent delegated invocations independent when %s ends before %s",
+    async (firstEnd, lastEnd) => {
+      const stream = createControllableStream();
+      mockState.client!.runs.stream.mockReturnValueOnce(stream);
+      const { result } = renderHook(() => {
+        const agent = useAgent();
+        return { ...agent, sessions: useSubAgentSessions(agent.events) };
+      });
+      act(() => result.current.submit("observe synthetic delegated events"));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      const emit = async (type: string, session_id: string, fields = {}) => {
+        await act(async () => {
+          await stream.emit({ event: "custom", data: { type, agent: "recon", session_id, ...fields } });
+        });
+      };
+      await emit("subagent_start", "first", { prompt: "task first" });
+      await emit("subagent_start", "second", { prompt: "task second" });
+      await emit("subagent_message", "first", { text: "first only" });
+      await emit("subagent_tool_result", "second", { tool: "bash", content: "second bash" });
+      await emit("subagent_tool_result", "first", { tool: "read_file", content: "first file" });
+      await emit("background_complete", "second", { content: "second background", session: "bash-job", exit_code: 0 });
+      await emit("subagent_end", firstEnd, { error: firstEnd === "first" });
+      expect(result.current.sessions.map(session => session.status)).toEqual(
+        firstEnd === "first" ? ["error", "running"] : ["running", "completed"],
+      );
+      await emit("subagent_message", lastEnd, { text: `${lastEnd} final` });
+      await emit("subagent_end", lastEnd, { error: lastEnd === "first" });
+      const grouped = result.current.sessions.map(session => ({
+        description: session.description,
+        status: session.status,
+        toolCount: session.toolCount,
+        content: session.eventIds.map(id => result.current.events.find(event => event.id === id)!.content),
+      }));
+      expect(grouped).toEqual([
+        { description: "task first", status: "error", toolCount: 1,
+          content: ["task first", "first only", "first file", ...(lastEnd === "first" ? ["first final"] : []), "Completed"] },
+        { description: "task second", status: "completed", toolCount: 1,
+          content: ["task second", "second bash", "second background", ...(lastEnd === "second" ? ["second final"] : []), "Completed"] },
+      ]);
+      await act(async () => { stream.end(); await vi.runAllTimersAsync(); });
+    },
+  );
+
+  it("retains role isolation, sequential invocations, and legacy untagged grouping", async () => {
+    const custom = (type: string, agent: string, fields = {}): StreamEvent =>
+      ({ event: "custom", data: { type, agent, ...fields } });
+    mockState.client!.runs.stream.mockReturnValueOnce(createMockStream([
+      custom("subagent_start", "recon", { session_id: "shared", prompt: "recon tagged" }),
+      custom("subagent_start", "autobot", { session_id: "shared", prompt: "autobot tagged" }),
+      custom("subagent_message", "autobot", { session_id: "shared", text: "autobot only" }),
+      custom("subagent_end", "autobot", { session_id: "shared", error: true }),
+      custom("subagent_end", "recon", { session_id: "shared" }),
+      custom("subagent_start", "recon", { session_id: "next", prompt: "sequential" }),
+      custom("subagent_end", "recon", { session_id: "next" }),
+      custom("subagent_start", "recon", { prompt: "legacy" }),
+      custom("subagent_message", "recon", { text: "legacy only" }),
+      custom("subagent_end", "recon"),
+    ]));
+    const { result } = renderHook(() => {
+      const agent = useAgent();
+      return { ...agent, sessions: useSubAgentSessions(agent.events) };
+    });
+    act(() => result.current.submit("observe synthetic roles"));
+    await act(async () => { await vi.runAllTimersAsync(); });
+    expect(result.current.sessions.map(session => ({
+      agent: session.agent, description: session.description, status: session.status,
+      content: session.eventIds.map(id => result.current.events.find(event => event.id === id)!.content),
+    }))).toEqual([
+      { agent: "recon", description: "recon tagged", status: "completed", content: ["recon tagged", "Completed"] },
+      { agent: "autobot", description: "autobot tagged", status: "error", content: ["autobot tagged", "autobot only", "Completed"] },
+      { agent: "recon", description: "sequential", status: "completed", content: ["sequential", "Completed"] },
+      { agent: "recon", description: "legacy", status: "completed", content: ["legacy", "legacy only", "Completed"] },
+    ]);
+  });
+
+  it.each([null, "", "   ", 1, false, {}, ["valid"]])(
+    "keeps malformed invocation identity %j out of valid and legacy sessions",
+    async session_id => {
+      const custom = (type: string, fields = {}): StreamEvent =>
+        ({ event: "custom", data: { type, agent: "recon", ...fields } });
+      mockState.client!.runs.stream.mockReturnValueOnce(createMockStream([
+        custom("subagent_start", { prompt: "legacy" }),
+        custom("subagent_start", { session_id: "valid", prompt: "tagged" }),
+        custom("subagent_start", { session_id, prompt: "malformed start" }),
+        custom("subagent_message", { session_id, text: "unassociated output" }),
+        custom("subagent_tool_result", { session_id, tool: "bash", content: "unassociated bash" }),
+        custom("subagent_end", { session_id, error: true }),
+        custom("subagent_message", { text: "legacy output" }),
+        custom("subagent_message", { session_id: "valid", text: "tagged output" }),
+      ]));
+      const { result } = renderHook(() => {
+        const agent = useAgent();
+        return { ...agent, sessions: useSubAgentSessions(agent.events) };
+      });
+      act(() => result.current.submit("observe malformed synthetic identity"));
+      await act(async () => { await vi.runAllTimersAsync(); });
+      expect(result.current.sessions.map(session => ({
+        description: session.description, status: session.status, toolCount: session.toolCount,
+        content: session.eventIds.map(id => result.current.events.find(event => event.id === id)!.content),
+      }))).toEqual([
+        { description: "legacy", status: "running", toolCount: 0, content: ["legacy", "legacy output"] },
+        { description: "tagged", status: "running", toolCount: 0, content: ["tagged", "tagged output"] },
+      ]);
+      expect(result.current.events.some(event => event.content === "unassociated output")).toBe(true);
+    },
+  );
 
   it("renders cumulative SDK partial messages before values and finalizes only their matching ID", async () => {
     const client = mockState.client;

@@ -40,14 +40,27 @@ one release as an inert, deprecated shim.
 
 `MachineEnforcement` has no `mode` field; a legacy `mode` key is ignored.
 
+Permission flags must be JSON booleans (`true` or `false`). Strings, numbers,
+nulls, arrays and objects are rejected, not coerced into authorization.
+Operator validation refuses such a document before provisioning; an existing
+invalid document loads as unconfigured and cannot admit a sandbox.
+
 Scope lists accept strings or `{ "target": "...", "type": "..." }` objects. `*`
 matches one DNS label, not the apex or deeper descendants. Endpoint ports are
 pinned by `DECEPTICON_OPENSHELL_ROE_PORTS`; binaries by
 `DECEPTICON_OPENSHELL_ROE_BINARIES` (default: any binary).
 
 Window entries accept `{ "start": "<ISO datetime>", "end": "<ISO datetime>" }`
-or a two-element pair; intervals include the start and exclude the end.
-Invalid or nonpositive intervals are skipped by the parser.
+or a two-element pair. Both endpoints require an explicit UTC offset (`Z` or
+a numeric offset) and are normalized to UTC; intervals include the start and
+exclude the end. Blackout windows take precedence over authorized windows.
+Malformed fields, missing or timezone-naive endpoints, and nonpositive
+intervals invalidate the whole machine block rather than being discarded.
+Operator validation refuses the document; loading an existing invalid document
+returns unconfigured rules, so admission and time-window middleware refuse it.
+Omitted window fields and empty lists impose no time restriction on an
+otherwise configured RoE. A timezone-naive evaluation clock is refused, not
+interpreted in the host's local timezone.
 
 ## Network scope
 

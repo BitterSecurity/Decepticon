@@ -1,7 +1,6 @@
 //! Quantum preview `/dc/v1` routes: list, prepare, start, attach, observe,
 //! message, cancel, and live `Last-Event-ID` recovery.
 
-use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -217,18 +216,37 @@ async fn observe_events(
     Path(session): Path<String>,
     Query(query): Query<EventQuery>,
 ) -> Result<Json<Value>, DcError> {
-    let scope = ScopeQuery {
-        engagement: query.engagement.clone(),
-        workspace: query.workspace.clone(),
-    };
-    bound_thread(&state, &session, &scope).await?;
-    let state_body = get_json(&state, &format!("/threads/{session}/state")).await?;
+    require_uuid(&session)?;
+    let engagement = required_scope(query.engagement.as_deref(), "engagement")?;
+    let workspace = required_scope(query.workspace.as_deref(), "workspace")?;
     let after = query.after_index.unwrap_or(0);
     let limit = query
         .limit
         .unwrap_or(DEFAULT_EVENT_LIMIT)
         .clamp(1, MAX_EVENT_LIMIT);
-    Ok(Json(transcript_page(&session, &state_body, after, limit)))
+    // This projection authenticates the binding before reading the authoritative
+    // messages channel. Never fall back to the unbounded /state response.
+    let response = state
+        .client
+        .get(format!("{}/threads/{session}/transcript", state.upstream))
+        .query(&[
+            ("engagement", engagement.to_owned()),
+            ("workspace", workspace.to_owned()),
+            ("after_index", after.to_string()),
+            ("limit", limit.to_string()),
+        ])
+        .send()
+        .await
+        .map_err(|_| unavailable())?;
+    if response.status() == reqwest::StatusCode::NOT_IMPLEMENTED {
+        return Err(error(
+            StatusCode::BAD_GATEWAY,
+            "compatible checkpointer does not support bounded transcript projection",
+        ));
+    }
+    let page = read_json_value(response).await?;
+    validate_transcript_page(&session, &page, after, limit)?;
+    Ok(Json(page))
 }
 
 async fn prepare(
@@ -448,10 +466,9 @@ async fn observe_live(
 }
 
 fn sse_proxy(upstream: reqwest::Response) -> Response {
-    let stream = upstream.bytes_stream().map(|chunk| match chunk {
-        Ok(bytes) => Ok::<_, Infallible>(bytes),
-        Err(_) => Ok(axum::body::Bytes::new()),
-    });
+    let stream = upstream
+        .bytes_stream()
+        .map(|chunk| chunk.map_err(|_| std::io::Error::other("upstream_event_stream_interrupted")));
     let mut response = Response::new(Body::from_stream(stream));
     let headers = response.headers_mut();
     headers.insert(
@@ -661,9 +678,17 @@ async fn read_json_value(response: reqwest::Response) -> Result<Value, DcError> 
         return Err(not_found("session"));
     }
     let status = response.status();
-    let bytes = response.bytes().await.map_err(|_| unavailable())?;
-    if bytes.len() > MAX_BODY {
-        return Err(unavailable());
+    let mut bytes = Vec::new();
+    let mut chunks = response.bytes_stream();
+    while let Some(chunk) = chunks.next().await {
+        let chunk = chunk.map_err(|_| unavailable())?;
+        if chunk.len() > MAX_BODY - bytes.len() {
+            return Err(error(
+                StatusCode::BAD_GATEWAY,
+                "compatible response exceeds byte limit",
+            ));
+        }
+        bytes.extend_from_slice(&chunk);
     }
     if !status.is_success() {
         return Err(upstream_error(status, &bytes));
@@ -706,37 +731,33 @@ fn upstream_error(status: reqwest::StatusCode, bytes: &[u8]) -> DcError {
     unavailable()
 }
 
-fn transcript_page(session: &str, state: &Value, after: u64, limit: u64) -> Value {
-    let messages = state
-        .get("values")
-        .and_then(|values| values.get("messages"))
+fn validate_transcript_page(
+    session: &str,
+    page: &Value,
+    after: u64,
+    limit: u64,
+) -> Result<(), DcError> {
+    let events = page
+        .get("events")
         .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let start = usize::try_from(after).unwrap_or(usize::MAX);
-    let window: Vec<Value> = messages
-        .iter()
-        .enumerate()
-        .skip(start)
-        .take(usize::try_from(limit).unwrap_or(0))
-        .map(|(index, message)| event_view(index, message))
-        .collect();
-    let next_index = after.saturating_add(window.len() as u64);
-    json!({
-        "session": session,
-        "after_index": after,
-        "next_index": next_index,
-        "events": window,
-    })
-}
-
-fn event_view(index: usize, message: &Value) -> Value {
-    json!({
-        "index": index,
-        "type": message.get("type").and_then(Value::as_str).unwrap_or("ai"),
-        "content": message.get("content").cloned().unwrap_or(Value::Null),
-        "tool_calls": message.get("tool_calls").cloned().unwrap_or(json!([])),
-    })
+        .ok_or_else(unavailable)?;
+    if page.get("session").and_then(Value::as_str) != Some(session)
+        || page.get("after_index").and_then(Value::as_u64) != Some(after)
+        || events.len() as u64 > limit
+        || page.get("next_index").and_then(Value::as_u64) != after.checked_add(events.len() as u64)
+        || events.iter().enumerate().any(|(offset, event)| {
+            event.get("index").and_then(Value::as_u64) != after.checked_add(offset as u64)
+                || !event.get("type").is_some_and(Value::is_string)
+                || event.get("content").is_none()
+                || event.get("tool_calls").is_none()
+        })
+    {
+        return Err(error(
+            StatusCode::BAD_GATEWAY,
+            "invalid authoritative transcript page",
+        ));
+    }
+    Ok(())
 }
 
 fn session_view(thread: &Value) -> Value {

@@ -278,6 +278,9 @@ pub enum QuantumInvocationError {
     OwnerStopped,
     CommandClosed,
     InvalidRequest,
+    InvalidOperation,
+    StaleRevision,
+    MissingRun,
     RuntimeAuthorization,
     DurableState,
     GraphResolution,
@@ -293,6 +296,9 @@ impl fmt::Display for QuantumInvocationError {
             Self::OwnerStopped => "quantum invocation owner stopped",
             Self::CommandClosed => "quantum invocation command channel is closed",
             Self::InvalidRequest => "quantum invocation request is invalid",
+            Self::InvalidOperation => "quantum operation is invalid for state",
+            Self::StaleRevision => "quantum run revision is stale",
+            Self::MissingRun => "quantum run is missing",
             Self::RuntimeAuthorization => "quantum runtime authorization is not live",
             Self::DurableState => "quantum durable state transition failed",
             Self::GraphResolution => "quantum graph resolution failed",
@@ -604,6 +610,32 @@ impl QuantumInvocation {
             .map_err(|_| QuantumInvocationError::CommandClosed)
     }
 
+    /// Let API callers observe pre-dispatch rejection, without waiting for the graph.
+    pub(crate) async fn wait_until_prepared(&mut self) -> Result<(), QuantumInvocationError> {
+        loop {
+            if let Some(result) = self.completion.borrow().as_ref() {
+                return result.as_ref().map(|_| ()).map_err(Clone::clone);
+            }
+            if matches!(
+                self.status(),
+                QuantumInvocationStatus::Running { .. } | QuantumInvocationStatus::Cancelling
+            ) {
+                return Ok(());
+            }
+            tokio::select! {
+                result = self.completion.changed() => {
+                    result.map_err(|_| QuantumInvocationError::OwnerStopped)?;
+                }
+                result = self.status.changed() => {
+                    if result.is_err() {
+                        self.completion.changed().await
+                            .map_err(|_| QuantumInvocationError::OwnerStopped)?;
+                    }
+                }
+            }
+        }
+    }
+
     pub async fn wait(mut self) -> Result<QuantumInvocationResult, QuantumInvocationError> {
         loop {
             if let Some(result) = self.completion.borrow().clone() {
@@ -711,6 +743,59 @@ pub(crate) async fn dispatch_claim(
     unreachable!("bounded dispatch retry exhausted without returning")
 }
 
+/// Only pre-claim rejections are recoverable. Once authority has been issued,
+/// capability/storage failures must still stop the owner and its supervisor.
+fn claim_error(error: QuantumRunError) -> QuantumInvocationError {
+    match error {
+        QuantumRunError::MissingRun => QuantumInvocationError::MissingRun,
+        QuantumRunError::InvalidOperation => QuantumInvocationError::InvalidOperation,
+        QuantumRunError::StaleRevision => QuantumInvocationError::StaleRevision,
+        QuantumRunError::ActiveAttempt => QuantumInvocationError::ActiveRun,
+        QuantumRunError::RequestConflict => QuantumInvocationError::RequestConflict,
+        _ => QuantumInvocationError::DurableState,
+    }
+}
+
+fn validate_invocation_state(
+    run: &QuantumRun,
+    expected_revision: u64,
+    operation: &QuantumInvocationOperation,
+) -> Result<(), QuantumInvocationError> {
+    if run.revision != expected_revision {
+        return Err(QuantumInvocationError::StaleRevision);
+    }
+    if run.active_attempt_id.is_some() {
+        return Err(QuantumInvocationError::ActiveRun);
+    }
+    if !matches!(
+        (operation, run.state),
+        (
+            QuantumInvocationOperation::Start { .. },
+            crate::work_store::QuantumRunState::Ready
+        ) | (
+            QuantumInvocationOperation::Retry { .. },
+            crate::work_store::QuantumRunState::Retryable
+        ) | (
+            QuantumInvocationOperation::Resume { .. },
+            crate::work_store::QuantumRunState::Paused
+        )
+    ) {
+        return Err(QuantumInvocationError::InvalidOperation);
+    }
+    Ok(())
+}
+
+fn closed_for_event_capacity(
+    run: QuantumRun,
+    status: &watch::Sender<QuantumInvocationStatus>,
+) -> QuantumInvocationResult {
+    let reason = "insufficient_event_capacity".to_owned();
+    let _ = status.send(QuantumInvocationStatus::OutcomeUnknown {
+        reason: reason.clone(),
+    });
+    QuantumInvocationResult::OutcomeUnknown { run, reason }
+}
+
 async fn run_durable_owner(
     store: WorkStore,
     process_id: ProcessInstanceId,
@@ -723,13 +808,11 @@ async fn run_durable_owner(
         .quantum_run(&request.run_id)
         .await
         .map_err(|_| QuantumInvocationError::DurableState)?
-        .ok_or(QuantumInvocationError::DurableState)?;
+        .ok_or(QuantumInvocationError::MissingRun)?;
     if let Some(replay) = durable_request_replay(&store, &run, &request, &status).await? {
         return Ok(replay);
     }
-    if run.revision != request.expected_revision {
-        return Err(QuantumInvocationError::DurableState);
-    }
+    validate_invocation_state(&run, request.expected_revision, &request.operation)?;
     let first = runtime.authorize(&run.work_id, &run.intent_id).await?;
     if !runtime_matches(&run, &first) {
         return Err(QuantumInvocationError::RuntimeAuthorization);
@@ -737,7 +820,7 @@ async fn run_durable_owner(
     let prepared = store
         .prepare_quantum_saver(&run)
         .await
-        .map_err(|_| QuantumInvocationError::DurableState)?;
+        .map_err(claim_error)?;
     let request_digest = request.digest()?;
     let launch = match request.operation {
         QuantumInvocationOperation::Start { input } => {
@@ -751,7 +834,7 @@ async fn run_durable_owner(
                     &request_digest,
                 )
                 .await
-                .map_err(|_| QuantumInvocationError::DurableState)?
+                .map_err(claim_error)?
             {
                 ClaimDecision::Claimed(claim) => InvocationLaunch {
                     pending: PreparedInvocationClaim::Fresh {
@@ -762,8 +845,17 @@ async fn run_durable_owner(
                     input: Input::Value(input),
                     opts: RunOpts::default(),
                 },
-                ClaimDecision::Replay(_) | ClaimDecision::Closed(_) => {
-                    return Err(QuantumInvocationError::DurableState);
+                ClaimDecision::Replay(_) => {
+                    let replay = QuantumInvocationRequest {
+                        operation: QuantumInvocationOperation::Start { input },
+                        ..request
+                    };
+                    return durable_request_replay(&store, &run, &replay, &status)
+                        .await?
+                        .ok_or(QuantumInvocationError::RequestConflict);
+                }
+                ClaimDecision::Closed(run) => {
+                    return Ok(closed_for_event_capacity(run, &status));
                 }
             }
         }
@@ -778,7 +870,7 @@ async fn run_durable_owner(
                     &request_digest,
                 )
                 .await
-                .map_err(|_| QuantumInvocationError::DurableState)?
+                .map_err(claim_error)?
             {
                 ClaimDecision::Claimed(claim) => InvocationLaunch {
                     pending: PreparedInvocationClaim::Fresh {
@@ -789,8 +881,17 @@ async fn run_durable_owner(
                     input: Input::Value(input),
                     opts: RunOpts::default(),
                 },
-                ClaimDecision::Replay(_) | ClaimDecision::Closed(_) => {
-                    return Err(QuantumInvocationError::DurableState);
+                ClaimDecision::Replay(_) => {
+                    let replay = QuantumInvocationRequest {
+                        operation: QuantumInvocationOperation::Retry { input },
+                        ..request
+                    };
+                    return durable_request_replay(&store, &run, &replay, &status)
+                        .await?
+                        .ok_or(QuantumInvocationError::RequestConflict);
+                }
+                ClaimDecision::Closed(run) => {
+                    return Ok(closed_for_event_capacity(run, &status));
                 }
             }
         }
@@ -798,11 +899,11 @@ async fn run_durable_owner(
             let receipt = store
                 .quantum_resume_checkpoint(&run)
                 .await
-                .map_err(|_| QuantumInvocationError::DurableState)?;
+                .map_err(claim_error)?;
             let verified = prepared
                 .verify_resume_checkpoint(&receipt)
                 .await
-                .map_err(|_| QuantumInvocationError::DurableState)?;
+                .map_err(claim_error)?;
             let canonical = evidence_chain::canonical_json(&value)
                 .map_err(|_| QuantumInvocationError::InvalidRequest)?;
             let resume_digest = Sha256Digest::of_bytes(canonical.as_bytes());
@@ -817,9 +918,21 @@ async fn run_durable_owner(
                     &request_digest,
                 )
                 .await
-                .map_err(|_| QuantumInvocationError::DurableState)?;
-            let VerifiedResumeClaimDecision::Claimed(claim) = decision else {
-                return Err(QuantumInvocationError::DurableState);
+                .map_err(claim_error)?;
+            let claim = match decision {
+                VerifiedResumeClaimDecision::Claimed(claim) => claim,
+                VerifiedResumeClaimDecision::Replay(_) => {
+                    let replay = QuantumInvocationRequest {
+                        operation: QuantumInvocationOperation::Resume { value },
+                        ..request
+                    };
+                    return durable_request_replay(&store, &run, &replay, &status)
+                        .await?
+                        .ok_or(QuantumInvocationError::RequestConflict);
+                }
+                VerifiedResumeClaimDecision::Closed(run) => {
+                    return Ok(closed_for_event_capacity(run, &status));
+                }
             };
             let config: Value = serde_json::from_str(&receipt.checkpoint_map_json)
                 .map_err(|_| QuantumInvocationError::DurableState)?;
@@ -930,7 +1043,7 @@ pub(crate) async fn durable_request_replay(
         return Ok(None);
     };
     if replay.run.latest_attempt_ordinal != replay.attempt.ordinal {
-        return Err(QuantumInvocationError::DurableState);
+        return Err(QuantumInvocationError::RequestConflict);
     }
     let replay_result = match (replay.attempt.state, replay.terminal_event.kind) {
         (QuantumAttemptState::Completed, QuantumEventKind::AttemptCompleted) => {
@@ -1019,7 +1132,7 @@ pub(crate) async fn durable_request_replay(
             | QuantumAttemptState::CancelRequested,
             _,
         ) => {
-            return Err(QuantumInvocationError::DurableState);
+            return Err(QuantumInvocationError::ActiveRun);
         }
         _ => return Err(QuantumInvocationError::DurableState),
     };
@@ -1042,66 +1155,21 @@ pub(crate) async fn commit_projection(
     mut dispatch: crate::work_store::DispatchedAttempt,
     event: ProjectedEvent,
 ) -> Result<OwnerAuthority, ProjectionCommitFailure> {
-    let observation = match event {
-        ProjectedEvent::AssistantText { text, truncated } => {
-            DurableQuantumObservation::AssistantText { text, truncated }
+    let mut observation = event;
+    bound_observation(&mut observation);
+    match observation.validate() {
+        Ok(()) => {}
+        Err(QuantumRunError::Store(crate::work_store::WorkStoreError::InvalidInput(_))) => {
+            // External observations are advisory; reject malformed envelopes before
+            // consuming the dispatch capability. Storage/authority failures below
+            // still take the fatal reconciliation path.
+            return Ok(OwnerAuthority::Running(dispatch));
         }
-        ProjectedEvent::ToolLifecycle {
-            call_id_sha256,
-            tool_name,
-            phase,
-            text,
-            truncated,
-        } => DurableQuantumObservation::ToolLifecycle {
-            call_id_sha256,
-            tool_name,
-            phase,
-            text,
-            truncated,
-        },
-        ProjectedEvent::Interrupted {
-            count,
-            questions,
-            pause_code,
-            pause_detail,
-        } => DurableQuantumObservation::Interrupted {
-            count,
-            questions,
-            pause_code,
-            pause_detail,
-        },
-        ProjectedEvent::Subagent {
-            event,
-            agent,
-            text,
-            tool_name,
-            tool_args,
-            status,
-            truncated,
-        } => DurableQuantumObservation::Subagent {
-            event,
-            agent,
-            text,
-            tool_name,
-            tool_args,
-            status,
-            truncated,
-        },
-        ProjectedEvent::Budget {
-            kind,
-            spent_usd,
-            cap_usd,
-            used_pct,
-        } => DurableQuantumObservation::Budget {
-            kind,
-            spent_usd,
-            cap_usd,
-            used_pct,
-        },
-    };
+        Err(_) => return Err(ProjectionCommitFailure::Indeterminate),
+    }
     for attempt in 0..AUTHORITY_RETRY_LIMIT {
         let mut pending = dispatch
-            .prepare_observation(observation.clone())
+            .prepare_observation(&observation)
             .unwrap_or_else(|_| panic!("projected observation violated its durable bounds"));
         if store
             .commit_quantum_observation(&mut pending)
@@ -1743,77 +1811,73 @@ async fn reconcile_post_return_cancel(
 const MAX_TOOL_TEXT_BYTES: usize = 4 * 1024;
 const MAX_QUESTION_BYTES: usize = 2 * 1024;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum ProjectedEvent {
-    AssistantText {
-        text: String,
-        truncated: bool,
-    },
-    ToolLifecycle {
-        call_id_sha256: Sha256Digest,
-        tool_name: Option<String>,
-        phase: ToolPhase,
-        text: Option<String>,
-        truncated: bool,
-    },
-    Interrupted {
-        count: u32,
-        questions: Vec<DurableQuestion>,
-        pause_code: Option<String>,
-        pause_detail: Option<String>,
-    },
-    Budget {
-        kind: String,
-        spent_usd: String,
-        cap_usd: String,
-        used_pct: String,
-    },
-    Subagent {
-        event: String,
-        agent: String,
-        text: Option<String>,
-        tool_name: Option<String>,
-        tool_args: Option<String>,
-        status: Option<String>,
-        truncated: bool,
-    },
+pub(crate) type ProjectedEvent = DurableQuantumObservation;
+
+fn bound_observation(observation: &mut DurableQuantumObservation) {
+    if observation.encoded_len() <= crate::work_store::MAX_OBSERVATION_BYTES {
+        return;
+    }
+    match observation {
+        DurableQuantumObservation::AssistantText { truncated, .. }
+        | DurableQuantumObservation::ToolLifecycle { truncated, .. }
+        | DurableQuantumObservation::Subagent { truncated, .. } => *truncated = true,
+        _ => return,
+    }
+    let mut excess = observation
+        .encoded_len()
+        .saturating_sub(crate::work_store::MAX_OBSERVATION_BYTES);
+    match observation {
+        DurableQuantumObservation::AssistantText { text, .. } => {
+            trim_encoded_text(text, &mut excess);
+        }
+        DurableQuantumObservation::ToolLifecycle {
+            text: Some(text), ..
+        } => {
+            trim_encoded_text(text, &mut excess);
+        }
+        DurableQuantumObservation::Subagent {
+            text, tool_args, ..
+        } => {
+            if let Some(text) = text {
+                trim_encoded_text(text, &mut excess);
+            }
+            if let Some(args) = tool_args {
+                trim_encoded_text(args, &mut excess);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Remove only the suffix needed to fit the JSON-escaped byte budget.
+fn trim_encoded_text(text: &mut String, excess: &mut usize) {
+    if *excess == 0 {
+        return;
+    }
+    let mut end = text.len();
+    for (offset, character) in text.char_indices().rev() {
+        let bytes = match character {
+            '"' | '\\' | '\u{8}' | '\u{c}' | '\n' | '\r' | '\t' => 2,
+            '\0'..='\u{1f}' => 6,
+            other => other.len_utf8(),
+        };
+        end = offset;
+        *excess = excess.saturating_sub(bytes);
+        if *excess == 0 {
+            break;
+        }
+    }
+    text.truncate(end);
 }
 
 fn bounded_text(text: String) -> (String, bool) {
-    let mut raw_boundary = text.len().min(MAX_ASSISTANT_TEXT_BYTES);
-    while !text.is_char_boundary(raw_boundary) {
-        raw_boundary -= 1;
-    }
-    let raw_truncated = raw_boundary != text.len();
-    let candidate = &text[..raw_boundary];
-    if assistant_text_payload_fits(candidate, raw_truncated) {
-        return (candidate.to_owned(), raw_truncated);
-    }
-
-    let boundaries = candidate
-        .char_indices()
-        .map(|(offset, _)| offset)
-        .chain(std::iter::once(candidate.len()))
-        .collect::<Vec<_>>();
-    let mut low = 0;
-    let mut high = boundaries.len();
-    while low + 1 < high {
-        let middle = low + (high - low) / 2;
-        if assistant_text_payload_fits(&candidate[..boundaries[middle]], true) {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-    (candidate[..boundaries[low]].to_owned(), true)
-}
-
-fn assistant_text_payload_fits(text: &str, truncated: bool) -> bool {
-    crate::evidence_chain::canonical_json(&json!({
-        "kind": "assistant_text",
-        "body": {"text": text, "truncated": truncated},
-    }))
-    .is_ok_and(|encoded| encoded.len() <= crate::work_store::MAX_OBSERVATION_BYTES)
+    let (text, truncated) = bounded_bytes(text, MAX_ASSISTANT_TEXT_BYTES);
+    let mut observation = DurableQuantumObservation::AssistantText { text, truncated };
+    bound_observation(&mut observation);
+    let DurableQuantumObservation::AssistantText { text, truncated } = observation else {
+        unreachable!()
+    };
+    (text, truncated)
 }
 
 fn project_event(event: Event) -> Vec<ProjectedEvent> {
@@ -1862,7 +1926,17 @@ fn project_event(event: Event) -> Vec<ProjectedEvent> {
     }
 }
 
-fn bounded_bytes(text: String, limit: usize) -> (String, bool) {
+fn bounded_bytes(mut text: String, limit: usize) -> (String, bool) {
+    let mut end = text.len().min(limit);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let truncated = end != text.len();
+    text.truncate(end);
+    (text, truncated)
+}
+
+fn bounded_str(text: &str, limit: usize) -> (String, bool) {
     let mut end = text.len().min(limit);
     while !text.is_char_boundary(end) {
         end -= 1;
@@ -2019,7 +2093,10 @@ fn project_subagent(kind: &str, value: &Value) -> Option<ProjectedEvent> {
     ) {
         return None;
     }
-    let agent = clip(value.get("agent").and_then(Value::as_str), 128);
+    let (agent, agent_truncated) = bounded_str(
+        value.get("agent").and_then(Value::as_str).unwrap_or(""),
+        128,
+    );
     if agent.is_empty() || agent.chars().any(char::is_control) {
         return None;
     }
@@ -2030,20 +2107,24 @@ fn project_subagent(kind: &str, value: &Value) -> Option<ProjectedEvent> {
         _ => None,
     }
     .unwrap_or("");
-    let (text, truncated) = if raw_text.is_empty() {
+    let (text, mut truncated) = if raw_text.is_empty() {
         (None, false)
     } else {
-        let (text, truncated) = bounded_bytes(raw_text.to_owned(), MAX_ASSISTANT_TEXT_BYTES);
+        let (text, truncated) = bounded_str(raw_text, MAX_ASSISTANT_TEXT_BYTES);
         (Some(text), truncated)
     };
+    truncated |= agent_truncated;
     let tool_name = value
         .get("tool")
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty() && name.len() <= 128 && !name.chars().any(char::is_control))
         .map(str::to_owned);
-    let tool_args = value
-        .get("args")
-        .map(|args| bounded_bytes(redact_subagent_args(args).to_string(), MAX_TOOL_TEXT_BYTES).0);
+    let tool_args = value.get("args").map(|args| {
+        let (args, args_truncated) =
+            bounded_bytes(redact_subagent_args(args).to_string(), MAX_TOOL_TEXT_BYTES);
+        truncated |= args_truncated;
+        args
+    });
     let status = match kind {
         "subagent_end" => Some(
             if value.get("error").and_then(Value::as_bool).unwrap_or(false)
@@ -2077,7 +2158,7 @@ fn project_subagent(kind: &str, value: &Value) -> Option<ProjectedEvent> {
     } else {
         text
     };
-    Some(ProjectedEvent::Subagent {
+    let mut observation = ProjectedEvent::Subagent {
         event: kind.to_owned(),
         agent,
         text,
@@ -2085,7 +2166,9 @@ fn project_subagent(kind: &str, value: &Value) -> Option<ProjectedEvent> {
         tool_args,
         status,
         truncated,
-    })
+    };
+    bound_observation(&mut observation);
+    Some(observation)
 }
 
 fn project_custom(value: &Value) -> Vec<ProjectedEvent> {
@@ -2171,6 +2254,7 @@ mod tests {
         key: crate::sandbox::work_runtime::WorkRuntimeKey,
         graph: Arc<quantum_agent_harness::prelude::Graph>,
         resolves: Arc<AtomicUsize>,
+        authorization_barrier: Option<Arc<tokio::sync::Barrier>>,
     }
 
     impl super::QuantumRuntimeBackend for FixedRuntime {
@@ -2182,7 +2266,12 @@ mod tests {
             'a,
             Result<crate::sandbox::work_runtime::WorkRuntimeKey, QuantumInvocationError>,
         > {
-            Box::pin(async { Ok(self.key.clone()) })
+            Box::pin(async {
+                if let Some(barrier) = &self.authorization_barrier {
+                    barrier.wait().await;
+                }
+                Ok(self.key.clone())
+            })
         }
 
         fn resolve<'a>(
@@ -2204,6 +2293,24 @@ mod tests {
             self.resolves.fetch_add(1, Ordering::SeqCst);
             Box::pin(async { Ok((self.key.clone(), self.graph.clone())) })
         }
+    }
+
+    fn fixed_runtime(
+        authorization: &crate::work_store::BoundSandboxAuthorization,
+        graph: Arc<quantum_agent_harness::prelude::Graph>,
+        resolves: Arc<AtomicUsize>,
+    ) -> Arc<FixedRuntime> {
+        Arc::new(FixedRuntime {
+            key: crate::sandbox::work_runtime::WorkRuntimeKey {
+                work_id: authorization.intent.work_id.clone(),
+                intent_id: authorization.intent.id.clone(),
+                binding_digest: authorization.binding.binding_digest.clone(),
+                runtime_generation: authorization.binding.runtime_generation.clone(),
+            },
+            graph,
+            resolves,
+            authorization_barrier: None,
+        })
     }
 
     fn interrupting_graph(nested: bool) -> Arc<quantum_agent_harness::prelude::Graph> {
@@ -2558,6 +2665,612 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn delegated_observations_bound_complete_envelopes_and_retain_authority() {
+        let fixture = crate::work_store::quantum_run_fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let claim = match fixture
+            .store
+            .claim_quantum_attempt(
+                &run.id,
+                run.revision,
+                &RunRequestId::new(),
+                crate::work_store::ClaimOperation::Start,
+                &crate::work_store::ProcessInstanceId::new(),
+                &crate::work_store::Sha256Digest::of_bytes(b"delegated-envelopes"),
+            )
+            .await
+            .unwrap()
+        {
+            crate::work_store::ClaimDecision::Claimed(claim) => claim,
+            other => panic!("expected claim, got {other:?}"),
+        };
+        let mut pending = claim.into_pending_dispatch();
+        let dispatch = fixture
+            .store
+            .commit_quantum_dispatch(&mut pending)
+            .await
+            .unwrap();
+        let mut authority = OwnerAuthority::Running(dispatch);
+
+        for text in ["\0".repeat(16 * 1024), "\"\\\n界".repeat(4096)] {
+            for kind in ["subagent_start", "subagent_message", "subagent_tool_result"] {
+                let mut value = json!({
+                    "type": kind,
+                    "agent": "界".repeat(128),
+                    "tool": "delegate",
+                    "args": {"password": "DELEGATED-SECRET", "z_payload": "\u{1}".repeat(4096)},
+                    "status": "error",
+                    "unrelated": "UNRELATED-CANARY",
+                });
+                let field = match kind {
+                    "subagent_start" => "prompt",
+                    "subagent_message" => "text",
+                    _ => "content",
+                };
+                value[field] = json!(text);
+                let projected = project_event(Event::Custom(value.into())).pop().unwrap();
+                assert!(projected.encoded_len() <= crate::work_store::MAX_OBSERVATION_BYTES);
+                let ProjectedEvent::Subagent {
+                    text: Some(kept),
+                    tool_args: Some(args),
+                    agent: kept_agent,
+                    truncated: true,
+                    ..
+                } = &projected
+                else {
+                    panic!("delegated text and args were not marked truncated")
+                };
+                assert!(text.starts_with(kept.as_str()));
+                assert!(!kept.is_empty());
+                assert!(kept_agent.len() <= 128);
+                assert!(args.contains("***REDACTED***"));
+                assert!(!args.contains("DELEGATED-SECRET"));
+                let OwnerAuthority::Running(dispatch) = authority else {
+                    panic!("external observation unexpectedly cancelled the run")
+                };
+                authority = super::commit_projection(&fixture.store, dispatch, projected)
+                    .await
+                    .unwrap();
+            }
+        }
+
+        let args_only = project_event(Event::Custom(
+            json!({
+                "type": "subagent_tool_call",
+                "agent": "delegate",
+                "tool": "synthetic",
+                "args": {"password": "DELEGATED-SECRET", "z_payload": "界".repeat(4096)}
+            })
+            .into(),
+        ))
+        .pop()
+        .unwrap();
+        assert!(matches!(
+            &args_only,
+            ProjectedEvent::Subagent {
+                text: None,
+                truncated: true,
+                ..
+            }
+        ));
+        let OwnerAuthority::Running(dispatch) = authority else {
+            panic!("lost running authority")
+        };
+        authority = super::commit_projection(&fixture.store, dispatch, args_only)
+            .await
+            .unwrap();
+
+        // Malformed metadata and oversized non-text observations do not consume
+        // authority or mutate the ledger; the following good event still commits.
+        for malformed in [
+            ProjectedEvent::Subagent {
+                event: "subagent_message".into(),
+                agent: "\n".into(),
+                text: Some("bad metadata".into()),
+                tool_name: None,
+                tool_args: None,
+                status: None,
+                truncated: false,
+            },
+            ProjectedEvent::Interrupted {
+                count: 1,
+                questions: vec![],
+                pause_code: None,
+                pause_detail: Some("x".repeat(crate::work_store::MAX_OBSERVATION_BYTES)),
+            },
+        ] {
+            let before = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
+            let OwnerAuthority::Running(dispatch) = authority else {
+                panic!("lost running authority")
+            };
+            authority = super::commit_projection(&fixture.store, dispatch, malformed)
+                .await
+                .unwrap();
+            assert_eq!(
+                fixture.store.quantum_run(&run.id).await.unwrap().unwrap(),
+                before
+            );
+        }
+        let OwnerAuthority::Running(dispatch) = authority else {
+            panic!("lost running authority")
+        };
+        super::commit_projection(
+            &fixture.store,
+            dispatch,
+            ProjectedEvent::AssistantText {
+                text: "still available".into(),
+                truncated: false,
+            },
+        )
+        .await
+        .unwrap();
+        let events = fixture
+            .store
+            .quantum_run_events(&run.id, 0, std::num::NonZeroU16::new(32).unwrap())
+            .await
+            .unwrap();
+        let observations = events
+            .events
+            .iter()
+            .filter(|event| event.kind == crate::work_store::QuantumEventKind::Observation)
+            .collect::<Vec<_>>();
+        assert_eq!(observations.len(), 8);
+        for event in observations {
+            let encoded = crate::evidence_chain::canonical_json(&event.payload).unwrap();
+            assert!(encoded.len() <= crate::work_store::MAX_OBSERVATION_BYTES);
+            assert!(!encoded.contains("DELEGATED-SECRET"));
+            assert!(!encoded.contains("UNRELATED-CANARY"));
+            if event.payload["body"]["event"] == "subagent_tool_result" {
+                assert_eq!(event.payload["body"]["status"], "error");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn invalid_operation_state_table_preserves_store_and_supervisor() {
+        use crate::work_store::{
+            ClaimDecision, ClaimOperation, ProcessInstanceId, QuantumRunState, Sha256Digest,
+        };
+        for state in [
+            QuantumRunState::Ready,
+            QuantumRunState::Paused,
+            QuantumRunState::Retryable,
+            QuantumRunState::Completed,
+        ] {
+            let fixture = crate::work_store::quantum_run_fixture().await;
+            let initial = fixture
+                .store
+                .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+                .await
+                .unwrap();
+            let resolves = Arc::new(AtomicUsize::new(0));
+            let runtime = fixed_runtime(
+                &fixture.authorization,
+                interrupting_graph(false),
+                resolves.clone(),
+            );
+            let shutdown = crate::work_service::WorkServiceShutdown::new();
+            let signal = shutdown.subscribe();
+            let invoker = QuantumInvoker::new(
+                fixture.store.clone(),
+                ProcessInstanceId::new(),
+                runtime,
+                shutdown,
+            )
+            .unwrap();
+            if state == QuantumRunState::Retryable {
+                let ClaimDecision::Claimed(claim) = fixture
+                    .store
+                    .claim_quantum_attempt(
+                        &initial.id,
+                        initial.revision,
+                        &RunRequestId::new(),
+                        ClaimOperation::Start,
+                        &ProcessInstanceId::new(),
+                        &Sha256Digest::of_bytes(b"pre-dispatch"),
+                    )
+                    .await
+                    .unwrap()
+                else {
+                    panic!("expected claim")
+                };
+                fixture
+                    .store
+                    .fail_quantum_before_dispatch(&claim, "graph_resolution_failed")
+                    .await
+                    .unwrap();
+            } else if state != QuantumRunState::Ready {
+                let result = invoker
+                    .invoke(QuantumInvocationRequest {
+                        run_id: initial.id.clone(),
+                        expected_revision: initial.revision,
+                        request_id: RunRequestId::new(),
+                        operation: QuantumInvocationOperation::Start { input: json!({}) },
+                    })
+                    .unwrap()
+                    .wait()
+                    .await
+                    .unwrap();
+                let QuantumInvocationResult::Paused { run, .. } = result else {
+                    panic!("expected pause")
+                };
+                if state == QuantumRunState::Completed {
+                    invoker
+                        .invoke(QuantumInvocationRequest {
+                            run_id: run.id,
+                            expected_revision: run.revision,
+                            request_id: RunRequestId::new(),
+                            operation: QuantumInvocationOperation::Resume {
+                                value: json!("yes"),
+                            },
+                        })
+                        .unwrap()
+                        .wait()
+                        .await
+                        .unwrap();
+                }
+            }
+            let before = fixture
+                .store
+                .quantum_run(&initial.id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(before.state, state);
+            let dispatches = resolves.load(Ordering::SeqCst);
+            let operations = [
+                QuantumInvocationOperation::Start { input: json!({}) },
+                QuantumInvocationOperation::Retry { input: json!({}) },
+                QuantumInvocationOperation::Resume {
+                    value: json!("yes"),
+                },
+            ];
+            for operation in operations {
+                if matches!(
+                    (&operation, state),
+                    (
+                        QuantumInvocationOperation::Start { .. },
+                        QuantumRunState::Ready
+                    ) | (
+                        QuantumInvocationOperation::Retry { .. },
+                        QuantumRunState::Retryable
+                    ) | (
+                        QuantumInvocationOperation::Resume { .. },
+                        QuantumRunState::Paused
+                    )
+                ) {
+                    continue;
+                }
+                assert_eq!(
+                    invoker
+                        .invoke(QuantumInvocationRequest {
+                            run_id: before.id.clone(),
+                            expected_revision: before.revision,
+                            request_id: RunRequestId::new(),
+                            operation,
+                        })
+                        .unwrap()
+                        .wait()
+                        .await,
+                    Err(QuantumInvocationError::InvalidOperation),
+                );
+                assert_eq!(
+                    fixture
+                        .store
+                        .quantum_run(&before.id)
+                        .await
+                        .unwrap()
+                        .unwrap(),
+                    before
+                );
+                assert_eq!(resolves.load(Ordering::SeqCst), dispatches);
+                assert!(signal.borrow().is_none());
+            }
+            assert_eq!(
+                invoker
+                    .invoke(QuantumInvocationRequest {
+                        run_id: before.id.clone(),
+                        expected_revision: before.revision + 1,
+                        request_id: RunRequestId::new(),
+                        operation: QuantumInvocationOperation::Start { input: json!({}) },
+                    })
+                    .unwrap()
+                    .wait()
+                    .await,
+                Err(QuantumInvocationError::StaleRevision),
+            );
+            assert_eq!(
+                fixture
+                    .store
+                    .quantum_run(&before.id)
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                before
+            );
+            if state != QuantumRunState::Completed {
+                let operation = match state {
+                    QuantumRunState::Ready => {
+                        QuantumInvocationOperation::Start { input: json!({}) }
+                    }
+                    QuantumRunState::Retryable => {
+                        QuantumInvocationOperation::Retry { input: json!({}) }
+                    }
+                    _ => QuantumInvocationOperation::Resume {
+                        value: json!("yes"),
+                    },
+                };
+                assert!(
+                    invoker
+                        .invoke(QuantumInvocationRequest {
+                            run_id: before.id.clone(),
+                            expected_revision: before.revision,
+                            request_id: RunRequestId::new(),
+                            operation,
+                        })
+                        .unwrap()
+                        .wait()
+                        .await
+                        .is_ok()
+                );
+                assert_eq!(resolves.load(Ordering::SeqCst), dispatches + 1);
+            }
+            assert!(signal.borrow().is_none());
+            assert!(!invoker.inner.unavailable.load(Ordering::Acquire));
+        }
+    }
+
+    #[tokio::test]
+    async fn competing_owner_rejections_preserve_live_attempt_and_cancellation() {
+        let fixture = crate::work_store::quantum_run_fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let mut graph = StateGraph::new([("answer", Reducer::Last)]);
+        let node_entered = entered.clone();
+        let node_release = release.clone();
+        graph
+            .add_node(
+                "hold",
+                node_fn(move |_, _: NodeCtx| {
+                    let entered = node_entered.clone();
+                    let release = node_release.clone();
+                    async move {
+                        entered.notify_one();
+                        release.notified().await;
+                        Ok(NodeOut::Value(json!({"answer": "cancelled"})))
+                    }
+                }),
+            )
+            .unwrap();
+        graph.add_edge(START, "hold").unwrap();
+        let resolves = Arc::new(AtomicUsize::new(0));
+        let runtime = fixed_runtime(
+            &fixture.authorization,
+            Arc::new(graph.compile(CompileOpts::default()).unwrap()),
+            resolves.clone(),
+        );
+        let shutdown = crate::work_service::WorkServiceShutdown::new();
+        let signal = shutdown.subscribe();
+        let owner = QuantumInvoker::new(
+            fixture.store.clone(),
+            crate::work_store::ProcessInstanceId::new(),
+            runtime.clone(),
+            shutdown.clone(),
+        )
+        .unwrap();
+        let competitor = QuantumInvoker::new(
+            fixture.store.clone(),
+            crate::work_store::ProcessInstanceId::new(),
+            runtime,
+            shutdown,
+        )
+        .unwrap();
+        let request = QuantumInvocationRequest {
+            run_id: run.id.clone(),
+            expected_revision: run.revision,
+            request_id: RunRequestId::new(),
+            operation: QuantumInvocationOperation::Start { input: json!({}) },
+        };
+        let mut live = owner.invoke(request.clone()).unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), entered.notified())
+            .await
+            .unwrap();
+        let before = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
+        for contender in [
+            request.clone(),
+            QuantumInvocationRequest {
+                request_id: RunRequestId::new(),
+                expected_revision: before.revision,
+                ..request.clone()
+            },
+        ] {
+            assert_eq!(
+                competitor.invoke(contender).unwrap().wait().await,
+                Err(QuantumInvocationError::ActiveRun),
+            );
+            assert_eq!(
+                fixture.store.quantum_run(&run.id).await.unwrap().unwrap(),
+                before
+            );
+            assert!(signal.borrow().is_none());
+        }
+        assert_eq!(resolves.load(Ordering::SeqCst), 1);
+        live.request_cancel().await.unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while live.status() != QuantumInvocationStatus::Cancelling {
+                live.changed().await.unwrap();
+            }
+        })
+        .await
+        .unwrap();
+        release.notify_one();
+        assert!(matches!(
+            tokio::time::timeout(std::time::Duration::from_secs(5), live.wait())
+                .await
+                .unwrap(),
+            Ok(QuantumInvocationResult::Cancelled { .. }
+                | QuantumInvocationResult::OutcomeUnknown { .. })
+        ));
+        let events = fixture
+            .store
+            .quantum_run_events(&run.id, 0, std::num::NonZeroU16::new(32).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            events
+                .events
+                .iter()
+                .filter(|event| {
+                    event.kind == crate::work_store::QuantumEventKind::CancelRequested
+                })
+                .count(),
+            1
+        );
+        assert!(signal.borrow().is_none());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn racing_preclaim_revision_rejection_does_not_stop_either_invoker() {
+        let fixture = crate::work_store::quantum_run_fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let resolves = Arc::new(AtomicUsize::new(0));
+        let mut runtime = fixed_runtime(
+            &fixture.authorization,
+            interrupting_graph(false),
+            resolves.clone(),
+        );
+        Arc::get_mut(&mut runtime).unwrap().authorization_barrier =
+            Some(Arc::new(tokio::sync::Barrier::new(2)));
+        let shutdown = crate::work_service::WorkServiceShutdown::new();
+        let signal = shutdown.subscribe();
+        let first = QuantumInvoker::new(
+            fixture.store.clone(),
+            crate::work_store::ProcessInstanceId::new(),
+            runtime.clone(),
+            shutdown.clone(),
+        )
+        .unwrap();
+        let second = QuantumInvoker::new(
+            fixture.store.clone(),
+            crate::work_store::ProcessInstanceId::new(),
+            runtime,
+            shutdown,
+        )
+        .unwrap();
+        let request = QuantumInvocationRequest {
+            run_id: run.id.clone(),
+            expected_revision: run.revision,
+            request_id: RunRequestId::new(),
+            operation: QuantumInvocationOperation::Start { input: json!({}) },
+        };
+        let one = first.invoke(request.clone()).unwrap();
+        let two = second
+            .invoke(QuantumInvocationRequest {
+                request_id: RunRequestId::new(),
+                ..request
+            })
+            .unwrap();
+        let (one, two) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::join!(one.wait(), two.wait())
+        })
+        .await
+        .unwrap();
+        assert!(
+            matches!(
+                (&one, &two),
+                (
+                    Ok(QuantumInvocationResult::Paused { .. }),
+                    Err(QuantumInvocationError::StaleRevision)
+                ) | (
+                    Err(QuantumInvocationError::StaleRevision),
+                    Ok(QuantumInvocationResult::Paused { .. })
+                )
+            ),
+            "{one:?}, {two:?}"
+        );
+        assert_eq!(resolves.load(Ordering::SeqCst), 1);
+        assert!(signal.borrow().is_none());
+        for invoker in [first, second] {
+            let paused = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
+            assert_eq!(
+                invoker
+                    .invoke(QuantumInvocationRequest {
+                        run_id: run.id.clone(),
+                        expected_revision: paused.revision,
+                        request_id: RunRequestId::new(),
+                        operation: QuantumInvocationOperation::Start { input: json!({}) },
+                    })
+                    .unwrap()
+                    .wait()
+                    .await,
+                Err(QuantumInvocationError::InvalidOperation),
+            );
+            assert_eq!(
+                fixture.store.quantum_run(&run.id).await.unwrap().unwrap(),
+                paused
+            );
+            assert!(invoker.shutdown_signal().borrow().is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn actual_store_read_failure_still_shuts_down_the_supervisor() {
+        let fixture = crate::work_store::quantum_run_fixture().await;
+        let run = fixture
+            .store
+            .ensure_quantum_run(&fixture.authorization, &fixture.graph)
+            .await
+            .unwrap();
+        let runtime = fixed_runtime(
+            &fixture.authorization,
+            interrupting_graph(false),
+            Arc::new(AtomicUsize::new(0)),
+        );
+        let invoker = QuantumInvoker::new(
+            fixture.store.clone(),
+            crate::work_store::ProcessInstanceId::new(),
+            runtime,
+            crate::work_service::WorkServiceShutdown::new(),
+        )
+        .unwrap();
+        let signal = invoker.shutdown_signal();
+        let connection =
+            rusqlite::Connection::open(fixture._home.path().join("state/engagements/index.sqlite"))
+                .unwrap();
+        connection
+            .execute_batch("ALTER TABLE quantum_runs RENAME TO unavailable_quantum_runs")
+            .unwrap();
+        let result = invoker
+            .invoke(QuantumInvocationRequest {
+                run_id: run.id,
+                expected_revision: run.revision,
+                request_id: RunRequestId::new(),
+                operation: QuantumInvocationOperation::Start { input: json!({}) },
+            })
+            .unwrap()
+            .wait()
+            .await;
+        assert_eq!(result, Err(QuantumInvocationError::InvokerUnavailable));
+        assert_eq!(
+            *signal.borrow(),
+            Some(crate::work_service::WorkServiceShutdownReason::QuantumOwnerFailed),
+        );
+    }
+
+    #[tokio::test]
     async fn post_return_saturation_and_queued_cancel_close_outcome_unknown() {
         for (projection_failure, queue_cancel, expected_reason) in [
             (1, false, "observation_queue_saturated"),
@@ -2784,6 +3497,7 @@ mod tests {
                 },
                 graph: interrupting_graph(nested),
                 resolves: resolves.clone(),
+                authorization_barrier: None,
             });
             let invoker = QuantumInvoker::new(
                 fixture.store.clone(),
@@ -2812,11 +3526,16 @@ mod tests {
             let restarted = QuantumInvoker::new(
                 reopened.clone(),
                 crate::work_store::ProcessInstanceId::new(),
-                runtime,
+                runtime.clone(),
                 crate::work_service::WorkServiceShutdown::new(),
             )
             .unwrap();
-            let replay = restarted.invoke(start).unwrap().wait().await.unwrap();
+            let replay = restarted
+                .invoke(start.clone())
+                .unwrap()
+                .wait()
+                .await
+                .unwrap();
             let QuantumInvocationResult::Paused { run: replayed, .. } = replay else {
                 panic!("durable restart did not replay the paused result")
             };
@@ -2840,6 +3559,20 @@ mod tests {
                 completed,
                 QuantumInvocationResult::Completed { .. }
             ));
+            assert_eq!(resolves.load(Ordering::SeqCst), 2);
+
+            let fresh = QuantumInvoker::new(
+                reopened.clone(),
+                crate::work_store::ProcessInstanceId::new(),
+                runtime,
+                crate::work_service::WorkServiceShutdown::new(),
+            )
+            .unwrap();
+            assert_eq!(
+                fresh.invoke(start).unwrap().wait().await,
+                Err(QuantumInvocationError::RequestConflict),
+            );
+            assert!(fresh.shutdown_signal().borrow().is_none());
             assert_eq!(resolves.load(Ordering::SeqCst), 2);
 
             let events = reopened

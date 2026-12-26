@@ -65,7 +65,7 @@ uuid_id!(QuantumAttemptId, "invalid quantum attempt ID");
 uuid_id!(RunRequestId, "invalid quantum request ID");
 uuid_id!(ProcessInstanceId, "invalid process instance ID");
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct Sha256Digest(String);
 
 impl Sha256Digest {
@@ -494,7 +494,7 @@ impl DispatchedAttempt {
 
     pub(crate) fn prepare_observation(
         self,
-        observation: DurableQuantumObservation,
+        observation: impl std::borrow::Borrow<DurableQuantumObservation>,
     ) -> RunResult<PendingQuantumObservation> {
         if self.next_observation_ordinal.get() > 4095 {
             return Err(QuantumRunError::EventBudgetExhausted);
@@ -830,14 +830,16 @@ impl CancelReason {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct QuantumObservationOrdinal(NonZeroU32);
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum ToolPhase {
     Started,
     Finished,
     Failed,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum DurableGraphOutcome {
     Completed,
     Failed,
@@ -870,7 +872,8 @@ pub(crate) struct DurableQuestion {
     pub allow_other: bool,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(tag = "kind", content = "body", rename_all = "snake_case")]
 pub(crate) enum DurableQuantumObservation {
     AssistantText {
         text: String,
@@ -899,6 +902,7 @@ pub(crate) enum DurableQuantumObservation {
         truncated: bool,
     },
     Budget {
+        #[serde(rename = "type")]
         kind: String,
         spent_usd: String,
         cap_usd: String,
@@ -1041,112 +1045,83 @@ pub(super) fn canonical_json(value: &Value, max_bytes: usize) -> Result<(String,
     Ok((text, digest))
 }
 
-fn durable_observation_payload(observation: DurableQuantumObservation) -> RunResult<Value> {
-    let payload = match observation {
-        DurableQuantumObservation::AssistantText { text, truncated } => {
-            json!({"kind": "assistant_text", "body": {"text": text, "truncated": truncated}})
+impl DurableQuantumObservation {
+    /// Compact and canonical JSON differ only in object ordering, not encoded length.
+    /// Counting through serde keeps this bound tied to the actual durable envelope.
+    pub(crate) fn encoded_len(&self) -> usize {
+        struct Counter(usize);
+        impl std::io::Write for Counter {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0 = self.0.saturating_add(bytes.len());
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
         }
-        DurableQuantumObservation::ToolLifecycle {
-            call_id_sha256,
-            tool_name,
-            phase,
-            text,
-            truncated,
-        } => {
-            if tool_name.as_ref().is_some_and(|name| {
-                name.is_empty() || name.len() > 128 || name.chars().any(char::is_control)
-            }) {
+        let mut counter = Counter(0);
+        serde_json::to_writer(&mut counter, self)
+            .expect("observation contains only JSON-compatible scalar fields");
+        counter.0
+    }
+
+    pub(crate) fn validate(&self) -> RunResult<()> {
+        match self {
+            Self::ToolLifecycle { tool_name, .. }
+                if tool_name.as_ref().is_some_and(|name| {
+                    name.is_empty() || name.len() > 128 || name.chars().any(char::is_control)
+                }) =>
+            {
                 return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
                     "invalid quantum tool name",
                 )));
             }
-            let phase = match phase {
-                ToolPhase::Started => "started",
-                ToolPhase::Finished => "finished",
-                ToolPhase::Failed => "failed",
-            };
-            json!({"kind": "tool_lifecycle", "body": {
-                "call_id_sha256": call_id_sha256.as_str(),
-                "tool_name": tool_name,
-                "phase": phase,
-                "text": text,
-                "truncated": truncated,
-            }})
-        }
-        DurableQuantumObservation::Interrupted {
-            count,
-            questions,
-            pause_code,
-            pause_detail,
-        } => {
-            json!({"kind": "interrupted", "body": {
-                "count": count,
-                "questions": questions,
-                "pause_code": pause_code,
-                "pause_detail": pause_detail,
-            }})
-        }
-        DurableQuantumObservation::Subagent {
-            event,
-            agent,
-            text,
-            tool_name,
-            tool_args,
-            status,
-            truncated,
-        } => {
-            if !matches!(
-                event.as_str(),
-                "subagent_start"
-                    | "subagent_message"
-                    | "subagent_tool_call"
-                    | "subagent_tool_result"
-                    | "subagent_end"
-            ) || agent.is_empty()
-                || agent.len() > 128
-                || agent.chars().any(char::is_control)
+            Self::Subagent { event, agent, .. }
+                if !matches!(
+                    event.as_str(),
+                    "subagent_start"
+                        | "subagent_message"
+                        | "subagent_tool_call"
+                        | "subagent_tool_result"
+                        | "subagent_end"
+                ) || agent.is_empty()
+                    || agent.len() > 128
+                    || agent.chars().any(char::is_control) =>
             {
                 return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
                     "invalid quantum subagent event",
                 )));
             }
-            json!({"kind": "subagent", "body": {
-                "event": event,
-                "agent": agent,
-                "text": text,
-                "tool_name": tool_name,
-                "tool_args": tool_args,
-                "status": status,
-                "truncated": truncated,
-            }})
-        }
-        DurableQuantumObservation::Budget {
-            kind,
-            spent_usd,
-            cap_usd,
-            used_pct,
-        } => {
-            if !matches!(
-                kind.as_str(),
-                "budget_usage" | "budget_warning" | "budget_exceeded"
-            ) {
+            Self::Budget { kind, .. }
+                if !matches!(
+                    kind.as_str(),
+                    "budget_usage" | "budget_warning" | "budget_exceeded"
+                ) =>
+            {
                 return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
                     "invalid quantum budget kind",
                 )));
             }
-            json!({"kind": "budget", "body": {
-                "type": kind,
-                "spent_usd": spent_usd,
-                "cap_usd": cap_usd,
-                "used_pct": used_pct,
-            }})
+            _ => {}
         }
-        DurableQuantumObservation::GraphStopped { outcome } => {
-            json!({"kind": "graph_stopped", "body": {"outcome": outcome.as_str()}})
+        if self.encoded_len() > MAX_OBSERVATION_BYTES {
+            return Err(QuantumRunError::Store(WorkStoreError::InvalidInput(
+                "quantum JSON payload exceeds its bound",
+            )));
         }
-    };
-    canonical_json(&payload, MAX_OBSERVATION_BYTES)?;
-    Ok(payload)
+        Ok(())
+    }
+}
+
+fn durable_observation_payload(
+    observation: impl std::borrow::Borrow<DurableQuantumObservation>,
+) -> RunResult<Value> {
+    let observation = observation.borrow();
+    observation.validate()?;
+    serde_json::to_value(observation).map_err(|_| {
+        QuantumRunError::Store(WorkStoreError::InvalidInput("invalid quantum JSON payload"))
+    })
 }
 
 fn claim_token() -> [u8; 32] {

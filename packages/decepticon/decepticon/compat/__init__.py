@@ -1,8 +1,9 @@
 """Retained legacy import shims for the core/framework/SDK split.
 
 The planned 2.0.0 removal did not occur. New integrations should import core
-contracts directly. Registration emits a migration warning; DECEPTICON_NO_COMPAT
-suppresses that warning and does not remove the per-file re-export modules.
+contracts directly. Per-file re-export modules warn on deprecated attribute
+access, not normal framework boot. Explicit registration requests a migration
+summary; DECEPTICON_NO_COMPAT suppresses only that summary.
 """
 
 from __future__ import annotations
@@ -27,15 +28,15 @@ _LEGACY_PATH_NOTES: tuple[tuple[str, str], ...] = (
 
 
 def register_legacy_imports() -> None:
-    """Enable the Phase 1 compat shim layer.
+    """Request the retained Phase 1 migration summary explicitly.
 
-    Default-on via ``decepticon.__init__`` (Phase 2 wires this);
-    opt-out via ``DECEPTICON_NO_COMPAT=1`` in the environment. Idempotent —
-    repeated calls are no-ops.
+    Legacy re-export modules are always available without registration.
+    Normal framework boot does not request this summary; actual legacy
+    attribute access still emits its own deprecation warning.
 
     Emits a single ``DeprecationWarning`` per process listing the
-    legacy → canonical path mapping so test logs surface the migration
-    list. The legacy paths remain available; the warning is informational, not blocking.
+    legacy → canonical path mapping. ``DECEPTICON_NO_COMPAT=1`` opts out
+    of this summary only. Repeated calls are idempotent.
     """
     global _REGISTERED
     if _REGISTERED:

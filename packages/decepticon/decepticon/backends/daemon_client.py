@@ -136,21 +136,31 @@ class SandboxDaemonClient(BaseSandbox):
             FileUploadResponse(path=item["path"], error=item.get("error")) for item in data["files"]
         ]
 
-    def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
-        response = self._request("post", "/download_files", json={"paths": paths})
+    def download_files(
+        self, paths: list[str], *, max_bytes: int | None = None
+    ) -> list[FileDownloadResponse]:
+        """Download raw files, optionally refusing oversized files at the daemon."""
+        if max_bytes is not None and max_bytes <= 0:
+            raise ValueError("max_bytes must be positive")
+        payload: dict[str, object] = {"paths": paths}
+        if max_bytes is not None:
+            payload["max_bytes"] = max_bytes
+        response = self._request("post", "/download_files", json=payload)
         data = response.json()
 
         out: list[FileDownloadResponse] = []
         for item in data["files"]:
             content_b64 = item.get("data_b64")
-            content = base64.b64decode(content_b64) if content_b64 is not None else None
-            out.append(
-                FileDownloadResponse(
-                    path=item["path"],
-                    content=content,
-                    error=item.get("error"),
-                )
-            )
+            error = item.get("error")
+            content = None
+            if content_b64 is not None and not error:
+                if max_bytes is not None and len(content_b64) > 4 * ((max_bytes + 2) // 3):
+                    error = "file_too_large"
+                else:
+                    content = base64.b64decode(content_b64, validate=max_bytes is not None)
+                    if max_bytes is not None and len(content) > max_bytes:
+                        content, error = None, "file_too_large"
+            out.append(FileDownloadResponse(path=item["path"], content=content, error=error))
         return out
 
     # ── tmux / background surface — mirrors DockerSandbox ────────────────

@@ -53,6 +53,13 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 [dev-dependencies]
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
+quantum-agent-checkpoint-postgres = "=0.0.1"
+tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
+
+[patch.crates-io]
+quantum-agent-api = { path = "vendor/quantum-agent-api" }
+quantum-agent-checkpoint = { path = "vendor/quantum-agent-checkpoint" }
+quantum-agent-checkpoint-postgres = { path = "vendor/quantum-agent-checkpoint-postgres" }
 
 [build-dependencies]
 serde = { version = "1", features = ["derive"] }
