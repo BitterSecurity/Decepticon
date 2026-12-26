@@ -1,0 +1,2122 @@
+{
+ "python": [
+  "decepticon.tools.research.subdomain_takeover:SUBDOMAIN_TAKEOVER_TOOLS"
+ ],
+ "specs": {
+  "check_subdomain_takeover": {
+   "description": "Check a single subdomain for potential subdomain takeover.\n\nWHEN TO USE: During recon, after subdomain enumeration.  Run this on\ndiscovered subdomains to identify dangling CNAMEs pointing at unclaimed\ncloud / SaaS resources.  A successful match (confidence ``high``)\nindicates the subdomain can likely be claimed by registering the target\nservice resource.\n\nPerforms DNS CNAME resolution, matches against known vulnerable services,\nthen makes a single HTTP probe to confirm the provider error fingerprint.\nEgress is refused before any DNS or HTTP request when the engagement\nRoE is missing, empty, or does not allow the target subdomain.\n\nArgs:\n    subdomain: Fully qualified subdomain to check (e.g. ``staging.example.com``).\n\nReturns:\n    JSON string with ``cnames``, ``service_match``, ``fingerprint_match``,\n    ``takeover_possible``, ``confidence``, and ``details``.",
+   "properties": {
+    "subdomain": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "subdomain"
+   ]
+  },
+  "bulk_subdomain_takeover": {
+   "description": "Check multiple subdomains for potential subdomain takeover.\n\nWHEN TO USE: After subdomain enumeration (e.g. from subfinder output),\nbatch-check a list of subdomains for dangling CNAME takeover opportunities.\n\nAccepts either a JSON array of strings or a newline-separated list.\nRuns :func:`check_subdomain_takeover` for each entry and returns an\naggregated summary.\n\nArgs:\n    subdomains_json: JSON array ``[\"sub1.example.com\", ...]`` **or**\n        newline-separated subdomain list.\n\nReturns:\n    JSON string with ``total``, ``vulnerable`` (count with confidence\n    ≥ medium), and a ``results`` list of individual check results.",
+   "properties": {
+    "subdomains_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "subdomains_json"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "empty",
+   "args": {
+    "subdomain": " "
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "error": "empty subdomain",
+     "subdomain": ""
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "no roe",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {},
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "refused",
+     "reason_code": "ROE_CONFIG_MISSING",
+     "reason_detail": "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target.",
+     "error": "RoE refused egress to 'a.target.test': machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "out of scope",
+   "args": {
+    "subdomain": "out.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "out.target.test",
+     "scope": "refused",
+     "reason_code": "OUT_OF_SCOPE",
+     "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+     "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "url as name",
+   "args": {
+    "subdomain": "https://a.target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "https://a.target.test/",
+     "scope": "refused",
+     "reason_code": "NOT_IN_SCOPE",
+     "reason_detail": "'https://a.target.test/' matches no in-scope entry",
+     "error": "RoE refused egress to 'https://a.target.test/': 'https://a.target.test/' matches no in-scope entry"
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "no cname",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": ""
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": null,
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "none",
+     "details": "No CNAME records found; not a takeover candidate."
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "no cname and no address",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": ""
+   },
+   "resolves": [],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [],
+     "dangling_cname": false,
+     "nxdomain": true,
+     "service_match": null,
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "none",
+     "details": "No CNAME records found; not a takeover candidate."
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "unknown provider",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": " X.other.test.\n\ny'z.test. \n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.other.test",
+      "y'z.test"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": null,
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "none",
+     "details": "CNAME(s) ['x.other.test', \"y'z.test\"] do not match any known vulnerable service."
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "unknown provider without address",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.other.test."
+   },
+   "resolves": [],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.other.test"
+     ],
+     "dangling_cname": true,
+     "nxdomain": true,
+     "service_match": null,
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "none",
+     "details": "CNAME(s) ['x.other.test'] do not match any known vulnerable service."
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "confirmed",
+   "args": {
+    "subdomain": " A.target.test "
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": true,
+     "takeover_possible": true,
+     "confidence": "high",
+     "details": "CNAME points to GitHub Pages and the error fingerprint (\"There isn't a GitHub Pages site here\") was confirmed. Takeover highly likely.",
+     "http_status": 404
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "confirmed over http",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET http://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": true,
+     "takeover_possible": true,
+     "confidence": "high",
+     "details": "CNAME points to GitHub Pages and the error fingerprint (\"There isn't a GitHub Pages site here\") was confirmed. Takeover highly likely.",
+     "http_status": 404
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "active",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "low",
+     "details": "CNAME points to GitHub Pages but the resource appears active (HTTP 200). Low takeover likelihood.",
+     "http_status": 200
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "http error",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to GitHub Pages. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": 404
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "status 400",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 400
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to GitHub Pages. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": 400
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "status 399",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 399
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "low",
+     "details": "CNAME points to GitHub Pages but the resource appears active (HTTP 399). Low takeover likelihood.",
+     "http_status": 399
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "nxdomain",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": true,
+     "nxdomain": true,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to GitHub Pages. NXDOMAIN detected but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": 200
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "unreachable",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to GitHub Pages. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": null
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "unreachable nxdomain",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": true,
+     "nxdomain": true,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to GitHub Pages. NXDOMAIN detected but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": null
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "redirect",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "/x"
+     }
+    },
+    "GET https://a.target.test/x": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": true,
+     "takeover_possible": true,
+     "confidence": "high",
+     "details": "CNAME points to GitHub Pages and the error fingerprint (\"There isn't a GitHub Pages site here\") was confirmed. Takeover highly likely.",
+     "http_status": 404
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/x",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "redirect out of scope",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "https://out.target.test/"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "refused",
+     "reason_code": "OUT_OF_SCOPE",
+     "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+     "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "redirect loop on https",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "/"
+     }
+    },
+    "GET http://a.target.test/": {
+     "body": "ok"
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "low",
+     "details": "CNAME points to GitHub Pages but the resource appears active (HTTP 200). Low takeover likelihood.",
+     "http_status": 200
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "late text",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>",
+     "pad": [
+      "x",
+      100000
+     ]
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "low",
+     "details": "CNAME points to GitHub Pages but the resource appears active (HTTP 200). Low takeover likelihood.",
+     "http_status": 200
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "second cname",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.other.test.\nshop.myshopify.com.\nx.github.io."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "sorry, this shop is currently unavailable"
+    }
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.other.test",
+      "shop.myshopify.com",
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "Shopify",
+     "fingerprint_match": true,
+     "takeover_possible": true,
+     "confidence": "high",
+     "details": "CNAME points to Shopify and the error fingerprint ('Sorry, this shop is currently unavailable') was confirmed. Takeover highly likely.",
+     "http_status": 200
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "bare provider name",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "github.io."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to GitHub Pages. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": null
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "similar name",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "xgithub.io."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "xgithub.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": null,
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "none",
+     "details": "CNAME(s) ['xgithub.io'] do not match any known vulnerable service."
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "exact pattern",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "redirect.feedpress.me."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "redirect.feedpress.me"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "Feedpress",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to Feedpress. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": null
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "below exact pattern",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.redirect.feedpress.me."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.redirect.feedpress.me"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "Feedpress",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to Feedpress. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": null
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "s3 website",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "b.s3-website."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "b.s3-website"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "AWS S3",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to AWS S3. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": null
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "no dig",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": null
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "full_names": {
+    "a.target.test": "X.github.io"
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": false,
+     "takeover_possible": true,
+     "confidence": "medium",
+     "details": "CNAME points to GitHub Pages. HTTP error received but fingerprint not confirmed. Manual verification recommended.",
+     "http_status": null
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "no dig, same name",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": null
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {},
+   "full_names": {
+    "a.target.test": "A.TARGET.test"
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": null,
+     "fingerprint_match": false,
+     "takeover_possible": false,
+     "confidence": "none",
+     "details": "No CNAME records found; not a takeover candidate."
+    }
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "tls setting 'false'",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "false"
+   },
+   "expected": {
+    "raises": "ValueError"
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "tls setting ' NO '",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": " NO "
+   },
+   "expected": {
+    "raises": "ValueError"
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "tls setting ''",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": ""
+   },
+   "expected": {
+    "raises": "ValueError"
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "tls setting '1'",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "1"
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": true,
+     "takeover_possible": true,
+     "confidence": "high",
+     "details": "CNAME points to GitHub Pages and the error fingerprint (\"There isn't a GitHub Pages site here\") was confirmed. Takeover highly likely.",
+     "http_status": 404
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "tls setting 'Yes'",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "Yes"
+   },
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test",
+     "scope": "allowed",
+     "cnames": [
+      "x.github.io"
+     ],
+     "dangling_cname": false,
+     "nxdomain": false,
+     "service_match": "GitHub Pages",
+     "fingerprint_match": true,
+     "takeover_possible": true,
+     "confidence": "high",
+     "details": "CNAME points to GitHub Pages and the error fingerprint (\"There isn't a GitHub Pages site here\") was confirmed. Takeover highly likely.",
+     "http_status": 404
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "tls setting '/nonexistent/ca.pem'",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "/nonexistent/ca.pem"
+   },
+   "expected": {
+    "raises": "FileNotFoundError"
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "tls bundle without certificates",
+   "args": {
+    "subdomain": "a.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}",
+    "ca.pem": "x"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.\n"
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "status": 404,
+     "body": "<p>THERE ISN'T a GitHub Pages site here</p>"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "<workspace>/ca.pem"
+   },
+   "expected": {
+    "raises": "SSLError"
+   }
+  },
+  {
+   "tool": "check_subdomain_takeover",
+   "name": "name with a bad port",
+   "args": {
+    "subdomain": "a.target.test:x"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*\"]}}"
+   },
+   "dig": {
+    "a.target.test:x": "x.github.io."
+   },
+   "resolves": [],
+   "http": {},
+   "expected": {
+    "output": {
+     "subdomain": "a.target.test:x",
+     "scope": "refused",
+     "reason_code": "NOT_IN_SCOPE",
+     "reason_detail": "'a.target.test:x' matches no in-scope entry",
+     "error": "RoE refused egress to 'a.target.test:x': 'a.target.test:x' matches no in-scope entry"
+    }
+   }
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "empty",
+   "args": {
+    "subdomains_json": " "
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "error": "no subdomains provided",
+     "total": 0
+    }
+   }
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "empty array",
+   "args": {
+    "subdomains_json": "[]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "error": "no subdomains provided",
+     "total": 0
+    }
+   }
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "blank items",
+   "args": {
+    "subdomains_json": "[\" \",\"\"]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "error": "no subdomains provided",
+     "total": 0
+    }
+   }
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "broken array",
+   "args": {
+    "subdomains_json": "[éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "error": "invalid JSON array",
+     "input": "[ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+    }
+   }
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "trailing text",
+   "args": {
+    "subdomains_json": "[\"a\"] x"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "error": "invalid JSON array",
+     "input": "[\"a\"] x"
+    }
+   }
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "array",
+   "args": {
+    "subdomains_json": "[\"a.target.test\",\" B.target.test \",\"out.target.test\",1.50,null,true]"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "total": 6,
+     "vulnerable": 1,
+     "results": [
+      {
+       "subdomain": "a.target.test",
+       "scope": "allowed",
+       "cnames": [
+        "x.github.io"
+       ],
+       "dangling_cname": false,
+       "nxdomain": false,
+       "service_match": "GitHub Pages",
+       "fingerprint_match": false,
+       "takeover_possible": false,
+       "confidence": "low",
+       "details": "CNAME points to GitHub Pages but the resource appears active (HTTP 200). Low takeover likelihood.",
+       "http_status": 200
+      },
+      {
+       "subdomain": "b.target.test",
+       "scope": "allowed",
+       "cnames": [
+        "x.fly.dev"
+       ],
+       "dangling_cname": true,
+       "nxdomain": true,
+       "service_match": "Fly.io",
+       "fingerprint_match": true,
+       "takeover_possible": true,
+       "confidence": "high",
+       "details": "CNAME points to Fly.io and the error fingerprint ('not found') was confirmed. Takeover highly likely.",
+       "http_status": 200
+      },
+      {
+       "subdomain": "out.target.test",
+       "scope": "refused",
+       "reason_code": "OUT_OF_SCOPE",
+       "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+       "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+      },
+      {
+       "subdomain": "1.5",
+       "scope": "refused",
+       "reason_code": "NOT_IN_SCOPE",
+       "reason_detail": "'1.5' matches no in-scope entry",
+       "error": "RoE refused egress to '1.5': '1.5' matches no in-scope entry"
+      },
+      {
+       "subdomain": "none",
+       "scope": "refused",
+       "reason_code": "NOT_IN_SCOPE",
+       "reason_detail": "'none' matches no in-scope entry",
+       "error": "RoE refused egress to 'none': 'none' matches no in-scope entry"
+      },
+      {
+       "subdomain": "true",
+       "scope": "refused",
+       "reason_code": "NOT_IN_SCOPE",
+       "reason_detail": "'true' matches no in-scope entry",
+       "error": "RoE refused egress to 'true': 'true' matches no in-scope entry"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://b.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "lines",
+   "args": {
+    "subdomains_json": " a.target.test\r\n\nb.target.test\n"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "total": 2,
+     "vulnerable": 1,
+     "results": [
+      {
+       "subdomain": "a.target.test",
+       "scope": "allowed",
+       "cnames": [
+        "x.github.io"
+       ],
+       "dangling_cname": false,
+       "nxdomain": false,
+       "service_match": "GitHub Pages",
+       "fingerprint_match": false,
+       "takeover_possible": false,
+       "confidence": "low",
+       "details": "CNAME points to GitHub Pages but the resource appears active (HTTP 200). Low takeover likelihood.",
+       "http_status": 200
+      },
+      {
+       "subdomain": "b.target.test",
+       "scope": "allowed",
+       "cnames": [
+        "x.fly.dev"
+       ],
+       "dangling_cname": true,
+       "nxdomain": true,
+       "service_match": "Fly.io",
+       "fingerprint_match": true,
+       "takeover_possible": true,
+       "confidence": "high",
+       "details": "CNAME points to Fly.io and the error fingerprint ('not found') was confirmed. Takeover highly likely.",
+       "http_status": 200
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://a.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    },
+    {
+     "method": "GET",
+     "url": "https://b.target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 10.0,
+     "read_timeout": 10.0
+    }
+   ]
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "object",
+   "args": {
+    "subdomains_json": "{\"a\":1}"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "expected": {
+    "output": {
+     "total": 1,
+     "vulnerable": 0,
+     "results": [
+      {
+       "subdomain": "{\"a\":1}",
+       "scope": "refused",
+       "reason_code": "NOT_IN_SCOPE",
+       "reason_detail": "'{\"a\":1}' matches no in-scope entry",
+       "error": "RoE refused egress to '{\"a\":1}': '{\"a\":1}' matches no in-scope entry"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "bulk_subdomain_takeover",
+   "name": "errors are per name",
+   "args": {
+    "subdomains_json": "a.target.test\nout.target.test"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "dig": {
+    "a.target.test": "x.github.io.",
+    "b.target.test": "x.fly.dev."
+   },
+   "resolves": [
+    "a.target.test"
+   ],
+   "http": {
+    "GET https://a.target.test/": {
+     "body": "ok"
+    },
+    "GET https://b.target.test/": {
+     "body": "Not Found"
+    }
+   },
+   "env": {
+    "DECEPTICON_PROBE_VERIFY_TLS": "0"
+   },
+   "expected": {
+    "output": {
+     "total": 2,
+     "vulnerable": 0,
+     "results": [
+      {
+       "subdomain": "a.target.test",
+       "error": "ValueError: TLS verification cannot be disabled; set DECEPTICON_PROBE_VERIFY_TLS to a PEM CA bundle path"
+      },
+      {
+       "subdomain": "out.target.test",
+       "scope": "refused",
+       "reason_code": "OUT_OF_SCOPE",
+       "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+       "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
