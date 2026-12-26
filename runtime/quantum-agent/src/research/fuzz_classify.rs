@@ -1,8 +1,9 @@
 //! Unattached source-tree classifier. Walks a local root and recommends a fuzz engine.
 
+use std::collections::HashMap;
 use std::env;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
@@ -132,36 +133,82 @@ fn python_json(value: &Value) -> String {
 }
 
 fn resolve_path(root: &str) -> PathBuf {
-    let path = Path::new(root);
-    let abs = if path.is_absolute() {
-        path.to_path_buf()
+    PathBuf::from(realpath_allow_missing(root))
+}
+
+fn realpath_allow_missing(filename: &str) -> String {
+    let mut rest: Vec<Option<String>> = filename
+        .split('/')
+        .rev()
+        .map(|part| Some(part.to_string()))
+        .collect();
+    let mut part_count = rest.len();
+    let mut path = if filename.starts_with('/') {
+        "/".to_string()
     } else {
         env::current_dir()
             .unwrap_or_else(|_| PathBuf::from("."))
-            .join(path)
+            .to_string_lossy()
+            .into_owned()
     };
-    let mut out = PathBuf::new();
-    for comp in abs.components() {
-        match comp {
-            Component::Prefix(prefix) => out.push(prefix.as_os_str()),
-            Component::RootDir => out.push(comp.as_os_str()),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                out.pop();
+    let mut seen: HashMap<String, Option<String>> = HashMap::new();
+
+    while part_count > 0 {
+        let Some(name) = rest.pop().flatten() else {
+            if let Some(Some(link)) = rest.pop() {
+                seen.insert(link, Some(path.clone()));
             }
-            Component::Normal(name) => {
-                out.push(name);
-                if fs::symlink_metadata(&out)
-                    .map(|meta| meta.file_type().is_symlink())
-                    .unwrap_or(false)
-                    && let Ok(canon) = fs::canonicalize(&out)
-                {
-                    out = canon;
+            continue;
+        };
+        part_count -= 1;
+        if name.is_empty() || name == "." {
+            continue;
+        }
+        if name == ".." {
+            path = parent_path(&path);
+            continue;
+        }
+        let newpath = if path == "/" {
+            format!("/{name}")
+        } else {
+            format!("{path}/{name}")
+        };
+        match fs::symlink_metadata(&newpath) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                if let Some(cached) = seen.get(&newpath) {
+                    path = cached.clone().unwrap_or(newpath);
+                    continue;
                 }
+                let Ok(target) = fs::read_link(&newpath) else {
+                    path = newpath;
+                    continue;
+                };
+                let target = target.to_string_lossy();
+                if target.starts_with('/') {
+                    path = "/".to_string();
+                }
+                seen.insert(newpath.clone(), None);
+                rest.push(Some(newpath));
+                rest.push(None);
+                let target_parts: Vec<Option<String>> = target
+                    .split('/')
+                    .rev()
+                    .map(|part| Some(part.to_string()))
+                    .collect();
+                part_count += target_parts.len();
+                rest.extend(target_parts);
             }
+            Ok(_) | Err(_) => path = newpath,
         }
     }
-    out
+    path
+}
+
+fn parent_path(path: &str) -> String {
+    match path.rfind('/') {
+        Some(0) | None => "/".to_string(),
+        Some(index) => path[..index].to_string(),
+    }
 }
 
 fn root_language(root: &Path) -> Option<&'static str> {
@@ -412,6 +459,34 @@ mod tests {
     fn missing_root_returns_empty_profile() {
         let dumped = parse(&fuzz_classify("/definitely/does/not/exist").unwrap());
         assert_eq!(dumped["root"], "/definitely/does/not/exist");
+        assert_eq!(dumped["language"], Value::Null);
+        assert_eq!(dumped["engine"], Value::Null);
+        assert_eq!(dumped["entry_candidates"], json!([]));
+        assert_eq!(dumped["notes"], json!([]));
+    }
+
+    #[test]
+    fn dangling_relative_symlink_root_follows_missing_target() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let link = dir.path().join("rel_link");
+        std::os::unix::fs::symlink("missing-target", &link).unwrap();
+        let dumped = parse(&fuzz_classify(link.to_str().unwrap()).unwrap());
+        let expected = dir.path().join("missing-target");
+        assert_eq!(dumped["root"], expected.display().to_string());
+        assert_eq!(dumped["language"], Value::Null);
+        assert_eq!(dumped["engine"], Value::Null);
+        assert_eq!(dumped["entry_candidates"], json!([]));
+        assert_eq!(dumped["notes"], json!([]));
+    }
+
+    #[test]
+    fn dangling_absolute_symlink_root_follows_missing_target() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let target = dir.path().join("no-such");
+        let link = dir.path().join("abs_link");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let dumped = parse(&fuzz_classify(link.to_str().unwrap()).unwrap());
+        assert_eq!(dumped["root"], target.display().to_string());
         assert_eq!(dumped["language"], Value::Null);
         assert_eq!(dumped["engine"], Value::Null);
         assert_eq!(dumped["entry_candidates"], json!([]));
