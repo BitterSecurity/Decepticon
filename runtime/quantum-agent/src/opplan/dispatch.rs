@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use quantum_agent_harness::agents::messages::tool_message;
-use quantum_agent_harness::prelude::{BackendRef, Fail, ToolRef, tool_fn};
+use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use serde_json::{Map, Value, json};
 
@@ -19,6 +19,35 @@ fn reject(runtime: &ToolRuntime, reason: impl AsRef<str>) -> ToolOutput {
         None,
         "error",
     ))
+}
+
+/// Harness reports `success` even when a specialist returned no text, which the
+/// coordinator then reads as finished work and delegates again.
+fn flag_empty_result(mut output: ToolOutput, task_id: &str) -> ToolOutput {
+    let ToolOutput::Command(command) = &mut output else {
+        return output;
+    };
+    for (key, value) in &mut command.update {
+        if key != "messages" {
+            continue;
+        }
+        let mut messages = value.to_value();
+        let Some(message) = messages.as_array_mut().and_then(|list| list.first_mut()) else {
+            continue;
+        };
+        if message["content"]
+            .as_str()
+            .is_some_and(|text| text.trim().is_empty())
+        {
+            message["content"] = json!(format!(
+                "Specialist returned no result for objective {task_id}. Do not dispatch it again \
+                 unchanged: record it as blocked (infrastructure-error) and report the failure."
+            ));
+            message["status"] = json!("error");
+            *value = CVal::json(messages);
+        }
+    }
+    output
 }
 
 /// Keep Harness's subgraph execution and streams, while replacing its public
@@ -109,7 +138,8 @@ pub fn planned_task_tool(original: ToolRef, backend: BackendRef) -> ToolRef {
                 {
                     return Ok(reject(&runtime, error));
                 }
-                original.invoke(args, runtime).await
+                let output = original.invoke(args, runtime).await?;
+                Ok(flag_empty_result(output, &task_id))
             }
         },
     )
@@ -273,5 +303,42 @@ mod tests {
                 case.name
             );
         }
+    }
+
+    fn task_output(content: &str) -> ToolOutput {
+        ToolOutput::Command(quantum_agent_harness::quantum_agent::types::Command::new(
+            vec![(
+                "messages".into(),
+                CVal::json(json!([tool_message(
+                    json!(content),
+                    "call-1",
+                    None,
+                    "success"
+                )])),
+            )],
+            Vec::new(),
+        ))
+    }
+
+    fn task_message(output: ToolOutput) -> Value {
+        let ToolOutput::Command(command) = output else {
+            panic!("expected a command");
+        };
+        command.update[0].1.to_value()[0].clone()
+    }
+
+    #[test]
+    fn empty_specialist_result_is_an_error() {
+        let message = task_message(flag_empty_result(task_output(" \n"), "OBJ-1"));
+        assert_eq!(message["status"], "error");
+        assert_eq!(message["tool_call_id"], "call-1");
+        assert!(message["content"].as_str().unwrap().contains("OBJ-1"));
+    }
+
+    #[test]
+    fn non_empty_specialist_result_is_unchanged() {
+        let message = task_message(flag_empty_result(task_output("found 2 hosts"), "OBJ-1"));
+        assert_eq!(message["status"], "success");
+        assert_eq!(message["content"], "found 2 hosts");
     }
 }
