@@ -30,7 +30,7 @@ pub fn mismatch<T: GoValue>(node: &Node, path: &str) -> Error {
 
 fn mismatched_value<T: GoValue>(value: &str, path: &str) -> Error {
     let last = path.rsplit('.').next().unwrap_or_default();
-    let target = if path.is_empty() {
+    let target = if !path.contains('.') {
         "Go value".to_owned()
     } else if last.bytes().all(|c| c.is_ascii_digit()) {
         path.to_owned()
@@ -173,13 +173,13 @@ pub fn same_key(key: &str, name: &str) -> bool {
 /// Declares a struct with a Go field name and JSON key for each field. Without a
 /// Go type name it prints as an anonymous struct.
 macro_rules! go_struct {
-    ($(#[$meta:meta])* struct $name:ident $(= $go:literal)? {
-        $($field:ident: $type:ty = $go_field:literal, $key:literal;)*
+    ($(#[$meta:meta])* $vis:vis struct $name:ident $(= $go:literal)? {
+        $($field_vis:vis $field:ident: $type:ty = $go_field:literal, $key:literal;)*
     }) => {
         $(#[$meta])*
         #[derive(Debug, Default)]
-        struct $name {
-            $($field: $type,)*
+        $vis struct $name {
+            $($field_vis $field: $type,)*
         }
 
         impl $crate::internal::platform::gojson::GoValue for $name {

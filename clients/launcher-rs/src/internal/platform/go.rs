@@ -201,6 +201,19 @@ pub fn user_home_dir() -> Result<PathBuf> {
     }
 }
 
+/// `os.Executable`: also after an update replaced the running file, which
+/// Linux then reports as deleted.
+pub fn executable() -> Result<PathBuf> {
+    let path = std::env::current_exe().map_err(|err| Error::new(errno_text(&err)))?;
+    let original = path
+        .to_str()
+        .and_then(|path| path.strip_suffix(" (deleted)"));
+    match original {
+        Some(original) if cfg!(target_os = "linux") => Ok(PathBuf::from(original)),
+        _ => Ok(path),
+    }
+}
+
 /// `os.Getenv`: unset and empty look the same.
 pub fn getenv(name: &str) -> String {
     std::env::var_os(name)
