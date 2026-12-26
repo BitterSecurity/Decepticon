@@ -1,0 +1,1495 @@
+{
+ "specs": {
+  "register_agent": {
+   "description": "Register a new agent in the agent graph.\n\nWHEN TO USE: When spawning a new specialist sub-agent.\n\nArgs:\n    agent_id: Unique identifier for the agent\n    name: Human-readable agent name\n    task: Description of the agent's assigned task\n    parent_id: ID of the parent agent (empty for root)\n    skills_json: JSON array of skill names (max 5 kept)",
+   "properties": {
+    "agent_id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "task": {
+     "type": "string"
+    },
+    "parent_id": {
+     "type": "string",
+     "default": ""
+    },
+    "skills_json": {
+     "type": "string",
+     "default": "[]"
+    }
+   },
+   "required": [
+    "agent_id",
+    "name",
+    "task"
+   ]
+  },
+  "view_agent_graph": {
+   "description": "View the current agent tree with statuses.\n\nWHEN TO USE: To understand which agents are running, waiting,\ncompleted, or crashed. Shows the hierarchy and task assignments.",
+   "properties": {},
+   "required": null
+  },
+  "send_message_to_agent": {
+   "description": "Send a message to another agent's inbox.\n\nWHEN TO USE: To coordinate with peer or child agents — share findings,\ngive instructions, or ask questions.\n\nArgs:\n    target_agent_id: The recipient agent ID\n    message: The message content\n    message_type: query, instruction, or information\n    priority: low, normal, high\n    sender_id: Your agent ID",
+   "properties": {
+    "target_agent_id": {
+     "type": "string"
+    },
+    "message": {
+     "type": "string"
+    },
+    "message_type": {
+     "type": "string",
+     "default": "information"
+    },
+    "priority": {
+     "type": "string",
+     "default": "normal"
+    },
+    "sender_id": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "target_agent_id",
+    "message"
+   ]
+  },
+  "agent_finish": {
+   "description": "Complete an agent's task with a structured completion report.\n\nWHEN TO USE: When a specialist agent finishes its task. Files a\nstructured report to the parent agent.\n\nArgs:\n    agent_id: The agent completing its task\n    result_summary: Summary of what was accomplished\n    findings_json: JSON array of key findings\n    open_items_json: JSON array of items still unresolved\n    success: Whether the task succeeded\n    recommendations: Follow-up recommendations",
+   "properties": {
+    "agent_id": {
+     "type": "string"
+    },
+    "result_summary": {
+     "type": "string"
+    },
+    "findings_json": {
+     "type": "string",
+     "default": "[]"
+    },
+    "open_items_json": {
+     "type": "string",
+     "default": "[]"
+    },
+    "success": {
+     "type": "boolean",
+     "default": true
+    },
+    "recommendations": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "agent_id",
+    "result_summary"
+   ]
+  },
+  "stop_agent": {
+   "description": "Gracefully stop an agent (and optionally its descendants).\n\nWHEN TO USE: When an agent's task is no longer needed or the\noperation should be aborted.\n\nArgs:\n    agent_id: The agent to stop\n    cascade: If True, stop all descendant agents first (leaves-first)\n    reason: Why the agent is being stopped",
+   "properties": {
+    "agent_id": {
+     "type": "string"
+    },
+    "cascade": {
+     "type": "boolean",
+     "default": true
+    },
+    "reason": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "agent_id"
+   ]
+  },
+  "read_agent_inbox": {
+   "description": "Read pending messages in an agent's inbox.\n\nWHEN TO USE: To check for coordination messages, completion reports,\nor instructions from other agents.\n\nArgs:\n    agent_id: The agent whose inbox to read",
+   "properties": {
+    "agent_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "agent_id"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "register_agent",
+   "name": "register_agent: first agent becomes root",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {},
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"a1\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: child of a known parent",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "parent_id": "r",
+    "skills_json": "[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\"]"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\",\n        \"a1\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"running\",\n      \"children\": [\n        \"c\"\n      ]\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    },\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"1\",\n        \"2\",\n        \"3\",\n        \"4\",\n        \"5\"\n      ],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: unknown parent is kept",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "parent_id": "zz"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"running\",\n      \"children\": [\n        \"c\"\n      ]\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    },\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": \"zz\",\n      \"skills\": [],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: own parent",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "parent_id": "a1"
+   },
+   "files": {},
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": \"a1\",\n      \"skills\": [],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": [\n        \"a1\"\n      ]\n    }\n  },\n  \"root\": \"a1\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: already registered",
+   "args": {
+    "agent_id": "r",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent r already registered\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: skills blank",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "skills_json": " "
+   },
+   "files": {},
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"a1\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: skills invalid",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "skills_json": "["
+   },
+   "files": {},
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"a1\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: skills text",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "skills_json": "\"abcdefg\""
+   },
+   "files": {},
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": null,\n      \"skills\": \"abcde\",\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"a1\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: skills object",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "skills_json": "{\"a\":1}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "KeyError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: skills number",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "skills_json": "5"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: skills null",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "skills_json": "null"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: corrupt graph starts over",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {
+    "agents/graph.json": "{"
+   },
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"a1\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: graph without agents",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {
+    "agents/graph.json": "{}"
+   },
+   "expected": {
+    "raises": "KeyError",
+    "files_after": {
+     "agents/graph.json": "{}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: graph that is a list",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {
+    "agents/graph.json": "[]"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "[]"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: graph without root",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\":{}}"
+   },
+   "expected": {
+    "raises": "KeyError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":{}}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: agents that are a list",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\":[],\"root\":null}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":[],\"root\":null}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: agents that are null",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\":null,\"root\":null}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":null,\"root\":null}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: parent without children",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "parent_id": "p"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"p\": {\"id\": \"p\"}}, \"root\": \"p\"}"
+   },
+   "expected": {
+    "output": "{\n  \"registered\": true,\n  \"agent_id\": \"a1\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"p\": {\n      \"id\": \"p\",\n      \"children\": [\n        \"a1\"\n      ]\n    },\n    \"a1\": {\n      \"id\": \"a1\",\n      \"name\": \"Re\\u00e7on\",\n      \"task\": \"map \\u2028 net\",\n      \"parent_id\": \"p\",\n      \"skills\": [],\n      \"status\": \"running\",\n      \"registered_at\": <time>,\n      \"children\": []\n    }\n  },\n  \"root\": \"p\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: parent with null children",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "parent_id": "p"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"p\": {\"children\": null}}, \"root\": \"p\"}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"p\": {\"children\": null}}, \"root\": \"p\"}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: parent that is text",
+   "args": {
+    "agent_id": "a1",
+    "name": "Reçon",
+    "task": "map   net",
+    "parent_id": "p"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"p\": \"x\"}, \"root\": \"p\"}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"p\": \"x\"}, \"root\": \"p\"}"
+    }
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: missing task",
+   "args": {
+    "agent_id": "a",
+    "name": "n"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "register_agent",
+   "name": "register_agent: numeric name",
+   "args": {
+    "agent_id": "a1",
+    "name": 5,
+    "task": "map   net"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: no graph",
+   "args": {},
+   "files": {},
+   "expected": {
+    "output": "{\n  \"agents\": [],\n  \"total\": 0\n}",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: tree",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"total\": 4,\n  \"status_counts\": {\n    \"running\": 2,\n    \"completed\": 1,\n    \"crashed\": 1\n  },\n  \"tree\": [\n    {\n      \"indent\": \"\",\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"status\": \"running\",\n      \"task_preview\": \"ttt\",\n      \"skills\": []\n    },\n    {\n      \"indent\": \"  \",\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"status\": \"running\",\n      \"task_preview\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"skills\": [\n        \"s\"\n      ]\n    },\n    {\n      \"indent\": \"    \",\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"status\": \"crashed\",\n      \"task_preview\": \"ttt\",\n      \"skills\": []\n    },\n    {\n      \"indent\": \"  \",\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"status\": \"completed\",\n      \"task_preview\": \"ttt\",\n      \"skills\": []\n    }\n  ]\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: no root",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": null}"
+   },
+   "expected": {
+    "output": "{\n  \"total\": 1,\n  \"status_counts\": {\n    \"running\": 1\n  },\n  \"tree\": []\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": null}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: unknown root",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"zz\"}"
+   },
+   "expected": {
+    "output": "{\n  \"total\": 1,\n  \"status_counts\": {\n    \"running\": 1\n  },\n  \"tree\": [\n    {\n      \"indent\": \"\",\n      \"id\": \"zz\",\n      \"name\": \"\",\n      \"status\": \"unknown\",\n      \"task_preview\": \"\",\n      \"skills\": []\n    }\n  ]\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"zz\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: cycle",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"r\"]}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "RecursionError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"r\"]}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: sparse agents",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"children\": [\"q\", 7]}, \"q\": {\"status\": null}, \"w\": {\"status\": true}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"total\": 3,\n  \"status_counts\": {\n    \"unknown\": 1,\n    \"null\": 1,\n    \"true\": 1\n  },\n  \"tree\": [\n    {\n      \"indent\": \"\",\n      \"id\": \"r\",\n      \"name\": \"\",\n      \"status\": \"unknown\",\n      \"task_preview\": \"\",\n      \"skills\": []\n    },\n    {\n      \"indent\": \"  \",\n      \"id\": \"q\",\n      \"name\": \"\",\n      \"status\": null,\n      \"task_preview\": \"\",\n      \"skills\": []\n    },\n    {\n      \"indent\": \"  \",\n      \"id\": 7,\n      \"name\": \"\",\n      \"status\": \"unknown\",\n      \"task_preview\": \"\",\n      \"skills\": []\n    }\n  ]\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"children\": [\"q\", 7]}, \"q\": {\"status\": null}, \"w\": {\"status\": true}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: text children",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": \"ab\"}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"total\": 1,\n  \"status_counts\": {\n    \"running\": 1\n  },\n  \"tree\": [\n    {\n      \"indent\": \"\",\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"status\": \"running\",\n      \"task_preview\": \"ttt\",\n      \"skills\": []\n    },\n    {\n      \"indent\": \"  \",\n      \"id\": \"a\",\n      \"name\": \"\",\n      \"status\": \"unknown\",\n      \"task_preview\": \"\",\n      \"skills\": []\n    },\n    {\n      \"indent\": \"  \",\n      \"id\": \"b\",\n      \"name\": \"\",\n      \"status\": \"unknown\",\n      \"task_preview\": \"\",\n      \"skills\": []\n    }\n  ]\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": \"ab\"}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: null children",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": null}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": null}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: null task",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": null, \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": null, \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: list task",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": [1], \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"total\": 1,\n  \"status_counts\": {\n    \"running\": 1\n  },\n  \"tree\": [\n    {\n      \"indent\": \"\",\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"status\": \"running\",\n      \"task_preview\": [\n        1\n      ],\n      \"skills\": []\n    }\n  ]\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": [1], \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: object task",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": {}, \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "KeyError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": {}, \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: list status",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": [1], \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": [1], \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: agent that is text",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": \"x\"}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": \"x\"}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: list root",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": [1]}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": [1]}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: numeric root",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": 7}"
+   },
+   "expected": {
+    "output": "{\n  \"total\": 1,\n  \"status_counts\": {\n    \"running\": 1\n  },\n  \"tree\": [\n    {\n      \"indent\": \"\",\n      \"id\": 7,\n      \"name\": \"\",\n      \"status\": \"unknown\",\n      \"task_preview\": \"\",\n      \"skills\": []\n    }\n  ]\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": 7}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: list agents",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\":[1],\"root\":null}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":[1],\"root\":null}"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: list graph",
+   "args": {},
+   "files": {
+    "agents/graph.json": "[1]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "[1]"
+    }
+   }
+  },
+  {
+   "tool": "view_agent_graph",
+   "name": "view_agent_graph: null agents",
+   "args": {},
+   "files": {
+    "agents/graph.json": "{\"agents\":null}"
+   },
+   "expected": {
+    "output": "{\n  \"agents\": [],\n  \"total\": 0\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":null}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: defaults",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"sent\": true,\n  \"to\": \"a\",\n  \"message_id\": \"<id>\"\n}",
+    "files_after": {
+     "agents/a/inbox.jsonl": "{\"id\": \"<id>\", \"from\": \"\", \"type\": \"information\", \"priority\": \"normal\", \"message\": \"h\\u00e9llo\\nthere\", \"sent_at\": <time>}\n",
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: all fields",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere",
+    "message_type": "query",
+    "priority": "high",
+    "sender_id": "r"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}",
+    "agents/a/inbox.jsonl": "{\"old\":1}\n"
+   },
+   "expected": {
+    "output": "{\n  \"sent\": true,\n  \"to\": \"a\",\n  \"message_id\": \"<id>\"\n}",
+    "files_after": {
+     "agents/a/inbox.jsonl": "{\"old\":1}\n{\"id\": \"<id>\", \"from\": \"r\", \"type\": \"query\", \"priority\": \"high\", \"message\": \"h\\u00e9llo\\nthere\", \"sent_at\": <time>}\n",
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: unknown target",
+   "args": {
+    "target_agent_id": "zz",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent zz not found\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: no graph",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {},
+   "expected": {
+    "output": "{\n  \"error\": \"agent a not found\"\n}",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: finished target b",
+   "args": {
+    "target_agent_id": "b",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent b is completed — cannot receive messages\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: finished target c",
+   "args": {
+    "target_agent_id": "c",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent c is crashed — cannot receive messages\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: stopped target",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"stopped\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent a is stopped — cannot receive messages\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"stopped\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: null agents",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\":null}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":null}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: list agents with the id",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\":[\"a\"]}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":[\"a\"]}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: list agents",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\":[]}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent a not found\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":[]}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: text target",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": \"x\"}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"a\": \"x\"}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: missing message",
+   "args": {
+    "target_agent_id": "a"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "send_message_to_agent",
+   "name": "send_message_to_agent: list graph",
+   "args": {
+    "target_agent_id": "a",
+    "message": "héllo\nthere"
+   },
+   "files": {
+    "agents/graph.json": "[]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "[]"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: posts to the parent",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne",
+    "findings_json": "[{\"id\":\"F1\"}]",
+    "open_items_json": "[\"x\"]",
+    "success": false,
+    "recommendations": "rétest"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"A\",\n    \"success\": false,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [\n      {\n        \"id\": \"F1\"\n      }\n    ],\n    \"open_items\": [\n      \"x\"\n    ],\n    \"recommendations\": \"rétest\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"completed\",\n      \"children\": [\n        \"c\"\n      ],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"A\",\n        \"success\": false,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [\n          {\n            \"id\": \"F1\"\n          }\n        ],\n        \"open_items\": [\n          \"x\"\n        ],\n        \"recommendations\": \"r\\u00e9test\",\n        \"completed_at\": <time>\n      }\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}",
+     "agents/r/inbox.jsonl": "{\"id\": \"<id>\", \"from\": \"a\", \"type\": \"completion_report\", \"priority\": \"high\", \"message\": \"{\\\"agent_id\\\": \\\"a\\\", \\\"agent_name\\\": \\\"A\\\", \\\"success\\\": false, \\\"result_summary\\\": \\\"d\\\\u00f3ne\\\", \\\"findings_filed\\\": [{\\\"id\\\": \\\"F1\\\"}], \\\"open_items\\\": [\\\"x\\\"], \\\"recommendations\\\": \\\"r\\\\u00e9test\\\", \\\"completed_at\\\": <time>}\", \"sent_at\": <time>}\n"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: root has no parent inbox",
+   "args": {
+    "agent_id": "r",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"r\",\n  \"report\": {\n    \"agent_id\": \"r\",\n    \"agent_name\": \"R\",\n    \"success\": true,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"r\",\n        \"agent_name\": \"R\",\n        \"success\": true,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"running\",\n      \"children\": [\n        \"c\"\n      ]\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: invalid lists",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne",
+    "findings_json": "{",
+    "open_items_json": " "
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"A\",\n    \"success\": true,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"completed\",\n      \"children\": [\n        \"c\"\n      ],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"A\",\n        \"success\": true,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}",
+     "agents/r/inbox.jsonl": "{\"id\": \"<id>\", \"from\": \"a\", \"type\": \"completion_report\", \"priority\": \"high\", \"message\": \"{\\\"agent_id\\\": \\\"a\\\", \\\"agent_name\\\": \\\"A\\\", \\\"success\\\": true, \\\"result_summary\\\": \\\"d\\\\u00f3ne\\\", \\\"findings_filed\\\": [], \\\"open_items\\\": [], \\\"recommendations\\\": \\\"\\\", \\\"completed_at\\\": <time>}\", \"sent_at\": <time>}\n"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: unknown parent",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": \"gone\", \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"A\",\n    \"success\": true,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"gone\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": [],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"A\",\n        \"success\": true,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: numeric parent",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": 5, \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"A\",\n    \"success\": true,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"ttt\",\n      \"parent_id\": 5,\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": [],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"A\",\n        \"success\": true,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: list parent",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": [1], \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"ttt\", \"parent_id\": [1], \"skills\": [], \"status\": \"running\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: unknown agent",
+   "args": {
+    "agent_id": "zz",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent zz not found\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: text agent",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": \"x\"}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"a\": \"x\"}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: unnamed agent",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"\",\n    \"success\": true,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a\": {\n      \"status\": \"completed\",\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"\",\n        \"success\": true,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: success as text",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne",
+    "success": "no"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"A\",\n    \"success\": false,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"completed\",\n      \"children\": [\n        \"c\"\n      ],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"A\",\n        \"success\": false,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}",
+     "agents/r/inbox.jsonl": "{\"id\": \"<id>\", \"from\": \"a\", \"type\": \"completion_report\", \"priority\": \"high\", \"message\": \"{\\\"agent_id\\\": \\\"a\\\", \\\"agent_name\\\": \\\"A\\\", \\\"success\\\": false, \\\"result_summary\\\": \\\"d\\\\u00f3ne\\\", \\\"findings_filed\\\": [], \\\"open_items\\\": [], \\\"recommendations\\\": \\\"\\\", \\\"completed_at\\\": <time>}\", \"sent_at\": <time>}\n"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: success off",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne",
+    "success": "OFF"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"A\",\n    \"success\": false,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"completed\",\n      \"children\": [\n        \"c\"\n      ],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"A\",\n        \"success\": false,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}",
+     "agents/r/inbox.jsonl": "{\"id\": \"<id>\", \"from\": \"a\", \"type\": \"completion_report\", \"priority\": \"high\", \"message\": \"{\\\"agent_id\\\": \\\"a\\\", \\\"agent_name\\\": \\\"A\\\", \\\"success\\\": false, \\\"result_summary\\\": \\\"d\\\\u00f3ne\\\", \\\"findings_filed\\\": [], \\\"open_items\\\": [], \\\"recommendations\\\": \\\"\\\", \\\"completed_at\\\": <time>}\", \"sent_at\": <time>}\n"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: success on",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne",
+    "success": "on"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"a\",\n  \"report\": {\n    \"agent_id\": \"a\",\n    \"agent_name\": \"A\",\n    \"success\": true,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"completed\",\n      \"children\": [\n        \"c\"\n      ],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"a\",\n        \"agent_name\": \"A\",\n        \"success\": true,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}",
+     "agents/r/inbox.jsonl": "{\"id\": \"<id>\", \"from\": \"a\", \"type\": \"completion_report\", \"priority\": \"high\", \"message\": \"{\\\"agent_id\\\": \\\"a\\\", \\\"agent_name\\\": \\\"A\\\", \\\"success\\\": true, \\\"result_summary\\\": \\\"d\\\\u00f3ne\\\", \\\"findings_filed\\\": [], \\\"open_items\\\": [], \\\"recommendations\\\": \\\"\\\", \\\"completed_at\\\": <time>}\", \"sent_at\": <time>}\n"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: success as a word",
+   "args": {
+    "agent_id": "a",
+    "result_summary": "dóne",
+    "success": "maybe"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "agent_finish",
+   "name": "agent_finish: finishes twice",
+   "args": {
+    "agent_id": "b",
+    "result_summary": "dóne"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"finished\": true,\n  \"agent_id\": \"b\",\n  \"report\": {\n    \"agent_id\": \"b\",\n    \"agent_name\": \"B\",\n    \"success\": true,\n    \"result_summary\": \"dóne\",\n    \"findings_filed\": [],\n    \"open_items\": [],\n    \"recommendations\": \"\",\n    \"completed_at\": <time>\n  }\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"running\",\n      \"children\": [\n        \"c\"\n      ]\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": [],\n      \"completed_at\": <time>,\n      \"completion_report\": {\n        \"agent_id\": \"b\",\n        \"agent_name\": \"B\",\n        \"success\": true,\n        \"result_summary\": \"d\\u00f3ne\",\n        \"findings_filed\": [],\n        \"open_items\": [],\n        \"recommendations\": \"\",\n        \"completed_at\": <time>\n      }\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}",
+     "agents/r/inbox.jsonl": "{\"id\": \"<id>\", \"from\": \"b\", \"type\": \"completion_report\", \"priority\": \"high\", \"message\": \"{\\\"agent_id\\\": \\\"b\\\", \\\"agent_name\\\": \\\"B\\\", \\\"success\\\": true, \\\"result_summary\\\": \\\"d\\\\u00f3ne\\\", \\\"findings_filed\\\": [], \\\"open_items\\\": [], \\\"recommendations\\\": \\\"\\\", \\\"completed_at\\\": <time>}\", \"sent_at\": <time>}\n"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: cascade",
+   "args": {
+    "agent_id": "r",
+    "reason": "abört"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"stopped\": [\n    \"c\",\n    \"a\",\n    \"r\"\n  ],\n  \"count\": 3\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"stopped\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ],\n      \"stopped_at\": <time>,\n      \"stop_reason\": \"ab\\u00f6rt\"\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"stopped\",\n      \"children\": [\n        \"c\"\n      ],\n      \"stopped_at\": <time>,\n      \"stop_reason\": \"ab\\u00f6rt\"\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"stopped\",\n      \"children\": [],\n      \"stopped_at\": <time>,\n      \"stop_reason\": \"ab\\u00f6rt\"\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: no cascade",
+   "args": {
+    "agent_id": "r",
+    "cascade": false
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"stopped\": [\n    \"r\"\n  ],\n  \"count\": 1\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"stopped\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ],\n      \"stopped_at\": <time>,\n      \"stop_reason\": \"\"\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"running\",\n      \"children\": [\n        \"c\"\n      ]\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: already completed",
+   "args": {
+    "agent_id": "b"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"stopped\": [],\n  \"count\": 0\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"running\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ]\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"running\",\n      \"children\": [\n        \"c\"\n      ]\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: unknown",
+   "args": {
+    "agent_id": "zz"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"error\": \"agent zz not found\"\n}",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: cycle",
+   "args": {
+    "agent_id": "r"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"r\"]}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "RecursionError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"r\"]}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: odd children",
+   "args": {
+    "agent_id": "r"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [5, null, \"no\", \"e\"]}, \"e\": {}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"stopped\": [\n    \"r\"\n  ],\n  \"count\": 1\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"stopped\",\n      \"children\": [\n        5,\n        null,\n        \"no\",\n        \"e\"\n      ],\n      \"stopped_at\": <time>,\n      \"stop_reason\": \"\"\n    },\n    \"e\": {}\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: list child",
+   "args": {
+    "agent_id": "r"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [[1]]}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [[1]]}}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: text agent",
+   "args": {
+    "agent_id": "a"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": \"x\"}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\": {\"a\": \"x\"}, \"root\": \"r\"}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: empty text agent",
+   "args": {
+    "agent_id": "a"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": \"\"}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"stopped\": [],\n  \"count\": 0\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"a\": \"\"\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: list agents with the id",
+   "args": {
+    "agent_id": "a"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\":[\"a\"]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": "{\"agents\":[\"a\"]}"
+    }
+   }
+  },
+  {
+   "tool": "stop_agent",
+   "name": "stop_agent: numeric cascade",
+   "args": {
+    "agent_id": "r",
+    "cascade": 0
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"r\": {\"id\": \"r\", \"name\": \"R\", \"task\": \"ttt\", \"parent_id\": null, \"skills\": [], \"status\": \"running\", \"children\": [\"a\", \"b\"]}, \"a\": {\"id\": \"a\", \"name\": \"A\", \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"parent_id\": \"r\", \"skills\": [\"s\"], \"status\": \"running\", \"children\": [\"c\"]}, \"b\": {\"id\": \"b\", \"name\": \"B\", \"task\": \"ttt\", \"parent_id\": \"r\", \"skills\": [], \"status\": \"completed\", \"children\": []}, \"c\": {\"id\": \"c\", \"name\": \"C\", \"task\": \"ttt\", \"parent_id\": \"a\", \"skills\": [], \"status\": \"crashed\", \"children\": []}}, \"root\": \"r\"}"
+   },
+   "expected": {
+    "output": "{\n  \"stopped\": [\n    \"r\"\n  ],\n  \"count\": 1\n}",
+    "files_after": {
+     "agents/graph.json": "{\n  \"agents\": {\n    \"r\": {\n      \"id\": \"r\",\n      \"name\": \"R\",\n      \"task\": \"ttt\",\n      \"parent_id\": null,\n      \"skills\": [],\n      \"status\": \"stopped\",\n      \"children\": [\n        \"a\",\n        \"b\"\n      ],\n      \"stopped_at\": <time>,\n      \"stop_reason\": \"\"\n    },\n    \"a\": {\n      \"id\": \"a\",\n      \"name\": \"A\",\n      \"task\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n      \"parent_id\": \"r\",\n      \"skills\": [\n        \"s\"\n      ],\n      \"status\": \"running\",\n      \"children\": [\n        \"c\"\n      ]\n    },\n    \"b\": {\n      \"id\": \"b\",\n      \"name\": \"B\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"r\",\n      \"skills\": [],\n      \"status\": \"completed\",\n      \"children\": []\n    },\n    \"c\": {\n      \"id\": \"c\",\n      \"name\": \"C\",\n      \"task\": \"ttt\",\n      \"parent_id\": \"a\",\n      \"skills\": [],\n      \"status\": \"crashed\",\n      \"children\": []\n    }\n  },\n  \"root\": \"r\"\n}"
+    }
+   }
+  },
+  {
+   "tool": "read_agent_inbox",
+   "name": "read_agent_inbox: no inbox",
+   "args": {
+    "agent_id": "a"
+   },
+   "files": {},
+   "expected": {
+    "output": "{\n  \"messages\": [],\n  \"count\": 0\n}",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "read_agent_inbox",
+   "name": "read_agent_inbox: empty inbox",
+   "args": {
+    "agent_id": "a"
+   },
+   "files": {
+    "agents/a/inbox.jsonl": ""
+   },
+   "expected": {
+    "output": "{\n  \"messages\": [],\n  \"count\": 0\n}",
+    "files_after": {
+     "agents/a/inbox.jsonl": ""
+    }
+   }
+  },
+  {
+   "tool": "read_agent_inbox",
+   "name": "read_agent_inbox: messages",
+   "args": {
+    "agent_id": "a"
+   },
+   "files": {
+    "agents/a/inbox.jsonl": "{\"n\":1}\n\n  \nbad\n[2]\r\n{\"n\":\"é\"}"
+   },
+   "expected": {
+    "output": "{\n  \"messages\": [\n    {\n      \"n\": 1\n    },\n    [\n      2\n    ],\n    {\n      \"n\": \"é\"\n    }\n  ],\n  \"count\": 3\n}",
+    "files_after": {
+     "agents/a/inbox.jsonl": "{\"n\":1}\n\n  \nbad\n[2]\r\n{\"n\":\"é\"}"
+    }
+   }
+  },
+  {
+   "tool": "read_agent_inbox",
+   "name": "read_agent_inbox: unicode line breaks",
+   "args": {
+    "agent_id": "a"
+   },
+   "files": {
+    "agents/a/inbox.jsonl": "{\"a\":1} {\"b\":2}\u000b{\"c\":\"x y\"} 3 "
+   },
+   "expected": {
+    "output": "{\n  \"messages\": [\n    {\n      \"a\": 1\n    },\n    {\n      \"b\": 2\n    },\n    3\n  ],\n  \"count\": 3\n}",
+    "files_after": {
+     "agents/a/inbox.jsonl": "{\"a\":1} {\"b\":2}\u000b{\"c\":\"x y\"} 3 "
+    }
+   }
+  },
+  {
+   "tool": "read_agent_inbox",
+   "name": "read_agent_inbox: inbox outside the agent directory",
+   "args": {
+    "agent_id": "../other"
+   },
+   "files": {
+    "agents/graph.json": "{}",
+    "other/inbox.jsonl": "{\"n\":1}"
+   },
+   "expected": {
+    "output": "{\n  \"messages\": [\n    {\n      \"n\": 1\n    }\n  ],\n  \"count\": 1\n}",
+    "files_after": {
+     "agents/graph.json": "{}",
+     "other/inbox.jsonl": "{\"n\":1}"
+    }
+   }
+  },
+  {
+   "tool": "read_agent_inbox",
+   "name": "read_agent_inbox: missing id",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "files_after": {}
+   }
+  }
+ ]
+}
