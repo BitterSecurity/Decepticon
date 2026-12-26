@@ -1,5 +1,7 @@
 //! Ports of the commands under `clients/launcher/cmd`.
 
+mod attach;
+mod cancel;
 mod compose_probe;
 pub mod desktop_bootstrap;
 pub mod desktop_browser;
@@ -24,7 +26,9 @@ pub mod probe_urls;
 mod remove;
 mod root;
 mod runtime_controls;
+mod serve;
 pub mod skill;
+mod start;
 mod status;
 mod stop;
 #[cfg(test)]

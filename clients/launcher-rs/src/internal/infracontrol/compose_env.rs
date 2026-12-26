@@ -47,8 +47,9 @@ fn parse_user(requested: &str) -> Option<String> {
     (uid > 0 && gid > 0).then(|| format!("{uid}:{gid}"))
 }
 
+/// The user and group of the launcher, or -1 where there are none.
 #[cfg(unix)]
-fn process_user() -> (i64, i64) {
+pub fn process_user() -> (i64, i64) {
     (
         rustix::process::getuid().as_raw().into(),
         rustix::process::getgid().as_raw().into(),
@@ -56,7 +57,7 @@ fn process_user() -> (i64, i64) {
 }
 
 #[cfg(not(unix))]
-fn process_user() -> (i64, i64) {
+pub fn process_user() -> (i64, i64) {
     (-1, -1)
 }
 

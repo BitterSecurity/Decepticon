@@ -33,6 +33,7 @@ pub use backend::{Backend, Handle, WorkloadState, WorkloadStatus};
 pub use client::daemon_get;
 pub use compose_env::{
     COMPOSE_PROJECT_ENV, compose_command_env, compose_project_name, litellm_runtime_user_for,
+    process_user,
 };
 pub use docker_compose_backend::{DockerComposeBackend, user_compose_override_file};
 pub use launchd::LaunchdManager;

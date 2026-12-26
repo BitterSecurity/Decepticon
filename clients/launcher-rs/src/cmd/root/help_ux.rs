@@ -50,7 +50,12 @@ fn edit_distance(left: &str, right: &str) -> usize {
 /// the name alone, so `infracontrol install` gets the example of `skill
 /// install`, as in every earlier release.
 pub(super) fn describe(command: &Command, depth: usize) -> Option<(&'static str, &'static str)> {
-    Some(match command.name() {
+    let name = command.name();
+    describe_stack(name).or_else(|| describe_client(name, depth))
+}
+
+fn describe_stack(name: &str) -> Option<(&'static str, &'static str)> {
+    Some(match name {
         "doctor" => (
             "Check the local installation and services without changing them. The --json flag prints a machine-readable report with recovery hints.",
             "  decepticon doctor\n  decepticon doctor --json",
@@ -67,6 +72,20 @@ pub(super) fn describe(command: &Command, depth: usize) -> Option<(&'static str,
             "Remove the local Decepticon installation. Review its flags before deleting stack data.",
             "  decepticon remove --help",
         ),
+        "infracontrol" => (
+            "Manage the host supervisor that owns container lifecycle operations. Existing service units and sockets retain their names; opscontrol remains an alias.",
+            "  decepticon infracontrol status",
+        ),
+        "kg-health" => (
+            "Check the knowledge graph endpoint after the stack is running.",
+            "  decepticon kg-health",
+        ),
+        _ => return None,
+    })
+}
+
+fn describe_client(name: &str, depth: usize) -> Option<(&'static str, &'static str)> {
+    Some(match name {
         "onboard" => (
             "Prepare a local Decepticon installation and configure authentication and stack assets.",
             "  decepticon onboard",
@@ -91,14 +110,53 @@ pub(super) fn describe(command: &Command, depth: usize) -> Option<(&'static str,
             "Serve the running Decepticon stack as an MCP stdio endpoint for a configured client.",
             "  decepticon mcp serve",
         ),
-        "infracontrol" => (
-            "Manage the host supervisor that owns container lifecycle operations. Existing service units and sockets retain their names; opscontrol remains an alias.",
-            "  decepticon infracontrol status",
-        ),
-        "kg-health" => (
-            "Check the knowledge graph endpoint after the stack is running.",
-            "  decepticon kg-health",
-        ),
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::root;
+
+    fn check(args: &[&str]) -> std::result::Result<(), String> {
+        let root = root::command();
+        validate_root_args(&Invocation::of(&root, args)).map_err(|err| err.to_string())
+    }
+
+    #[test]
+    fn a_wrong_argument_fails_with_advice() {
+        let typo = check(&["startatd"]).unwrap_err();
+        assert!(typo.contains(r#"did you mean "start"?"#), "{typo}");
+        for word in ["arbitrary-thread", "staaaaart"] {
+            let error = check(&[word]).unwrap_err();
+            assert!(error.contains("--resume=THREAD_ID"), "{error}");
+            assert!(!error.contains("did you mean"), "{error}");
+        }
+    }
+
+    #[test]
+    fn every_command_is_described() {
+        let root = root::command();
+        for command in root.children() {
+            if command.name() == "help" {
+                continue;
+            }
+            let (long, example) = command.long_and_example();
+            assert!(
+                !long.is_empty() && !example.is_empty(),
+                "{}",
+                command.name()
+            );
+        }
+        let names = root.children().iter().map(|command| command.name()).count();
+        assert_eq!(names, 16);
+    }
+
+    #[test]
+    fn an_argument_after_resume_is_a_thread() {
+        assert_eq!(check(&["--resume", "thread-123"]), Ok(()));
+        assert!(check(&["--resume", "thread-123", "more"]).is_err());
+        assert!(check(&["--resume=other", "thread-123"]).is_err());
+    }
 }

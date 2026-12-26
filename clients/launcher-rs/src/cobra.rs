@@ -161,6 +161,11 @@ impl Command {
         self.usage.split(' ').next().unwrap_or(self.usage)
     }
 
+    #[cfg(test)]
+    pub fn long_and_example(&self) -> (&str, &str) {
+        (&self.long, &self.example)
+    }
+
     /// The name and the aliases.
     pub fn names(&self) -> impl Iterator<Item = &'static str> {
         std::iter::once(self.name()).chain(self.aliases.iter().copied())

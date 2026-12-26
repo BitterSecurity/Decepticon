@@ -1,0 +1,77 @@
+[
+ {
+  "args": [
+   "attach",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Start the Decepticon services (if needed) and open the interactive\nconversation CLI attached to an existing engagement workspace.\n\nThis is the counterpart of 'decepticon start --background': background\nengagements are prepared without the CLI and attached here later. Supports\nthe same --resume/--continue session selection as 'decepticon start'.\n\nUsage:\n  decepticon attach <engagement-name> [flags]\n\nExamples:\n  decepticon attach my-engagement\n  decepticon attach my-engagement --continue\n  decepticon attach --resume=THREAD_ID my-engagement\n\nFlags:\n  -h, --help   help for attach\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "attach"
+  ],
+  "code": 1,
+  "stdout": "✗ accepts 1 arg(s), received 0\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "attach",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ accepts 1 arg(s), received 2\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "attach",
+   "nothing"
+  ],
+  "code": 1,
+  "stdout": "✗ no engagements yet; run 'decepticon start' to create one\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "attach",
+   " "
+  ],
+  "code": 1,
+  "stdout": "✗ engagement name is required; run 'decepticon engagements' to list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "attach",
+   "--background",
+   "x"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --background\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "attach",
+   "--resume",
+   "--continue",
+   "x"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [resume continue] are set none of the others can be; [continue resume] were all set\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "attach"
+  ],
+  "code": 0,
+  "stdout": "Start the Decepticon services (if needed) and open the interactive\nconversation CLI attached to an existing engagement workspace.\n\nThis is the counterpart of 'decepticon start --background': background\nengagements are prepared without the CLI and attached here later. Supports\nthe same --resume/--continue session selection as 'decepticon start'.\n\nUsage:\n  decepticon attach <engagement-name> [flags]\n\nExamples:\n  decepticon attach my-engagement\n  decepticon attach my-engagement --continue\n  decepticon attach --resume=THREAD_ID my-engagement\n\nFlags:\n  -h, --help   help for attach\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ }
+]

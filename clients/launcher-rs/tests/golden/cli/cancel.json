@@ -1,0 +1,47 @@
+[
+ {
+  "args": [
+   "cancel",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Cancel the active run of a (possibly background) engagement. The services\nstay up — this stops the engagement's agent turn, not the stack; use\n'decepticon stop' for the whole stack and 'decepticon cancel' again later\nfor a restarted run.\n\nRead-only aside from the cancel itself. No active run is reported, not\ntreated as an error.\n\nUsage:\n  decepticon cancel <engagement-name|thread-id> [flags]\n\nExamples:\n  decepticon cancel my-engagement\n  decepticon cancel 01a16679-e6af-4d09-a238-57ae6af4e79c\n\nFlags:\n  -h, --help   help for cancel\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "cancel"
+  ],
+  "code": 1,
+  "stdout": "✗ accepts 1 arg(s), received 0\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "cancel",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ accepts 1 arg(s), received 2\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "cancel",
+   ""
+  ],
+  "code": 1,
+  "stdout": "✗ engagement name or thread id is required\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "cancel"
+  ],
+  "code": 0,
+  "stdout": "Cancel the active run of a (possibly background) engagement. The services\nstay up — this stops the engagement's agent turn, not the stack; use\n'decepticon stop' for the whole stack and 'decepticon cancel' again later\nfor a restarted run.\n\nRead-only aside from the cancel itself. No active run is reported, not\ntreated as an error.\n\nUsage:\n  decepticon cancel <engagement-name|thread-id> [flags]\n\nExamples:\n  decepticon cancel my-engagement\n  decepticon cancel 01a16679-e6af-4d09-a238-57ae6af4e79c\n\nFlags:\n  -h, --help   help for cancel\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ }
+]

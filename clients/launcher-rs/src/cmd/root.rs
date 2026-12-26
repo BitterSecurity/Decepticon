@@ -2,8 +2,13 @@
 
 mod help_ux;
 
+pub(super) use help_ux::validate_root_args;
+
 use super::legacy_credentials::ensure_bhce_for_command;
-use super::{doctor, health, infracontrol, logs, mcp, remove, skill, status, stop, update};
+use super::{
+    attach, cancel, doctor, health, infracontrol, logs, mcp, onboard, remove, serve, skill, start,
+    status, stop, update,
+};
 use crate::cobra::{self, Command, Failure, Flag};
 use crate::internal::ui;
 
@@ -42,13 +47,19 @@ Run 'decepticon <command> --help' for details on a command.";
 
 fn subcommands() -> Vec<Command> {
     vec![
+        attach::command(),
+        cancel::command(),
         doctor::command(),
+        attach::engagements_command(),
         infracontrol::command(),
         health::command(),
         logs::command(),
         mcp::command(),
+        onboard::command(),
         remove::command(),
+        serve::command(),
         skill::command(),
+        start::command(),
         status::command(),
         stop::command(),
         update::command(),
@@ -62,6 +73,7 @@ pub fn command() -> Command {
         .short("Decepticon — Autonomous Hacking Agent for Red Team")
         .long(format!("{}\n{tagline}{LONG}", ui::render_banner()))
         .version(format!("Decepticon {}\n", version()))
+        .run(start::run_root)
         .before(|call| {
             ui::set_disable_mouse(call.bool("no-mouse"));
             ensure_bhce_for_command(call);
@@ -78,8 +90,8 @@ pub fn command() -> Command {
     root
 }
 
-fn flags() -> [Flag; 11] {
-    [
+fn flags() -> Vec<Flag> {
+    let mut flags = vec![
         Flag::bool(
             "no-alt-screen",
             "Use native terminal scrollback instead of the fullscreen conversation",
@@ -94,6 +106,28 @@ fn flags() -> [Flag; 11] {
             "",
             "Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)",
         ),
+        Flag::string(
+            "workflow-version",
+            "",
+            "Execution workflow version (requires a workflow ID)",
+        ),
+        Flag::string(
+            "resume",
+            "",
+            "Resume a thread by ID, or open the session picker (use --resume=ID)",
+        )
+        .implied("picker"),
+        Flag::bool(
+            "continue",
+            "Continue the latest session in the selected engagement",
+        ),
+    ];
+    flags.extend(model_flags());
+    flags
+}
+
+fn model_flags() -> [Flag; 4] {
+    [
         Flag::string(
             "model",
             "",
@@ -113,21 +147,6 @@ fn flags() -> [Flag; 11] {
             "autocompact",
             "",
             "Per-session context compaction: auto or token threshold (1024–10000000)",
-        ),
-        Flag::string(
-            "workflow-version",
-            "",
-            "Execution workflow version (requires a workflow ID)",
-        ),
-        Flag::string(
-            "resume",
-            "",
-            "Resume a thread by ID, or open the session picker (use --resume=ID)",
-        )
-        .implied("picker"),
-        Flag::bool(
-            "continue",
-            "Continue the latest session in the selected engagement",
         ),
     ]
 }

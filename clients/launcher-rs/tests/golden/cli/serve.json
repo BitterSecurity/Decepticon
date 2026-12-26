@@ -1,0 +1,137 @@
+[
+ {
+  "args": [
+   "serve",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Start the Decepticon agent service for an existing engagement\nworkspace without attaching the interactive conversation CLI.\n\nUsed by the Desktop app (and scripted setups) to drive an engagement\nprogrammatically. Requires --engagement; interactive users should use\n'decepticon start' instead.\n\nUsage:\n  decepticon serve [flags]\n\nExamples:\n  decepticon serve --engagement my-engagement\n                                   Start the agent service for an existing engagement\n\nFlags:\n      --browser-descriptor string      Trusted host-owned per-run browser descriptor\n      --browser-registrations string   Private host registration directory for API-generated run IDs\n      --engagement string              Existing engagement folder name\n  -h, --help                           help for serve\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve"
+  ],
+  "code": 1,
+  "stdout": "✗ choose an existing engagement with --engagement\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement",
+   " "
+  ],
+  "code": 1,
+  "stdout": "✗ choose an existing engagement with --engagement\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--browser-descriptor",
+   "a",
+   "--browser-registrations",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [browser-descriptor browser-registrations] are set none of the others can be; [browser-descriptor browser-registrations] were all set\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement",
+   "x"
+  ],
+  "code": 1,
+  "stdout": "● [1/5] Configuration · checking credentials and settings\n✗ complete Decepticon CLI setup before starting the desktop service\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement",
+   "x",
+   "y"
+  ],
+  "code": 1,
+  "stdout": "✗ unexpected arguments; use --resume=THREAD_ID or --continue\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement",
+   "x",
+   "--effort",
+   "none"
+  ],
+  "code": 1,
+  "stdout": "✗ effort must be auto, low, medium, high or max\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement",
+   "x",
+   "--workflow",
+   ""
+  ],
+  "code": 1,
+  "stdout": "✗ --workflow must not be empty\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement",
+   "x",
+   "--resume=a",
+   "y"
+  ],
+  "code": 1,
+  "stdout": "✗ unexpected arguments; use --resume=THREAD_ID or --continue\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement",
+   "x",
+   "--nothing"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --nothing\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "serve"
+  ],
+  "code": 0,
+  "stdout": "Start the Decepticon agent service for an existing engagement\nworkspace without attaching the interactive conversation CLI.\n\nUsed by the Desktop app (and scripted setups) to drive an engagement\nprogrammatically. Requires --engagement; interactive users should use\n'decepticon start' instead.\n\nUsage:\n  decepticon serve [flags]\n\nExamples:\n  decepticon serve --engagement my-engagement\n                                   Start the agent service for an existing engagement\n\nFlags:\n      --browser-descriptor string      Trusted host-owned per-run browser descriptor\n      --browser-registrations string   Private host registration directory for API-generated run IDs\n      --engagement string              Existing engagement folder name\n  -h, --help                           help for serve\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--engagement"
+  ],
+  "code": 1,
+  "stdout": "✗ flag needs an argument: --engagement\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "serve",
+   "--resume",
+   "--continue"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [resume continue] are set none of the others can be; [continue resume] were all set\n",
+  "stderr": ""
+ }
+]
