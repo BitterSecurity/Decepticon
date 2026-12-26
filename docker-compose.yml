@@ -29,11 +29,130 @@ services:
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-litellm
     volumes:
       - ./config/litellm.yaml:/app/config.yaml:ro
-      - ./config/litellm_compose_start.py:/app/litellm_compose_start.py:ro
       - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/claude.credentials.json:ro
       - ${CODEX_AUTH_VOLUME:-/dev/null}:/run/decepticon/codex.auth.json:ro
       - ${GROK_AUTH_VOLUME:-/dev/null}:/run/decepticon/grok.auth.json:ro
-    entrypoint: ["python", "/app/litellm_compose_start.py"]
+    # Scripts are inlined: installs download this file and litellm.yaml only, so
+    # a bind mount of a repo file is missing there. Copy of the file named below;
+    # tests/test_compose_install_contract.py fails when the two differ.
+    entrypoint:
+      - python
+      - -I
+      - -c
+      # config/litellm_compose_start.py
+      - |
+        """Start the published LiteLLM image as a non-root runtime user.
+
+        Compose starts this wrapper as root because the published image keeps Prisma
+        under mode 0700 `/root`. The wrapper opens traverse on `/root` when needed,
+        drops to `DECEPTICON_LITELLM_USER`, then execs the image startup.
+        """
+
+        from __future__ import annotations
+
+        import os
+        import stat
+        import sys
+        from pathlib import Path
+
+        _DEFAULT_USER = "10001:10001"
+        _DEFAULT_HOME = "/tmp/decepticon-home"
+        _STARTUP = "/app/litellm_startup.py"
+
+
+        def parse_runtime_user(value: str) -> tuple[int, int]:
+            parts = value.split(":")
+            if len(parts) != 2:
+                raise SystemExit("DECEPTICON_LITELLM_USER must be a non-root numeric UID:GID")
+            try:
+                uid = int(parts[0])
+                gid = int(parts[1])
+            except ValueError:
+                raise SystemExit("DECEPTICON_LITELLM_USER must be a non-root numeric UID:GID") from None
+            if uid <= 0 or gid <= 0:
+                raise SystemExit("DECEPTICON_LITELLM_USER must be a non-root numeric UID:GID")
+            return uid, gid
+
+
+        def _can_traverse(path: Path, uid: int, gid: int) -> bool:
+            info = path.stat()
+            mode = info.st_mode
+            if info.st_uid == uid:
+                return bool(mode & stat.S_IXUSR)
+            if info.st_gid == gid:
+                return bool(mode & stat.S_IXGRP)
+            return bool(mode & stat.S_IXOTH)
+
+
+        def open_root_traverse(uid: int, gid: int) -> None:
+            root = Path("/root")
+            if not root.exists():
+                return
+            if _can_traverse(root, uid, gid):
+                return
+            os.chmod(root, 0o711)
+
+
+        def drop_privileges(uid: int, gid: int) -> None:
+            if os.geteuid() == 0:
+                os.setgroups([gid])
+                os.setgid(gid)
+                os.setuid(uid)
+            if os.geteuid() == 0 or os.getegid() == 0:
+                raise SystemExit("LiteLLM wrapper failed to drop root privileges")
+            if os.geteuid() != uid or os.getegid() != gid:
+                raise SystemExit("LiteLLM wrapper dropped to the wrong runtime user")
+
+
+        def prepare_home() -> None:
+            home = Path(os.environ.get("HOME") or _DEFAULT_HOME)
+            if not home.is_absolute():
+                raise SystemExit("LiteLLM HOME must be an absolute writable path")
+            os.environ["HOME"] = str(home)
+            home.mkdir(parents=True, mode=0o700, exist_ok=True)
+            info = home.stat(follow_symlinks=False)
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise SystemExit("LiteLLM HOME must be owned by the runtime user with mode 0700")
+
+
+        def require_readable_credentials() -> None:
+            for key in ("CLAUDE_CODE_CREDENTIALS_PATH", "CODEX_AUTH_PATH", "GROK_AUTH_PATH"):
+                value = os.environ.get(key, "")
+                if not value:
+                    continue
+                path = Path(value)
+                try:
+                    credential = path.lstat()
+                except FileNotFoundError:
+                    raise SystemExit(f"{key} mount is missing") from None
+                if (
+                    stat.S_ISCHR(credential.st_mode)
+                    and credential.st_rdev == Path("/dev/null").stat().st_rdev
+                ):
+                    continue
+                if not stat.S_ISREG(credential.st_mode):
+                    raise SystemExit(f"{key} mount must be a regular file or /dev/null")
+                if credential.st_size and not os.access(path, os.R_OK):
+                    raise SystemExit(
+                        f"{key} is unreadable by the LiteLLM runtime user; set "
+                        "DECEPTICON_LITELLM_USER to the file owner's non-root UID:GID"
+                    )
+
+
+        def main() -> None:
+            uid, gid = parse_runtime_user(os.environ.get("DECEPTICON_LITELLM_USER", _DEFAULT_USER))
+            if os.geteuid() == 0:
+                open_root_traverse(uid, gid)
+                drop_privileges(uid, gid)
+            elif os.geteuid() != uid or os.getegid() != gid:
+                raise SystemExit("LiteLLM wrapper is not running as the selected runtime user")
+            prepare_home()
+            require_readable_credentials()
+            os.execv(sys.executable, [sys.executable, _STARTUP, *sys.argv[1:]])
+
+
+        if __name__ == "__main__":
+            main()
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports:
       - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
@@ -133,15 +252,31 @@ services:
       POSTGRES_DB: litellm
       PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       PGHOST: postgres
-    volumes:
-      - ./containers/postgres-init/03-quantum-db.sh:/decepticon/ensure-quantum-db.sh:ro
     command:
       - bash
       - -c
       - |
         set -e
-        bash /decepticon/ensure-quantum-db.sh
+        bash -c "$$0"
         exec sleep 2147483647
+      # containers/postgres-init/03-quantum-db.sh
+      - |
+        #!/usr/bin/env bash
+        # Postgres sources /docker-entrypoint-initdb.d only on first boot of an empty
+        # volume. Existing postgres_data volumes skip that path, so compose service
+        # quantum-db-init also runs this script. Keep it idempotent. Do not drop
+        # databases or rewrite LiteLLM data.
+        set -euo pipefail
+
+        psql -v ON_ERROR_STOP=1 \
+            --username "$${POSTGRES_USER}" \
+            --dbname "$${POSTGRES_DB}" \
+            -v quantum_db_name="decepticon_quantum" \
+            -v quantum_db_owner="$${POSTGRES_USER}" <<-'EOSQL'
+            SELECT format('CREATE DATABASE %I OWNER %I', :'quantum_db_name', :'quantum_db_owner')
+            WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'quantum_db_name')
+            \gexec
+        EOSQL
     depends_on:
       postgres:
         condition: service_healthy
@@ -468,9 +603,6 @@ services:
     build:
       context: .
       dockerfile: containers/quantum-agent.Dockerfile
-    # No published Quantum image exists yet. Build from
-    # containers/quantum-agent.Dockerfile instead of pulling.
-    pull_policy: build
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-langgraph
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -536,6 +668,23 @@ services:
       DECEPTICON_MODEL_VULNRESEARCH: ${DECEPTICON_MODEL_VULNRESEARCH:-}
       DECEPTICON_MODEL_WIRELESS_OPERATOR: ${DECEPTICON_MODEL_WIRELESS_OPERATOR:-}
       DECEPTICON_LANGUAGE: ${DECEPTICON_LANGUAGE:-en}
+      # Operator settings. A bare key forwards the .env/shell value only when
+      # set, so the runtime keeps its own default otherwise.
+      BENCHMARK_MODE:
+      DECEPTICON_BUDGET__ENGAGEMENT_USD:
+      DECEPTICON_BUDGET__PER_AGENT_USD:
+      DECEPTICON_BUDGET__POLL_SECONDS:
+      DECEPTICON_BUDGET__SOFT_WARN_AT_PCT:
+      DECEPTICON_ENGAGEMENT_ID:
+      DECEPTICON_HITL__ENABLED:
+      DECEPTICON_LLM__TIMEOUT:
+      DECEPTICON_LLM_MAX_TOKENS:
+      DECEPTICON_LLM_TIMEOUT_SECONDS:
+      DECEPTICON_NEO4J_DATABASE:
+      DECEPTICON_PLANNING_WORKFLOW_ID:
+      DECEPTICON_PLANNING_WORKFLOW_VERSION:
+      DECEPTICON_QUARANTINE_LEDGER:
+      DECEPTICON_RECURSION_LIMIT:
       DECEPTICON_BROWSER_PROVIDER: ${DECEPTICON_BROWSER_PROVIDER:-obscura}
       DECEPTICON_RUNTIME_ENGAGEMENT: ${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       DECEPTICON_ENABLE_BLUE: ${DECEPTICON_ENABLE_BLUE:-0}
@@ -594,7 +743,6 @@ services:
   # authorized time window, once the window opens (docs/security/roe-machine-enforcement.md).
   time-window-resumer:
     image: ghcr.io/bittersecurity/decepticon-quantum-agent:${DECEPTICON_VERSION:-latest}
-    pull_policy: build
     entrypoint: ["decepticon-time-window-resume"]
     command: ["--watch", "--url", "http://langgraph:2024"]
     depends_on:
@@ -786,17 +934,97 @@ services:
       BHCE_POSTGRES_USER: ${BHCE_POSTGRES_USER:-bloodhound}
       BHCE_POSTGRES_PASSWORD: ${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
       BHCE_DEFAULT_ADMIN_PASSWORD: ${BHCE_DEFAULT_ADMIN_PASSWORD:?BHCE_DEFAULT_ADMIN_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}
-    volumes:
-      - ./containers/postgres-init/02-bloodhound-db.sh:/decepticon/ensure-bloodhound-db.sh:ro
-      - ./containers/postgres-init/reject-legacy-bhce-admin.sh:/decepticon/reject-legacy-bhce-admin.sh:ro
     command:
       - bash
       - -c
       - |
         set -e
-        bash /decepticon/reject-legacy-bhce-admin.sh
-        bash /decepticon/ensure-bloodhound-db.sh
+        bash -c "$$0"
+        bash -c "$$1"
         exec sleep 2147483647
+      # containers/postgres-init/reject-legacy-bhce-admin.sh
+      - |
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        if [[ "$${BHCE_DEFAULT_ADMIN_PASSWORD:-}" == "DecepticonBhceLocal2026!" ]]; then
+            echo 'BHCE admin password is the published legacy default. Set a new BHCE_DEFAULT_ADMIN_PASSWORD before starting ad; existing installations must also reset the admin account.' >&2
+            exit 1
+        fi
+
+        if [[ -z "$${BHCE_DEFAULT_ADMIN_PASSWORD:-}" ]]; then
+            echo 'BHCE_DEFAULT_ADMIN_PASSWORD is required before starting ad.' >&2
+            exit 1
+        fi
+      # containers/postgres-init/02-bloodhound-db.sh
+      - |
+        #!/usr/bin/env bash
+        # Bootstrap the BHCE (BloodHound Community Edition) Postgres state.
+        #
+        # Why this exists
+        # ---------------
+        # The BHCE API container points at `postgres:5432` with
+        #   user=bloodhound password=$$BHCE_POSTGRES_PASSWORD dbname=bloodhound
+        # and runs its own `goose` migrations on first boot.  The migrations
+        # include `CREATE EXTENSION IF NOT EXISTS pg_trgm;` (BHCE
+        # `cmd/api/src/database/migration/migrations/00000000000001_init.sql`,
+        # v9.2.2), which requires the connecting role to either own the
+        # extension or be a superuser.  We pre-create the role, the DB, and
+        # the extension here as the postgres superuser so BHCE's migration
+        # user can remain narrowly scoped.
+        #
+        # Postgres auto-runs files in /docker-entrypoint-initdb.d/ on first boot
+        # only, but Decepticon v1.1.7 also ships to users with an existing
+        # postgres_data volume.  Keep this script idempotent and run it both from
+        # initdb and from the compose `bhce-postgres-init` sidecar so upgrades gain
+        # the BloodHound role/database without deleting user data.
+        #
+        # ADR: docs/adr/0005-bloodhound-via-bhce-rest-client.md
+        set -euo pipefail
+
+        BHCE_DB_NAME="$${BHCE_POSTGRES_DB:-bloodhound}"
+        BHCE_DB_USER="$${BHCE_POSTGRES_USER:-bloodhound}"
+        BHCE_DB_PASSWORD="$${BHCE_POSTGRES_PASSWORD:?BHCE_POSTGRES_PASSWORD is required}"
+
+        psql -v ON_ERROR_STOP=1 \
+            --username "$${POSTGRES_USER}" \
+            --dbname "$${POSTGRES_DB}" \
+            -v bhce_db_name="$${BHCE_DB_NAME}" \
+            -v bhce_db_user="$${BHCE_DB_USER}" \
+            -v bhce_db_password="$${BHCE_DB_PASSWORD}" <<-'EOSQL'
+            SELECT format('CREATE ROLE %I WITH LOGIN PASSWORD %L', :'bhce_db_user', :'bhce_db_password')
+            WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'bhce_db_user')
+            \gexec
+
+            SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', :'bhce_db_user', :'bhce_db_password')
+            \gexec
+
+            SELECT format('CREATE DATABASE %I OWNER %I', :'bhce_db_name', :'bhce_db_user')
+            WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'bhce_db_name')
+            \gexec
+
+            SELECT format('ALTER DATABASE %I OWNER TO %I', :'bhce_db_name', :'bhce_db_user')
+            \gexec
+
+            SELECT format('GRANT ALL PRIVILEGES ON DATABASE %I TO %I', :'bhce_db_name', :'bhce_db_user')
+            \gexec
+        EOSQL
+
+        psql -v ON_ERROR_STOP=1 \
+            --username "$${POSTGRES_USER}" \
+            --dbname "$${BHCE_DB_NAME}" \
+            -v bhce_db_user="$${BHCE_DB_USER}" <<-'EOSQL'
+            CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+            SELECT format('GRANT ALL ON SCHEMA public TO %I', :'bhce_db_user')
+            \gexec
+
+            SELECT format('GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO %I', :'bhce_db_user')
+            \gexec
+
+            SELECT format('GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO %I', :'bhce_db_user')
+            \gexec
+        EOSQL
     depends_on:
       postgres:
         condition: service_healthy

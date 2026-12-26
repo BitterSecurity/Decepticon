@@ -7,8 +7,8 @@ generated config and home are private to that UID under `/tmp`. The published
 under `/root/.cache`. The image and Compose health checks both use
 `/health/readiness`.
 
-Default Compose starts the LiteLLM container as root and mounts
-`config/litellm_compose_start.py` read-only. Compose sets
+Default Compose starts the LiteLLM container as root and runs an inline copy of
+`config/litellm_compose_start.py`, so an install needs no extra file. Compose sets
 `HOME=/tmp/decepticon-home`. If the selected runtime UID cannot traverse
 `/root`, the wrapper sets `/root` to mode `0711` and leaves `/root/.cache`
 unchanged. It then drops supplementary groups, GID, and UID to

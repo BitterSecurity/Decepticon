@@ -60,15 +60,8 @@ def test_litellm_compose_starts_root_and_passes_runtime_user(tmp_path: Path) -> 
     environment = service["environment"]
     assert environment["HOME"] == "/tmp/decepticon-home"
     assert environment["DECEPTICON_LITELLM_USER"] == "10001:10001"
-    assert service["entrypoint"] == ["python", "/app/litellm_compose_start.py"]
-    sources = [mount["source"] for mount in service["volumes"]]
-    assert any(source.endswith("config/litellm_compose_start.py") for source in sources)
-    wrapper = next(
-        mount
-        for mount in service["volumes"]
-        if mount["source"].endswith("litellm_compose_start.py")
-    )
-    assert wrapper["read_only"] is True
+    assert service["entrypoint"][:3] == ["python", "-I", "-c"]
+    assert "def drop_privileges" in service["entrypoint"][3]
 
 
 def test_litellm_compose_keeps_selected_runtime_user(tmp_path: Path) -> None:

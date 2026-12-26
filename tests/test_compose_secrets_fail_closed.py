@@ -49,7 +49,8 @@ def test_every_installation_secret_is_required() -> None:
         assert re.search(rf"\$\{{{var}:\?", text), (
             f"{var} must be a required ${{{var}:?…}} interpolation in docker-compose.yml"
         )
-        assert not re.search(rf"\$\{{{var}:-", text), (
+        # "$${VAR:-}" is shell text inside an inline script, not interpolation.
+        assert not re.search(rf"(?<!\$)\$\{{{var}:-", text), (
             f"{var} must not carry a :-default fallback in docker-compose.yml"
         )
 
@@ -190,7 +191,7 @@ def test_bhce_sidecar_invokes_admin_guard() -> None:
     assert result.returncode == 0, result.stderr
     sidecar = json.loads(result.stdout)["services"]["bhce-postgres-init"]
     assert sidecar["environment"]["BHCE_DEFAULT_ADMIN_PASSWORD"] == "render-only-test-value"
-    assert "reject-legacy-bhce-admin.sh" in sidecar["command"][-1]
+    assert any("published legacy default" in part for part in sidecar["command"])
 
 
 def test_openshell_and_ad_host_ports_do_not_collide() -> None:
