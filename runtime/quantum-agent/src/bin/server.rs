@@ -117,6 +117,27 @@ fn openshell_graph_tools() -> Result<Option<OpenShellGraphTools>, String> {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("provenance") {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap_or_else(|_| {
+                eprintln!("model route runtime is unavailable");
+                std::process::exit(1);
+            });
+        match runtime.block_on(decepticon_quantum_runtime::model_provenance::capture_line(
+            &|key| std::env::var(key).ok(),
+        )) {
+            Ok(line) => {
+                println!("{line}");
+                std::process::exit(0);
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+    }
     let step_limit =
         step_budget::configured_steps(std::env::var("DECEPTICON_RECURSION_LIMIT").ok().as_deref());
     // Quantum API reads this process default for runs without an explicit
