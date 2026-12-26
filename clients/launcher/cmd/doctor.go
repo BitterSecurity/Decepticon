@@ -46,23 +46,21 @@ configuration (.env and docker-compose.yml) and
 authentication, LangGraph readiness, the opscontrol Unix socket and
 daemon health, and optional blue-team monitoring endpoints.
 
-With --deep, read-only runtime diagnostics also run inside the
-langgraph container (python -m decepticon.diagnostics): KG store
-reachability, Skillogy health, HITL/model-fallback slot resolution and
-the MCP auth mode.
+With --deep, read-only host diagnostics also check the running
+Quantum Agent protocol, Neo4j HTTP reachability, and Skillogy health.
 
 Nothing is modified. The command exits non-zero when a required check
 fails; optional checks are reported but do not affect the exit code.`,
 		Example: `  decepticon doctor           Run all diagnostics and print a report
   decepticon doctor --json    Print a machine-readable report for CI
   decepticon doctor --share   Preview a report suitable for sharing
-  decepticon doctor --deep    Also run the in-container runtime diagnostics`,
+  decepticon doctor --deep    Also run Quantum, KG, and Skillogy host diagnostics`,
 		Args: cobra.NoArgs,
 	}
 	command.Flags().Bool("json", false, "Print a machine-readable report")
 	command.Flags().Bool("share", false, "Preview a redacted support report; do not save or upload it")
-	command.Flags().Bool("deep", false, "Also run read-only runtime diagnostics inside the langgraph container (requires the stack)")
-	command.Flags().String("engagement", "", "Scope deep KG revision and node counts to this engagement")
+	command.Flags().Bool("deep", false, "Also run read-only Quantum, KG, and Skillogy host diagnostics (requires the stack)")
+	command.Flags().String("engagement", "", "Validate this engagement slug for deep diagnostics")
 	command.RunE = func(cmd *cobra.Command, _ []string) error {
 		engagement, _ := cmd.Flags().GetString("engagement")
 		share, _ := cmd.Flags().GetBool("share")
