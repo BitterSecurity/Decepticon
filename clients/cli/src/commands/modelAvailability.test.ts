@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import customCases from "../../../../runtime/quantum-agent/fixtures/custom_openai_cases.json";
 import { configuredModelGroups, isConfiguredModel, modelEnvironment } from "./modelAvailability.js";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -116,7 +117,7 @@ it("never offers placeholder dynamic model ids", () => {
     CUSTOM_OPENAI_API_BASE: "http://localhost:9000/v1", CUSTOM_OPENAI_API_KEY: "x".repeat(30),
     VLLM_API_BASE: "http://localhost:8000/v1", VLLM_MODEL: "your-vllm-model-here",
   });
-  expect(groups["Configured custom / local"]).toEqual(["custom/real-model"]);
+  expect(groups["Configured custom / local"]).toEqual(["custom/gpt-4o-mini", "custom/real-model"]);
 });
 
 it("requires real companion fields for Azure, Vertex, and Cloudflare", () => {
@@ -166,4 +167,28 @@ it("reads the mounted Compose config without returning keys in model choices", (
   try {
     expect(configuredModelGroups(models, modelEnvironment()).Anthropic).toEqual(["anthropic/claude-sonnet-4-6"]);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it.each(customCases)("matches custom OpenAI discovery and explicit route availability ($#)", ({ env, route }) => {
+  expect(configuredModelGroups({}, env)).toEqual(route ? { "Configured custom / local": [route] } : {});
+  const explicit = { ...env, DECEPTICON_LITELLM_MODELS: "custom/extra" };
+  expect(isConfiguredModel("custom/extra", explicit)).toBe(route !== null);
+  expect(isConfiguredModel("custom/unlisted", env)).toBe(false);
+});
+
+it("rejects nested placeholder IDs even in explicit custom routes", () => {
+  const env = { CUSTOM_OPENAI_API_BASE: "http://localhost:9000/v1", CUSTOM_OPENAI_API_KEY: "sk-local" };
+  for (const id of ["custom/custom/none", "custom/CUSTOM/", "custom/custom/your-model"]) {
+    expect(isConfiguredModel(id, { ...env, DECEPTICON_LITELLM_MODELS: id })).toBe(false);
+  }
+});
+
+it("keeps the key length floor for vendor and compat routes", () => {
+  const env = {
+    OPENAI_API_KEY: "sk-local", ANTHROPIC_API_KEY: "sk-ant-local",
+    OPENAI_COMPAT_GATEWAY_API_BASE: "http://localhost:9000/v1",
+    OPENAI_COMPAT_GATEWAY_API_KEY: "sk-local", OPENAI_COMPAT_GATEWAY_MODEL: "qwen",
+    DECEPTICON_LITELLM_MODELS: "compat/qwen",
+  };
+  expect(configuredModelGroups(models, env)).toEqual({});
 });

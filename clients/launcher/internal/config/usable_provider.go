@@ -220,10 +220,13 @@ func ProviderProblem(env map[string]string, homeDir, method string) string {
 		return localProblem(env, "OLLAMA_CLOUD_API_BASE", "OLLAMA_CLOUD_MODEL",
 			"OLLAMA_CLOUD_API_KEY", "OLLAMA_API_KEY")
 	case "custom_openai_api":
+		if ResolveCustomOpenAIRoute(env) != "" {
+			return ""
+		}
 		if problem := fieldsProblem(env, "CUSTOM_OPENAI_API_BASE", "CUSTOM_OPENAI_API_KEY"); problem != "" {
 			return problem
 		}
-		return optionalFieldsProblem(env, "CUSTOM_OPENAI_MODEL")
+		return "CUSTOM_OPENAI_MODEL is a placeholder"
 	case "openai_compat_gateway_api":
 		if problem := fieldsProblem(env, "OPENAI_COMPAT_GATEWAY_API_BASE", "OPENAI_COMPAT_GATEWAY_API_KEY"); problem != "" {
 			return problem

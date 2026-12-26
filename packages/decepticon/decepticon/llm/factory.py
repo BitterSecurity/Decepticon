@@ -44,6 +44,7 @@ from decepticon.llm.model_contracts import (
 )
 from decepticon.llm.router import ModelRouter
 from decepticon_core.registry import RoleRegistry
+from decepticon_core.types.custom_openai import is_custom_openai_configured
 from decepticon_core.types.llm import (
     AGENT_TEMPERATURES,
     AGENT_TIERS,
@@ -470,7 +471,6 @@ def _local_provider_configured(
     base_env: str,
     model_env: str,
     key_envs: tuple[str, ...] = (),
-    require_base_and_key: bool = False,
 ) -> bool:
     """Shared configured-check for runtime-defined local providers.
 
@@ -478,8 +478,7 @@ def _local_provider_configured(
     even when a sibling field looks real — the stock .env shipped a
     real LMSTUDIO_API_BASE next to a placeholder LMSTUDIO_MODEL, which
     used to count as configured and die on the first LLM call. At
-    least one real signal is required (or, for custom OpenAI, a real
-    base plus a real key).
+    least one real signal is required.
     """
     watched = (base_env, model_env, *key_envs)
     for name in watched:
@@ -491,8 +490,6 @@ def _local_provider_configured(
     key = next(
         (os.getenv(name, "").strip() for name in key_envs if os.getenv(name, "").strip()), ""
     )
-    if require_base_and_key:
-        return bool(base) and _is_real_key(key)
     return bool(base or model or key)
 
 
@@ -529,17 +526,7 @@ def _llamacpp_local_configured() -> bool:
 
 
 def _custom_openai_configured() -> bool:
-    """True when a custom OpenAI-compatible endpoint is wired up.
-
-    Requires a real base URL and a real key; a placeholder model
-    disqualifies it instead of silently defaulting.
-    """
-    return _local_provider_configured(
-        base_env="CUSTOM_OPENAI_API_BASE",
-        model_env="CUSTOM_OPENAI_MODEL",
-        key_envs=("CUSTOM_OPENAI_API_KEY",),
-        require_base_and_key=True,
-    )
+    return is_custom_openai_configured()
 
 
 def _openai_compat_gateway_configured() -> bool:
@@ -589,7 +576,7 @@ def _is_real_key(value: str, method: AuthMethod | None = None) -> bool:
          the Anthropic slot) before they propagate into the chain.
 
     ``method=None`` skips the prefix check — kept for callers like
-    ``_custom_openai_configured`` where the vendor's expected prefix is
+    ``_openai_compat_gateway_configured`` where the vendor's expected prefix is
     deployment-specific (any OpenAI-compatible gateway).
     """
     v = value.strip()
