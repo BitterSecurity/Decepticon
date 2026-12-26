@@ -1,0 +1,946 @@
+[
+ {
+  "dead": true,
+  "err": null,
+  "in": "",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": " ",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "example.com",
+  "out": "example.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "Example.COM.",
+  "out": "example.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "example.com..",
+  "out": "example.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "https://Example.com:8443/a?b#c",
+  "out": "example.com",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "//example.com/x",
+  "out": "example.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://user:pw@example.com/",
+  "out": "example.com",
+  "plain": true,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://us er@example.com/\": parse \"http://us er@example.com/\": net/url: invalid userinfo",
+  "in": "http://us er@example.com/",
+  "out": "",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://[::1]:80/",
+  "out": "::1",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://[::1/\": parse \"http://[::1/\": missing ']' in host",
+  "in": "http://[::1/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://a:b/\": parse \"http://a:b/\": invalid port \":b\" after host",
+  "in": "http://a:b/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://a:b:c/\": parse \"http://a:b:c/\": invalid port \":c\" after host",
+  "in": "http://a:b:c/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "ftp://a:b:80/",
+  "out": "a:b",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://%zz/\": parse \"http://%zz/\": invalid URL escape \"%zz\"",
+  "in": "http://%zz/",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://%41/\": parse \"http://%41/\": invalid URL escape \"%41\"",
+  "in": "http://%41/",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://a%25b/",
+  "out": "a%b",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://a b/\": parse \"http://a b/\": invalid character \" \" in host name",
+  "in": "http://a b/",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://a<b/",
+  "out": "a<b",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://[fe80::1%25en0]/",
+  "out": "fe80::1%en0",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://[1.2.3.4]/\": parse \"http://[1.2.3.4]/\": invalid IP-literal",
+  "in": "http://[1.2.3.4]/",
+  "out": "",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://[zz]/\": parse \"http://[zz]/\": invalid host: ParseAddr(\"zz\"): unable to parse IP",
+  "in": "http://[zz]/",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://x[::1]/\": parse \"http://x[::1]/\": invalid IP-literal",
+  "in": "http://x[::1]/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://\\x7f/\": parse \"http://\\x7f/\": net/url: invalid control character in URL",
+  "in": "http:///",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://x/%zz\": parse \"http://x/%zz\": invalid URL escape \"%zz\"",
+  "in": "http://x/%zz",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://x/#%zz\": parse \"http://x/#%zz\": invalid URL escape \"%zz\"",
+  "in": "http://x/#%zz",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"://x\": parse \"://x\": missing protocol scheme",
+  "in": "://x",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"1a://x\": parse \"1a://x\": first path segment in URL cannot contain colon",
+  "in": "1a://x",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "mailto://x",
+  "out": "x",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http:x://y",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"a_b://c\": parse \"a_b://c\": first path segment in URL cannot contain colon",
+  "in": "a_b://c",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "non-ASCII hostname \"é.com\": pass the punycode (xn--) form instead",
+  "in": "http://%C3%A9.com/",
+  "out": "",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "non-ASCII hostname \"é.com\": pass the punycode (xn--) form instead",
+  "in": "http://é.com/",
+  "out": "",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "non-ASCII hostname \"é.com\": pass the punycode (xn--) form instead",
+  "in": "é.com",
+  "out": "",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "10.0.0.5/24",
+  "out": "10.0.0.0/24",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "10.0.0.5/33",
+  "out": "10.0.0.5",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "10.0.0.5/",
+  "out": "10.0.0.5",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "10.0.0.5/08",
+  "out": "10.0.0.5",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "10.0.0.5/0",
+  "out": "0.0.0.0/0",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "010.0.0.1/8",
+  "out": "010.0.0.1",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "2001:db8::1/64",
+  "out": "2001:db8::/64",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "2001:DB8:0:0:1:0:0:1/128",
+  "out": "2001:db8::1:0:0:1/128",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "::ffff:1.2.3.4/120",
+  "out": "::ffff:1.2.3.0/120",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "::1%eth0/64",
+  "out": "::1%eth0",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1::/16",
+  "out": "1::/16",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "0:0:1::/48",
+  "out": "0:0:1::/48",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "::/0",
+  "out": "::/0",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "example.com/path",
+  "out": "example.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "git@github.com:org/repo.git",
+  "out": "github.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "user:pw@host.example:22/x",
+  "out": "host.example",
+  "plain": true,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "[2001:db8::1]:8443",
+  "out": "2001:db8::1",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "[2001:db8::1",
+  "out": "2001:db8::1",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "2001:db8::1",
+  "out": "2001:db8::1",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "::1",
+  "out": "::1",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "::ffff:1.2.3.4",
+  "out": "::ffff:1.2.3.4",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1:2:3",
+  "out": "1:2:3",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "host:443",
+  "out": "host",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "a@b@c",
+  "out": "c",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "*",
+  "out": "*",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "*.",
+  "out": "*.",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "*..",
+  "out": "*..",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": ".",
+  "out": ".",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "..",
+  "out": "..",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "*.example.com",
+  "out": "*.example.com",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "*.example.com.",
+  "out": "*.example.com",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "*.a..b",
+  "out": "*.a..b",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "a..b",
+  "out": "a..b",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": ".a",
+  "out": ".a",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "a?b",
+  "out": "a?b",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "exa_mple.com",
+  "out": "exa_mple.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "exa/mple",
+  "out": "exa",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "-",
+  "out": "-",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "a-",
+  "out": "a-",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "10.0.0",
+  "out": "10.0.0",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "10.0.0.256",
+  "out": "10.0.0.256",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1.2.3.4",
+  "out": "1.2.3.4",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1.2.3.4:80",
+  "out": "1.2.3.4",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "01.2.3.4",
+  "out": "01.2.3.4",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://1.2.3.4:80",
+  "out": "1.2.3.4",
+  "plain": true,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "HTTP://X.Y",
+  "out": "x.y",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://a/b://c",
+  "out": "a",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://x?y://z",
+  "out": "x",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://x@y@z/",
+  "out": "z",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://x:%zz@z/\": parse \"http://x:%zz@z/\": invalid URL escape \"%zz\"",
+  "in": "http://x:%zz@z/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "?//x",
+  "out": "?",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "//",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "///x",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "//[::1]",
+  "out": "::1",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://a\\\\b/\": parse \"http://a\\\\b/\": invalid character \"\\\\\" in host name",
+  "in": "http://a\\b/",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://a\"b/",
+  "out": "a\"b",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "K.com",
+  "out": "k.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "İ.com",
+  "out": "i.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://xn--e1afmkfd.com",
+  "out": "xn--e1afmkfd.com",
+  "plain": true,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"ẞ://x\": parse \"ẞ://x\": first path segment in URL cannot contain colon",
+  "in": "ẞ://x",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://[::1%25]/\": parse \"http://[::1%25]/\": invalid host: ParseAddr(\"::1%\"): zone must be a non-empty string",
+  "in": "http://[::1%25]/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://[::1%eth]/\": parse \"http://[::1%eth]/\": invalid URL escape \"%et\"",
+  "in": "http://[::1%eth]/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://[::1%25a%2Fb]/\": parse \"http://[::1%25a%2Fb]/\": invalid URL escape \"%2F\"",
+  "in": "http://[::1%25a%2Fb]/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://a:/",
+  "out": "a",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://:80/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": "parse target \"http://[::1]x/\": parse \"http://[::1]x/\": invalid port \"x\" after host",
+  "in": "http://[::1]x/",
+  "out": "",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://a;b/",
+  "out": "a;b",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://*.example.com/",
+  "out": "*.example.com",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1:2:3:4:5:6:7:8",
+  "out": "1:2:3:4:5:6:7:8",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1:2:3:4:5:6:7:8:9",
+  "out": "1:2:3:4:5:6:7:8:9",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1::2::3",
+  "out": "1::2::3",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "12345::",
+  "out": "12345::",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "::1.2.3",
+  "out": "::1.2.3",
+  "plain": true,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "1:2:3:4:5:6:1.2.3.4/96",
+  "out": "1:2:3:4:5:6::/96",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "::1.2.3.4/96",
+  "out": "::/96",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": false,
+  "err": null,
+  "in": "fe80::/10",
+  "out": "fe80::/10",
+  "plain": false,
+  "v6": true
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "a/b/c",
+  "out": "a",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "@",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "[",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "]",
+  "out": "]",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "[]",
+  "out": "",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "#",
+  "out": "#",
+  "plain": false,
+  "v6": false
+ },
+ {
+  "dead": true,
+  "err": null,
+  "in": "http://a#b",
+  "out": "a",
+  "plain": false,
+  "v6": false
+ }
+]

@@ -1,0 +1,72 @@
+[
+ {
+  "dropped": [
+   "*.",
+   "*."
+  ],
+  "err": null,
+  "in": [
+   "a.com",
+   "b.com"
+  ],
+  "out": [
+   "c.com"
+  ],
+  "out_of_scope": "c.com *.",
+  "targets": "a.com, b.com\tA.com\n*."
+ },
+ {
+  "dropped": [],
+  "err": "engagement scope requires at least one in-scope target",
+  "in": [],
+  "out": [],
+  "out_of_scope": "",
+  "targets": ""
+ },
+ {
+  "dropped": [
+   "*."
+  ],
+  "err": "engagement scope requires at least one in-scope target",
+  "in": [],
+  "out": [],
+  "out_of_scope": "",
+  "targets": "*."
+ },
+ {
+  "dropped": [],
+  "err": "non-ASCII hostname \"é.com\": pass the punycode (xn--) form instead",
+  "in": [],
+  "out": [],
+  "out_of_scope": "",
+  "targets": "é.com"
+ },
+ {
+  "dropped": [],
+  "err": "non-ASCII hostname \"é.com\": pass the punycode (xn--) form instead",
+  "in": [],
+  "out": [],
+  "out_of_scope": "é.com",
+  "targets": "a.com"
+ },
+ {
+  "dropped": [],
+  "err": "non-ASCII hostname \"a.com\\u00a0b.com\": pass the punycode (xn--) form instead",
+  "in": [],
+  "out": [],
+  "out_of_scope": "",
+  "targets": " a.com b.com "
+ },
+ {
+  "dropped": [
+   "a.com\u000bb.com"
+  ],
+  "err": null,
+  "in": [
+   "c.com"
+  ],
+  "out": [],
+  "out_of_scope": ",,",
+  "targets": "a.com\u000bb.com\fc.com"
+ }
+]

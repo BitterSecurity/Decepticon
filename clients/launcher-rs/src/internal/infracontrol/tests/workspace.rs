@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::super::record_engagement_workspace;
 use super::super::workspace::engagement_workspace;
+use crate::internal::engagement::resolve_existing_at;
 use crate::internal::platform::testenv::TestEnv;
 
 fn home(env: &mut TestEnv) -> tempfile::TempDir {
@@ -48,7 +49,8 @@ fn a_recorded_choice_wins_and_must_lie_in_the_home() {
     let mut env = TestEnv::lock();
     let home = home(&mut env);
     let wanted = directory(home.path());
-    record_engagement_workspace("target-name", &wanted).unwrap();
+    let choice = resolve_existing_at(home.path(), "target-name", &wanted).unwrap();
+    record_engagement_workspace(&choice.engagement, &choice.workspace_path).unwrap();
     let resolved = wanted.canonicalize().unwrap();
     assert_eq!(engagement_workspace("target-name").unwrap(), resolved);
     let outside = tempfile::tempdir().unwrap();
