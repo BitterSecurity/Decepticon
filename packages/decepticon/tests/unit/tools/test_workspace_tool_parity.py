@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from decepticon.tools.interaction.steering import STEERING_TOOLS
 from decepticon.tools.orchestration.finish_gate import FINISH_GATE_TOOLS
 from decepticon.tools.orchestration.parallel import PARALLEL_TOOLS
 from decepticon.tools.orchestration.think import THINK_TOOLS
@@ -28,6 +29,7 @@ _PORTED: list[Any] = [
     *THINK_TOOLS,
     *PARALLEL_TOOLS,
     *FINISH_GATE_TOOLS,
+    *STEERING_TOOLS,
 ]
 _TOOLS = {tool.name: tool for tool in _PORTED}
 _TIME_KEYS = {

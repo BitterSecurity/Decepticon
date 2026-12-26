@@ -63,6 +63,45 @@
     "technical_analysis",
     "recommendations"
    ]
+  },
+  "send_operator_guidance": {
+   "description": "Write operator guidance to the inbox for the running engagement.\n\nWHEN TO USE: Called by the operator (via CLI /guide or web dashboard)\nto steer the agent mid-run without restarting.\n\nArgs:\n    text: The guidance message.\n    kind: One of: guidance, reprioritize, exclude, credential, hint, abort_objective\n    priority: One of: low, normal, high, critical",
+   "properties": {
+    "text": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string",
+     "default": "guidance"
+    },
+    "priority": {
+     "type": "string",
+     "default": "normal"
+    }
+   },
+   "required": [
+    "text"
+   ]
+  },
+  "list_operator_guidance": {
+   "description": "List any pending operator guidance messages without consuming them.\n\nWHEN TO USE: To check if the operator has sent any guidance that has\nnot yet been consumed by the steering middleware.",
+   "properties": {},
+   "required": null
+  },
+  "acknowledge_guidance": {
+   "description": "Acknowledge that operator guidance has been received and acted upon.\n\nWHEN TO USE: After the agent has processed operator guidance, call this\nto record an acknowledgment so the operator can see the agent acted on it.\n\nArgs:\n    message_id: The id of the guidance message to acknowledge.\n    action_taken: Optional description of what the agent did in response.",
+   "properties": {
+    "message_id": {
+     "type": "string"
+    },
+    "action_taken": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "message_id"
+   ]
   }
  },
  "cases": [
@@ -1376,6 +1415,223 @@
      "findings/vuln-8.json": {
       "severity": null
      }
+    }
+   }
+  },
+  {
+   "tool": "send_operator_guidance",
+   "name": "defaults",
+   "args": {
+    "text": "focus é  here"
+   },
+   "files": {},
+   "expected": {
+    "output": "Guidance queued (id=<id>, kind=guidance, priority=normal).",
+    "files_after": {
+     "guidance/inbox.jsonl": [
+      {
+       "id": "<id>",
+       "kind": "guidance",
+       "text": "focus é  here",
+       "priority": "normal",
+       "timestamp": "<time>"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "send_operator_guidance",
+   "name": "appends",
+   "args": {
+    "text": "stop",
+    "kind": "abort_objective",
+    "priority": "critical"
+   },
+   "files": {
+    "guidance/inbox.jsonl": "{\"id\": \"g-1\", \"kind\": \"hint\", \"priority\": \"high\", \"text\": \"try /admin\"}\n\nnot json\n  {\"text\": 5}  \n"
+   },
+   "expected": {
+    "output": "Guidance queued (id=<id>, kind=abort_objective, priority=critical).",
+    "files_after": {
+     "guidance/inbox.jsonl": [
+      {
+       "id": "g-1",
+       "kind": "hint",
+       "priority": "high",
+       "text": "try /admin"
+      },
+      "",
+      "not json",
+      {
+       "text": 5
+      },
+      {
+       "id": "<id>",
+       "kind": "abort_objective",
+       "text": "stop",
+       "priority": "critical",
+       "timestamp": "<time>"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "send_operator_guidance",
+   "name": "invalid kind",
+   "args": {
+    "text": "t",
+    "kind": "it's"
+   },
+   "files": {},
+   "expected": {
+    "output": "ERROR: invalid kind \"it's\" — must be one of ['abort_objective', 'credential', 'exclude', 'guidance', 'hint', 'reprioritize']",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "send_operator_guidance",
+   "name": "invalid priority",
+   "args": {
+    "text": "t",
+    "priority": "urgent"
+   },
+   "files": {},
+   "expected": {
+    "output": "ERROR: invalid priority 'urgent' — must be one of ['critical', 'high', 'low', 'normal']",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "list_operator_guidance",
+   "name": "no inbox",
+   "args": {},
+   "files": {},
+   "expected": {
+    "output": "No pending guidance messages.",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "list_operator_guidance",
+   "name": "blank inbox",
+   "args": {},
+   "files": {
+    "guidance/inbox.jsonl": " \n"
+   },
+   "expected": {
+    "output": "No pending guidance messages.",
+    "files_after": {
+     "guidance/inbox.jsonl": [
+      " "
+     ]
+    }
+   }
+  },
+  {
+   "tool": "list_operator_guidance",
+   "name": "only invalid lines",
+   "args": {},
+   "files": {
+    "guidance/inbox.jsonl": "nope\n"
+   },
+   "expected": {
+    "output": "No pending guidance messages.",
+    "files_after": {
+     "guidance/inbox.jsonl": [
+      "nope"
+     ]
+    }
+   }
+  },
+  {
+   "tool": "list_operator_guidance",
+   "name": "lists valid messages",
+   "args": {},
+   "files": {
+    "guidance/inbox.jsonl": "{\"id\": \"g-1\", \"kind\": \"hint\", \"priority\": \"high\", \"text\": \"try /admin\"}\n\nnot json\n  {\"text\": 5}  \n"
+   },
+   "expected": {
+    "output": "2 pending guidance message(s):\n\n  [g-1] (hint/high) try /admin\n  [?] (guidance/normal) 5",
+    "files_after": {
+     "guidance/inbox.jsonl": [
+      {
+       "id": "g-1",
+       "kind": "hint",
+       "priority": "high",
+       "text": "try /admin"
+      },
+      "",
+      "not json",
+      {
+       "text": 5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "list_operator_guidance",
+   "name": "message that is not an object",
+   "args": {},
+   "files": {
+    "guidance/inbox.jsonl": "3\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "guidance/inbox.jsonl": [
+      3
+     ]
+    }
+   }
+  },
+  {
+   "tool": "acknowledge_guidance",
+   "name": "without an action",
+   "args": {
+    "message_id": "g-1"
+   },
+   "files": {},
+   "expected": {
+    "output": "Acknowledged guidance g-1.",
+    "files_after": {
+     "guidance/archive.jsonl": [
+      {
+       "type": "acknowledgment",
+       "message_id": "g-1",
+       "action_taken": "",
+       "acknowledged_at": "<time>"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "acknowledge_guidance",
+   "name": "with an action",
+   "args": {
+    "message_id": "g-1",
+    "action_taken": "done"
+   },
+   "files": {
+    "guidance/archive.jsonl": "{\"id\": \"old\"}\n"
+   },
+   "expected": {
+    "output": "Acknowledged guidance g-1.",
+    "files_after": {
+     "guidance/archive.jsonl": [
+      {
+       "id": "old"
+      },
+      {
+       "type": "acknowledgment",
+       "message_id": "g-1",
+       "action_taken": "done",
+       "acknowledged_at": "<time>"
+      }
+     ]
     }
    }
   }
