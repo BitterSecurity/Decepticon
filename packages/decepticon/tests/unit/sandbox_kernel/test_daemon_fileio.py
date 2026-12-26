@@ -9,6 +9,8 @@ tests are POSIX-only (see the module-level skip).
 from __future__ import annotations
 
 import os
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -48,19 +50,15 @@ def test_upload_rejects_relative_path() -> None:
     assert resp.error == "invalid_path"
 
 
-def test_upload_reports_permission_denied(
-    download_workspace: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def _denied(self: Path, data: bytes) -> int:
-        raise PermissionError
+def test_upload_reports_permission_denied(download_workspace: Path) -> None:
+    target = download_workspace / "out.txt"
+    target.write_bytes(b"locked")
+    target.chmod(0o444)
 
-    monkeypatch.setattr(Path, "write_bytes", _denied)
-
-    [resp] = _download_sandbox(download_workspace).upload_files(
-        [(str(download_workspace / "out.txt"), b"x")]
-    )
+    [resp] = _download_sandbox(download_workspace).upload_files([(str(target), b"x")])
 
     assert resp.error == "permission_denied"
+    assert target.read_bytes() == b"locked"
 
 
 def test_upload_reports_is_directory(download_workspace: Path) -> None:
@@ -233,6 +231,62 @@ def test_upload_rejects_symlink_escape(download_workspace: Path, tmp_path: Path)
     [resp] = _download_sandbox(download_workspace).upload_files([(str(link), b"uploaded-outside")])
 
     assert resp.error == "invalid_path"
+    assert outside.read_bytes() == b"outside-original"
+
+
+def _replace_with_file(path: Path, content: bytes) -> None:
+    tmp = path.with_name(path.name + ".swap-tmp")
+    if tmp.exists() or tmp.is_symlink():
+        tmp.unlink()
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    try:
+        os.write(fd, content)
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
+def _replace_with_symlink(path: Path, target: Path) -> None:
+    tmp = path.with_name(path.name + ".swap-link")
+    if tmp.exists() or tmp.is_symlink():
+        tmp.unlink()
+    tmp.symlink_to(target)
+    os.replace(tmp, path)
+
+
+def test_upload_swap_cannot_overwrite_outside_file(
+    download_workspace: Path, tmp_path: Path
+) -> None:
+    dest = download_workspace / "upload-race-clean.txt"
+    outside = tmp_path / "upload-race-clean-outside.txt"
+    outside.write_bytes(b"outside-original")
+    _replace_with_file(dest, b"inside-before")
+    sandbox = _download_sandbox(download_workspace)
+    stop = threading.Event()
+
+    def racer() -> None:
+        while not stop.is_set():
+            try:
+                _replace_with_symlink(dest, outside)
+                _replace_with_file(dest, b"inside-before")
+            except OSError:
+                continue
+
+    thread = threading.Thread(target=racer, daemon=True)
+    thread.start()
+    time.sleep(0.02)
+    outside_hits = 0
+    try:
+        for _ in range(400):
+            sandbox.upload_files([(str(dest), b"uploaded-race")])
+            if outside.read_bytes() != b"outside-original":
+                outside_hits += 1
+                outside.write_bytes(b"outside-original")
+    finally:
+        stop.set()
+        thread.join(timeout=2)
+
+    assert outside_hits == 0
     assert outside.read_bytes() == b"outside-original"
 
 
