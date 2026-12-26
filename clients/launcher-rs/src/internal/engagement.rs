@@ -5,10 +5,13 @@ mod cancel;
 mod direct_scope;
 mod discovery;
 mod lifecycle;
+mod picker;
 mod scope_preview;
 mod scope_read;
 mod scope_targets;
+mod select;
 mod transcript;
+mod wizard;
 mod workspace;
 
 #[cfg(test)]
@@ -21,6 +24,7 @@ use crate::internal::platform::go::join;
 pub use cancel::{RunHandle, cancel_run, find_active_run};
 pub use lifecycle::{is_started, mark_started};
 pub use scope_read::ScopeSummary;
+pub use select::select;
 pub use transcript::{
     ThreadState, TranscriptMessage, default_logs_client, fetch_thread_state, find_busy_thread,
     replay_limit, resolve_thread_id,

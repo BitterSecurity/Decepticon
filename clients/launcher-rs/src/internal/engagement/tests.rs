@@ -1,11 +1,13 @@
 mod discovery;
 mod lifecycle;
+mod picker;
 mod replies;
 mod requests;
 mod resolve;
 mod scope;
 mod scope_files;
 mod threads;
+mod wizard;
 mod workspace;
 
 use std::path::{Path, PathBuf};

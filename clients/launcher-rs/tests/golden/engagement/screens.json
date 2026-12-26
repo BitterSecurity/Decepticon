@@ -1,0 +1,2713 @@
+[
+ {
+  "name": "create",
+  "roe": "",
+  "ct": "",
+  "result": "{AssistantID:decepticon Engagement:abc-1 WorkspacePath:HOME/workspace/abc-1 Mode:red Target:10.0.0.0/24 AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/abc-1/plan/roe.json": [
+    "{",
+    "  \"engagement_name\": \"abc-1\",",
+    "  \"machine_enforcement\": {",
+    "    \"in_scope\": [",
+    "      \"10.0.0.0/24\"",
+    "    ],",
+    "    \"out_of_scope\": [",
+    "      \"10.0.0.9\"",
+    "    ],",
+    "    \"authorized_windows\": [",
+    "      {",
+    "      }",
+    "    ],",
+    "    \"forbidden_destinations\": [",
+    "      \"10.0.0.8\"",
+    "    ],",
+    "    \"allow_cloud_metadata\": true,",
+    "    \"allow_sensitive_tlds\": true",
+    "  }",
+    "}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:ab",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > ab",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > ab",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     " * engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"ab\")"
+    ]
+   },
+   {
+    "event": "text:c-1",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > abc-1",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:,",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > ,",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > ,",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     " * enter at least one in-scope target"
+    ]
+   },
+   {
+    "event": "text: 10.0.0.0/24 *.",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > , 10.0.0.0/24 *.",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > , 10.0.0.0/24 *.",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "text:10.0.0.9",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > , 10.0.0.0/24 *.",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > 10.0.0.9",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "shift+tab",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > , 10.0.0.0/24 *.",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > 10.0.0.9",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "tab",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > abc-1",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > , 10.0.0.0/24 *.",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > 10.0.0.9",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "backspace",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ >",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ >",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     " * enter a positive number of days"
+    ]
+   },
+   {
+    "event": "text:21",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 21",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:http://[",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ > http://[",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ > http://[",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     " * parse target \"http://[\": parse \"http://[\": missing ']' in host"
+    ]
+   },
+   {
+    "event": "ctrl+u",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:10.0.0.8",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ > 10.0.0.8",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  > 10.0.0.8",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "left",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  > 10.0.0.8",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  > 10.0.0.8",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "right",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 21",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  > 10.0.0.8",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"abc-1\" scope — this scope is the authorization.",
+     "",
+     "  In scope (1): 10.0.0.0/24",
+     "  Out of scope: 10.0.0.9",
+     "  Dropped (1): *.",
+     "    (no DNS/IP target can match a dropped entry)",
+     "  Authorized window: 21 day(s) from now",
+     "  Forbidden destinations: 10.0.0.8",
+     "  Cloud metadata: allowed · Sensitive TLDs: allowed",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "left",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"abc-1\" scope — this scope is the authorization.",
+     "",
+     "  In scope (1): 10.0.0.0/24",
+     "  Out of scope: 10.0.0.9",
+     "  Dropped (1): *.",
+     "    (no DNS/IP target can match a dropped entry)",
+     "  Authorized window: 21 day(s) from now",
+     "  Forbidden destinations: 10.0.0.8",
+     "  Cloud metadata: allowed · Sensitive TLDs: allowed",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "create, answers by letter",
+  "roe": "",
+  "ct": "",
+  "result": "{AssistantID:decepticon Engagement:direct-test WorkspacePath:HOME/workspace/direct-test Mode:red Target:10.0.0.1 AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/direct-test/plan/roe.json": [
+    "{",
+    "  \"engagement_name\": \"direct-test\",",
+    "  \"machine_enforcement\": {",
+    "    \"in_scope\": [",
+    "      \"10.0.0.1\"",
+    "    ],",
+    "    \"out_of_scope\": [],",
+    "    \"authorized_windows\": [",
+    "      {",
+    "      }",
+    "    ],",
+    "    \"allow_cloud_metadata\": true",
+    "  }",
+    "}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:direct-test",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:10.0.0.1",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > 10.0.0.1",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > 10.0.0.1",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "y",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "n",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"direct-test\" scope — this scope is the authorization.",
+     "",
+     "  In scope (1): 10.0.0.1",
+     "  Authorized window: 7 day(s) from now",
+     "  Cloud metadata: allowed · Sensitive TLDs: blocked",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "y",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "review rejected",
+  "roe": "",
+  "ct": "",
+  "result": "{AssistantID: Engagement: WorkspacePath: Mode: Target: AuthorizationConfirmed:false} scope review rejected",
+  "files": {},
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:direct-test",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:10.0.0.1",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > 10.0.0.1",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > 10.0.0.1",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"direct-test\" scope — this scope is the authorization.",
+     "",
+     "  In scope (1): 10.0.0.1",
+     "  Authorized window: 7 day(s) from now",
+     "  Cloud metadata: blocked · Sensitive TLDs: blocked",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "first form aborted",
+  "roe": "",
+  "ct": "",
+  "result": "{AssistantID: Engagement: WorkspacePath: Mode: Target: AuthorizationConfirmed:false} engagement setup cancelled: user aborted",
+  "files": {},
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:abc",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > abc",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "ctrl+c",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "options aborted",
+  "roe": "",
+  "ct": "",
+  "result": "{AssistantID:decepticon Engagement:direct-test WorkspacePath:HOME/workspace/direct-test Mode:red Target:10.0.0.1 AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/direct-test/plan/roe.json": [
+    "{",
+    "  \"engagement_name\": \"direct-test\",",
+    "  \"machine_enforcement\": {",
+    "    \"in_scope\": [",
+    "      \"10.0.0.1\"",
+    "    ],",
+    "    \"out_of_scope\": [],",
+    "    \"authorized_windows\": [",
+    "      {",
+    "      }",
+    "    ]",
+    "  }",
+    "}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:direct-test",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:10.0.0.1",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > 10.0.0.1",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > 10.0.0.1",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:5",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 75",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "ctrl+c",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"direct-test\" scope — this scope is the authorization.",
+     "",
+     "  In scope (1): 10.0.0.1",
+     "  Authorized window: 7 day(s) from now",
+     "  Cloud metadata: blocked · Sensitive TLDs: blocked",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "y",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "review aborted",
+  "roe": "",
+  "ct": "",
+  "result": "{AssistantID: Engagement: WorkspacePath: Mode: Target: AuthorizationConfirmed:false} scope review cancelled: user aborted",
+  "files": {},
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:direct-test",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:10.0.0.1",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > 10.0.0.1",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > 10.0.0.1",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"direct-test\" scope — this scope is the authorization.",
+     "",
+     "  In scope (1): 10.0.0.1",
+     "  Authorized window: 7 day(s) from now",
+     "  Cloud metadata: blocked · Sensitive TLDs: blocked",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "ctrl+c",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "draft edited",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "ct": "",
+  "result": "{AssistantID:decepticon Engagement:draft WorkspacePath:HOME/workspace/draft Mode:red Target:10.1.0.0/16 AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/draft/plan/roe.json": [
+    "{",
+    "  \"engagement_name\": \"draft\",",
+    "  \"machine_enforcement\": {",
+    "    \"in_scope\": [",
+    "      \"10.1.0.0/16\",",
+    "      \"10.2.0.1\",",
+    "      \"10.7.0.1\"",
+    "    ],",
+    "    \"out_of_scope\": [],",
+    "    \"authorized_windows\": [",
+    "      {",
+    "      }",
+    "    ],",
+    "    \"forbidden_destinations\": [",
+    "      \"10.9.9.9\"",
+    "    ],",
+    "    \"allow_cloud_metadata\": true",
+    "  }",
+    "}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "┃ \"draft\" is a draft — edit its scope before starting?",
+     "┃ Starting the engagement locks the scope (a different scope then needs a new engagement). Edit to adjust in/out scope",
+     "┃ with passive suggestions, or Keep to start as-is.",
+     "┃",
+     "┃                                                    Edit     Keep",
+     "",
+     "←/→ toggle • enter submit • y Edit • n Keep"
+    ]
+   },
+   {
+    "event": "left",
+    "screen": [
+     "┃ \"draft\" is a draft — edit its scope before starting?",
+     "┃ Starting the engagement locks the scope (a different scope then needs a new engagement). Edit to adjust in/out scope",
+     "┃ with passive suggestions, or Keep to start as-is.",
+     "┃",
+     "┃                                                    Edit     Keep",
+     "",
+     "←/→ toggle • enter submit • y Edit • n Keep"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Edit draft scope — draft",
+     "",
+     "┃ Target scope",
+     "┃ In-scope targets — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ > 10.1.0.0/16 10.2.0.1",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > 10.1.0.9",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text: 10.7.0.1",
+    "screen": [
+     "Edit draft scope — draft",
+     "",
+     "┃ Target scope",
+     "┃ In-scope targets — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ > 10.1.0.0/16 10.2.0.1 10.7.0.1",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > 10.1.0.9",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Edit draft scope — draft",
+     "",
+     "  Target scope",
+     "  In-scope targets — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  > 10.1.0.0/16 10.2.0.1 10.7.0.1",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > 10.1.0.9",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "ctrl+u",
+    "screen": [
+     "Edit draft scope — draft",
+     "",
+     "  Target scope",
+     "  In-scope targets — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  > 10.1.0.0/16 10.2.0.1 10.7.0.1",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ >",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 14",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  > 10.9.9.9",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 14",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ > 10.9.9.9",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 14",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  > 10.9.9.9",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 14",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  > 10.9.9.9",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"draft\" scope — this scope is the authorization.",
+     "",
+     "  In scope (3): 10.1.0.0/16, 10.2.0.1, 10.7.0.1",
+     "  Authorized window: 14 day(s) from now",
+     "  Forbidden destinations: 10.9.9.9",
+     "  Cloud metadata: allowed · Sensitive TLDs: blocked",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Save scope changes?",
+     "┃",
+     "┃   Save     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Save • n Cancel"
+    ]
+   },
+   {
+    "event": "y",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "draft kept",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "ct": "",
+  "result": "{AssistantID:decepticon Engagement:draft WorkspacePath:HOME/workspace/draft Mode:red Target:10.1.0.0/16 AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/draft/plan/roe.json": [
+    "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "┃ \"draft\" is a draft — edit its scope before starting?",
+     "┃ Starting the engagement locks the scope (a different scope then needs a new engagement). Edit to adjust in/out scope",
+     "┃ with passive suggestions, or Keep to start as-is.",
+     "┃",
+     "┃                                                    Edit     Keep",
+     "",
+     "←/→ toggle • enter submit • y Edit • n Keep"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "draft question aborted",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "ct": "",
+  "result": "{AssistantID:decepticon Engagement:draft WorkspacePath:HOME/workspace/draft Mode:red Target:10.1.0.0/16 AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/draft/plan/roe.json": [
+    "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "┃ \"draft\" is a draft — edit its scope before starting?",
+     "┃ Starting the engagement locks the scope (a different scope then needs a new engagement). Edit to adjust in/out scope",
+     "┃ with passive suggestions, or Keep to start as-is.",
+     "┃",
+     "┃                                                    Edit     Keep",
+     "",
+     "←/→ toggle • enter submit • y Edit • n Keep"
+    ]
+   },
+   {
+    "event": "ctrl+c",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "draft edit aborted",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "ct": "",
+  "result": "{AssistantID: Engagement: WorkspacePath: Mode: Target: AuthorizationConfirmed:false} scope edit cancelled: user aborted",
+  "files": {
+   "workspace/draft/plan/roe.json": [
+    "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "┃ \"draft\" is a draft — edit its scope before starting?",
+     "┃ Starting the engagement locks the scope (a different scope then needs a new engagement). Edit to adjust in/out scope",
+     "┃ with passive suggestions, or Keep to start as-is.",
+     "┃",
+     "┃                                                    Edit     Keep",
+     "",
+     "←/→ toggle • enter submit • y Edit • n Keep"
+    ]
+   },
+   {
+    "event": "y",
+    "screen": [
+     "Edit draft scope — draft",
+     "",
+     "┃ Target scope",
+     "┃ In-scope targets — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ > 10.1.0.0/16 10.2.0.1",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > 10.1.0.9",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "ctrl+c",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "suggestions",
+  "roe": "",
+  "ct": "[{\"name_value\":\"www.example.com\\nmail.example.com\"}]",
+  "result": "{AssistantID:decepticon Engagement:direct-test WorkspacePath:HOME/workspace/direct-test Mode:red Target:example.com AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/direct-test/plan/roe.json": [
+    "{",
+    "  \"engagement_name\": \"direct-test\",",
+    "  \"machine_enforcement\": {",
+    "    \"in_scope\": [",
+    "      \"example.com\",",
+    "      \"mail.example.com\",",
+    "      \"vpn.example.com\",",
+    "      \"*.example.com\",",
+    "      \"10.0.0.1\"",
+    "    ],",
+    "    \"out_of_scope\": [],",
+    "    \"authorized_windows\": [",
+    "      {",
+    "      }",
+    "    ]",
+    "  }",
+    "}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:direct-test",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:example.com",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "┃ Recommended in-scope entries",
+     "┃ Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "┃ SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "┃ Your typed targets remain in scope regardless.",
+     "┃",
+     "",
+     "  Additional in-scope (optional)",
+     "  Anything the discovery missed — same format as the target scope.",
+     "  > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "x toggle • ↑ up • ↓ down • / filter • enter confirm • ctrl+a select none"
+    ]
+   },
+   {
+    "event": "space",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "┃ Recommended in-scope entries",
+     "┃ Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "┃ SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "┃ Your typed targets remain in scope regardless.",
+     "┃",
+     "",
+     "  Additional in-scope (optional)",
+     "  Anything the discovery missed — same format as the target scope.",
+     "  > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "x toggle • ↑ up • ↓ down • / filter • enter confirm • ctrl+a select all"
+    ]
+   },
+   {
+    "event": "text:/",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "┃ /",
+     "┃ Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "┃ SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "┃ Your typed targets remain in scope regardless.",
+     "┃",
+     "",
+     "  Additional in-scope (optional)",
+     "  Anything the discovery missed — same format as the target scope.",
+     "  > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "x toggle • ↑ up • ↓ down • esc set filter • ctrl+a select all"
+    ]
+   },
+   {
+    "event": "text:exam",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "┃ /exam",
+     "┃ Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "┃ SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "┃ Your typed targets remain in scope regardless.",
+     "┃",
+     "",
+     "  Additional in-scope (optional)",
+     "  Anything the discovery missed — same format as the target scope.",
+     "  > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "x toggle • ↑ up • ↓ down • esc set filter • ctrl+a select all"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "┃ Recommended in-scope entries/exam",
+     "┃ Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "┃ SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "┃ Your typed targets remain in scope regardless.",
+     "┃",
+     "",
+     "  Additional in-scope (optional)",
+     "  Anything the discovery missed — same format as the target scope.",
+     "  > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "x toggle • ↑ up • ↓ down • / filter • esc clear filter • enter confirm • ctrl+a select all"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "  Recommended in-scope entries/exam",
+     "  Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "  SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "  Your typed targets remain in scope regardless.",
+     "",
+     "",
+     "┃ Additional in-scope (optional)",
+     "┃ Anything the discovery missed — same format as the target scope.",
+     "┃ > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "text:10.0.0.1",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "  Recommended in-scope entries/exam",
+     "  Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "  SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "  Your typed targets remain in scope regardless.",
+     "",
+     "",
+     "┃ Additional in-scope (optional)",
+     "┃ Anything the discovery missed — same format as the target scope.",
+     "┃ > 10.0.0.1",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"direct-test\" scope — this scope is the authorization.",
+     "",
+     "  In scope (5): example.com, mail.example.com, vpn.example.com, *.example.com, 10.0.0.1",
+     "  Authorized window: 7 day(s) from now",
+     "  Cloud metadata: blocked · Sensitive TLDs: blocked",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "y",
+    "screen": []
+   }
+  ]
+ },
+ {
+  "name": "suggestions aborted",
+  "roe": "",
+  "ct": "[{\"name_value\":\"www.example.com\\nmail.example.com\"}]",
+  "result": "{AssistantID:decepticon Engagement:direct-test WorkspacePath:HOME/workspace/direct-test Mode:red Target:example.com AuthorizationConfirmed:true} <nil>",
+  "files": {
+   "workspace/direct-test/plan/roe.json": [
+    "{",
+    "  \"engagement_name\": \"direct-test\",",
+    "  \"machine_enforcement\": {",
+    "    \"in_scope\": [",
+    "      \"example.com\"",
+    "    ],",
+    "    \"out_of_scope\": [],",
+    "    \"authorized_windows\": [",
+    "      {",
+    "      }",
+    "    ]",
+    "  }",
+    "}"
+   ]
+  },
+  "steps": [
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > e.g., acme-external-2026",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "text:direct-test",
+    "screen": [
+     "New engagement",
+     "",
+     "┃ Engagement name",
+     "┃ Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "┃ > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com, 10.0.0.0/24, *.decepticon.red",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "text:example.com",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "┃ Target scope",
+     "┃ Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "┃ Creating the engagement with a scope is the authorization.",
+     "┃ > example.com",
+     "",
+     "  Out of scope (optional)",
+     "  Entries the engagement must never touch; they override any in-scope match.",
+     "  > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "New engagement",
+     "",
+     "  Engagement name",
+     "  Lowercase, hyphens allowed. Used as the workspace directory name (e.g., acme-external-2026).",
+     "  > direct-test",
+     "",
+     "  Target scope",
+     "  Targets you are authorized to test — URLs, hostnames, CIDRs, or *.domain globs; commas or spaces separate entries.",
+     "  Creating the engagement with a scope is the authorization.",
+     "  > example.com",
+     "",
+     "┃ Out of scope (optional)",
+     "┃ Entries the engagement must never touch; they override any in-scope match.",
+     "┃ > admin.example.com, 10.0.0.5/32",
+     "",
+     "shift+tab back • enter submit"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "┃ Recommended in-scope entries",
+     "┃ Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "┃ SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "┃ Your typed targets remain in scope regardless.",
+     "┃",
+     "",
+     "  Additional in-scope (optional)",
+     "  Anything the discovery missed — same format as the target scope.",
+     "  > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "x toggle • ↑ up • ↓ down • / filter • enter confirm • ctrl+a select none"
+    ]
+   },
+   {
+    "event": "space",
+    "screen": [
+     "Scope suggestions",
+     "",
+     "┃ Recommended in-scope entries",
+     "┃ Passive discovery (CT logs + passive DNS) found these hosts in the target's zone.",
+     "┃ SPACE toggles, ENTER confirms — unchecked entries stay out of scope.",
+     "┃ Your typed targets remain in scope regardless.",
+     "┃",
+     "",
+     "  Additional in-scope (optional)",
+     "  Anything the discovery missed — same format as the target scope.",
+     "  > admin.decepticon.red, 10.0.0.0/24",
+     "",
+     "x toggle • ↑ up • ↓ down • / filter • enter confirm • ctrl+a select all"
+    ]
+   },
+   {
+    "event": "ctrl+c",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "┃ Authorized window (days)",
+     "┃ How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "┃ > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "┃ Forbidden destinations (optional)",
+     "┃ Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "┃ >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "shift+tab back • enter next"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "┃ Allow cloud-metadata endpoints?",
+     "┃ 169.254.169.254 and friends. Default: blocked (recommended).",
+     "┃",
+     "┃                       Allow     Block",
+     "",
+     "  Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "  Default: blocked (recommended).",
+     "",
+     "               Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter next • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "Scope options (optional)",
+     "",
+     "  Authorized window (days)",
+     "  How long the engagement is authorized to run from now. Outside this window the agent pauses.",
+     "  > 7",
+     "",
+     "  Forbidden destinations (optional)",
+     "  Always-denied hosts/IPs, in addition to the out-of-scope list and the built-in cloud-metadata guard.",
+     "  >",
+     "",
+     "  Allow cloud-metadata endpoints?",
+     "  169.254.169.254 and friends. Default: blocked (recommended).",
+     "",
+     "                        Allow     Block",
+     "",
+     "┃ Allow sensitive TLDs (.gov/.mil/.edu/.int)?",
+     "┃ Default: blocked (recommended).",
+     "┃",
+     "┃              Allow     Block",
+     "",
+     "←/→ toggle • shift+tab back • enter submit • y Allow • n Block"
+    ]
+   },
+   {
+    "event": "enter",
+    "screen": [
+     "  Review the generated scope",
+     "  Engagement \"direct-test\" scope — this scope is the authorization.",
+     "",
+     "  In scope (1): example.com",
+     "  Authorized window: 7 day(s) from now",
+     "  Cloud metadata: blocked · Sensitive TLDs: blocked",
+     "",
+     "  Red enforces this scope on every tool call.",
+     "",
+     "",
+     "┃ Create this engagement?",
+     "┃",
+     "┃   Create     Cancel",
+     "",
+     "←/→ toggle • enter submit • y Create • n Cancel"
+    ]
+   },
+   {
+    "event": "y",
+    "screen": []
+   }
+  ]
+ }
+]

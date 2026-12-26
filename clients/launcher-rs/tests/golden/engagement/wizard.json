@@ -1,0 +1,711 @@
+[
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"\")",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [],
+  "name": "no input",
+  "out_of_scope": [],
+  "output": "Engagement name \n\nTarget scope \n\nOut of scope (optional) \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "scope entry cancelled: no in-scope target entered",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test"
+  ],
+  "name": "only a name",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \n\nOut of scope (optional) \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"Bad_Name\")",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "Bad_Name"
+  ],
+  "name": "bad name then none",
+  "out_of_scope": [],
+  "output": "Engagement name engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"Bad_Name\")\nEngagement name \n\nTarget scope \n\nOut of scope (optional) \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 7,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "10.0.0.0/24"
+  ],
+  "lines": [
+   "direct-test",
+   "10.0.0.0/24",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "address",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.0/24\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "scope review rejected",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "10.0.0.0/24",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "n"
+  ],
+  "name": "address, not confirmed",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.0/24\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "scope review rejected",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "10.0.0.0/24",
+   "",
+   "30"
+  ],
+  "name": "ends in the options",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \n\nAllow cloud-metadata endpoints? [y/N] \n\nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \n\nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.0/24\nAuthorized window: 30 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "scope review rejected",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "10.0.0.0/24",
+   "",
+   "30",
+   "",
+   "y",
+   "y"
+  ],
+  "name": "ends before the review",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.0/24\nAuthorized window: 30 day(s) from now\nCloud metadata: allowed · Sensitive TLDs: allowed\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": true,
+  "ct": "",
+  "days": 30,
+  "dns": "",
+  "dropped": [
+   "*.",
+   "*_a*.example.com"
+  ],
+  "error": null,
+  "forbidden": [
+   "10.0.0.6",
+   "10.0.0.7"
+  ],
+  "in_scope": [
+   "10.0.0.0/24"
+  ],
+  "lines": [
+   "direct-test",
+   "10.0.0.0/24 *. 10.0.0.0/24",
+   "10.0.0.5, *_a*.example.com",
+   " 30 ",
+   "10.0.0.6 10.0.0.7",
+   "yes",
+   "y",
+   "y"
+  ],
+  "name": "all options",
+  "out_of_scope": [
+   "10.0.0.5"
+  ],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.0/24\nOut of scope: 10.0.0.5\nDropped (2): \\*., \\*\\_a\\*.example.com\n  (no DNS/IP target can match a dropped entry)\nAuthorized window: 30 day(s) from now\nForbidden destinations: 10.0.0.6, 10.0.0.7\nCloud metadata: allowed · Sensitive TLDs: allowed\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": true
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 3,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "10.0.0.1"
+  ],
+  "lines": [
+   "ab",
+   "UPPER",
+   "taken",
+   "direct-test",
+   ",",
+   "",
+   "http://[",
+   "10.0.0.1",
+   "http://[",
+   "10.0.0.2",
+   "",
+   "0",
+   "-1",
+   "x",
+   "99999999999999999999",
+   "+3",
+   "http://[",
+   "",
+   "maybe",
+   "n",
+   "",
+   "what",
+   "y"
+  ],
+  "name": "corrected answers",
+  "out_of_scope": [
+   "10.0.0.2"
+  ],
+  "output": "Engagement name engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"ab\")\nEngagement name engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"UPPER\")\nEngagement name engagement \"taken\" already exists — pick a different name or resume it\nEngagement name \nTarget scope enter at least one in-scope target\nTarget scope enter at least one in-scope target\nTarget scope parse target \"http://[\": parse \"http://[\": missing ']' in host\nTarget scope \nOut of scope (optional) parse target \"http://[\": parse \"http://[\": missing ']' in host\nOut of scope (optional) \nAuthorized window (days) enter a positive number of days\nAuthorized window (days) enter a positive number of days\nAuthorized window (days) enter a positive number of days\nAuthorized window (days) enter a positive number of days\nAuthorized window (days) enter a positive number of days\nAuthorized window (days) \nForbidden destinations (optional) parse target \"http://[\": parse \"http://[\": missing ']' in host\nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] invalid input. please try again\nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.1\nOut of scope: 10.0.0.2\nAuthorized window: 3 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] invalid input. please try again\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "scope review rejected",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "10.0.0.1",
+   "",
+   "zero"
+  ],
+  "name": "bad days at the end",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \nAuthorized window (days) enter a positive number of days\nAuthorized window (days) \n\nForbidden destinations (optional) \n\nAllow cloud-metadata endpoints? [y/N] \n\nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \n\nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.1\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "parse target \"http://[\": parse \"http://[\": missing ']' in host",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "10.0.0.1",
+   "http://["
+  ],
+  "name": "bad out of scope at the end",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) parse target \"http://[\": parse \"http://[\": missing ']' in host\nOut of scope (optional) \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "parse target \"http://[\": parse \"http://[\": missing ']' in host",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "http://["
+  ],
+  "name": "bad target at the end",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope parse target \"http://[\": parse \"http://[\": missing ']' in host\nTarget scope \n\nOut of scope (optional) \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "parse target \"http://[\": parse \"http://[\": missing ']' in host",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "www.example.com",
+   "http://["
+  ],
+  "name": "bad out of scope of a host at the end",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) parse target \"http://[\": parse \"http://[\": missing ']' in host\nOut of scope (optional) \n\n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "[{\"name_value\":\"www.example.com\\nmail.example.com\"}]",
+  "days": 7,
+  "dns": "vpn.example.com,192.0.2.1\n",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "example.com",
+   "www.example.com",
+   "mail.example.com",
+   "vpn.example.com",
+   "*.example.com"
+  ],
+  "lines": [
+   "direct-test",
+   "example.com",
+   "",
+   "0",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "suggestions kept",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \n● Checking passive scope suggestions (up to 12s)...\n● Passive discovery: 4 suggestion(s) in the example.com zone.\nRecommended in-scope entries \nSelect up to 4 options.\n1. ✓ www.example.com\n2. ✓ mail.example.com\n3. ✓ vpn.example.com\n4. ✓ *.example.com\n0.   Confirm selection\nEnter a number between 0 and 4: \nAdditional in-scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (5): example.com, www.example.com, mail.example.com, vpn.example.com, \\*.example.com\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "[{\"name_value\":\"www.example.com\\nmail.example.com\"}]",
+  "days": 7,
+  "dns": "vpn.example.com,192.0.2.1\n",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "example.com",
+   "mail.example.com",
+   "vpn.example.com",
+   "*.example.com",
+   "admin.example.net",
+   "10.3.0.0/16"
+  ],
+  "lines": [
+   "direct-test",
+   "example.com",
+   "",
+   "9",
+   "1",
+   "2",
+   "2",
+   "x",
+   "0",
+   " admin.example.net  10.3.0.0/16 ",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "suggestions changed",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \n● Checking passive scope suggestions (up to 12s)...\n● Passive discovery: 4 suggestion(s) in the example.com zone.\nRecommended in-scope entries \nSelect up to 4 options.\n1. ✓ www.example.com\n2. ✓ mail.example.com\n3. ✓ vpn.example.com\n4. ✓ *.example.com\n0.   Confirm selection\nEnter a number between 0 and 4: Invalid: must be a number between 0 and 4\nEnter a number between 0 and 4: \n1.   www.example.com\n2. ✓ mail.example.com\n3. ✓ vpn.example.com\n4. ✓ *.example.com\n0.   Confirm selection\nEnter a number between 0 and 4: \n1.   www.example.com\n2.   mail.example.com\n3. ✓ vpn.example.com\n4. ✓ *.example.com\n0.   Confirm selection\nEnter a number between 0 and 4: \n1.   www.example.com\n2. ✓ mail.example.com\n3. ✓ vpn.example.com\n4. ✓ *.example.com\n0.   Confirm selection\nEnter a number between 0 and 4: Invalid: must be a number between 0 and 4\nEnter a number between 0 and 4: \nAdditional in-scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (6): example.com, mail.example.com, vpn.example.com, \\*.example.com, admin.example.net, 10.3.0.0/16\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "[{\"name_value\":\"www.example.com\\nmail.example.com\"}]",
+  "days": 7,
+  "dns": "vpn.example.com,192.0.2.1\n",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "www.example.com"
+  ],
+  "lines": [
+   "direct-test",
+   "www.example.com",
+   "",
+   "1",
+   "2",
+   "0",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "suggestions, none kept",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \n● Checking passive scope suggestions (up to 12s)...\n● Passive discovery: 2 suggestion(s) in the www.example.com zone.\nRecommended in-scope entries \nSelect up to 2 options.\n1. ✓ www.example.com\n2. ✓ *.www.example.com\n0.   Confirm selection\nEnter a number between 0 and 2: \n1.   www.example.com\n2. ✓ *.www.example.com\n0.   Confirm selection\nEnter a number between 0 and 2: \n1.   www.example.com\n2.   *.www.example.com\n0.   Confirm selection\nEnter a number between 0 and 2: \nAdditional in-scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (1): www.example.com\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "[{\"name_value\":\"www.example.com\\nmail.example.com\"}]",
+  "days": 0,
+  "dns": "vpn.example.com,192.0.2.1\n",
+  "dropped": [],
+  "error": "parse target \"http://[\": parse \"http://[\": missing ']' in host",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "direct-test",
+   "example.com",
+   "",
+   "0",
+   "http://["
+  ],
+  "name": "suggestions, bad addition",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \n● Checking passive scope suggestions (up to 12s)...\n● Passive discovery: 4 suggestion(s) in the example.com zone.\nRecommended in-scope entries \nSelect up to 4 options.\n1. ✓ www.example.com\n2. ✓ mail.example.com\n3. ✓ vpn.example.com\n4. ✓ *.example.com\n0.   Confirm selection\nEnter a number between 0 and 4: \nAdditional in-scope (optional) \n",
+  "roe": "",
+  "slug": "",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "[{\"name_value\":\"www.example.com\\nmail.example.com\"}]",
+  "days": 7,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "example.com",
+   "www.example.com",
+   "mail.example.com",
+   "*.example.com"
+  ],
+  "lines": [
+   "direct-test",
+   "example.com",
+   "",
+   "0",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "one source fails",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \n● Checking passive scope suggestions (up to 12s)...\n● Some passive sources did not respond: passive DNS unavailable. Review the available suggestions or enter scope manually.\nRecommended in-scope entries \nSelect up to 3 options.\n1. ✓ www.example.com\n2. ✓ mail.example.com\n3. ✓ *.example.com\n0.   Confirm selection\nEnter a number between 0 and 3: \nAdditional in-scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (4): example.com, www.example.com, mail.example.com, \\*.example.com\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "[]",
+  "days": 7,
+  "dns": "nothing",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "www.example.com",
+   "*.www.example.com"
+  ],
+  "lines": [
+   "direct-test",
+   "www.example.com",
+   "",
+   "0",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "nothing found",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \n● Checking passive scope suggestions (up to 12s)...\n● Some passive sources did not respond: passive DNS unavailable. Review the available suggestions or enter scope manually.\nRecommended in-scope entries \nSelect up to 1 options.\n1. ✓ *.www.example.com\n0.   Confirm selection\nEnter a number between 0 and 1: \nAdditional in-scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (2): www.example.com, \\*.www.example.com\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 7,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "www.example.com",
+   "*.www.example.com"
+  ],
+  "lines": [
+   "direct-test",
+   "www.example.com",
+   "",
+   "0",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "both sources fail",
+  "out_of_scope": [],
+  "output": "Engagement name \nTarget scope \nOut of scope (optional) \n● Checking passive scope suggestions (up to 12s)...\n● Some passive sources did not respond: CT logs unavailable; passive DNS unavailable. Review the available suggestions or enter scope manually.\nRecommended in-scope entries \nSelect up to 1 options.\n1. ✓ *.www.example.com\n0.   Confirm selection\nEnter a number between 0 and 1: \nAdditional in-scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"direct-test\" scope — this scope is the authorization.\n\nIn scope (2): www.example.com, \\*.www.example.com\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nCreate this engagement? [y/N] \n",
+  "roe": "",
+  "slug": "direct-test",
+  "tlds": false
+ },
+ {
+  "cloud": true,
+  "ct": "",
+  "days": 14,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [
+   "10.9.9.9"
+  ],
+  "in_scope": [
+   "10.1.0.0/16"
+  ],
+  "lines": [
+   "10.1.0.0/16",
+   "",
+   "",
+   "14",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "draft kept",
+  "out_of_scope": [
+   "10.1.0.9"
+  ],
+  "output": "Target scope \nOut of scope (optional) \nAuthorized window (days) enter a positive number of days\nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [Y/n] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"draft\" scope — this scope is the authorization.\n\nIn scope (1): 10.1.0.0/16\nOut of scope: 10.1.0.9\nAuthorized window: 14 day(s) from now\nForbidden destinations: 10.9.9.9\nCloud metadata: allowed · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nSave scope changes? [y/N] \n",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "slug": "draft",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 2,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [
+   "10.5.0.2"
+  ],
+  "in_scope": [
+   "10.5.0.0/16"
+  ],
+  "lines": [
+   "10.5.0.0/16",
+   "10.5.0.1",
+   "2",
+   "10.5.0.2",
+   "n",
+   "y",
+   "y"
+  ],
+  "name": "draft changed",
+  "out_of_scope": [
+   "10.5.0.1"
+  ],
+  "output": "Target scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [Y/n] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"draft\" scope — this scope is the authorization.\n\nIn scope (1): 10.5.0.0/16\nOut of scope: 10.5.0.1\nAuthorized window: 2 day(s) from now\nForbidden destinations: 10.5.0.2\nCloud metadata: blocked · Sensitive TLDs: allowed\n\nRed enforces this scope on every tool call.\n\nSave scope changes? [y/N] \n",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "slug": "draft",
+  "tlds": true
+ },
+ {
+  "cloud": true,
+  "ct": "",
+  "days": 14,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [
+   "10.9.9.9"
+  ],
+  "in_scope": [
+   "10.5.0.0/16"
+  ],
+  "lines": [
+   "10.5.0.0/16",
+   "",
+   "14",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "draft with its options",
+  "out_of_scope": [
+   "10.1.0.9"
+  ],
+  "output": "Target scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [Y/n] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"draft\" scope — this scope is the authorization.\n\nIn scope (1): 10.5.0.0/16\nOut of scope: 10.1.0.9\nAuthorized window: 14 day(s) from now\nForbidden destinations: 10.9.9.9\nCloud metadata: allowed · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nSave scope changes? [y/N] \n",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "slug": "draft",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "scope review rejected",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [
+   "10.5.0.0/16",
+   "",
+   "14",
+   "",
+   "",
+   "",
+   ""
+  ],
+  "name": "draft rejected",
+  "out_of_scope": [],
+  "output": "Target scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [Y/n] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"draft\" scope — this scope is the authorization.\n\nIn scope (1): 10.5.0.0/16\nOut of scope: 10.1.0.9\nAuthorized window: 14 day(s) from now\nForbidden destinations: 10.9.9.9\nCloud metadata: allowed · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nSave scope changes? [y/N] \n",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "slug": "draft",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 0,
+  "dns": "",
+  "dropped": [],
+  "error": "scope review rejected",
+  "forbidden": [],
+  "in_scope": [],
+  "lines": [],
+  "name": "draft, no more input",
+  "out_of_scope": [],
+  "output": "Target scope \n\nOut of scope (optional) \n\nAuthorized window (days) \n\nForbidden destinations (optional) \n\nAllow cloud-metadata endpoints? [Y/n] \n\nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \n\nReview the generated scope\nEngagement \"draft\" scope — this scope is the authorization.\n\nIn scope (2): 10.1.0.0/16, 10.2.0.1\nOut of scope: 10.1.0.9\nAuthorized window: 14 day(s) from now\nForbidden destinations: 10.9.9.9\nCloud metadata: allowed · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nSave scope changes? [y/N] \n\n",
+  "roe": "{\"machine_enforcement\":{\"in_scope\":[\"10.1.0.0/16\",\"10.2.0.1\"],\"out_of_scope\":[\"10.1.0.9\"],\"authorized_windows\":[{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-01-15T00:00:00Z\"}],\"forbidden_destinations\":[\"10.9.9.9\"],\"allow_cloud_metadata\":true}}",
+  "slug": "draft",
+  "tlds": false
+ },
+ {
+  "cloud": false,
+  "ct": "",
+  "days": 7,
+  "dns": "",
+  "dropped": [],
+  "error": null,
+  "forbidden": [],
+  "in_scope": [
+   "10.0.0.1"
+  ],
+  "lines": [
+   "",
+   "10.0.0.1",
+   "",
+   "7",
+   "",
+   "",
+   "",
+   "y"
+  ],
+  "name": "human draft",
+  "out_of_scope": [],
+  "output": "Target scope enter at least one in-scope target\nTarget scope \nOut of scope (optional) \nAuthorized window (days) \nForbidden destinations (optional) \nAllow cloud-metadata endpoints? [y/N] \nAllow sensitive TLDs (.gov/.mil/.edu/.int)? [y/N] \nReview the generated scope\nEngagement \"draft\" scope — this scope is the authorization.\n\nIn scope (1): 10.0.0.1\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call.\n\nSave scope changes? [y/N] \n",
+  "roe": "{\"in_scope\":[{\"target\":\"a.example.com\"}]}",
+  "slug": "draft",
+  "tlds": false
+ }
+]
