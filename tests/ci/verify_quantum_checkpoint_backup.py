@@ -27,9 +27,12 @@ TABLES = (
 
 
 def binary() -> Path:
-    target = os.environ.get("CARGO_TARGET_DIR") or subprocess.check_output(
-        ["scripts/dev-rust.sh", "--print-target-dir"], cwd=ROOT, text=True
-    ).strip()
+    target = (
+        os.environ.get("CARGO_TARGET_DIR")
+        or subprocess.check_output(
+            ["scripts/dev-rust.sh", "--print-target-dir"], cwd=ROOT, text=True
+        ).strip()
+    )
     path = Path(target)
     if not path.is_absolute():
         path = (ROOT / "runtime/quantum-agent" / path).resolve()

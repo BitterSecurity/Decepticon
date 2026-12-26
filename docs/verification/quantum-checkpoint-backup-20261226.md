@@ -33,10 +33,15 @@ The disposable container is not the default Compose project. Only
 | `scripts/dev-rust.sh +1.100 build --locked --bin quantum_checkpoint_backup --bin server --bin workspace_backup` | Built the Linux binaries. |
 | `scripts/dev-rust.sh +1.100 clippy --locked --bin quantum_checkpoint_backup -- -D warnings` | Exit 0. |
 | `python3 -m py_compile tests/ci/verify_quantum_checkpoint_backup.py` | Exit 0. |
+| `uv run ruff check tests/ci/verify_quantum_checkpoint_backup.py` | All checks passed. |
+| `uv run ruff format --check .` | After formatting the driver, 1056 files already formatted. |
 | `QCKPT_ADMIN_URI=postgresql://…@127.0.0.1:55432/postgres python3 -B tests/ci/verify_quantum_checkpoint_backup.py -v` | 2 tests passed. |
 | `git diff --check` | Run before commit. |
 
-GitHub Actions did not run. Account billing limits block hosted jobs.
+The first hosted `CI / Python (lint + typecheck + test)` run failed because
+`ruff format --check` wanted to reformat the driver. After that format, the
+local `ruff format --check .` passed. Later hosted results are recorded on
+the pull request. Do not treat an unfinished hosted run as a pass.
 
 ## Product path
 
