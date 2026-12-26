@@ -1,0 +1,11 @@
+Generate the autocompletion script for the fish shell.
+
+To load completions in your current shell session:
+
+    decepticon completion fish | source
+
+To load completions for every new session, execute once:
+
+    decepticon completion fish > ~/.config/fish/completions/decepticon.fish
+
+You will need to start a new shell for this setup to take effect.
