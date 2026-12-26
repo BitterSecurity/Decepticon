@@ -131,22 +131,70 @@ def test_capture_declared_model_assignments_uses_explicit_priority_and_role_over
             "decepticon": ["plugin/custom-primary", "openai/gpt-5.5"],
         },
     }
-    monkeypatch.setattr(
-        "benchmark.provenance.subprocess.run",
-        lambda argv, **_kwargs: subprocess.CompletedProcess(
+    seen: dict[str, list[str]] = {}
+
+    def run(argv, **_kwargs):
+        seen["argv"] = list(argv)
+        return subprocess.CompletedProcess(
             argv,
             0,
             stdout="DECEPTICON_PROVENANCE=" + json.dumps(runtime) + "\n",
             stderr="",
-        ),
-    )
+        )
+
+    monkeypatch.setattr("benchmark.provenance.subprocess.run", run)
 
     profile, assignments = capture_declared_model_assignments()
 
+    assert seen["argv"] == [
+        "docker",
+        "exec",
+        "decepticon-langgraph",
+        "decepticon-quantum-server",
+        "provenance",
+    ]
+    assert "python" not in seen["argv"]
     assert profile == "max"
     assert assignments == {
         "decepticon": ["plugin/custom-primary", "openai/gpt-5.5"],
     }
+
+
+def test_capture_declared_model_assignments_keeps_stack_container_name(
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv("DECEPTICON_AUTH_PRIORITY", "openai_api")
+    monkeypatch.setenv("DECEPTICON_STACK_NAME", "bench")
+    runtime = {
+        "auth_priority": "openai_api",
+        "profile": "eco",
+        "assignments": {"decepticon": ["openai/gpt-5.5"]},
+    }
+    seen: dict[str, list[str]] = {}
+
+    def run(argv, **_kwargs):
+        seen["argv"] = list(argv)
+        return subprocess.CompletedProcess(
+            argv,
+            0,
+            stdout="DECEPTICON_PROVENANCE=" + json.dumps(runtime),
+            stderr="",
+        )
+
+    monkeypatch.setattr("benchmark.provenance.subprocess.run", run)
+
+    capture_declared_model_assignments()
+
+    assert seen["argv"][2] == "decepticon-bench-langgraph"
+
+
+def test_capture_declared_model_assignments_requires_explicit_priority(
+    monkeypatch,
+) -> None:
+    monkeypatch.delenv("DECEPTICON_AUTH_PRIORITY", raising=False)
+
+    with pytest.raises(ProvenanceCaptureError, match="must be explicit"):
+        capture_declared_model_assignments()
 
 
 def test_capture_declared_models_rejects_container_priority_mismatch(monkeypatch) -> None:

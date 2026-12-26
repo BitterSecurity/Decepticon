@@ -25,6 +25,7 @@ pub mod local_attach;
 pub mod model_inventory;
 pub mod model_output;
 pub mod model_override;
+pub mod model_provenance;
 pub mod model_route;
 pub mod operator_api;
 pub mod opplan;
