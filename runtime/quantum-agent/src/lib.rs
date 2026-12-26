@@ -50,6 +50,7 @@ pub mod sandbox_notification;
 pub mod sandbox_scanner;
 pub mod search;
 pub mod skill_audit;
+pub mod skillogy;
 pub mod skills;
 pub mod slots;
 pub mod steering;

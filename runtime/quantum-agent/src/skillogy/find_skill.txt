@@ -1,0 +1,39 @@
+Relationship-aware skill discovery in the skillogy graph.
+
+Filters AND-combine. Pass at least one.
+
+``query`` is a TERM search over name / description / when_to_use /
+tags. Every skill carries a curated ``when_to_use`` trigger list, and
+your query is split into terms matched independently against it and
+ranked by how many distinct terms hit.
+
+So expand your intent into domain vocabulary — tools, technique names,
+protocols, artefacts — instead of writing a prose sentence. Extra
+relevant terms only help; function words are ignored, and terms are
+stemmed so "kerberoast" finds "kerberoasting"::
+
+    good: "kerberoast kerberos TGS service ticket SPN"
+    good: "lsass dump credential memory minidump comsvcs"
+    bad:  "how do I steal credentials from the machine"
+
+English only — the corpus is English, so a query with no English words
+matches nothing and is rejected. Do NOT put an ATT&CK ID in ``query``:
+the ids live on Technique nodes, not in the indexed text, so
+'T1558.003' as free text matches nothing. Pass it as ``mitre_id``.
+
+THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER. Read each hit's
+``description`` and choose the one that fits your situation — do not
+load hit #1 reflexively. The more prose-like the query, the worse the
+ranking (measured on this corpus: rank 12-14 of 20 for a described
+objective, rank 1 for the same intent as domain terms). If nothing
+fits, re-query with different terms or ``traverse`` from the closest
+hit instead of settling.
+
+``subdomain`` follows IN_PHASE. ``mitre_id`` follows IMPLEMENTS to a
+Technique. ``tag`` follows TAGGED. ``tactic_id`` (e.g. 'TA0001' for
+Initial Access) ladders via IMPLEMENTS → HAS_TECHNIQUE. Combining a
+term ``query`` with a structured filter is the strongest form.
+
+Returns each hit's name, path, subdomain, description, matched_mitre,
+matched_tags, and matched_by — which legs matched (["lexical"],
+["semantic"], or both). Found by both = strongest match.
