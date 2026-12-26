@@ -78,21 +78,32 @@ def execution_kind(image: object, command: object) -> str:
     return "unknown"
 
 
-def resumer_is_legacy(image: object, command: object, entrypoint: object = None) -> bool:
-    image_text = text_of(image).lower()
-    if "decepticon-langgraph" in image_text:
-        return True
-    tokens = [token.lower() for token in command_tokens(entrypoint) + command_tokens(command)]
-    if not tokens:
-        return False
-    interpreter = tokens[0].rsplit("/", 1)[-1]
-    if interpreter in {"python", "python3"}:
-        return True
-    if "-m" in tokens:
-        module_index = tokens.index("-m") + 1
-        if module_index < len(tokens) and tokens[module_index].startswith("decepticon"):
+def token_basename(token: str) -> str:
+    return token.rsplit("/", 1)[-1]
+
+
+def resumer_uses_python(tokens: list[str]) -> bool:
+    for token in tokens:
+        name = token_basename(token)
+        if name in {"python", "python3"} or name.startswith("python3."):
             return True
-    return "langgraph" in " ".join(tokens)
+        if name.endswith(".py"):
+            return True
+    return False
+
+
+def resumer_is_quantum(image: object, command: object, entrypoint: object = None) -> bool:
+    image_text = text_of(image).lower()
+    tokens = [token.lower() for token in command_tokens(entrypoint) + command_tokens(command)]
+    if "decepticon-langgraph" in image_text or "decepticon-quantum-agent" not in image_text:
+        return False
+    if resumer_uses_python(tokens):
+        return False
+    return any(token_basename(token) == "decepticon-time-window-resume" for token in tokens)
+
+
+def resumer_is_legacy(image: object, command: object, entrypoint: object = None) -> bool:
+    return not resumer_is_quantum(image, command, entrypoint)
 
 
 def default_runtime_kind(services: dict[str, Any]) -> str:
@@ -406,6 +417,9 @@ def check_public_install(runner: Runner) -> None:
     compose = product / "docker-compose.yml"
     kind = "unknown"
     render_error = ""
+    env_file = product / ".env"
+    if not env_file.exists():
+        env_file.write_text("", encoding="utf-8")
     if compose.is_file():
         try:
             rendered = render_compose(

@@ -122,6 +122,22 @@ def test_langgraph_resumer_image_still_fails_after_command_rename() -> None:
     )
 
 
+def test_quantum_image_python_resume_script_is_still_legacy() -> None:
+    assert goal_self_check.resumer_is_legacy(
+        "decepticon-quantum-agent:local",
+        ["sh", "-c", "exec /app/.venv/bin/python /app/resume.py"],
+    )
+    assert not goal_self_check.resumer_is_quantum(
+        "decepticon-quantum-agent:local",
+        ["sh", "-c", "exec /app/.venv/bin/python /app/resume.py"],
+    )
+    assert goal_self_check.resumer_is_quantum(
+        "decepticon-quantum-agent:local",
+        ["--watch", "--url", "http://langgraph:2024"],
+        ["decepticon-time-window-resume"],
+    )
+
+
 def test_install_compose_comment_does_not_classify_as_quantum() -> None:
     comment_only = "# opt-in preview uses quantum-agent"
     assert goal_self_check.execution_kind("", comment_only) != "quantum"
