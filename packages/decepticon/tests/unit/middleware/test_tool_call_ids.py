@@ -42,6 +42,7 @@ class TestSanitizeToolCallIds:
         msg = _ai_with_tool_calls(_tc("bash", None))
         sanitized, changed = sanitize_tool_call_ids([msg])
         assert changed is True
+        assert isinstance(sanitized[0], AIMessage)
         new_id = sanitized[0].tool_calls[0]["id"]
         assert isinstance(new_id, str) and new_id.startswith("call_")
         assert msg.tool_calls[0]["id"] is None
@@ -50,6 +51,7 @@ class TestSanitizeToolCallIds:
         msg = _ai_with_tool_calls(_tc("bash", "call_real"), _tc("read_file", None))
         sanitized, changed = sanitize_tool_call_ids([msg])
         assert changed is True
+        assert isinstance(sanitized[0], AIMessage)
         assert sanitized[0].tool_calls[0]["id"] == "call_real"
         assert isinstance(sanitized[0].tool_calls[1]["id"], str)
 
@@ -63,6 +65,7 @@ class TestSanitizeToolCallIds:
         msg = _ai_with_tool_calls(_tc("bash", ""))
         sanitized, changed = sanitize_tool_call_ids([msg])
         assert changed is True
+        assert isinstance(sanitized[0], AIMessage)
         assert sanitized[0].tool_calls[0]["id"]
 
     def test_non_ai_messages_pass_through(self) -> None:
@@ -74,7 +77,9 @@ class TestSanitizeToolCallIds:
     def test_synthesized_id_constructs_valid_tool_message(self) -> None:
         msg = _ai_with_tool_calls(_tc("bash", None))
         sanitized, _ = sanitize_tool_call_ids([msg])
+        assert isinstance(sanitized[0], AIMessage)
         tool_call_id = sanitized[0].tool_calls[0]["id"]
+        assert isinstance(tool_call_id, str)
         tool_message = ToolMessage(content="ok", tool_call_id=tool_call_id)
         assert tool_message.tool_call_id == tool_call_id
         with pytest.raises(ValidationError):
