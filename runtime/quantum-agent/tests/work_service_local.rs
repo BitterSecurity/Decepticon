@@ -2296,3 +2296,85 @@ async fn binary_restart_marks_claimed_intake_uncertain_without_replaying() {
     child.kill().unwrap();
     child.wait().unwrap();
 }
+
+#[tokio::test]
+async fn metrics_aggregates_states_and_browser_preflight_bypasses_auth() {
+    let home = tempfile::tempdir().unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let first = store
+        .create_from_first_message("metrics-first", "Assess metrics.test")
+        .await
+        .unwrap();
+    store.provision(&first.id).await.unwrap();
+    let _second = store
+        .create_from_first_message("metrics-second", "Review second.test")
+        .await
+        .unwrap();
+    drop(store);
+    let (url, server) = serve(home.path()).await;
+
+    assert_eq!(
+        Client::new()
+            .get(format!("{url}/v1/metrics"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+
+    let metrics: serde_json::Value = client()
+        .get(format!("{url}/v1/metrics"))
+        .header(reqwest::header::ORIGIN, "http://127.0.0.1:1423")
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(metrics["total_works"], 2);
+    assert_eq!(metrics["by_state"]["interviewing"], 1);
+    assert_eq!(metrics["by_state"]["provisioning"], 1);
+    assert_eq!(metrics["recent"].as_array().unwrap().len(), 2);
+    // recent is newest-first, matching store.list() ordering.
+    assert_eq!(metrics["recent"][0]["id"], _second.id.as_str());
+
+    // Preflight: no auth header, but loopback Origin gets 204 + allow headers.
+    let preflight = Client::new()
+        .request(reqwest::Method::OPTIONS, format!("{url}/v1/metrics"))
+        .header(reqwest::header::ORIGIN, "http://127.0.0.1:1423")
+        .header("access-control-request-method", "GET")
+        .header("access-control-request-headers", "x-decepticon-work-auth")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        preflight.headers()[reqwest::header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "http://127.0.0.1:1423"
+    );
+    assert!(
+        preflight.headers()[reqwest::header::ACCESS_CONTROL_ALLOW_HEADERS]
+            .to_str()
+            .unwrap()
+            .contains("x-decepticon-work-auth")
+    );
+
+    // Non-loopback origins are not echoed and preflight falls through to auth.
+    let foreign = Client::new()
+        .request(reqwest::Method::OPTIONS, format!("{url}/v1/metrics"))
+        .header(reqwest::header::ORIGIN, "https://example.com")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(foreign.status(), StatusCode::UNAUTHORIZED);
+    assert!(
+        foreign
+            .headers()
+            .get(reqwest::header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none()
+    );
+    server.abort();
+}

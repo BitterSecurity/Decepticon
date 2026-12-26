@@ -7,7 +7,7 @@ use axum::{
     body::{Body, Bytes, to_bytes},
     extract::{DefaultBodyLimit, Path, Query, State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode},
-    middleware::{Next, from_fn_with_state},
+    middleware::{Next, from_fn, from_fn_with_state},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -609,7 +609,9 @@ async fn metrics(State(state): State<Arc<ServiceState>>) -> ApiResult<Json<Metri
     let works = state.store.list().await.map_err(store_error)?;
     let mut by_state = std::collections::BTreeMap::new();
     for work in &works {
-        *by_state.entry(WorkView::from(work.clone()).state).or_default() += 1;
+        *by_state
+            .entry(WorkView::from(work.clone()).state)
+            .or_default() += 1;
     }
     Ok(Json(MetricsView {
         total_works: works.len(),
@@ -1268,7 +1270,73 @@ fn authenticated_router(
     let (routes, state) = routes(store, secret, intake, execution);
     routes
         .layer(from_fn_with_state(state.clone(), authorize))
+        .layer(from_fn(browser_origin))
         .with_state(state)
+}
+
+/// The browser dashboard (clients/web) calls this server cross-origin from a
+/// loopback dev/Docker port, so custom auth headers trigger a preflight that
+/// must bypass auth. Only loopback http origins are echoed; other origins
+/// (including non-browser clients) get no CORS headers and keep prior behavior.
+fn is_loopback_origin(origin: &str) -> bool {
+    let Some(rest) = origin.strip_prefix("http://") else {
+        return false;
+    };
+    let host = rest.split('/').next().unwrap_or_default();
+    if host == "[::1]" || host.starts_with("[::1]:") {
+        return true;
+    }
+    let host = match host.rsplit_once(':') {
+        Some((h, port)) if !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) => h,
+        _ => host,
+    };
+    matches!(host, "127.0.0.1" | "localhost")
+}
+
+async fn browser_origin(request: axum::extract::Request, next: Next) -> Response {
+    let origin = request
+        .headers()
+        .get(axum::http::header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let allowed = origin.as_deref().is_some_and(is_loopback_origin);
+    if request.method() == axum::http::Method::OPTIONS && allowed {
+        let mut response = Response::new(Body::empty());
+        let headers = response.headers_mut();
+        headers.insert(
+            axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            origin.unwrap().parse().expect("validated origin header"),
+        );
+        headers.insert(
+            axum::http::header::ACCESS_CONTROL_ALLOW_METHODS,
+            "GET, POST, PUT, OPTIONS".parse().expect("static header"),
+        );
+        headers.insert(
+            axum::http::header::ACCESS_CONTROL_ALLOW_HEADERS,
+            "content-type, x-decepticon-work-auth"
+                .parse()
+                .expect("static header"),
+        );
+        headers.insert(
+            axum::http::header::VARY,
+            "Origin".parse().expect("static header"),
+        );
+        *response.status_mut() = StatusCode::NO_CONTENT;
+        return response;
+    }
+    let mut response = next.run(request).await;
+    if allowed {
+        let headers = response.headers_mut();
+        headers.insert(
+            axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            origin.unwrap().parse().expect("validated origin header"),
+        );
+        headers.insert(
+            axum::http::header::VARY,
+            "Origin".parse().expect("static header"),
+        );
+    }
+    response
 }
 
 pub fn router_with_intake(store: WorkStore, secret: [u8; 32], intake: IntakeEngine) -> Router {
