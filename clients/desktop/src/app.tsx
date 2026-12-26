@@ -362,7 +362,6 @@ export function App() {
     </div>
     <header className="desktop-toolbar" data-custom-caption={nativeWindows} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
-        <WorkGlassUnderlay radius={17} surface="control" />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><IconArrowLeft /></button>
         <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}><IconArrowRight /></button>
         <button type="button" className="sidebar-toggle" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>

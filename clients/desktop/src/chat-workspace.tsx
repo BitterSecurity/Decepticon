@@ -14,7 +14,7 @@ export function ChatComposer({ desktop, input, children, onSend }: {
       role="group"
       className={desktop ? "desktop-composer desktop-composer-bar" : "desktop-composer"}
     >
-      {desktop && <WorkGlassUnderlay radius={24} surface="panel" />}
+      {desktop && <WorkGlassUnderlay radius={24} />}
       {input}
       <div data-slot="input-group-addon" data-align="block-end" role="group">{children}</div>
     </div>

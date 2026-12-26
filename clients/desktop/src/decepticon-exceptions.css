@@ -89,6 +89,7 @@ button:disabled { cursor: default; }
   --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 188px);
 }
 .desktop-companion-selector[data-glass-contact=decepticon] {
+  isolation: isolate;
   width: min(548px, calc(100% - 48px));
   max-width: min(548px, calc(100% - 48px));
 }
