@@ -11,14 +11,53 @@ FILES = ("docker-compose.yml", "config/litellm.yaml", ".env.example")
 SERVICES = {
     "litellm": "decepticon-litellm",
     "sandbox": "decepticon-sandbox",
-    "langgraph": "decepticon-langgraph",
-    "time-window-resumer": "decepticon-langgraph",
+    "langgraph": "decepticon-quantum-agent",
+    "time-window-resumer": "decepticon-quantum-agent",
     "skillogy": "decepticon-skillogy",
 }
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def command_parts(value):
+    if value is None:
+        return []
+    if isinstance(value, list):
+        parts = []
+        for item in value:
+            parts.extend(command_parts(item))
+        return parts
+    return [str(value)]
+
+
+def command_text(definition):
+    return " ".join(
+        command_parts(definition.get("entrypoint")) + command_parts(definition.get("command"))
+    )
+
+
+def uses_python_runtime(text):
+    for token in text.split():
+        name = token.rsplit("/", 1)[-1].lower()
+        if name == "python" or name == "python3" or name.startswith("python3."):
+            return True
+    return False
+
+
+def require_quantum_commands(services):
+    langgraph = command_text(services["langgraph"])
+    lowered = langgraph.lower()
+    if (
+        "decepticon-quantum-server" not in lowered
+        or "langgraph dev" in lowered
+        or uses_python_runtime(langgraph)
+    ):
+        raise ValueError("candidate command mismatch for langgraph")
+    resumer = command_text(services["time-window-resumer"])
+    if "decepticon-time-window-resume" not in resumer.lower() or uses_python_runtime(resumer):
+        raise ValueError("candidate command mismatch for time-window-resumer")
 
 
 def verify(root, record, rendered, tag, registry):
@@ -57,6 +96,7 @@ def verify(root, record, rendered, tag, registry):
         expected = f"{registry}/{name}:{tag[1:]}"
         if services[service].get("image") != expected or name not in images:
             raise ValueError(f"candidate image mismatch for {service}")
+    require_quantum_commands(services)
     for service, definition in services.items():
         image = definition.get("image", "")
         if (

@@ -50,6 +50,16 @@ class CandidateIdentityTest(unittest.TestCase):
             service: {"image": f"{self.registry}/{image}:1.2.3"}
             for service, image in identity.SERVICES.items()
         }
+        self.services["langgraph"]["entrypoint"] = ["/bin/sh", "-ec"]
+        self.services["langgraph"]["command"] = [
+            "exec decepticon-quantum-server --host 0.0.0.0 --port 2024"
+        ]
+        self.services["time-window-resumer"]["entrypoint"] = ["decepticon-time-window-resume"]
+        self.services["time-window-resumer"]["command"] = [
+            "--watch",
+            "--url",
+            "http://langgraph:2024",
+        ]
         self.write_record()
         self.write_rendered()
 
@@ -99,6 +109,45 @@ class CandidateIdentityTest(unittest.TestCase):
         self.services["new"] = {"image": self.registry + "/decepticon-new:1.2.3"}
         self.write_rendered()
         with self.assertRaisesRegex(ValueError, "unexpected default"):
+            self.verify()
+
+    def test_langgraph_python_image_fails_closed(self):
+        self.services["langgraph"]["image"] = self.registry + "/decepticon-langgraph:1.2.3"
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "image mismatch"):
+            self.verify()
+
+    def test_langgraph_dev_shell_fails_closed(self):
+        self.services["langgraph"]["command"] = ["langgraph dev --host 0.0.0.0 --port 2024"]
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "command mismatch for langgraph"):
+            self.verify()
+
+    def test_langgraph_dev_split_argv_fails_closed(self):
+        self.services["langgraph"]["entrypoint"] = ["langgraph"]
+        self.services["langgraph"]["command"] = ["dev", "--host", "0.0.0.0", "--port", "2024"]
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "command mismatch for langgraph"):
+            self.verify()
+
+    def test_missing_quantum_command_fails_closed(self):
+        del self.services["langgraph"]["command"]
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "command mismatch for langgraph"):
+            self.verify()
+
+    def test_resumer_python_runtime_fails_closed(self):
+        self.services["time-window-resumer"]["entrypoint"] = ["python", "-m", "decepticon.cli"]
+        self.services["time-window-resumer"]["command"] = ["time-window-resume"]
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "command mismatch for time-window-resumer"):
+            self.verify()
+
+    def test_langgraph_python_with_server_token_fails_closed(self):
+        self.services["langgraph"]["entrypoint"] = ["python"]
+        self.services["langgraph"]["command"] = ["-c", "print('decepticon-quantum-server')"]
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "command mismatch for langgraph"):
             self.verify()
 
 
@@ -253,6 +302,14 @@ class CandidateRenderTest(unittest.TestCase):
                 rendered["services"][service]["image"],
                 f"ghcr.io/bittersecurity/{image}:1.2.3-rc.1",
             )
+        identity.require_quantum_commands(rendered["services"])
+        postgres_images = [
+            name
+            for name, service in rendered["services"].items()
+            if not service.get("profiles") and str(service.get("image", "")).startswith("postgres:")
+        ]
+        self.assertEqual(sorted(postgres_images), ["postgres", "quantum-db-init"])
+        self.assertNotIn("quantum-postgres", rendered["services"])
         return rendered, environment
 
     def test_empty_onboarding_env_needs_no_real_credentials(self):
