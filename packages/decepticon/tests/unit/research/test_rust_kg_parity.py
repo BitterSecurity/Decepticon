@@ -272,7 +272,16 @@ def _tool_args(case: dict[str, Any], _: Path) -> dict[str, Any]:
     return {"values": sample.invoke(case["args"])}
 
 
-_UNITS = {"loads": _loads, "read_text": _read_text, "tool_args": _tool_args}
+def _repr(case: dict[str, Any], _: Path) -> dict[str, Any]:
+    return {"text": repr(case["value"])}
+
+
+_UNITS = {
+    "loads": _loads,
+    "read_text": _read_text,
+    "repr": _repr,
+    "tool_args": _tool_args,
+}
 
 
 def _unit(group: str, case: dict[str, Any], workspace: Path) -> dict[str, Any]:

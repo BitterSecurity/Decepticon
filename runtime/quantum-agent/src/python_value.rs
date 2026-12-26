@@ -2,18 +2,21 @@
 
 use quantum_agent_harness::prelude::Fail;
 use serde_json::{Map, Value, json};
+use unicode_general_category::{GeneralCategory, get_general_category};
 
-use crate::evidence::{python_repr, python_repr_str};
 use crate::python_tool::{python_error, strip, truthy, type_name};
-use crate::research::noise::{hostinfo, lowercase_hostname, parse_port};
-use crate::research::threat_model::split_scheme;
 
 /// Python `map.get(key) or <default>`: the value unless it is missing or falsy.
 pub(crate) fn given<'a>(map: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
     map.get(key).filter(|value| truthy(value))
 }
 
-/// The same for the first of `keys` that has one.
+/// Python `map.get(key, default)`.
+pub(crate) fn get_or(map: &Map<String, Value>, key: &str, default: Value) -> Value {
+    map.get(key).cloned().unwrap_or(default)
+}
+
+/// `given` for the first of `keys` that has one.
 pub(crate) fn first_given<'a>(map: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
     keys.iter().find_map(|key| given(map, key))
 }
@@ -42,35 +45,6 @@ pub(crate) fn text(value: &Value) -> String {
 /// Python `str(value or "")`.
 pub(crate) fn text_or_empty(value: Option<&Value>) -> String {
     value.map(text).unwrap_or_default()
-}
-
-/// The string behind a Python `value.<method>()`, which fails on other types.
-pub(crate) fn string<'a>(value: &'a Value, method: &str) -> Result<&'a str, Fail> {
-    value.as_str().ok_or_else(|| {
-        python_error(
-            "AttributeError",
-            format!("'{}' object has no attribute '{method}'", type_name(value)),
-        )
-    })
-}
-
-/// Python `for item in value`; a missing value has no items.
-pub(crate) fn iterate(value: Option<&Value>) -> Result<Vec<Value>, Fail> {
-    match value {
-        None => Ok(Vec::new()),
-        Some(Value::Array(items)) => Ok(items.clone()),
-        Some(Value::Object(map)) => Ok(map.keys().map(|key| json!(key)).collect()),
-        Some(Value::String(text)) => Ok(text.chars().map(|ch| json!(ch.to_string())).collect()),
-        Some(other) => Err(python_error(
-            "TypeError",
-            format!("'{}' object is not iterable", type_name(other)),
-        )),
-    }
-}
-
-/// Python `value[:limit]` for a string.
-pub(crate) fn prefix(text: &str, limit: usize) -> String {
-    text.chars().take(limit).collect()
 }
 
 /// Python `int(text)`.
@@ -126,28 +100,215 @@ pub(crate) fn round(value: f64, digits: usize) -> f64 {
     format!("{value:.digits$}").parse().unwrap_or(value)
 }
 
-/// The parts of Python's `urlparse(url)` that the ingesters read.
-pub(crate) struct Url {
-    pub scheme: String,
-    pub netloc: String,
+/// Python `repr(value)`.
+pub(crate) fn python_repr(value: &Value) -> String {
+    match value {
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        Value::Number(number) => python_number(number),
+        Value::String(text) => python_repr_str(text),
+        Value::Array(items) => {
+            let items: Vec<_> = items.iter().map(python_repr).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::Object(map) => {
+            let items: Vec<_> = map
+                .iter()
+                .map(|(key, item)| format!("{}: {}", python_repr_str(key), python_repr(item)))
+                .collect();
+            format!("{{{}}}", items.join(", "))
+        }
+    }
 }
 
-impl Url {
-    pub(crate) fn parse(url: &str) -> Result<Self, Fail> {
-        let (scheme, netloc, _) = split_scheme(url)?;
-        Ok(Self { scheme, netloc })
-    }
+fn printable(ch: char) -> bool {
+    use GeneralCategory::{
+        Control, Format, LineSeparator, ParagraphSeparator, PrivateUse, SpaceSeparator, Surrogate,
+        Unassigned,
+    };
+    ch == ' '
+        || !matches!(
+            get_general_category(ch),
+            Control
+                | Format
+                | LineSeparator
+                | ParagraphSeparator
+                | PrivateUse
+                | SpaceSeparator
+                | Surrogate
+                | Unassigned
+        )
+}
 
-    pub(crate) fn hostname(&self) -> Option<String> {
-        let (host, _) = hostinfo(&self.netloc);
-        (!host.is_empty()).then(|| lowercase_hostname(host))
+/// Python `repr(text)`.
+pub(crate) fn python_repr_str(text: &str) -> String {
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::from(quote);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ch if ch == quote => {
+                out.push('\\');
+                out.push(ch);
+            }
+            ch if printable(ch) => out.push(ch),
+            ch => match u32::from(ch) {
+                code @ 0..=0xff => out.push_str(&format!("\\x{code:02x}")),
+                code @ 0x100..=0xffff => out.push_str(&format!("\\u{code:04x}")),
+                code => out.push_str(&format!("\\U{code:08x}")),
+            },
+        }
     }
+    out.push(quote);
+    out
+}
 
-    pub(crate) fn port(&self) -> Result<Option<u16>, Fail> {
-        hostinfo(&self.netloc)
-            .1
-            .map(parse_port)
-            .transpose()
-            .map_err(|error| python_error("ValueError", error))
+/// Python's text for a number, also for one that was not read by `loads`.
+pub(crate) fn python_number(number: &serde_json::Number) -> String {
+    let raw = number.to_string();
+    if raw.contains('.') || raw.contains('e') || raw.contains('E') {
+        python_float(number.as_f64().unwrap_or(f64::NAN))
+    } else {
+        raw
+    }
+}
+
+fn python_float(value: f64) -> String {
+    if value.is_nan() {
+        return "nan".into();
+    }
+    if value.is_infinite() {
+        return if value.is_sign_negative() {
+            "-inf".into()
+        } else {
+            "inf".into()
+        };
+    }
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    if value == 0.0 {
+        return format!("{sign}0.0");
+    }
+    let scientific = format!("{:e}", value.abs());
+    let (mantissa, exp_text) = scientific.split_once('e').unwrap_or((&scientific, "0"));
+    let exp: i32 = exp_text.parse().unwrap_or(0);
+    if !(-4..16).contains(&exp) {
+        let exp_sign = if exp < 0 { '-' } else { '+' };
+        return format!("{sign}{mantissa}e{exp_sign}{:02}", exp.abs());
+    }
+    format!("{sign}{}", python_fixed_float(mantissa, exp))
+}
+
+fn python_fixed_float(mantissa: &str, exp: i32) -> String {
+    let (whole, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = format!("{whole}{frac}");
+    let point = whole.len() as i32 + exp;
+    if point <= 0 {
+        format!("0.{}{digits}", "0".repeat((-point) as usize))
+    } else if point as usize >= digits.len() {
+        format!("{digits}{}.0", "0".repeat(point as usize - digits.len()))
+    } else {
+        format!(
+            "{}.{}",
+            &digits[..point as usize],
+            &digits[point as usize..]
+        )
+    }
+}
+
+pub(crate) fn no_attribute(value: &Value, name: &str) -> Fail {
+    python_error(
+        "AttributeError",
+        format!("'{}' object has no attribute '{name}'", type_name(value)),
+    )
+}
+
+/// The text behind a Python string method call such as `value.lower()`.
+pub(crate) fn string<'a>(value: &'a Value, method: &str) -> Result<&'a str, Fail> {
+    value.as_str().ok_or_else(|| no_attribute(value, method))
+}
+
+/// The map behind a Python `value.items()`.
+pub(crate) fn items(value: &Value) -> Result<&Map<String, Value>, Fail> {
+    value
+        .as_object()
+        .ok_or_else(|| no_attribute(value, "items"))
+}
+
+/// The values of a Python `for item in value`.
+pub(crate) fn iterate(value: &Value) -> Result<Vec<Value>, Fail> {
+    match value {
+        Value::Array(items) => Ok(items.clone()),
+        Value::Object(map) => Ok(map.keys().map(|key| json!(key)).collect()),
+        Value::String(text) => Ok(text.chars().map(|ch| json!(ch.to_string())).collect()),
+        other => Err(python_error(
+            "TypeError",
+            format!("'{}' object is not iterable", type_name(other)),
+        )),
+    }
+}
+
+/// The values of a Python `for item in value or []`, where `iterate` would
+/// refuse `None` or `0`.
+pub(crate) fn iterate_or_empty(value: Option<&Value>) -> Result<Vec<Value>, Fail> {
+    match value.filter(|value| truthy(value)) {
+        Some(value) => iterate(value),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// Python `needle in value`.
+pub(crate) fn contains(value: &Value, needle: &str) -> Result<bool, Fail> {
+    match value {
+        Value::Array(items) => Ok(items.iter().any(|item| item.as_str() == Some(needle))),
+        Value::Object(map) => Ok(map.contains_key(needle)),
+        Value::String(text) => Ok(text.contains(needle)),
+        other => Err(python_error(
+            "TypeError",
+            format!("argument of type '{}' is not iterable", type_name(other)),
+        )),
+    }
+}
+
+/// Python `value[:count]` for a value of any type.
+pub(crate) fn value_prefix(value: &Value, count: usize) -> Result<Value, Fail> {
+    match value {
+        Value::Array(items) => Ok(items.iter().take(count).cloned().collect()),
+        Value::String(text) => Ok(Value::String(text.chars().take(count).collect())),
+        Value::Object(_) => Err(python_error(
+            "KeyError",
+            format!("slice(None, {count}, None)"),
+        )),
+        other => Err(python_error(
+            "TypeError",
+            format!("'{}' object is not subscriptable", type_name(other)),
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repr_matches_recorded_python_results() {
+        let recorded: Value =
+            serde_json::from_str(include_str!("../fixtures/parity-units/python_values.json"))
+                .unwrap();
+        for case in recorded["repr"].as_array().unwrap() {
+            assert_eq!(
+                python_repr(&case["value"]),
+                case["expected"]["text"],
+                "{}",
+                case["value"]
+            );
+        }
     }
 }

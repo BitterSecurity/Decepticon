@@ -9,12 +9,11 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::probe_host::{HttpRequest, HttpResponse, ProbeCall, ProbeHost, probe_tool, send};
-use super::python_json;
-use super::python_text::{get_or, get_true, iterate, reprint_numbers, text_method};
-use super::python_url::{encode_query, httpx_url_with_query};
 use super::secret_scanner::basic_auth;
-use crate::evidence::python_repr_str;
+use crate::python_json::loads_bytes;
 use crate::python_tool::{error_json, object, pretty, python_error, read_json, strip, text_arg};
+use crate::python_url::{encode_query, httpx_url_with_query};
+use crate::python_value::{get_or, given, iterate, python_repr_str, string};
 use crate::sandbox::roe::{matches_domain_glob, python_canonical};
 
 const READ_TIMEOUT: f64 = 15.0;
@@ -77,7 +76,7 @@ impl Findings {
 
 /// Python `(map.get(key) or {})`, as something to call `.get` on.
 fn object_or_empty(map: &Map<String, Value>, key: &str) -> Result<Map<String, Value>, Fail> {
-    match get_true(map, key) {
+    match given(map, key) {
         Some(value) => object(value).cloned(),
         None => Ok(Map::new()),
     }
@@ -94,7 +93,7 @@ fn field(map: &Map<String, Value>, key: &str) -> Value {
 
 /// Python `map.get(first) or map.get(second)`.
 fn either(map: &Map<String, Value>, first: &str, second: &str) -> Value {
-    get_true(map, first)
+    given(map, first)
         .cloned()
         .unwrap_or_else(|| field(map, second))
 }
@@ -107,10 +106,10 @@ fn banner(
     port: &Value,
     service: Value,
 ) -> Result<Option<Value>, Fail> {
-    let Some(banner) = get_true(map, key) else {
+    let Some(banner) = given(map, key) else {
         return Ok(None);
     };
-    let text = strip(text_method(banner, "strip")?);
+    let text = strip(string(banner, "strip")?);
     Ok(Some(
         json!({"ip": ip, "port": port, "service": service, "banner": text}),
     ))
@@ -121,7 +120,7 @@ fn add_shodan_match(out: &mut Findings, found: &Value) -> Result<(), Fail> {
     let port = field(found, "port");
     let ip = either(found, "ip_str", "ip");
     let module = object_or_empty(found, "_shodan")?;
-    let service = get_true(&module, "module")
+    let service = given(&module, "module")
         .cloned()
         .unwrap_or_else(|| field(found, "product"));
     if !port.is_null() {
@@ -152,7 +151,7 @@ fn parse_shodan(hosts: &Value, dns: &Value) -> Result<Findings, Fail> {
     let dns = object(dns)?;
     for record in each(dns, "data")? {
         let record = object(&record)?;
-        let name = get_true(record, "subdomain")
+        let name = given(record, "subdomain")
             .cloned()
             .unwrap_or_else(|| field(dns, "domain"));
         out.add(
@@ -175,7 +174,7 @@ fn add_censys_service(out: &mut Findings, ip: &Value, service: &Value) -> Result
     let port = field(service, "port");
     if !port.is_null() {
         let transport = get_or(service, "transport_protocol", json!("TCP"));
-        let transport = text_method(&transport, "lower")?.to_lowercase();
+        let transport = string(&transport, "lower")?.to_lowercase();
         out.add("open_ports", json!({"port": port, "transport": transport}));
     }
     let name = field(service, "service_name");
@@ -241,35 +240,9 @@ fn parse_zoomeye(data: &Value) -> Result<Findings, Fail> {
     Ok(out)
 }
 
-/// Python's text for a byte string that is not UTF-8.
-fn decode_error(error: std::str::Utf8Error, bytes: &[u8]) -> String {
-    let start = error.valid_up_to();
-    let length = error.error_len().unwrap_or(bytes.len() - start);
-    let reason = match (error.error_len(), bytes[start]) {
-        (None, _) => "unexpected end of data",
-        (Some(1), 0x80..=0xc1 | 0xf5..=0xff) => "invalid start byte",
-        _ => "invalid continuation byte",
-    };
-    if length == 1 {
-        format!(
-            "'utf-8' codec can't decode byte 0x{:02x} in position {start}: {reason}",
-            bytes[start]
-        )
-    } else {
-        format!(
-            "'utf-8' codec can't decode bytes in position {start}-{}: {reason}",
-            start + length - 1
-        )
-    }
-}
-
 /// Python `resp.json()`.
 fn read_reply(response: &HttpResponse) -> Result<Value, Fail> {
-    let bytes = &response.body;
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let text = std::str::from_utf8(bytes)
-        .map_err(|error| python_error("UnicodeDecodeError", decode_error(error, bytes)))?;
-    python_json::parse(text).map_err(|error| python_error("JSONDecodeError", error))
+    Ok(loads_bytes(&response.body)?)
 }
 
 /// httpx puts the whole URL in this text, with the key of a source that takes
@@ -388,20 +361,19 @@ fn available_sources(host: &dyn ProbeHost) -> Vec<&'static str> {
 /// The operator's catalog entry for the domain. `None` when there is none or
 /// the file cannot be used.
 fn catalog_findings(path: &str, domain: &str) -> Result<Option<Findings>, Fail> {
-    let Some(mut catalog) = read_json(path.as_ref())? else {
+    let Some(catalog) = read_json(path.as_ref())? else {
         return Ok(None);
     };
-    reprint_numbers(&mut catalog);
     let Some(catalog) = catalog.as_object() else {
         return Ok(None);
     };
-    let entry = get_true(catalog, domain).or_else(|| get_true(catalog, "*"));
+    let entry = given(catalog, domain).or_else(|| given(catalog, "*"));
     let Some(entry) = entry.and_then(Value::as_object) else {
         return Ok(None);
     };
     let mut findings = Findings::default();
     for (at, category) in CATEGORIES.iter().enumerate() {
-        if let Some(items) = get_true(entry, category) {
+        if let Some(items) = given(entry, category) {
             findings.merge(at, iterate(items)?)?;
         }
     }

@@ -5,10 +5,13 @@ use serde_json::{Map, Value, json};
 
 use super::kg_graph::{GraphTool, Prepare, Step, Store, graph_tool, neo4j_store};
 use crate::python_call::Args;
-use crate::python_file::{loads, python_path, read_text, splitlines};
+use crate::python_file::{python_path, read_text};
+use crate::python_json::loads;
+use crate::python_text::splitlines;
 use crate::python_tool::{object, strip};
+use crate::python_url::SplitUrl;
 use crate::python_value::{
-    Url, first_given, given, int, list_or_empty, or_null, string, text, text_or_empty,
+    first_given, given, int, list_or_empty, or_null, string, text, text_or_empty,
 };
 use crate::reporting::kg::KnowledgeGraph;
 
@@ -89,8 +92,8 @@ pub(super) fn report_rows(path: &str) -> Result<Vec<Option<Value>>, Fail> {
     for line in report_lines(path)? {
         rows.push(match loads(&line) {
             Ok(row) => Some(row),
-            Err(Fail::Py("JSONDecodeError", _)) => None,
-            Err(error) => return Err(error),
+            Err(error) if error.is_decode_error() => None,
+            Err(error) => return Err(error.into()),
         });
     }
     Ok(rows)
@@ -119,7 +122,7 @@ fn nuclei_severity(value: Option<&Value>) -> Result<&'static str, Fail> {
 }
 
 fn nuclei_target(graph: &mut KnowledgeGraph, target: &str, scanner: &str) -> Result<String, Fail> {
-    let url = Url::parse(target)?;
+    let url = SplitUrl::parse(target)?;
     if url.scheme.is_empty() || url.netloc.is_empty() {
         let host = target.split(':').next().unwrap_or(target);
         let props = json!({"source": scanner});
@@ -130,7 +133,7 @@ fn nuclei_target(graph: &mut KnowledgeGraph, target: &str, scanner: &str) -> Res
     let props = json!({
         "source": scanner,
         "scheme": url.scheme,
-        "host": url.hostname(),
+        "host": url.hostname_or_none(),
         "port": url.port()?,
     });
     let entrypoint = graph.put(
@@ -263,8 +266,8 @@ struct HttpxRow<'a> {
 impl<'a> HttpxRow<'a> {
     /// `None` when the row names no host.
     fn read(url: &'a str, fields: &'a Map<String, Value>) -> Result<Option<Self>, Fail> {
-        let parsed = Url::parse(url)?;
-        let host = match (given(fields, "host"), parsed.hostname()) {
+        let parsed = SplitUrl::parse(url)?;
+        let host = match (given(fields, "host"), parsed.hostname_or_none()) {
             (Some(host), _) => text(host),
             (None, Some(host)) => host,
             (None, None) => text_or_empty(given(fields, "input")),

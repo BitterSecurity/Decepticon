@@ -9,11 +9,11 @@ use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use super::kg_graph::{GraphTool, Step, Store, graph_tool, neo4j_store};
-use crate::evidence::python_repr;
 use crate::python_call::Args;
-use crate::python_file::{read_dir, resolve, splitlines};
+use crate::python_file::{read_dir, resolve};
+use crate::python_text::{prefix, splitlines};
 use crate::python_tool::{pretty, python_tool, strip};
-use crate::python_value::{prefix, text};
+use crate::python_value::{python_repr, text};
 use crate::reporting::kg::KnowledgeGraph;
 
 const ENGINES: [&str; 8] = [

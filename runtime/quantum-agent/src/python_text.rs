@@ -1,154 +1,120 @@
-//! Python string, regular expression and file behaviour that ported tools show
-//! in their results.
+//! Python `re` and `str` behaviour that Rust's own versions do not share.
 
-use std::io;
-
-use fancy_regex::{Regex, RegexBuilder};
+use fancy_regex::{Captures, Regex, RegexBuilder};
 use quantum_agent_harness::prelude::Fail;
 
-use crate::python_json::str_repr;
-use crate::python_tool::{error_json, python_error};
+use crate::python_tool::python_error;
 
-/// Compiles a Python `str` pattern.
-///
-/// Python's `\w` has no combining marks, its `\s` includes 0x1c to 0x1f, and
-/// its `$` also matches before a final newline. A Python search never gives up,
-/// so the backtracking limit is off.
-pub(crate) fn python_regex(pattern: &str) -> Regex {
-    const WORD: &str = r"\p{L}\p{N}_";
-    const SPACE: &str = r"\s\x1c-\x1f";
-    let boundary = format!("(?:(?<=[{WORD}])(?![{WORD}])|(?<![{WORD}])(?=[{WORD}]))");
-    let mut out = String::new();
-    let mut in_class = false;
-    let mut chars = pattern.chars();
-    while let Some(ch) = chars.next() {
-        match (ch, in_class) {
-            ('\\', _) => match (chars.next(), in_class) {
-                (Some('w'), true) => out.push_str(WORD),
-                (Some('w'), false) => out.push_str(&format!("[{WORD}]")),
-                (Some('s'), true) => out.push_str(SPACE),
-                (Some('s'), false) => out.push_str(&format!("[{SPACE}]")),
-                (Some('b'), false) => out.push_str(&boundary),
-                (next, _) => {
-                    out.push('\\');
-                    out.extend(next);
-                }
-            },
-            ('$', false) => out.push_str(r"(?=\n?\z)"),
-            _ => {
-                in_class = match ch {
-                    '[' => true,
-                    ']' => false,
-                    _ => in_class,
-                };
-                out.push(ch);
-            }
-        }
-    }
-    RegexBuilder::new(&out)
+/// Python's `\w` for `str` patterns; Rust's also takes marks and joiners.
+const WORD: &str = r"\p{L}\p{N}_";
+/// Python's `\s` also takes the ASCII separators.
+const SPACE: &str = r"\s\x1c-\x1f";
+/// Python folds these two to `i` when it ignores case; Rust does not.
+const DOTTED_I: &str = "\u{130}\u{131}";
+
+/// Compiles a fixed Python pattern so that it matches the same text. A Python
+/// search never gives up, so the backtracking limit is off.
+pub(crate) fn regex(pattern: &str) -> Regex {
+    let (pattern, ignore_case) = match pattern.strip_prefix("(?i)") {
+        Some(rest) => (rest, true),
+        None => (pattern, false),
+    };
+    RegexBuilder::new(&translate(pattern, ignore_case))
+        .case_insensitive(ignore_case)
         .backtrack_limit(usize::MAX)
         .build()
-        .expect("valid built-in pattern")
+        .expect("valid pattern")
 }
 
-/// A search failure, which the unlimited patterns above should never give.
+fn translate(pattern: &str, ignore_case: bool) -> String {
+    let mut out = String::new();
+    let mut class_start = None;
+    let mut chars = pattern.chars();
+    while let Some(ch) = chars.next() {
+        match (ch, class_start) {
+            ('\\', _) => push_escape(&mut out, chars.next(), class_start.is_some()),
+            ('[', None) => {
+                class_start = Some(out.len());
+                out.push('[');
+            }
+            (']', Some(start)) => {
+                let class = &out[start + 1..];
+                let at = start + 1 + usize::from(class.starts_with('^'));
+                let has_i = ["a-z", "A-Z", "i", "I"].iter().any(|i| class.contains(i));
+                if ignore_case && has_i {
+                    out.insert_str(at, DOTTED_I);
+                }
+                out.push(']');
+                class_start = None;
+            }
+            ('$', None) => out.push_str(r"(?=\n?\z)"),
+            ('i' | 'I', None) if ignore_case => out.push_str(&format!("[i{DOTTED_I}]")),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn push_escape(out: &mut String, escaped: Option<char>, in_class: bool) {
+    match (escaped, in_class) {
+        (Some('w'), true) => out.push_str(WORD),
+        (Some('w'), false) => out.push_str(&format!("[{WORD}]")),
+        (Some('s'), true) => out.push_str(SPACE),
+        (Some('s'), false) => out.push_str(&format!("[{SPACE}]")),
+        (Some('b'), false) => out.push_str(&format!(
+            "(?:(?<=[{WORD}])(?![{WORD}])|(?<![{WORD}])(?=[{WORD}]))"
+        )),
+        (Some(other), _) => {
+            out.push('\\');
+            out.push(other);
+        }
+        (None, _) => out.push('\\'),
+    }
+}
+
+/// Python `pattern.search(text)`.
+pub(crate) fn search<'t>(
+    pattern: &Regex,
+    text: &'t str,
+) -> Result<Option<Captures<'t, str>>, Fail> {
+    pattern.captures(text).map_err(regex_error)
+}
+
 pub(crate) fn regex_error(error: fancy_regex::Error) -> Fail {
     python_error("RuntimeError", format!("pattern search failed: {error}"))
 }
 
 /// Python `str.splitlines()`.
 pub(crate) fn splitlines(text: &str) -> Vec<&str> {
-    let mut lines = Vec::new();
-    let mut start = 0;
-    let mut chars = text.char_indices().peekable();
-    while let Some((at, ch)) = chars.next() {
-        if !matches!(
+    let is_break = |ch: char| {
+        matches!(
             ch,
             '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}'
                 ..='\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}'
-        ) {
-            continue;
-        }
-        lines.push(&text[start..at]);
-        if ch == '\r' {
-            chars.next_if(|(_, next)| *next == '\n');
-        }
-        start = chars.peek().map_or(text.len(), |(next, _)| *next);
+        )
+    };
+    let mut lines = Vec::new();
+    let mut rest = text;
+    while let Some(end) = rest.find(is_break) {
+        lines.push(&rest[..end]);
+        let after = &rest[end..];
+        rest = after.strip_prefix("\r\n").unwrap_or_else(|| {
+            let mut chars = after.chars();
+            chars.next();
+            chars.as_str()
+        });
     }
-    if start < text.len() {
-        lines.push(&text[start..]);
+    if !rest.is_empty() {
+        lines.push(rest);
     }
     lines
 }
 
-/// Python universal newlines: `\r\n` and `\r` read as `\n`.
-pub(crate) fn universal_newlines(text: String) -> String {
-    if text.contains('\r') {
-        text.replace("\r\n", "\n").replace('\r', "\n")
-    } else {
-        text
-    }
-}
-
-/// Python `str(pathlib.Path(path))` on a POSIX host.
-pub(crate) fn path_text(path: &str) -> String {
-    let root = match path.bytes().take_while(|byte| *byte == b'/').count() {
-        0 => "",
-        2 => "//",
-        _ => "/",
-    };
-    let parts: Vec<_> = path
-        .split('/')
-        .filter(|part| !part.is_empty() && *part != ".")
-        .collect();
-    let text = format!("{root}{}", parts.join("/"));
-    if text.is_empty() { ".".into() } else { text }
-}
-
-/// How reading a file failed.
-#[derive(Debug)]
-pub(crate) enum ReadError {
-    /// `OSError`, with its `str()`.
-    Os(String),
-    /// Any other exception.
-    Other(Fail),
-}
-
-impl ReadError {
-    pub(crate) fn new(error: &io::Error, path: &str) -> Self {
-        let Some(code) = error.raw_os_error() else {
-            return Self::Other(python_error("ValueError", "embedded null byte"));
-        };
-        let text = error.to_string();
-        let reason = text
-            .strip_suffix(&format!(" (os error {code})"))
-            .unwrap_or(&text);
-        Self::Os(format!("[Errno {code}] {reason}: {}", str_repr(path)))
-    }
-
-    /// The reply of a tool that catches only `OSError`.
-    pub(crate) fn reply(self) -> Result<String, Fail> {
-        match self {
-            Self::Os(message) => Ok(error_json(message)),
-            Self::Other(fail) => Err(fail),
-        }
-    }
-}
-
-/// Python `Path(path).read_bytes()`.
-pub(crate) fn read_bytes(path: &str) -> Result<Vec<u8>, ReadError> {
-    let path = path_text(path);
-    std::fs::read(&path).map_err(|error| ReadError::new(&error, &path))
-}
-
-pub(crate) fn decode_utf8(bytes: Vec<u8>) -> Result<String, Fail> {
-    String::from_utf8(bytes).map_err(|error| python_error("UnicodeDecodeError", error.to_string()))
-}
-
-/// Python `Path(path).read_text(encoding="utf-8")`.
-pub(crate) fn read_text(path: &str) -> Result<String, ReadError> {
-    let text = decode_utf8(read_bytes(path)?).map_err(ReadError::Other)?;
-    Ok(universal_newlines(text))
+/// Python `text[:limit]`.
+pub(crate) fn prefix(text: &str, limit: usize) -> &str {
+    text.char_indices()
+        .nth(limit)
+        .map_or(text, |(end, _)| &text[..end])
 }
 
 #[cfg(test)]
@@ -222,7 +188,10 @@ pub(crate) mod parity {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
+    use crate::research::recon_replay::each_unit;
+    use serde_json::{Value, json};
+
+    const RECON: &str = include_str!("../fixtures/parity-units/recon_text.json");
 
     #[test]
     fn text_helpers_match_recorded_python_results() {
@@ -230,30 +199,39 @@ mod tests {
             serde_json::from_str(include_str!("../fixtures/parity-units/text.json")).unwrap();
         for case in recorded["splitlines"].as_array().unwrap() {
             let input = case["input"].as_str().unwrap();
-            assert_eq!(
-                serde_json::json!(splitlines(input)),
-                case["lines"],
-                "{input:?}"
-            );
-        }
-        for case in recorded["paths"].as_array().unwrap() {
-            let input = case["input"].as_str().unwrap();
-            assert_eq!(path_text(input), case["path"], "{input:?}");
+            assert_eq!(json!(splitlines(input)), case["lines"], "{input:?}");
         }
         for case in recorded["patterns"].as_array().unwrap() {
             let (pattern, input) = (
                 case["pattern"].as_str().unwrap(),
                 case["input"].as_str().unwrap(),
             );
-            let found: Vec<_> = python_regex(pattern)
+            let found: Vec<_> = regex(pattern)
                 .find_iter(input)
                 .map(|found| found.unwrap().as_str().to_owned())
                 .collect();
-            assert_eq!(
-                serde_json::json!(found),
-                case["found"],
-                "{pattern} {input:?}"
-            );
+            assert_eq!(json!(found), case["found"], "{pattern} {input:?}");
         }
+    }
+
+    #[test]
+    fn searches_match_recorded_python_calls() {
+        each_unit(RECON, "search", |args, expected| {
+            let (pattern, text) = (args[0].as_str().unwrap(), args[1].as_str().unwrap());
+            let compiled = regex(pattern);
+            let found = search(&compiled, text).unwrap().map(|captures| {
+                let found = captures.get(0).unwrap();
+                let chars = |end: usize| text[..end].chars().count();
+                [chars(found.start()), chars(found.end())]
+            });
+            assert_eq!(json!(found), *expected, "{pattern} on {text:?}");
+        });
+    }
+
+    #[test]
+    fn lines_match_recorded_python_calls() {
+        each_unit(RECON, "split_lines", |args, expected| {
+            assert_eq!(json!(splitlines(args[0].as_str().unwrap())), *expected);
+        });
     }
 }

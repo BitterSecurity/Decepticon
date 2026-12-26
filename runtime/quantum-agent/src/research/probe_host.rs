@@ -18,8 +18,9 @@ use tokio::process::Command;
 use tokio::time::timeout;
 
 use super::lookup::host_cve_service;
-use super::python_url::redirect_error;
+use crate::python_json::loads_bytes;
 use crate::python_tool::{os_error, python_error, strip};
+use crate::python_url::redirect_error;
 use crate::references::poc::lookup_poc;
 
 const DIG_TIMEOUT: Duration = Duration::from_secs(10);
@@ -99,12 +100,8 @@ impl HttpResponse {
         }
     }
 
-    pub(crate) fn json(&self) -> Result<Value, serde_json::Error> {
-        serde_json::from_slice(
-            self.body
-                .strip_prefix(b"\xef\xbb\xbf")
-                .unwrap_or(&self.body),
-        )
+    pub(crate) fn json(&self) -> Result<Value, Fail> {
+        Ok(loads_bytes(&self.body)?)
     }
 }
 

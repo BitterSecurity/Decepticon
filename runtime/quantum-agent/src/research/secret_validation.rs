@@ -12,14 +12,15 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::probe_host::{HttpRequest, HttpResponse, ProbeCall, ProbeHost, probe_tool, send};
-use super::python_text::{get_or, prefix, regex, reprint_numbers, search};
 use super::roe_gate::RoeRules;
 use super::secret_promotion::promote_tool;
 use super::secret_scanner::{
     MAX_PROBES, SECRET_PATTERNS, SecretPattern, basic_auth, compile, find_secrets, is_live,
     probe_request,
 };
+use crate::python_text::{prefix, regex, search};
 use crate::python_tool::{pretty, text_arg, truthy};
+use crate::python_value::get_or;
 
 const TIMEOUT: f64 = 10.0;
 const STS_HOST: &str = "sts.amazonaws.com";
@@ -220,8 +221,7 @@ fn scoped_request(pattern: &str, secret: &str) -> Option<HttpRequest> {
 /// What the issuer says about the account, or `None` when the answer does not
 /// have the shape that the Python code can read.
 fn read_scope(pattern: &str, response: &HttpResponse) -> Option<Value> {
-    let mut body = response.json().ok()?;
-    reprint_numbers(&mut body);
+    let body = response.json().ok()?;
     let body = body.as_object()?;
     let field = |map: &Map<String, Value>, key: &str| get_or(map, key, json!(""));
     Some(match pattern {

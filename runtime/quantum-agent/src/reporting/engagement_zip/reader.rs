@@ -12,7 +12,7 @@ use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 use super::super::export::{ExportError, decode_utf8, mkdir_p, os_error};
 use super::failure;
 use super::writer::{CRC32, DEFLATED, UTF8_NAME};
-use crate::evidence::python_repr_str;
+use crate::python_value::python_repr_str;
 
 const END_SIZE: u64 = 22;
 const LOCATOR_SIZE: u64 = 20;

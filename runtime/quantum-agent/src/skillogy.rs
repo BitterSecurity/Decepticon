@@ -11,9 +11,10 @@ use quantum_agent_harness::quantum_agent::pycompat::py_json_dumps;
 use reqwest::StatusCode;
 use serde_json::{Map, Value, json};
 
-use crate::evidence::python_repr_str;
-use crate::python_call::{Args, dump_line};
+use crate::python_call::Args;
+use crate::python_json::dumps_ascii;
 use crate::python_tool::{python_error, truthy, type_name};
+use crate::python_value::python_repr_str;
 use crate::reporting::export::parse_json;
 
 const DEFAULT_URL: &str = "http://skillogy:9100";
@@ -196,8 +197,10 @@ async fn find(
     let found = client.list("/v1/skills:find", &payload, "hits").await;
     Ok(match found.map_err(bad_request) {
         Ok(hits) => py_json_dumps(&json!({"count": hits.len(), "hits": hits})),
-        Err(error) if error.is_value_error() => dump_line(&json!({"error": error.1})),
-        Err(error) => dump_line(&json!({"error": format!("find_skill failed: {}", error.repr())})),
+        Err(error) if error.is_value_error() => dumps_ascii(&json!({"error": error.1})),
+        Err(error) => {
+            dumps_ascii(&json!({"error": format!("find_skill failed: {}", error.repr())}))
+        }
     })
 }
 
@@ -227,7 +230,7 @@ async fn walk(
         match client.list("/v1/skills:traverse", &payload, "rows").await {
             Ok(rows) => py_json_dumps(&json!({"count": rows.len(), "rows": rows})),
             Err(error) => {
-                dump_line(&json!({"error": format!("traverse failed: {}", error.repr())}))
+                dumps_ascii(&json!({"error": format!("traverse failed: {}", error.repr())}))
             }
         },
     )

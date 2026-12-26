@@ -1,14 +1,11 @@
-//! Argument checks that Python tools get from pydantic, plus the `json.dumps`
-//! forms their stored lines and replies use.
+//! Argument checks that Python tools get from pydantic.
 
 use quantum_agent_harness::prelude::Fail;
-use quantum_agent_harness::quantum_agent::pycompat::py_json_dumps;
 use serde_json::{Map, Value};
 
-use crate::evidence::python_repr;
 use crate::python_tool::{python_error, type_name};
+use crate::python_value::python_repr;
 use crate::reporting::export::ExportError;
-use crate::research::traces::python_ensure_ascii;
 
 /// Arguments of one tool call. A wrong type fails as it does in Python.
 pub(crate) struct Args<'a> {
@@ -138,11 +135,6 @@ fn integer_text(text: &str) -> Option<i64> {
         None => text,
     };
     digits.parse().ok()
-}
-
-/// Python `json.dumps(value)`: one ASCII-only line.
-pub(crate) fn dump_line(value: &Value) -> String {
-    python_ensure_ascii(&py_json_dumps(value))
 }
 
 impl From<ExportError> for Fail {

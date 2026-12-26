@@ -11,11 +11,11 @@ use tokio::process::Command;
 use tokio::time::timeout;
 
 use super::probe_host::{ProbeCall, probe_tool};
-use super::python_text::{iterate, split_lines, text_method};
-use crate::evidence::python_repr;
+use crate::python_text::splitlines;
 use crate::python_tool::{
     UNBOUND, error_json, item, object, os_error, pretty, python_error, strip, text_arg, truthy,
 };
+use crate::python_value::{iterate, python_repr, string};
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 const SECURITY_WORDS: [&str; 22] = [
@@ -132,7 +132,7 @@ fn status_name(status: &str) -> &str {
 
 /// The changes in `git diff --name-status` output.
 fn parse_changes(output: &str) -> Vec<Value> {
-    split_lines(strip(output))
+    splitlines(strip(output))
         .into_iter()
         .filter_map(|line| line.split_once('\t'))
         .map(|(status, file)| {
@@ -229,7 +229,7 @@ fn suggested_tests(path: &str, is_solidity: bool) -> Vec<&'static str> {
 
 fn plan_entry(change: &Map<String, Value>) -> Result<Value, Fail> {
     let file = item(change, "file")?;
-    let path = text_method(file, "lower")?.to_lowercase();
+    let path = string(file, "lower")?.to_lowercase();
     let is_solidity = item(change, "extension")? == ".sol";
     let status = item(change, "status")?;
     Ok(json!({

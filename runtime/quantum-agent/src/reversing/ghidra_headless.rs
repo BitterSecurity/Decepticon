@@ -10,9 +10,10 @@ use serde_json::{Value, json};
 use tokio::process::Command;
 
 use super::ghidra::Config;
-use crate::python_json::{loads, prefix};
-use crate::python_text::{ReadError, decode_utf8, path_text, read_text, universal_newlines};
+use crate::python_file::{decode_utf8, os_fail, path_text, read_text, universal_newlines};
+use crate::python_json::loads;
 use crate::python_tool::{os_error, python_error};
+use crate::python_value::value_prefix;
 
 const LAUNCHER: &str = "analyzeHeadless";
 
@@ -141,17 +142,14 @@ fn launch_error(error: &std::io::Error, launcher: &str) -> Result<Value, Fail> {
         std::io::ErrorKind::PermissionDenied => {
             Err(python_error("PermissionError", error.to_string()))
         }
-        _ => match ReadError::new(error, launcher) {
-            ReadError::Os(message) => Err(python_error("OSError", message)),
-            ReadError::Other(fail) => Err(fail),
-        },
+        _ => Err(os_fail(error, launcher.as_ref())),
     }
 }
 
 fn collect_result(output: Output, out_path: &Path) -> Result<Value, Fail> {
     let code = return_code(&output);
-    let stdout = universal_newlines(decode_utf8(output.stdout)?);
-    let stderr = universal_newlines(decode_utf8(output.stderr)?);
+    let stdout = universal_newlines(&decode_utf8(output.stdout)?);
+    let stderr = universal_newlines(&decode_utf8(output.stderr)?);
     if !out_path.exists() {
         // analyzeHeadless exits 0 even when its script fails, so the missing
         // file is the sign of failure.
@@ -161,16 +159,12 @@ fn collect_result(output: Output, out_path: &Path) -> Result<Value, Fail> {
             "stdout_tail": tail(&stdout, 1000),
         }));
     }
-    let raw = match read_text(&out_path.to_string_lossy()) {
-        Ok(raw) => raw,
-        Err(ReadError::Os(message)) => return Err(python_error("OSError", message)),
-        Err(ReadError::Other(fail)) => return Err(fail),
-    };
+    let raw = read_text(out_path)?;
     match loads(&raw) {
         Ok(value) => Ok(value),
         Err(error) if error.is_decode_error() => Ok(json!({
             "error": format!("JSON parse error in Ghidra output: {error}"),
-            "raw": prefix(&Value::String(raw), 2000)?,
+            "raw": value_prefix(&Value::String(raw), 2000)?,
         })),
         Err(error) => Err(error.into()),
     }

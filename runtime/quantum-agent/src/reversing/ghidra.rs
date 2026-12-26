@@ -8,8 +8,9 @@ use serde_json::{Map, Value, json};
 
 use super::ghidra_headless::{find_analyze_headless, run_headless};
 use super::scripts::{HEADLESS_ANALYSIS, HEADLESS_DECOMPILE};
-use crate::python_json::{contains, iterate, loads_bytes, prefix};
+use crate::python_json::loads_bytes;
 use crate::python_tool::{object, pretty, python_error, text_arg, truthy};
+use crate::python_value::{contains, items, iterate_or_empty, value_prefix};
 
 const MAX_FUNCTION_NAME: usize = 256;
 
@@ -117,7 +118,7 @@ fn without_empty<const N: usize>(entries: [(&str, Value); N]) -> Value {
 }
 
 fn function_entry(function: &Value) -> Result<Value, Fail> {
-    let function = crate::python_json::items(function)?;
+    let function = items(function)?;
     let missing: Vec<_> = ["name", "address"]
         .into_iter()
         .filter(|key| !function.contains_key(*key))
@@ -148,11 +149,14 @@ fn function_entry(function: &Value) -> Result<Value, Fail> {
 fn analysis(data: &Value) -> Result<Value, Fail> {
     let data = object(data)?;
     let mut functions = Vec::new();
-    for function in iterate(Some(&prefix(&field(data, "functions", json!([])), 500)?))? {
+    for function in iterate_or_empty(Some(&value_prefix(
+        &field(data, "functions", json!([])),
+        500,
+    )?))? {
         functions.push(function_entry(&function)?);
     }
-    let imports = prefix(&field(data, "imports", json!([])), 500)?;
-    let exports = prefix(&field(data, "exports", json!([])), 200)?;
+    let imports = value_prefix(&field(data, "imports", json!([])), 500)?;
+    let exports = value_prefix(&field(data, "exports", json!([])), 200)?;
     let mut reply = json!({
         "program_name": field(data, "program_name", json!("")),
         "language": field(data, "language", json!("")),
@@ -248,9 +252,9 @@ async fn decompile(config: &Config, binary: &str, function: &str) -> Result<Valu
 }
 
 fn xref_entries(data: &Value, address: &str) -> Result<Vec<Value>, Fail> {
-    let xrefs = prefix(&field(object(data)?, "xrefs", json!([])), 200)?;
+    let xrefs = value_prefix(&field(object(data)?, "xrefs", json!([])), 200)?;
     let mut entries = Vec::new();
-    for xref in iterate(Some(&xrefs))? {
+    for xref in iterate_or_empty(Some(&xrefs))? {
         let xref = object(&xref)?;
         entries.push(without_empty([
             ("from_address", field(xref, "from_address", json!(""))),

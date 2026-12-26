@@ -11,7 +11,7 @@ use std::sync::Arc;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
-use crate::python_text::read_text;
+use crate::python_file::{caught, python_path, read_text};
 use crate::python_tool::{error_json, pretty, python_error, python_tool, text_arg};
 use crate::reporting::kg::run_engagement;
 use crate::research::kg_record::{IngestWriter, LazyObservationStore};
@@ -38,9 +38,9 @@ fn call(name: &str, _: Option<&Path>, args: &Map<String, Value>) -> Result<Strin
 }
 
 fn scan_file(path: &str) -> Result<String, Fail> {
-    let source = match read_text(path) {
+    let source = match read_text(&python_path(path)) {
         Ok(source) => source,
-        Err(error) => return error.reply(),
+        Err(error) => return caught(error, &[]).map(error_json),
     };
     let findings = patterns::scan_solidity_source(&source)?;
     Ok(pretty(&json!({
@@ -55,9 +55,9 @@ async fn slither_ingest(
     state: &Value,
     writer: &dyn IngestWriter,
 ) -> Result<String, Fail> {
-    let data = match read_text(path) {
+    let data = match read_text(&python_path(path)) {
         Ok(data) => data,
-        Err(error) => return error.reply(),
+        Err(error) => return caught(error, &[]).map(error_json),
     };
     let engagement = match run_engagement(state) {
         Ok(engagement) => engagement.unwrap_or_else(|| LEGACY_ENGAGEMENT.into()),

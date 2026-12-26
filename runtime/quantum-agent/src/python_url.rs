@@ -4,9 +4,9 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use quantum_agent_harness::prelude::Fail;
 
-use super::threat_model::check_netloc;
-use crate::evidence::python_repr_str;
 use crate::python_tool::python_error;
+use crate::python_value::python_repr_str;
+use crate::research::threat_model::check_netloc;
 
 const MAX_URL_CHARS: usize = 65_536;
 const SUB_DELIMS: &str = "!$&'()*+,;=";
@@ -66,6 +66,11 @@ impl SplitUrl {
             Some((name, zone)) => format!("{}%{zone}", name.to_lowercase()),
             None => host.to_lowercase(),
         }
+    }
+
+    /// `parts.hostname`, `None` when the URL has none.
+    pub(crate) fn hostname_or_none(&self) -> Option<String> {
+        Some(self.hostname()).filter(|host| !host.is_empty())
     }
 
     /// `parts.port`: `None` when the URL gives none.
@@ -452,7 +457,7 @@ mod tests {
     use super::*;
     use crate::research::recon_replay::each_unit;
 
-    const UNITS: &str = include_str!("../../fixtures/parity-units/recon_text.json");
+    const UNITS: &str = include_str!("../fixtures/parity-units/recon_text.json");
 
     #[test]
     fn hostnames_match_recorded_python_calls() {

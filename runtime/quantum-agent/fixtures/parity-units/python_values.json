@@ -939,5 +939,236 @@
     "message": ""
    }
   }
+ ],
+ "repr": [
+  {
+   "value": "",
+   "expected": {
+    "text": "''"
+   }
+  },
+  {
+   "value": "a'b",
+   "expected": {
+    "text": "\"a'b\""
+   }
+  },
+  {
+   "value": "a\"b",
+   "expected": {
+    "text": "'a\"b'"
+   }
+  },
+  {
+   "value": "a'b\"c",
+   "expected": {
+    "text": "'a\\'b\"c'"
+   }
+  },
+  {
+   "value": "\\",
+   "expected": {
+    "text": "'\\\\'"
+   }
+  },
+  {
+   "value": null,
+   "expected": {
+    "text": "None"
+   }
+  },
+  {
+   "value": true,
+   "expected": {
+    "text": "True"
+   }
+  },
+  {
+   "value": [
+    1,
+    -0.0,
+    1e+16,
+    1e-05,
+    123456789.125
+   ],
+   "expected": {
+    "text": "[1, -0.0, 1e+16, 1e-05, 123456789.125]"
+   }
+  },
+  {
+   "value": {
+    "k": [
+     null,
+     {
+      "x'": "y"
+     }
+    ]
+   },
+   "expected": {
+    "text": "{'k': [None, {\"x'\": 'y'}]}"
+   }
+  },
+  {
+   "value": 123456789012345678901234567890,
+   "expected": {
+    "text": "123456789012345678901234567890"
+   }
+  },
+  {
+   "value": "a\u0000b",
+   "expected": {
+    "text": "'a\\x00b'"
+   }
+  },
+  {
+   "value": "a\tb",
+   "expected": {
+    "text": "'a\\tb'"
+   }
+  },
+  {
+   "value": "a\nb",
+   "expected": {
+    "text": "'a\\nb'"
+   }
+  },
+  {
+   "value": "a\rb",
+   "expected": {
+    "text": "'a\\rb'"
+   }
+  },
+  {
+   "value": "a\u001bb",
+   "expected": {
+    "text": "'a\\x1bb'"
+   }
+  },
+  {
+   "value": "a b",
+   "expected": {
+    "text": "'a b'"
+   }
+  },
+  {
+   "value": "a\u007fb",
+   "expected": {
+    "text": "'a\\x7fb'"
+   }
+  },
+  {
+   "value": "a\u0085b",
+   "expected": {
+    "text": "'a\\x85b'"
+   }
+  },
+  {
+   "value": "a\u00a0b",
+   "expected": {
+    "text": "'a\\xa0b'"
+   }
+  },
+  {
+   "value": "a\u00adb",
+   "expected": {
+    "text": "'a\\xadb'"
+   }
+  },
+  {
+   "value": "a\u00e9b",
+   "expected": {
+    "text": "'a\u00e9b'"
+   }
+  },
+  {
+   "value": "a\u0301b",
+   "expected": {
+    "text": "'a\u0301b'"
+   }
+  },
+  {
+   "value": "a\u0378b",
+   "expected": {
+    "text": "'a\\u0378b'"
+   }
+  },
+  {
+   "value": "a\u0600b",
+   "expected": {
+    "text": "'a\\u0600b'"
+   }
+  },
+  {
+   "value": "a\u200bb",
+   "expected": {
+    "text": "'a\\u200bb'"
+   }
+  },
+  {
+   "value": "a\u200db",
+   "expected": {
+    "text": "'a\\u200db'"
+   }
+  },
+  {
+   "value": "a\u2028b",
+   "expected": {
+    "text": "'a\\u2028b'"
+   }
+  },
+  {
+   "value": "a\u2060b",
+   "expected": {
+    "text": "'a\\u2060b'"
+   }
+  },
+  {
+   "value": "a\u3000b",
+   "expected": {
+    "text": "'a\\u3000b'"
+   }
+  },
+  {
+   "value": "a\u3042b",
+   "expected": {
+    "text": "'a\u3042b'"
+   }
+  },
+  {
+   "value": "a\ue000b",
+   "expected": {
+    "text": "'a\\ue000b'"
+   }
+  },
+  {
+   "value": "a\ufeffb",
+   "expected": {
+    "text": "'a\\ufeffb'"
+   }
+  },
+  {
+   "value": "a\ufffeb",
+   "expected": {
+    "text": "'a\\ufffeb'"
+   }
+  },
+  {
+   "value": "a\ud83d\ude00b",
+   "expected": {
+    "text": "'a\ud83d\ude00b'"
+   }
+  },
+  {
+   "value": "a\udb40\udc01b",
+   "expected": {
+    "text": "'a\\U000e0001b'"
+   }
+  },
+  {
+   "value": "a\udbff\udfffb",
+   "expected": {
+    "text": "'a\\U0010ffffb'"
+   }
+  }
  ]
 }

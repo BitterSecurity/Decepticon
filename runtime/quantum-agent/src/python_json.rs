@@ -1,5 +1,4 @@
-//! Python `json.loads`, `json.dumps`, `repr` and the container operations that
-//! ported tools apply to loaded values.
+//! Python `json.loads` and `json.dumps`.
 //!
 //! Numbers are stored in Python's text form, so `1e5` prints as `100000.0`.
 //! `NaN`, infinities and floats that overflow to them become `null`, because a
@@ -10,9 +9,10 @@ use std::fmt;
 use quantum_agent_harness::prelude::Fail;
 use quantum_agent_harness::quantum_agent::pycompat::py_float;
 use serde_json::{Map, Number, Value};
-use unicode_general_category::{GeneralCategory, get_general_category};
 
-use crate::python_tool::{python_error, type_name};
+use crate::python_file::decode_utf8;
+use crate::python_tool::python_error;
+use crate::python_value::python_number;
 
 /// Nesting that `loads` accepts, chosen to fit a 2 MiB worker stack.
 const MAX_DEPTH: usize = 500;
@@ -75,11 +75,14 @@ pub(crate) fn loads_finite(text: &str) -> Parsed<Value> {
 /// Python `json.loads(data)` for a UTF-8 body.
 pub(crate) fn loads_bytes(data: &[u8]) -> Parsed<Value> {
     let data = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
-    let text = std::str::from_utf8(data).map_err(|error| JsonError {
-        kind: "UnicodeDecodeError",
-        message: error.to_string(),
-    })?;
-    loads(text)
+    match decode_utf8(data.to_vec()) {
+        Ok(text) => loads(&text),
+        Err(Fail::Py(kind, message)) => Err(JsonError { kind, message }),
+        Err(other) => Err(JsonError {
+            kind: "UnicodeDecodeError",
+            message: format!("{other:?}"),
+        }),
+    }
 }
 
 impl<'a> Parser<'a> {
@@ -409,7 +412,10 @@ fn write_json(value: &Value, separators: (&str, &str), ascii: bool, out: &mut St
 }
 
 fn write_scalar(value: &Value, ascii: bool, out: &mut String) {
-    let text = value.to_string();
+    let text = match value {
+        Value::Number(number) => python_number(number),
+        other => other.to_string(),
+    };
     if !ascii {
         out.push_str(&text);
         return;
@@ -426,150 +432,11 @@ fn write_scalar(value: &Value, ascii: bool, out: &mut String) {
     }
 }
 
-/// Python `str(value)`.
-pub(crate) fn text(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        other => repr(other),
-    }
-}
-
-/// Python `repr(value)`.
-pub(crate) fn repr(value: &Value) -> String {
-    match value {
-        Value::Null => "None".into(),
-        Value::Bool(true) => "True".into(),
-        Value::Bool(false) => "False".into(),
-        Value::Number(number) => number.to_string(),
-        Value::String(text) => str_repr(text),
-        Value::Array(items) => {
-            let items: Vec<_> = items.iter().map(repr).collect();
-            format!("[{}]", items.join(", "))
-        }
-        Value::Object(map) => {
-            let items: Vec<_> = map
-                .iter()
-                .map(|(key, item)| format!("{}: {}", str_repr(key), repr(item)))
-                .collect();
-            format!("{{{}}}", items.join(", "))
-        }
-    }
-}
-
-fn printable(ch: char) -> bool {
-    use GeneralCategory::{
-        Control, Format, LineSeparator, ParagraphSeparator, PrivateUse, SpaceSeparator, Surrogate,
-        Unassigned,
-    };
-    ch == ' '
-        || !matches!(
-            get_general_category(ch),
-            Control
-                | Format
-                | LineSeparator
-                | ParagraphSeparator
-                | PrivateUse
-                | SpaceSeparator
-                | Surrogate
-                | Unassigned
-        )
-}
-
-pub(crate) fn str_repr(text: &str) -> String {
-    let quote = if text.contains('\'') && !text.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    let mut out = String::from(quote);
-    for ch in text.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            ch if ch == quote => {
-                out.push('\\');
-                out.push(ch);
-            }
-            ch if printable(ch) => out.push(ch),
-            ch => match u32::from(ch) {
-                code @ 0..=0xff => out.push_str(&format!("\\x{code:02x}")),
-                code @ 0x100..=0xffff => out.push_str(&format!("\\u{code:04x}")),
-                code => out.push_str(&format!("\\U{code:08x}")),
-            },
-        }
-    }
-    out.push(quote);
-    out
-}
-
-pub(crate) fn no_attribute(value: &Value, name: &str) -> Fail {
-    python_error(
-        "AttributeError",
-        format!("'{}' object has no attribute '{name}'", type_name(value)),
-    )
-}
-
-/// The text behind a Python string method call such as `value.lower()`.
-pub(crate) fn string<'a>(value: &'a Value, method: &str) -> Result<&'a str, Fail> {
-    value.as_str().ok_or_else(|| no_attribute(value, method))
-}
-
-/// The map behind a Python `value.items()`.
-pub(crate) fn items(value: &Value) -> Result<&Map<String, Value>, Fail> {
-    value
-        .as_object()
-        .ok_or_else(|| no_attribute(value, "items"))
-}
-
-/// The items of a Python `for item in value or []`.
-pub(crate) fn iterate(value: Option<&Value>) -> Result<Vec<Value>, Fail> {
-    match value {
-        None => Ok(Vec::new()),
-        Some(value) if !crate::python_tool::truthy(value) => Ok(Vec::new()),
-        Some(Value::Array(items)) => Ok(items.clone()),
-        Some(Value::Object(map)) => Ok(map.keys().cloned().map(Value::String).collect()),
-        Some(Value::String(text)) => Ok(text.chars().map(|ch| Value::String(ch.into())).collect()),
-        Some(other) => Err(python_error(
-            "TypeError",
-            format!("'{}' object is not iterable", type_name(other)),
-        )),
-    }
-}
-
-/// Python `needle in value`.
-pub(crate) fn contains(value: &Value, needle: &str) -> Result<bool, Fail> {
-    match value {
-        Value::Array(items) => Ok(items.iter().any(|item| item.as_str() == Some(needle))),
-        Value::Object(map) => Ok(map.contains_key(needle)),
-        Value::String(text) => Ok(text.contains(needle)),
-        other => Err(python_error(
-            "TypeError",
-            format!("argument of type '{}' is not iterable", type_name(other)),
-        )),
-    }
-}
-
-/// Python `value[:count]`.
-pub(crate) fn prefix(value: &Value, count: usize) -> Result<Value, Fail> {
-    match value {
-        Value::Array(items) => Ok(items.iter().take(count).cloned().collect()),
-        Value::String(text) => Ok(Value::String(text.chars().take(count).collect())),
-        Value::Object(_) => Err(python_error(
-            "KeyError",
-            format!("slice(None, {count}, None)"),
-        )),
-        other => Err(python_error(
-            "TypeError",
-            format!("'{}' object is not subscriptable", type_name(other)),
-        )),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::python_value::python_repr;
+    use crate::research::recon_replay::each_unit;
     use serde_json::json;
 
     #[test]
@@ -580,7 +447,7 @@ mod tests {
             let input = case["input"].as_str().unwrap();
             match loads(input) {
                 Ok(value) => {
-                    assert_eq!(repr(&value), case["repr"], "{input:?}");
+                    assert_eq!(python_repr(&value), case["repr"], "{input:?}");
                     assert_eq!(dumps(&value), case["dumps"], "{input:?}");
                     assert_eq!(dumps_ascii(&value), case["dumps_ascii"], "{input:?}");
                 }
@@ -590,6 +457,36 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The error type and text of `loads`, or `None`.
+    fn failure(input: &str) -> Option<Value> {
+        let error = loads(input).err()?;
+        Some(json!({"raises": error.kind, "message": error.to_string()}))
+    }
+
+    #[test]
+    fn loads_matches_the_calls_recorded_for_graph_and_recon_tools() {
+        let graph: Value =
+            serde_json::from_str(include_str!("../fixtures/parity-units/python_values.json"))
+                .unwrap();
+        for case in graph["loads"].as_array().unwrap() {
+            let input = case["text"].as_str().unwrap();
+            let actual = failure(input)
+                .unwrap_or_else(|| json!({"dumps": dumps_ascii(&loads(input).unwrap())}));
+            assert_eq!(actual, case["expected"], "{input:?}");
+        }
+        let recon = include_str!("../fixtures/parity-units/recon_text.json");
+        each_unit(recon, "json_loads", |args, expected| {
+            let input = args[0].as_str().unwrap();
+            let actual = failure(input).unwrap_or_else(|| loads(input).unwrap());
+            assert_eq!(actual, *expected, "{input:?}");
+        });
+    }
+
+    #[test]
+    fn dumps_prints_numbers_that_loads_did_not_read_as_python_does() {
+        assert_eq!(dumps(&json!([1e20, 1e-7, 1.0])), "[1e+20, 1e-07, 1.0]");
     }
 
     #[test]

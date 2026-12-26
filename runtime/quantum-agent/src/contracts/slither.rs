@@ -7,9 +7,10 @@ use indexmap::IndexMap;
 use quantum_agent_harness::prelude::Fail;
 use serde_json::{Map, Value, json};
 
-use crate::python_json::{dumps_ascii, loads, prefix, str_repr, string, text};
+use crate::python_json::{dumps_ascii, loads};
 use crate::python_text::splitlines;
 use crate::python_tool::{python_error, strip, truthy};
+use crate::python_value::{python_repr_str, string, text, value_prefix};
 use crate::research::kg_record::{IngestWriter, MISSING_ENV};
 
 const PROVENANCE: &str = "slither_ingest";
@@ -265,7 +266,7 @@ fn record_finding(observations: &mut Observations, finding: &Object) -> Result<(
             "ValueError",
             format!(
                 "slither finding for check={} is missing the stable 'id' field; upgrade slither to a version that emits per-finding sha3-256 ids (any release since 2020).",
-                str_repr(check)
+                python_repr_str(check)
             ),
         ));
     };
@@ -287,7 +288,7 @@ fn record_finding(observations: &mut Observations, finding: &Object) -> Result<(
         "impact": impact,
         "confidence": given(finding, "confidence", "Medium"),
         "description": description,
-        "markdown": prefix(&given(finding, "markdown", ""), 2000)?,
+        "markdown": value_prefix(&given(finding, "markdown", ""), 2000)?,
         "first_markdown_element": given(finding, "first_markdown_element", ""),
         "additional_fields": extra,
     });

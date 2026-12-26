@@ -16,6 +16,7 @@ use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
 use crate::evidence_chain::{GENESIS_PREV_HASH, record_hash, record_hmac};
+use crate::python_value::python_repr;
 
 const MANIFEST_NAME: &str = "chain-of-custody.jsonl";
 const SEAL_FIELDS: [&str; 4] = ["path", "sha256", "size", "sealed_at"];
@@ -679,126 +680,6 @@ fn stringify(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         other => python_repr(other),
-    }
-}
-
-pub(crate) fn python_repr(value: &Value) -> String {
-    match value {
-        Value::Null => "None".into(),
-        Value::Bool(true) => "True".into(),
-        Value::Bool(false) => "False".into(),
-        Value::Number(number) => python_number(number),
-        Value::String(text) => python_repr_str(text),
-        Value::Array(items) => format!(
-            "[{}]",
-            items.iter().map(python_repr).collect::<Vec<_>>().join(", ")
-        ),
-        Value::Object(map) => format!(
-            "{{{}}}",
-            map.iter()
-                .map(|(key, item)| format!("{}: {}", python_repr_str(key), python_repr(item)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
-fn python_number(number: &serde_json::Number) -> String {
-    let raw = number.to_string();
-    if raw.contains('.') || raw.contains('e') || raw.contains('E') {
-        python_float(number.as_f64().unwrap_or(f64::NAN))
-    } else {
-        raw
-    }
-}
-
-fn python_float(value: f64) -> String {
-    if value.is_nan() {
-        return "nan".into();
-    }
-    if value.is_infinite() {
-        return if value.is_sign_negative() {
-            "-inf".into()
-        } else {
-            "inf".into()
-        };
-    }
-    let sign = if value.is_sign_negative() { "-" } else { "" };
-    if value == 0.0 {
-        return format!("{sign}0.0");
-    }
-    let scientific = format!("{:e}", value.abs());
-    let (mantissa, exp_text) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exp: i32 = exp_text.parse().unwrap_or(0);
-    if !(-4..16).contains(&exp) {
-        let exp_sign = if exp < 0 { '-' } else { '+' };
-        return format!("{sign}{mantissa}e{exp_sign}{:02}", exp.abs());
-    }
-    format!("{sign}{}", python_fixed_float(mantissa, exp))
-}
-
-fn python_fixed_float(mantissa: &str, exp: i32) -> String {
-    let (whole, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits = format!("{whole}{frac}");
-    let point = whole.len() as i32 + exp;
-    if point <= 0 {
-        format!("0.{}{digits}", "0".repeat((-point) as usize))
-    } else if point as usize >= digits.len() {
-        format!("{digits}{}.0", "0".repeat(point as usize - digits.len()))
-    } else {
-        format!(
-            "{}.{}",
-            &digits[..point as usize],
-            &digits[point as usize..]
-        )
-    }
-}
-
-pub(crate) fn python_repr_str(text: &str) -> String {
-    let quote = if text.contains('\'') && !text.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
-    let mut out = String::from(quote);
-    for ch in text.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '\t' => out.push_str("\\t"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            c if c == quote => {
-                out.push('\\');
-                out.push(c);
-            }
-            c if keep_in_python_repr(c) => out.push(c),
-            c => push_unicode_escape(&mut out, c),
-        }
-    }
-    out.push(quote);
-    out
-}
-
-fn keep_in_python_repr(ch: char) -> bool {
-    ch == ' '
-        || ch.is_ascii_graphic()
-        || (!ch.is_ascii()
-            && !ch.is_control()
-            && !ch.is_whitespace()
-            && ch != '\u{feff}'
-            && ch != '\u{200b}'
-            && ch != '\u{200c}'
-            && ch != '\u{200d}')
-}
-
-fn push_unicode_escape(out: &mut String, ch: char) {
-    let code = ch as u32;
-    if code <= 0xff {
-        out.push_str(&format!("\\x{code:02x}"));
-    } else if code <= 0xffff {
-        out.push_str(&format!("\\u{code:04x}"));
-    } else {
-        out.push_str(&format!("\\U{code:08x}"));
     }
 }
 

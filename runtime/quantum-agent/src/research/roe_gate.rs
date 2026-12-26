@@ -15,10 +15,9 @@ use serde_json::{Map, Value, json};
 use url::Url;
 
 use super::probe_host::{HttpError, HttpRequest, HttpResponse, ProbeHost, send};
-use super::python_text::to_text;
-use super::python_url::{SplitUrl, httpx_url, url_join};
-use crate::evidence::python_repr_str;
 use crate::python_tool::{python_error, strip, truthy};
+use crate::python_url::{SplitUrl, httpx_url, url_join};
+use crate::python_value::{python_repr_str, text};
 use crate::sandbox::roe::matches_domain_glob;
 
 const MAX_REDIRECTS: usize = 5;
@@ -275,8 +274,8 @@ fn parse_rules(items: Option<&Value>) -> Vec<ScopeRule> {
             Value::Object(rule) => {
                 let target = rule.get("target").filter(|target| truthy(target))?;
                 Some(ScopeRule {
-                    pattern: to_text(target),
-                    kind: rule.get("type").map_or_else(|| "auto".into(), to_text),
+                    pattern: text(target),
+                    kind: rule.get("type").map_or_else(|| "auto".into(), text),
                 })
             }
             _ => None,

@@ -10,9 +10,10 @@ use super::kg_graph::{GraphTool, Prepare, Step, Store, graph_tool, neo4j_store};
 use super::kg_kali::json_report;
 use super::kg_recon::{host_node, missing_file};
 use crate::python_call::Args;
-use crate::python_file::{python_path, read_text_lossy, splitlines};
+use crate::python_file::{python_path, read_text_lossy};
+use crate::python_text::{prefix, splitlines};
 use crate::python_tool::strip;
-use crate::python_value::{first_given, given, prefix, text, text_or_empty};
+use crate::python_value::{first_given, given, text, text_or_empty};
 use crate::reporting::kg::KnowledgeGraph;
 
 static CME_SUCCESS: LazyLock<Regex> = LazyLock::new(|| {

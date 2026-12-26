@@ -6,10 +6,13 @@ use serde_json::{Map, Value, json};
 use super::kg_graph::{GraphTool, Prepare, Step, Store, graph_tool, neo4j_store};
 use super::kg_recon::{Listener, host_node, link_both, missing_file, report_rows, service_node};
 use crate::python_call::Args;
-use crate::python_file::{caught, loads, python_path, read_text, splitlines};
+use crate::python_file::{caught, python_path, read_text};
+use crate::python_json::loads;
+use crate::python_text::splitlines;
 use crate::python_tool::{object, strip};
+use crate::python_url::SplitUrl;
 use crate::python_value::{
-    Url, first_given, given, int, iterate, list_or_empty, string, text, text_or_empty,
+    first_given, given, int, iterate, iterate_or_empty, list_or_empty, string, text, text_or_empty,
 };
 use crate::reporting::kg::KnowledgeGraph;
 
@@ -65,9 +68,9 @@ fn dnsx_step(args: Args) -> Result<Step, Fail> {
 // ── Crawled and fuzzed pages ────────────────────────────────────────────────
 
 /// Python `urlparse(value)`, which accepts text only.
-fn parse_url(value: &Value) -> Result<(&str, Url), Fail> {
+fn parse_url(value: &Value) -> Result<(&str, SplitUrl), Fail> {
     let url = string(value, "decode")?;
-    Ok((url, Url::parse(url)?))
+    Ok((url, SplitUrl::parse(url)?))
 }
 
 /// Links a host, its entrypoint and the page behind it.
@@ -95,7 +98,7 @@ fn katana_record(graph: &mut KnowledgeGraph, row: &Map<String, Value>) -> Result
         return Ok(false);
     };
     let (endpoint, url) = parse_url(endpoint)?;
-    let Some(host) = url.hostname().map(|host| host.to_lowercase()) else {
+    let Some(host) = url.hostname_or_none().map(|host| host.to_lowercase()) else {
         return Ok(false);
     };
     let source = json!({"source": "katana"});
@@ -146,7 +149,7 @@ fn ffuf_record(graph: &mut KnowledgeGraph, row: &Map<String, Value>) -> Result<b
     };
     let (status, length) = (count_field(row, "status"), count_field(row, "length"));
     let (url, parsed) = parse_url(url)?;
-    let host = parsed.hostname().unwrap_or_default().to_lowercase();
+    let host = parsed.hostname().to_lowercase();
     let host_id = (!host.is_empty()).then(|| {
         let source = json!({"source": "ffuf"});
         host_node(graph, &host, &format!("host::{host}"), source)
@@ -169,7 +172,7 @@ fn ffuf_record(graph: &mut KnowledgeGraph, row: &Map<String, Value>) -> Result<b
 
 /// A whole JSON report, or the reply that explains why it cannot be read.
 pub(super) fn json_report(path: &str, tool: &str) -> Result<Result<Value, Step>, Fail> {
-    match read_text(&python_path(path)).and_then(|text| loads(&text)) {
+    match read_text(&python_path(path)).and_then(|text| Ok(loads(&text)?)) {
         Ok(report) => Ok(Ok(report)),
         Err(error) => {
             let error = caught(error, &[JSON_ERROR])?;
@@ -190,7 +193,7 @@ fn ffuf_step(args: Args) -> Result<Step, Fail> {
     let results = given(object(&report)?, "results").cloned();
     Step::change(move |graph| {
         let mut added = 0;
-        for row in iterate(results.as_ref())? {
+        for row in iterate_or_empty(results.as_ref())? {
             added += usize::from(ffuf_record(graph, object(&row)?)?);
         }
         Ok(json!({
@@ -248,12 +251,12 @@ fn masscan_entries(raw: &str) -> Result<Vec<Value>, Fail> {
     if raw.starts_with('[') {
         let end = if raw.ends_with(']') { "" } else { "]" };
         let array = format!("{}{end}", raw.trim_end_matches([',', '\n']));
-        return iterate(Some(&loads(&array)?));
+        return iterate(&loads(&array)?);
     }
     splitlines(raw)
         .into_iter()
         .filter(|line| !strip(line).is_empty())
-        .map(|line| loads(line.trim_end_matches(',')))
+        .map(|line| Ok(loads(line.trim_end_matches(','))?))
         .collect()
 }
 
@@ -307,7 +310,7 @@ fn masscan_change(graph: &mut KnowledgeGraph, entries: &[Value]) -> Result<Value
         let props = json!({"ip": ip, "source": "masscan"});
         let host = host_node(graph, ip, &format!("host::{ip}"), props);
         hosts += 1;
-        for port in iterate(given(entry, "ports"))? {
+        for port in iterate_or_empty(given(entry, "ports"))? {
             services += usize::from(masscan_port(graph, &host, ip, &port)?);
         }
     }

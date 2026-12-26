@@ -8,11 +8,11 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 
 use super::probe_host::{HttpRequest, HttpResponse, ProbeCall, probe_tool};
-use super::python_text::{prefix, regex, search};
-use super::python_url::SplitUrl;
 use super::roe_gate::{GateError, RoeRules, gated_get, refusal};
-use crate::evidence::python_repr_str;
+use crate::python_text::{prefix, regex, search};
 use crate::python_tool::{pretty, text_arg};
+use crate::python_url::SplitUrl;
+use crate::python_value::python_repr_str;
 
 const TIMEOUT: f64 = 15.0;
 /// Front-end markers sit early in a page; the rest is not worth the scan time.

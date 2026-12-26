@@ -7,11 +7,14 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 
 use super::kg_graph::{GraphTool, Step, Store, graph_tool, neo4j_store};
-use crate::evidence::python_repr;
 use crate::python_call::Args;
-use crate::python_file::{caught, dumps, loads, python_path, read_text};
+use crate::python_file::{caught, python_path, read_text};
+use crate::python_json::{dumps_ascii, loads};
+use crate::python_text::prefix;
 use crate::python_tool::{object, python_error, truthy, type_name};
-use crate::python_value::{first_given, float, given, iterate, or_null, prefix, string, text};
+use crate::python_value::{
+    first_given, float, given, iterate_or_empty, or_null, python_repr, string, text,
+};
 use crate::reporting::kg::KnowledgeGraph;
 
 static EMPTY: LazyLock<Map<String, Value>> = LazyLock::new(Map::new);
@@ -67,7 +70,7 @@ fn severity(
     if let Some(score) = score.and_then(float) {
         return Ok(score_severity(score));
     }
-    let tags = iterate(given(rule_props, "tags"))?;
+    let tags = iterate_or_empty(given(rule_props, "tags"))?;
     if let Some(severity) = tags.iter().find_map(tag_severity) {
         return Ok(severity);
     }
@@ -87,18 +90,18 @@ fn rule_key(id: &Value) -> Result<String, Fail> {
             "TypeError",
             format!("unhashable type: '{}'", type_name(id)),
         )),
-        other => Ok(dumps(other)),
+        other => Ok(dumps_ascii(other)),
     }
 }
 
 impl Rules {
     fn read(tool: &Map<String, Value>) -> Result<Self, Fail> {
         let mut rules = Self::default();
-        for rule in iterate(given(section(tool, "driver")?, "rules"))? {
+        for rule in iterate_or_empty(given(section(tool, "driver")?, "rules"))? {
             rules.add(&rule, true)?;
         }
-        for extension in iterate(given(tool, "extensions"))? {
-            for rule in iterate(given(object(&extension)?, "rules"))? {
+        for extension in iterate_or_empty(given(tool, "extensions"))? {
+            for rule in iterate_or_empty(given(object(&extension)?, "rules"))? {
                 rules.add(&rule, false)?;
             }
         }
@@ -200,7 +203,7 @@ fn message(result: &Map<String, Value>) -> Value {
 /// Python `f"{message[:80]}"`.
 fn message_start(message: &Value) -> Result<String, Fail> {
     match message {
-        Value::String(text) => Ok(prefix(text, 80)),
+        Value::String(text) => Ok(prefix(text, 80).into()),
         Value::Array(items) => {
             let start = items.iter().take(80).cloned().collect();
             Ok(python_repr(&Value::Array(start)))
@@ -236,7 +239,7 @@ fn add_rule_props(props: &mut Value, rule: &Map<String, Value>) -> Result<(), Fa
         return Ok(());
     };
     props["tags"] = tags.clone();
-    let cwes = cwes(&iterate(Some(tags))?);
+    let cwes = cwes(&iterate_or_empty(Some(tags))?);
     if !cwes.is_empty() {
         props["cwe"] = json!(cwes);
     }
@@ -288,7 +291,7 @@ fn add_result(
 
 fn ingest(graph: &mut KnowledgeGraph, sarif: &Value, hint: &str) -> Result<usize, Fail> {
     let mut total = 0;
-    for run in iterate(given(object(sarif)?, "runs"))? {
+    for run in iterate_or_empty(given(object(sarif)?, "runs"))? {
         let run = object(&run)?;
         let tool = section(run, "tool")?;
         let driver = section(tool, "driver")?;
@@ -298,7 +301,7 @@ fn ingest(graph: &mut KnowledgeGraph, sarif: &Value, hint: &str) -> Result<usize
             None => json!("unknown"),
         };
         let rules = Rules::read(tool)?;
-        for result in iterate(given(run, "results"))? {
+        for result in iterate_or_empty(given(run, "results"))? {
             add_result(graph, &scanner, &rules, &result)?;
             total += 1;
         }
@@ -308,7 +311,7 @@ fn ingest(graph: &mut KnowledgeGraph, sarif: &Value, hint: &str) -> Result<usize
 
 /// An unreadable report counts as one without results.
 fn ingest_file(graph: &mut KnowledgeGraph, path: &str, hint: &str) -> Result<usize, Fail> {
-    match read_text(&python_path(path)).and_then(|text| loads(&text)) {
+    match read_text(&python_path(path)).and_then(|text| Ok(loads(&text)?)) {
         Ok(sarif) => ingest(graph, &sarif, hint),
         Err(error) => caught(error, &["JSONDecodeError"]).map(|_| 0),
     }

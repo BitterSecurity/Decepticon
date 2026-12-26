@@ -12,8 +12,8 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 
 use super::probe_host::{HttpRequest, HttpResponse, ProbeCall, ProbeHost, probe_tool, send};
-use super::python_text::{regex, regex_error, split_lines};
 use super::roe_gate::RoeRules;
+use crate::python_text::{regex, regex_error, splitlines};
 use crate::python_tool::{pretty, python_error, text_arg, truthy};
 
 const TIMEOUT: f64 = 8.0;
@@ -89,7 +89,7 @@ pub(crate) fn find_secrets<'p>(
     patterns: impl Iterator<Item = &'p SecretPattern> + Clone,
 ) -> Result<Vec<Match>, Fail> {
     let mut found = Vec::new();
-    for (line, content) in (1..).zip(split_lines(text)) {
+    for (line, content) in (1..).zip(splitlines(text)) {
         for (pattern, compiled) in patterns.clone() {
             let mut seen = HashSet::new();
             for captures in compiled.captures_iter(content) {

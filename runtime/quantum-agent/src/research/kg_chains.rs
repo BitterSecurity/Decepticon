@@ -81,8 +81,8 @@ impl Step {
 impl Chain {
     fn read(row: &Value) -> Result<Self, Fail> {
         let row = object(row)?;
-        let nodes = iterate(row.get("path_nodes"))?;
-        let edges = iterate(row.get("path_edges"))?;
+        let nodes = row.get("path_nodes").map_or(Ok(Vec::new()), iterate)?;
+        let edges = row.get("path_edges").map_or(Ok(Vec::new()), iterate)?;
         // The first node is the entrypoint itself.
         let steps = nodes.iter().skip(1).enumerate();
         Ok(Self {

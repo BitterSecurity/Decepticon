@@ -43,6 +43,7 @@ pub(crate) mod python_file;
 pub(crate) mod python_json;
 pub(crate) mod python_text;
 pub(crate) mod python_tool;
+pub(crate) mod python_url;
 pub(crate) mod python_value;
 pub mod quantum_invocation;
 pub mod references;

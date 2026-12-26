@@ -9,6 +9,9 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Map, Value, json};
 
+use crate::python_file::decode_utf8;
+use crate::python_json::loads;
+
 pub(crate) const UNBOUND: &str = "no engagement workspace is bound to this tool call; the run state carries workspace_path and EngagementContextMiddleware binds it per call";
 
 /// One tool body: name, bound workspace, model arguments.
@@ -162,9 +165,7 @@ pub(crate) fn read_json(path: &Path) -> Result<Option<Value>, Fail> {
     let Ok(bytes) = fs::read(path) else {
         return Ok(None);
     };
-    let text = String::from_utf8(bytes)
-        .map_err(|error| python_error("UnicodeDecodeError", error.to_string()))?;
-    Ok(serde_json::from_str(&text).ok())
+    Ok(loads(&decode_utf8(bytes)?).ok())
 }
 
 #[cfg(test)]
