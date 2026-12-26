@@ -27,6 +27,7 @@ mod secret_promotion;
 pub mod secret_scanner;
 pub mod secret_validation;
 pub mod shared_notes;
+pub mod tech_detection;
 pub mod threat_model;
 pub mod traces;
 pub mod validate_finding;
