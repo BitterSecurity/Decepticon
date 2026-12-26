@@ -46,12 +46,17 @@ def uses_python_runtime(text):
     return False
 
 
+def has_langgraph_dev(text):
+    tokens = [token.rsplit("/", 1)[-1].lower() for token in text.split()]
+    return any(left == "langgraph" and right == "dev" for left, right in zip(tokens, tokens[1:]))
+
+
 def require_quantum_commands(services):
     langgraph = command_text(services["langgraph"])
     lowered = langgraph.lower()
     if (
         "decepticon-quantum-server" not in lowered
-        or "langgraph dev" in lowered
+        or has_langgraph_dev(langgraph)
         or uses_python_runtime(langgraph)
     ):
         raise ValueError("candidate command mismatch for langgraph")
