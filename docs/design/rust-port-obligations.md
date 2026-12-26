@@ -15,20 +15,6 @@ the obligation list; the map and the contract do not close an obligation.
 
 ## Open
 
-### Operator-configurable LLM timeout
-
-- Source: #1621, #1823. Python honors `DECEPTICON_LLM_TIMEOUT_SECONDS` (whole
-  request guard) and `DECEPTICON_LLM__TIMEOUT` (transport), and reports only
-  guard expiry as `LLMTimeoutError`.
-- Rust: #1846 reads the same two variables in `llm_timeout.rs` and applies them
-  when the runtime builds an OpenAI-compatible model. Unset values keep a 600 s
-  request deadline and a 120 s transport timeout. Request-deadline expiry is
-  rewritten to `LLM request timed out after N seconds`. The error kind remains
-  `OpenAITimeoutError`; Python raises `LLMTimeoutError`.
-- Closed by: the same environment variables control the Rust request and
-  transport timeouts, and a Rust guard expiry uses the Python timeout message.
-  The remaining gap is the Rust error kind.
-
 ### Windows event log append
 
 - Source: #1747. Python only runs inside Linux containers; the Rust runtime
@@ -58,6 +44,24 @@ the obligation list; the map and the contract do not close an obligation.
   error instead of an empty turn.
 
 ## Closed
+
+### Operator-configurable LLM timeout
+
+- Source: #1621, #1823. Python honors `DECEPTICON_LLM_TIMEOUT_SECONDS` (whole
+  request guard) and `DECEPTICON_LLM__TIMEOUT` (transport), and reports only
+  guard expiry as `LLMTimeoutError`.
+- Closed by: #1846 reads the same two variables in `llm_timeout.rs`. Unset
+  values keep a 600 s request deadline and a 120 s transport timeout. Quantum
+  owns the whole-request guard. `apply_llm_timeouts` leaves crate
+  `config.timeout` unset and keeps transport on `read_timeout`. Guard expiry
+  raises `LLMTimeoutError` with `LLM request timed out after N seconds`. A
+  transport timeout stays `OpenAITimeoutError`. `provider_failure` treats
+  `LLMTimeoutError` as a fallback trigger. Loopback hold-open checks:
+  request 0.2 s with transport 5 s printed
+  `LLMTimeoutError: LLM request timed out after 0.2 seconds`; request 5 s
+  with transport 0.2 s printed `OpenAITimeoutError: Request timed out.`.
+  `scripts/dev-rust.sh --focused +1.100 test --locked --offline --lib -- llm_timeout run_controls model_override --nocapture`
+  passed 28 tests, including the `LLMTimeoutError` fallback graph test.
 
 ### Quantum specialist task-return handling
 

@@ -130,7 +130,8 @@ fn emit_status(request: &ModelCall, role: &str, controls: &Map<String, Value>) {
 
 fn provider_failure(error: &Fail) -> bool {
     matches!(error, Fail::Py(kind, _) if matches!(*kind,
-        "OpenAIError" | "OpenAITimeoutError" | "OpenAIConnectionError" | "OpenAIRateLimitError"
+        "OpenAIError" | "OpenAITimeoutError" | "LLMTimeoutError" | "OpenAIConnectionError"
+        | "OpenAIRateLimitError"
         | "OpenAIAPIError" | "OpenAIStreamServerError" | "OpenAIModelNotFoundError"
         | "OpenAIContextOverflowError" | "OpenAIAPIContextOverflowError"
         | "OpenAIInvalidRequestError" | "OpenAIAuthenticationError"

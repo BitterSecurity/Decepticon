@@ -280,7 +280,7 @@ mod tests {
         assert_eq!(actual.default_headers[0].0, "X-Test-Proxy");
         assert!(matches!(&actual.api_key, ApiKey::File(path) if path == &key_file));
         let timeouts = crate::llm_timeout::resolve_llm_timeouts().expect("timeouts");
-        assert_eq!(actual.timeout, Some(timeouts.request));
+        assert_eq!(actual.timeout, None);
         assert_eq!(actual.read_timeout, timeouts.transport);
         assert_eq!(template.model, "default");
     }
