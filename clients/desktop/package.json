@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/verify-shell-marker.mjs && node scripts/verify-welcome-still.mjs",
     "typecheck": "tsc --noEmit",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "tauri:dev": "node ../../scripts/desktop/dev-tauri.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.5",

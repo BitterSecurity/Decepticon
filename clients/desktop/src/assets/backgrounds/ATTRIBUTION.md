@@ -4,7 +4,9 @@ The desktop day habitat uses an original generated landscape (`habitat-overcast-
 
 # Companion art
 
-`companion-open.webp` and `companion-blink.webp` are original generated Decepticon companion illustrations: a sitting gray tabby with open or closed eyes.
+**LiquiGlass (MS Choi 2026-12-26):** optical underlay only on the habitat workspace shell (`WorkspaceSurface`), the Manul desktop composer bar (`chat-workspace.tsx`), and the welcome `Decepticon` identity pill (`data-paw-rest`). Not on toolbar, window caption, rail, atmosphere switch, or welcome card.
+
+The welcome screen shows only `decepticon-motion/still.png` (transparent felt skink; SHA256 `4f0dd06c…8834c`, byte-identical to Manul `src/assets/brand/decepticon-motion/still.png`). No body text or in-app logo on the raster. MS Choi’s `desktop-welcome-skink.png` store reference is a screen capture for appearance only — do not bundle it. `decepticon-motion/*.webp` motion sprites are not used on the welcome screen. `npm run build` runs `scripts/verify-welcome-still.mjs` on the packaged still asset.
 
 # Workspace lake photography
 

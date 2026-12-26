@@ -6,12 +6,12 @@
   --nav-glass-depth: rgb(21 18 14 / .17);
   position: relative;
 }
-.desktop-companion[data-atmosphere=night] .glass-navigation {
-  --nav-glass-top: rgb(222 233 246 / .16);
-  --nav-glass-bottom: rgb(188 207 233 / .07);
-  --nav-glass-edge: rgb(225 235 255 / .16);
-  --nav-glass-glint: rgb(237 244 255 / .30);
-  --nav-glass-depth: rgb(0 0 0 / .34);
+.desktop-companion[data-backdrop=habitat] .glass-navigation {
+  --nav-glass-top: color-mix(in srgb, rgb(255 255 255 / .36), rgb(222 233 246 / .16) var(--habitat-night-mix));
+  --nav-glass-bottom: color-mix(in srgb, rgb(255 255 255 / .13), rgb(188 207 233 / .07) var(--habitat-night-mix));
+  --nav-glass-edge: color-mix(in srgb, rgb(255 255 255 / .34), rgb(225 235 255 / .16) var(--habitat-night-mix));
+  --nav-glass-glint: color-mix(in srgb, rgb(255 255 255 / .56), rgb(237 244 255 / .30) var(--habitat-night-mix));
+  --nav-glass-depth: color-mix(in srgb, rgb(21 18 14 / .17), rgb(0 0 0 / .34) var(--habitat-night-mix));
 }
 .desktop-companion .glass-navigation-plate {
   position: absolute;

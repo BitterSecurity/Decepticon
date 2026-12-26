@@ -1,8 +1,71 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod chrome;
 mod work;
 
+use std::path::PathBuf;
+
 use tauri::{Manager, path::BaseDirectory};
+
+fn debug_work_server_binary(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    if let Some(path) = std::env::var_os("DECEPTICON_DESKTOP_WORK_SERVER") {
+        return Ok(std::fs::canonicalize(path)?);
+    }
+    let resource = app.path().resolve(
+        if cfg!(windows) {
+            "work_server.exe"
+        } else {
+            "work_server"
+        },
+        BaseDirectory::Resource,
+    )?;
+    if resource.is_file() {
+        return Ok(resource);
+    }
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let repo = manifest
+        .ancestors()
+        .nth(3)
+        .ok_or("cannot locate repository root from Tauri manifest")?;
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo.join("target"));
+    for profile in ["debug", "release"] {
+        let name = if cfg!(windows) {
+            "work_server.exe"
+        } else {
+            "work_server"
+        };
+        let candidate = target.join(profile).join(name);
+        if candidate.is_file() {
+            return Ok(std::fs::canonicalize(candidate)?);
+        }
+    }
+    Err(format!(
+        "work_server binary not found; build runtime/quantum-agent work_server or set DECEPTICON_DESKTOP_WORK_SERVER (checked {})",
+        resource.display()
+    )
+    .into())
+}
+
+fn release_work_server_binary(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    Ok(app.path().resolve(
+        if cfg!(windows) {
+            "work_server.exe"
+        } else {
+            "work_server"
+        },
+        BaseDirectory::Resource,
+    )?)
+}
+
+fn work_server_binary(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    if cfg!(debug_assertions) {
+        debug_work_server_binary(app)
+    } else {
+        release_work_server_binary(app)
+    }
+}
 
 fn main() {
     let builder = tauri::Builder::default();
@@ -16,29 +79,14 @@ fn main() {
     }));
     builder
         .setup(|app| {
-            let binary = if cfg!(debug_assertions) {
-                if let Some(path) = std::env::var_os("DECEPTICON_DESKTOP_WORK_SERVER") {
-                    std::fs::canonicalize(path)?
-                } else {
-                    app.path().resolve(
-                        if cfg!(windows) {
-                            "work_server.exe"
-                        } else {
-                            "work_server"
-                        },
-                        BaseDirectory::Resource,
-                    )?
-                }
-            } else {
-                app.path().resolve(
-                    if cfg!(windows) {
-                        "work_server.exe"
-                    } else {
-                        "work_server"
-                    },
-                    BaseDirectory::Resource,
-                )?
-            };
+            let binary = work_server_binary(app)?;
+            if cfg!(debug_assertions) && !binary.is_file() {
+                return Err(format!(
+                    "work_server missing at {}; run scripts/desktop/dev-tauri.ps1 or build work_server",
+                    binary.display()
+                )
+                .into());
+            }
             let home = std::env::var_os("DECEPTICON_HOME")
                 .map(std::path::PathBuf::from)
                 .unwrap_or_else(|| {
@@ -53,6 +101,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            chrome::workspace_chrome,
             work::work_create,
             work::work_list,
             work::work_get,

@@ -1,0 +1,604 @@
+/* Decepticon Smoke / Landscape scene and optical tokens. One scene crosses the rail and shell. */
+.desktop-companion {
+  --scene-change: 1600ms ease-in-out;
+  --habitat-art: url("./assets/backgrounds/habitat-overcast-shore.webp");
+  --habitat-opacity: .49;
+  --habitat-floor: #e8e8e8;
+  --scene-floor: #e8e8e8;
+  --scene-control: rgb(255 255 255 / .72);
+  --scene-control-hover: rgb(255 255 255 / .9);
+  --scene-ink: #303030;
+  --scene-muted: #424242;
+  --shell-edge: rgb(255 255 255 / .2);
+  --shell-glint: rgb(255 255 255 / .38);
+  --shell-low: rgb(255 255 255 / .24);
+  --shell-shadow: rgb(32 32 32 / .14);
+  --shell-contact: rgb(24 24 24 / .2);
+  --lq-tint: rgb(248 248 248 / .52);
+  --lq-tint-deep: rgb(239 239 239 / .2);
+  --lq-rim-hi: rgb(255 255 255 / .82);
+  --lq-rim-lo: rgb(48 48 48 / .16);
+  --lq-shadow: 0 16px 48px -16px var(--shell-shadow), 0 2px 8px var(--shell-contact);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: var(--scene-floor);
+  color: var(--scene-ink);
+  transition: background-color var(--scene-change);
+}
+.dark .desktop-companion {
+  --scene-floor: #303030;
+  --scene-control: rgb(120 120 120 / .32);
+  --scene-control-hover: rgb(120 120 120 / .5);
+  --scene-ink: #f3f3f3;
+  --scene-muted: #d5d5d5;
+  --shell-edge: rgb(255 255 255 / .18);
+  --shell-glint: rgb(255 255 255 / .22);
+  --shell-low: rgb(255 255 255 / .13);
+  --shell-shadow: rgb(0 0 0 / .3);
+  --shell-contact: rgb(0 0 0 / .4);
+  --lq-tint: rgb(72 72 72 / .62);
+  --lq-tint-deep: rgb(38 38 38 / .38);
+  --lq-rim-hi: rgb(255 255 255 / .36);
+  --lq-rim-lo: rgb(0 0 0 / .24);
+}
+/* One photo and camera position. Only the lighting changes. */
+.desktop-habitat-tone, .appearance-scene[data-scene="habitat"] {
+  --scene-art: var(--habitat-art);
+  --scene-position: center 50%;
+  --habitat-light: radial-gradient(ellipse 75% 37% at 34% 46%, rgb(255 156 91 / .37), transparent 78%),
+    linear-gradient(155deg, rgb(229 140 139 / .14), transparent 62%);
+}
+:is(.desktop-habitat-tone,.appearance-scene)[data-habitat-phase="day"] { --scene-brightness: 1.14; }
+:is(.desktop-habitat-tone,.appearance-scene)[data-habitat-phase="dusk"] {
+  --scene-brightness: .81;
+  --scene-sepia: .50;
+  --scene-saturation: 1.37;
+  --habitat-light-opacity: .92;
+}
+:is(.desktop-habitat-tone,.appearance-scene)[data-habitat-phase="night"] {
+  --habitat-floor: #0b0b0b;
+  --habitat-opacity: .71;
+  --scene-brightness: .29;
+  --scene-saturation: 0;
+}
+:is([data-backdrop="lake"] .desktop-habitat-tone, .appearance-scene[data-scene="lake"]) {
+  --scene-art: url("../assets/backgrounds/daybreak-lake.webp?no-inline");
+}
+:is([data-backdrop="lake"] .desktop-habitat-tone, .appearance-scene[data-scene="lake"])[data-habitat-phase="night"] {
+  --scene-art: url("../assets/backgrounds/midnight-lake.webp?no-inline");
+  --scene-brightness: .82;
+  --scene-saturation: .84;
+}
+.desktop-habitat-layer,
+.desktop-habitat-tone,
+.desktop-habitat-tone::before,
+.desktop-habitat-tone::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* One reversible timeline. Blend finished color grades instead of rotating hues. */
+@property --habitat-lighting {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.desktop-habitat-layer {
+  z-index: -1;
+}
+:root:has(.desktop-companion[data-backdrop]) {
+  transition: --habitat-lighting 3200ms ease-in-out;
+  --habitat-sunset: clamp(0, min(calc(2 * var(--habitat-lighting)), calc(2 - 2 * var(--habitat-lighting))), 1);
+  --habitat-night: clamp(0, calc((var(--habitat-lighting) - .40) / .60), 1);
+  --habitat-night-mix: calc(100% * var(--habitat-night));
+  --habitat-warmth: calc(26% * var(--habitat-sunset));
+  /* Keep text legible as the surfaces pass through mid-gray. */
+  --habitat-ink-mix: clamp(0%, calc((var(--habitat-night) - .55) * 5000%), 100%);
+  --background: color-mix(in srgb, #f8f9fb, #111111 var(--habitat-night-mix));
+  --canvas: color-mix(in srgb, color-mix(in srgb, #e8e8e8, #ecd9c8 var(--habitat-warmth)), #0b0b0b var(--habitat-night-mix));
+  --card: color-mix(in srgb, #ffffff, #1a1a1a var(--habitat-night-mix));
+  --popover: color-mix(in srgb, #ffffff, #222222 var(--habitat-night-mix));
+  --secondary: color-mix(in srgb, #f2f0ed, #252525 var(--habitat-night-mix));
+  --muted: color-mix(in srgb, #eef0f3, #232323 var(--habitat-night-mix));
+  --accent: color-mix(in srgb, #e9e5e0, #333333 var(--habitat-night-mix));
+  --border: color-mix(in srgb, #dce1e8, #3b3b3b var(--habitat-night-mix));
+  --input: color-mix(in srgb, #7b8594, #858585 var(--habitat-night-mix));
+  --foreground: color-mix(in srgb, #20242b, #efefef var(--habitat-ink-mix));
+  --muted-foreground: color-mix(in srgb, #4e5360, #bdbdbd var(--habitat-ink-mix));
+  --primary: color-mix(in srgb, #413d39, #e4ddd6 var(--habitat-ink-mix));
+  --primary-foreground: color-mix(in srgb, #ffffff, #22201e var(--habitat-ink-mix));
+  --primary-hover: color-mix(in srgb, #514a42, #f5ede5 var(--habitat-ink-mix));
+  --link: var(--primary);
+  --ring: var(--primary);
+  --info: var(--primary);
+  --info-surface: var(--accent);
+  --destructive: color-mix(in srgb, #b42332, #ffadb4 var(--habitat-ink-mix));
+
+  /* Small controls share the scene's optical underlay. */
+  --control-base: color-mix(in srgb, rgb(255 255 255 / .78), rgb(34 33 32 / .92) var(--habitat-ink-mix));
+  --control-glint: color-mix(in srgb, rgb(255 255 255 / .86), rgb(255 247 235 / .15) var(--habitat-ink-mix));
+  --control-contact: color-mix(in srgb, rgb(32 28 24 / .16), rgb(0 0 0 / .5) var(--habitat-ink-mix));
+  --control-wash: color-mix(in srgb, var(--foreground) 6%, var(--control-base));
+  --control-highlight: color-mix(in srgb, var(--foreground) 15%, var(--control-base));
+  --control-edge: color-mix(in srgb, var(--foreground) 26%, transparent);
+  --control-field-edge: color-mix(in srgb, var(--foreground) 54%, transparent);
+  --control-rim: inset 0 1px var(--control-glint), 0 2px 5px -2px var(--control-contact);
+  --control-light: linear-gradient(155deg, color-mix(in srgb, var(--control-glint) 40%, transparent), transparent 66%);
+}
+
+:root:has(.desktop-companion[data-backdrop][data-habitat-phase="dusk"]) { --habitat-lighting: .5; }
+:root:has(.desktop-companion[data-backdrop][data-habitat-phase="night"]) { --habitat-lighting: 1; }
+
+.desktop-companion[data-backdrop] {
+  background-color: var(--canvas);
+  transition: none;
+  --scene-ink: var(--foreground);
+  --scene-muted: var(--muted-foreground);
+  --scene-control: color-mix(in srgb, color-mix(in srgb, rgb(255 255 255 / .72), rgb(255 240 225 / .72) var(--habitat-warmth)),
+    rgb(26 26 26 / .92) var(--habitat-night-mix));
+  --scene-control-hover: color-mix(in srgb, rgb(255 255 255 / .90), rgb(45 45 45 / .94) var(--habitat-night-mix));
+  --shell-edge: color-mix(in srgb, rgb(255 255 255 / .20), rgb(232 232 232 / .17) var(--habitat-night-mix));
+  --shell-glint: color-mix(in srgb, rgb(255 255 255 / .38), rgb(232 232 232 / .17) var(--habitat-night-mix));
+  --shell-low: color-mix(in srgb, rgb(255 255 255 / .24), rgb(142 142 142 / .12) var(--habitat-night-mix));
+  --shell-contact: color-mix(in srgb, rgb(24 24 24 / .20), rgb(0 0 0 / .72) var(--habitat-night-mix));
+  --shell-shadow: color-mix(in srgb, rgb(32 32 32 / .14), rgb(0 0 0 / .54) var(--habitat-night-mix));
+  --lq-tint: color-mix(in srgb, rgb(248 248 248 / .52), rgb(20 20 20 / .34) var(--habitat-night-mix));
+  --lq-tint-deep: color-mix(in srgb, rgb(239 239 239 / .20), rgb(7 7 7 / .16) var(--habitat-night-mix));
+  --lq-rim-hi: color-mix(in srgb, rgb(255 255 255 / .82), rgb(228 228 228 / .23) var(--habitat-night-mix));
+  --lq-rim-lo: color-mix(in srgb, rgb(48 48 48 / .16), rgb(1 1 1 / .66) var(--habitat-night-mix));
+  --lq-backdrop-brightness: calc(1 - .14 * var(--habitat-night));
+  --lq-refract-brightness: calc(1 - .28 * var(--habitat-night));
+  --lq-specular-gain: calc(1 - .40 * var(--habitat-night));
+}
+
+.desktop-companion[data-backdrop] .desktop-workspace::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  border-top: 1px solid rgb(235 235 235 / .36);
+  opacity: var(--habitat-night);
+}
+
+.desktop-companion[data-backdrop] :is(.liqui-glass__specular--light, .liqui-glass__specular--dark) {
+  display: block;
+}
+.desktop-companion[data-backdrop] .liqui-glass__specular--light {
+  --lq-specular-tone: calc(1 - var(--habitat-night));
+}
+.desktop-companion[data-backdrop] .liqui-glass__specular--dark {
+  --lq-specular-tone: var(--habitat-night);
+}
+.desktop-habitat-tone { background-color: var(--habitat-floor); }
+.desktop-habitat-tone[data-habitat-phase="dusk"] {
+  opacity: clamp(0, calc(var(--habitat-lighting) / .34), 1);
+}
+.desktop-habitat-tone[data-habitat-phase="night"] {
+  opacity: clamp(0, calc((var(--habitat-lighting) - .66) / .34), 1);
+}
+.desktop-habitat-tone::before {
+  content: "";
+  inset: -2px;
+  background: var(--scene-art) var(--scene-position) / cover no-repeat;
+  opacity: var(--habitat-opacity);
+  filter: blur(1px) brightness(var(--scene-brightness, 1)) sepia(var(--scene-sepia, 0))
+    hue-rotate(var(--scene-hue, 0deg)) saturate(var(--scene-saturation, 1));
+}
+.desktop-habitat-tone[data-habitat-phase="dusk"]::after {
+  content: "";
+  background: var(--habitat-light);
+  opacity: var(--habitat-light-opacity);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:has(.desktop-companion[data-backdrop]),
+  .desktop-companion, .desktop-habitat-layer { transition: none; }
+  .desktop-habitat-tone:is([data-habitat-phase="dusk"],[data-habitat-phase="night"]) { opacity: 0 !important; }
+  .desktop-companion[data-habitat-phase="dusk"] .desktop-habitat-tone[data-habitat-phase="dusk"],
+  .desktop-companion[data-habitat-phase="night"] .desktop-habitat-tone:is([data-habitat-phase="dusk"],[data-habitat-phase="night"]) { opacity: 1 !important; }
+}
+.desktop-companion .desktop-workspace {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  color: var(--scene-ink);
+  box-shadow: inset 0 1px 0 var(--shell-glint),
+    inset 0 4px 6px -5px var(--shell-glint), inset 0 -1px 0 var(--shell-low),
+    inset 0 -5px 8px -7px var(--shell-low), 0 2px 6px -2px var(--shell-contact),
+    0 8px 36px -12px var(--shell-shadow);
+}
+.desktop-companion .desktop-workspace { border: 0; border-radius: 28px; }
+/* Taper the workspace lens as the background and palette move through sunset. */
+.desktop-companion[data-backdrop] .desktop-workspace > .manul-saas-optical-underlay {
+  --lq-refraction-gain: calc(.77 - .25 * var(--habitat-lighting) + .32 * var(--habitat-sunset));
+  --lq-specular-gain: calc(.84 - .43 * var(--habitat-lighting) + .39 * var(--habitat-sunset));
+}
+.desktop-companion[data-backdrop] .desktop-workspace > .manul-saas-optical-underlay::after {
+  content: "";
+  position: absolute; inset: 0; z-index: 2;
+  border-radius: inherit; pointer-events: none;
+  background: radial-gradient(ellipse 63% 20% at 32% 0%, rgb(255 255 255 / .28), transparent 72%);
+  opacity: calc(.08 + .22 * var(--habitat-sunset) - .04 * var(--habitat-lighting));
+}
+.desktop-companion .liqui-glass.manul-saas-optical-underlay {
+  display: block; position: absolute; inset: 0;
+  width: 100%; height: 100%; z-index: -1; border-radius: inherit; pointer-events: none;
+}
+.dark .desktop-companion .liqui-glass--clear {
+  --lq-clear-wash: rgb(48 48 48 / .55);
+  --lq-clear-wash-deep: rgb(38 38 38 / .48);
+}
+.desktop-companion[data-backdrop] .liqui-glass--clear {
+  --lq-clear-wash: color-mix(in srgb, rgb(255 255 255 / .55), rgb(17 17 17 / .77) var(--habitat-night-mix));
+  --lq-clear-wash-deep: color-mix(in srgb, rgb(255 255 255 / .42), rgb(5 5 5 / .72) var(--habitat-night-mix));
+}
+
+.desktop-companion .desktop-layout { padding: 8px 12px 12px 0; }
+.desktop-companion :is(.desktop-rail,.desktop-toolbar) { color: var(--scene-ink); }
+.desktop-companion .desktop-toolbar button { color: var(--scene-muted); }
+.desktop-toolbar-glass {
+  position: relative; isolation: isolate;
+  display: flex; flex: none; align-items: center; gap: 2px;
+  padding: 0 3px; border: 1px solid var(--shell-edge); border-radius: 999px;
+  box-shadow: inset 0 1px var(--shell-glint), 0 4px 12px -8px var(--shell-contact);
+}
+.desktop-toolbar-glass > button, .desktop-caption > .contents > button { width: 30px; height: 30px; border-radius: 50%; }
+.desktop-toolbar-glass .desktop-menubar { margin-inline-start: 3px; }
+.desktop-toolbar-glass .desktop-menubar button { height: 30px; border-radius: 999px; }
+.desktop-toolbar-glass button:enabled:is(:hover,[aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--scene-ink) 10%, transparent);
+}
+.desktop-toolbar-glass > button.desktop-caption-close:hover {
+  background: var(--window-close-hover);
+  color: var(--window-close-foreground);
+}
+.desktop-companion .desktop-brand-row button:is(:hover,:active,[aria-current="page"]) { background: transparent; }
+.desktop-companion .desktop-brand-row button:hover { opacity: .84; }
+/* The scenic rail uses the white brand mark seen in the desktop preview. */
+.desktop-companion .desktop-brand-row .manul-logo {
+  filter: brightness(0) invert(1) drop-shadow(0 1px 2px rgb(0 0 0 / .75));
+}
+.desktop-companion .desktop-side-panel { color: var(--foreground); }
+.desktop-workspace .appearance-settings :is(p,.appearance-label),
+.desktop-workspace .desktop-connection-card[data-layout="catalog"] p:not(.desktop-error) {
+  color: var(--scene-muted);
+}
+.desktop-workspace .appearance-option:has(input:checked) .appearance-label {
+  color: var(--scene-ink);
+}
+.desktop-side-panel { background: var(--card); }
+.desktop-workspace .desktop-bar::before {
+  background: linear-gradient(180deg,var(--scene-control),transparent);
+}
+/* Keep the cutout in front of the upper rim, so its paws sit on the glass. */
+.desktop-bar .desktop-identity > .manul-avatar { z-index: 1; }
+.desktop-workspace .desktop-bar .desktop-identity-labels[data-paw-rest] {
+  position: relative; isolation: isolate;
+  min-width: 102px; margin-top: calc(-1 * var(--felt-glass-tuck, 10px)); padding: 10px 14px 4px;
+  border: 1px solid var(--shell-edge); border-radius: 999px;
+  background: transparent;
+  box-shadow: inset 0 1px var(--shell-glint), 0 5px 14px -8px var(--shell-shadow);
+}
+/* A small, neutral contact shadow stays on the glass. The transparent fur
+   and feet render above it, not behind a blurred or clipped overlay. */
+.desktop-companion-selector [data-paw-rest]::after {
+  content: ""; position: absolute; pointer-events: none;
+  inset: 0 15% auto; height: 8px;
+  background: radial-gradient(ellipse at 50% 0%, var(--shell-shadow), transparent 69%);
+  opacity: .28;
+}
+@media (forced-colors: active), (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .desktop-companion-selector [data-paw-rest]::after { display: none; }
+}
+.desktop-workspace .desktop-presence { color: var(--scene-muted); }
+
+/* Clear lenses sample the live backdrop. Only the rim adds neutral light. */
+.desktop-companion .desktop-selection-lens {
+  isolation: isolate;
+  --lq-tint: rgb(255 255 255 / .08);
+  --lq-tint-deep: transparent;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--scene-ink) 25%, transparent);
+}
+
+.desktop-companion .desktop-atmosphere-switch {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 96px;
+  height: 34px;
+  flex: none;
+  padding: 0 2px;
+  border-radius: 999px;
+  border: 1px solid var(--shell-edge);
+}
+.desktop-companion .desktop-atmosphere-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: calc(100% / 6 - 13px);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: left 420ms var(--ds-motion-ease), opacity 240ms ease;
+}
+.desktop-atmosphere-switch[data-phase="dusk"] .desktop-atmosphere-switch-thumb { left: calc(50% - 13px); }
+.desktop-atmosphere-switch[data-phase="night"] .desktop-atmosphere-switch-thumb { left: calc(100% * 5 / 6 - 13px); }
+/* Compact sidebar rotates the layout while keeping the same focusable choices. */
+.desktop-rail[data-expanded="false"] .desktop-atmosphere-switch {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(3, 1fr);
+  width: 34px;
+  height: 96px;
+  padding: 2px 0;
+}
+.desktop-rail[data-expanded="false"] .desktop-atmosphere-switch .desktop-atmosphere-switch-thumb {
+  left: 3px;
+  top: calc(100% / 6 - 13px);
+  transition-property: top, opacity;
+}
+.desktop-rail[data-expanded="false"] .desktop-atmosphere-switch[data-phase="dusk"] .desktop-atmosphere-switch-thumb { top: calc(50% - 13px); }
+.desktop-rail[data-expanded="false"] .desktop-atmosphere-switch[data-phase="night"] .desktop-atmosphere-switch-thumb { top: calc(100% * 5 / 6 - 13px); }
+.desktop-atmosphere-switch:not([data-phase]) .desktop-atmosphere-switch-thumb { opacity: 0; }
+.desktop-atmosphere-switch label { position: relative; display: grid; place-items: center; cursor: pointer; }
+.desktop-atmosphere-switch label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.desktop-atmosphere-switch label > span {
+  display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%;
+  color: var(--scene-muted); pointer-events: none;
+}
+.desktop-atmosphere-switch label:has(:checked) > span { color: var(--scene-ink); }
+.desktop-atmosphere-switch label:has(:focus-visible) > span { outline: 2px solid var(--ring); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .desktop-companion :is(.desktop-atmosphere-switch-thumb,.desktop-composer-mode .desktop-composer-mode-current) { transition: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .desktop-atmosphere-switch .desktop-atmosphere-switch-thumb { display: none; }
+  .desktop-atmosphere-switch label > span { color: var(--foreground); filter: none; }
+  .desktop-atmosphere-switch label:has(:checked) > span {
+    background: var(--card); color: var(--foreground); outline: 1px solid currentColor;
+    box-shadow: none; transition: none;
+  }
+}
+
+/* The composer already supplies refraction; use its material tokens for the raised control. */
+.desktop-companion .desktop-composer-action {
+  --action-wash: color-mix(in srgb, var(--scene-control-hover) 83%, transparent);
+  --action-wash-low: color-mix(in srgb, var(--scene-control) 55%, transparent);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--scene-ink) 24%, var(--shell-edge));
+  background: linear-gradient(155deg, var(--action-wash), var(--action-wash-low));
+  color: var(--scene-ink);
+  box-shadow: inset 0 1px 0 var(--shell-glint), inset 0 -1px 0 var(--shell-low),
+    0 2px 5px -2px var(--shell-contact);
+  opacity: 1;
+  translate: none;
+  transition: background-color 140ms ease-out, scale 120ms ease-out, box-shadow 140ms ease-out;
+}
+.desktop-companion .desktop-composer-action:disabled {
+  --action-wash: color-mix(in srgb, var(--scene-control) 35%, transparent);
+  --action-wash-low: transparent;
+  color: var(--scene-muted);
+  border-color: var(--shell-edge);
+  box-shadow: inset 0 1px 0 var(--shell-low);
+}
+.desktop-companion .desktop-composer-action:enabled:hover {
+  background-color: color-mix(in srgb, var(--scene-ink) 9%, transparent);
+}
+.desktop-companion .desktop-composer-action:enabled:active { scale: .94; }
+.desktop-companion .desktop-composer-action:focus-visible {
+  outline: 2px solid var(--scene-ink);
+  outline-offset: 2px;
+}
+.desktop-companion .desktop-composer-action[data-action="send"] svg { stroke-width: 2.5; }
+.desktop-companion .desktop-composer-action[data-action="stop"] svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-companion .desktop-composer-action { transition-property: none; }
+  .desktop-companion .desktop-composer-action:enabled:active { scale: none; }
+}
+
+.desktop-workspace .desktop-composer-mode { border-color: var(--shell-edge); }
+.desktop-workspace .desktop-composer-mode .desktop-composer-mode-current {
+  color: var(--scene-ink);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--scene-control-hover) 38%, transparent),
+    color-mix(in srgb, var(--scene-control) 24%, transparent));
+  box-shadow: inset 0 0 0 1px var(--shell-glint), inset 0 -1px 0 var(--shell-low);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .desktop-workspace .desktop-composer-mode .desktop-composer-mode-current {
+    background: var(--card);
+    outline: 1px solid currentColor;
+    box-shadow: none;
+  }
+}
+.desktop-workspace .desktop-composer-mode,
+.desktop-workspace .desktop-composer-mode > :is(span,button) { border-radius: 999px; }
+.desktop-workspace :is(.desktop-limit,.desktop-chat-incomplete) { color: var(--scene-muted); }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .desktop-companion, .dark .desktop-companion,
+  .desktop-companion[data-backdrop] {
+    --scene-ink: var(--foreground); --scene-muted: var(--muted-foreground);
+    --scene-control: var(--card); --scene-control-hover: var(--accent);
+    --shell-edge: var(--border); --shell-glint: transparent;
+    background: var(--canvas);
+    transition: none;
+  }
+  .desktop-companion[data-backdrop] { background: var(--canvas); }
+  .desktop-habitat-layer,
+  .desktop-companion[data-backdrop] .desktop-workspace::after,
+  .desktop-companion .liqui-glass.manul-saas-optical-underlay { display: none; }
+  .desktop-companion .desktop-brand-row .manul-logo { filter: none; }
+  .dark .desktop-companion .desktop-brand-row .manul-logo { filter: invert(1); }
+  .desktop-toolbar-glass,
+  .desktop-workspace .desktop-bar .desktop-identity-labels[data-paw-rest] {
+    background: var(--card); box-shadow: none;
+  }
+  .desktop-companion .desktop-composer-action,
+  .desktop-companion .desktop-composer-action:enabled:hover {
+    background: var(--card);
+    color: var(--foreground);
+    border-color: currentColor;
+    box-shadow: none;
+  }
+  .desktop-companion .desktop-composer-action:disabled { color: var(--muted-foreground); }
+  .desktop-companion .desktop-workspace,
+  .desktop-companion .desktop-composer-bar,
+  .desktop-workspace .desktop-bar::before {
+    background: var(--card); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .desktop-companion .desktop-composer-action:enabled { border-color: ButtonText; }
+  .desktop-companion .desktop-composer-action:disabled { border-color: GrayText; }
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) ::selection {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--primary);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) :is(
+  [data-button-variant]:not([data-button-variant="link"], [data-button-variant="ghost"]),
+  [data-button-variant="ghost"]:not(.desktop-caption-close):is(:enabled:hover, [aria-expanded="true"]),
+  [data-slot="input"]:not(.provider-search input), textarea:not([data-slot="input-group-control"]),
+  [data-slot="tabs-list"][data-variant="default"],
+  [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"][data-active],
+  [data-slot="switch"], select, .provider-category, .provider-search,
+  :is(.provider-group-button, .desktop-message-search-result):enabled:is(:hover, :focus-visible),
+  [role^="menuitem"][data-highlighted]
+) {
+  background-color: var(--control-fill, var(--control-base));
+  background-image: var(--control-light);
+  border-color: var(--control-border, var(--control-edge));
+  box-shadow: var(--control-rim);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) :is(
+  [data-button-variant="default"],
+  [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"][data-active],
+  [role^="menuitem"][data-highlighted]
+) {
+  --control-fill: var(--control-highlight);
+  color: var(--foreground);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) :where(
+  [data-button-variant]:not([data-button-variant="link"]):is(:enabled:hover, [aria-expanded="true"]),
+  [data-slot="switch"]:enabled:hover,
+  .provider-category:is(:enabled:hover, [aria-expanded="true"]),
+  :is(.provider-group-button, .desktop-message-search-result):enabled:is(:hover, :focus-visible)
+) {
+  --control-fill: var(--control-wash);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) [data-button-variant="default"]:enabled:hover {
+  --control-fill: color-mix(in srgb, var(--foreground) 6%, var(--control-highlight));
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) :is(
+  [data-slot="input"], textarea:not([data-slot="input-group-control"]), [data-slot="switch"], select, .provider-search
+) {
+  --control-border: var(--control-field-edge);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch"][data-checked] {
+  --control-fill: var(--primary);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch"][data-checked]:enabled:hover {
+  --control-fill: var(--primary-hover);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch-thumb"] {
+  background: var(--foreground);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch-thumb"][data-checked] {
+  background: var(--primary-foreground);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) :is(
+  [data-button-variant="destructive"], [data-button-variant="destructive"]:enabled:hover,
+  [data-button-variant][aria-invalid="true"], [data-slot="input"][aria-invalid="true"],
+  textarea:not([data-slot="input-group-control"])[aria-invalid="true"], [data-slot="switch"][aria-invalid="true"]
+) {
+  --control-border: color-mix(in srgb, var(--destructive) 66%, transparent);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) [data-button-variant="destructive"] {
+  --control-fill: color-mix(in srgb, var(--destructive) 12%, var(--control-base));
+  color: var(--destructive);
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) [data-button-variant="destructive"]:enabled:hover {
+  --control-fill: color-mix(in srgb, var(--destructive) 20%, var(--control-base));
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) :is(
+  [data-button-variant], [data-slot="input"]:not(.provider-search input), textarea:not([data-slot="input-group-control"]),
+  [data-slot="switch"], [data-slot="tabs-trigger"], select,
+  .provider-group-button, .desktop-message-search-result
+):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+:where(:root:has(.desktop-companion[data-backdrop])) .provider-search input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root:has(.desktop-companion[data-backdrop]) {
+    --control-base: var(--card);
+    --control-wash: var(--secondary);
+    --control-highlight: var(--accent);
+    --control-edge: var(--input);
+    --control-field-edge: var(--input);
+    --control-rim: none;
+    --control-light: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:has(.desktop-companion[data-backdrop])) :is(
+    [data-button-variant], [data-slot="input"], textarea:not([data-slot="input-group-control"]), [data-slot="switch"],
+    [data-slot="switch-thumb"], [data-slot="tabs-list"], [data-slot="tabs-trigger"]
+  ) {
+    transition-property: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :root:has(.desktop-companion[data-backdrop]) {
+    --control-edge: ButtonText;
+    --control-field-edge: ButtonText;
+  }
+  :where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch"] {
+    forced-color-adjust: none;
+    background-color: ButtonFace;
+  }
+  :where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch"][data-checked] {
+    background-color: Highlight;
+  }
+  :where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch-thumb"] {
+    background: ButtonText;
+  }
+  :where(:root:has(.desktop-companion[data-backdrop])) [data-slot="switch-thumb"][data-checked] {
+    background: HighlightText;
+  }
+}

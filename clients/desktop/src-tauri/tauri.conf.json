@@ -30,7 +30,9 @@
       "nsis"
     ],
     "icon": [
-      "icons/icon.ico"
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
     ],
     "windows": {
       "nsis": {
