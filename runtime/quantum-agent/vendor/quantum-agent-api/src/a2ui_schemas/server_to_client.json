@@ -1,0 +1,87 @@
+{
+  "$comment": "Modified from a2ui-project/a2ui at 19919ef4c8ad3185867f70386fa4669284d7714c under Apache-2.0: documentation annotations were removed. See README.md and LICENSE-APACHE-2.0.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://a2ui.org/specification/v0_9/server_to_client.json",
+  "title": "A2UI Message Schema",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/CreateSurfaceMessage" },
+    { "$ref": "#/$defs/UpdateComponentsMessage" },
+    { "$ref": "#/$defs/UpdateDataModelMessage" },
+    { "$ref": "#/$defs/DeleteSurfaceMessage" }
+  ],
+  "$defs": {
+    "CreateSurfaceMessage": {
+      "type": "object",
+      "properties": {
+        "version": { "const": "v0.9" },
+        "createSurface": {
+          "type": "object",
+          "properties": {
+            "surfaceId": { "type": "string" },
+            "catalogId": { "type": "string" },
+            "theme": { "$ref": "catalog.json#/$defs/theme" },
+            "sendDataModel": { "type": "boolean" }
+          },
+          "required": ["surfaceId", "catalogId"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["createSurface", "version"],
+      "additionalProperties": false
+    },
+    "UpdateComponentsMessage": {
+      "type": "object",
+      "properties": {
+        "version": { "const": "v0.9" },
+        "updateComponents": {
+          "type": "object",
+          "properties": {
+            "surfaceId": { "type": "string" },
+            "components": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "catalog.json#/$defs/anyComponent" }
+            }
+          },
+          "required": ["surfaceId", "components"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["updateComponents", "version"],
+      "additionalProperties": false
+    },
+    "UpdateDataModelMessage": {
+      "type": "object",
+      "properties": {
+        "version": { "const": "v0.9" },
+        "updateDataModel": {
+          "type": "object",
+          "properties": {
+            "surfaceId": { "type": "string" },
+            "path": { "type": "string" },
+            "value": { "additionalProperties": true }
+          },
+          "required": ["surfaceId"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["updateDataModel", "version"],
+      "additionalProperties": false
+    },
+    "DeleteSurfaceMessage": {
+      "type": "object",
+      "properties": {
+        "version": { "const": "v0.9" },
+        "deleteSurface": {
+          "type": "object",
+          "properties": { "surfaceId": { "type": "string" } },
+          "required": ["surfaceId"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["deleteSurface", "version"],
+      "additionalProperties": false
+    }
+  }
+}

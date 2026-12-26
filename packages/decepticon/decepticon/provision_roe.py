@@ -10,6 +10,7 @@ from typing import Annotated
 
 import typer
 
+from decepticon._private_file import protect_file
 from decepticon.authorization import OperatorRoEError, validate_operator_roe
 from decepticon_core.types.engagement import RoE
 
@@ -49,6 +50,9 @@ def main(
         # Link a complete, private file exclusively: readers never see partial JSON,
         # and an existing authorization (including a symlink) cannot be replaced.
         with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=True) as staged:
+            # Windows chmod only controls the read-only bit. Replace the
+            # inherited DACL while the staging file is still empty.
+            protect_file(staged.fileno())
             staged.write(payload)
             staged.flush()
             os.fsync(staged.fileno())

@@ -55,7 +55,7 @@ export function useGlobalKeybindings({
 }: Props): void {
   const screen = useAppState((s) => s.screen);
   const setAppState = useSetAppState();
-  const lastCtrlCRef = useRef(0);
+  const lastCtrlCRef = useRef<number | null>(null);
   const lastCtrlDRef = useRef<number | null>(null);
 
   const toggleScreen = useCallback(() => {
@@ -106,13 +106,12 @@ export function useGlobalKeybindings({
     // ctrl+c: context-dependent behavior
     if (key.ctrl && input === "c") {
       const now = Date.now();
-      const isDoubleTap = (now - lastCtrlCRef.current) < DOUBLE_PRESS_MS;
+      const isDoubleTap = lastCtrlCRef.current !== null && (now - lastCtrlCRef.current) < DOUBLE_PRESS_MS;
       lastCtrlCRef.current = now;
 
       if (runState === "streaming" || runState === "connecting") {
         if (isDoubleTap) {
           // Double Ctrl+C while streaming → hard cancel (state lost)
-          onClearQueue?.();
           onCancel();
         } else {
           // Single Ctrl+C while streaming → pause (state preserved)
@@ -125,7 +124,6 @@ export function useGlobalKeybindings({
         }
       } else if (runState === "paused") {
         // Ctrl+C while paused → hard cancel the paused run
-        onClearQueue?.();
         onCancel();
         if (screen === "transcript") {
           exitTranscript();

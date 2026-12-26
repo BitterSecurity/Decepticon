@@ -56,6 +56,7 @@ from decepticon.middleware.step_budget import StepBudgetMiddleware, effective_re
 from decepticon.middleware.workflow import PlanningWorkflowMiddleware
 from decepticon.tools.interaction import ask_user_question, complete_engagement_planning
 from decepticon.tools.interaction.complete_planning import (
+    BackendPlanningDocumentSource,
     PlanningDocumentSourceProvider,
     create_complete_planning_tool,
 )
@@ -89,11 +90,19 @@ _ALLOWED_TOOL_NAMES = frozenset(
 _FILESYSTEM_TOOL_NAMES = frozenset({"ls", "read_file", "write_file", "edit_file", "glob", "grep"})
 
 
+def _planning_filesystem(middleware: list[Any]) -> FilesystemMiddleware:
+    filesystems = [
+        layer
+        for layer in middleware
+        if isinstance(layer, FilesystemMiddleware) and layer._plan_only
+    ]
+    if len(filesystems) != 1:
+        raise ValueError("Soundwave requires one plan-scoped filesystem in Plan mode")
+    return filesystems[0]
+
+
 def _assert_planning_tools(tools: list[Any], middleware: list[Any]) -> None:
-    if not any(
-        isinstance(layer, FilesystemMiddleware) and layer._plan_only for layer in middleware
-    ):
-        raise ValueError("Soundwave requires a plan-scoped filesystem in Plan mode")
+    _planning_filesystem(middleware)
     for tool in [*tools, *(item for layer in middleware for item in getattr(layer, "tools", []))]:
         name = getattr(tool, "name", getattr(tool, "__name__", ""))
         if name not in _ALLOWED_TOOL_NAMES:
@@ -133,9 +142,11 @@ def create_soundwave_agent(
             ``LLMFactory().get_model("soundwave")``.
         fallback_models: passed to ``ModelFallbackMiddleware``. Defaults
             to ``LLMFactory().get_fallback_models("soundwave")``.
-        planning_document_source: trusted read-only document adapter. Native
-            eight-document validation and draft-ready event remain unchanged.
-            Cannot be combined with an explicit full ``tools`` replacement.
+        planning_document_source: trusted read-only document adapter. By default,
+            completion reads the same run-scoped backend as filesystem tools.
+            Native eight-document validation and draft-ready ownership remain
+            unchanged. An explicit provider returning None selects local
+            completion. Cannot accompany a full ``tools`` replacement.
         tools: full tool list — when provided, replaces the standard
             registry entirely. When ``None`` (default), the OSS
             baseline is built and plugin overrides (via
@@ -164,13 +175,6 @@ def create_soundwave_agent(
 
     if planning_document_source is not None and tools is not None:
         raise ValueError("planning_document_source requires the native planning tool set")
-    if tools is None:
-        standard_tools = dict(_STANDARD_TOOLS)
-        if planning_document_source is not None:
-            standard_tools["complete_engagement_planning"] = create_complete_planning_tool(
-                planning_document_source
-            )
-        tools = build_tools(role=_ROLE, standard_tools=standard_tools)
     if middleware is None:
         middleware = build_middleware(
             role=_ROLE,
@@ -179,6 +183,20 @@ def create_soundwave_agent(
             fallback_models=fallback_models,
         )
         middleware.insert(0, PlanningWorkflowMiddleware())
+    if tools is None:
+        if planning_document_source is None:
+            filesystem = _planning_filesystem(middleware)
+
+            def default_document_source(runtime):
+                return BackendPlanningDocumentSource(lambda: filesystem._get_backend(runtime))
+
+            planning_document_source = default_document_source
+
+        standard_tools = {
+            **_STANDARD_TOOLS,
+            "complete_engagement_planning": create_complete_planning_tool(planning_document_source),
+        }
+        tools = build_tools(role=_ROLE, standard_tools=standard_tools)
     if system_prompt is None:
         system_prompt = load_prompt(_ROLE)
 

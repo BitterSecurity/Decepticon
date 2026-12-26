@@ -514,6 +514,24 @@ fn quantum_error(error_value: WorkQuantumError) -> (StatusCode, Json<ErrorView>)
         WorkQuantumError::Invocation(
             crate::quantum_invocation::QuantumInvocationError::RequestConflict,
         ) => error(StatusCode::CONFLICT, "request_conflict"),
+        WorkQuantumError::Invocation(
+            crate::quantum_invocation::QuantumInvocationError::InvalidOperation,
+        ) => error(StatusCode::CONFLICT, "invalid_operation"),
+        WorkQuantumError::Invocation(
+            crate::quantum_invocation::QuantumInvocationError::StaleRevision,
+        ) => error(StatusCode::CONFLICT, "stale_revision"),
+        WorkQuantumError::Invocation(
+            crate::quantum_invocation::QuantumInvocationError::ActiveRun,
+        ) => error(StatusCode::CONFLICT, "active_run"),
+        WorkQuantumError::Invocation(
+            crate::quantum_invocation::QuantumInvocationError::MissingRun,
+        ) => error(StatusCode::NOT_FOUND, "not_found"),
+        WorkQuantumError::Invocation(
+            crate::quantum_invocation::QuantumInvocationError::InvalidRequest,
+        ) => error(StatusCode::BAD_REQUEST, "invalid_input"),
+        WorkQuantumError::Invocation(
+            crate::quantum_invocation::QuantumInvocationError::RuntimeAuthorization,
+        ) => error(StatusCode::PRECONDITION_FAILED, "authorization_not_live"),
         WorkQuantumError::Invocation(_) => {
             error(StatusCode::SERVICE_UNAVAILABLE, "execution_unavailable")
         }

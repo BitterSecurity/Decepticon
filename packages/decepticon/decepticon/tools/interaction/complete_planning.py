@@ -5,7 +5,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Annotated, Any, Protocol
+from typing import TYPE_CHECKING, Annotated, Any, Protocol
 
 from langchain.tools import ToolRuntime
 from langchain_core.tools import InjectedToolCallId, tool
@@ -21,6 +21,9 @@ from decepticon_core.types.engagement import (
     RoE,
     ThreatProfile,
 )
+
+if TYPE_CHECKING:
+    from decepticon.middleware.filesystem import EngagementFilesystemBackend
 
 _PLANNING_DOCUMENTS = {
     "roe.json": RoE,
@@ -45,6 +48,29 @@ class PlanningDocumentSource(Protocol):
 
 
 PlanningDocumentSourceProvider = Callable[[ToolRuntime], PlanningDocumentSource | None]
+_MAX_DOCUMENT_BYTES = 512 * 1024
+
+
+class BackendPlanningDocumentSource:
+    """Read the filesystem tool's current backend, revalidating it on each read."""
+
+    def __init__(self, backend_provider: Callable[[], EngagementFilesystemBackend]) -> None:
+        self._backend_provider = backend_provider
+
+    def read_document(self, filename: str) -> tuple[bytes, str]:
+        if filename not in _PLANNING_DOCUMENTS:
+            raise ValueError("Unknown planning document")
+        path = f"/workspace/plan/{filename}"
+        responses = self._backend_provider().download_files([path], max_bytes=_MAX_DOCUMENT_BYTES)
+        if len(responses) != 1:
+            raise ValueError("Planning document read could not be confirmed")
+        response = responses[0]
+        content = response.content
+        if response.path != path or response.error or not isinstance(content, bytes):
+            raise ValueError("Planning document read could not be confirmed")
+        if len(content) > _MAX_DOCUMENT_BYTES:
+            raise ValueError("Invalid planning document size")
+        return content, hashlib.sha256(content).hexdigest()
 
 
 def planning_bundle_digest(workspace: str | Path) -> str:
@@ -147,7 +173,7 @@ def create_complete_planning_tool(source_provider: PlanningDocumentSourceProvide
                 (root / "plan").mkdir(mode=0o700)
                 for filename in _PLANNING_DOCUMENTS:
                     content, revision = source.read_document(filename)
-                    if not isinstance(content, bytes) or len(content) > 512 * 1024:
+                    if not isinstance(content, bytes) or len(content) > _MAX_DOCUMENT_BYTES:
                         raise ValueError("Invalid planning document size")
                     if not isinstance(revision, str) or not revision or len(revision) > 256:
                         raise ValueError("Missing planning document revision")

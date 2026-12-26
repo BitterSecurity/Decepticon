@@ -225,7 +225,8 @@ export function REPL({ initialMessage, resumeThread }: REPLProps) {
         id: `session-${s.id}`,
         kind: "session",
         sessionIdx: i,
-        ts: s.startTime,
+        // Static output is append-only; order sessions by completion, not start.
+        ts: s.endTime ?? s.startTime,
       });
     }
 

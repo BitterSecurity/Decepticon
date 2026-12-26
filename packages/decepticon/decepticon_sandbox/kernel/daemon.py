@@ -137,8 +137,12 @@ class DaemonSandbox(SandboxKernel):
                 responses.append(FileUploadResponse(path=path, error="file_not_found"))
         return responses
 
-    def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
+    def download_files(
+        self, paths: list[str], *, max_bytes: int | None = None
+    ) -> list[FileDownloadResponse]:
         # See upload_files note on absent path validation.
+        if max_bytes is not None and max_bytes <= 0:
+            raise ValueError("max_bytes must be positive")
         responses: list[FileDownloadResponse] = []
         for path in paths:
             if not path.startswith("/"):
@@ -153,7 +157,18 @@ class DaemonSandbox(SandboxKernel):
                         FileDownloadResponse(path=path, content=None, error="is_directory")
                     )
                     continue
-                content = source.read_bytes()
+                if max_bytes is None:
+                    content = source.read_bytes()
+                else:
+                    # Read one sentinel byte, never the entire oversized file.
+                    # A stat precheck alone would race concurrent file growth.
+                    with source.open("rb") as stream:
+                        content = stream.read(max_bytes + 1)
+                    if len(content) > max_bytes:
+                        responses.append(
+                            FileDownloadResponse(path=path, content=None, error="file_too_large")
+                        )
+                        continue
                 responses.append(FileDownloadResponse(path=path, content=content, error=None))
             except FileNotFoundError:
                 responses.append(

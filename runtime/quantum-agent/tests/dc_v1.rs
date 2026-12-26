@@ -5,6 +5,7 @@ use decepticon_quantum_runtime::dc_v1;
 use quantum_agent_harness::quantum_agent::constants::START;
 use quantum_agent_harness::quantum_agent::graph::{CompileOpts, Graph, StateGraph, node_fn};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 async fn spawn() -> (String, tokio::task::JoinHandle<()>) {
     spawn_with(quantum_agent_api::GraphRegistry::new()).await
@@ -405,6 +406,98 @@ async fn dc_v1_prepares_starts_messages_streams_and_cancels() {
     assert_eq!(assistants[0]["graph_id"], "decepticon");
 
     server.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dc_v1_live_stream_preserves_upstream_interruption_after_delivered_event() {
+    const SESSION: &str = "00000000-0000-4000-8000-000000000081";
+    const ATTEMPT: &str = "00000000-0000-4000-8000-000000000082";
+    const EVENT: &[u8] = b"id: cursor-1\nevent: values\ndata: {\"synthetic\":true}\n\n";
+    let upstream = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let upstream_url = format!("http://{}", upstream.local_addr().unwrap());
+    let (interrupt, interrupted) = tokio::sync::oneshot::channel();
+    let upstream_task = tokio::spawn(async move {
+        let paths = [
+            format!("/threads/{SESSION}"),
+            format!("/threads/{SESSION}/runs/{ATTEMPT}"),
+            format!("/threads/{SESSION}/runs/{ATTEMPT}/stream?cancel_on_disconnect=0"),
+        ];
+        for (index, path) in paths.iter().enumerate() {
+            let (mut socket, _) = upstream.accept().await.unwrap();
+            let mut request = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !request.windows(4).any(|bytes| bytes == b"\r\n\r\n") {
+                let count = socket.read(&mut buffer).await.unwrap();
+                assert_ne!(count, 0);
+                request.extend_from_slice(&buffer[..count]);
+            }
+            assert_eq!(
+                String::from_utf8_lossy(&request).lines().next().unwrap(),
+                format!("GET {path} HTTP/1.1")
+            );
+            if index == 2 {
+                socket.write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        EVENT.len() + 1,
+                    ).as_bytes()
+                ).await.unwrap();
+                socket.write_all(EVENT).await.unwrap();
+                socket.flush().await.unwrap();
+                interrupted.await.unwrap();
+                socket.shutdown().await.unwrap();
+                return;
+            }
+            let body = if index == 0 {
+                json!({
+                    "thread_id": SESSION,
+                    "metadata": {
+                        "engagement_name": "local-review",
+                        "workspace_path": "/private/workspace",
+                    },
+                })
+            } else {
+                json!({"run_id": ATTEMPT, "thread_id": SESSION})
+            }
+            .to_string();
+            socket.write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(), body
+                ).as_bytes()
+            ).await.unwrap();
+            socket.shutdown().await.unwrap();
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let adapter_url = format!("http://{}", listener.local_addr().unwrap());
+    let adapter = tokio::spawn(async move {
+        axum::serve(listener, dc_v1::routes(upstream_url))
+            .await
+            .unwrap();
+    });
+    let mut response = reqwest::Client::new()
+        .get(format!(
+            "{adapter_url}/dc/v1/sessions/{SESSION}/attempts/{ATTEMPT}/stream?engagement=local-review&workspace=/private/workspace"
+        ))
+        .timeout(Duration::from_secs(5))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let mut delivered = Vec::new();
+    while delivered.len() < EVENT.len() {
+        delivered.extend_from_slice(&response.chunk().await.unwrap().unwrap());
+    }
+    assert_eq!(delivered, EVENT);
+    interrupt.send(()).unwrap();
+    let terminal = response.chunk().await;
+    assert!(
+        terminal.is_err(),
+        "interrupted stream ended successfully: {terminal:?}"
+    );
+    upstream_task.await.unwrap();
+    adapter.abort();
 }
 
 #[tokio::test(flavor = "multi_thread")]

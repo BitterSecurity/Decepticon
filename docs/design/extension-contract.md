@@ -98,12 +98,21 @@ Plan is optional and is entered
 explicitly; it is not an execution prerequisite. An operator provisions canonical
 `plan/roe.json`; Soundwave reads it and may draft a separate candidate but cannot
 rewrite it. The seven optional planning documents use that approved scope.
+Default Soundwave completion reads the same run-scoped backend and workspace as
+its plan-only filesystem tools, including per-run sandbox rebinding. It never
+substitutes host-local planning files when backend resolution or reads fail.
+Shipped sandbox and local filesystem reads refuse documents over 512 KiB before
+materializing the entire file or transferring its contents.
+
 Trusted library hosts may provide `planning_document_source=` to
-`create_soundwave_agent`. Its Python provider receives the current `ToolRuntime`
-and returns a read-only source with `read_document(filename) -> (bytes, revision)`,
-or `None` to preserve local completion. The native tool selects the eight fixed
+`create_soundwave_agent`. This explicit override retains its storage-selection
+semantics: its Python provider receives the current `ToolRuntime` and returns a
+read-only source with `read_document(filename) -> (bytes, revision)`, or `None`
+to select host-local completion. The native tool selects the eight fixed
 filenames, validates the existing schemas and scope, bounds each document to
 512 KiB, and rechecks bytes/revisions before emitting the review notification.
+Custom backend implementations must bound their raw downloads themselves or
+supply a trusted document source with storage-side bounds.
 The provider must authenticate and revalidate current actor/run authority on
 every read; failures are refused without a local-file fallback. This is a
 storage adapter, not a tool override or configuration-selected callable. Full

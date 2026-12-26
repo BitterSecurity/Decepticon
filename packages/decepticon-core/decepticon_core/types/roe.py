@@ -23,7 +23,7 @@ import ipaddress
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Iterable
 from urllib.parse import urlsplit
 
@@ -95,6 +95,17 @@ class MachineEnforcement:
     blackout_windows: tuple[tuple[datetime, datetime], ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
+        for name in ("authorized_windows", "blackout_windows"):
+            windows = getattr(self, name)
+            if windows:
+                object.__setattr__(
+                    self,
+                    name,
+                    tuple(
+                        _normalize_window(start, end, f"machine_enforcement.{name}[{index}]")
+                        for index, (start, end) in enumerate(windows)
+                    ),
+                )
         if self.configured is None:
             object.__setattr__(
                 self,
@@ -115,23 +126,33 @@ class MachineEnforcement:
 
         Malformed field types (a bare string where a list belongs, a
         non-numeric delay, ...) degrade to empty fields rather than raising
-        or being iterated character by character, so a broken block ends
-        unconfigured and every evaluator refuses it.
+        or being iterated character by character. Permission flags and time
+        windows are stricter: malformed supplied values raise rather than
+        widening authorization through coercion or discarded restrictions.
         """
         if not isinstance(data, dict) or not data:
             return cls()
+        for name in ("allow_cloud_metadata", "allow_sensitive_tlds"):
+            if name in data and not isinstance(data[name], bool):
+                raise ValueError(f"machine_enforcement.{name} must be a JSON boolean")
         return cls(
             in_scope=tuple(_parse_rules(data.get("in_scope"))),
             out_of_scope=tuple(_parse_rules(data.get("out_of_scope"))),
             forbidden_destinations=_parse_str_tuple(data.get("forbidden_destinations")),
             forbidden_command_patterns=_parse_str_tuple(data.get("forbidden_command_patterns")),
-            allow_cloud_metadata=bool(data.get("allow_cloud_metadata", False)),
-            allow_sensitive_tlds=bool(data.get("allow_sensitive_tlds", False)),
+            allow_cloud_metadata=data.get("allow_cloud_metadata", False),
+            allow_sensitive_tlds=data.get("allow_sensitive_tlds", False),
             max_concurrent_connections=_parse_optional_int(data.get("max_concurrent_connections")),
             min_inter_request_delay_ms=_parse_optional_int(data.get("min_inter_request_delay_ms"))
             or 0,
-            authorized_windows=tuple(_parse_windows(data.get("authorized_windows"))),
-            blackout_windows=tuple(_parse_windows(data.get("blackout_windows"))),
+            authorized_windows=tuple(
+                _parse_windows(data["authorized_windows"], "authorized_windows")
+            )
+            if "authorized_windows" in data
+            else (),
+            blackout_windows=tuple(_parse_windows(data["blackout_windows"], "blackout_windows"))
+            if "blackout_windows" in data
+            else (),
         )
 
     @classmethod
@@ -350,20 +371,36 @@ def build_engagement_roe(
     }
 
 
+def _normalize_window(start: datetime, end: datetime, path: str) -> tuple[datetime, datetime]:
+    if start.utcoffset() is None or end.utcoffset() is None:
+        raise ValueError(f"{path} requires start and end with explicit UTC offsets")
+    try:
+        start, end = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError(f"{path} endpoints must be representable in UTC") from exc
+    if end <= start:
+        raise ValueError(f"{path} end must be later than start")
+    return start, end
+
+
 def _parse_iso(value: Any) -> datetime | None:
     if not isinstance(value, str):
         return None
     try:
-        return datetime.fromisoformat(value)
-    except ValueError:
+        parsed = datetime.fromisoformat(value)
+        if parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
         return None
 
 
-def _parse_windows(items: Any) -> list[tuple[datetime, datetime]]:
+def _parse_windows(items: Any, name: str) -> list[tuple[datetime, datetime]]:
+    path = f"machine_enforcement.{name}"
     if not isinstance(items, (list, tuple)):
-        return []
+        raise ValueError(f"{path} must be a list of time intervals")
     windows: list[tuple[datetime, datetime]] = []
-    for item in items:
+    for index, item in enumerate(items):
         start_raw: Any = None
         end_raw: Any = None
         if isinstance(item, dict):
@@ -373,8 +410,10 @@ def _parse_windows(items: Any) -> list[tuple[datetime, datetime]]:
             start_raw, end_raw = item[0], item[1]
         start = _parse_iso(start_raw)
         end = _parse_iso(end_raw)
-        if start is None or end is None or end <= start:
-            continue
+        if start is None or end is None:
+            raise ValueError(
+                f"{path}[{index}] requires ISO datetime start and end with explicit UTC offsets"
+            )
         windows.append((start, end))
     return windows
 
@@ -614,6 +653,11 @@ def evaluate_time_window(
 ) -> Decision:
     if not rules.configured:
         return _unconfigured_refusal()
+    if now.utcoffset() is None:
+        return Decision.refuse(
+            code="INVALID_TIME",
+            detail="Time-window evaluation requires a current datetime with an explicit UTC offset",
+        )
     for window in rules.blackout_windows:
         if _within(now, window):
             return Decision.refuse(

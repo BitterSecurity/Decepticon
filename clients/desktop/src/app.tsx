@@ -72,6 +72,8 @@ export function App() {
   const [runStatus, setRunStatus] = useState<string | null>(null);
   const [status, setStatus] = useState<IntakeStatus | null>(null);
   const [observationError, setObservationError] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  const [executionError, setExecutionError] = useState("");
   const [refreshAttempt, setRefreshAttempt] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(readDrafts);
   const [busy, setBusy] = useState(false);
@@ -96,6 +98,7 @@ export function App() {
   const panelClose = useRef<HTMLButtonElement>(null);
   const conversation = useRef<HTMLElement>(null);
   const selection = useRef(0);
+  const executionRead = useRef<Promise<unknown> | null>(null);
   const active = works.find(work => work.id === selected) ?? null;
   const draftKey = selected ?? "new";
   const draft = drafts[draftKey] ?? { text: "" };
@@ -121,12 +124,15 @@ export function App() {
 
   function applyHistory(entry: HistoryEntry) {
     selection.current += 1;
+    setRefreshAttempt(value => value + 1);
     setFirst(null);
     setTurns([]);
     setExecution([]);
     setRunStatus(null);
     setStatus(null);
     setObservationError("");
+    setHistoryError("");
+    setExecutionError("");
     setSelected(entry.selected);
     setPage(entry.page);
     setPanel(false);
@@ -140,9 +146,19 @@ export function App() {
 
   function showPage(next: Page) {
     if (page === next) return;
+    selection.current += 1;
+    setRefreshAttempt(value => value + 1);
     setPage(next);
     setPanel(false);
     remember({ selected, page: next });
+  }
+
+  function retryObservation() {
+    selection.current += 1;
+    setObservationError("");
+    setHistoryError("");
+    setExecutionError("");
+    setRefreshAttempt(value => value + 1);
   }
 
   function navigateHistory(offset: -1 | 1) {
@@ -186,13 +202,12 @@ export function App() {
     let cancelled = false;
     const current = () => !cancelled && selection.current === generation;
     if (!selected || page !== "chat") { requestAnimationFrame(() => composer.current?.focus()); return; }
-    void Promise.all([firstMessage(selected), timeline(selected), executionRecord(selected)]).then(([entry, historyTurns, record]) => {
+    void Promise.all([firstMessage(selected), timeline(selected)]).then(([entry, historyTurns]) => {
       if (!current()) return;
       setFirst(entry);
       setTurns(previous => mergeTurns(previous.filter(turn => turn.work_id === selected), historyTurns));
-      setExecution(record.events);
-      setRunStatus(record.status);
-    }).catch(cause => { if (current()) setObservationError(message(cause)); });
+      setHistoryError("");
+    }).catch(cause => { if (current()) setHistoryError(message(cause)); });
     void intakeStatus().then(readiness => {
       if (current()) setStatus(readiness);
     }).catch(cause => { if (current()) setObservationError(message(cause)); });
@@ -200,7 +215,7 @@ export function App() {
   }, [selected, page, refreshAttempt]);
 
   useEffect(() => {
-    if (!selected || !first || observationError || status?.configured !== true) return;
+    if (!selected || page !== "chat" || !first || observationError || historyError || status?.configured !== true) return;
     const unresolved = turns.filter(turn => turn.state === "pending" || turn.state === "running");
     if (!unresolved.length) return;
     const generation = selection.current;
@@ -214,30 +229,42 @@ export function App() {
         setObservationError("");
       } catch (cause) {
         if (!cancelled && selection.current === generation) setObservationError(message(cause));
+        return;
       }
       if (!cancelled) timer = setTimeout(refresh, 1500);
     };
     timer = setTimeout(refresh, 1500);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [selected, first, turns, status?.configured, observationError, refreshAttempt]);
+  }, [selected, page, first, turns, status?.configured, observationError, historyError, refreshAttempt]);
 
   useEffect(() => {
     if (!selected || page !== "chat") return;
     const generation = selection.current;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = async () => {
+      // A selection change or retry invalidates the old result, but does not
+      // start another native read until that request has settled.
+      if (executionRead.current) await executionRead.current.catch(() => {});
+      if (cancelled || selection.current !== generation) return;
+      const request = executionRecord(selected);
+      executionRead.current = request;
       try {
-        const record = await executionRecord(selected);
+        const record = await request;
         if (cancelled || selection.current !== generation) return;
         setExecution(record.events);
         setRunStatus(record.status);
+        setExecutionError("");
       } catch (cause) {
-        if (!cancelled && selection.current === generation) setObservationError(message(cause));
+        if (!cancelled && selection.current === generation) setExecutionError(message(cause));
+        return;
+      } finally {
+        executionRead.current = null;
       }
+      timer = setTimeout(() => { void refresh(); }, 1500);
     };
-    const timer = setInterval(() => { void refresh(); }, 1500);
     void refresh();
-    return () => { cancelled = true; clearInterval(timer); };
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [selected, page, refreshAttempt]);
 
   useLayoutEffect(() => {
@@ -337,7 +364,7 @@ export function App() {
     }
   }
 
-  const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
+  const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError || historyError || executionError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
   const chatCurrent = page === "chat" && selected === null ? "page" : undefined;
 
   return <div className="desktop-companion" data-atmosphere={atmosphere} data-backdrop="habitat" data-native-mac={nativeMac || undefined}>
@@ -422,7 +449,10 @@ export function App() {
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
                   {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><div className="bubble">{executionText(event)}</div></div>)}
                   {runStatus && <div className="pending-note">Run {runStatus}</div>}
-                  {active && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Browser preview saves messages in this tab. AI intake is unavailable here." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "Intake needs review before continuing." : observationError ? <>Could not refresh intake. <button type="button" onClick={() => { setObservationError(""); setRefreshAttempt(value => value + 1); }}>Retry</button></> : status === null ? "Checking AI intake readiness…" : status.configured === false ? "AI intake is unavailable. Messages remain saved on this device." : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Decepticon is preparing a reply." : "AI intake is ready."}</div>}
+                  {historyError && <p role="alert" className="error">Could not read saved history. {historyError} <button type="button" onClick={retryObservation}>Retry</button></p>}
+                  {executionError && <p role="alert" className="error">Could not refresh execution. {executionError} <button type="button" onClick={retryObservation}>Retry</button></p>}
+                  {observationError && <p role="alert" className="error">Could not refresh intake. {observationError} <button type="button" onClick={retryObservation}>Retry</button></p>}
+                  {active && !observationError && !historyError && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Browser preview saves messages in this tab. AI intake is unavailable here." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "Intake needs review before continuing." : status === null ? "Checking AI intake readiness…" : status.configured === false ? "AI intake is unavailable. Messages remain saved on this device." : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Decepticon is preparing a reply." : "AI intake is ready."}</div>}
                 </div>
               </div>
               <div ref={dock} className="composer-dock">

@@ -1,6 +1,12 @@
 import hashlib
 import importlib.util
 import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.request
@@ -94,6 +100,196 @@ class CandidateIdentityTest(unittest.TestCase):
         self.write_rendered()
         with self.assertRaisesRegex(ValueError, "unexpected default"):
             self.verify()
+
+
+class CandidateRenderTest(unittest.TestCase):
+    @staticmethod
+    def shell_path(path):
+        path = Path(path).resolve()
+        value = path.as_posix()
+        if os.name == "nt" and path.drive.endswith(":"):
+            return "/" + value[0].lower() + value[2:]
+        return value
+
+    def shell_wrapper(self, name, command):
+        path = self.bin / name
+        path.write_text(
+            "#!/bin/sh\nexec " + " ".join(shlex.quote(arg) for arg in command) + ' "$@"\n',
+            newline="\n",
+        )
+        path.chmod(0o755)
+
+    def setUp(self):
+        standalone = os.environ.get("DECEPTICON_TEST_COMPOSE")
+        self.bash = os.environ.get("DECEPTICON_TEST_BASH") or shutil.which("bash")
+        docker = shutil.which("docker")
+        if standalone:
+            self.assertTrue(
+                Path(standalone).is_file(), "DECEPTICON_TEST_COMPOSE must name an executable"
+            )
+            self.compose_command = [str(Path(standalone).resolve())]
+        elif docker:
+            self.compose_command = [docker, "compose"]
+        else:
+            self.skipTest(
+                "Docker Compose CLI is unavailable; real candidate render was not exercised"
+            )
+        if not self.bash:
+            self.skipTest("Bash is required for the real candidate render")
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.env = {"PATH": os.defpath, "HOME": self.home.as_posix()}
+        if os.name == "nt":
+            # Native executable loading and Compose's home lookup must use only
+            # OS support plus this fixture, never the user's Docker config.
+            self.env |= {
+                "SYSTEMROOT": os.environ["SYSTEMROOT"],
+                "USERPROFILE": str(self.home),
+            }
+        tools = subprocess.run(
+            [
+                self.bash,
+                "--noprofile",
+                "--norc",
+                "-c",
+                "PATH=/usr/bin:/bin; command -v env; command -v touch",
+            ],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        self.assertEqual(tools.returncode, 0, tools.stdout + tools.stderr)
+        executables = tools.stdout.splitlines()
+        self.assertEqual(len(executables), 2, tools.stdout + tools.stderr)
+        version = subprocess.run(
+            [*self.compose_command, "version"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if standalone:
+            self.assertEqual(version.returncode, 0, version.stdout + version.stderr)
+        elif version.returncode:
+            self.skipTest("Docker Compose plugin is unavailable in the isolated home")
+        self.work = self.root / "candidate"
+        (self.work / "config").mkdir(parents=True)
+        for name in ("docker-compose.yml", "config/litellm.yaml"):
+            shutil.copyfile(ROOT / name, self.work / name)
+        compose = (self.work / "docker-compose.yml").read_text()
+        self.required = set(re.findall(r"\$\{([A-Z_][A-Z_0-9]*):\?", compose))
+        # Execute only the production render step, not downloads, qualification
+        # containers, or publication. Its PATH exposes no gh/curl commands.
+        source = (ROOT / "scripts/maintenance/qualify-candidate.sh").read_text()
+        self.step = source[source.index('touch "$work/.env"') : source.index("\nregistry=")]
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        for name, executable in zip(("env", "touch"), executables, strict=True):
+            self.shell_wrapper(name, [executable])
+        self.invocation = self.root / "invocation.json"
+        # Delegate only the exact production config argv to the real parser.
+        # A standalone Compose binary takes the same argv minus "compose".
+        # This is not a fake render: no daemon/start/pull/release command can run.
+        guard = self.root / "compose_guard.py"
+        guard.write_text(
+            "import json, os, sys\n"
+            "from pathlib import Path\n"
+            "args = sys.argv[1:]\n"
+            "if (len(args) != 8 or args[:2] != ['compose', '--project-directory']\n"
+            "    or args[3] != '-f' or args[5:] != ['config', '--format', 'json']\n"
+            f"    or Path(args[2]).resolve() != Path({str(self.work)!r}).resolve()\n"
+            f"    or Path(args[4]).resolve() != Path({str(self.work / 'docker-compose.yml')!r}).resolve()):\n"
+            "    sys.exit('Only the candidate Compose config invocation is permitted')\n"
+            f"Path({str(self.invocation)!r}).write_text(json.dumps(dict(os.environ)))\n"
+            "if os.name == 'nt':\n"
+            "    os.environ['USERPROFILE'] = os.environ['HOME']\n"
+            f"command = {self.compose_command!r} + args[1:]\n"
+            "os.execv(command[0], command)\n"
+        )
+        self.shell_wrapper("docker", [Path(sys.executable).as_posix(), guard.as_posix()])
+        self.env |= {"PATH": self.shell_path(self.bin), "GITHUB_REF_NAME": "v1.2.3-rc.1"}
+        self.inputs = {
+            name: (self.work / name).read_bytes()
+            for name in ("docker-compose.yml", "config/litellm.yaml")
+        }
+
+    def render(self, ambient=None):
+        result = subprocess.run(
+            [
+                self.bash,
+                "--noprofile",
+                "--norc",
+                "-c",
+                'set -euo pipefail\nwork="$1"\n' + self.step,
+                "candidate-render",
+                self.work.as_posix(),
+            ],
+            cwd=self.root,
+            env=self.env | (ambient or {}),
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        environment = json.loads(self.invocation.read_text())
+        self.assertTrue(
+            self.required, "The production Compose file must require installation secrets"
+        )
+        for name in self.required:
+            self.assertEqual(environment.get(name), "decepticon-render-only-placeholder", name)
+        self.assertEqual((self.work / ".env").read_bytes(), b"")
+        for name, original in self.inputs.items():
+            self.assertEqual((self.work / name).read_bytes(), original, name)
+        rendered = json.loads((self.work / "rendered.json").read_text())
+        for service, image in identity.SERVICES.items():
+            self.assertEqual(
+                rendered["services"][service]["image"],
+                f"ghcr.io/bittersecurity/{image}:1.2.3-rc.1",
+            )
+        return rendered, environment
+
+    def test_empty_onboarding_env_needs_no_real_credentials(self):
+        for name in self.required:
+            self.assertNotIn(name, self.env)
+        self.assertFalse((self.work / ".env").exists())
+        rendered, _ = self.render()
+        self.assertEqual(
+            rendered["services"]["litellm"]["environment"]["LITELLM_MASTER_KEY"],
+            "decepticon-render-only-placeholder",
+        )
+        self.assertEqual(
+            rendered["services"]["postgres"]["environment"]["POSTGRES_PASSWORD"],
+            "decepticon-render-only-placeholder",
+        )
+
+    def test_ambient_secrets_and_compose_overrides_cannot_change_render(self):
+        baseline, _ = self.render()
+        ambient = {name: f"ambient-{name.lower()}" for name in self.required}
+        ambient |= {
+            "COMPOSE_FILE": str(self.root / "must-not-load.yml"),
+            "COMPOSE_ENV_FILES": str(self.root / "must-not-load.env"),
+            "COMPOSE_PROFILES": "ad",
+            "COMPOSE_PROJECT_NAME": "ambient-project",
+            "DECEPTICON_VERSION": "ambient-version",
+            "DECEPTICON_STACK_NAME": "ambient-stack",
+            "CLAUDE_CREDENTIALS_VOLUME": "/ambient/credentials.json",
+            "CODEX_AUTH_VOLUME": "/ambient/auth.json",
+            "GH_TOKEN": "synthetic-ambient-token",
+            "OPENAI_API_KEY": "synthetic-ambient-provider-key",
+            "DOCKER_HOST": "tcp://127.0.0.1:1",
+        }
+        rendered, environment = self.render(ambient)
+        self.assertEqual(rendered, baseline)
+        for name in ambient.keys() - self.required - {"DECEPTICON_VERSION"}:
+            self.assertNotIn(name, environment)
+        self.assertEqual(environment["DECEPTICON_VERSION"], "1.2.3-rc.1")
 
 
 class ProxyQualificationTest(unittest.TestCase):

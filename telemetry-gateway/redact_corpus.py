@@ -133,24 +133,56 @@ def _post(url: str, body: dict[str, Any], api_key: str, timeout: int = 120) -> d
 
 
 _IS_PLACEHOLDER_NAME = re.compile(r"<?[A-Z]+_\d+>?")
+_IDENTIFIER_TYPES = frozenset(
+    {"ORG", "PERSON", "HOST", "IP", "URL", "DOMAIN", "CRED", "EMAIL", "PATH"}
+)
 
 
-def _chat(system: str, user: str, cfg: dict[str, str], _retry: bool = True) -> dict[str, Any]:
-    """One JSON-returning chat completion through the LiteLLM proxy.
-
-    Retries once on a malformed reply: models occasionally emit unescaped
-    content inside the JSON, and a fail-closed pipeline turns every such blip
-    into a discarded trajectory.
-    """
-    try:
-        return _chat_once(system, user, cfg)
-    except (json.JSONDecodeError, KeyError, IndexError):
-        if not _retry:
-            raise
-        return _chat_once(system, user + "\n\n(Return strictly valid JSON.)", cfg)
+class _InvalidReply(ValueError):
+    """A model response does not satisfy the privacy gate's contract."""
 
 
-def _chat_once(system: str, user: str, cfg: dict[str, str]) -> dict[str, Any]:
+def _redaction_identifiers(reply: Any) -> list[dict[str, str]]:
+    if not isinstance(reply, dict) or set(reply) != {"identifiers"}:
+        raise _InvalidReply
+    items = reply["identifiers"]
+    if not isinstance(items, list):
+        raise _InvalidReply
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {"value", "type"}:
+            raise _InvalidReply
+        value, kind = item["value"], item["type"]
+        if not isinstance(value, str) or not value.strip():
+            raise _InvalidReply
+        if not isinstance(kind, str) or kind not in _IDENTIFIER_TYPES:
+            raise _InvalidReply
+        # The replacement engine deliberately ignores tiny fragments. A model
+        # reporting one is not evidence that it is safe to leave in training.
+        if len(value) < 3:
+            raise _InvalidReply
+    return items
+
+
+def _verification_verdict(reply: Any) -> dict[str, Any]:
+    if not isinstance(reply, dict) or set(reply) != {"identifying", "entity", "reason"}:
+        raise _InvalidReply
+    identifying, entity, reason = reply["identifying"], reply["entity"], reply["reason"]
+    if type(identifying) is not bool:
+        raise _InvalidReply
+    if not isinstance(entity, str) or not isinstance(reason, str):
+        raise _InvalidReply
+    if any(c in entity or c in reason for c in '\r\n"'):
+        raise _InvalidReply
+    # A positive verdict must name something; a negative verdict must not
+    # simultaneously report an unhandled target. Named placeholders remain
+    # intentionally non-identifying, as before.
+    if identifying != bool(entity.strip()):
+        raise _InvalidReply
+    return reply
+
+
+def _chat(system: str, user: str, cfg: dict[str, str]) -> Any:
+    """One JSON-returning chat completion; malformed replies must quarantine."""
     out = _post(
         f"{cfg['url'].rstrip('/')}/v1/chat/completions",
         {
@@ -167,7 +199,7 @@ def _chat_once(system: str, user: str, cfg: dict[str, str]) -> dict[str, Any]:
     return _parse_json(out["choices"][0]["message"]["content"])
 
 
-def _parse_json(content: str) -> dict[str, Any]:
+def _parse_json(content: str) -> Any:
     """Parse a model's JSON reply, tolerating a markdown fence around it.
 
     ``response_format={"type": "json_object"}`` is advisory on some proxy paths —
@@ -178,13 +210,18 @@ def _parse_json(content: str) -> dict[str, Any]:
     if text.startswith("```"):
         text = re.sub(r"^```[a-z]*\n?", "", text)
         text = re.sub(r"\n?```$", "", text.rstrip())
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        start, end = text.find("{"), text.rfind("}")
-        if start == -1 or end <= start:
-            raise
-        return json.loads(text[start : end + 1])
+
+    # Never salvage a nested object out of an otherwise malformed response.
+    # The complete decoded value is validated before either pass can approve it.
+    def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise _InvalidReply
+            result[key] = value
+        return result
+
+    return json.loads(text, object_pairs_hook=unique_object)
 
 
 def text_windows(steps: list[dict[str, Any]], size: int = 24_000) -> list[str]:
@@ -236,9 +273,9 @@ def apply_identifiers(
                     counters[ptype] = max(counters.get(ptype, 0), int(num))
 
     mapping: dict[str, str] = {}
-    for item in sorted(identifiers, key=lambda i: len(str(i.get("value", ""))), reverse=True):
-        value = str(item.get("value") or "")
-        ptype = re.sub(r"[^A-Z]", "", str(item.get("type") or "").upper()) or "ORG"
+    for item in sorted(identifiers, key=lambda i: len(i["value"]), reverse=True):
+        value = item["value"]
+        ptype = item["type"]
         # Never mask an existing placeholder, and never mask a fragment so short
         # it would match everywhere.
         if len(value) < 3 or PLACEHOLDER.fullmatch(value) or value in mapping:
@@ -261,7 +298,7 @@ def apply_identifiers(
     return out, applied
 
 
-def _map_windows(system: str, windows: list[str], cfg: dict[str, Any]) -> list[dict[str, Any]]:
+def _map_windows(system: str, windows: list[str], cfg: dict[str, Any]) -> list[Any]:
     """Run one prompt over every window concurrently, preserving order."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -276,32 +313,63 @@ def redact_trajectory(traj: dict[str, Any], cfg: dict[str, Any]) -> tuple[dict[s
     Never raises: a trajectory that cannot be processed is quarantined, not
     passed through. Fail-closed.
     """
-    steps = traj.get("steps") or []
-    size = int(cfg.get("window", 24_000))
-    windows = text_windows(steps, size)
-    if not windows or not any(w.strip() for w in windows):
-        return traj, "empty"
     try:
+        steps = traj.get("steps") or []
+        size = int(cfg.get("window", 24_000))
+        if size <= 0:
+            raise ValueError
+        windows = text_windows(steps, size)
+        if not windows or not any(w.strip() for w in windows):
+            return traj, "empty"
         found: list[dict[str, str]] = []
-        for reply in _map_windows(REDACT_SYSTEM, windows, cfg):
-            items = reply.get("identifiers")
-            if isinstance(items, list):
-                found.extend(i for i in items if isinstance(i, dict))
+        kinds: dict[str, str] = {}
+        for window, reply in zip(windows, _map_windows(REDACT_SYSTEM, windows, cfg), strict=True):
+            for item in _redaction_identifiers(reply):
+                value, kind = item["value"], item["type"]
+                # Reports must match literal source text, not a hallucination
+                # or a substring spanning two fields joined for a model call.
+                if value not in window or not any(
+                    isinstance(step.get(field), str) and value in step[field]
+                    for step in steps
+                    for field in TEXT_FIELDS
+                ):
+                    raise _InvalidReply
+                if value in kinds:
+                    if kinds[value] != kind:
+                        raise _InvalidReply
+                else:
+                    kinds[value] = kind
+                    found.append(item)
         out = dict(traj)
         out["steps"], _ = apply_identifiers(steps, found)
-        verdicts = _map_windows(VERIFY_SYSTEM, text_windows(out["steps"], size), cfg)
-    except Exception as exc:  # noqa: BLE001 — any failure quarantines, never passes
-        return traj, f"error: {type(exc).__name__}: {str(exc)[:120]}"
+        if any(
+            not PLACEHOLDER.fullmatch(value)
+            and any(
+                isinstance(step.get(field), str) and value in step[field]
+                for step in out["steps"]
+                for field in TEXT_FIELDS
+            )
+            for value in kinds
+        ):
+            raise _InvalidReply
+        verify_windows = text_windows(out["steps"], size)
+        verdicts = [
+            _verification_verdict(reply)
+            for reply in _map_windows(VERIFY_SYSTEM, verify_windows, cfg)
+        ]
+        if len(verdicts) != len(verify_windows):
+            raise _InvalidReply
+    except _InvalidReply:
+        return traj, "error: invalid_model_reply"
+    except Exception:  # noqa: BLE001 — any failure quarantines, never passes
+        # Exception messages can contain credentials, input, or raw replies.
+        return traj, "error: processing_failed"
     for verdict in verdicts:
-        # A flag without a named entity is the verifier restating that masking
-        # happened — measured at 49% of quarantines before it had to name one.
-        entity = str(verdict.get("entity") or "").strip()
-        # A placeholder is not a name. Naming "<ORG_1>" is the verifier restating
-        # that masking happened — the failure mode that was 49% of quarantines.
-        if _IS_PLACEHOLDER_NAME.fullmatch(entity):
-            entity = ""
-        if verdict.get("identifying") and entity:
-            return out, f"verifier[{entity[:60]}]: {str(verdict.get('reason', ''))[:160]}"
+        entity = verdict["entity"].strip()
+        # A placeholder is not a name, even when the verifier flags it.
+        if verdict["identifying"] and not _IS_PLACEHOLDER_NAME.fullmatch(entity):
+            # Do not copy the model's target name or reason into diagnostics.
+            return out, "verifier: identifying_target"
     return out, "clean"
 
 
@@ -356,8 +424,191 @@ def _self_test() -> int:
 
     # Model replies arrive fenced on some proxy paths.
     assert _parse_json('```json\n{"text": "ok"}\n```') == {"text": "ok"}
-    assert _parse_json('here you go: {"text": "ok"} done') == {"text": "ok"}
-    print("self-test OK: windows split without loss; replacements apply deterministically")
+    for malformed in ('here you go: {"identifiers": []} done', '[{"identifiers": []}] junk'):
+        try:
+            _parse_json(malformed)
+        except json.JSONDecodeError:
+            pass
+        else:
+            raise AssertionError("must not salvage an object from malformed JSON")
+
+    # Exercise the actual gate with synthetic chat replies only, including its
+    # per-window calls. No configuration, credentials, corpus or network access.
+    from unittest.mock import patch
+
+    clean = {"identifying": False, "entity": "", "reason": "Only tools or placeholders remain."}
+    no_identifiers = {"identifiers": []}
+
+    def run_case(
+        redactions: list[Any],
+        verifications: list[Any],
+        steps: list[dict[str, Any]] | None = None,
+        window: int = 24_000,
+    ) -> tuple[dict[str, Any], str]:
+        replies = {REDACT_SYSTEM: iter(redactions), VERIFY_SYSTEM: iter(verifications)}
+
+        def chat(system: str, _user: str, _cfg: dict[str, Any]) -> Any:
+            reply = next(replies[system])
+            if isinstance(reply, Exception):
+                raise reply
+            return _parse_json(json.dumps(reply))
+
+        with patch(__name__ + "._chat", side_effect=chat):
+            return redact_trajectory(
+                {"steps": _SELF_TEST_STEPS if steps is None else steps},
+                {"window": window, "window_workers": 1},
+            )
+
+    result, verdict = run_case([{"identifiers": [{"value": "CodeAnt", "type": "ORG"}]}], [clean])
+    assert verdict == "clean" and "CodeAnt" not in result["steps"][0]["text"]
+    assert "<ORG_1>" in result["steps"][0]["text"]
+    assert _SELF_TEST_STEPS[0]["text"].startswith("Objective: test the CodeAnt")
+    assert run_case([no_identifiers], [clean], [{"text": "nmap checked <HOST_1>"}])[1] == "clean"
+    assert (
+        run_case([no_identifiers], [{**clean, "reason": ""}], [{"text": "nmap checked <HOST_1>"}])[
+            1
+        ]
+        == "clean"
+    )
+    for kind in sorted(_IDENTIFIER_TYPES):
+        result, verdict = run_case(
+            [{"identifiers": [{"value": "SyntheticName", "type": kind}]}],
+            [clean],
+            [{"text": "SyntheticName"}],
+        )
+        assert verdict == "clean" and result["steps"][0]["text"] == f"<{kind}_1>"
+    assert (
+        run_case(
+            [{"identifiers": [{"value": "<ORG_1>", "type": "ORG"}]}],
+            [clean],
+            [{"text": "<ORG_1> checked with nmap"}],
+        )[1]
+        == "clean"
+    )
+    for name in ("<ORG_1>", "ORG_1"):
+        placeholder = {"identifying": True, "entity": name, "reason": "A masked target."}
+        assert run_case([no_identifiers], [placeholder], [{"text": "<ORG_1>"}])[1] == "clean"
+    flagged = {
+        "identifying": True,
+        "entity": "Synthetic target",
+        "reason": "Synthetic target is named.",
+    }
+    assert run_case([no_identifiers], [flagged])[1] == "verifier: identifying_target"
+
+    invalid_redactions = [
+        None,
+        {},
+        [],
+        True,
+        1,
+        "not an object",
+        {"identifiers": None},
+        {"identifiers": {}},
+        {"identifiers": "none"},
+        {"identifiers": [], "extra": True},
+        *(
+            {"identifiers": [entry]}
+            for entry in (
+                None,
+                [],
+                "CodeAnt",
+                1,
+                {},
+                {"value": "CodeAnt"},
+                {"type": "ORG"},
+                {"value": None, "type": "ORG"},
+                {"value": 123, "type": "ORG"},
+                {"value": ["CodeAnt"], "type": "ORG"},
+                {"value": {}, "type": "ORG"},
+                {"value": "", "type": "ORG"},
+                {"value": "   ", "type": "ORG"},
+                {"value": "x", "type": "PERSON"},
+                {"value": "CodeAnt", "type": None},
+                {"value": "CodeAnt", "type": ["ORG"]},
+                {"value": "CodeAnt", "type": "org"},
+                {"value": "CodeAnt", "type": "UNKNOWN"},
+                {"value": "CodeAnt", "type": "ORG", "extra": True},
+                {"value": "AbsentSyntheticName", "type": "ORG"},
+            )
+        ),
+        {"identifiers": [{"value": "CodeAnt", "type": "ORG"}, None]},
+        {
+            "identifiers": [
+                {"value": "CodeAnt", "type": "ORG"},
+                {"value": "CodeAnt", "type": "PERSON"},
+            ]
+        },
+    ]
+    for reply in invalid_redactions:
+        assert run_case([reply], [clean])[1] == "error: invalid_model_reply"
+
+    invalid_verifications = [
+        None,
+        {},
+        [],
+        False,
+        0,
+        "not an object",
+        {"identifying": False},
+        {"entity": "", "reason": "Missing boolean."},
+        {"identifying": False, "entity": ""},
+        {**clean, "identifying": "false"},
+        {**clean, "identifying": 0},
+        {**clean, "identifying": None},
+        {**clean, "entity": None},
+        {**clean, "entity": []},
+        {**clean, "entity": 1},
+        {**clean, "reason": None},
+        {**clean, "reason": False},
+        {**clean, "reason": "line one\nline two"},
+        {**clean, "reason": 'contains "quotes"'},
+        {**clean, "extra": True},
+        {**clean, "entity": "Unhandled target"},
+        {**flagged, "entity": ""},
+        {**flagged, "entity": "   "},
+        {**flagged, "entity": "line one\rline two"},
+    ]
+    for reply in invalid_verifications:
+        assert run_case([no_identifiers], [reply])[1] == "error: invalid_model_reply"
+
+    split_steps = [{"text": "aaaaaaaa"}, {"text": "bbbbbbbb"}]
+    assert run_case([no_identifiers, no_identifiers], [clean, clean], split_steps, 8)[1] == "clean"
+    assert run_case([no_identifiers, {}], [], split_steps, 8)[1] != "clean"
+    assert run_case([no_identifiers, no_identifiers], [clean, {}], split_steps, 8)[1] != "clean"
+    assert (
+        run_case([no_identifiers, no_identifiers], [clean, flagged], split_steps, 8)[1] != "clean"
+    )
+    assert (
+        run_case(
+            [{"identifiers": [{"value": "aaa\nbbb", "type": "CRED"}]}],
+            [clean],
+            [{"text": "aaa"}, {"text": "bbb"}],
+        )[1]
+        != "clean"
+    )
+
+    sensitive = "synthetic-private-reply-do-not-echo"
+    for redactions, verifications in (
+        ([RuntimeError(sensitive)], []),
+        ([json.JSONDecodeError(sensitive, sensitive, 0)], []),
+        ([no_identifiers], [RuntimeError(sensitive)]),
+        ([no_identifiers], [json.JSONDecodeError(sensitive, sensitive, 0)]),
+        ([no_identifiers], [{**flagged, "entity": sensitive, "reason": sensitive}]),
+    ):
+        verdict = run_case(redactions, verifications)[1]
+        assert verdict != "clean" and sensitive not in verdict
+    for duplicate in (
+        '{"identifiers": [null], "identifiers": []}',
+        '{"identifying": true, "identifying": false, "entity": "", "reason": "Synthetic."}',
+    ):
+        try:
+            _parse_json(duplicate)
+        except _InvalidReply:
+            pass
+        else:
+            raise AssertionError("duplicate reply fields must not hide an invalid verdict")
+    assert run_case([no_identifiers], [clean], [{"text": "  "}])[1] == "empty"
+    print("self-test OK: deterministic masking; synthetic two-pass replies fail closed")
     return 0
 
 

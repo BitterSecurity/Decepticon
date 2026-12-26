@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { Client } from "@langchain/langgraph-sdk";
-import { expect, it } from "vitest";
-import { recoverStream } from "./streamRecovery.js";
+import { expect, it, vi } from "vitest";
+import { recoverStream, type RecoverableEvent } from "./streamRecovery.js";
 
 it("reattaches to the same live SSE run once with its exact event cursor", async () => {
   const requests: { method?: string; url?: string; cursor?: string }[] = [];
@@ -36,6 +36,49 @@ it("reattaches to the same live SSE run once with its exact event cursor", async
     server.closeAllConnections();
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
+});
+
+it.each(["canceled", "missing cursor"])("preserves an interrupted stream failure when %s", async scenario => {
+  const interrupted = new TypeError("synthetic stream interruption");
+  const reconnect = vi.fn();
+  const onReconnect = vi.fn();
+  const delivered: unknown[] = [];
+  async function* initial() {
+    yield { id: scenario === "missing cursor" ? undefined : "before", event: "values", data: { saved: true } };
+    throw interrupted;
+  }
+  const consume = async () => {
+    for await (const event of recoverStream(initial(), {
+      canReconnect: () => scenario !== "canceled",
+      reconnect, onReconnect, onRecovered: vi.fn(),
+    })) delivered.push(event.data);
+  };
+  await expect(consume()).rejects.toBe(interrupted);
+  expect(delivered).toEqual([{ saved: true }]);
+  expect(reconnect).not.toHaveBeenCalled();
+  expect(onReconnect).not.toHaveBeenCalled();
+});
+
+it("recovers an interrupted stream once from its last delivered cursor", async () => {
+  const cursors: string[] = [];
+  const onReconnect = vi.fn();
+  const onRecovered = vi.fn();
+  async function* initial() {
+    yield { id: "before", event: "values", data: { saved: true } };
+    throw new TypeError("synthetic stream interruption");
+  }
+  async function* reconnect(cursor: string) {
+    cursors.push(cursor);
+    yield { id: "after", event: "values", data: { recovered: true } };
+  }
+  const delivered = [];
+  for await (const event of recoverStream<RecoverableEvent>(initial(), {
+    canReconnect: () => true, reconnect, onReconnect, onRecovered,
+  })) delivered.push(event);
+  expect(delivered.map(event => event.id)).toEqual(["before", "after"]);
+  expect(cursors).toEqual(["before"]);
+  expect(onReconnect).toHaveBeenCalledTimes(1);
+  expect(onRecovered).toHaveBeenCalledTimes(1);
 });
 
 it.each(["completed", "paused", "aborted", "no cursor"])("never reattaches for %s", async scenario => {

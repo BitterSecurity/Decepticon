@@ -159,6 +159,63 @@ def _patch_client(monkeypatch: pytest.MonkeyPatch, client: _FakeClient) -> None:
     monkeypatch.setattr(openshell_local, "_client", lambda: client)
 
 
+@pytest.mark.parametrize("field", ["authorized_windows", "blackout_windows"])
+@pytest.mark.parametrize(
+    "windows",
+    [
+        None,
+        "always",
+        [{}],
+        [["2026-12-16T00:00:00", "2026-12-17T00:00:00"]],
+        [["2026-12-16T00:00:00Z", "2026-12-17T00:00:00"]],
+        [["2026-12-16T00:00:00", "2026-12-17T00:00:00Z"]],
+        [["2026-12-17T00:00:00Z", "2026-12-16T00:00:00Z"]],
+        [["2026-12-16T00:00:00Z", "2026-12-16T00:00:00+00:00"]],
+    ],
+)
+def test_invalid_time_windows_refuse_admission_before_gateway(
+    tmp_path, monkeypatch, field, windows
+):
+    workspace = _workspace(tmp_path)
+    path = workspace / "plan" / "roe.json"
+    original = json.dumps({"machine_enforcement": {**ROE, field: windows}}).encode()
+    path.write_bytes(original)
+
+    def forbidden_client():
+        pytest.fail("Invalid time windows reached the gateway")
+
+    monkeypatch.setattr(openshell_local, "_client", forbidden_client)
+    with pytest.raises(RuntimeError, match="requires a materialized plan/roe.json"):
+        resolve_local_binding({"configurable": {"workspace_path": str(workspace)}})
+    assert not openshell_local._backends
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        ["2026-12-16T00:00:00Z", "2026-12-17T00:00:00Z"],
+        ["2026-12-16T05:30:00+05:30", "2026-12-16T17:00:00-07:00"],
+    ],
+)
+def test_offset_time_windows_admit_without_rewriting_scope(tmp_path, monkeypatch, window):
+    workspace = _workspace(tmp_path)
+    path = workspace / "plan" / "roe.json"
+    original = json.dumps({"machine_enforcement": {**ROE, "authorized_windows": [window]}}).encode()
+    path.write_bytes(original)
+    client = _FakeClient()
+    _patch_client(monkeypatch, client)
+    backend = resolve_local_binding({"configurable": {"workspace_path": str(workspace)}})
+    admission = backend.current_admission()
+    assert admission.approval_hash == hashlib.sha256(original).hexdigest()
+    assert (
+        admission.effective_policy_hash
+        == compile_openshell_policy(MachineEnforcement.from_dict(ROE)).canonical_hash
+    )
+    assert client.created_spec is not None
+    assert path.read_bytes() == original
+
+
 class TestEnumSymbols:
     def test_symbols_rewrite_recursively(self) -> None:
         mapped = _apply_enum_symbols(

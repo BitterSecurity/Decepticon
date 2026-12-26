@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -113,3 +114,78 @@ def test_real_http_transport_preserves_files_and_agent_filesystem_helpers(tmp_pa
         client.headers.pop("Authorization")
         assert client.post("/execute", json={"command": "printf forbidden"}).status_code == 401
         transport.close()
+
+
+def test_bounded_planning_download_refuses_oversized_file_before_transfer(tmp_path, monkeypatch):
+    """Exercise shipped HTTP -> daemon IO without POSIX commands or live services."""
+    app_module = importlib.import_module("decepticon_sandbox.server.app")
+    daemon_module = importlib.import_module("decepticon_sandbox.kernel.daemon")
+    limit = 512 * 1024
+    (tmp_path / "exact.json").write_bytes(b"x" * limit)
+    (tmp_path / "oversized.json").write_bytes(b"x" * (limit * 4))
+    read_sizes = []
+
+    class BoundedReader:
+        def __init__(self, stream):
+            self.stream = stream
+
+        def read(self, size=-1):
+            read_sizes.append(size)
+            assert 0 < size <= limit + 1
+            return self.stream.read(size)
+
+    class MappedFile:
+        def __init__(self, path):
+            self.path = tmp_path / path.removeprefix("/workspace/plan/")
+
+        def is_dir(self):
+            return self.path.is_dir()
+
+        @contextmanager
+        def open(self, mode):
+            with self.path.open(mode) as stream:
+                yield BoundedReader(stream)
+
+        def read_bytes(self):
+            pytest.fail("A bounded download must not materialize the complete file")
+
+    # Only translate the daemon's POSIX-absolute fixture paths into this test's
+    # native temporary directory. Real kernel open/read and HTTP serialization run.
+    monkeypatch.setattr(daemon_module, "Path", MappedFile)
+    backend = DaemonSandbox()
+    monkeypatch.setattr(backend, "reap_orphaned_tmux_sessions", lambda: 0)
+    monkeypatch.setattr(backend, "kill_all_sessions", lambda: 0)
+    monkeypatch.setattr(app_module, "_get_backend", lambda: backend)
+    monkeypatch.setattr(app_module, "_required_token", None)
+    monkeypatch.delenv("SANDBOX_TOKEN", raising=False)
+    with TestClient(app_module.app) as client:
+        transport = HTTPTransportSandbox("http://testserver")
+
+        def bridge(request):
+            response = client.request(
+                request.method,
+                request.url.path,
+                content=request.content,
+                headers=dict(request.headers),
+            )
+            return httpx.Response(
+                response.status_code, content=response.content, headers=dict(response.headers)
+            )
+
+        transport._client = httpx.Client(
+            base_url="http://testserver", transport=httpx.MockTransport(bridge)
+        )
+        try:
+            paths = ["/workspace/plan/exact.json", "/workspace/plan/oversized.json"]
+            exact, oversized = transport.download_files(paths, max_bytes=limit)
+            assert exact.path == paths[0] and exact.error is None
+            assert exact.content == b"x" * limit
+            assert oversized.path == paths[1] and oversized.error == "file_too_large"
+            assert oversized.content is None
+            assert read_sizes == [limit + 1, limit + 1]
+            assert (
+                client.post("/download_files", json={"paths": paths, "max_bytes": 0}).status_code
+                == 422
+            )
+        finally:
+            transport.close()

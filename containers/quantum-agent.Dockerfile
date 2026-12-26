@@ -6,7 +6,7 @@ WORKDIR /app
 COPY runtime/quantum-agent/ runtime/quantum-agent/
 ENV CARGO_BUILD_JOBS=2
 
-# The public Quantum crate versions and checksums are pinned in Cargo.lock.
+# Registry dependencies are locked; local Quantum patches ship in the copied runtime tree.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry \
     --mount=type=cache,target=/usr/local/cargo/git,id=quantum-agent-cargo-git \
     --mount=type=cache,target=/app/runtime/quantum-agent/target,id=quantum-agent-release-target \

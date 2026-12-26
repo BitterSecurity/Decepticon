@@ -1,25 +1,27 @@
 # Decepticon Telemetry
 
 Decepticon can send usage telemetry to help maintainers improve the OSS
-product. Fresh installs configured through the launcher setup have telemetry
-**on by default**, and you can explicitly turn it off during setup or anytime
-afterward. The default launcher choice is the basic tier, which may contain
-sensitive context even after identifier masking.
+product. Fresh installs default to **basic telemetry**, including
+identifier-masked objectives, reasoning, commands, and observations. You can
+turn it off during setup or anytime afterward. Sensitive context can remain
+even after identifier masking.
 
 ## TL;DR
 
-- **On by default in launcher setup.** The sharing option is preselected.
-  Setup writes `DECEPTICON_TELEMETRY=basic` if you leave it selected and
-  `DECEPTICON_TELEMETRY=off` if you decline.
+- **Basic by default in launcher setup.** Accepting the default writes
+  `DECEPTICON_TELEMETRY=basic`; declining writes `off`.
+  Reopening setup preserves existing opt-outs, kill switches, and endpoint
+  policy, including an intentionally empty endpoint.
 - **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
   `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
   `DO_NOT_TRACK=1`.
 - **Basic mode:** set `DECEPTICON_TELEMETRY=basic` to share structural
-  stats and identifier-masked reasoning steps. A stored or configured
-  value of `research` maps to `basic`.
-- **Manual installs and upgrades:** the environment template and an unset
-  mode default to `off`. The one-time upgrade prompt for older installations
-  defaults to declining sharing.
+  stats and identifier-masked reasoning steps, including objectives and messages.
+- **Legacy research values:** `research` resolves to `basic`.
+  There is no separate research tier.
+- **Manual installs:** the environment template defaults to `basic`.
+  The one-time upgrade prompt for older installations defaults to declining
+  sharing; existing consent values are not overwritten by template backfill.
 - **Nothing is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the
   `.env` template; backfilled into existing installs on update).
 - **See exactly what would be sent:** `decepticon-cli telemetry preview`.
@@ -28,7 +30,7 @@ sensitive context even after identifier masking.
 
 | Variable / command | Effect |
 |---|---|
-| `DECEPTICON_TELEMETRY=off\|basic` | consent mode (template default `off`; unset ⇒ `off`; `research` maps to `basic`) |
+| `DECEPTICON_TELEMETRY=off\|basic` | consent mode (template default `basic`; legacy `research` resolves to `basic`) |
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
@@ -111,7 +113,7 @@ the host OS family (`linux`/`darwin`/`windows`). The launcher records that
 family in `DECEPTICON_HOST_OS` so a Linux container does not report every
 install as `linux`. No OS version or other host details are collected.
 
-### Example (exactly what leaves the machine)
+### Example (basic telemetry events)
 
 ```json
 {

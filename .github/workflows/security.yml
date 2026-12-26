@@ -21,22 +21,9 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "*.md"
-      - LICENSE
-      - docs/**
-      - assets/**
-      - .gitignore
-  pull_request:
-    branches: [main]
-    paths-ignore:
-      - "*.md"
-      - LICENSE
-      - docs/**
-      - assets/**
-      - .gitignore
+  # CI owns PR/push/merge-queue selection and requires this reusable result.
+  # Keep scheduled/manual rescans without duplicating every selected CI scan.
+  workflow_call:
   schedule:
     # Weekly re-scan so newly-disclosed CVEs surface on an unchanged tree.
     - cron: "27 4 * * 1"
