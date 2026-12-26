@@ -9,6 +9,7 @@ mod backend;
 mod bhce_admin;
 mod bhce_digest;
 mod cgroup;
+mod client;
 mod compose_env;
 mod docker_compose_backend;
 mod error;
@@ -29,10 +30,12 @@ mod workspace;
 
 pub use allowlist::{ALLOWLIST_EXTRA_ENV, Allowlist, DEFAULT_ALLOWLIST, load_allowlist};
 pub use backend::{Backend, Handle, WorkloadState, WorkloadStatus};
+pub use client::daemon_get;
 pub use compose_env::{
     COMPOSE_PROJECT_ENV, compose_command_env, compose_project_name, litellm_runtime_user_for,
 };
 pub use docker_compose_backend::{DockerComposeBackend, user_compose_override_file};
+pub(crate) use gostd::json_html_escape;
 pub use launchd::LaunchdManager;
 pub use logger::Logger;
 pub use paths::{
