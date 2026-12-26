@@ -248,9 +248,7 @@ def test_feature_parity_pass_is_not_failed_by_condition_4(tmp_path: Path) -> Non
         runner = goal_self_check.Runner(ROOT, out)
         _mark_feature_parity(runner)
         goal_self_check.check_performance(runner, kind, evidence)
-        unmet = goal_self_check.unmet_required_conditions(
-            runner.results, {"1", "2", "3"}
-        )
+        unmet = goal_self_check.unmet_required_conditions(runner.results, {"1", "2", "3"})
         assert unmet == []
         runner.add(
             "conditions-1-to-3",

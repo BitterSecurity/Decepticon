@@ -165,9 +165,7 @@ def unmet_required_conditions(results: list[Result], wanted: set[str]) -> list[s
     return [
         item["condition"]
         for item in results
-        if item.get("required", True)
-        and item["verdict"] != "pass"
-        and item["condition"] in wanted
+        if item.get("required", True) and item["verdict"] != "pass" and item["condition"] in wanted
     ]
 
 
