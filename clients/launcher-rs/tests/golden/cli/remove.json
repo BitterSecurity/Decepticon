@@ -1,0 +1,67 @@
+[
+ {
+  "args": [
+   "remove",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Uninstall Decepticon completely: stop services, remove Docker\nimages and containers, and delete the installation directory\n(~/.decepticon) including configuration and engagement workspaces.\n\nWith --preserve-workspace the engagement workspace data is backed up\nbefore the installation directory is removed. With --yes all\nconfirmation prompts are skipped (useful for scripted teardown).\n\nUsage:\n  decepticon remove [flags]\n\nAliases:\n  remove, uninstall\n\nExamples:\n  decepticon remove                        Remove everything after confirmation\n  decepticon remove --preserve-workspace   Back up workspace data before removing\n  decepticon remove --yes                  Remove without confirmation prompts\n\nFlags:\n  -h, --help                 help for remove\n      --preserve-workspace   Back up workspace data before removing the installation\n      --yes                  Skip confirmation prompts\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "remove"
+  ],
+  "code": 0,
+  "stdout": "Uninstall Decepticon completely: stop services, remove Docker\nimages and containers, and delete the installation directory\n(~/.decepticon) including configuration and engagement workspaces.\n\nWith --preserve-workspace the engagement workspace data is backed up\nbefore the installation directory is removed. With --yes all\nconfirmation prompts are skipped (useful for scripted teardown).\n\nUsage:\n  decepticon remove [flags]\n\nAliases:\n  remove, uninstall\n\nExamples:\n  decepticon remove                        Remove everything after confirmation\n  decepticon remove --preserve-workspace   Back up workspace data before removing\n  decepticon remove --yes                  Remove without confirmation prompts\n\nFlags:\n  -h, --help                 help for remove\n      --preserve-workspace   Back up workspace data before removing the installation\n      --yes                  Skip confirmation prompts\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "remove",
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "remove",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "remove",
+   "-"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for remove\n-h\thelp for remove\n--preserve-workspace\tBack up workspace data before removing the installation\n--yes\tSkip confirmation prompts\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "uninstall",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Uninstall Decepticon completely: stop services, remove Docker\nimages and containers, and delete the installation directory\n(~/.decepticon) including configuration and engagement workspaces.\n\nWith --preserve-workspace the engagement workspace data is backed up\nbefore the installation directory is removed. With --yes all\nconfirmation prompts are skipped (useful for scripted teardown).\n\nUsage:\n  decepticon remove [flags]\n\nAliases:\n  remove, uninstall\n\nExamples:\n  decepticon remove                        Remove everything after confirmation\n  decepticon remove --preserve-workspace   Back up workspace data before removing\n  decepticon remove --yes                  Remove without confirmation prompts\n\nFlags:\n  -h, --help                 help for remove\n      --preserve-workspace   Back up workspace data before removing the installation\n      --yes                  Skip confirmation prompts\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "remove",
+   "--yes=maybe"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"maybe\" for \"--yes\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n",
+  "stderr": ""
+ }
+]

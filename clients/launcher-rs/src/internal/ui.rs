@@ -123,6 +123,12 @@ pub fn printf(text: &str) {
     let _ = NeutralWriter::stdout().write_all(text.as_bytes());
 }
 
+/// Writes text that other programs read, without any ink.
+pub fn print_raw(text: &str) {
+    // As in `printf`.
+    let _ = io::stdout().write_all(text.as_bytes());
+}
+
 /// Gives unstyled output of other programs the same ink as launcher messages.
 pub struct NeutralWriter<W> {
     writer: W,

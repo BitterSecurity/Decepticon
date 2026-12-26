@@ -2,7 +2,7 @@
 
 mod help_ux;
 
-use super::infracontrol;
+use super::{health, infracontrol, remove, status, stop, update};
 use crate::cobra::{self, Command, Failure, Flag};
 use crate::internal::ui;
 
@@ -40,7 +40,14 @@ Manage the stack and installation:
 Run 'decepticon <command> --help' for details on a command.";
 
 fn subcommands() -> Vec<Command> {
-    vec![infracontrol::command()]
+    vec![
+        health::command(),
+        infracontrol::command(),
+        remove::command(),
+        status::command(),
+        stop::command(),
+        update::command(),
+    ]
 }
 
 /// The whole command line of the launcher.
@@ -123,7 +130,11 @@ fn flags() -> [Flag; 11] {
 pub fn execute() {
     let args = std::env::args_os().skip(1);
     let args: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
-    let Err((path, failure)) = cobra::execute(command(), &args) else {
+    run(&args);
+}
+
+pub(super) fn run(args: &[String]) {
+    let Err((path, failure)) = cobra::execute(command(), args) else {
         return;
     };
     match failure {

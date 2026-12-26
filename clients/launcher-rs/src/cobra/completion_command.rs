@@ -1,7 +1,7 @@
 //! `completion`: prints the scripts that make shells ask for completions.
 
-use super::execute::print;
 use super::{Args, Command, Directive, Failure, Flag, Invocation};
+use crate::internal::ui::print_raw;
 
 /// The scripts as cobra writes them for the launcher.
 const SCRIPTS: [(&str, &str); 4] = [
@@ -56,8 +56,8 @@ fn run(call: &Invocation<'_>) -> Result<(), Failure> {
     let shell = call.chain.command().name();
     for (_, script) in SCRIPTS.iter().filter(|(name, _)| *name == shell) {
         match call.bool("no-descriptions") {
-            true => print(&script.replace("__complete ", "__completeNoDesc ")),
-            false => print(script),
+            true => print_raw(&script.replace("__complete ", "__completeNoDesc ")),
+            false => print_raw(script),
         }
     }
     Ok(())
