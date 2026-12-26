@@ -30,6 +30,10 @@ impl SandboxSessionError {
         Self::new("SandboxError", message)
     }
 
+    pub(crate) fn connect(message: impl Into<String>) -> Self {
+        Self::new("ConnectError", message)
+    }
+
     pub(crate) fn key_error(key: &str) -> Self {
         Self::new("KeyError", format!("'{key}'"))
     }
@@ -68,6 +72,19 @@ pub(crate) trait SessionRequest: Send + Sync {
     fn python_crash_type(&self) -> &'static str {
         "SandboxError"
     }
+
+    fn request_session<'a>(
+        &'a self,
+        path: &'a str,
+        body: Value,
+        timeout: f64,
+    ) -> Fut<'a, Result<Value, SandboxSessionError>> {
+        Box::pin(async move {
+            self.request(path, body, timeout)
+                .await
+                .map_err(|message| SandboxSessionError::new(self.python_crash_type(), message))
+        })
+    }
 }
 
 impl SessionRequest for OpenShellTransport {
@@ -78,6 +95,17 @@ impl SessionRequest for OpenShellTransport {
         timeout: f64,
     ) -> Fut<'a, Result<Value, String>> {
         Box::pin(async move { OpenShellTransport::request(self, path, body, timeout).await })
+    }
+
+    fn request_session<'a>(
+        &'a self,
+        path: &'a str,
+        body: Value,
+        timeout: f64,
+    ) -> Fut<'a, Result<Value, SandboxSessionError>> {
+        Box::pin(
+            async move { OpenShellTransport::request_session(self, path, body, timeout).await },
+        )
     }
 }
 
@@ -434,15 +462,12 @@ impl SandboxDaemonClient {
         let request_timeout = timeout.map_or(self.timeout, |seconds| seconds as f64 + 10.0);
         let data = self
             .transport
-            .request(
+            .request_session(
                 "/execute_tmux",
                 json!({"command":command,"session":session,"timeout":timeout,"is_input":is_input,"workspace_path":workspace_path}),
                 request_timeout,
             )
-            .await
-            .map_err(|message| {
-                SandboxSessionError::new(self.transport.python_crash_type(), message)
-            })?;
+            .await?;
         if data.get("background").and_then(Value::as_bool) == Some(true) {
             self.register(
                 BackgroundJob::provisional(session, command, workspace_path),

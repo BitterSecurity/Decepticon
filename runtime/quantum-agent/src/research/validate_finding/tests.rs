@@ -683,6 +683,82 @@ async fn sandbox_crash_matches_python_sandboxerror_string() {
     assert!(!stderr.contains("sandbox daemon protocol conflict"));
 }
 
+fn live_python_refused_connect_message() -> String {
+    let error = std::net::TcpStream::connect("127.0.0.1:1").expect_err("refused connect");
+    let code = error.raw_os_error().expect("os error");
+    let display = error.to_string();
+    let detail = display
+        .strip_suffix(&format!(" (os error {code})"))
+        .unwrap_or(display.as_str())
+        .trim_end_matches('.');
+    #[cfg(windows)]
+    {
+        format!("[WinError {code}] {detail}")
+    }
+    #[cfg(not(windows))]
+    {
+        format!("[Errno {code}] {detail}")
+    }
+}
+
+async fn refused_openshell_transport() -> crate::sandbox::transport::OpenShellTransport {
+    use crate::sandbox::transport::{OpenShellAdmission, OpenShellTransport};
+    use openshell_sdk::OpenShellClient;
+
+    let channel = tonic::transport::Channel::from_static("http://127.0.0.1:1").connect_lazy();
+    let client =
+        OpenShellClient::from_parts(channel, openshell_sdk::auth::EdgeAuthInterceptor::noop());
+    let admission = OpenShellAdmission {
+        binding_id: "binding".into(),
+        sandbox_id: "sandbox".into(),
+        workspace: "workspace".into(),
+        runtime_generation: "generation".into(),
+        approval_hash: "approved".into(),
+        effective_policy_hash: "effective".into(),
+        expires_at: 2_000_000_000.0,
+        ready: true,
+    };
+    let current = admission.clone();
+    OpenShellTransport::new(
+        client,
+        "sandbox".into(),
+        admission,
+        Arc::new(move || {
+            let current = current.clone();
+            Box::pin(async move { Ok(current) })
+        }),
+        None,
+    )
+    .await
+    .expect("admitted lazy transport")
+}
+
+#[tokio::test]
+async fn sandbox_crash_matches_python_openshell_connecterror_string() {
+    let expected = format!(
+        "[SANDBOX_ERROR] ConnectError: {}",
+        live_python_refused_connect_message()
+    );
+    let raw = invoke(
+        Some(Arc::new(SandboxDaemonClient::new(Arc::new(
+            refused_openshell_transport().await,
+        )))),
+        Arc::new(MemoryGraph::default()),
+        Arc::new(CaptureTelemetry::default()),
+        args("vuln1", "id", "uid=0"),
+    )
+    .await
+    .expect("tool");
+    let result = parse_ok(&raw);
+    let stderr = result["stderr_excerpt"].as_str().unwrap();
+    assert_eq!(result["validated"], false);
+    assert_eq!(result["exit_code"], -1);
+    assert_eq!(stderr, expected);
+    assert!(stderr.contains("ConnectError"));
+    assert!(!stderr.contains("SandboxError"));
+    assert!(!stderr.contains("sandbox execution outcome is unknown"));
+}
+
 #[tokio::test]
 async fn output_hash_is_sha1_prefix() {
     let stdout = "uid=0(root)";
