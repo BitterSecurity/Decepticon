@@ -194,20 +194,70 @@ fn ingest_mrxn(repo: &Path, index: &mut PoCIndex) {
     }
 }
 
+fn absorb(index: &mut PoCIndex, part: PoCIndex) {
+    for (id, bucket) in part.entries {
+        for url in bucket.ordered {
+            index.add(&id, &url);
+        }
+    }
+}
+
+fn published_checkout(root: &Path, slug: &str) -> (Option<PathBuf>, String) {
+    (
+        confined_repo(Some(root), slug),
+        super::generation::current(root, slug),
+    )
+}
+
+fn snapshot_index(
+    root: &Path,
+    slug: &str,
+    ingest: fn(&Path, &mut PoCIndex),
+) -> (PoCIndex, (Option<PathBuf>, String)) {
+    match super::generation::stable_snapshot(Some(root), slug, |repo| {
+        let mut part = PoCIndex::default();
+        ingest(repo, &mut part);
+        part
+    }) {
+        Some((repo, generation, part)) => (part, (Some(repo), generation)),
+        None => {
+            let published = published_checkout(root, slug);
+            if published.0.is_some() {
+                (PoCIndex::default(), (None, published.1))
+            } else {
+                (PoCIndex::default(), published)
+            }
+        }
+    }
+}
+
 pub fn build_index(root: Option<&Path>) -> PoCIndex {
-    let mut index = PoCIndex::default();
-    if let Some(repo) = confined_repo(root, TRICKEST) {
-        ingest_trickest(&repo, &mut index);
+    let Some(root) = root.map(Path::to_path_buf).or_else(default_cache_root) else {
+        return PoCIndex::default();
+    };
+    loop {
+        let mut index = PoCIndex::default();
+        let (trickest, trickest_published) = snapshot_index(&root, TRICKEST, ingest_trickest);
+        absorb(&mut index, trickest);
+        let mirror_is_symlink = fs::symlink_metadata(root.join(MRXN))
+            .is_ok_and(|metadata| metadata.file_type().is_symlink());
+        let mrxn_published = if mirror_is_symlink {
+            published_checkout(&root, MRXN)
+        } else {
+            let (mrxn, published) = snapshot_index(&root, MRXN, ingest_mrxn);
+            absorb(&mut index, mrxn);
+            published
+        };
+        if published_checkout(&root, TRICKEST) != trickest_published
+            || published_checkout(&root, MRXN) != mrxn_published
+            || fs::symlink_metadata(root.join(MRXN))
+                .is_ok_and(|metadata| metadata.file_type().is_symlink())
+                != mirror_is_symlink
+        {
+            continue;
+        }
+        return index;
     }
-    let base = root.map(Path::to_path_buf).or_else(default_cache_root);
-    let mirror_is_symlink = base.as_ref().is_some_and(|path| {
-        fs::symlink_metadata(path.join(MRXN))
-            .is_ok_and(|metadata| metadata.file_type().is_symlink())
-    });
-    if !mirror_is_symlink && let Some(repo) = confined_repo(root, MRXN) {
-        ingest_mrxn(&repo, &mut index);
-    }
-    index
 }
 
 fn index_file(root: &Path) -> PathBuf {
@@ -624,5 +674,106 @@ mod tests {
         assert_eq!(body["count"], 4);
         assert_eq!(body["cve_id"], "CVE-2024-12345");
         assert_eq!(body["poc_urls"][2], "file://case/CVE-2024-12345.py");
+    }
+
+    fn trickest_only_fixture() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let trickest = root.path().join("trickest-cve/2024");
+        fs::create_dir_all(&trickest).unwrap();
+        fs::write(
+            trickest.join("CVE-2024-12345.md"),
+            "https://example.test/one\nhttps://example.test/two.\n",
+        )
+        .unwrap();
+        root
+    }
+
+    struct ReferencesRootGuard {
+        previous: Option<std::ffi::OsString>,
+    }
+
+    impl Drop for ReferencesRootGuard {
+        fn drop(&mut self) {
+            match &self.previous {
+                Some(value) => unsafe {
+                    std::env::set_var("DECEPTICON_REFERENCES_ROOT", value);
+                },
+                None => unsafe {
+                    std::env::remove_var("DECEPTICON_REFERENCES_ROOT");
+                },
+            }
+        }
+    }
+
+    fn set_references_root(root: &Path) -> ReferencesRootGuard {
+        let previous = std::env::var_os("DECEPTICON_REFERENCES_ROOT");
+        unsafe {
+            std::env::set_var("DECEPTICON_REFERENCES_ROOT", root);
+        }
+        ReferencesRootGuard { previous }
+    }
+
+    #[test]
+    fn publish_window_does_not_return_empty_poc_index() {
+        let root = trickest_only_fixture();
+        let before = build_index(Some(root.path()));
+        assert_eq!(before.size(), 1);
+        assert_eq!(
+            before.lookup("CVE-2024-12345"),
+            ["https://example.test/one", "https://example.test/two"]
+        );
+        let repo = root.path().join(TRICKEST);
+        let staging = root.path().join("staging");
+        crate::references::generation::copy_checkout(&repo, &staging).unwrap();
+        let _pause = crate::references::generation::install_publish_window_pause(root.path());
+        let swap_root = root.path().to_path_buf();
+        let swap = std::thread::spawn(move || {
+            crate::references::generation::swap_published(&swap_root, TRICKEST, &staging).unwrap();
+        });
+        crate::references::generation::wait_for_publish_window_pause();
+        assert!(!repo.exists());
+        let load_root = root.path().to_path_buf();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let loader = std::thread::spawn(move || {
+            let index = build_index(Some(&load_root));
+            sender.send(index.size()).unwrap();
+            index
+        });
+        let returned_during_window = receiver
+            .recv_timeout(std::time::Duration::from_millis(200))
+            .is_ok();
+        crate::references::generation::release_publish_window_pause();
+        swap.join().expect("publish swap");
+        let index = loader.join().expect("poc index load");
+        assert!(
+            !returned_during_window,
+            "direct build_index returned during the publish window"
+        );
+        assert_eq!(index.size(), before.size());
+        assert_eq!(
+            index.lookup("CVE-2024-12345"),
+            before.lookup("CVE-2024-12345")
+        );
+    }
+
+    #[test]
+    fn missing_poc_checkouts_return_empty_index_without_waiting() {
+        let root = tempfile::tempdir().unwrap();
+        let started = std::time::Instant::now();
+        let index = build_index(Some(root.path()));
+        assert!(started.elapsed() < std::time::Duration::from_millis(200));
+        assert_eq!(index.size(), 0);
+    }
+
+    #[test]
+    fn production_none_root_reads_hydrated_poc_cache() {
+        let root = trickest_only_fixture();
+        let _guard = set_references_root(root.path());
+        let index = build_index(None);
+        assert_eq!(index.size(), 1);
+        assert_eq!(
+            index.lookup("CVE-2024-12345"),
+            ["https://example.test/one", "https://example.test/two"]
+        );
     }
 }
