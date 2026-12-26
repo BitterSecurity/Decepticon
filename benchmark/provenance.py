@@ -43,18 +43,9 @@ def capture_declared_model_assignments() -> tuple[str, dict[str, list[str]]]:
         raise ProvenanceCaptureError("DECEPTICON_AUTH_PRIORITY contains duplicates")
     stack_name = os.environ.get("DECEPTICON_STACK_NAME", "").strip()
     container = f"decepticon-{stack_name}-langgraph" if stack_name else "decepticon-langgraph"
-    script = """import json, os
-from decepticon.llm.factory import LLMFactory
-factory = LLMFactory()
-chains = {}
-for role, assignment in factory._mapping.assignments.items():
-    effective = factory._compose_assignment(role, assignment)
-    chains[role] = [effective.primary, *effective.fallbacks]
-os.write(1, ('DECEPTICON_PROVENANCE=' + json.dumps({'auth_priority': os.getenv('DECEPTICON_AUTH_PRIORITY', ''), 'profile': os.getenv('DECEPTICON_MODEL_PROFILE', 'eco'), 'assignments': chains})).encode())
-"""
     try:
         completed = subprocess.run(
-            ["docker", "exec", container, "python", "-c", script],
+            ["docker", "exec", container, "decepticon-quantum-server", "provenance"],
             check=True,
             capture_output=True,
             text=True,
@@ -84,7 +75,7 @@ os.write(1, ('DECEPTICON_PROVENANCE=' + json.dumps({'auth_priority': os.getenv('
         TypeError,
         ValueError,
     ) as exc:
-        raise ProvenanceCaptureError("cannot read effective models from langgraph") from exc
+        raise ProvenanceCaptureError("cannot read effective models from quantum runtime") from exc
 
 
 def capture_container_images(explicit_refs: list[str]) -> dict[str, str]:
