@@ -35,6 +35,8 @@ pub struct Screen {
     last: Option<View>,
     /// Lines of the last frame.
     lines: usize,
+    /// Lines of the last frame on the main screen while the other one shows.
+    main_lines: usize,
     width: usize,
     height: usize,
 }
@@ -51,6 +53,7 @@ impl Screen {
             profile: Profile::detect(terminal, &Environ::current()),
             last: None,
             lines: 0,
+            main_lines: 0,
             width: 0,
             height: 0,
         };
@@ -86,6 +89,7 @@ impl Screen {
             return Ok(());
         }
         let mut frame = String::new();
+        self.switch_screens(&view, &mut frame);
         self.switch_modes(&view, &mut frame);
         let lines = self.fit(&view.content);
         if view.alt_screen {
@@ -118,10 +122,21 @@ impl Screen {
         }
     }
 
+    /// The terminal keeps the main screen and its cursor for the way back.
+    fn switch_screens(&mut self, view: &View, frame: &mut String) {
+        let was_alternate = self.last.as_ref().is_some_and(|last| last.alt_screen);
+        if view.alt_screen && !was_alternate {
+            frame.push_str(ALT_SCREEN_ON);
+            self.main_lines = self.lines;
+        } else if was_alternate && !view.alt_screen {
+            frame.push_str(ALT_SCREEN_OFF);
+            self.lines = self.main_lines;
+        }
+    }
+
     fn switch_modes(&self, view: &View, frame: &mut String) {
         let last = self.last.as_ref();
         if last.is_none() {
-            frame.push_str(if view.alt_screen { ALT_SCREEN_ON } else { "" });
             frame.push_str(HIDE_CURSOR);
             frame.push_str(PASTE_ON);
             frame.push_str(KEYS_ON);
@@ -168,5 +183,56 @@ impl Drop for Screen {
         // Only an early exit gets here with a view; nothing else can be done
         // when the terminal is gone.
         let _ = self.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+
+    #[derive(Clone, Default)]
+    struct Terminal(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Terminal {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_main_screen_comes_back() {
+        let terminal = Terminal::default();
+        let mut screen = Screen {
+            out: Box::new(terminal.clone()),
+            terminal: true,
+            profile: Profile::TrueColor,
+            last: None,
+            lines: 0,
+            main_lines: 0,
+            width: 20,
+            height: 10,
+        };
+        for (content, alt_screen) in [("a\nb\nc", false), ("d\ne", true), ("", false)] {
+            let content = content.to_string();
+            let view = View {
+                content,
+                alt_screen,
+                ..View::default()
+            };
+            screen.draw(view).unwrap();
+        }
+        screen.close().unwrap();
+        let written = String::from_utf8(terminal.0.lock().unwrap().clone()).unwrap();
+        let (_, rest) = written.split_once(ALT_SCREEN_ON).unwrap();
+        let (_, rest) = rest.split_once(ALT_SCREEN_OFF).unwrap();
+        // The cursor goes to the first of the three lines, not of the two.
+        assert!(rest.starts_with("\x1b[2A\x1b[J"), "{rest:?}");
+        assert!(!rest.contains(ALT_SCREEN_OFF));
     }
 }
