@@ -9,6 +9,7 @@ use super::api_base;
 use super::version::{bare, compare_semver};
 use crate::internal::platform::go::{self, Context, Error, Result};
 use crate::internal::platform::gojson::{GoValue, go_struct};
+use crate::internal::platform::gotime::parse_rfc3339;
 use crate::internal::platform::http::{HttpClient, Request};
 
 /// Which releases an installation follows, from `DECEPTICON_CHANNEL`. Neither
@@ -107,11 +108,11 @@ pub(super) fn pick_soaked_stable(
 ) -> Option<&Release> {
     let cutoff = now.checked_sub_signed(soak)?;
     let soaked = |release: &&Release| {
-        let published = DateTime::parse_from_rfc3339(&release.published_at);
+        let published = parse_rfc3339(&release.published_at);
         !release.draft
             && !release.prerelease
             && !release.tag_name.is_empty()
-            && published.is_ok_and(|published| published <= cutoff)
+            && published.is_some_and(|published| published <= cutoff)
     };
     releases.iter().filter(soaked).reduce(|best, release| {
         let order = compare_semver(bare(&best.tag_name), bare(&release.tag_name));

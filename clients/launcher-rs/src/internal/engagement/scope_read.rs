@@ -2,14 +2,11 @@
 //! scope, so it never marks an engagement as authorized.
 
 use std::path::Path;
-use std::sync::LazyLock;
-
-use chrono::{DateTime, FixedOffset};
-use regex::Regex;
 
 use super::direct_scope::ScopeOptions;
 use crate::internal::platform::go::read_file;
 use crate::internal::platform::gojson::{self, Node, RawMessage, go_struct};
+use crate::internal::platform::gotime::parse_rfc3339;
 
 /// Longest difference that Go's `time.Duration` can hold.
 const LONGEST_WINDOW_DAYS: i64 = 106_751;
@@ -147,20 +144,7 @@ pub(super) fn read_scope_options(root: &Path) -> ScopeOptions {
 }
 
 fn whole_days(window: &Window) -> Option<i64> {
-    let length = parse_time(&window.end)? - parse_time(&window.start)?;
+    let length = parse_rfc3339(&window.end)? - parse_rfc3339(&window.start)?;
     let days = length.num_days().min(LONGEST_WINDOW_DAYS);
     (days > 0).then_some(days)
-}
-
-static RFC3339: LazyLock<Result<Regex, regex::Error>> =
-    LazyLock::new(|| Regex::new(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:[0-5]\d([.,]\d+)?(Z|[+-]\d\d:\d\d)$"));
-
-/// `time.Parse(time.RFC3339, text)`, which takes neither lower-case letters nor
-/// leap seconds.
-fn parse_time(text: &str) -> Option<DateTime<FixedOffset>> {
-    let pattern = RFC3339.as_ref().ok()?;
-    if !pattern.is_match(text) {
-        return None;
-    }
-    DateTime::parse_from_rfc3339(&text.replace(',', ".")).ok()
 }

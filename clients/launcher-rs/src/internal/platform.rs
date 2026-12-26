@@ -6,6 +6,7 @@ use std::path::Path;
 pub mod go;
 pub(crate) mod goaddr;
 pub(crate) mod gojson;
+pub(crate) mod gotime;
 pub(crate) mod gourl;
 pub mod http;
 mod system;
