@@ -4,6 +4,7 @@
 import hashlib
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -11,14 +12,119 @@ FILES = ("docker-compose.yml", "config/litellm.yaml", ".env.example")
 SERVICES = {
     "litellm": "decepticon-litellm",
     "sandbox": "decepticon-sandbox",
-    "langgraph": "decepticon-langgraph",
-    "time-window-resumer": "decepticon-langgraph",
+    "langgraph": "decepticon-quantum-agent",
+    "time-window-resumer": "decepticon-quantum-agent",
     "skillogy": "decepticon-skillogy",
 }
+LIVE_LANGGRAPH_SCRIPT = """
+test -r /run/secrets/decepticon_litellm_key ||
+{ echo 'Quantum model key is unreadable' >&2; exit 1; };
+if test -e /var/run/decepticon-ops.sock; then
+  test -S /var/run/decepticon-ops.sock &&
+  test -r /var/run/decepticon-ops.sock &&
+  test -w /var/run/decepticon-ops.sock ||
+  { echo 'OpsControl socket is inaccessible to the Quantum runtime user' >&2; exit 1; };
+fi;
+exec decepticon-quantum-server --host 0.0.0.0 --port 2024
+"""
+LIVE_LANGGRAPH_COMMAND = "/bin/sh -ec\n" + LIVE_LANGGRAPH_SCRIPT
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def command_parts(value):
+    if value is None:
+        return []
+    if isinstance(value, list):
+        parts = []
+        for item in value:
+            parts.extend(command_parts(item))
+        return parts
+    return [str(value)]
+
+
+def command_text(definition):
+    return " ".join(
+        command_parts(definition.get("entrypoint")) + command_parts(definition.get("command"))
+    )
+
+
+def expand_command_substitutions(text):
+    text = text.replace("\\\n", "")
+    previous = None
+    while previous != text:
+        previous = text
+        text = re.sub(r"`([^`]*)`", r" \1 ", text)
+        text = re.sub(r"\$\$?\(([^)]*)\)", r" \1 ", text)
+    return text
+
+
+def command_words(text):
+    try:
+        return shlex.split(expand_command_substitutions(text), posix=True)
+    except ValueError:
+        return None
+
+
+def command_tokens(text, seen=None):
+    if seen is None:
+        seen = set()
+    if text in seen:
+        return []
+    seen.add(text)
+    words = command_words(text)
+    if words is None:
+        return None
+    tokens = []
+    for word in words:
+        tokens.append(word.rsplit("/", 1)[-1].lower())
+        if any(char.isspace() for char in word):
+            nested = command_tokens(word, seen)
+            if nested is None:
+                return None
+            tokens.extend(nested)
+    return tokens
+
+
+def uses_python_runtime(text):
+    tokens = command_tokens(text)
+    if tokens is None:
+        return True
+    for name in tokens:
+        if name == "python" or name == "python3" or name.startswith("python3."):
+            return True
+    return False
+
+
+def rendered_words(text):
+    try:
+        return shlex.split(text, posix=True)
+    except ValueError:
+        return None
+
+
+def has_langgraph_dev(text):
+    words = rendered_words(text)
+    expected = rendered_words(LIVE_LANGGRAPH_COMMAND)
+    if words is None or expected is None:
+        return True
+    return words != expected
+
+
+def require_quantum_commands(services):
+    langgraph = command_text(services["langgraph"])
+    lowered = langgraph.lower()
+    if (
+        "decepticon-quantum-server" not in lowered
+        or has_langgraph_dev(langgraph)
+        or uses_python_runtime(langgraph)
+    ):
+        raise ValueError("candidate command mismatch for langgraph")
+    resumer = command_text(services["time-window-resumer"])
+    if "decepticon-time-window-resume" not in resumer.lower() or uses_python_runtime(resumer):
+        raise ValueError("candidate command mismatch for time-window-resumer")
 
 
 def verify(root, record, rendered, tag, registry):
@@ -57,6 +163,7 @@ def verify(root, record, rendered, tag, registry):
         expected = f"{registry}/{name}:{tag[1:]}"
         if services[service].get("image") != expected or name not in images:
             raise ValueError(f"candidate image mismatch for {service}")
+    require_quantum_commands(services)
     for service, definition in services.items():
         image = definition.get("image", "")
         if (
