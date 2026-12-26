@@ -3,7 +3,7 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use quantum_agent_harness::agents::Middleware;
@@ -16,20 +16,104 @@ use regex::Regex;
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
-const SECRET_KEYS: [&str; 12] = [
+const REDACTED: &str = "***REDACTED***";
+const SECRET_KEYS: [&str; 4] = ["auth", "authorization", "cookies", "session"];
+const SECRET_KEY_PARTS: [&str; 11] = [
     "password",
     "passwd",
+    "passphrase",
     "secret",
-    "token",
     "api_key",
     "apikey",
+    "access_key",
+    "accesskey",
     "private_key",
-    "auth",
-    "authorization",
-    "credentials",
-    "session",
-    "cookie",
+    "privatekey",
+    "credential",
 ];
+// Suffixes, not substrings: `max_tokens` and `author` are not secrets.
+const SECRET_KEY_SUFFIXES: [&str; 5] = ["token", "pass", "pwd", "cookie", "_auth"];
+
+/// Best-effort masking of credentials written inside free text such as a shell
+/// command. Hosts, ports and paths stay visible because the operator needs them
+/// to judge the call. Keep in step with `decepticon/middleware/hitl.py`; both
+/// run `fixtures/hitl_redaction_cases.json`.
+static SECRET_TEXT_PATTERNS: LazyLock<Vec<(Regex, String)>> = LazyLock::new(|| {
+    // A shell or JSON value: quoted (optionally with escaped quotes) or a bare word.
+    const VALUE: &str = r#"(?:\\"[^"\r\n]*"|"(?:[^"\\]|\\.)*"|'[^'\r\n]*'|["']?[^\s"';|&]+)"#;
+    [
+        (
+            r"(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z)".to_string(),
+            "@@",
+        ),
+        // Authorization / Cookie headers, up to the closing quote or line end.
+        (
+            r#"(?i)(\b(?:authorization|cookie)\\?["']?\s*[:=]\s*\\?["']?)[^"'\\\r\n]+"#.to_string(),
+            "${1}@@",
+        ),
+        (r#"(?i)(\bbearer\s+)[^\s"'\\]+"#.to_string(), "${1}@@"),
+        // user:password@host, with or without a URL scheme.
+        (r#"(\w:)[^\s/"']{1,256}@"#.to_string(), "${1}@@@"),
+        // password=..., "api_key": "...", PGPASSWORD=..., --token=...
+        (
+            [
+                r"(?i)((?:pass(?:word|wd|phrase|code)?s?(?:[_-][\w-]{0,32})?|pwd|sess(?:ion)?[_-]?id",
+                r"|(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[\w-]{0,32})",
+                r#"\\?["']?\s*[:=]\s*)"#,
+                VALUE,
+            ]
+            .concat(),
+            "${1}@@",
+        ),
+        // --password VALUE
+        (
+            [
+                r"(?i)(\s--?(?:[\w-]{0,32}[_-])?(?:password|passwd|passphrase|pass|pw|secret|token",
+                r"|api[_-]?key)\s+)",
+                VALUE,
+            ]
+            .concat(),
+            "${1}@@",
+        ),
+        // curl -u user:password, smbclient -U user%password
+        (
+            r#"((?:\bcurl\b[^|;\r\n]{0,512}?\s-u|\s(?:-U|--user|--proxy-user))[\s=]*["']?[^\s:%"']{1,64}[:%])[^\s"']+"#.to_string(),
+            "${1}@@",
+        ),
+        // `-p` is a port or a path for most tools, so only for password clients.
+        (
+            [
+                r"(\b(?:sshpass|mysql\w*|mariadb[\w-]*|mongo\w*|nxc|netexec|crackmapexec|cme",
+                r"|evil-winrm|hydra|medusa)\b[^|;&\r\n]{0,512}?\s-p\s*)",
+                VALUE,
+            ]
+            .concat(),
+            "${1}@@",
+        ),
+        // Pass-the-hash arguments.
+        (
+            r#"(\s(?:-H|--?hashes|--hash)[\s=]+["']?)[0-9a-fA-F:]{32,65}"#.to_string(),
+            "${1}@@",
+        ),
+        // Self-identifying tokens: JWT, AWS key id, sk- keys, GitHub tokens.
+        (
+            [
+                r"\b(?:eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}|(?:AKIA|ASIA)[0-9A-Z]{16}",
+                r"|sk-[\w-]{16,}|gh[pousr]_\w{20,})",
+            ]
+            .concat(),
+            "@@",
+        ),
+    ]
+    .into_iter()
+    .map(|(pattern, replacement)| {
+        (
+            Regex::new(&pattern).expect("HITL redaction"),
+            replacement.replace("@@", REDACTED),
+        )
+    })
+    .collect()
+});
 
 #[derive(Clone)]
 struct Rule {
@@ -38,6 +122,8 @@ struct Rule {
     timeout: Duration,
     default_on_timeout: &'static str,
     reason: &'static str,
+    /// Record the call and run it at once; no operator decision is awaited.
+    audit_only: bool,
 }
 
 impl Rule {
@@ -54,6 +140,14 @@ impl Rule {
             timeout: Duration::from_secs(timeout_seconds),
             default_on_timeout,
             reason,
+            audit_only: false,
+        }
+    }
+
+    fn audit(tool_pattern: &'static str, reason: &'static str) -> Self {
+        Self {
+            audit_only: true,
+            ..Self::new(None, Some(tool_pattern), 0, "allow", reason)
         }
     }
 
@@ -63,6 +157,7 @@ impl Rule {
             "tool_pattern": self.tool_pattern,
             "timeout_seconds": self.timeout.as_secs_f64(),
             "default_on_timeout": self.default_on_timeout,
+            "audit_only": self.audit_only,
         })
     }
 }
@@ -110,11 +205,8 @@ fn default_rules() -> Vec<Rule> {
             "deny",
             "Pushing detection rules to production SIEM/EDR requires approval.",
         ),
-        Rule::new(
-            None,
-            Some(r"^bash$"),
-            120,
-            "allow",
+        Rule::audit(
+            r"^bash$",
             "(informational) bash invocation logged for audit only.",
         ),
     ]
@@ -155,13 +247,32 @@ fn match_rule<'a>(rules: &'a [CompiledRule], name: &str, state: &Value) -> Optio
     })
 }
 
+fn is_secret_key(key: &str) -> bool {
+    let name = key.to_lowercase().replace('-', "_");
+    SECRET_KEYS.contains(&name.as_str())
+        || SECRET_KEY_SUFFIXES
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+        || SECRET_KEY_PARTS.iter().any(|part| name.contains(part))
+}
+
+fn redact_text(text: &str) -> String {
+    SECRET_TEXT_PATTERNS
+        .iter()
+        .fold(text.to_string(), |text, (pattern, replacement)| {
+            pattern
+                .replace_all(&text, replacement.as_str())
+                .into_owned()
+        })
+}
+
 fn redact(value: &Value) -> Value {
     match value {
         Value::Object(map) => Value::Object(
             map.iter()
                 .map(|(key, value)| {
-                    let redacted = if SECRET_KEYS.contains(&key.to_lowercase().as_str()) {
-                        json!("***REDACTED***")
+                    let redacted = if is_secret_key(key) {
+                        json!(REDACTED)
                     } else {
                         redact(value)
                     };
@@ -170,6 +281,7 @@ fn redact(value: &Value) -> Value {
                 .collect(),
         ),
         Value::Array(items) => Value::Array(items.iter().map(redact).collect()),
+        Value::String(text) => Value::String(redact_text(text)),
         other => other.clone(),
     }
 }
@@ -310,7 +422,8 @@ impl Middleware for HitlApprovalMiddleware {
                     };
                     let request_id = uuid::Uuid::new_v4().to_string();
                     let approval = json!({
-                        "kind": "approval_request",
+                        // A distinct kind, so operator UIs do not show it as pending.
+                        "kind": if rule.audit_only { "approval_audit" } else { "approval_request" },
                         "request_id": request_id,
                         "engagement_name": engagement_name,
                         "agent_name": agent_name,
@@ -324,6 +437,9 @@ impl Middleware for HitlApprovalMiddleware {
                     let transport =
                         FileBackedApprovalTransport::for_workspace(&workspace(&request.state));
                     let submitted = transport.submit(&approval);
+                    if rule.audit_only && submitted.is_ok() {
+                        return execute(request).await;
+                    }
                     let decision = if submitted.is_ok() {
                         transport.wait_for_decision(&request_id, rule.timeout).await
                     } else {
@@ -405,6 +521,96 @@ mod tests {
         assert_eq!(
             redact(&json!({"PASSWORD":"one","nested":[{"cookie":"two","ok":1}]})),
             json!({"PASSWORD":"***REDACTED***","nested":[{"cookie":"***REDACTED***","ok":1}]})
+        );
+    }
+
+    #[test]
+    fn redaction_matches_the_cases_shared_with_python() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../fixtures/hitl_redaction_cases.json")).unwrap();
+        assert!(!cases.is_empty());
+        for case in cases {
+            assert_eq!(redact(&case["args"]), case["redacted"], "{}", case["name"]);
+        }
+        // Assembled here so the source holds no token-shaped literal.
+        for token in [
+            format!("{}{}", "AKIA", "A1".repeat(8)),
+            format!("{}{}", "ghp_", "a1".repeat(18)),
+            format!("{}{}", "sk-", "a1".repeat(12)),
+        ] {
+            assert_eq!(
+                redact_text(&format!("echo {token} x")),
+                "echo ***REDACTED*** x"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn default_bash_rule_records_and_runs_without_waiting() {
+        let workspace = tempfile::tempdir().expect("workspace");
+        let tool = tool_fn(
+            "bash",
+            "Run a command for testing.",
+            json!({"type":"object","properties":{"command":{"type":"string"}}}),
+            |args, _| async move { Ok::<_, Fail>(format!("ran {}", args["command"])) },
+        )
+        .into_ref();
+        let model = Arc::new(GenericFakeChatModel::new([
+            messages::ai(
+                "",
+                None,
+                &[messages::ToolCall::new(
+                    "bash",
+                    json!({"command":"mysql -pHunter2 -h db"}),
+                    "bash-1",
+                )],
+            ),
+            messages::ai("done", None, &[]),
+        ]));
+        let graph = Arc::new(
+            create_quantum_agent(
+                model,
+                AgentOpts {
+                    name: Some("recon".into()),
+                    tools: vec![tool],
+                    middleware: vec![
+                        Arc::new(crate::engagement::EngagementContextMiddleware),
+                        Arc::new(HitlApprovalMiddleware::new("recon".into())),
+                    ],
+                    model_info: ModelInfo::default(),
+                    ..Default::default()
+                },
+            )
+            .expect("graph"),
+        );
+        let result = tokio::time::timeout(
+            Duration::from_secs(20),
+            graph.invoke(json!({
+                "messages":[{"role":"user","content":"run"}],
+                "workspace_path":workspace.path().to_str().unwrap()
+            })),
+        )
+        .await
+        .expect("an audit-only rule must not wait for a decision")
+        .expect("run");
+        let reply = result.value["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| messages::is_tool(item))
+            .expect("tool reply");
+        assert_eq!(
+            messages::content_text(reply),
+            "ran \"mysql -pHunter2 -h db\""
+        );
+        let records =
+            fs::read_to_string(workspace.path().join("approvals/requests.jsonl")).unwrap();
+        let record: Value = serde_json::from_str(records.trim()).expect("one record");
+        assert_eq!(record["kind"], "approval_audit");
+        assert_eq!(record["matched_rule"]["audit_only"], true);
+        assert_eq!(
+            record["tool_args_redacted"]["command"],
+            "mysql -p***REDACTED*** -h db"
         );
     }
 

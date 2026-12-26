@@ -4,6 +4,7 @@ pub mod bugcrowd;
 pub mod ci_gate;
 pub mod cvss;
 pub mod executive;
+pub mod export;
 pub mod finding_dedupe;
 pub mod finding_epistemics;
 pub mod hackerone;

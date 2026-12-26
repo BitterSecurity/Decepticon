@@ -36,6 +36,7 @@ On a matching tool call, the middleware:
 1. Builds an :class:`ApprovalRequest` describing the tool, args (with
    secret-redaction), engagement scope, and matched policy.
 2. Calls ``transport.submit(request)`` to publish it to the operator UI.
+   An ``audit_only`` rule stops here and runs the tool without waiting.
 3. Polls ``transport.wait_for_decision(request.id, timeout)`` up to the
    policy-configured timeout.
 4. Applies the decision:
@@ -99,6 +100,8 @@ class ApprovalPolicyRule:
     timeout_seconds: float = 300.0
     default_on_timeout: str = "deny"
     reason: str = ""
+    # Record the call and run it at once; no operator decision is awaited.
+    audit_only: bool = False
 
 
 @dataclass
@@ -118,7 +121,8 @@ class ApprovalRequest:
     def to_jsonl(self) -> str:
         return json.dumps(
             {
-                "kind": "approval_request",
+                # A distinct kind, so operator UIs do not show it as pending.
+                "kind": "approval_audit" if self.matched_rule.audit_only else "approval_request",
                 "request_id": self.request_id,
                 "engagement_name": self.engagement_name,
                 "agent_name": self.agent_name,
@@ -129,6 +133,7 @@ class ApprovalRequest:
                     "tool_pattern": self.matched_rule.tool_pattern,
                     "timeout_seconds": self.matched_rule.timeout_seconds,
                     "default_on_timeout": self.matched_rule.default_on_timeout,
+                    "audit_only": self.matched_rule.audit_only,
                 },
                 "reason": self.reason,
                 "created_at": self.created_at,
@@ -186,7 +191,7 @@ class InProcessApprovalTransport:
         return None
 
     def pending(self) -> list[ApprovalRequest]:
-        return list(self._pending.values())
+        return [r for r in self._pending.values() if not r.matched_rule.audit_only]
 
 
 class FileBackedApprovalTransport:
@@ -271,32 +276,99 @@ class FileBackedApprovalTransport:
         return None
 
 
-_DEFAULT_SECRET_KEYS = frozenset(
-    {
-        "password",
-        "passwd",
-        "secret",
-        "token",
-        "api_key",
-        "apikey",
-        "private_key",
-        "auth",
-        "authorization",
-        "credentials",
-        "session",
-        "cookie",
-    }
+_REDACTED = "***REDACTED***"
+
+_DEFAULT_SECRET_KEYS = frozenset({"auth", "authorization", "cookies", "session"})
+_SECRET_KEY_PARTS = (
+    "password",
+    "passwd",
+    "passphrase",
+    "secret",
+    "api_key",
+    "apikey",
+    "access_key",
+    "accesskey",
+    "private_key",
+    "privatekey",
+    "credential",
 )
+# Suffixes, not substrings: ``max_tokens`` and ``author`` are not secrets.
+_SECRET_KEY_SUFFIXES = ("token", "pass", "pwd", "cookie", "_auth")
+
+# A shell or JSON value: quoted (optionally with escaped quotes) or a bare word.
+_VALUE = (
+    r"""(?:\\"[^"\r\n]*"|"(?:[^"\\]|\\.)*"|'[^'\r\n]*'"""
+    r"""|["']?[^\s"';|&]+)"""
+)
+# Best-effort masking of credentials written inside free text such as a shell
+# command. Hosts, ports and paths stay visible because the operator needs them
+# to judge the call. Keep in step with ``runtime/quantum-agent/src/hitl.rs``;
+# both run ``runtime/quantum-agent/fixtures/hitl_redaction_cases.json``.
+_SECRET_TEXT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(pattern), replacement.replace("@@", _REDACTED))
+    for pattern, replacement in (
+        (r"(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", "@@"),
+        # Authorization / Cookie headers, up to the closing quote or line end.
+        (
+            r"""(?i)(\b(?:authorization|cookie)\\?["']?\s*[:=]\s*\\?["']?)[^"'\\\r\n]+""",
+            r"\g<1>@@",
+        ),
+        (r"""(?i)(\bbearer\s+)[^\s"'\\]+""", r"\g<1>@@"),
+        # user:password@host, with or without a URL scheme.
+        (r"""(\w:)[^\s/"']{1,256}@""", r"\g<1>@@@"),
+        # password=..., "api_key": "...", PGPASSWORD=..., --token=...
+        (
+            r"""(?i)((?:pass(?:word|wd|phrase|code)?s?(?:[_-][\w-]{0,32})?|pwd|sess(?:ion)?[_-]?id"""
+            r"""|(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[\w-]{0,32})"""
+            r"""\\?["']?\s*[:=]\s*)""" + _VALUE,
+            r"\g<1>@@",
+        ),
+        # --password VALUE
+        (
+            r"""(?i)(\s--?(?:[\w-]{0,32}[_-])?(?:password|passwd|passphrase|pass|pw|secret|token"""
+            r"""|api[_-]?key)\s+)""" + _VALUE,
+            r"\g<1>@@",
+        ),
+        # curl -u user:password, smbclient -U user%password
+        (
+            r"""((?:\bcurl\b[^|;\r\n]{0,512}?\s-u|\s(?:-U|--user|--proxy-user))[\s=]*["']?[^\s:%"']{1,64}[:%])[^\s"']+""",
+            r"\g<1>@@",
+        ),
+        # ``-p`` is a port or a path for most tools, so only for password clients.
+        (
+            r"""(\b(?:sshpass|mysql\w*|mariadb[\w-]*|mongo\w*|nxc|netexec|crackmapexec|cme"""
+            r"""|evil-winrm|hydra|medusa)\b[^|;&\r\n]{0,512}?\s-p\s*)""" + _VALUE,
+            r"\g<1>@@",
+        ),
+        # Pass-the-hash arguments.
+        (r"""(\s(?:-H|--?hashes|--hash)[\s=]+["']?)[0-9a-fA-F:]{32,65}""", r"\g<1>@@"),
+        # Self-identifying tokens: JWT, AWS key id, sk- keys, GitHub tokens.
+        (
+            r"\b(?:eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}|(?:AKIA|ASIA)[0-9A-Z]{16}"
+            r"|sk-[\w-]{16,}|gh[pousr]_\w{20,})",
+            "@@",
+        ),
+    )
+)
+
+
+def _is_secret_key(key: Any) -> bool:
+    name = str(key).lower().replace("-", "_")
+    return (
+        name in _DEFAULT_SECRET_KEYS
+        or name.endswith(_SECRET_KEY_SUFFIXES)
+        or any(part in name for part in _SECRET_KEY_PARTS)
+    )
 
 
 def _redact(args: Any) -> Any:
     if isinstance(args, dict):
-        return {
-            k: ("***REDACTED***" if k.lower() in _DEFAULT_SECRET_KEYS else _redact(v))
-            for k, v in args.items()
-        }
-    if isinstance(args, list):
+        return {k: (_REDACTED if _is_secret_key(k) else _redact(v)) for k, v in args.items()}
+    if isinstance(args, (list, tuple)):
         return [_redact(v) for v in args]
+    if isinstance(args, str):
+        for pattern, replacement in _SECRET_TEXT_PATTERNS:
+            args = pattern.sub(replacement, args)
     return args
 
 
@@ -477,6 +549,8 @@ class HITLApprovalMiddleware(AgentMiddleware):
         transport = self._resolve_transport(request)
         appr = self._build_request(tool_name, tool_args, rule, request)
         transport.submit(appr)
+        if rule.audit_only:
+            return handler(request)
         decision = transport.wait_for_decision(appr.request_id, rule.timeout_seconds)
         return self._decision_to_response(decision, rule, request, handler)
 
@@ -492,6 +566,8 @@ class HITLApprovalMiddleware(AgentMiddleware):
         transport = self._resolve_transport(request)
         appr = self._build_request(tool_name, tool_args, rule, request)
         transport.submit(appr)
+        if rule.audit_only:
+            return await handler(request)
         # FileBackedApprovalTransport.wait_for_decision blocks on time.sleep;
         # offload to a worker thread so the LangGraph event loop stays live.
         decision = await asyncio.to_thread(
@@ -533,8 +609,9 @@ DEFAULT_HIGH_IMPACT_POLICY: list[ApprovalPolicyRule] = [
     ),
     ApprovalPolicyRule(
         tool_pattern=r"^bash$",
-        timeout_seconds=120,
+        timeout_seconds=0,
         default_on_timeout="allow",
+        audit_only=True,
         reason="(informational) bash invocation logged for audit only.",
     ),
 ]
