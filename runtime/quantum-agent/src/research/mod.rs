@@ -6,6 +6,7 @@ pub mod cache;
 pub mod coverage;
 pub mod cve;
 pub mod diff_scope;
+pub mod exploit_intel;
 pub mod kg_candidate;
 pub mod kg_compat;
 pub mod kg_ingest;
