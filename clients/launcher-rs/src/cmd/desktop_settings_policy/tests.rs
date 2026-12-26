@@ -1,14 +1,12 @@
-use std::path::Path;
-
 use super::desktop_policy_overlay;
 use crate::cmd::desktop_runtime::{DesktopModelRuntime, write_desktop_runtime_overlay};
-use crate::cmd::testing::{desktop_env, recorded_overlay};
+use crate::cmd::testing::desktop_env;
 
 const POLICY: &str = r#"{"Protocol_Version":1,"workspace_id":"w-1","engagement_id":"e.1","revision":18446744073709551615}"#;
 
 /// The directories that Go was run in, with a name that needs escaping.
 #[cfg(unix)]
-fn directories(root: &Path) -> std::path::PathBuf {
+fn directories(root: &std::path::Path) -> std::path::PathBuf {
     let odd = root.join("a <b> & \"$c\"");
     for dir in ["policy", "space/inner", "spacex", "empty"] {
         std::fs::create_dir_all(odd.join(dir)).unwrap();
@@ -24,6 +22,7 @@ fn directories(root: &Path) -> std::path::PathBuf {
 #[cfg(unix)]
 #[test]
 fn policies_match_go() {
+    use crate::cmd::testing::recorded_overlay;
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     let odd = directories(&root);

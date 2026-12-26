@@ -2,9 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use super::service::{CONTAINER_FORMAT, inspect_service};
+use super::service::CONTAINER_FORMAT;
 use super::*;
-use crate::internal::platform::gojson::marshal;
 use crate::internal::platform::testenv::TestEnv;
 
 const PRIVATE: &str = "private-host.example/secret-path?token=secret";
@@ -50,6 +49,7 @@ fn versions_match_go() {
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[test]
 fn reports_match_go() {
+    use crate::internal::platform::gojson::marshal;
     let (_env, _home) = home();
     let engine = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -118,6 +118,7 @@ fn fingerprints_describe_regular_files_only() {
 #[cfg(unix)]
 #[test]
 fn a_wrong_or_endless_answer_is_unknown() {
+    use super::service::inspect_service;
     use crate::internal::platform::testenv::write_script;
     let (_env, home) = home();
     let service = |script: &str| {

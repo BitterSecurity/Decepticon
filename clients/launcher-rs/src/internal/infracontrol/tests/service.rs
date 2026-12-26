@@ -1,8 +1,7 @@
 use super::super::logger::format_line;
 use super::super::{
     COMPOSE_PROJECT_ENV, InstallSpec, LaunchdManager, ServiceManager, SystemdManager,
-    compose_command_env, compose_project_name, detect_service_manager, litellm_runtime_user_for,
-    managed_run_dir_matches,
+    compose_command_env, compose_project_name, detect_service_manager, managed_run_dir_matches,
 };
 use super::golden;
 use crate::internal::platform::goos;
@@ -147,6 +146,7 @@ fn the_litellm_user_follows_the_current_config() {
 fn the_default_litellm_user_is_not_root() {
     let mut env = TestEnv::lock();
     let home = tempfile::tempdir().unwrap();
+    use super::super::litellm_runtime_user_for;
     env.set("DECEPTICON_HOME", home.path())
         .set("DECEPTICON_LITELLM_USER", "");
     let uid = rustix::process::getuid().as_raw().into();
