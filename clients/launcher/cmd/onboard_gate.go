@@ -170,6 +170,9 @@ func evaluateOnboardGate(in onboardGateInput) onboardGateResult {
 				"%s is selected but not usable yet (%s) — it stays enabled in .env; complete it later or re-run 'decepticon onboard --reset'.",
 				m, config.ProviderProblem(in.Env, in.HomeDir, m)))
 		}
+		if problem := config.ProfileCoverageProblem(in.Env, in.HomeDir); problem != "" {
+			res.Problems = append(res.Problems, problem)
+		}
 	}
 	return res
 }

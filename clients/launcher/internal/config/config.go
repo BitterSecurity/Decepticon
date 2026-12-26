@@ -391,7 +391,8 @@ func ValidateAPIKeys(env map[string]string) error {
 // base/project/secret fields real, not just a key; OAuth toggles
 // need an actual non-placeholder token or credential file behind
 // them (a toggle alone — including ChatGPT — is intent, not a
-// credential, matching the runtime factory check).
+// credential, matching the runtime factory check). A usable set
+// that leaves a required profile tier empty is also rejected.
 //
 // When nothing is usable, the error surfaces the user's explicit
 // choice first (an enabled OAuth toggle, then the first
@@ -399,6 +400,9 @@ func ValidateAPIKeys(env map[string]string) error {
 // meant to configure.
 func ValidateAuth(env map[string]string) error {
 	if HasUsableProvider(env, "") {
+		if problem := ProfileCoverageProblem(env, ""); problem != "" {
+			return fmt.Errorf("%s\nRun 'decepticon onboard --reset' to reconfigure.", problem)
+		}
 		return nil
 	}
 	for _, p := range oauthProviders {
