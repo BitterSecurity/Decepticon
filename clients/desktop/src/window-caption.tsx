@@ -1,6 +1,7 @@
 import { useEffect, useState, type Ref } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { WorkGlassUnderlay } from "./glass/underlay";
 import { IconCopyRestore, IconMinus, IconSquare, IconX } from "./toolbar-icons";
 
 export const nativeWindows = isTauri() && navigator.userAgent.includes("Windows");
@@ -35,6 +36,7 @@ export function WindowCaption({
   }
 
   return <div className="desktop-toolbar-glass desktop-caption" role="group" aria-label="Window controls">
+    <WorkGlassUnderlay radius={17} surface="control" />
     <div className="contents" ref={notificationRef} />
     <button type="button" aria-label="Minimize" title="Minimize" onClick={() => run("minimize")}><IconMinus /></button>
     <button type="button" aria-label={maximized ? "Restore" : "Maximize"} title={maximized ? "Restore" : "Maximize"} onClick={() => run("toggleMaximize")}>{maximized ? <IconCopyRestore /> : <IconSquare />}</button>

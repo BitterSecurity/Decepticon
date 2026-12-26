@@ -29,9 +29,30 @@ button:disabled { cursor: default; }
 
 .desktop-menubar { display: flex; align-items: center; gap: 0; margin-inline-start: 3px; }
 .desktop-menubar-item { position: relative; }
+.desktop-toolbar-glass > button,
+.desktop-caption > button {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--scene-muted);
+}
 .desktop-toolbar-glass .desktop-menubar button[aria-haspopup] {
+  appearance: none;
+  -webkit-appearance: none;
   width: auto; min-width: 0; height: 30px; padding: 0 8px; border: 0; border-radius: 999px;
-  background: transparent; font-size: 12px; color: var(--scene-muted);
+  background: transparent; box-shadow: none; font-size: 12px; color: var(--scene-muted);
+}
+html[data-native-mac="true"] .desktop-toolbar {
+  min-height: 40px;
+  padding: 4px 9px 4px 78px;
 }
 .desktop-menubar-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 8;
@@ -83,10 +104,10 @@ button:disabled { cursor: default; }
 /* MS Choi: larger felt skink; tuck/contact still uses Manul desktop-companion-selector rules. */
 .desktop-chat-pane { --felt-portrait-size: 168px; }
 .desktop-chat-pane:has(.welcome-card) {
-  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 168px);
+  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 24px);
 }
 .desktop-chat-pane:has(.preview-notice):has(.welcome-card) {
-  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 188px);
+  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 44px);
 }
 .desktop-companion-selector[data-glass-contact=decepticon] {
   isolation: isolate;
@@ -139,10 +160,12 @@ button:disabled { cursor: default; }
   border: 1px solid #ffffff88; border-radius: 50%; background: #ffffffc4; color: var(--foreground);
   font-size: 16px; line-height: 1; pointer-events: auto;
 }
-.desktop-companion-selector[data-glass-contact=decepticon] .welcome-card {
-  position: relative;
-  z-index: 0;
-  width: 100%;
+.desktop-transcript {
+  padding-inline: 16px;
+}
+.welcome-card {
+  align-self: flex-start;
+  width: min(85%, 42rem);
   margin: 14px 0 0;
   padding: 22px 18px 26px;
   border: 1px solid #ffffff88;
@@ -152,23 +175,24 @@ button:disabled { cursor: default; }
   color: var(--foreground);
   font-size: 14px;
   line-height: 1.55;
-  text-align: center;
+  text-align: start;
 }
 .desktop-companion[data-backdrop] .welcome-card {
   background: color-mix(in srgb, #ffffffd4, #eaf4f128 var(--habitat-night-mix));
   border-color: color-mix(in srgb, #ffffff88, #ffffff2e var(--habitat-night-mix));
   color: color-mix(in srgb, var(--foreground), #f3f3f3 var(--habitat-ink-mix));
 }
-.welcome-card p { margin: 0; }
+.welcome-card p { margin: 0; text-align: start; }
 
 .transcript-content { display: flex; flex-direction: column; align-items: stretch; gap: 18px; min-height: 100%; }
 .bubble-row { display: flex; flex-direction: column; gap: 5px; max-width: min(85%, 42rem); }
 .bubble-row.user { align-self: flex-end; align-items: flex-end; margin-inline-start: auto; }
-.bubble-row.assistant { align-self: flex-start; align-items: flex-start; margin-inline-end: auto; margin-top: 8px; }
+.bubble-row.assistant { align-self: flex-start; align-items: flex-start; margin-inline-end: auto; margin-top: 8px; text-align: start; }
 .bubble {
   padding: 10px 16px; border: 1px solid var(--shell-edge); border-radius: 18px;
   background: var(--scene-control); color: var(--scene-ink);
   font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap;
+  text-align: start;
 }
 .bubble-row.user .bubble { background: var(--secondary); }
 .pending-note { display: flex; align-items: center; gap: 8px; margin-top: 5px; color: var(--muted-foreground); font-size: 11px; }

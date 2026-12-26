@@ -8,7 +8,7 @@ import { workspaceChrome } from "./workspace-chrome";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
-import { nativeWindows, WindowCaption } from "./window-caption";
+import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { ChatComposer, useChatDock } from "./chat-workspace";
 import { IconArrowLeft, IconArrowRight, IconArrowUp, IconPlus } from "./toolbar-icons";
@@ -112,7 +112,7 @@ export function App() {
   const canGoBack = history.index > 0;
   const canGoForward = history.index + 1 < history.entries.length;
   useEffect(() => {
-    void workspaceChrome(true, atmosphere === "night", canGoBack, canGoForward).catch(cause => {
+    void workspaceChrome(true, atmosphere === "night", canGoBack, canGoForward, atmosphere).catch(cause => {
       setError(message(cause));
     });
   }, [atmosphere, canGoBack, canGoForward]);
@@ -360,8 +360,9 @@ export function App() {
       <div className="desktop-habitat-tone" data-habitat-phase="dusk" />
       <div className="desktop-habitat-tone" data-habitat-phase="night" />
     </div>
-    <header className="desktop-toolbar" data-custom-caption={nativeWindows} aria-label="Workspace navigation">
+    <header className="desktop-toolbar" data-custom-caption={nativeWindows || nativeMac} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
+        <WorkGlassUnderlay radius={17} surface="control" />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><IconArrowLeft /></button>
         <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}><IconArrowRight /></button>
         <button type="button" className="sidebar-toggle" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>
@@ -379,9 +380,9 @@ export function App() {
           canGoForward={canGoForward}
         /> : null}
       </div>
-      {nativeWindows ? <>
+      {nativeWindows || nativeMac ? <>
         <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />
-        <WindowCaption notificationRef={setNotificationHost} onError={setError} />
+        {nativeWindows ? <WindowCaption notificationRef={setNotificationHost} onError={setError} /> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
       </> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
     </header>
     <div className="desktop-layout">
@@ -428,7 +429,6 @@ export function App() {
                   <span className="desktop-identity-name">Decepticon</span>
                   <span className="desktop-presence sr-only" role="status">{presence}</span>
                 </div>
-                {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
               </div>
             </header>
             <section ref={conversation} className="desktop-conversation" data-workspace-page="chat" tabIndex={-1} aria-label="Decepticon engagement conversation">
@@ -437,6 +437,7 @@ export function App() {
               {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
                 <div ref={content} className="transcript-content">
+                  {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
                   {first && <div className="bubble-row user"><div className="bubble">{first.content}</div></div>}
                   {turns.map(turn => <Fragment key={turn.id}>{turn.request_id !== first?.request_id && <div className="bubble-row user"><div className="bubble">{turn.user_content}</div></div>}{turn.assistant_content && <div className="bubble-row assistant"><div className="bubble">{turn.assistant_content}</div></div>}</Fragment>)}
                   {execution.map(event => <div key={event.sequence} className="bubble-row assistant"><div className="bubble">{executionText(event)}</div></div>)}
