@@ -371,7 +371,7 @@ func TestSelfUpdate_DownloadHTTPError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	assetName := fmt.Sprintf("decepticon-%s-%s", runtime.GOOS, runtime.GOARCH)
+	assetName := binaryAssetName(runtime.GOOS, runtime.GOARCH)
 	release := &Release{
 		TagName: "v9.9.9",
 		Assets:  []Asset{{Name: assetName, BrowserDownloadURL: server.URL + "/binary"}},
@@ -403,7 +403,7 @@ func TestSelfUpdate_WritesAndRenames(t *testing.T) {
 	executableFn = func() (string, error) { return fakeBin, nil }
 	t.Cleanup(func() { executableFn = orig })
 
-	assetName := fmt.Sprintf("decepticon-%s-%s", runtime.GOOS, runtime.GOARCH)
+	assetName := binaryAssetName(runtime.GOOS, runtime.GOARCH)
 	release := &Release{
 		TagName: "v9.9.9",
 		Assets:  []Asset{{Name: assetName, BrowserDownloadURL: server.URL + "/binary"}},
@@ -522,20 +522,43 @@ func TestWriteVersion_NoPrefix(t *testing.T) {
 
 // ---- ApplyUpdate ----
 
-func TestApplyUpdate_SelfUpdateErrorPropagates(t *testing.T) {
-	// SyncConfigFiles and compose.Pull failures are downgraded to warnings;
-	// only SelfUpdate failure is returned as an error. A release with no
-	// asset for the current platform forces SelfUpdate to fail so we can
-	// verify the error is propagated and labelled correctly.
+func TestApplyAndReexec_ReportsIncompleteUpdate(t *testing.T) {
+	t.Setenv("DECEPTICON_HOME", t.TempDir())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
 	release := &Release{
 		TagName: "v9.9.9",
-		Assets:  []Asset{{Name: "decepticon-plan9-mips", BrowserDownloadURL: "http://localhost/plan9"}},
+		Assets:  []Asset{{Name: ConfigManifestAsset, BrowserDownloadURL: server.URL}},
 	}
-	err := ApplyUpdate(release, "v9.9.9")
-	if err == nil {
-		t.Fatal("ApplyUpdate with failing SelfUpdate: expected error, got nil")
+	restarted, err := applyAndReexec(release, "1.0.0")
+	if restarted || err == nil || !strings.Contains(err.Error(), "update incomplete") || !strings.Contains(err.Error(), "config sync") {
+		t.Fatalf("failed update must not restart or report success: restarted=%v, err=%v", restarted, err)
 	}
-	if !strings.Contains(err.Error(), "binary update") {
-		t.Errorf("error %q should contain 'binary update'", err)
+}
+
+func TestApplyUpdate_ConfigErrorPreservesVersion(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	stamp := filepath.Join(home, ".version")
+	if err := os.WriteFile(stamp, []byte("1.0.0"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	release := &Release{
+		TagName: "v9.9.9",
+		Assets:  []Asset{{Name: ConfigManifestAsset, BrowserDownloadURL: server.URL}},
+	}
+	err := ApplyUpdate(release, release.TagName)
+	if err == nil || !strings.Contains(err.Error(), "config sync") {
+		t.Fatalf("expected config sync failure, got %v", err)
+	}
+	got, err := os.ReadFile(stamp)
+	if err != nil || string(got) != "1.0.0" {
+		t.Fatalf("version changed on config failure: %q, %v", got, err)
 	}
 }

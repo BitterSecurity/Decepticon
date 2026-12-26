@@ -1,11 +1,12 @@
 name: WorkStore Windows verification
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/work-store-windows.yml
-      - runtime/quantum-agent/src/work_store/migration.rs
-      - runtime/quantum-agent/tests/work_store.rs
+  workflow_call:
+    inputs:
+      target_sha:
+        description: Exact Decepticon commit to verify
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       target_sha:
@@ -22,7 +23,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event.pull_request.head.sha }}
+      TARGET_SHA: ${{ inputs.target_sha }}
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_BUILD_JOBS: "4"
@@ -51,7 +52,7 @@ jobs:
           rustup toolchain install 1.100 --profile minimal
           if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain installation failed' }
       - name: Exercise offline migration and rollback
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'workflow_dispatch'
         working-directory: runtime/quantum-agent
         shell: pwsh
         run: |

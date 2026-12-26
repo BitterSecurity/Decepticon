@@ -856,6 +856,7 @@ dependencies = [
  "prost-types",
  "quantum-agent-api",
  "quantum-agent-checkpoint",
+ "quantum-agent-checkpoint-postgres",
  "quantum-agent-checkpoint-sqlite",
  "quantum-agent-harness",
  "quantum-agent-sdk",
@@ -873,6 +874,7 @@ dependencies = [
  "subtle",
  "tempfile",
  "tokio",
+ "tokio-postgres",
  "toml",
  "tonic",
  "tower",
@@ -3481,8 +3483,6 @@ dependencies = [
 [[package]]
 name = "quantum-agent-api"
 version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6479e55176180499e4def86b51188ae0473406a48b6c9341efea7da40faf3857"
 dependencies = [
  "async-trait",
  "axum",
@@ -3519,8 +3519,6 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint"
 version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb6c673272301c27c96a6489fc3699f32c42fb9cdd577ac16f59e5b85545609f"
 dependencies = [
  "aes",
  "eax",
@@ -3537,8 +3535,6 @@ dependencies = [
 [[package]]
 name = "quantum-agent-checkpoint-postgres"
 version = "0.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6fad75a28e2e4154f8c8c3646cd21c5113094f7f763ad6c018d06186c84f16af"
 dependencies = [
  "futures",
  "indexmap",

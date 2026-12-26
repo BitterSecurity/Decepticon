@@ -66,7 +66,9 @@ class _UnboundOpenShellSandbox(HTTPTransportSandbox):
     def _request(self, method: str, path: str, **kwargs: Any):
         raise RuntimeError("OpenShell run binding is required before execution")
 
-    def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
+    def download_files(
+        self, paths: list[str], *, max_bytes: int | None = None
+    ) -> list[FileDownloadResponse]:
         # Pre-admission the workspace is empty: every requested path reports
         # the daemon's own not-found convention instead of raising.
         return [FileDownloadResponse(path=p, content=None, error="file_not_found") for p in paths]

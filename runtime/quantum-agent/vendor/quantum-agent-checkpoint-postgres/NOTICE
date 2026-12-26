@@ -1,0 +1,8 @@
+Quantum Agent
+Copyright (c) 2026 Quantum Agent authors
+
+Parts of this source use MIT-licensed work copyrighted by LangChain, Inc.
+Copyright (c) 2024 LangChain, Inc. The required copyright and license
+terms are retained in LICENSE.
+
+Quantum Agent is maintained as a separate Rust agent runtime framework.

@@ -1,0 +1,6 @@
+{
+  "git": {
+    "sha1": "0928264353f7126f269b46f03bfb7608e17ca21b"
+  },
+  "path_in_vcs": "crates/quantum-agent-checkpoint-postgres"
+}

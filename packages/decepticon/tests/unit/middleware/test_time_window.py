@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
 from langchain.agents import create_agent
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, HumanMessage
@@ -251,3 +253,108 @@ def test_next_allowed_at() -> None:
     assert next_allowed_at(NOW + timedelta(hours=3), rules) is None
     open_rules = MachineEnforcement.from_dict({"in_scope": ["example.com"]})
     assert next_allowed_at(NOW, open_rules) == NOW
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize("field", ["authorized_windows", "blackout_windows"])
+@pytest.mark.parametrize(
+    "windows",
+    [
+        None,
+        "always",
+        [{}],
+        [["2026-11-12T11:00:00", "2026-11-12T13:00:00"]],
+        [["2026-11-12T11:00:00Z", "2026-11-12T13:00:00"]],
+        [["2026-11-12T11:00:00", "2026-11-12T13:00:00Z"]],
+        [["2026-11-12T13:00:00Z", "2026-11-12T11:00:00Z"]],
+        [["2026-11-12T12:00:00Z", "2026-11-12T12:00:00+00:00"]],
+        [
+            ["2026-11-12T11:00:00Z", "2026-11-12T13:00:00Z"],
+            ["2026-11-12T11:00:00", "2026-11-12T13:00:00"],
+        ],
+    ],
+)
+def test_invalid_time_windows_stop_before_provider(tmp_path, async_mode, field, windows):
+    workspace = _roe(tmp_path, **{field: windows})
+    original = (tmp_path / "plan" / "roe.json").read_bytes()
+    agent, model = _agent(NOW, [AIMessage(content="must not run")])
+    state = {"messages": [HumanMessage("local synthetic request")], "workspace_path": workspace}
+    result = asyncio.run(agent.ainvoke(state)) if async_mode else agent.invoke(state)
+    assert model.calls == 0
+    details = _stop(result)
+    assert details["code"] == "ROE_CONFIG_MISSING"
+    assert details["resume_at"] is None
+    assert (tmp_path / "plan" / "roe.json").read_bytes() == original
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+def test_naive_clock_stops_without_resume_or_provider(tmp_path, async_mode):
+    workspace = _roe(
+        tmp_path, authorized_windows=[_window(NOW - timedelta(hours=1), NOW + timedelta(hours=1))]
+    )
+    agent, model = _agent(NOW.replace(tzinfo=None), [AIMessage(content="must not run")])
+    state = {"messages": [HumanMessage("local synthetic request")], "workspace_path": workspace}
+    result = asyncio.run(agent.ainvoke(state)) if async_mode else agent.invoke(state)
+    assert model.calls == 0
+    assert _stop(result)["code"] == "INVALID_TIME"
+    assert _stop(result)["resume_at"] is None
+
+
+def test_equivalent_offsets_resume_after_blackout_at_boundary(tmp_path):
+    workspace = _roe(
+        tmp_path,
+        authorized_windows=[["2026-11-12T17:30:00+05:30", "2026-11-12T07:00:00-07:00"]],
+        blackout_windows=[{"start": "2026-11-12T12:00:00Z", "end": "2026-11-12T22:00:00+09:00"}],
+    )
+    clock = {"now": NOW}
+    agent, model = _pausing_agent([AIMessage(content="finished")], clock)
+    config = {"configurable": {"thread_id": "offset-boundary"}}
+    paused = agent.invoke(
+        {"messages": [HumanMessage("local synthetic request")], "workspace_path": workspace},
+        config,
+    )
+    details = _interrupt(paused)
+    assert details["code"] == "BLACKOUT_WINDOW"
+    assert details["resume_at"] == (NOW + timedelta(hours=1)).isoformat()
+    assert model.calls == 0
+    clock["now"] = NOW + timedelta(hours=1)
+    result = agent.invoke(Command(resume={}), config)
+    assert result["messages"][-1].content == "finished"
+    assert model.calls == 1
+
+
+def test_next_allowed_at_refuses_naive_clock_and_unconfigured_rules():
+    rules = MachineEnforcement.from_dict(
+        {
+            "in_scope": ["example.com"],
+            "authorized_windows": [_window(NOW, NOW + timedelta(hours=1))],
+        }
+    )
+    assert next_allowed_at(NOW.replace(tzinfo=None), rules) is None
+    assert next_allowed_at(NOW, MachineEnforcement()) is None
+
+
+@pytest.mark.parametrize("async_mode", [False, True])
+@pytest.mark.parametrize(
+    "workspace", [False, True, 0, 42, [], {}, ["ambient"], {"path": "ambient"}]
+)
+def test_malformed_workspace_never_uses_ambient_scope(tmp_path, monkeypatch, workspace, async_mode):
+    ambient = _roe(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DECEPTICON_WORKSPACE", ambient)
+    monkeypatch.setenv("WORKSPACE_PATH", ambient)
+    agent, model = _agent(NOW, [AIMessage(content="must not run")])
+    state = {"messages": [HumanMessage("local synthetic request")], "workspace_path": workspace}
+    result = asyncio.run(agent.ainvoke(state)) if async_mode else agent.invoke(state)
+    assert model.calls == 0
+    assert _stop(result)["code"] == "ROE_CONFIG_MISSING"
+    assert _stop(result)["resume_at"] is None
+
+
+def test_missing_roe_stops_before_provider(tmp_path):
+    agent, model = _agent(NOW, [AIMessage(content="must not run")])
+    result = agent.invoke(
+        {"messages": [HumanMessage("local synthetic request")], "workspace_path": str(tmp_path)}
+    )
+    assert model.calls == 0
+    assert _stop(result)["code"] == "ROE_CONFIG_MISSING"

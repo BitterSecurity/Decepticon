@@ -546,6 +546,15 @@ func replaceExecutable(tmpPath, execPath string) error {
 	return nil
 }
 
+// binaryAssetName matches the standalone binary names published by GoReleaser.
+func binaryAssetName(goos, goarch string) string {
+	name := "decepticon-" + goos + "-" + goarch
+	if goos == "windows" {
+		name += ".exe"
+	}
+	return name
+}
+
 // SelfUpdate downloads and replaces the current binary. The download is
 // verified against “checksums.txt“ (GoReleaser-produced) before the
 // executable swap — a tampered binary on the GitHub CDN never reaches
@@ -553,7 +562,7 @@ func replaceExecutable(tmpPath, execPath string) error {
 // verification (no “checksums.txt“ asset) emit a warning and fall
 // back to the legacy unverified replace.
 func SelfUpdate(release *Release) error {
-	assetName := fmt.Sprintf("decepticon-%s-%s", runtime.GOOS, runtime.GOARCH)
+	assetName := binaryAssetName(runtime.GOOS, runtime.GOARCH)
 
 	downloadURL := assetURL(release, assetName)
 	if downloadURL == "" {
@@ -661,11 +670,25 @@ func NotifyIfUpdateAvailable(currentVersion string, ch Channel) bool {
 // “ref“ is the git ref used for “SyncConfigFiles“ — “release.TagName“
 // for tagged releases, or a branch name for development tracking.
 //
-// Errors from individual steps are surfaced as warnings via ui rather
-// than propagated, so a transient image-pull failure does not abort the
-// otherwise-completed binary update. The caller is responsible for
-// surfacing the final state.
+// Steps stop at the first failure. Configuration writes and image pulls are
+// not transactional; errors describe which earlier steps may have applied.
+// The version stamp advances only after every upgrade step succeeds.
 func ApplyUpdate(release *Release, ref string) error {
+	if err := RefreshConfigAndImages(release, ref); err != nil {
+		return err
+	}
+	if err := SelfUpdate(release); err != nil {
+		return fmt.Errorf("configuration and Docker images refreshed; binary update: %w", err)
+	}
+	if err := WriteVersion(release.TagName); err != nil {
+		return fmt.Errorf("configuration, Docker images, and binary updated to %s; write version stamp: %w", release.TagName, err)
+	}
+	return nil
+}
+
+// RefreshConfigAndImages refreshes release configuration and images without
+// replacing the launcher or advancing the installed-version stamp.
+func RefreshConfigAndImages(release *Release, ref string) error {
 	if release == nil {
 		return fmt.Errorf("nil release")
 	}
@@ -680,21 +703,14 @@ func ApplyUpdate(release *Release, ref string) error {
 		syncRelease = nil
 	}
 	if err := SyncConfigFiles(ref, syncRelease); err != nil {
-		ui.Warning("Config sync: " + err.Error())
+		return fmt.Errorf("config sync (some configuration files may have changed; binary and version stamp unchanged): %w", err)
 	}
 
 	c := compose.New()
 	targetVersion := strings.TrimPrefix(release.TagName, "v")
 	ui.Info("Pulling Docker images (" + targetVersion + ")...")
 	if err := c.Pull(targetVersion); err != nil {
-		ui.Warning("Image pull: " + err.Error())
-	}
-
-	if err := SelfUpdate(release); err != nil {
-		return fmt.Errorf("binary update: %w", err)
-	}
-	if err := WriteVersion(release.TagName); err != nil {
-		ui.Warning("Write version stamp: " + err.Error())
+		return fmt.Errorf("configuration refreshed; image pull (some images may have downloaded; binary and version stamp unchanged): %w", err)
 	}
 	return nil
 }
@@ -802,9 +818,7 @@ func resolveUpdateRef(release *Release) string {
 // binary after the user approves the interactive prompt.
 func applyAndReexec(release *Release, currentVersion string) (bool, error) {
 	if err := ApplyUpdate(release, resolveUpdateRef(release)); err != nil {
-		ui.Warning("Update failed: " + err.Error())
-		ui.DimText("Continuing with " + displayVersion(currentVersion) + ".")
-		return false, nil
+		return false, fmt.Errorf("update incomplete; running launcher is still %s: %w", displayVersion(currentVersion), err)
 	}
 	ui.Success("Update complete — restarting with " + release.TagName + "...")
 	if err := reexecSelf(); err != nil {

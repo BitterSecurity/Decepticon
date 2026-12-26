@@ -68,6 +68,20 @@ def test_validation_rejects_empty_scope(reviewed_roe: bytes) -> None:
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("flag", ["allow_cloud_metadata", "allow_sensitive_tlds"])
+@pytest.mark.parametrize("value", [None, 0, 1, "false", [], {}])
+def test_validation_rejects_non_boolean_permissions(
+    reviewed_roe: bytes, flag: str, value: object
+) -> None:
+    document = json.loads(reviewed_roe)
+    document["machine_enforcement"] = {"in_scope": ["127.0.0.1"], flag: value}
+    response = TestClient(app).post("/_decepticon/roe/validate", json=document)
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        f"Invalid RoE: machine_enforcement.{flag} must be a JSON boolean"
+    )
+
+
 def test_validation_limits_the_actual_streamed_body() -> None:
     response = TestClient(app).post("/_decepticon/roe/validate", content=b" " * (MAX_ROE_BYTES + 1))
     assert response.status_code == 413

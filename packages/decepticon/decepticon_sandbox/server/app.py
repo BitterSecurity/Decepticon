@@ -94,6 +94,7 @@ class UploadFilesResponse(BaseModel):
 
 class DownloadFilesRequest(BaseModel):
     paths: list[str]
+    max_bytes: int | None = Field(default=None, gt=0)
 
 
 class DownloadResultModel(BaseModel):
@@ -327,7 +328,11 @@ def download_files(
     _: Annotated[None, Depends(auth)],
 ) -> DownloadFilesResponse:
     backend = _get_backend()
-    results = backend.download_files(req.paths)
+    results = (
+        backend.download_files(req.paths)
+        if req.max_bytes is None
+        else backend.download_files(req.paths, max_bytes=req.max_bytes)
+    )
     return DownloadFilesResponse(
         files=[
             DownloadResultModel(

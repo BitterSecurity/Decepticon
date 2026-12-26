@@ -47,6 +47,10 @@ jobs:
     outputs:
       python: ${{ steps.app.outputs.python }}
       cli: ${{ steps.app.outputs.cli }}
+      desktop: ${{ steps.app.outputs.desktop }}
+      windows-store: ${{ steps.app.outputs.windows-store }}
+      windows-attach: ${{ steps.app.outputs.windows-attach }}
+      security-qualification: ${{ steps.qualifications.outputs.security }}
       launcher: ${{ steps.app.outputs.launcher }}
       compose: ${{ steps.app.outputs.compose }}
       telemetry: ${{ steps.app.outputs.telemetry }}
@@ -95,6 +99,26 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
+            desktop:
+              - 'clients/desktop/**'
+              - 'runtime/quantum-agent/**'
+              - 'scripts/desktop/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/desktop-windows-package.yml'
+              - '.github/workflows/ci.yml'
+            windows-store:
+              - 'runtime/quantum-agent/src/work_store.rs'
+              - 'runtime/quantum-agent/src/work_store/**'
+              - 'runtime/quantum-agent/tests/work_store*'
+              - 'runtime/quantum-agent/Cargo.toml'
+              - 'runtime/quantum-agent/Cargo.lock'
+              - '.github/workflows/work-store-windows.yml'
+              - '.github/workflows/ci.yml'
+            windows-attach:
+              - 'runtime/quantum-agent/**'
+              - '.github/workflows/work-attach-windows.yml'
+              - '.github/workflows/ci.yml'
             launcher:
               - 'clients/launcher/**'
               - 'skills/**'
@@ -102,6 +126,18 @@ jobs:
             compose:
               - 'docker-compose*.yml'
               - '.github/workflows/ci.yml'
+      - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
+        id: qualifications
+        with:
+          predicate-quantifier: every
+          filters: |
+            security:
+              - '**'
+              - '!*.md'
+              - '!LICENSE'
+              - '!docs/**'
+              - '!assets/**'
+              - '!.gitignore'
       # Per-image filter: filter name == image name so the matrix can pull
       # `outputs.changes` directly as the list of images to build.
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
@@ -747,10 +783,46 @@ jobs:
             rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 \
             -color
 
+  desktop-qualification:
+    name: Desktop qualification
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    uses: ./.github/workflows/desktop-windows-package.yml
+    with:
+      target_sha: ${{ github.sha }}
+
+  security-qualification:
+    name: Independent security qualification
+    needs: changes
+    if: needs.changes.outputs.security-qualification == 'true'
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/security.yml
+
+  work-store-qualification:
+    name: Native WorkStore qualification
+    needs: changes
+    if: needs.changes.outputs.windows-store == 'true'
+    uses: ./.github/workflows/work-store-windows.yml
+    with:
+      target_sha: ${{ github.sha }}
+
+  work-attach-qualification:
+    name: Native Work attach qualification
+    needs: changes
+    if: needs.changes.outputs.windows-attach == 'true'
+    uses: ./.github/workflows/work-attach-windows.yml
+    with:
+      target_sha: ${{ github.sha }}
+
   # ── Single required status check ─────────────────────────────────
   # Branch protection should require ONLY this job. It aggregates every
-  # job above, so adding a new job to this workflow automatically makes
-  # it merge-blocking — no ruleset edit, no silently-unprotected lanes.
+  # declared dependency, including the reusable platform/security qualifications.
+  # New required jobs must join both needs and REQUIRED_JOBS; local gate tests
+  # reject a mismatch. No ruleset edit or cross-workflow status race is needed.
   #
   # Semantics: `skipped` is a PASS (the path-gated lanes legitimately
   # skip when their scope is untouched — see the `changes` job);
@@ -774,6 +846,10 @@ jobs:
       - security
       - telemetry
       - actionlint
+      - desktop-qualification
+      - security-qualification
+      - work-store-qualification
+      - work-attach-qualification
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -781,11 +857,18 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           RUST_SELECTED: ${{ needs.changes.outputs.rust }}
+          DESKTOP_SELECTED: ${{ needs.changes.outputs.desktop }}
+          SECURITY_SELECTED: ${{ needs.changes.outputs.security-qualification }}
+          WINDOWS_STORE_SELECTED: ${{ needs.changes.outputs.windows-store }}
+          WINDOWS_ATTACH_SELECTED: ${{ needs.changes.outputs.windows-attach }}
+          REQUIRED_JOBS: '["changes","rust","sandbox-scanner","compose-validate","python","cli","launcher","docker-build","docker-build-arm64","security","telemetry","actionlint","desktop-qualification","security-qualification","work-store-qualification","work-attach-qualification"]'
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          bad=$(echo "$RESULTS" | jq -er '
-            if type != "object" or length == 0 then
-              error("Expected a nonempty GitHub needs result object")
+          bad=$(echo "$RESULTS" | jq -er --argjson required "$REQUIRED_JOBS" '
+            if type != "object" then
+              error("Expected a GitHub needs result object")
+            elif (keys | sort) != ($required | sort) then
+              error("Required dependency results are missing or unexpected")
             else
               [to_entries[] | select(.value.result != "success" and .value.result != "skipped")] | length
             end')
@@ -793,11 +876,15 @@ jobs:
             echo "::error::$bad required job(s) did not succeed or intentionally skip."
             exit 1
           fi
-          if [ "$RUST_SELECTED" != "true" ] && [ "$RUST_SELECTED" != "false" ]; then
-            echo "::error::Rust path selection is missing or invalid."
-            exit 1
-          fi
-          if [ "$RUST_SELECTED" = "true" ] && [ "$(echo "$RESULTS" | jq -r '.rust.result // "missing"')" != "success" ]; then
-            echo "::error::Rust source was selected but the Rust job did not succeed."
-            exit 1
-          fi
+          for selection in "rust:$RUST_SELECTED" "desktop-qualification:$DESKTOP_SELECTED" "security-qualification:$SECURITY_SELECTED" "work-store-qualification:$WINDOWS_STORE_SELECTED" "work-attach-qualification:$WINDOWS_ATTACH_SELECTED"; do
+            job=${selection%%:*}
+            selected=${selection#*:}
+            if [ "$selected" != "true" ] && [ "$selected" != "false" ]; then
+              echo "::error::$job path selection is missing or invalid."
+              exit 1
+            fi
+            if [ "$selected" = "true" ] && [ "$(echo "$RESULTS" | jq -r --arg job "$job" '.[$job].result // "missing"')" != "success" ]; then
+              echo "::error::$job was selected but did not succeed."
+              exit 1
+            fi
+          done

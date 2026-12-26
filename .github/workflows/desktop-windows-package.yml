@@ -1,13 +1,12 @@
 name: Desktop Windows package
 
 on:
-  pull_request:
-    paths:
-      - 'clients/desktop/**'
-      - 'runtime/quantum-agent/**'
-      - 'scripts/desktop/**'
-      - 'package-lock.json'
-      - '.github/workflows/desktop-windows-package.yml'
+  workflow_call:
+    inputs:
+      target_sha:
+        description: Exact Decepticon commit to qualify
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       target_sha:
@@ -24,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event.pull_request.head.sha }}
+      TARGET_SHA: ${{ inputs.target_sha }}
     steps:
       - name: Validate requested commit
         run: '[[ $TARGET_SHA =~ ^[a-f0-9]{40}$ ]]'
@@ -58,7 +57,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      TARGET_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.target_sha || github.event.pull_request.head.sha }}
+      TARGET_SHA: ${{ inputs.target_sha }}
       CARGO_INCREMENTAL: '0'
       CARGO_BUILD_JOBS: '4'
       RUSTUP_TOOLCHAIN: '1.100'

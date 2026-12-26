@@ -27,6 +27,8 @@ export interface AskUserOption {
 export interface SubagentCustomEvent {
   type: SubagentEventType;
   agent: string;
+  /** Per-invocation identity on delegated runtime events (legacy streams omit it). */
+  session_id?: string;
   tool?: string;
   args?: Record<string, unknown>;
   content?: string;

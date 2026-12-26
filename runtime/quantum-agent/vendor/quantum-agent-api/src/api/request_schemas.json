@@ -1,0 +1,3535 @@
+{
+ "AssistantCountRequest": {
+  "properties": {
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to filter by. Exact match filter for each KV pair."
+   },
+   "graph_id": {
+    "type": "string",
+    "title": "Graph Id",
+    "description": "The ID of the graph to filter by. The graph ID is normally set in your quantum-agent.json configuration."
+   },
+   "name": {
+    "type": "string",
+    "title": "Name",
+    "description": "Name of the assistant to filter by. The filtering logic will match (case insensitive) assistants where 'name' is a substring of the assistant name."
+   }
+  },
+  "type": "object",
+  "title": "AssistantCountRequest",
+  "description": "Payload for counting assistants."
+ },
+ "AssistantCreate": {
+  "properties": {
+   "assistant_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Assistant Id",
+    "description": "The ID of the assistant. If not provided, a random UUID will be generated."
+   },
+   "graph_id": {
+    "type": "string",
+    "title": "Graph Id",
+    "description": "The ID of the graph the assistant should use. The graph ID is normally set in your quantum-agent.json configuration."
+   },
+   "config": {
+    "type": "object",
+    "title": "Config",
+    "description": "Configuration to use for the graph. Useful when graph is configurable and you want to create different assistants based on different configurations.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "context": {
+    "type": "object",
+    "title": "Context",
+    "description": "Static context added to the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to add to assistant."
+   },
+   "if_exists": {
+    "type": "string",
+    "enum": [
+     "raise",
+     "do_nothing"
+    ],
+    "title": "If Exists",
+    "description": "How to handle duplicate creation. Must be either 'raise' (raise error if duplicate), or 'do_nothing' (return existing assistant).",
+    "default": "raise"
+   },
+   "name": {
+    "type": "string",
+    "title": "Name",
+    "description": "The name of the assistant. Defaults to 'Untitled'."
+   },
+   "description": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "title": "Description",
+    "description": "The description of the assistant. Defaults to null."
+   }
+  },
+  "type": "object",
+  "required": [
+   "graph_id"
+  ],
+  "title": "AssistantCreate",
+  "description": "Payload for creating an assistant."
+ },
+ "AssistantPatch": {
+  "properties": {
+   "graph_id": {
+    "type": "string",
+    "title": "Graph Id",
+    "description": "The ID of the graph the assistant should use. The graph ID is normally set in your quantum-agent.json configuration. If not provided, assistant will keep pointing to same graph."
+   },
+   "config": {
+    "type": "object",
+    "title": "Config",
+    "description": "Configuration to use for the graph. Useful when graph is configurable and you want to update the assistant's configuration.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "context": {
+    "type": "object",
+    "title": "Context",
+    "description": "Static context added to the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to merge with existing assistant metadata."
+   },
+   "name": {
+    "type": "string",
+    "title": "Name",
+    "description": "The new name for the assistant. If not provided, assistant will keep its current name."
+   },
+   "description": {
+    "type": "string",
+    "title": "Description",
+    "description": "The new description for the assistant. If not provided, assistant will keep its current description."
+   }
+  },
+  "type": "object",
+  "title": "AssistantPatch",
+  "description": "Payload for updating an assistant."
+ },
+ "AssistantSearchRequest": {
+  "properties": {
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to filter by. Exact match filter for each KV pair."
+   },
+   "graph_id": {
+    "type": "string",
+    "title": "Graph Id",
+    "description": "The ID of the graph to filter by. The graph ID is normally set in your quantum-agent.json configuration."
+   },
+   "name": {
+    "type": "string",
+    "title": "Name",
+    "description": "Name of the assistant to filter by. The filtering logic will match (case insensitive) assistants where 'name' is a substring of the assistant name."
+   },
+   "limit": {
+    "type": "integer",
+    "title": "Limit",
+    "description": "The maximum number of results to return.",
+    "default": 10,
+    "minimum": 1,
+    "maximum": 1000
+   },
+   "offset": {
+    "type": "integer",
+    "title": "Offset",
+    "description": "The number of results to skip.",
+    "default": 0,
+    "minimum": 0
+   },
+   "sort_by": {
+    "type": "string",
+    "enum": [
+     "assistant_id",
+     "created_at",
+     "updated_at",
+     "name",
+     "graph_id"
+    ],
+    "title": "Sort By",
+    "description": "The field to sort by."
+   },
+   "sort_order": {
+    "type": "string",
+    "enum": [
+     "asc",
+     "desc"
+    ],
+    "title": "Sort Order",
+    "description": "The order to sort by."
+   },
+   "select": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "assistant_id",
+      "graph_id",
+      "name",
+      "description",
+      "config",
+      "context",
+      "created_at",
+      "updated_at",
+      "metadata",
+      "version"
+     ]
+    },
+    "title": "Select",
+    "description": "Specify which fields to return. If not provided, all fields are returned."
+   }
+  },
+  "type": "object",
+  "title": "AssistantSearchRequest",
+  "description": "Payload for listing assistants."
+ },
+ "AssistantVersionChange": {
+  "properties": {
+   "version": {
+    "type": "integer",
+    "title": "Version",
+    "description": "The assistant version."
+   }
+  },
+  "type": "object",
+  "title": "AssistantVersionChange",
+  "description": "Payload for changing the version of an assistant."
+ },
+ "AssistantVersionsSearchRequest": {
+  "properties": {
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to filter versions by. Exact match filter for each KV pair."
+   },
+   "limit": {
+    "type": "integer",
+    "title": "Limit",
+    "description": "The maximum number of versions to return.",
+    "default": 10,
+    "minimum": 1,
+    "maximum": 1000
+   },
+   "offset": {
+    "type": "integer",
+    "title": "Offset",
+    "description": "The number of versions to skip.",
+    "default": 0,
+    "minimum": 0
+   }
+  },
+  "type": "object",
+  "title": "SearchRequest",
+  "description": "Payload for listing assistant versions."
+ },
+ "ConfigValidator": {
+  "properties": {
+   "tags": {
+    "items": {
+     "type": "string"
+    },
+    "type": "array",
+    "title": "Tags"
+   },
+   "recursion_limit": {
+    "type": "integer",
+    "title": "Recursion Limit"
+   },
+   "configurable": {
+    "type": "object",
+    "title": "Configurable",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   }
+  },
+  "type": "object",
+  "title": "Config",
+  "propertyNames": {
+   "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+  }
+ },
+ "CronCountRequest": {
+  "properties": {
+   "assistant_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Assistant Id",
+    "description": "The assistant ID or graph name to search for."
+   },
+   "thread_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Thread Id",
+    "description": "The thread ID to search for."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to filter by. Exact match filter for each KV pair."
+   }
+  },
+  "type": "object",
+  "title": "CronCountRequest",
+  "description": "Payload for counting crons"
+ },
+ "CronCreate": {
+  "properties": {
+   "schedule": {
+    "type": "string",
+    "title": "Schedule",
+    "description": "The cron schedule to execute this job on."
+   },
+   "timezone": {
+    "type": "string",
+    "title": "Timezone",
+    "description": "IANA timezone for the cron schedule (e.g. 'America/New_York'). Defaults to null, which is treated as UTC."
+   },
+   "end_time": {
+    "type": "string",
+    "format": "date-time",
+    "title": "End Time",
+    "description": "The end date to stop running the cron."
+   },
+   "assistant_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "title": "Assistant Id"
+     },
+     {
+      "type": "string",
+      "title": "Graph Id"
+     }
+    ],
+    "description": "The assistant ID or graph name to run. If using graph name, will default to the assistant automatically created from that graph by the server."
+   },
+   "input": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     {
+      "type": "object"
+     }
+    ],
+    "title": "Input",
+    "description": "The input to the graph."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to assign to the cron job runs."
+   },
+   "config": {
+    "properties": {
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags"
+     },
+     "recursion_limit": {
+      "type": "integer",
+      "title": "Recursion Limit"
+     },
+     "configurable": {
+      "type": "object",
+      "title": "Configurable",
+      "propertyNames": {
+       "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+      }
+     }
+    },
+    "type": "object",
+    "title": "Config",
+    "description": "The configuration for the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "context": {
+    "type": "object",
+    "title": "Context",
+    "description": "Static context added to the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "webhook": {
+    "type": "string",
+    "maxLength": 65536,
+    "minLength": 1,
+    "format": "uri-reference",
+    "title": "Webhook",
+    "description": "Webhook to call after LangGraph API call is done."
+   },
+   "interrupt_before": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt Before",
+    "description": "Nodes to interrupt immediately before they get executed."
+   },
+   "interrupt_after": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt After",
+    "description": "Nodes to interrupt immediately after they get executed."
+   },
+   "on_run_completed": {
+    "type": "string",
+    "enum": [
+     "delete",
+     "keep"
+    ],
+    "default": "delete",
+    "title": "On Run Completed",
+    "description": "What to do with the thread after the run completes. 'delete' removes the thread after execution. 'keep' creates a new thread for each execution but does not clean them up."
+   },
+   "enabled": {
+    "type": "boolean",
+    "title": "Enabled",
+    "description": "Whether the cron job should be enabled. Disabled crons are not executed.",
+    "default": true
+   },
+   "stream_mode": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "string",
+       "enum": [
+        "values",
+        "messages",
+        "messages-tuple",
+        "tasks",
+        "checkpoints",
+        "updates",
+        "events",
+        "debug",
+        "custom"
+       ]
+      },
+      "type": "array"
+     },
+     {
+      "type": "string",
+      "enum": [
+       "values",
+       "messages",
+       "messages-tuple",
+       "tasks",
+       "checkpoints",
+       "updates",
+       "events",
+       "debug",
+       "custom"
+      ]
+     }
+    ],
+    "title": "Stream Mode",
+    "description": "The stream mode(s) to use.",
+    "default": [
+     "values"
+    ]
+   },
+   "stream_subgraphs": {
+    "type": "boolean",
+    "title": "Stream Subgraphs",
+    "description": "Whether to stream output from subgraphs.",
+    "default": false
+   },
+   "stream_resumable": {
+    "type": "boolean",
+    "title": "Stream Resumable",
+    "description": "Whether to persist the stream chunks in order to resume the stream later.",
+    "default": false
+   },
+   "durability": {
+    "type": "string",
+    "enum": [
+     "sync",
+     "async",
+     "exit"
+    ],
+    "title": "Durability",
+    "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+    "default": "async"
+   }
+  },
+  "type": "object",
+  "required": [
+   "assistant_id",
+   "schedule"
+  ],
+  "additionalProperties": true,
+  "title": "CronCreate",
+  "description": "Payload for creating a stateless cron job (creates a new thread for each execution)."
+ },
+ "CronPatch": {
+  "properties": {
+   "schedule": {
+    "type": "string",
+    "title": "Schedule",
+    "description": "The cron schedule to execute this job on."
+   },
+   "timezone": {
+    "type": "string",
+    "title": "Timezone",
+    "description": "IANA timezone for the cron schedule (e.g. 'America/New_York'). Defaults to null, which is treated as UTC."
+   },
+   "end_time": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "format": "date-time",
+    "title": "End Time",
+    "description": "The end date to stop running the cron. Send null to clear a previously set end time; omit this field to leave the existing value unchanged."
+   },
+   "input": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     {
+      "type": "object"
+     }
+    ],
+    "title": "Input",
+    "description": "The input to the graph."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to merge with existing cron job metadata."
+   },
+   "config": {
+    "properties": {
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags"
+     },
+     "recursion_limit": {
+      "type": "integer",
+      "title": "Recursion Limit"
+     },
+     "configurable": {
+      "type": "object",
+      "title": "Configurable",
+      "propertyNames": {
+       "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+      }
+     }
+    },
+    "type": "object",
+    "title": "Config",
+    "description": "The configuration for the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "context": {
+    "type": "object",
+    "title": "Context",
+    "description": "Static context added to the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "webhook": {
+    "type": "string",
+    "maxLength": 65536,
+    "minLength": 1,
+    "format": "uri-reference",
+    "title": "Webhook",
+    "description": "Webhook to call after LangGraph API call is done."
+   },
+   "interrupt_before": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt Before",
+    "description": "Nodes to interrupt immediately before they get executed."
+   },
+   "interrupt_after": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt After",
+    "description": "Nodes to interrupt immediately after they get executed."
+   },
+   "on_run_completed": {
+    "type": "string",
+    "enum": [
+     "delete",
+     "keep"
+    ],
+    "title": "On Run Completed",
+    "description": "What to do with the thread after the run completes. 'delete' removes the thread after execution. 'keep' creates a new thread for each execution but does not clean them up."
+   },
+   "enabled": {
+    "type": "boolean",
+    "title": "Enabled",
+    "description": "Enable or disable the cron job."
+   },
+   "stream_mode": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "string",
+       "enum": [
+        "values",
+        "messages",
+        "messages-tuple",
+        "tasks",
+        "checkpoints",
+        "updates",
+        "events",
+        "debug",
+        "custom"
+       ]
+      },
+      "type": "array"
+     },
+     {
+      "type": "string",
+      "enum": [
+       "values",
+       "messages",
+       "messages-tuple",
+       "tasks",
+       "checkpoints",
+       "updates",
+       "events",
+       "debug",
+       "custom"
+      ]
+     }
+    ],
+    "title": "Stream Mode",
+    "description": "The stream mode(s) to use.",
+    "default": [
+     "values"
+    ]
+   },
+   "stream_subgraphs": {
+    "type": "boolean",
+    "title": "Stream Subgraphs",
+    "description": "Whether to stream output from subgraphs.",
+    "default": false
+   },
+   "stream_resumable": {
+    "type": "boolean",
+    "title": "Stream Resumable",
+    "description": "Whether to persist the stream chunks in order to resume the stream later.",
+    "default": false
+   },
+   "durability": {
+    "type": "string",
+    "enum": [
+     "sync",
+     "async",
+     "exit"
+    ],
+    "title": "Durability",
+    "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+    "default": "async"
+   }
+  },
+  "type": "object",
+  "title": "CronPatch",
+  "description": "Payload for updating a cron job. All fields are optional."
+ },
+ "CronSearch": {
+  "properties": {
+   "assistant_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Assistant Id",
+    "description": "The assistant ID or graph name to filter by using exact match."
+   },
+   "thread_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Thread Id",
+    "description": "The thread ID to search for."
+   },
+   "enabled": {
+    "type": "boolean",
+    "title": "Enabled",
+    "description": "Filter by enabled status. If not provided, returns both enabled and disabled crons."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to filter by. Exact match filter for each KV pair."
+   },
+   "limit": {
+    "type": "integer",
+    "title": "Limit",
+    "description": "The maximum number of results to return.",
+    "default": 10,
+    "minimum": 1,
+    "maximum": 1000
+   },
+   "offset": {
+    "type": "integer",
+    "title": "Offset",
+    "description": "The number of results to skip.",
+    "default": 0,
+    "minimum": 0
+   },
+   "sort_by": {
+    "type": "string",
+    "title": "Sort By",
+    "description": "The field to sort by.",
+    "default": "created_at",
+    "enum": [
+     "cron_id",
+     "assistant_id",
+     "thread_id",
+     "next_run_date",
+     "end_time",
+     "created_at",
+     "updated_at"
+    ]
+   },
+   "sort_order": {
+    "type": "string",
+    "title": "Sort Order",
+    "description": "The order to sort by.",
+    "default": "desc",
+    "enum": [
+     "asc",
+     "desc"
+    ]
+   },
+   "select": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "cron_id",
+      "assistant_id",
+      "thread_id",
+      "on_run_completed",
+      "end_time",
+      "schedule",
+      "timezone",
+      "created_at",
+      "updated_at",
+      "user_id",
+      "payload",
+      "next_run_date",
+      "metadata",
+      "enabled"
+     ]
+    },
+    "title": "Select",
+    "description": "Specify which fields to return. If not provided, all fields are returned."
+   }
+  },
+  "type": "object",
+  "required": [],
+  "title": "CronSearch",
+  "description": "Payload for listing crons"
+ },
+ "RunBatchCreate": {
+  "type": "array",
+  "items": {
+   "$ref": "#/components/schemas/RunCreateStateless"
+  },
+  "minItems": 1,
+  "title": "RunBatchCreate",
+  "description": "Payload for creating a batch of runs.",
+  "components": {
+   "schemas": {
+    "RunCreateStateless": {
+     "properties": {
+      "assistant_id": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid",
+         "title": "Assistant Id"
+        },
+        {
+         "type": "string",
+         "title": "Graph Id"
+        }
+       ],
+       "description": "The assistant ID or graph name to run. If using graph name, will default to first assistant created from that graph."
+      },
+      "input": {
+       "anyOf": [
+        {
+         "type": "object"
+        },
+        {
+         "type": "array"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Input",
+       "description": "The input to the graph."
+      },
+      "command": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Command"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Input",
+       "description": "The input to the graph."
+      },
+      "metadata": {
+       "type": "object",
+       "title": "Metadata",
+       "description": "Metadata to assign to the run."
+      },
+      "config": {
+       "properties": {
+        "tags": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array",
+         "title": "Tags"
+        },
+        "recursion_limit": {
+         "type": "integer",
+         "title": "Recursion Limit"
+        },
+        "configurable": {
+         "type": "object",
+         "title": "Configurable",
+         "propertyNames": {
+          "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+         }
+        }
+       },
+       "type": "object",
+       "title": "Config",
+       "description": "The configuration for the assistant.",
+       "propertyNames": {
+        "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+       }
+      },
+      "context": {
+       "type": "object",
+       "title": "Context",
+       "description": "Static context added to the assistant.",
+       "propertyNames": {
+        "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+       }
+      },
+      "webhook": {
+       "type": "string",
+       "maxLength": 65536,
+       "minLength": 1,
+       "format": "uri-reference",
+       "title": "Webhook",
+       "description": "Webhook to call after LangGraph API call is done."
+      },
+      "stream_mode": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string",
+          "enum": [
+           "values",
+           "messages",
+           "messages-tuple",
+           "tasks",
+           "checkpoints",
+           "updates",
+           "events",
+           "debug",
+           "custom",
+           "tools"
+          ]
+         },
+         "type": "array"
+        },
+        {
+         "type": "string",
+         "enum": [
+          "values",
+          "messages",
+          "messages-tuple",
+          "tasks",
+          "checkpoints",
+          "updates",
+          "events",
+          "debug",
+          "custom",
+          "tools"
+         ]
+        }
+       ],
+       "title": "Stream Mode",
+       "description": "The stream mode(s) to use.",
+       "default": [
+        "values"
+       ]
+      },
+      "feedback_keys": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array",
+       "title": "Feedback Keys",
+       "description": "Generate pre-signed URLs for assigning feedback keys to the run.\n\nFor each key specified, a unique URL will be generated that can be called to assign the feedback key to the run. See [LangSmith Feedback](https://docs.langchain.com/langsmith/observability-concepts#feedback) for more details."
+      },
+      "stream_subgraphs": {
+       "type": "boolean",
+       "title": "Stream Subgraphs",
+       "description": "Whether to stream output from subgraphs.",
+       "default": false
+      },
+      "stream_resumable": {
+       "type": "boolean",
+       "title": "Stream Resumable",
+       "description": "Whether to persist the stream chunks in order to resume the stream later.",
+       "default": false
+      },
+      "on_completion": {
+       "type": "string",
+       "enum": [
+        "delete",
+        "keep"
+       ],
+       "title": "On Completion",
+       "description": "Whether to delete or keep the thread created for a stateless run. Must be one of 'delete' or 'keep'.",
+       "default": "delete"
+      },
+      "after_seconds": {
+       "type": "number",
+       "title": "After Seconds",
+       "description": "The number of seconds to wait before starting the run. Use to schedule future runs."
+      },
+      "checkpoint_during": {
+       "type": "boolean",
+       "title": "Checkpoint During",
+       "description": "Whether to checkpoint during the run.\n\nDeprecated. Use `durability` instead to control checkpoint persistence behavior during the run.",
+       "deprecated": true,
+       "default": false
+      },
+      "durability": {
+       "type": "string",
+       "enum": [
+        "sync",
+        "async",
+        "exit"
+       ],
+       "title": "Durability",
+       "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+       "default": "async"
+      }
+     },
+     "type": "object",
+     "required": [
+      "assistant_id"
+     ],
+     "title": "RunCreateStateless",
+     "description": "Payload for creating a run."
+    },
+    "Command": {
+     "type": "object",
+     "title": "Command",
+     "description": "The command to run.",
+     "properties": {
+      "update": {
+       "type": [
+        "object",
+        "array",
+        "null"
+       ],
+       "title": "Update",
+       "description": "An update to the state."
+      },
+      "resume": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Resume",
+       "description": "A value to pass to an interrupted node."
+      },
+      "goto": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Send"
+        },
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Send"
+         }
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Goto",
+       "description": "Name of the node(s) to navigate to next or node(s) to be executed with a provided input."
+      }
+     }
+    },
+    "Send": {
+     "type": "object",
+     "title": "Send",
+     "description": "A message to send to a node.",
+     "properties": {
+      "node": {
+       "type": "string",
+       "title": "Node",
+       "description": "The node to send the message to."
+      },
+      "input": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Message",
+       "description": "The message to send."
+      }
+     },
+     "required": [
+      "node",
+      "input"
+     ]
+    }
+   }
+  }
+ },
+ "RunCreateStateful": {
+  "properties": {
+   "assistant_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "title": "Assistant Id"
+     },
+     {
+      "type": "string",
+      "title": "Graph Id"
+     }
+    ],
+    "description": "The assistant ID or graph name to run. If using graph name, will default to first assistant created from that graph."
+   },
+   "checkpoint": {
+    "type": "object",
+    "title": "Checkpoint",
+    "description": "The checkpoint to resume from.",
+    "$ref": "#/components/schemas/CheckpointConfig"
+   },
+   "input": {
+    "anyOf": [
+     {
+      "type": "object"
+     },
+     {
+      "type": "array"
+     },
+     {
+      "type": "string"
+     },
+     {
+      "type": "number"
+     },
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Input",
+    "description": "The input to the graph."
+   },
+   "command": {
+    "anyOf": [
+     {
+      "$ref": "#/components/schemas/Command"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Input",
+    "description": "The input to the graph."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to assign to the run."
+   },
+   "config": {
+    "properties": {
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags"
+     },
+     "recursion_limit": {
+      "type": "integer",
+      "title": "Recursion Limit"
+     },
+     "configurable": {
+      "type": "object",
+      "title": "Configurable",
+      "propertyNames": {
+       "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+      }
+     }
+    },
+    "type": "object",
+    "title": "Config",
+    "description": "The configuration for the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "context": {
+    "type": "object",
+    "title": "Context",
+    "description": "Static context added to the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "webhook": {
+    "type": "string",
+    "maxLength": 65536,
+    "minLength": 1,
+    "format": "uri-reference",
+    "title": "Webhook",
+    "description": "Webhook to call after LangGraph API call is done."
+   },
+   "interrupt_before": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt Before",
+    "description": "Nodes to interrupt immediately before they get executed."
+   },
+   "interrupt_after": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt After",
+    "description": "Nodes to interrupt immediately after they get executed."
+   },
+   "stream_mode": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "string",
+       "enum": [
+        "values",
+        "messages",
+        "messages-tuple",
+        "tasks",
+        "checkpoints",
+        "updates",
+        "events",
+        "debug",
+        "custom",
+        "tools"
+       ]
+      },
+      "type": "array"
+     },
+     {
+      "type": "string",
+      "enum": [
+       "values",
+       "messages",
+       "messages-tuple",
+       "tasks",
+       "checkpoints",
+       "updates",
+       "events",
+       "debug",
+       "custom",
+       "tools"
+      ]
+     }
+    ],
+    "title": "Stream Mode",
+    "description": "The stream mode(s) to use.",
+    "default": [
+     "values"
+    ]
+   },
+   "stream_subgraphs": {
+    "type": "boolean",
+    "title": "Stream Subgraphs",
+    "description": "Whether to stream output from subgraphs.",
+    "default": false
+   },
+   "stream_resumable": {
+    "type": "boolean",
+    "title": "Stream Resumable",
+    "description": "Whether to persist the stream chunks in order to resume the stream later.",
+    "default": false
+   },
+   "feedback_keys": {
+    "items": {
+     "type": "string"
+    },
+    "type": "array",
+    "title": "Feedback Keys",
+    "description": "Generate pre-signed URLs for assigning feedback keys to the run.\n\nFor each key specified, a unique URL will be generated that can be called to assign the feedback key to the run. See [LangSmith Feedback](https://docs.langchain.com/langsmith/observability-concepts#feedback) for more details."
+   },
+   "multitask_strategy": {
+    "type": "string",
+    "enum": [
+     "reject",
+     "rollback",
+     "interrupt",
+     "enqueue"
+    ],
+    "title": "Multitask Strategy",
+    "description": "Multitask strategy to use. Must be one of 'reject', 'interrupt', 'rollback', or 'enqueue'.",
+    "default": "enqueue"
+   },
+   "if_not_exists": {
+    "type": "string",
+    "enum": [
+     "create",
+     "reject"
+    ],
+    "title": "If Not Exists",
+    "description": "How to handle missing thread. Must be either 'reject' (raise error if missing), or 'create' (create new thread).",
+    "default": "reject"
+   },
+   "after_seconds": {
+    "type": "number",
+    "title": "After Seconds",
+    "description": "The number of seconds to wait before starting the run. Use to schedule future runs."
+   },
+   "checkpoint_during": {
+    "type": "boolean",
+    "title": "Checkpoint During",
+    "description": "Whether to checkpoint during the run.\n\nDeprecated. Use `durability` instead to control checkpoint persistence behavior during the run.",
+    "deprecated": true,
+    "default": false
+   },
+   "durability": {
+    "type": "string",
+    "enum": [
+     "sync",
+     "async",
+     "exit"
+    ],
+    "title": "Durability",
+    "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+    "default": "async"
+   }
+  },
+  "type": "object",
+  "required": [
+   "assistant_id"
+  ],
+  "title": "RunCreateStateful",
+  "description": "Payload for creating a run.",
+  "components": {
+   "schemas": {
+    "CheckpointConfig": {
+     "type": "object",
+     "title": "CheckpointConfig",
+     "description": "Checkpoint config.",
+     "properties": {
+      "thread_id": {
+       "type": "string",
+       "description": "Unique identifier for the thread associated with this checkpoint."
+      },
+      "checkpoint_ns": {
+       "type": "string",
+       "description": "Namespace for the checkpoint, used for organization and retrieval."
+      },
+      "checkpoint_id": {
+       "type": "string",
+       "description": "Optional unique identifier for the checkpoint itself."
+      },
+      "checkpoint_map": {
+       "type": "object",
+       "description": "Optional dictionary containing checkpoint-specific data."
+      }
+     }
+    },
+    "Command": {
+     "type": "object",
+     "title": "Command",
+     "description": "The command to run.",
+     "properties": {
+      "update": {
+       "type": [
+        "object",
+        "array",
+        "null"
+       ],
+       "title": "Update",
+       "description": "An update to the state."
+      },
+      "resume": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Resume",
+       "description": "A value to pass to an interrupted node."
+      },
+      "goto": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Send"
+        },
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Send"
+         }
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Goto",
+       "description": "Name of the node(s) to navigate to next or node(s) to be executed with a provided input."
+      }
+     }
+    },
+    "Send": {
+     "type": "object",
+     "title": "Send",
+     "description": "A message to send to a node.",
+     "properties": {
+      "node": {
+       "type": "string",
+       "title": "Node",
+       "description": "The node to send the message to."
+      },
+      "input": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Message",
+       "description": "The message to send."
+      }
+     },
+     "required": [
+      "node",
+      "input"
+     ]
+    }
+   }
+  }
+ },
+ "RunCreateStateless": {
+  "properties": {
+   "assistant_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "title": "Assistant Id"
+     },
+     {
+      "type": "string",
+      "title": "Graph Id"
+     }
+    ],
+    "description": "The assistant ID or graph name to run. If using graph name, will default to first assistant created from that graph."
+   },
+   "input": {
+    "anyOf": [
+     {
+      "type": "object"
+     },
+     {
+      "type": "array"
+     },
+     {
+      "type": "string"
+     },
+     {
+      "type": "number"
+     },
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Input",
+    "description": "The input to the graph."
+   },
+   "command": {
+    "anyOf": [
+     {
+      "$ref": "#/components/schemas/Command"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Input",
+    "description": "The input to the graph."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to assign to the run."
+   },
+   "config": {
+    "properties": {
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags"
+     },
+     "recursion_limit": {
+      "type": "integer",
+      "title": "Recursion Limit"
+     },
+     "configurable": {
+      "type": "object",
+      "title": "Configurable",
+      "propertyNames": {
+       "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+      }
+     }
+    },
+    "type": "object",
+    "title": "Config",
+    "description": "The configuration for the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "context": {
+    "type": "object",
+    "title": "Context",
+    "description": "Static context added to the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "webhook": {
+    "type": "string",
+    "maxLength": 65536,
+    "minLength": 1,
+    "format": "uri-reference",
+    "title": "Webhook",
+    "description": "Webhook to call after LangGraph API call is done."
+   },
+   "stream_mode": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "string",
+       "enum": [
+        "values",
+        "messages",
+        "messages-tuple",
+        "tasks",
+        "checkpoints",
+        "updates",
+        "events",
+        "debug",
+        "custom",
+        "tools"
+       ]
+      },
+      "type": "array"
+     },
+     {
+      "type": "string",
+      "enum": [
+       "values",
+       "messages",
+       "messages-tuple",
+       "tasks",
+       "checkpoints",
+       "updates",
+       "events",
+       "debug",
+       "custom",
+       "tools"
+      ]
+     }
+    ],
+    "title": "Stream Mode",
+    "description": "The stream mode(s) to use.",
+    "default": [
+     "values"
+    ]
+   },
+   "feedback_keys": {
+    "items": {
+     "type": "string"
+    },
+    "type": "array",
+    "title": "Feedback Keys",
+    "description": "Generate pre-signed URLs for assigning feedback keys to the run.\n\nFor each key specified, a unique URL will be generated that can be called to assign the feedback key to the run. See [LangSmith Feedback](https://docs.langchain.com/langsmith/observability-concepts#feedback) for more details."
+   },
+   "stream_subgraphs": {
+    "type": "boolean",
+    "title": "Stream Subgraphs",
+    "description": "Whether to stream output from subgraphs.",
+    "default": false
+   },
+   "stream_resumable": {
+    "type": "boolean",
+    "title": "Stream Resumable",
+    "description": "Whether to persist the stream chunks in order to resume the stream later.",
+    "default": false
+   },
+   "on_completion": {
+    "type": "string",
+    "enum": [
+     "delete",
+     "keep"
+    ],
+    "title": "On Completion",
+    "description": "Whether to delete or keep the thread created for a stateless run. Must be one of 'delete' or 'keep'.",
+    "default": "delete"
+   },
+   "after_seconds": {
+    "type": "number",
+    "title": "After Seconds",
+    "description": "The number of seconds to wait before starting the run. Use to schedule future runs."
+   },
+   "checkpoint_during": {
+    "type": "boolean",
+    "title": "Checkpoint During",
+    "description": "Whether to checkpoint during the run.\n\nDeprecated. Use `durability` instead to control checkpoint persistence behavior during the run.",
+    "deprecated": true,
+    "default": false
+   },
+   "durability": {
+    "type": "string",
+    "enum": [
+     "sync",
+     "async",
+     "exit"
+    ],
+    "title": "Durability",
+    "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+    "default": "async"
+   }
+  },
+  "type": "object",
+  "required": [
+   "assistant_id"
+  ],
+  "title": "RunCreateStateless",
+  "description": "Payload for creating a run.",
+  "components": {
+   "schemas": {
+    "Command": {
+     "type": "object",
+     "title": "Command",
+     "description": "The command to run.",
+     "properties": {
+      "update": {
+       "type": [
+        "object",
+        "array",
+        "null"
+       ],
+       "title": "Update",
+       "description": "An update to the state."
+      },
+      "resume": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Resume",
+       "description": "A value to pass to an interrupted node."
+      },
+      "goto": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Send"
+        },
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Send"
+         }
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Goto",
+       "description": "Name of the node(s) to navigate to next or node(s) to be executed with a provided input."
+      }
+     }
+    },
+    "Send": {
+     "type": "object",
+     "title": "Send",
+     "description": "A message to send to a node.",
+     "properties": {
+      "node": {
+       "type": "string",
+       "title": "Node",
+       "description": "The node to send the message to."
+      },
+      "input": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Message",
+       "description": "The message to send."
+      }
+     },
+     "required": [
+      "node",
+      "input"
+     ]
+    }
+   }
+  }
+ },
+ "RunCreateStreamingStateful": {
+  "allOf": [
+   {
+    "$ref": "#/components/schemas/RunCreateStateful"
+   },
+   {
+    "type": "object",
+    "properties": {
+     "on_disconnect": {
+      "type": "string",
+      "enum": [
+       "cancel",
+       "continue"
+      ],
+      "title": "On Disconnect",
+      "description": "The disconnect mode to use. Must be one of 'cancel' or 'continue'.",
+      "default": "continue"
+     }
+    }
+   }
+  ],
+  "title": "RunCreateStreamingStateful",
+  "components": {
+   "schemas": {
+    "RunCreateStateful": {
+     "properties": {
+      "assistant_id": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid",
+         "title": "Assistant Id"
+        },
+        {
+         "type": "string",
+         "title": "Graph Id"
+        }
+       ],
+       "description": "The assistant ID or graph name to run. If using graph name, will default to first assistant created from that graph."
+      },
+      "checkpoint": {
+       "type": "object",
+       "title": "Checkpoint",
+       "description": "The checkpoint to resume from.",
+       "$ref": "#/components/schemas/CheckpointConfig"
+      },
+      "input": {
+       "anyOf": [
+        {
+         "type": "object"
+        },
+        {
+         "type": "array"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Input",
+       "description": "The input to the graph."
+      },
+      "command": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Command"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Input",
+       "description": "The input to the graph."
+      },
+      "metadata": {
+       "type": "object",
+       "title": "Metadata",
+       "description": "Metadata to assign to the run."
+      },
+      "config": {
+       "properties": {
+        "tags": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array",
+         "title": "Tags"
+        },
+        "recursion_limit": {
+         "type": "integer",
+         "title": "Recursion Limit"
+        },
+        "configurable": {
+         "type": "object",
+         "title": "Configurable",
+         "propertyNames": {
+          "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+         }
+        }
+       },
+       "type": "object",
+       "title": "Config",
+       "description": "The configuration for the assistant.",
+       "propertyNames": {
+        "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+       }
+      },
+      "context": {
+       "type": "object",
+       "title": "Context",
+       "description": "Static context added to the assistant.",
+       "propertyNames": {
+        "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+       }
+      },
+      "webhook": {
+       "type": "string",
+       "maxLength": 65536,
+       "minLength": 1,
+       "format": "uri-reference",
+       "title": "Webhook",
+       "description": "Webhook to call after LangGraph API call is done."
+      },
+      "interrupt_before": {
+       "anyOf": [
+        {
+         "type": "string",
+         "enum": [
+          "*"
+         ]
+        },
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Interrupt Before",
+       "description": "Nodes to interrupt immediately before they get executed."
+      },
+      "interrupt_after": {
+       "anyOf": [
+        {
+         "type": "string",
+         "enum": [
+          "*"
+         ]
+        },
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        }
+       ],
+       "title": "Interrupt After",
+       "description": "Nodes to interrupt immediately after they get executed."
+      },
+      "stream_mode": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string",
+          "enum": [
+           "values",
+           "messages",
+           "messages-tuple",
+           "tasks",
+           "checkpoints",
+           "updates",
+           "events",
+           "debug",
+           "custom",
+           "tools"
+          ]
+         },
+         "type": "array"
+        },
+        {
+         "type": "string",
+         "enum": [
+          "values",
+          "messages",
+          "messages-tuple",
+          "tasks",
+          "checkpoints",
+          "updates",
+          "events",
+          "debug",
+          "custom",
+          "tools"
+         ]
+        }
+       ],
+       "title": "Stream Mode",
+       "description": "The stream mode(s) to use.",
+       "default": [
+        "values"
+       ]
+      },
+      "stream_subgraphs": {
+       "type": "boolean",
+       "title": "Stream Subgraphs",
+       "description": "Whether to stream output from subgraphs.",
+       "default": false
+      },
+      "stream_resumable": {
+       "type": "boolean",
+       "title": "Stream Resumable",
+       "description": "Whether to persist the stream chunks in order to resume the stream later.",
+       "default": false
+      },
+      "feedback_keys": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array",
+       "title": "Feedback Keys",
+       "description": "Generate pre-signed URLs for assigning feedback keys to the run.\n\nFor each key specified, a unique URL will be generated that can be called to assign the feedback key to the run. See [LangSmith Feedback](https://docs.langchain.com/langsmith/observability-concepts#feedback) for more details."
+      },
+      "multitask_strategy": {
+       "type": "string",
+       "enum": [
+        "reject",
+        "rollback",
+        "interrupt",
+        "enqueue"
+       ],
+       "title": "Multitask Strategy",
+       "description": "Multitask strategy to use. Must be one of 'reject', 'interrupt', 'rollback', or 'enqueue'.",
+       "default": "enqueue"
+      },
+      "if_not_exists": {
+       "type": "string",
+       "enum": [
+        "create",
+        "reject"
+       ],
+       "title": "If Not Exists",
+       "description": "How to handle missing thread. Must be either 'reject' (raise error if missing), or 'create' (create new thread).",
+       "default": "reject"
+      },
+      "after_seconds": {
+       "type": "number",
+       "title": "After Seconds",
+       "description": "The number of seconds to wait before starting the run. Use to schedule future runs."
+      },
+      "checkpoint_during": {
+       "type": "boolean",
+       "title": "Checkpoint During",
+       "description": "Whether to checkpoint during the run.\n\nDeprecated. Use `durability` instead to control checkpoint persistence behavior during the run.",
+       "deprecated": true,
+       "default": false
+      },
+      "durability": {
+       "type": "string",
+       "enum": [
+        "sync",
+        "async",
+        "exit"
+       ],
+       "title": "Durability",
+       "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+       "default": "async"
+      }
+     },
+     "type": "object",
+     "required": [
+      "assistant_id"
+     ],
+     "title": "RunCreateStateful",
+     "description": "Payload for creating a run."
+    },
+    "CheckpointConfig": {
+     "type": "object",
+     "title": "CheckpointConfig",
+     "description": "Checkpoint config.",
+     "properties": {
+      "thread_id": {
+       "type": "string",
+       "description": "Unique identifier for the thread associated with this checkpoint."
+      },
+      "checkpoint_ns": {
+       "type": "string",
+       "description": "Namespace for the checkpoint, used for organization and retrieval."
+      },
+      "checkpoint_id": {
+       "type": "string",
+       "description": "Optional unique identifier for the checkpoint itself."
+      },
+      "checkpoint_map": {
+       "type": "object",
+       "description": "Optional dictionary containing checkpoint-specific data."
+      }
+     }
+    },
+    "Command": {
+     "type": "object",
+     "title": "Command",
+     "description": "The command to run.",
+     "properties": {
+      "update": {
+       "type": [
+        "object",
+        "array",
+        "null"
+       ],
+       "title": "Update",
+       "description": "An update to the state."
+      },
+      "resume": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Resume",
+       "description": "A value to pass to an interrupted node."
+      },
+      "goto": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Send"
+        },
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Send"
+         }
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Goto",
+       "description": "Name of the node(s) to navigate to next or node(s) to be executed with a provided input."
+      }
+     }
+    },
+    "Send": {
+     "type": "object",
+     "title": "Send",
+     "description": "A message to send to a node.",
+     "properties": {
+      "node": {
+       "type": "string",
+       "title": "Node",
+       "description": "The node to send the message to."
+      },
+      "input": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Message",
+       "description": "The message to send."
+      }
+     },
+     "required": [
+      "node",
+      "input"
+     ]
+    }
+   }
+  }
+ },
+ "RunCreateStreamingStateless": {
+  "allOf": [
+   {
+    "$ref": "#/components/schemas/RunCreateStateless"
+   },
+   {
+    "type": "object",
+    "properties": {
+     "on_disconnect": {
+      "type": "string",
+      "enum": [
+       "cancel",
+       "continue"
+      ],
+      "title": "On Disconnect",
+      "description": "The disconnect mode to use. Must be one of 'cancel' or 'continue'.",
+      "default": "continue"
+     }
+    }
+   }
+  ],
+  "title": "RunCreateStreamingStateless",
+  "components": {
+   "schemas": {
+    "RunCreateStateless": {
+     "properties": {
+      "assistant_id": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid",
+         "title": "Assistant Id"
+        },
+        {
+         "type": "string",
+         "title": "Graph Id"
+        }
+       ],
+       "description": "The assistant ID or graph name to run. If using graph name, will default to first assistant created from that graph."
+      },
+      "input": {
+       "anyOf": [
+        {
+         "type": "object"
+        },
+        {
+         "type": "array"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Input",
+       "description": "The input to the graph."
+      },
+      "command": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Command"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Input",
+       "description": "The input to the graph."
+      },
+      "metadata": {
+       "type": "object",
+       "title": "Metadata",
+       "description": "Metadata to assign to the run."
+      },
+      "config": {
+       "properties": {
+        "tags": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array",
+         "title": "Tags"
+        },
+        "recursion_limit": {
+         "type": "integer",
+         "title": "Recursion Limit"
+        },
+        "configurable": {
+         "type": "object",
+         "title": "Configurable",
+         "propertyNames": {
+          "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+         }
+        }
+       },
+       "type": "object",
+       "title": "Config",
+       "description": "The configuration for the assistant.",
+       "propertyNames": {
+        "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+       }
+      },
+      "context": {
+       "type": "object",
+       "title": "Context",
+       "description": "Static context added to the assistant.",
+       "propertyNames": {
+        "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+       }
+      },
+      "webhook": {
+       "type": "string",
+       "maxLength": 65536,
+       "minLength": 1,
+       "format": "uri-reference",
+       "title": "Webhook",
+       "description": "Webhook to call after LangGraph API call is done."
+      },
+      "stream_mode": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string",
+          "enum": [
+           "values",
+           "messages",
+           "messages-tuple",
+           "tasks",
+           "checkpoints",
+           "updates",
+           "events",
+           "debug",
+           "custom",
+           "tools"
+          ]
+         },
+         "type": "array"
+        },
+        {
+         "type": "string",
+         "enum": [
+          "values",
+          "messages",
+          "messages-tuple",
+          "tasks",
+          "checkpoints",
+          "updates",
+          "events",
+          "debug",
+          "custom",
+          "tools"
+         ]
+        }
+       ],
+       "title": "Stream Mode",
+       "description": "The stream mode(s) to use.",
+       "default": [
+        "values"
+       ]
+      },
+      "feedback_keys": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array",
+       "title": "Feedback Keys",
+       "description": "Generate pre-signed URLs for assigning feedback keys to the run.\n\nFor each key specified, a unique URL will be generated that can be called to assign the feedback key to the run. See [LangSmith Feedback](https://docs.langchain.com/langsmith/observability-concepts#feedback) for more details."
+      },
+      "stream_subgraphs": {
+       "type": "boolean",
+       "title": "Stream Subgraphs",
+       "description": "Whether to stream output from subgraphs.",
+       "default": false
+      },
+      "stream_resumable": {
+       "type": "boolean",
+       "title": "Stream Resumable",
+       "description": "Whether to persist the stream chunks in order to resume the stream later.",
+       "default": false
+      },
+      "on_completion": {
+       "type": "string",
+       "enum": [
+        "delete",
+        "keep"
+       ],
+       "title": "On Completion",
+       "description": "Whether to delete or keep the thread created for a stateless run. Must be one of 'delete' or 'keep'.",
+       "default": "delete"
+      },
+      "after_seconds": {
+       "type": "number",
+       "title": "After Seconds",
+       "description": "The number of seconds to wait before starting the run. Use to schedule future runs."
+      },
+      "checkpoint_during": {
+       "type": "boolean",
+       "title": "Checkpoint During",
+       "description": "Whether to checkpoint during the run.\n\nDeprecated. Use `durability` instead to control checkpoint persistence behavior during the run.",
+       "deprecated": true,
+       "default": false
+      },
+      "durability": {
+       "type": "string",
+       "enum": [
+        "sync",
+        "async",
+        "exit"
+       ],
+       "title": "Durability",
+       "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+       "default": "async"
+      }
+     },
+     "type": "object",
+     "required": [
+      "assistant_id"
+     ],
+     "title": "RunCreateStateless",
+     "description": "Payload for creating a run."
+    },
+    "Command": {
+     "type": "object",
+     "title": "Command",
+     "description": "The command to run.",
+     "properties": {
+      "update": {
+       "type": [
+        "object",
+        "array",
+        "null"
+       ],
+       "title": "Update",
+       "description": "An update to the state."
+      },
+      "resume": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Resume",
+       "description": "A value to pass to an interrupted node."
+      },
+      "goto": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Send"
+        },
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Send"
+         }
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Goto",
+       "description": "Name of the node(s) to navigate to next or node(s) to be executed with a provided input."
+      }
+     }
+    },
+    "Send": {
+     "type": "object",
+     "title": "Send",
+     "description": "A message to send to a node.",
+     "properties": {
+      "node": {
+       "type": "string",
+       "title": "Node",
+       "description": "The node to send the message to."
+      },
+      "input": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Message",
+       "description": "The message to send."
+      }
+     },
+     "required": [
+      "node",
+      "input"
+     ]
+    }
+   }
+  }
+ },
+ "RunsCancel": {
+  "type": "object",
+  "title": "RunsCancel",
+  "description": "Payload for cancelling runs.",
+  "properties": {
+   "status": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "running",
+     "all"
+    ],
+    "title": "Status",
+    "description": "Filter runs by status to cancel. Must be one of 'pending', 'running', or 'all'."
+   },
+   "thread_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Thread Id",
+    "description": "The ID of the thread containing runs to cancel."
+   },
+   "run_ids": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "title": "Run Ids",
+    "description": "List of run IDs to cancel."
+   }
+  },
+  "oneOf": [
+   {
+    "required": [
+     "status"
+    ]
+   },
+   {
+    "required": [
+     "thread_id",
+     "run_ids"
+    ]
+   }
+  ]
+ },
+ "StoreDeleteRequest": {
+  "type": "object",
+  "required": [
+   "key"
+  ],
+  "properties": {
+   "namespace": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "title": "Namespace",
+    "description": "A list of strings representing the namespace path."
+   },
+   "key": {
+    "type": "string",
+    "title": "Key",
+    "description": "The unique identifier for the item."
+   }
+  },
+  "title": "StoreDeleteRequest",
+  "description": "Request to delete an item."
+ },
+ "StoreListNamespacesRequest": {
+  "type": "object",
+  "properties": {
+   "prefix": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "title": "Prefix",
+    "description": "Optional list of strings representing the prefix to filter namespaces."
+   },
+   "suffix": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "title": "Suffix",
+    "description": "Optional list of strings representing the suffix to filter namespaces."
+   },
+   "max_depth": {
+    "type": "integer",
+    "title": "Max Depth",
+    "description": "Optional integer specifying the maximum depth of namespaces to return."
+   },
+   "limit": {
+    "type": "integer",
+    "default": 100,
+    "title": "Limit",
+    "description": "Maximum number of namespaces to return (default is 100)."
+   },
+   "offset": {
+    "type": "integer",
+    "default": 0,
+    "title": "Offset",
+    "description": "Number of namespaces to skip before returning results (default is 0)."
+   }
+  }
+ },
+ "StorePutRequest": {
+  "type": "object",
+  "required": [
+   "namespace",
+   "key",
+   "value"
+  ],
+  "properties": {
+   "namespace": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    },
+    "title": "Namespace",
+    "description": "A list of strings representing the namespace path."
+   },
+   "key": {
+    "type": "string",
+    "title": "Key",
+    "description": "The unique identifier for the item within the namespace."
+   },
+   "value": {
+    "type": "object",
+    "title": "Value",
+    "description": "A dictionary containing the item's data."
+   },
+   "index": {
+    "oneOf": [
+     {
+      "type": "boolean",
+      "enum": [
+       false
+      ]
+     },
+     {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Index",
+    "description": "Controls search indexing - null (use defaults), false (disable), or list of field paths to index."
+   },
+   "ttl": {
+    "type": [
+     "number",
+     "null"
+    ],
+    "default": null,
+    "title": "TTL",
+    "description": "Optional time-to-live in minutes for the item, or null for no expiration."
+   }
+  },
+  "title": "StorePutRequest",
+  "description": "Request to store or update an item."
+ },
+ "StoreSearchRequest": {
+  "type": "object",
+  "properties": {
+   "namespace_prefix": {
+    "type": [
+     "array",
+     "null"
+    ],
+    "items": {
+     "type": "string"
+    },
+    "title": "Namespace Prefix",
+    "description": "List of strings representing the namespace prefix."
+   },
+   "filter": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "additionalProperties": true,
+    "title": "Filter",
+    "description": "Optional dictionary of key-value pairs to filter results."
+   },
+   "limit": {
+    "type": "integer",
+    "default": 10,
+    "title": "Limit",
+    "description": "Maximum number of items to return (default is 10)."
+   },
+   "offset": {
+    "type": "integer",
+    "default": 0,
+    "title": "Offset",
+    "description": "Number of items to skip before returning results (default is 0)."
+   },
+   "query": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "title": "Query",
+    "description": "Optional natural language search query. If not provided, items are returned ordered by last updated time (listing mode). If provided, performs a natural language search over item contents."
+   },
+   "refresh_ttl": {
+    "type": [
+     "boolean",
+     "null"
+    ],
+    "default": null,
+    "title": "Refresh TTL",
+    "description": "Whether to refresh the TTL on items returned by this search. If null, uses the store's default behavior."
+   }
+  },
+  "title": "StoreSearchRequest",
+  "description": "Request to list or search for items within a namespace prefix. Without a query, lists items by last updated time. With a query, performs natural language search."
+ },
+ "ThreadCountRequest": {
+  "properties": {
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Thread metadata to filter on."
+   },
+   "exclude_metadata": {
+    "oneOf": [
+     {
+      "type": "object",
+      "minProperties": 1
+     },
+     {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "minProperties": 1
+      },
+      "minItems": 1
+     }
+    ],
+    "title": "Exclude Metadata",
+    "description": "Exclude threads whose metadata contains this object, or any object in this list. Uses the same matching as `metadata`; threads missing the keys are not excluded."
+   },
+   "values": {
+    "type": "object",
+    "title": "Values",
+    "description": "State values to filter on."
+   },
+   "status": {
+    "type": "string",
+    "enum": [
+     "idle",
+     "busy",
+     "interrupted",
+     "error"
+    ],
+    "title": "Status",
+    "description": "Thread status to filter on."
+   }
+  },
+  "type": "object",
+  "title": "ThreadCountRequest",
+  "description": "Payload for counting threads."
+ },
+ "ThreadCreate": {
+  "properties": {
+   "thread_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Thread Id",
+    "description": "The ID of the thread. If not provided, a random UUID will be generated."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to add to thread."
+   },
+   "if_exists": {
+    "type": "string",
+    "enum": [
+     "raise",
+     "do_nothing"
+    ],
+    "title": "If Exists",
+    "description": "How to handle duplicate creation. Must be either 'raise' (raise error if duplicate), or 'do_nothing' (return existing thread).",
+    "default": "raise"
+   },
+   "ttl": {
+    "type": "object",
+    "title": "TTL",
+    "description": "The time-to-live for the thread.",
+    "properties": {
+     "strategy": {
+      "type": "string",
+      "enum": [
+       "delete",
+       "keep_latest"
+      ],
+      "description": "The TTL strategy. 'delete' removes the entire thread. 'keep_latest' prunes old checkpoints but keeps the thread and its latest state.",
+      "default": "delete"
+     },
+     "ttl": {
+      "type": "number",
+      "description": "The time-to-live in minutes from now until thread should be swept."
+     }
+    }
+   },
+   "supersteps": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "updates": {
+       "type": "array",
+       "items": {
+        "$ref": "#/components/schemas/ThreadSuperstepUpdate"
+       }
+      }
+     },
+     "required": [
+      "updates"
+     ]
+    }
+   }
+  },
+  "type": "object",
+  "title": "ThreadCreate",
+  "description": "Payload for creating a thread.",
+  "components": {
+   "schemas": {
+    "ThreadSuperstepUpdate": {
+     "properties": {
+      "values": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "object"
+         }
+        },
+        {
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "command": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Command"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "The command associated with the update."
+      },
+      "as_node": {
+       "type": "string",
+       "description": "Update the state as if this node had just executed."
+      }
+     },
+     "required": [
+      "as_node"
+     ],
+     "type": "object"
+    },
+    "Command": {
+     "type": "object",
+     "title": "Command",
+     "description": "The command to run.",
+     "properties": {
+      "update": {
+       "type": [
+        "object",
+        "array",
+        "null"
+       ],
+       "title": "Update",
+       "description": "An update to the state."
+      },
+      "resume": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Resume",
+       "description": "A value to pass to an interrupted node."
+      },
+      "goto": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Send"
+        },
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Send"
+         }
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Goto",
+       "description": "Name of the node(s) to navigate to next or node(s) to be executed with a provided input."
+      }
+     }
+    },
+    "Send": {
+     "type": "object",
+     "title": "Send",
+     "description": "A message to send to a node.",
+     "properties": {
+      "node": {
+       "type": "string",
+       "title": "Node",
+       "description": "The node to send the message to."
+      },
+      "input": {
+       "type": [
+        "object",
+        "array",
+        "number",
+        "string",
+        "boolean",
+        "null"
+       ],
+       "title": "Message",
+       "description": "The message to send."
+      }
+     },
+     "required": [
+      "node",
+      "input"
+     ]
+    }
+   }
+  }
+ },
+ "ThreadCronCreate": {
+  "properties": {
+   "schedule": {
+    "type": "string",
+    "title": "Schedule",
+    "description": "The cron schedule to execute this job on."
+   },
+   "timezone": {
+    "type": "string",
+    "title": "Timezone",
+    "description": "IANA timezone for the cron schedule (e.g. 'America/New_York'). Defaults to null, which is treated as UTC."
+   },
+   "end_time": {
+    "type": "string",
+    "format": "date-time",
+    "title": "End Time",
+    "description": "The end date to stop running the cron."
+   },
+   "assistant_id": {
+    "anyOf": [
+     {
+      "type": "string",
+      "format": "uuid",
+      "title": "Assistant Id"
+     },
+     {
+      "type": "string",
+      "title": "Graph Id"
+     }
+    ],
+    "description": "The assistant ID or graph name to run. If using graph name, will default to the assistant automatically created from that graph by the server."
+   },
+   "input": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     },
+     {
+      "type": "object"
+     }
+    ],
+    "title": "Input",
+    "description": "The input to the graph."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to assign to the cron job runs."
+   },
+   "config": {
+    "properties": {
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags"
+     },
+     "recursion_limit": {
+      "type": "integer",
+      "title": "Recursion Limit"
+     },
+     "configurable": {
+      "type": "object",
+      "title": "Configurable",
+      "propertyNames": {
+       "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+      }
+     }
+    },
+    "type": "object",
+    "title": "Config",
+    "description": "The configuration for the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "context": {
+    "type": "object",
+    "title": "Context",
+    "description": "Static context added to the assistant.",
+    "propertyNames": {
+     "pattern": "^(?!.*\\\\[uU]0000)[^\\u0000]*$"
+    }
+   },
+   "webhook": {
+    "type": "string",
+    "maxLength": 65536,
+    "minLength": 1,
+    "format": "uri-reference",
+    "title": "Webhook",
+    "description": "Webhook to call after LangGraph API call is done."
+   },
+   "interrupt_before": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt Before",
+    "description": "Nodes to interrupt immediately before they get executed."
+   },
+   "interrupt_after": {
+    "anyOf": [
+     {
+      "type": "string",
+      "enum": [
+       "*"
+      ]
+     },
+     {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    ],
+    "title": "Interrupt After",
+    "description": "Nodes to interrupt immediately after they get executed."
+   },
+   "multitask_strategy": {
+    "type": "string",
+    "enum": [
+     "reject",
+     "rollback",
+     "interrupt",
+     "enqueue"
+    ],
+    "title": "Multitask Strategy",
+    "description": "Multitask strategy to use. Must be one of 'reject', 'interrupt', 'rollback', or 'enqueue'.",
+    "default": "enqueue"
+   },
+   "enabled": {
+    "type": "boolean",
+    "title": "Enabled",
+    "description": "Whether the cron job should be enabled. Disabled crons are not executed.",
+    "default": true
+   },
+   "stream_mode": {
+    "anyOf": [
+     {
+      "items": {
+       "type": "string",
+       "enum": [
+        "values",
+        "messages",
+        "messages-tuple",
+        "tasks",
+        "checkpoints",
+        "updates",
+        "events",
+        "debug",
+        "custom"
+       ]
+      },
+      "type": "array"
+     },
+     {
+      "type": "string",
+      "enum": [
+       "values",
+       "messages",
+       "messages-tuple",
+       "tasks",
+       "checkpoints",
+       "updates",
+       "events",
+       "debug",
+       "custom"
+      ]
+     }
+    ],
+    "title": "Stream Mode",
+    "description": "The stream mode(s) to use.",
+    "default": [
+     "values"
+    ]
+   },
+   "stream_subgraphs": {
+    "type": "boolean",
+    "title": "Stream Subgraphs",
+    "description": "Whether to stream output from subgraphs.",
+    "default": false
+   },
+   "stream_resumable": {
+    "type": "boolean",
+    "title": "Stream Resumable",
+    "description": "Whether to persist the stream chunks in order to resume the stream later.",
+    "default": false
+   },
+   "durability": {
+    "type": "string",
+    "enum": [
+     "sync",
+     "async",
+     "exit"
+    ],
+    "title": "Durability",
+    "description": "Durability level for the run. Must be one of `sync`, `async`, or `exit`. See [durability modes](https://docs.langchain.com/oss/python/langgraph/checkpointers#durability-modes) for more details.",
+    "default": "async"
+   }
+  },
+  "type": "object",
+  "required": [
+   "assistant_id",
+   "schedule"
+  ],
+  "title": "ThreadCronCreate",
+  "description": "Payload for creating a thread-specific cron job (runs on the same thread)."
+ },
+ "ThreadPatch": {
+  "properties": {
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Metadata to merge with existing thread metadata."
+   },
+   "ttl": {
+    "type": "object",
+    "title": "TTL",
+    "description": "The time-to-live for the thread.",
+    "properties": {
+     "strategy": {
+      "type": "string",
+      "enum": [
+       "delete",
+       "keep_latest"
+      ],
+      "description": "The TTL strategy. 'delete' removes the entire thread. 'keep_latest' prunes old checkpoints but keeps the thread and its latest state.",
+      "default": "delete"
+     },
+     "ttl": {
+      "type": "number",
+      "description": "The time-to-live in minutes from now until thread should be swept."
+     }
+    }
+   }
+  },
+  "type": "object",
+  "title": "ThreadPatch",
+  "description": "Payload for updating a thread."
+ },
+ "ThreadPruneRequest": {
+  "properties": {
+   "thread_ids": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "title": "Thread IDs",
+    "description": "List of thread IDs to prune."
+   },
+   "strategy": {
+    "type": "string",
+    "enum": [
+     "delete",
+     "keep_latest"
+    ],
+    "title": "Strategy",
+    "description": "The prune strategy. 'delete' removes threads entirely. 'keep_latest' prunes old checkpoints but keeps threads and their latest state.",
+    "default": "delete"
+   }
+  },
+  "required": [
+   "thread_ids"
+  ],
+  "type": "object",
+  "title": "ThreadPruneRequest",
+  "description": "Payload for pruning threads."
+ },
+ "ThreadSearchRequest": {
+  "properties": {
+   "ids": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "title": "Ids",
+    "description": "List of thread IDs to include. Others are excluded."
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Thread metadata to filter on."
+   },
+   "exclude_metadata": {
+    "oneOf": [
+     {
+      "type": "object",
+      "minProperties": 1
+     },
+     {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "minProperties": 1
+      },
+      "minItems": 1
+     }
+    ],
+    "title": "Exclude Metadata",
+    "description": "Exclude threads whose metadata contains this object, or any object in this list. Uses the same matching as `metadata`; threads missing the keys are not excluded."
+   },
+   "values": {
+    "type": "object",
+    "title": "Values",
+    "description": "State values to filter on."
+   },
+   "status": {
+    "type": "string",
+    "enum": [
+     "idle",
+     "busy",
+     "interrupted",
+     "error"
+    ],
+    "title": "Status",
+    "description": "Thread status to filter on."
+   },
+   "limit": {
+    "type": "integer",
+    "title": "Limit",
+    "description": "Maximum number to return.",
+    "default": 10,
+    "minimum": 1,
+    "maximum": 1000
+   },
+   "offset": {
+    "type": "integer",
+    "title": "Offset",
+    "description": "Offset to start from.",
+    "default": 0,
+    "minimum": 0
+   },
+   "sort_by": {
+    "type": "string",
+    "enum": [
+     "thread_id",
+     "status",
+     "created_at",
+     "updated_at",
+     "state_updated_at"
+    ],
+    "title": "Sort By",
+    "description": "Sort by field."
+   },
+   "sort_order": {
+    "type": "string",
+    "enum": [
+     "asc",
+     "desc"
+    ],
+    "title": "Sort Order",
+    "description": "Sort order."
+   },
+   "select": {
+    "type": "array",
+    "items": {
+     "type": "string",
+     "enum": [
+      "thread_id",
+      "created_at",
+      "updated_at",
+      "state_updated_at",
+      "metadata",
+      "config",
+      "status",
+      "values",
+      "interrupts",
+      "run_priority",
+      "fairness_group"
+     ]
+    },
+    "title": "Select",
+    "description": "Specify which fields to return. If not provided, all fields are returned."
+   },
+   "extract": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string"
+    },
+    "title": "Extract",
+    "description": "Map of alias to JSONB path for extracting specific values. Paths must start with values, metadata, config, or interrupts. Example: {\"last_msg\": \"values.messages[-1]\"}.",
+    "maxProperties": 10
+   }
+  },
+  "type": "object",
+  "title": "ThreadSearchRequest",
+  "description": "Payload for listing threads."
+ },
+ "ThreadStateCheckpointRequest": {
+  "properties": {
+   "checkpoint": {
+    "$ref": "#/components/schemas/CheckpointConfig",
+    "title": "Checkpoint",
+    "description": "The checkpoint to get the state for."
+   },
+   "subgraphs": {
+    "type": "boolean",
+    "title": "Subgraphs",
+    "description": "Include subgraph states."
+   }
+  },
+  "required": [
+   "checkpoint"
+  ],
+  "type": "object",
+  "title": "ThreadStateCheckpointRequest",
+  "description": "Payload for getting the state of a thread at a checkpoint.",
+  "components": {
+   "schemas": {
+    "CheckpointConfig": {
+     "type": "object",
+     "title": "CheckpointConfig",
+     "description": "Checkpoint config.",
+     "properties": {
+      "thread_id": {
+       "type": "string",
+       "description": "Unique identifier for the thread associated with this checkpoint."
+      },
+      "checkpoint_ns": {
+       "type": "string",
+       "description": "Namespace for the checkpoint, used for organization and retrieval."
+      },
+      "checkpoint_id": {
+       "type": "string",
+       "description": "Optional unique identifier for the checkpoint itself."
+      },
+      "checkpoint_map": {
+       "type": "object",
+       "description": "Optional dictionary containing checkpoint-specific data."
+      }
+     }
+    }
+   }
+  }
+ },
+ "ThreadStateSearch": {
+  "properties": {
+   "limit": {
+    "type": "integer",
+    "title": "Limit",
+    "description": "The maximum number of states to return.",
+    "default": 1,
+    "maximum": 1000,
+    "minimum": 1
+   },
+   "before": {
+    "title": "Before",
+    "description": "Return states before this checkpoint.",
+    "$ref": "#/components/schemas/CheckpointConfig"
+   },
+   "metadata": {
+    "type": "object",
+    "title": "Metadata",
+    "description": "Filter states by metadata key-value pairs."
+   },
+   "checkpoint": {
+    "$ref": "#/components/schemas/CheckpointConfig",
+    "title": "Checkpoint",
+    "description": "Return states for this subgraph."
+   },
+   "select": {
+    "type": "array",
+    "items": {
+     "anyOf": [
+      {
+       "type": "string",
+       "enum": [
+        "values",
+        "next",
+        "tasks",
+        "checkpoint",
+        "metadata",
+        "created_at",
+        "parent_checkpoint",
+        "interrupts"
+       ]
+      },
+      {
+       "type": "string",
+       "pattern": "^values\\.[A-Za-z0-9_-]+$"
+      }
+     ]
+    },
+    "title": "Select",
+    "description": "Specify which fields of each state to return. Use `values.<key>` to return only that key of the state values, for example `values.messages`. If not provided, all fields are returned."
+   }
+  },
+  "type": "object",
+  "title": "ThreadStateSearch",
+  "components": {
+   "schemas": {
+    "CheckpointConfig": {
+     "type": "object",
+     "title": "CheckpointConfig",
+     "description": "Checkpoint config.",
+     "properties": {
+      "thread_id": {
+       "type": "string",
+       "description": "Unique identifier for the thread associated with this checkpoint."
+      },
+      "checkpoint_ns": {
+       "type": "string",
+       "description": "Namespace for the checkpoint, used for organization and retrieval."
+      },
+      "checkpoint_id": {
+       "type": "string",
+       "description": "Optional unique identifier for the checkpoint itself."
+      },
+      "checkpoint_map": {
+       "type": "object",
+       "description": "Optional dictionary containing checkpoint-specific data."
+      }
+     }
+    }
+   }
+  }
+ },
+ "ThreadStateUpdate": {
+  "properties": {
+   "values": {
+    "anyOf": [
+     {
+      "items": {},
+      "type": "array"
+     },
+     {
+      "type": "object"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Values",
+    "description": "The values to update the state with."
+   },
+   "checkpoint": {
+    "$ref": "#/components/schemas/CheckpointConfig",
+    "title": "Checkpoint",
+    "description": "The checkpoint to update the state of."
+   },
+   "as_node": {
+    "type": "string",
+    "title": "As Node",
+    "description": "Update the state as if this node had just executed."
+   }
+  },
+  "type": "object",
+  "title": "ThreadStateUpdate",
+  "description": "Payload for updating the state of a thread.",
+  "components": {
+   "schemas": {
+    "CheckpointConfig": {
+     "type": "object",
+     "title": "CheckpointConfig",
+     "description": "Checkpoint config.",
+     "properties": {
+      "thread_id": {
+       "type": "string",
+       "description": "Unique identifier for the thread associated with this checkpoint."
+      },
+      "checkpoint_ns": {
+       "type": "string",
+       "description": "Namespace for the checkpoint, used for organization and retrieval."
+      },
+      "checkpoint_id": {
+       "type": "string",
+       "description": "Optional unique identifier for the checkpoint itself."
+      },
+      "checkpoint_map": {
+       "type": "object",
+       "description": "Optional dictionary containing checkpoint-specific data."
+      }
+     }
+    }
+   }
+  }
+ }
+}

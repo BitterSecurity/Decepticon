@@ -1,0 +1,24 @@
+Quantum Agent API
+Copyright (c) 2026 QuantumAgent authors
+
+This Rust crate implements the LangGraph Agent Server HTTP interface used by
+the MIT-licensed LangGraph SDK. The repository NOTICE records LangGraph
+attribution.
+
+The Rust API implementation is independently authored and distributed under
+the MIT License. src/api/request_schemas.json was generated from validators
+in langgraph-api 0.18.3, Copyright (c) LangChain, Inc. That package is
+distributed under Elastic License 2.0. The generated schema is distributed
+under those terms, which are reproduced in LICENSE-ELASTIC-2.0. The captured
+response fixtures in tests/fixtures/ are also treated under those terms for
+this distribution. These assets are not covered by the crate's MIT grant.
+Elastic License 2.0 limits providing the covered software as a hosted or
+managed service.
+
+The four JSON files in src/a2ui_schemas/ are based on A2UI v0.9 schemas from
+https://github.com/a2ui-project/a2ui at commit
+19919ef4c8ad3185867f70386fa4669284d7714c. A2UI distributes these
+files under the Apache License 2.0. See LICENSE-APACHE-2.0. The local files
+remove documentation annotations, with per-file changes recorded in
+src/a2ui_schemas/README.md. The runtime separately relaxes catalog
+references for custom components.

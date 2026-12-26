@@ -42,7 +42,7 @@ def _write_driver(
         textwrap.dedent(
             f"""
             # Set BEFORE any decepticon import — decepticon/__init__.py runs
-            # _boot.run() + compat.register_legacy_imports() on import, which
+            # _boot.run() on import, which
             # pulls in the LLM factory, skillogy network probes, and the full
             # plugin registry. On a slow Python startup (WSL2) this takes
             # 6+ minutes and blows the subprocess timeout below before the

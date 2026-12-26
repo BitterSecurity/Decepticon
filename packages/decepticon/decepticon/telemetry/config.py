@@ -1,7 +1,7 @@
 """Telemetry consent + configuration resolution.
 
-Fresh launcher onboarding preselects sharing and writes
-``DECEPTICON_TELEMETRY=research`` if accepted, or ``off`` if declined.
+Fresh launcher onboarding defaults to ``off``; ``research`` requires an
+explicit selection. Existing ``off``, ``basic``, and ``research`` choices are preserved.
 The shipped ``.env.example`` template defaults to ``off``, as does an unset
 mode (e.g. standalone library use), and the one-time upgrade prompt defaults
 to declining sharing. ``DO_NOT_TRACK`` and ``decepticon-cli telemetry off``

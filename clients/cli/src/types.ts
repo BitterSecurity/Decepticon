@@ -63,6 +63,8 @@ export interface AgentEvent {
   status?: "success" | "error";
   /** Sub-agent name if event originated from a sub-agent. */
   subagent?: string;
+  /** Runtime invocation identity; absent for legacy untagged streams. */
+  sessionId?: string;
   timestamp: number;
   // ask_user_question payload (for type === "ask_user_question").
   // `sourceId` is the deduplication key from the backend tool_call_id.

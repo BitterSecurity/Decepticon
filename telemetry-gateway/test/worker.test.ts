@@ -19,7 +19,42 @@ function post(body: unknown, headers: Record<string, string> = {}): Request {
   });
 }
 
-afterEach(() => vi.restoreAllMocks());
+// Use an actual Request body stream, with no prefetch, so an overflow test can
+// observe cancellation and prove that the tail was never requested.
+function streamPost(
+  chunks: Uint8Array[],
+  headers: Record<string, string> = {},
+  readError?: Error,
+) {
+  let index = 0;
+  const cancel = vi.fn();
+  const pull = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) => {
+    if (index < chunks.length) {
+      controller.enqueue(chunks[index++]);
+    } else if (readError) {
+      controller.error(readError);
+    } else {
+      controller.close();
+    }
+  });
+  const stream = new ReadableStream<Uint8Array>({ pull, cancel }, { highWaterMark: 0 });
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: stream,
+    duplex: "half",
+  };
+  return {
+    request: new Request("https://gw.test/v1/telemetry", init),
+    cancel,
+    pull,
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 /** `.json()` is typed `unknown` under workers-types — cast for assertions. */
 const body = async (r: Response): Promise<Record<string, unknown>> =>
@@ -139,6 +174,251 @@ describe("telemetry gateway worker", () => {
     const res = await worker.fetch(post("{not json", {}), ENV);
     expect(res.status).toBe(400);
     expect((await body(res)).error).toBe("invalid_json");
+  });
+
+  describe("streaming body budget", () => {
+    const encoder = new TextEncoder();
+    const defaultLimit = 256 * 1024;
+
+    function boundaryEnv(maxBody?: string) {
+      const fetchMock = okFetch();
+      const limit = vi.fn(async () => ({ success: true }));
+      vi.stubGlobal("fetch", fetchMock);
+      const env: Env = {
+        ...ENV,
+        RATE_LIMITER: { limit },
+        ...(maxBody === undefined ? {} : { MAX_BODY_BYTES: maxBody }),
+      };
+      return { env, fetchMock, limit };
+    }
+
+    it.each([undefined, "1"])(
+      "cancels overflow with Content-Length %s without pulling the tail or forwarding",
+      async (declared) => {
+        const { env, fetchMock, limit } = boundaryEnv();
+        const fixture = streamPost(
+          [encoder.encode(" ".repeat(defaultLimit)), encoder.encode(" "), encoder.encode("tail")],
+          declared === undefined ? {} : { "content-length": declared },
+        );
+        const res = await worker.fetch(fixture.request, env);
+        expect(res.status).toBe(413);
+        expect(await body(res)).toEqual({ error: "payload_too_large" });
+        expect(fixture.pull).toHaveBeenCalledTimes(2);
+        expect(fixture.cancel).toHaveBeenCalledOnce();
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(limit).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([undefined, "1"])(
+      "accepts exactly the default byte budget with Content-Length %s",
+      async (declared) => {
+        const { env, fetchMock, limit } = boundaryEnv();
+        const payload = JSON.stringify(VALID_BATCH);
+        const bytes = encoder.encode(payload);
+        const fixture = streamPost(
+          [bytes, encoder.encode(" ".repeat(defaultLimit - bytes.byteLength))],
+          declared === undefined ? {} : { "content-length": declared },
+        );
+        const res = await worker.fetch(fixture.request, env);
+        expect(res.status).toBe(202);
+        expect(await body(res)).toEqual({ accepted: 1 });
+        expect(fetchMock).toHaveBeenCalledOnce();
+        expect(limit).toHaveBeenCalledOnce();
+        expect(fixture.cancel).not.toHaveBeenCalled();
+      },
+    );
+
+    it("preserves a multibyte code point split across chunks at an exact configured limit", async () => {
+      const text = "Check <HOST_1> with a synthetic \u{1f680} marker";
+      const payload = JSON.stringify({
+        ...VALID_BATCH,
+        tier: "R",
+        events: [{ type: "trajectory.step", ts: 1, role: "agent", text }],
+      });
+      const bytes = encoder.encode(payload);
+      const split = encoder.encode(payload.slice(0, payload.indexOf("\u{1f680}"))).byteLength + 1;
+      const { env, fetchMock, limit } = boundaryEnv(String(bytes.byteLength));
+      const fixture = streamPost([
+        bytes.subarray(0, split),
+        bytes.subarray(split, split + 1),
+        bytes.subarray(split + 1),
+      ]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(202);
+      expect(limit).toHaveBeenCalledOnce();
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const sent = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+      expect(sent.batch[0].properties.text).toBe(text);
+    });
+
+    it("counts Unicode bytes rather than UTF-16 characters and cancels before the tail", async () => {
+      const payload = JSON.stringify({
+        ...VALID_BATCH,
+        tier: "R",
+        events: [{ type: "trajectory.step", ts: 1, role: "agent", text: "\u{1f680}".repeat(20) }],
+      });
+      const bytes = encoder.encode(payload);
+      expect(bytes.byteLength).toBeGreaterThan(payload.length);
+      const { env, fetchMock, limit } = boundaryEnv(String(payload.length));
+      const fixture = streamPost([bytes, encoder.encode("unread tail")]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(413);
+      expect(fixture.pull).toHaveBeenCalledOnce();
+      expect(fixture.cancel).toHaveBeenCalledOnce();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it("enforces the default budget for a Unicode body whose character count fits", async () => {
+      const payload = JSON.stringify({ text: "\u{1f680}".repeat(defaultLimit / 4) });
+      expect(payload.length).toBeLessThan(defaultLimit);
+      expect(encoder.encode(payload).byteLength).toBeGreaterThan(defaultLimit);
+      const { env, fetchMock, limit } = boundaryEnv();
+      const fixture = streamPost([encoder.encode(payload), encoder.encode("unread tail")]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(413);
+      expect(fixture.pull).toHaveBeenCalledOnce();
+      expect(fixture.cancel).toHaveBeenCalledOnce();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it("accepts a valid configured budget above the default", async () => {
+      const configured = defaultLimit + 17;
+      const bytes = encoder.encode(JSON.stringify(VALID_BATCH));
+      const { env, fetchMock, limit } = boundaryEnv(String(configured));
+      const fixture = streamPost([bytes, encoder.encode(" ".repeat(configured - bytes.byteLength))]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(202);
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(limit).toHaveBeenCalledOnce();
+    });
+
+    it("rejects a configured budget exceeded by exactly one byte", async () => {
+      const bytes = encoder.encode(JSON.stringify(VALID_BATCH));
+      const { env, fetchMock, limit } = boundaryEnv(String(bytes.byteLength - 1));
+      const fixture = streamPost([bytes.subarray(0, bytes.byteLength - 1), bytes.subarray(-1)]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(413);
+      expect(fixture.cancel).toHaveBeenCalledOnce();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it("rejects an oversized declared length without reading any body", async () => {
+      const { env, fetchMock, limit } = boundaryEnv("64");
+      const fixture = streamPost([encoder.encode("unread")], { "content-length": "65" });
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(413);
+      expect(fixture.pull).not.toHaveBeenCalled();
+      expect(fixture.cancel).toHaveBeenCalledOnce();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it.each(["", "NaN", "Infinity", "0", "-1", "1.5", "1e3", " 64 ", "9007199254740992"])(
+      "fails closed on invalid configured budget %j without consuming a body",
+      async (configured) => {
+        const { env, fetchMock, limit } = boundaryEnv(configured);
+        const fixture = streamPost([encoder.encode(JSON.stringify(VALID_BATCH))]);
+        const res = await worker.fetch(fixture.request, env);
+        expect(res.status).toBe(500);
+        expect(await body(res)).toEqual({ error: "invalid_body_limit" });
+        expect(fixture.pull).not.toHaveBeenCalled();
+        expect(fixture.cancel).toHaveBeenCalledOnce();
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(limit).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(["", "NaN", "Infinity", "-1", "1.5", "1e3", "1, 2", "9007199254740992"])(
+      "fails closed on invalid Content-Length %j without consuming a body",
+      async (declared) => {
+        const { env, fetchMock, limit } = boundaryEnv();
+        const fixture = streamPost([encoder.encode(JSON.stringify(VALID_BATCH))], {
+          "content-length": declared,
+        });
+        const res = await worker.fetch(fixture.request, env);
+        expect(res.status).toBe(400);
+        expect(await body(res)).toEqual({ error: "invalid_content_length" });
+        expect(fixture.pull).not.toHaveBeenCalled();
+        expect(fixture.cancel).toHaveBeenCalledOnce();
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(limit).not.toHaveBeenCalled();
+      },
+    );
+
+    it("maps stream read failures to a value-free 400 without forwarding or limiting", async () => {
+      const { env, fetchMock, limit } = boundaryEnv();
+      const fixture = streamPost(
+        [encoder.encode('{"partial":')],
+        {},
+        new Error("synthetic-private-body-do-not-echo"),
+      );
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(400);
+      expect(await body(res)).toEqual({ error: "unreadable_body" });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it.each([new Uint8Array([0xff]), new Uint8Array([0xf0, 0x9f])])(
+      "rejects malformed or incomplete UTF-8 without forwarding",
+      async (bytes) => {
+        const { env, fetchMock, limit } = boundaryEnv();
+        const fixture = streamPost([bytes]);
+        const res = await worker.fetch(fixture.request, env);
+        expect(res.status).toBe(400);
+        expect(await body(res)).toEqual({ error: "unreadable_body" });
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(limit).not.toHaveBeenCalled();
+      },
+    );
+
+    it("rejects streamed malformed JSON before limiting or forwarding", async () => {
+      const { env, fetchMock, limit } = boundaryEnv();
+      const fixture = streamPost([encoder.encode('{"partial":'), encoder.encode("}")]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(400);
+      expect(await body(res)).toEqual({ error: "invalid_json" });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it("preserves schema rejection on the streaming path", async () => {
+      const { env, fetchMock, limit } = boundaryEnv();
+      const fixture = streamPost([encoder.encode(JSON.stringify({ ...VALID_BATCH, extra: true }))]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(400);
+      expect((await body(res)).error).toBe("schema_validation_failed");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it("preserves Tier-C rejection on the streaming path", async () => {
+      const { env, fetchMock, limit } = boundaryEnv();
+      const fixture = streamPost([encoder.encode(JSON.stringify({
+        ...VALID_BATCH,
+        events: [{ type: "tool.call", ts: 1, tool: "10.0.0.5" }],
+      }))]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(422);
+      expect((await body(res)).error).toBe("tier_c_content_rejected");
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(limit).not.toHaveBeenCalled();
+    });
+
+    it("preserves a denied rate limit on the streaming path", async () => {
+      const { env, fetchMock, limit } = boundaryEnv();
+      limit.mockResolvedValue({ success: false });
+      const fixture = streamPost([encoder.encode(JSON.stringify(VALID_BATCH))]);
+      const res = await worker.fetch(fixture.request, env);
+      expect(res.status).toBe(429);
+      expect(await body(res)).toEqual({ error: "rate_limited" });
+      expect(limit).toHaveBeenCalledOnce();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects a GET on the ingest path with 405", async () => {

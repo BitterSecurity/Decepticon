@@ -32,8 +32,18 @@ for file in docker-compose.yml config/litellm.yaml .env.example; do
   cmp -s "$file" "$work/$file" || { echo "Candidate checkout differs from downloaded $file" >&2; exit 1; }
 done
 # Render with a clean environment and an empty onboarding file; never start services.
+# Required installation secrets use the installers' render-only placeholders for
+# this config command alone. Never persist them to .env or use them to start a stack.
 touch "$work/.env"
 env -i PATH="$PATH" HOME="$HOME" DECEPTICON_VERSION="${GITHUB_REF_NAME#v}" \
+  LITELLM_MASTER_KEY=decepticon-render-only-placeholder \
+  LITELLM_SALT_KEY=decepticon-render-only-placeholder \
+  POSTGRES_PASSWORD=decepticon-render-only-placeholder \
+  NEO4J_PASSWORD=decepticon-render-only-placeholder \
+  BHCE_POSTGRES_PASSWORD=decepticon-render-only-placeholder \
+  BHCE_NEO4J_PASSWORD=decepticon-render-only-placeholder \
+  BHCE_DEFAULT_ADMIN_PASSWORD=decepticon-render-only-placeholder \
+  BHCE_JWT_SIGNING_KEY=decepticon-render-only-placeholder \
   docker compose --project-directory "$work" -f "$work/docker-compose.yml" config --format json > "$work/rendered.json"
 registry="ghcr.io/${GITHUB_REPOSITORY,,}"
 registry=${registry%/*}

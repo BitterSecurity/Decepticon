@@ -1,0 +1,57 @@
+{
+  "$comment": "Modified from a2ui-project/a2ui at 19919ef4c8ad3185867f70386fa4669284d7714c under Apache-2.0: documentation annotations were removed. See README.md and LICENSE-APACHE-2.0.",
+  "title": "A2UI (Agent to UI) Client-to-Server Event Schema",
+  "description": "Describes a JSON payload for a client-to-server event message.",
+  "type": "object",
+  "minProperties": 2,
+  "maxProperties": 2,
+  "properties": {
+    "version": { "const": "v0.9" },
+    "action": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "surfaceId": { "type": "string" },
+        "sourceComponentId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "context": { "type": "object", "additionalProperties": true }
+      },
+      "required": [
+        "name",
+        "surfaceId",
+        "sourceComponentId",
+        "timestamp",
+        "context"
+      ]
+    },
+    "error": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "code": { "const": "VALIDATION_FAILED" },
+            "surfaceId": { "type": "string" },
+            "path": { "type": "string" },
+            "message": { "type": "string" }
+          },
+          "required": ["code", "path", "message", "surfaceId"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": { "not": { "const": "VALIDATION_FAILED" } },
+            "message": { "type": "string" },
+            "surfaceId": { "type": "string" }
+          },
+          "required": ["code", "surfaceId", "message"],
+          "additionalProperties": true
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    { "required": ["action", "version"] },
+    { "required": ["error", "version"] }
+  ]
+}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,7 @@ from decepticon.middleware.policy_compiler import (
     sandbox_name,
 )
 from decepticon_core.types.roe import MachineEnforcement
+from decepticon_core.utils.roe_loader import load_machine_enforcement_file
 
 
 def _compile(machine: dict) -> object:
@@ -118,6 +121,19 @@ class TestFailClosed:
     def test_allow_sensitive_tlds_compiles(self) -> None:
         compiled = _compile({"in_scope": ["test.gov"], "allow_sensitive_tlds": True})
         assert compiled.errors == ()
+
+    @pytest.mark.parametrize("flag", ["allow_cloud_metadata", "allow_sensitive_tlds"])
+    @pytest.mark.parametrize("value", [None, 0, 1, "false", [], {}])
+    def test_non_boolean_permissions_never_compile(self, flag: str, value: object) -> None:
+        with pytest.raises(
+            ValueError, match=rf"machine_enforcement\.{flag} must be a JSON boolean"
+        ):
+            _compile({"in_scope": ["example.com"], flag: value})
+
+    def test_explicit_false_retains_sensitive_destination_denial(self) -> None:
+        compiled = _compile({"in_scope": ["test.gov"], "allow_sensitive_tlds": False})
+        assert any("sensitive" in error for error in compiled.errors)
+        assert compiled.policy == {}
 
     def test_out_of_scope_overlap_refuses(self) -> None:
         compiled = _compile({"in_scope": ["*.example.net"], "out_of_scope": ["a.example.net"]})
@@ -301,6 +317,47 @@ def test_unenforced_controls_are_reported_not_dropped():
         "machine_enforcement.max_concurrent_connections",
         "machine_enforcement.min_inter_request_delay_ms",
     ]
+
+
+@pytest.mark.parametrize("field", ["authorized_windows", "blackout_windows"])
+@pytest.mark.parametrize(
+    "windows",
+    [
+        None,
+        "always",
+        [["2026-12-16T00:00:00", "2026-12-17T00:00:00"]],
+        [["2026-12-16T00:00:00Z", "2026-12-17T00:00:00"]],
+        [["2026-12-17T00:00:00Z", "2026-12-16T00:00:00Z"]],
+        [["2026-12-16T00:00:00Z", "2026-12-16T00:00:00+00:00"]],
+    ],
+)
+def test_invalid_time_windows_cannot_compile_from_loader(tmp_path, field, windows):
+    path = tmp_path / "roe.json"
+    original = json.dumps(
+        {"machine_enforcement": {"in_scope": ["example.com"], field: windows}}
+    ).encode()
+    path.write_bytes(original)
+    compiled = compile_openshell_policy(load_machine_enforcement_file(path))
+    assert compiled.errors
+    assert compiled.policy == {}
+    assert compiled.canonical_hash == ""
+    assert path.read_bytes() == original
+
+
+def test_normalized_time_windows_preserve_network_policy():
+    rules = MachineEnforcement.from_dict(
+        {
+            "in_scope": ["example.com"],
+            "authorized_windows": [["2026-12-16T01:00:00+01:00", "2026-12-16T19:00:00-05:00"]],
+        }
+    )
+    assert rules.authorized_windows == (
+        (datetime(2026, 12, 16, tzinfo=timezone.utc), datetime(2026, 12, 17, tzinfo=timezone.utc)),
+    )
+    compiled = compile_openshell_policy(rules)
+    unrestricted = _compile({"in_scope": ["example.com"]})
+    assert compiled.errors == ()
+    assert compiled.policy == unrestricted.policy
 
 
 def test_roe_without_unenforced_controls_has_no_warnings():

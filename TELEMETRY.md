@@ -1,16 +1,15 @@
 # Decepticon Telemetry
 
 Decepticon can send usage telemetry to help maintainers improve the OSS
-product. Fresh installs configured through the launcher setup have telemetry
-**on by default**, and you can explicitly turn it off during setup or anytime
-afterward. The default launcher choice is the research tier, which may contain
+product. Fresh installs have telemetry **off by default**. Sharing requires
+explicit opt-in during setup or afterward. The research tier may contain
 sensitive context even after identifier masking.
 
 ## TL;DR
 
-- **On by default in launcher setup.** The sharing option is preselected.
-  Setup writes `DECEPTICON_TELEMETRY=research` if you leave it selected and
-  `DECEPTICON_TELEMETRY=off` if you decline.
+- **Off by default in launcher setup.** Accepting the default writes
+  `DECEPTICON_TELEMETRY=off`. Explicitly select basic or research to share.
+  Reopening setup preserves an existing supported consent tier.
 - **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
   `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
   `DO_NOT_TRACK=1`.

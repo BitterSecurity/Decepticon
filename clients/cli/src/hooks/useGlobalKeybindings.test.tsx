@@ -24,6 +24,18 @@ it.each(["streaming", "connecting"] as const)("pauses %s with Escape without dis
   expect(actions.onClearQueue).not.toHaveBeenCalled();
 });
 
+it("treats the first Ctrl+C at clock zero as a pause, then delegates cancellation without clearing the queue", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(0);
+  const actions = setup({ runState: "streaming", hasQueuedMessage: true });
+  act(() => { keys.handler?.("c", { ctrl: true }); });
+  expect(actions.onInterrupt).toHaveBeenCalledOnce();
+  expect(actions.onCancel).not.toHaveBeenCalled();
+  act(() => { vi.advanceTimersByTime(200); keys.handler?.("c", { ctrl: true }); });
+  expect(actions.onCancel).toHaveBeenCalledOnce();
+  expect(actions.onClearQueue).not.toHaveBeenCalled();
+});
+
 it("leaves Escape to the focused composer menu while a run is active", () => {
   const actions = setup({ runState: "streaming", modalActive: true });
   act(() => { keys.handler?.("", { escape: true }); });
