@@ -203,47 +203,26 @@ button:disabled { cursor: default; }
 }
 .desktop-companion .glass-navigation > button { color: var(--scene-ink); border: 0; background: transparent; }
 
-/* MS Choi: only Local is pill-selected; disabled Cloud stays flat (no oval). */
+/* MS Choi: Local pill only; Cloud has no separate oval (override atmosphere 999px on all children). */
+.desktop-companion[data-backdrop=habitat] .desktop-workspace .desktop-composer-mode > :is(span, button) {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
 .desktop-companion[data-backdrop=habitat] .desktop-workspace .desktop-composer-mode > .desktop-composer-mode-current {
   border-radius: 999px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--scene-control-hover) 38%, transparent),
+    color-mix(in srgb, var(--scene-control) 24%, transparent));
+  box-shadow: inset 0 0 0 1px var(--shell-glint), inset 0 -1px 0 var(--shell-low);
 }
 .desktop-companion[data-backdrop=habitat] .desktop-workspace .desktop-composer-mode > button:disabled {
-  border-radius: 6px;
   background: transparent;
-  box-shadow: none;
-  outline: none;
-}
-
-/* MS Choi: top toolbar matches captured Manul welcome (no capsule, no circular outlines). */
-.desktop-companion[data-backdrop=habitat] .desktop-toolbar :is(.desktop-toolbar-glass,.desktop-caption) {
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.desktop-companion[data-backdrop=habitat] .desktop-toolbar .desktop-toolbar-glass > button,
-.desktop-companion[data-backdrop=habitat] .desktop-toolbar .desktop-caption > button {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--scene-muted);
-}
-.desktop-companion[data-backdrop=habitat] .desktop-toolbar .desktop-toolbar-glass > button:disabled {
-  opacity: 0.38;
-  background: transparent;
-  box-shadow: none;
-}
-.desktop-companion[data-backdrop=habitat] .desktop-toolbar .desktop-toolbar-glass > button:enabled:is(:hover, :active) {
-  background: color-mix(in srgb, var(--scene-ink) 10%, transparent);
 }
 
 .desktop-composer-icon {
   display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0;
-  border-radius: 8px; background: transparent; color: var(--scene-muted);
+  border-radius: 50%; background: transparent; color: var(--scene-muted);
 }
 .desktop-composer-model {
   display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 8px;
