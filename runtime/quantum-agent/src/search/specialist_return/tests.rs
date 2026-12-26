@@ -3073,7 +3073,7 @@ async fn budget_exhausted_fail_closed_paths_write_no_receipt() {
         thread,
         backend.clone(),
         idle_specialist(backend.clone()),
-        "finalize with a remaining unavailable disposition",
+        "finalize with operator_stopped after a reviewed budget close",
         vec![finalize_disposition_call(
             &report_uuid,
             1,
@@ -3085,7 +3085,7 @@ async fn budget_exhausted_fail_closed_paths_write_no_receipt() {
     .await;
     assert_eq!(
         tool_body(&stopped, "finalize-operator_stopped"),
-        "finalize_search disposition 'operator_stopped' is not yet available"
+        "Operator stop is a runtime control, not an agent-declared disposition"
     );
     assert_no_receipt(&stopped);
 }
@@ -3819,7 +3819,7 @@ async fn blocked_fail_closed_paths_write_no_receipt() {
         thread,
         backend.clone(),
         idle_specialist(backend.clone()),
-        "finalize with a remaining unavailable disposition",
+        "finalize with operator_stopped on a blocked search",
         vec![finalize_disposition_call(
             &report_uuid,
             1,
@@ -3831,7 +3831,7 @@ async fn blocked_fail_closed_paths_write_no_receipt() {
     .await;
     assert_eq!(
         tool_body(&unavailable, "finalize-blocked-operator_stopped"),
-        "finalize_search disposition 'operator_stopped' is not yet available"
+        "Operator stop is a runtime control, not an agent-declared disposition"
     );
     assert_no_receipt(&unavailable);
 }
@@ -4441,7 +4441,7 @@ async fn missing_evidence_wins_over_unresolved_candidate() {
 }
 
 #[tokio::test]
-async fn verified_search_exhausted_keeps_remaining_dispositions_unavailable() {
+async fn verified_search_keeps_goal_met_and_operator_stopped_fail_closed() {
     let root = tempfile::tempdir().unwrap();
     let backend: BackendRef = Arc::new(EngagementBackend::new(
         Arc::new(FilesystemBackend::new(root.path(), true)),
@@ -4474,30 +4474,29 @@ async fn verified_search_exhausted_keeps_remaining_dispositions_unavailable() {
         )
     );
     assert_no_receipt(&goal);
-    for disposition in ["operator_stopped"] {
-        let id = format!("finalize-qualifying-{disposition}");
-        let unavailable = invoke_scoped_turn(
-            &saver,
-            thread,
-            backend.clone(),
-            idle_specialist(backend.clone()),
-            "finalize with a remaining unavailable disposition",
-            vec![finalize_disposition_call(
-                &report_uuid,
-                1,
-                "The reviewed alternative was refuted",
-                disposition,
-                &id,
-            )],
-            Some(SCOPE),
-        )
-        .await;
-        assert_eq!(
-            tool_body(&unavailable, &id),
-            format!("finalize_search disposition '{disposition}' is not yet available")
-        );
-        assert_no_receipt(&unavailable);
-    }
+    let stopped = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize with operator_stopped after a verified finding",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+            "operator_stopped",
+            "finalize-qualifying-operator_stopped",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&stopped, "finalize-qualifying-operator_stopped"),
+        "Operator stop is a runtime control, not an agent-declared disposition"
+    );
+    assert_no_receipt(&stopped);
+    let session: Value = serde_json::from_str(stopped["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session["status"], "searching");
 }
 
 #[tokio::test]
@@ -4833,6 +4832,109 @@ async fn goal_met_fail_closed_paths_write_no_receipt() {
     .await;
     assert_eq!(
         tool_body(&missing, "finalize-goal-missing"),
+        format!("Missing exact evidence bytes: {EVIDENCE_PATH}")
+    );
+    assert_no_receipt(&missing);
+}
+
+#[tokio::test]
+async fn operator_stopped_runs_shared_gates_and_evidence_scan_first() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let saver = Saver::memory();
+
+    let thread = "receipt-operator-stopped-stale";
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let stale = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize operator_stopped with a stale plan revision",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            0,
+            "The reviewed alternative was refuted",
+            "operator_stopped",
+            "finalize-operator-stopped-stale",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&stale, "finalize-operator-stopped-stale"),
+        "Review current OPPLAN before finalization"
+    );
+    assert_no_receipt(&stale);
+
+    let thread = "receipt-operator-stopped-unpublished";
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let mut registry: Value =
+        serde_json::from_str(prepared["artifact_registry"].as_str().unwrap()).unwrap();
+    registry["materialized"] = json!(false);
+    let seed = Arc::new(seed_graph());
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![(
+            "artifact_registry".into(),
+            CVal::json(json!(serde_json::to_string(&registry).unwrap())),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+    let unpublished = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize operator_stopped before publication",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+            "operator_stopped",
+            "finalize-operator-stopped-unpublished",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unpublished, "finalize-operator-stopped-unpublished"),
+        "Publish pending document writes before finalizing"
+    );
+    assert_no_receipt(&unpublished);
+
+    let thread = "receipt-operator-stopped-missing-bytes";
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    std::fs::remove_file(root.path().join("workspace/run-a").join(EVIDENCE_PATH)).unwrap();
+    let missing = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "finalize operator_stopped after deleting evidence",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+            "operator_stopped",
+            "finalize-operator-stopped-missing",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&missing, "finalize-operator-stopped-missing"),
         format!("Missing exact evidence bytes: {EVIDENCE_PATH}")
     );
     assert_no_receipt(&missing);
