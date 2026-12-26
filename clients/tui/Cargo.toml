@@ -36,7 +36,8 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["event", "fs", "process", "stdio", "termios"] }
+signal-hook = { version = "0.3", default-features = false }
 
 [target.'cfg(not(unix))'.dependencies]
 same-file = "1"
@@ -44,4 +45,7 @@ same-file = "1"
 [dev-dependencies]
 axum = "0.8"
 tempfile = "3"
-tokio = { version = "1", features = ["test-util"] }
+tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", features = ["pty"] }
