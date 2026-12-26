@@ -3,6 +3,7 @@
 pub mod bugcrowd;
 pub mod ci_gate;
 pub mod cvss;
+pub mod engagement_zip;
 pub mod executive;
 pub mod export;
 pub mod finding_dedupe;
