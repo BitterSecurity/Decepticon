@@ -29,7 +29,7 @@ safe. These limits differ from Python's unrestricted integer parsing.
 - `cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check`: passed after formatting.
 - `PYTHONPATH=packages/decepticon python3 -m pytest -q packages/decepticon/tests/unit/sandbox_web/test_main.py`: 6 passed, with one environment warning for an unrecognized `asyncio_mode` pytest setting. Direct Python invalid-provider invocation returned the same JSON error and exit 1 as the Rust command.
 
-Cargo commands ran through `/home/catow/.local/bin/with-build-slot` with the
+Cargo commands ran through `$HOME/.local/bin/with-build-slot` with the
 local Rust 1.100 toolchain and libclang build environment. Clap 4.6.10 is
 pinned in `Cargo.toml` and `Cargo.lock`; its declared MSRV is Rust 1.85.
 

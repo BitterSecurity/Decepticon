@@ -19,6 +19,7 @@ const shapes: Record<string, string> = {
 const palette = ["#ec8867", "#d79b75", "#9ab9cd", "#c3a5cd", "#9dbdb6", "#d3ab76"];
 
 export const coordinator = getExample("chat")!;
+export const companion = definitions.get("cat") ?? getExample("cat")!;
 export const agents = roster.specs
   .filter(spec => spec.parent_agents.includes("decepticon") && (spec.bundle == null || spec.bundle === "standard"))
   .sort((left, right) => left.priority - right.priority || left.name.localeCompare(right.name))

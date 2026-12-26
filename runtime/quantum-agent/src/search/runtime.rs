@@ -7,7 +7,9 @@ use indexmap::IndexMap;
 use quantum_agent_harness::agents::{
     Fut, HookOut, Middleware, ModelCall, ModelResult, Next, append_to_system,
 };
-use quantum_agent_harness::prelude::{CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn};
+use quantum_agent_harness::prelude::{
+    BackendRef, CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn,
+};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
     ToolCallRequest, ToolCallWrapper, ToolExecute,
@@ -20,18 +22,37 @@ use super::{SearchEvents, SearchSession, SearchStatus, merge_search_events};
 use crate::artifact::{ArtifactRegistry, get_artifact};
 use crate::workflow::{WorkflowCatalog, WorkflowSelection, WorkflowSnapshot};
 
-pub struct SearchCheckpointMiddleware;
+pub struct SearchCheckpointMiddleware {
+    backend: BackendRef,
+}
+
+impl SearchCheckpointMiddleware {
+    pub fn new(backend: BackendRef) -> Self {
+        Self { backend }
+    }
+}
 
 mod artifact_tools;
+mod finalize;
+mod review;
 
-pub(crate) use artifact_tools::artifact_mutation_tools;
+pub use finalize::check_search_exhausted_candidates;
 
-pub(crate) const ARTIFACT_TOOLS: [&str; 5] = [
+pub(crate) fn artifact_mutation_tools(backend: BackendRef) -> Vec<ToolRef> {
+    let mut tools = artifact_tools::artifact_mutation_tools(backend.clone());
+    tools.push(review::review_search_tool());
+    tools.push(finalize::finalize_search_tool(backend));
+    tools
+}
+
+const SEARCH_SESSION_TOOLS: [&str; 7] = [
     "inspect_artifacts",
     "create_artifact",
     "edit_artifact",
     "commit_artifact",
     "publish_artifacts",
+    "review_search",
+    "finalize_search",
 ];
 const ARTIFACT_MUTATIONS: [&str; 3] = ["create_artifact", "edit_artifact", "commit_artifact"];
 
@@ -115,15 +136,50 @@ fn search_model_guidance(session: &SearchSession, state: &Map<String, Value>) ->
     };
     format!(
         "<artifact-search-v2>\n\
-The protected search checkpoint is available. Greetings, explanations and read-only status questions are conversational turns. Answer them without starting target-facing work or claiming assessment completion.\n\
-Checkpoint-owned tools are create_artifact, edit_artifact, commit_artifact, inspect_artifacts, and publish_artifacts. create, edit, and commit update the protected registry only. They do not write files. publish_artifacts cannot publish files in this runtime. Do not retry it and do not recreate the document. materialized remains false. Document existence or a final answer alone does not prove goal completion.\n\
+Greetings, explanations and read-only status questions are conversational turns,\n\
+not instructions to start or finish an assessment. Answer them without mission\n\
+bootstrap or target-facing work. A conversational answer leaves the search pending;\n\
+it never establishes goal completion. Once assessment tools run in this turn, the\n\
+validated receipt and continuation rules below apply. Explicit runtime search\n\
+requests retain those rules from the start.\n\
+The runtime owns document UUIDs, filenames, numbers and committed revisions.\n\
+Use create_artifact/edit_artifact for working drafts, commit_artifact at a plan,\n\
+experiment, verification or publication milestone; inspect_artifacts to reuse work.\n\
+HYP_01_title.md hypotheses, AP_01_title.md candidate paths and PATH_01_title.md\n\
+executed paths have UUID links. Preserve supported/refuted/unresolved hypotheses.\n\
+For search_exhausted, every hypothesis and attack_plan must have a committed\n\
+metadata.status of {}. Supported or\n\
+unresolved candidates remain valid during the search, but cannot close it.\n\
+Use edit_artifact to record the evidence-backed status and commit_artifact to\n\
+save each changed candidate before retrying finalize_search.\n\
+Informational observations, negatives, blocked and untested coverage belong to\n\
+info_entry records in one information log; only vulnerabilities get finding files.\n\
+The orchestrator is the single registry writer. Specialists edit their assigned\n\
+committed finding in place; runtime imports verifier/reporter edits with their role.\n\
+For a candidate marked independently_verified, dispatch finding_verifier with the\n\
+current committed HYP/AP UUID, revision, content hash, specific claim and finding\n\
+path. The verifier must newly add candidate_verification to that finding after\n\
+independently checking the claim; a prefilled reference is not an attestation.\n\
+Never overwrite raw evidence: capture a new file for each independent experiment.\n\
+After every specialist return inspect recon, prior experiments, HYP/AP/PATH and\n\
+current reviewed research facts. Reuse capabilities and negative results, propose\n\
+discriminating alternatives, commit OPPLAN changes and call review_search with the\n\
+current revision and next ready objective. Declaring a task no-finding is not the\n\
+whole search goal. Continue until independently verified High/Critical and required\n\
+coverage/mission completion, or a supported budget/scope/infrastructure/search stop.\n\
+Do not repeat identical failed payloads as new hypotheses or inflate severity.\n\
+Publish one assessment_report at report/security-assessment-report.md with summary,\n\
+scope/limits, vulnerability links, observed paths, Info/coverage and remediation.\n\
+Reconcile OPPLAN and review_search before finalize_search. File existence alone\n\
+never closes the run. All target activity remains bounded by the approved RoE.\n\
 Current session status: {status}; current turn: {turn}; plan revision: {}.\n\
 </artifact-search-v2>",
+        crate::search::TERMINAL_CANDIDATE_STATUS_TEXT,
         session.plan_revision
     )
 }
 
-fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
+pub(crate) fn inspection_registry(state: &Value) -> Result<ArtifactRegistry, String> {
     let registry = match state.get("artifact_registry") {
         None | Some(Value::Null) => ArtifactRegistry::default(),
         Some(Value::String(raw)) if raw.is_empty() => ArtifactRegistry::default(),
@@ -291,12 +347,38 @@ fn search_tool_guard(request: &ToolCallRequest) -> Option<ToolOutput> {
         ));
     }
     if request.tool_call.name == "task" {
+        let writer = request
+            .tool_call
+            .args
+            .get("subagent_type")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if crate::search::specialist_return::is_verifier_writer(writer) && calls.len() > 1 {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "serialize_verifier",
+                "Serialize verifier tasks separately from all other tool calls.",
+            ));
+        }
+        let session = request
+            .state
+            .as_object()
+            .and_then(|state| eligible_session(state, request.runtime.ctx.context()));
+        if let Some(session) = &session
+            && crate::search::specialist_return::restoration_pending(session, &request.state)
+        {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "restoration_pending",
+                "Document restoration pending; retry publish_artifacts before task dispatch.",
+            ));
+        }
         match inspection_registry(&request.state) {
             Ok(registry) if !registry.artifacts.is_empty() && !registry.materialized => {
                 return Some(guard_error(
                     &request.runtime.tool_call_id,
                     "publication_pending",
-                    "Document publication is unavailable in this runtime; task dispatch is blocked.",
+                    "Document publication pending; retry publish_artifacts before task dispatch.",
                 ));
             }
             Err(_) => {
@@ -307,6 +389,59 @@ fn search_tool_guard(request: &ToolCallRequest) -> Option<ToolOutput> {
                 ));
             }
             _ => {}
+        }
+        if let Some(session) = &session
+            && crate::search::specialist_return::review_required(session, &request.state)
+        {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "review_required",
+                "Review returned results and revise OPPLAN through review_search before the next task.",
+            ));
+        }
+        let task_count = calls.iter().filter(|call| call.name == "task").count();
+        if task_count > 1
+            && calls.iter().any(|call| {
+                call.name == "task"
+                    && call
+                        .args
+                        .get("subagent_type")
+                        .and_then(Value::as_str)
+                        .is_some_and(crate::search::specialist_return::is_document_writer)
+            })
+        {
+            return Some(guard_error(
+                &request.runtime.tool_call_id,
+                "serialize_writer",
+                "Serialize verifier/reporter tasks because they commit shared document revisions.",
+            ));
+        }
+        if let Some(session) = &session {
+            let events = super::current_events(
+                session,
+                &request
+                    .state
+                    .get("search_task_events")
+                    .cloned()
+                    .and_then(|value| serde_json::from_value(value).ok())
+                    .unwrap_or_default(),
+            );
+            if session.disposition.is_some()
+                || session
+                    .max_dispatches
+                    .is_some_and(|limit| events.len() as u64 + task_count as u64 > limit.get())
+            {
+                let reason = if session.disposition.is_some() {
+                    "terminal"
+                } else {
+                    "dispatch_budget_exhausted"
+                };
+                return Some(guard_error(
+                    &request.runtime.tool_call_id,
+                    reason,
+                    "Search is terminal or its runtime dispatch budget is exhausted.",
+                ));
+            }
         }
     }
     None
@@ -515,19 +650,21 @@ impl Middleware for SearchCheckpointMiddleware {
         } else {
             request
                 .tools
-                .retain(|tool| !ARTIFACT_TOOLS.contains(&tool.name()));
+                .retain(|tool| !SEARCH_SESSION_TOOLS.contains(&tool.name()));
         }
         next.run(request)
     }
 
     fn tool_wrapper(&self) -> Option<ToolCallWrapper> {
+        let backend = self.backend.clone();
         Some(Arc::new(
-            |request: ToolCallRequest, execute: ToolExecute| {
+            move |request: ToolCallRequest, execute: ToolExecute| {
+                let backend = backend.clone();
                 Box::pin(async move {
                     if let Some(error) = search_tool_guard(&request) {
                         return Ok(error);
                     }
-                    if ARTIFACT_TOOLS.contains(&request.tool_call.name.as_str())
+                    if SEARCH_SESSION_TOOLS.contains(&request.tool_call.name.as_str())
                         && !request.state.as_object().is_some_and(|state| {
                             inspection_enabled(state, request.runtime.ctx.context())
                         })
@@ -544,7 +681,58 @@ impl Middleware for SearchCheckpointMiddleware {
                             ),
                         ));
                     }
-                    execute(request).await
+                    let session = request
+                        .state
+                        .as_object()
+                        .and_then(|state| eligible_session(state, request.runtime.ctx.context()));
+                    let baselines = if session.is_some() {
+                        match crate::search::specialist_return::verifier_baselines(
+                            &request, &backend,
+                        )
+                        .await
+                        {
+                            Ok(baselines) => baselines,
+                            Err(error) => {
+                                return Ok(ToolOutput::Message(
+                                    quantum_agent_harness::agents::messages::tool_message(
+                                        json!(error.to_string()),
+                                        &request.runtime.tool_call_id,
+                                        None,
+                                        "error",
+                                    ),
+                                ));
+                            }
+                        }
+                    } else {
+                        Vec::new()
+                    };
+                    let result = match execute(request.clone()).await {
+                        Ok(result) => result,
+                        Err(error)
+                            if request.tool_call.name == "task"
+                                && session.is_some()
+                                && !matches!(error, Fail::Interrupt(_) | Fail::Parent(_)) =>
+                        {
+                            // Harness task always stamps success. A specialist
+                            // crash must still reach the failed-return restore.
+                            ToolOutput::Message(
+                                quantum_agent_harness::agents::messages::tool_message(
+                                    json!(error.str_py()),
+                                    &request.runtime.tool_call_id,
+                                    None,
+                                    "error",
+                                ),
+                            )
+                        }
+                        Err(error) => return Err(error),
+                    };
+                    let Some(session) = session else {
+                        return Ok(result);
+                    };
+                    crate::search::specialist_return::handle_task_return(
+                        &request, &backend, &session, result, &baselines,
+                    )
+                    .await
                 })
             },
         ))

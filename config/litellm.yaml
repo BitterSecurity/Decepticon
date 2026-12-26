@@ -315,7 +315,6 @@ model_list:
   - model_name: minimax/MiniMax-M3
     litellm_params:
       model: minimax/MiniMax-M3
-      api_base: https://api.minimax.io/v1
       api_key: os.environ/MINIMAX_API_KEY
     model_info:
       input_cost_per_token: 3.0e-07
@@ -324,7 +323,6 @@ model_list:
   - model_name: minimax/MiniMax-M2.7-highspeed
     litellm_params:
       model: minimax/MiniMax-M2.7-highspeed
-      api_base: https://api.minimax.io/v1
       api_key: os.environ/MINIMAX_API_KEY
     model_info:
       input_cost_per_token: 6.0e-07

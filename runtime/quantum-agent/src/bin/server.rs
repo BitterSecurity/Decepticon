@@ -7,7 +7,7 @@ use decepticon_quantum_runtime::{
     agent::{intake, prompt},
     bash::admitted_bash_tools,
     browser::admitted_browser_tools,
-    build_agent, build_autohunt_agent,
+    build_agent, build_autohunt_agent, dc_v1,
     engagement_backend::EngagementBackend,
     execution_graph::{
         BudgetEnvironment, CoordinatorEnvironment, GraphBackend, SpecialistEnvironment,
@@ -316,7 +316,9 @@ fn main() {
             let environment = specialist_environment.clone();
             setup.graph("vulnresearch", move || environment.build_vulnresearch())?;
         }
-        setup.routes(operator_api::routes(setup.graphs.ids()));
+        setup.routes(
+            operator_api::routes(setup.graphs.ids()).merge(dc_v1::routes(dc_v1::loopback_base())),
+        );
         Ok(())
     });
 }

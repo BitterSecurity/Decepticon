@@ -10,6 +10,54 @@
     <img src="https://img.shields.io/badge/Language-한국어-red?style=for-the-badge" alt="한국어"/>
   </picture>
 </a>
+<a href="README_TR.md">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Türkçe-teal?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Türkçe-teal?style=for-the-badge" alt="Türkçe"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/de/BitterSecurity/Decepticon" title="Deutsch — external automatic translation">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Deutsch-B8860B?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Deutsch-B8860B?style=for-the-badge" alt="Deutsch"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/es/BitterSecurity/Decepticon" title="Español — external automatic translation">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Español-D97706?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Español-D97706?style=for-the-badge" alt="Español"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/fr/BitterSecurity/Decepticon" title="Français — external automatic translation">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Français-0055A4?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Français-0055A4?style=for-the-badge" alt="Français"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/ja/BitterSecurity/Decepticon" title="日本語 — external automatic translation">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-日本語-BC002D?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-日本語-BC002D?style=for-the-badge" alt="日本語"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/pt/BitterSecurity/Decepticon" title="Português — external automatic translation">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Português-00843D?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Português-00843D?style=for-the-badge" alt="Português"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/ru/BitterSecurity/Decepticon" title="Русский — external automatic translation">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-Русский-3B6EA5?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-Русский-3B6EA5?style=for-the-badge" alt="Русский"/>
+  </picture>
+</a>
+<a href="https://zdoc.app/zh/BitterSecurity/Decepticon" title="简体中文 — external automatic translation">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Language-简体中文-C8102E?style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/Language-简体中文-C8102E?style=for-the-badge" alt="简体中文"/>
+  </picture>
+</a>
 
 <div align="center">
   <img src="assets/logo_banner.png" alt="Decepticon Logo">
@@ -18,6 +66,14 @@
 <h1 align="center">Decepticon — Autonomous Red Team Agent</h1>
 
 > **What you can install:** The [latest final OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest) provides the terminal CLI and its Docker Compose stack. The Rust runtime is an opt-in source preview. The desktop app is not released, and there is no mobile app. Neither is part of the current OSS installer.
+
+## Decepticon Desktop — Early Access
+
+Coming soon to **macOS, Windows, and Linux**. Join the waitlist to be among the first notified when early access opens.
+
+**[Join the Desktop waitlist →](https://tally.so/r/6DxRLJ?utm_source=github)**
+
+---
 
 <p align="center"><i>"Another AI hacker? Let us guess — it runs nmap and writes a report."</i></p>
 
@@ -67,8 +123,8 @@
 
 <a href="https://discord.gg/TZUYsZgrRG">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Discord-Join%20Us-7289DA?logo=discord&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
-    <img src="https://img.shields.io/badge/Discord-Join%20Us-7289DA?logo=discord&amp;logoColor=white&amp;style=for-the-badge" alt="Join us on Discord"/>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;suffix=%20members&amp;color=7289DA&amp;logo=discord&amp;logoColor=white&amp;style=for-the-badge&amp;labelColor=30363d"/>
+    <img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv10%2Finvites%2FTZUYsZgrRG%3Fwith_counts%3Dtrue&amp;query=%24.approximate_member_count&amp;label=Discord&amp;suffix=%20members&amp;color=7289DA&amp;logo=discord&amp;logoColor=white&amp;style=for-the-badge" alt="Join us on Discord — community member count"/>
   </picture>
 </a>
 <a href="https://decepticon.red">
@@ -99,7 +155,7 @@
 Product priority, in order. A later item does not ship ahead of an earlier one. Status is the public source state, not a release date.
 
 1. **Port Decepticon to Rust.** In progress. The installable release is still the Python CLI and Compose stack. The Rust runtime is an opt-in source preview.
-2. **Migrate the agent runtime to Quantum Agent.** The same cutover as the Rust port, not a second rewrite. Tracked as the [v3.0.0 parity gate](https://github.com/BitterSecurity/Decepticon/issues/1254). Default Compose still uses Python LangGraph.
+2. **Migrate the agent runtime to Quantum Agent.** The same cutover as the Rust port, not a second rewrite. Tracked as the [v3.0.0 parity gate](https://github.com/BitterSecurity/Decepticon/issues/1254). Default Compose still uses Python LangGraph. The [public scoreboard](docs/v3-parity.md) stays open until every gate is met.
 3. **Release the desktop app.** The Tauri work shell in `clients/desktop` attaches to the Rust `work_server`. It is not in the installer. The current OSS runtime does not yet answer intake turns or authorize a run from that shell.
 4. **Release the mobile app.** Not started in the public tree. There is no `clients/mobile` directory and no mobile repository.
 5. **Integrate Decepticon and AutoBot.** A non-human, AI-native security system. The mechanism is continuous offensive and defensive interaction, not a one-shot report. [AutoBot](https://github.com/BitterSecurity/AutoBot) is a separate pre-release project. The Rust Quantum server does not yet register `autobot` ([#1301](https://github.com/BitterSecurity/Decepticon/issues/1301)).
@@ -131,11 +187,18 @@ services on your machine with Docker Compose and opens the terminal CLI.
 Supported on macOS (Apple Silicon + Intel), Linux (amd64 + arm64), and Windows (amd64 + arm64) — native via PowerShell or via WSL2 (Ubuntu / Kali).
 
 **macOS / Linux / WSL2**
+
+Download and read the installer, then run the reviewed file:
+
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
+less /tmp/decepticon-install.sh
+bash /tmp/decepticon-install.sh
 decepticon onboard   # Interactive setup wizard (provider, API key, model profile)
 decepticon           # Start the core stack and drop into the terminal CLI
 ```
+
+The shortcut `curl -fsSL https://decepticon.red/install | bash` runs the remote script without a review step. Use it only after you trust that endpoint.
 
 The default start brings up the local core services (LiteLLM, PostgreSQL,
 Neo4j, Skillogy, LangGraph, and sandbox) and launches the terminal CLI.
@@ -190,7 +253,7 @@ arguments.
 
 The new shortcuts and slash conveniences above describe current `main`, including
 unreleased changes. A source merge does not update installed images. See
-[version history](CHAGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
+[version history](CHANGELOG.md), the [complete CLI reference](docs/cli-reference.md#slash-commands)
 and [upgrade behavior](docs/cli-experience.md#upgrade-behavior).
 
 ### Use from Claude Code or Codex
@@ -324,7 +387,7 @@ Configure via `decepticon onboard`. → **[Full model reference & fallback examp
 | Neo4j knowledge graph | [Knowledge Graph](docs/knowledge-graph.md) |
 | End-to-end engagement workflow | [Engagement Workflow](docs/engagement-workflow.md) |
 | Offensive Vaccine loop | [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Release history | [Changelog](CHAGELOG.md) |
+| Release history | [Changelog](CHANGELOG.md) |
 | Contributing to Decepticon | [Contributing](docs/contributing.md) |
 
 ---
@@ -348,7 +411,7 @@ make dev      # Backend hot-reload (compose watch) — daily dev loop
 
 ## Community
 
-Join the [Discord](https://discord.gg/TZUYsZgrRG) — ask questions, share engagement logs, discuss techniques.
+Join the [Discord](https://discord.gg/TZUYsZgrRG) to ask questions and discuss techniques. Keep raw logs, credentials, targets and findings private: use synthetic examples, and share only reviewed fields from `decepticon doctor --share` ([details](docs/cli-reference.md#read-only-diagnosis-and-export)). Report vulnerabilities [privately](SECURITY.md).
 
 ---
 

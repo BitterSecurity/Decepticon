@@ -251,16 +251,20 @@ def _resolve_disable_streaming() -> bool:
 
 
 async def call_with_timeout(coro: Awaitable[Any], timeout: float) -> Any:
-    """Wrap ``coro`` in :func:`asyncio.wait_for` and re-raise as :class:`LLMTimeoutError`.
+    """Await ``coro`` under a whole-request guard of ``timeout`` seconds.
 
-    The translation preserves the original ``asyncio.TimeoutError`` via
-    ``__cause__`` so debugging traces remain intact, while letting upstream
-    code distinguish provider-stall timeouts from generic cancellation.
+    Only expiry of this guard becomes :class:`LLMTimeoutError` (chained from
+    the original ``TimeoutError``). A ``TimeoutError`` raised inside the
+    request, such as a transport read timeout, propagates unchanged.
     """
+    guard = asyncio.timeout(timeout)
     try:
-        return await asyncio.wait_for(coro, timeout=timeout)
-    except asyncio.TimeoutError as exc:
-        raise LLMTimeoutError(f"LLM request timed out after {timeout:g} seconds") from exc
+        async with guard:
+            return await coro
+    except TimeoutError as exc:
+        if guard.expired():
+            raise LLMTimeoutError(f"LLM request timed out after {timeout:g} seconds") from exc
+        raise
 
 
 # Default ordering when DECEPTICON_AUTH_PRIORITY is not set. Every OAuth
@@ -397,7 +401,8 @@ _OAUTH_METHOD_ENV: dict[AuthMethod, str] = {
 _KEY_PREFIX_HINTS: dict[AuthMethod, tuple[str, ...]] = {
     AuthMethod.ANTHROPIC_API: ("sk-ant-",),
     AuthMethod.OPENAI_API: ("sk-",),
-    AuthMethod.GOOGLE_API: ("AIza",),
+    # AIza: standard keys. AQ.: AI Studio auth keys issued since 2026-05-28.
+    AuthMethod.GOOGLE_API: ("AIza", "AQ."),
     AuthMethod.XAI_API: ("xai-",),
     AuthMethod.GROQ_API: ("gsk_",),
     AuthMethod.OPENROUTER_API: ("sk-or-",),
@@ -415,7 +420,8 @@ _KEY_PREFIX_HINTS: dict[AuthMethod, tuple[str, ...]] = {
 
 # Minimum length for any value that should be treated as a real key. All
 # vendor-issued keys exceed this — Anthropic ``sk-ant-api03-…`` ≈ 100 chars,
-# OpenAI ``sk-…`` ≥ 48 chars, Google ``AIza…`` 39 chars. 24 leaves headroom
+# OpenAI ``sk-…`` ≥ 48 chars, Google ``AIza…`` 39 chars, ``AQ.`` auth keys
+# about 53 chars. 24 leaves headroom
 # for vendors with shorter formats (Mistral, etc.) without admitting
 # obviously-junk values.
 _KEY_MIN_LENGTH = 24

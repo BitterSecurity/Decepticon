@@ -1,9 +1,13 @@
 use crate::{
     AgentBuild,
     agent::prompt,
+    agent::{
+        GraphObservationPolicy, build_agent_with_kg_observed, build_agent_with_ops_observed,
+        build_delegated_agent_with_kg_observed,
+    },
     attack_lookup,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
-    build_agent, build_agent_with_kg, build_agent_with_ops, build_delegated_agent_with_kg,
+    build_agent,
     kg_context::KgContextMiddleware,
     model_override::ModelOverrideMiddleware,
     research::{
@@ -62,7 +66,7 @@ pub struct SpecialistEnvironment {
 #[derive(Clone)]
 pub struct CoordinatorEnvironment {
     pub specialists: SpecialistEnvironment,
-    pub model: Arc<ChatOpenAi>,
+    pub model: Arc<dyn ChatModel>,
     pub model_info: ModelInfo,
     pub model_config: OpenAiConfig,
     pub assignment: RoleModelAssignment,
@@ -74,8 +78,17 @@ pub struct CoordinatorEnvironment {
 
 impl CoordinatorEnvironment {
     pub fn build(&self) -> Result<Graph, Fail> {
-        let subagents =
-            roles::compile_standard_subagents(|spec| self.specialists.build_delegated(&spec.name))?;
+        self.build_with_observation(GraphObservationPolicy::LegacyWorkspaceFile)
+    }
+
+    pub(crate) fn build_with_observation(
+        &self,
+        observation: GraphObservationPolicy,
+    ) -> Result<Graph, Fail> {
+        let subagents = roles::compile_standard_subagents(|spec| {
+            self.specialists
+                .build_delegated_with_observation(&spec.name, observation)
+        })?;
         let mut tools = attack_lookup::tools_for_role("decepticon");
         tools.extend(self.ops_tools.clone());
         let budget = self.specialists.budget.for_role(
@@ -83,7 +96,7 @@ impl CoordinatorEnvironment {
             self.assignment.primary.clone(),
             self.assignment.fallbacks.clone(),
         );
-        build_agent_with_ops(
+        build_agent_with_ops_observed(
             AgentBuild {
                 model: self.model.clone(),
                 role: "decepticon".into(),
@@ -106,6 +119,7 @@ impl CoordinatorEnvironment {
                 ))),
             },
             self.ops_notification.clone(),
+            observation,
         )
     }
 }
@@ -241,7 +255,7 @@ pub fn role_model(
     role: &str,
 ) -> Result<
     (
-        Arc<ChatOpenAi>,
+        Arc<dyn ChatModel>,
         ModelInfo,
         OpenAiConfig,
         RoleModelAssignment,
@@ -257,8 +271,12 @@ pub fn role_model(
     config.temperature = Some(assignment.temperature);
     let (model, info) = crate::model_override::instantiate_openai(&config, &assignment.primary)
         .map_err(|error| error.to_string())?;
-    let model = Arc::new(model);
-    Ok((model, info, config, assignment))
+    Ok((
+        crate::llm_timeout::share_openai_model(model),
+        info,
+        config,
+        assignment,
+    ))
 }
 
 impl SpecialistEnvironment {
@@ -279,14 +297,27 @@ impl SpecialistEnvironment {
     }
 
     pub fn build(&self, name: &str) -> Result<Graph, Fail> {
-        self.build_with_mode(name, false)
+        self.build_with_mode(name, false, GraphObservationPolicy::LegacyWorkspaceFile)
     }
 
     pub fn build_delegated(&self, name: &str) -> Result<Graph, Fail> {
-        self.build_with_mode(name, true)
+        self.build_delegated_with_observation(name, GraphObservationPolicy::LegacyWorkspaceFile)
     }
 
-    fn build_with_mode(&self, name: &str, delegated: bool) -> Result<Graph, Fail> {
+    pub(crate) fn build_delegated_with_observation(
+        &self,
+        name: &str,
+        observation: GraphObservationPolicy,
+    ) -> Result<Graph, Fail> {
+        self.build_with_mode(name, true, observation)
+    }
+
+    fn build_with_mode(
+        &self,
+        name: &str,
+        delegated: bool,
+        observation: GraphObservationPolicy,
+    ) -> Result<Graph, Fail> {
         let role = roles::graph_role(name);
         let (model, model_info, model_config, assignment) =
             role_model(&self.assignments, &self.model_template, role)
@@ -382,9 +413,9 @@ impl SpecialistEnvironment {
             ))),
         };
         if delegated {
-            build_delegated_agent_with_kg(options, name, kg_context)
+            build_delegated_agent_with_kg_observed(options, name, kg_context, observation)
         } else {
-            build_agent_with_kg(options, kg_context)
+            build_agent_with_kg_observed(options, kg_context, observation)
         }
     }
 
@@ -454,6 +485,10 @@ pub fn system_prompt(model_name: &str) -> Result<String, String> {
         return std::fs::read_to_string(&path)
             .map_err(|error| format!("cannot read {path}: {error}"));
     }
+    builtin_system_prompt(model_name)
+}
+
+pub(crate) fn builtin_system_prompt(model_name: &str) -> Result<String, String> {
     let language = std::env::var("DECEPTICON_LANGUAGE").unwrap_or_default();
     prompt::render_at(
         "decepticon",

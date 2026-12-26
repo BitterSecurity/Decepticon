@@ -4,6 +4,10 @@ export type Work = { id: string; title: string; state: "provisioning" | "intervi
 export type FirstMessage = { id: string; work_id: string; request_id: string; content: string; created_at: string };
 export type IntakeTurn = { sequence: number; id: string; work_id: string; request_id: string; user_content: string; assistant_content: string | null; state: string; created_at: string };
 export type IntakeStatus = { configured: boolean };
+export type ExecutionQuestion = { id: string; question: string; header: string; options: { label: string; description: string }[]; multi_select: boolean; allow_other: boolean };
+export type ExecutionContent = { type: string; content?: string; tool_name?: string | null; phase?: string; truncated?: boolean; questions?: ExecutionQuestion[]; count?: number; spent_usd?: string | number; cap_usd?: string | number; used_pct?: string | number; status?: string | null; exhausted?: boolean; kind?: string; code?: string | null; detail?: string | null; agent?: string; tool_args?: string };
+export type ExecutionEvent = { sequence: number; kind: string; created_at: string; content: ExecutionContent };
+export type ExecutionRecord = { status: string | null; events: ExecutionEvent[] };
 
 type Record = { work: Work; first: FirstMessage; turns: IntakeTurn[] };
 const KEY = "decepticon-desktop-preview-v1";
@@ -95,4 +99,8 @@ export async function intakeStatus(): Promise<IntakeStatus> {
 export async function intakeTurn(id: string, sequence: number): Promise<IntakeTurn | null> {
   if (native()) return invoke("work_intake_turn", { id, sequence });
   return records().find(item => item.work.id === id)?.turns.find(turn => turn.sequence === sequence) ?? null;
+}
+export async function executionRecord(id: string): Promise<ExecutionRecord> {
+  if (native()) return invoke("work_execution_record", { id });
+  return { status: null, events: [] };
 }

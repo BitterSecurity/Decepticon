@@ -34,6 +34,7 @@ shape. See docs/adr/0006 §6 for the full reference list.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 from typing import Any, cast
@@ -61,6 +62,10 @@ STATE_UNKNOWN = "unknown"
 # unknown surface failure modes so the agent doesn't silently wait
 # forever for a workload that crashed.
 _NOTIFIABLE_TARGETS = (STATE_RUNNING, STATE_STOPPED, STATE_UNKNOWN)
+
+# Upper bound on one async registry poll. The notification is best-effort:
+# a daemon hiccup must degrade to "no reminder this turn", never a stall.
+OPS_POLL_TIMEOUT_SECONDS = 5.0
 
 
 # Per-turn system-prompt injection that codifies the ops_* tool
@@ -183,11 +188,22 @@ class OpsControlNotificationMiddleware(AgentMiddleware):
         return self._build_message()
 
     async def abefore_model(self, state, runtime):  # type: ignore[override]
-        # The underlying httpx client is sync; this is a sub-millisecond
-        # local UDS call so we don't wrap it in asyncio.to_thread for
-        # latency reasons. Keep the async sibling so subclasses can
-        # override with a true-async client if they wire one in.
-        return self._build_message()
+        # The underlying httpx client is sync; run the poll in a worker
+        # thread so a slow or wedged UDS call cannot stall every other
+        # task on the event loop. Bound it with a timeout: this reminder
+        # is best-effort, so on expiry we skip the turn instead of
+        # hanging the run.
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(self._build_message),
+                timeout=OPS_POLL_TIMEOUT_SECONDS,
+            )
+        except TimeoutError:
+            log.warning(
+                "opscontrol notification poll exceeded %ss; skipping this turn",
+                OPS_POLL_TIMEOUT_SECONDS,
+            )
+            return None
 
     def wrap_model_call(self, request, handler):  # type: ignore[override]
         return handler(self._inject(request))

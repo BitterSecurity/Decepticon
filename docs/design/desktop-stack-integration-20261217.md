@@ -2,7 +2,7 @@
 
 Status: integration plan, 2026-12-17. This records how to bring the existing
 chat-first [product contract](chat-first-engagement-desktop.md) and
-[Manul/SaaS screen audit](desktop-reference-audit-20261216.md) onto current
+[desktop visual baseline and SaaS screen audit](desktop-reference-audit-20261216.md) onto current
 Decepticon OSS `main`. It does not claim the native journey works yet.
 
 ## Current boundary and decision
@@ -60,7 +60,7 @@ new main and compare the old base-to-head diff with the replacement.
 | 4 | Deterministic Work ID to OpenShell identity, one-sandbox reconciliation and optional instrument grants. Source `2aa5669e`, `fc5e3864`, `a336984d`. | Live two-work isolation, restart/reattach and policy-mismatch denial; no protected host state is mounted in either sandbox. |
 | 5 | Durable run intent, atomic claim, live admission and guarded daemon bridge. Source `df00fc58`, `f91c7a81`, `428039b9`, `95f54182`, `28a493f6`. | Concurrent start, daemon failure, lost admission and crash recovery preserve one run identity. Uncertain external side effects remain uncertain until reconciled; see #1514. |
 | 6 | Run events, checkpoint and execution graph path from #1418–#1430, incorporating the current graph factory #1492 before graph-policy work #1425. | CLI/TUI/MCP and desktop observe the same work, scope, event sequence and run status; execution cannot bypass the work admission path. |
-| 7 | Desktop settings, findings, artifacts, instruments, repeat runs and browser frames from #1433–#1454, then shell and glass avatars from #1464. Artifact authority from #1399/#1402 and #1431/#1441/#1448/#1453 precedes a committed finding projection. | Manul-style chat, work rail and contextual panel pass browser desktop flow, then native Tauri packaging/reopen with a real service and two works. |
+| 7 | Desktop settings, findings, artifacts, instruments, repeat runs and browser frames from #1433–#1454, then shell and glass avatars from #1464. Artifact authority from #1399/#1402 and #1431/#1441/#1448/#1453 precedes a committed finding projection. | Reference desktop chat, work rail and contextual panel pass browser desktop flow, then native Tauri packaging/reopen with a real service and two works. |
 
 PRs #1365 and #1368 are earlier previews. Preserve any unique behavior only
 after comparing it to the work-owned train; close them as superseded only with
@@ -73,14 +73,14 @@ this table is not a blanket approval or closure decision.
 
 The screen follows the [reference audit](desktop-reference-audit-20261216.md):
 compact rail and work switcher, central conversation with a docked composer,
-contextual RoE/progress/findings/evidence panel, and Manul-style focus and
+contextual RoE/progress/findings/evidence panel, and reference desktop focus and
 draft recovery. The visible specialist roster comes from the registered agent
 catalog with distinct glass avatars inspired by `open-bot-avatar`; the number
 of agents is not hard-coded into authority. The Tauri host remains Rust-owned,
 and SaaS is an interaction reference rather than a cloud dependency.
 
-Each Rust slice needs focused Linux tests via `scripts/dev-rust.sh --focused`
-and the shared build slot. Path, approval and package changes also need native
+Each Rust slice needs focused Linux tests via `scripts/dev-rust.sh --focused`.
+Path, approval and package changes also need native
 Windows verification; sandbox and execution changes need live OpenShell tests
 against two engagements. Rendered browser checks cover the desktop chat flow,
 while the final gate is the packaged Tauri window, including restart, focus,
@@ -93,5 +93,5 @@ destination PR and disposition (`merged`, `already-main`, `replaced`,
 `retired`, or `pending`). Use `git range-diff`, path comparison and behavior
 tests together; patch equivalence alone can miss rewritten functionality.
 Preserve old worktrees until their unique source is accounted for. Generate
-`CHAGELOG.md` mechanically in separate post-merge synchronization PRs, per the
+`CHANGELOG.md` mechanically in separate post-merge synchronization PRs, per the
 current change-tracking workflow.

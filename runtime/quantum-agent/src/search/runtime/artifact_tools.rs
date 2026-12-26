@@ -1,17 +1,19 @@
-use quantum_agent_harness::prelude::{CVal, Fail, ToolRef, tool_fn};
+use quantum_agent_harness::backends::BackendCx;
+use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent::types::Command;
-use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
+use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{inspection_enabled, inspection_registry};
 use crate::artifact::{
     ActorContext, ArtifactDraft, ArtifactError, ArtifactRegistry, CommitRequest, DraftUpdate,
-    commit, create, update_draft,
+    commit, create, materialize, pending_files, update_draft,
 };
+use crate::search::TERMINAL_CANDIDATE_STATUS_TEXT;
 
-const CHECKPOINT_SAVED: &str = "Checkpoint updated. Files were not written: admitted OpenShell workspace is not available. Do not recreate the document. Do not retry this mutation.";
-const PUBLICATION_UNAVAILABLE: &str = "Publication unavailable: admitted OpenShell workspace is not available. No document was created. Do not retry this call.";
+const PUBLICATION_PENDING: &str =
+    "Publication pending; retry publish_artifacts without recreating the document: ";
 pub(super) const SERVER_OWNED_ACTOR: &str = "The actor is server-owned and must not be supplied. Do not retry this call with an actor field.";
 
 fn server_actor() -> ActorContext {
@@ -36,28 +38,6 @@ fn tool_error(message: impl Into<String>, id: &str) -> ToolOutput {
         None,
         "error",
     ))
-}
-
-fn registry_update(registry: &ArtifactRegistry, id: &str) -> Result<ToolOutput, Fail> {
-    let raw = serde_json::to_string(registry)
-        .map_err(|error| Fail::Py("ValueError", error.to_string()))?;
-    Ok(ToolOutput::Command(Command::new(
-        vec![
-            ("artifact_registry".into(), CVal::json(json!(raw))),
-            (
-                "messages".into(),
-                CVal::json(json!([
-                    quantum_agent_harness::agents::messages::tool_message(
-                        json!(CHECKPOINT_SAVED),
-                        id,
-                        None,
-                        "error",
-                    )
-                ])),
-            ),
-        ],
-        Vec::new(),
-    )))
 }
 
 fn mutation_error(error: ArtifactError) -> String {
@@ -102,29 +82,105 @@ fn session_open(state: &Value, context: Option<&Value>) -> bool {
         .is_some_and(|state| inspection_enabled(state, context))
 }
 
-fn guarded(
-    name: &'static str,
-    state: &Value,
-    context: Option<&Value>,
-    id: &str,
-    mutate: impl FnOnce() -> Result<ArtifactRegistry, String>,
+fn command_with_files(
+    registry: &ArtifactRegistry,
+    files: Option<Value>,
+    message: Value,
 ) -> Result<ToolOutput, Fail> {
-    if !session_open(state, context) {
-        return Ok(tool_error(
-            format!("{name} unavailable outside an eligible search session"),
-            id,
-        ));
+    let raw = serde_json::to_string(registry)
+        .map_err(|error| Fail::Py("ValueError", error.to_string()))?;
+    let mut updates = vec![
+        ("artifact_registry".into(), CVal::json(json!(raw))),
+        ("messages".into(), CVal::json(json!([message]))),
+    ];
+    if let Some(files) = files {
+        updates.push(("files".into(), CVal::json(files)));
     }
-    match mutate() {
-        Ok(registry) => registry_update(&registry, id),
-        Err(error) => Ok(tool_error(error, id)),
+    Ok(ToolOutput::Command(Command::new(updates, Vec::new())))
+}
+
+fn success_message(registry: &ArtifactRegistry, id: &str) -> Result<Value, Fail> {
+    let documents = registry
+        .artifacts
+        .values()
+        .map(|artifact| {
+            Ok(json!({
+                "document_uuid": artifact.document_uuid,
+                "label": artifact.label,
+                "path": artifact.current_path().map_err(|error| Fail::Py("ValueError", error.to_string()))?,
+                "revision": artifact.revision(),
+                "draft_version": artifact.draft_version,
+            }))
+        })
+        .collect::<Result<Vec<_>, Fail>>()?;
+    let content = serde_json::to_string(&json!({
+        "materialized": true,
+        "documents": documents,
+    }))
+    .map_err(|error| Fail::Py("ValueError", error.to_string()))?;
+    Ok(quantum_agent_harness::agents::messages::tool_message(
+        json!(content),
+        id,
+        None,
+        "success",
+    ))
+}
+
+async fn publish_registry(
+    backend: &BackendRef,
+    runtime: &ToolRuntime,
+    registry: ArtifactRegistry,
+) -> Result<ToolOutput, Fail> {
+    let mut cx = BackendCx::new(
+        &runtime.state,
+        runtime.store(),
+        runtime.ctx.context().cloned(),
+    );
+    match materialize(&registry, backend, &mut cx).await {
+        Ok(published) => command_with_files(
+            &published,
+            pending_files(&cx),
+            success_message(&published, &runtime.tool_call_id)?,
+        ),
+        Err(error) => command_with_files(
+            &registry,
+            pending_files(&cx),
+            quantum_agent_harness::agents::messages::tool_message(
+                json!(format!("{PUBLICATION_PENDING}{error}")),
+                &runtime.tool_call_id,
+                None,
+                "error",
+            ),
+        ),
     }
 }
 
-pub(crate) fn artifact_mutation_tools() -> Vec<ToolRef> {
+async fn guarded(
+    name: &'static str,
+    backend: &BackendRef,
+    runtime: &ToolRuntime,
+    mutate: impl FnOnce() -> Result<ArtifactRegistry, String>,
+) -> Result<ToolOutput, Fail> {
+    if !session_open(&runtime.state, runtime.ctx.context()) {
+        return Ok(tool_error(
+            format!("{name} unavailable outside an eligible search session"),
+            &runtime.tool_call_id,
+        ));
+    }
+    match mutate() {
+        Ok(registry) => publish_registry(backend, runtime, registry).await,
+        Err(error) => Ok(tool_error(error, &runtime.tool_call_id)),
+    }
+}
+
+pub(crate) fn artifact_mutation_tools(backend: BackendRef) -> Vec<ToolRef> {
+    let create_backend = backend.clone();
+    let create_description = format!(
+        "Create a UUID document draft. Kinds: finding, hypothesis, attack_plan, attack_path, info_entry, assessment_report. Names and numbers are system assigned. For hypothesis and attack_plan, metadata.status records the candidate state; use {TERMINAL_CANDIDATE_STATUS_TEXT} only when evidence supports a terminal outcome. Commit separately at a handoff; do not create a file per informational result."
+    );
     let create_tool = tool_fn(
         "create_artifact",
-        "Create a UUID document draft in the protected checkpoint. Kinds: finding, hypothesis, attack_plan, attack_path, info_entry, assessment_report. Names and numbers are system assigned. Commit separately at a handoff. This does not publish files. Do not recreate the document if files were not written.",
+        &create_description,
         json!({
             "type": "object",
             "additionalProperties": false,
@@ -147,19 +203,23 @@ pub(crate) fn artifact_mutation_tools() -> Vec<ToolRef> {
                 }
             }
         }),
-        |args, runtime| async move {
-            guarded(
-                "create_artifact",
-                &runtime.state,
-                runtime.ctx.context(),
-                &runtime.tool_call_id,
-                || apply_create(&runtime.state, &args),
-            )
+        move |args, runtime| {
+            let backend = create_backend.clone();
+            async move {
+                guarded("create_artifact", &backend, &runtime, || {
+                    apply_create(&runtime.state, &args)
+                })
+                .await
+            }
         },
+    );
+    let edit_backend = backend.clone();
+    let edit_description = format!(
+        "Edit a working draft by UUID and expected_draft_version. Many edits remain one draft. Preserve evidence and use links with UUIDs; a pinned link needs revision and content_hash. To resolve a hypothesis or attack_plan for search_exhausted, set metadata.status to {TERMINAL_CANDIDATE_STATUS_TEXT} when the evidence supports it, then commit the edit."
     );
     let edit_tool = tool_fn(
         "edit_artifact",
-        "Edit a working draft by UUID and expected_draft_version. The server owns the actor. This updates the checkpoint only. Do not recreate the document if files were not written.",
+        &edit_description,
         json!({
             "type": "object",
             "additionalProperties": false,
@@ -170,19 +230,20 @@ pub(crate) fn artifact_mutation_tools() -> Vec<ToolRef> {
                 "draft": {"type": "object"}
             }
         }),
-        |args, runtime| async move {
-            guarded(
-                "edit_artifact",
-                &runtime.state,
-                runtime.ctx.context(),
-                &runtime.tool_call_id,
-                || apply_edit(&runtime.state, &args),
-            )
+        move |args, runtime| {
+            let backend = edit_backend.clone();
+            async move {
+                guarded("edit_artifact", &backend, &runtime, || {
+                    apply_edit(&runtime.state, &args)
+                })
+                .await
+            }
         },
     );
+    let commit_backend = backend.clone();
     let commit_tool = tool_fn(
         "commit_artifact",
-        "Commit a checkpoint document at a semantic milestone. Pass UUID, expected_revision, unique operation_key and reason. The server owns the actor. This does not publish files.",
+        "Commit a document at a semantic milestone: plan ready, experiment result, independent verdict or report publication. Pass UUID, expected_revision, unique operation_key and reason. Unchanged content creates no revision; snapshots preserve earlier content.",
         json!({
             "type": "object",
             "additionalProperties": false,
@@ -194,37 +255,40 @@ pub(crate) fn artifact_mutation_tools() -> Vec<ToolRef> {
                 "reason": {"type": "string"}
             }
         }),
-        |args, runtime| async move {
-            guarded(
-                "commit_artifact",
-                &runtime.state,
-                runtime.ctx.context(),
-                &runtime.tool_call_id,
-                || apply_commit(&runtime.state, &args),
-            )
+        move |args, runtime| {
+            let backend = commit_backend.clone();
+            async move {
+                guarded("commit_artifact", &backend, &runtime, || {
+                    apply_commit(&runtime.state, &args)
+                })
+                .await
+            }
         },
     );
     let publish_tool = tool_fn(
         "publish_artifacts",
-        "Request materialization of the current checkpoint registry. This runtime has no admitted OpenShell publisher, so the call cannot publish files and must not be retried or treated as a new document.",
-        json!({"type": "object", "additionalProperties": false, "properties": {}}),
-        |args, runtime| async move {
-            if !args.is_empty() {
-                return Ok(tool_error(
-                    "publish_artifacts accepts no arguments",
-                    &runtime.tool_call_id,
-                ));
+        "Retry materialization of the current checkpoint registry after a storage failure. Reuses all reserved UUIDs, numbers and revisions; never recreates documents.",
+        json!({"type": "object", "additionalProperties": true}),
+        move |args, runtime| {
+            let backend = backend.clone();
+            async move {
+                if !args.is_empty() {
+                    return Ok(tool_error(
+                        "publish_artifacts accepts no arguments",
+                        &runtime.tool_call_id,
+                    ));
+                }
+                if !session_open(&runtime.state, runtime.ctx.context()) {
+                    return Ok(tool_error(
+                        "publish_artifacts unavailable outside an eligible search session",
+                        &runtime.tool_call_id,
+                    ));
+                }
+                match inspection_registry(&runtime.state) {
+                    Ok(registry) => publish_registry(&backend, &runtime, registry).await,
+                    Err(error) => Ok(tool_error(error, &runtime.tool_call_id)),
+                }
             }
-            if !session_open(&runtime.state, runtime.ctx.context()) {
-                return Ok(tool_error(
-                    "publish_artifacts unavailable outside an eligible search session",
-                    &runtime.tool_call_id,
-                ));
-            }
-            if let Err(error) = inspection_registry(&runtime.state) {
-                return Ok(tool_error(error, &runtime.tool_call_id));
-            }
-            Ok(tool_error(PUBLICATION_UNAVAILABLE, &runtime.tool_call_id))
         },
     );
     vec![

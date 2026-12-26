@@ -96,7 +96,7 @@ Use the [Feature Request](https://github.com/BitterSecurity/Decepticon/issues/ne
    - `docs:` — documentation only
    - `chore:` — maintenance
    - `refactor:` — code restructuring
-5. **Do not edit [CHAGELOG.md](CHAGELOG.md) by hand.** The changelog is
+5. **Do not edit [CHANGELOG.md](CHANGELOG.md) by hand.** The changelog is
    generated from merged PRs by `scripts/changelog/sync.py` in an ordinary
    sync or release PR. Add `skip-changelog` to opt out. Maintainers curate
    entries into a dated section at release.

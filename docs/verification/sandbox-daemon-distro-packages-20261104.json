@@ -5,7 +5,7 @@
     "source_commit": "6aceb3081427b86ddee39d608c0960859c1f4bbe",
     "command": [
       "bash",
-      "/home/catow/.local/bin/with-build-slot",
+      "$HOME/.local/bin/with-build-slot",
       "docker",
       "build",
       "-f",

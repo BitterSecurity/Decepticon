@@ -41,6 +41,12 @@ versions; do not make unrelated version-bump commits. The three PyPI packages
 (`decepticon-core`, `decepticon`, `decepticon-sdk`) ship in lockstep with the OSS
 launcher and versioned images; sibling dependency pins are stamped by CI.
 
+From 2.3.0 on, publication also requires the keyless Sigstore bundles
+`checksums.txt.bundle`, `config-checksums.txt.bundle`, and
+`agent-skill-checksums.txt.bundle` on the release. The installer refuses a
+2.3.0+ tag that does not publish them. Do not tag 2.3.0 until those signing
+steps have succeeded on the candidate.
+
 Select an exact merged `main` SHA and record it. A tag is immutable: never delete,
 move or reuse it, and never overwrite a published version's binaries, packages or
 versioned image contents. Code corrections require a new PR and version. A retry
@@ -115,7 +121,7 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Do not hand-edit [CHAGELOG.md](CHAGELOG.md) in feature PRs. Review the
+1. Do not hand-edit [CHANGELOG.md](CHANGELOG.md) in feature PRs. Review the
    [daily batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml).
    When no sync PR is open it generates a review patch for pending changes
    without repository write access. Use one dedicated `docs(changelog): sync`
@@ -155,7 +161,7 @@ authorization to publish; follow the user's or maintainer's actual release scope
    push or from a single green build job.
 5. **After actual publication**, move only included merged entries to
    `[X.Y.Z] — YYYY-MM-DD`, using the real `published_at` date (UTC), and update
-   compare links in CHAGELOG.md. Do not invent a release date or
+   compare links in CHANGELOG.md. Do not invent a release date or
    mark a failed draft released. A small post-publication docs PR can record the
    real date; keep that post-tag documentation change under Unreleased and do not
    move the immutable tag to include it. No runtime version bump is needed.

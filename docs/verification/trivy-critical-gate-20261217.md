@@ -15,7 +15,7 @@ neutralization fix. Remove and recheck the exception when lockfile versions or
 scanner matching change.
 
 Local scanner: Trivy 0.77.0 release archive SHA256 verified against its release
-checksum. With `TRIVY_CACHE_DIR=/home/catow/.cache/decepticon-trivy-0.77.0/cache`:
+checksum. With `TRIVY_CACHE_DIR=$HOME/.cache/decepticon-trivy-0.77.0/cache`:
 
 | Check | Exit | CRITICAL findings |
 | --- | ---: | ---: |

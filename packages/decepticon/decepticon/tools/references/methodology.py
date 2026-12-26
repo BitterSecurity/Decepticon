@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from decepticon.tools.references.fetch import cache_path
+from decepticon.tools.references.fresh_cache import FreshCache
 
 REPO_SLUG = "all-about-bug-bounty"
 
@@ -109,7 +110,7 @@ def classify_filename(name: str) -> str:
     return _slugify(key)
 
 
-_chapters_cache: dict[Path, tuple[float, list[Chapter]]] = {}
+_chapters_cache: FreshCache[Path, list[Chapter], float] = FreshCache()
 
 
 def _compute_chapters(root: Path | None) -> list[Chapter]:
@@ -143,20 +144,18 @@ def load_chapters(*, root: Path | None = None) -> list[Chapter]:
     the clone invalidates the cache via directory mtime change.
     """
     repo = cache_path(REPO_SLUG, root=root)
-    try:
-        mtime = repo.stat().st_mtime if repo.exists() else -1.0
-    except OSError:
-        mtime = -1.0
-    entry = _chapters_cache.get(repo)
-    if entry is not None and entry[0] == mtime:
-        return entry[1]
-    chapters = _compute_chapters(root)
-    _chapters_cache[repo] = (mtime, chapters)
-    return chapters
+
+    def stamp() -> float:
+        try:
+            return repo.stat().st_mtime if repo.exists() else -1.0
+        except OSError:
+            return -1.0
+
+    return _chapters_cache.load(repo, stamp, lambda: _compute_chapters(root))
 
 
 def invalidate_chapters_cache() -> None:
-    _chapters_cache.clear()
+    _chapters_cache.invalidate()
 
 
 def lookup(

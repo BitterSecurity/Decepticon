@@ -183,7 +183,7 @@ fn ingest_mrxn(repo: &Path, index: &mut PoCIndex) {
         let Ok(relative) = path.strip_prefix(repo) else {
             continue;
         };
-        let marker = format!("file://{}", relative.display());
+        let marker = format!("file://{}", relative.to_string_lossy().replace('\\', "/"));
         let links = urls(&text);
         for id in ids {
             index.add(&id, &marker);
@@ -284,7 +284,14 @@ fn stamp(root: &Path) -> CacheStamp {
 }
 
 type CachedIndexes = HashMap<PathBuf, (CacheStamp, Arc<PoCIndex>)>;
-static CACHE: LazyLock<Mutex<CachedIndexes>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[derive(Default)]
+struct IndexCache {
+    epoch: u64,
+    entries: CachedIndexes,
+}
+
+static CACHE: LazyLock<Mutex<IndexCache>> = LazyLock::new(|| Mutex::new(IndexCache::default()));
 
 fn cached_index(root: Option<&Path>) -> Arc<PoCIndex> {
     let Some(root) = root
@@ -294,43 +301,55 @@ fn cached_index(root: Option<&Path>) -> Arc<PoCIndex> {
     else {
         return Arc::new(PoCIndex::default());
     };
-    let current = stamp(&root);
-    let previous = CACHE
-        .lock()
-        .expect("PoC cache mutex")
-        .get(&root)
-        .map(|(stamp, index)| (*stamp, Arc::clone(index)));
-    if let Some((stamp, index)) = &previous
-        && *stamp == current
-    {
-        return Arc::clone(index);
+    let mut latest = Arc::new(PoCIndex::default());
+    for _ in 0..super::CACHE_LOAD_ATTEMPTS {
+        let current = stamp(&root);
+        let (previous, epoch) = {
+            let cache = CACHE.lock().expect("PoC cache mutex");
+            let previous = cache
+                .entries
+                .get(&root)
+                .map(|(stamp, index)| (*stamp, Arc::clone(index)));
+            if let Some((stamp, index)) = &previous
+                && *stamp == current
+            {
+                return Arc::clone(index);
+            }
+            (previous, cache.epoch)
+        };
+        let source_changed = previous
+            .is_some_and(|(old, _)| old.trickest != current.trickest || old.mrxn != current.mrxn);
+        let source_newer = source_changed
+            || [current.trickest, current.mrxn]
+                .into_iter()
+                .flatten()
+                .any(|modified| current.index.is_none_or(|persisted| modified >= persisted));
+        let mut rebuilt = source_newer;
+        let mut index = if source_newer {
+            build_index(Some(&root))
+        } else {
+            load_index(&root)
+        };
+        if index.size() == 0 {
+            index = build_index(Some(&root));
+            rebuilt = true;
+        }
+        super::pause_reference_read(Some(&root));
+        let index = Arc::new(index);
+        latest = Arc::clone(&index);
+        let mut cache = CACHE.lock().expect("PoC cache mutex");
+        if cache.epoch != epoch || stamp(&root) != current {
+            continue;
+        }
+        if index.size() > 0 && rebuilt {
+            let _ = save_index(&index, &root);
+        }
+        cache
+            .entries
+            .insert(root.clone(), (stamp(&root), Arc::clone(&index)));
+        return index;
     }
-    let source_changed = previous
-        .is_some_and(|(old, _)| old.trickest != current.trickest || old.mrxn != current.mrxn);
-    let source_newer = source_changed
-        || [current.trickest, current.mrxn]
-            .into_iter()
-            .flatten()
-            .any(|modified| current.index.is_none_or(|persisted| modified >= persisted));
-    let mut rebuilt = source_newer;
-    let mut index = if source_newer {
-        build_index(Some(&root))
-    } else {
-        load_index(&root)
-    };
-    if index.size() == 0 {
-        index = build_index(Some(&root));
-        rebuilt = true;
-    }
-    if index.size() > 0 && rebuilt {
-        let _ = save_index(&index, &root);
-    }
-    let index = Arc::new(index);
-    CACHE
-        .lock()
-        .expect("PoC cache mutex")
-        .insert(root.clone(), (stamp(&root), Arc::clone(&index)));
-    index
+    latest
 }
 
 pub fn lookup_poc(cve_id: &str, root: Option<&Path>) -> Vec<String> {
@@ -339,7 +358,9 @@ pub fn lookup_poc(cve_id: &str, root: Option<&Path>) -> Vec<String> {
 
 pub(crate) fn invalidate_cache_for_root(root: &Path) {
     if let Ok(root) = root.canonicalize() {
-        CACHE.lock().expect("PoC cache mutex").remove(&root);
+        let mut cache = CACHE.lock().expect("PoC cache mutex");
+        cache.epoch = cache.epoch.wrapping_add(1);
+        cache.entries.remove(&root);
     }
 }
 

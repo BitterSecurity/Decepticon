@@ -147,7 +147,6 @@
       "model_name": "minimax/MiniMax-M2.7",
       "litellm_params": {
         "model": "minimax/MiniMax-M2.7",
-        "api_base": "https://api.minimax.io/v1",
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
       "model_info": {
@@ -160,7 +159,6 @@
       "model_name": "minimax/MiniMax-M2.5",
       "litellm_params": {
         "model": "minimax/MiniMax-M2.5",
-        "api_base": "https://api.minimax.io/v1",
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
       "model_info": {
@@ -174,7 +172,6 @@
       "model_name": "minimax/MiniMax-M2.5-lightning",
       "litellm_params": {
         "model": "minimax/MiniMax-M2.5-lightning",
-        "api_base": "https://api.minimax.io/v1",
         "api_key": "os.environ/MINIMAX_API_KEY"
       },
       "model_info": {

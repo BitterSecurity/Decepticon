@@ -182,21 +182,27 @@ struct SkillRecord {
     name: String,
 }
 
+fn yaml_scalar_string(value: &serde_yaml::Value) -> Option<String> {
+    match value {
+        serde_yaml::Value::Null => Some(String::new()),
+        serde_yaml::Value::Bool(flag) => Some(flag.to_string()),
+        serde_yaml::Value::Number(number) => Some(number.to_string()),
+        serde_yaml::Value::String(text) => Some(text.clone()),
+        _ => None,
+    }
+}
+
 fn frontmatter_fields(text: &str) -> HashMap<String, String> {
-    let Some(rest) = text.strip_prefix("---\n") else {
+    let Ok((mapping, _)) = crate::skill_audit::parse_frontmatter(text) else {
         return HashMap::new();
     };
-    let Some((frontmatter, _)) = rest.split_once("\n---\n") else {
-        return HashMap::new();
-    };
-    frontmatter
-        .lines()
-        .filter_map(|line| {
-            let (key, value) = line.split_once(':')?;
-            Some((
-                key.trim().to_string(),
-                value.trim().trim_matches(['\"', '\'']).to_string(),
-            ))
+    mapping
+        .into_iter()
+        .filter_map(|(key, value)| {
+            let serde_yaml::Value::String(key) = key else {
+                return None;
+            };
+            Some((key, yaml_scalar_string(&value)?))
         })
         .collect()
 }
@@ -413,13 +419,9 @@ fn resolve_query(
 }
 
 fn skill_body(path: &str, raw: &str) -> (Vec<String>, String, String) {
-    let (body, fields) = if let Some(rest) = raw.strip_prefix("---\n") {
-        match rest.split_once("\n---\n") {
-            Some((_, body)) => (body, frontmatter_fields(raw)),
-            None => (raw, HashMap::new()),
-        }
-    } else {
-        (raw, HashMap::new())
+    let (body, fields) = match crate::skill_audit::parse_frontmatter(raw) {
+        Ok((_, body)) => (body, frontmatter_fields(raw)),
+        Err(_) => (raw.to_owned(), HashMap::new()),
     };
     let (base, filename) = path.rsplit_once('/').unwrap_or(("/", path));
     let stem = filename.strip_suffix(".md").unwrap_or(filename);
@@ -698,6 +700,77 @@ mod tests {
                 Err(error) => assert_eq!(json!(error), case["error"], "query: {query}"),
             }
         }
+    }
+
+    #[test]
+    fn load_skill_header_reads_folded_description() {
+        let raw = "---\nname: osint-overview\ndescription: >\n  Use when the engagement requires passive reconnaissance only.\n  Splits off from the Recon agent.\n---\n# Body\n";
+        let (sections, _, _) = skill_body("/skills/standard/osint/SKILL.md", raw);
+        assert_eq!(
+            sections[0],
+            "Base directory for this skill: /skills/standard/osint\nSkill: osint-overview — Use when the engagement requires passive reconnaissance only. Splits off from the Recon agent."
+        );
+    }
+
+    #[test]
+    fn shipped_skill_name_and_description_match_yaml_parser() {
+        let root = default_root();
+        let mut checked = 0usize;
+        let mut block_scalars = 0usize;
+        for entry in walk_skill_markdown(&root) {
+            let text = std::fs::read_to_string(&entry).expect("skill markdown");
+            let (mapping, _) = crate::skill_audit::parse_frontmatter(&text)
+                .unwrap_or_else(|error| panic!("{}: {error}", entry.display()));
+            let fields = frontmatter_fields(&text);
+            for key in ["name", "description"] {
+                let expected = mapping
+                    .get(serde_yaml::Value::String(key.to_owned()))
+                    .and_then(serde_yaml::Value::as_str)
+                    .unwrap_or("");
+                let actual = fields.get(key).map(String::as_str).unwrap_or("");
+                assert_eq!(actual, expected, "{} field {key}", entry.display());
+            }
+            if text.lines().any(|line| {
+                line.strip_prefix("description:").is_some_and(|value| {
+                    matches!(value.trim(), ">" | "|" | ">-" | "|-" | ">+" | "|+")
+                })
+            }) {
+                block_scalars += 1;
+                let description = fields.get("description").map(String::as_str).unwrap_or("");
+                assert!(
+                    description.len() > 1 && description != ">",
+                    "{} lost its block-scalar description",
+                    entry.display()
+                );
+            }
+            checked += 1;
+        }
+        assert!(
+            checked > 300,
+            "expected the shipped skill corpus, got {checked}"
+        );
+        assert!(
+            block_scalars >= 13,
+            "expected shipped block-scalar descriptions, got {block_scalars}"
+        );
+    }
+
+    fn walk_skill_markdown(root: &Path) -> Vec<PathBuf> {
+        fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+            for entry in std::fs::read_dir(dir).expect("skills dir") {
+                let entry = entry.expect("skills entry");
+                let path = entry.path();
+                if entry.file_type().expect("skills type").is_dir() {
+                    walk(&path, out);
+                } else if path.file_name().is_some_and(|name| name == "SKILL.md") {
+                    out.push(path);
+                }
+            }
+        }
+        let mut files = Vec::new();
+        walk(root, &mut files);
+        files.sort();
+        files
     }
 
     #[test]

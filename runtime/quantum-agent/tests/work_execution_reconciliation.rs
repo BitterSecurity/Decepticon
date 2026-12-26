@@ -24,6 +24,8 @@ use std::net::Ipv4Addr;
 #[cfg(target_os = "linux")]
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::Arc;
+#[cfg(target_os = "linux")]
+use std::sync::Mutex;
 use std::time::{Duration as StdDuration, Instant};
 use tokio::task::JoinHandle;
 
@@ -38,8 +40,24 @@ struct WorkServerProcess {
 }
 
 #[cfg(target_os = "linux")]
+struct QuantumModelRoute<'a> {
+    base_url: &'a str,
+    key_file: &'a std::path::Path,
+    model: &'a str,
+}
+
+#[cfg(target_os = "linux")]
 impl WorkServerProcess {
     fn start(home: &std::path::Path, endpoint: &str, image: Option<&str>) -> Result<Self, String> {
+        Self::start_with_model(home, endpoint, image, None)
+    }
+
+    fn start_with_model(
+        home: &std::path::Path,
+        endpoint: &str,
+        image: Option<&str>,
+        model_route: Option<QuantumModelRoute<'_>>,
+    ) -> Result<Self, String> {
         let mut command = Command::new(env!("CARGO_BIN_EXE_work_server"));
         command
             .arg("--home")
@@ -48,11 +66,26 @@ impl WorkServerProcess {
             .arg("0")
             .env("DECEPTICON_OPENSHELL_ENDPOINT", endpoint)
             .env_remove("DECEPTICON_OPENSHELL_IMAGE")
+            .env_remove("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE")
+            .env_remove("DECEPTICON_QUANTUM_MODEL_BASE_URL")
+            .env_remove("DECEPTICON_QUANTUM_MODEL_KEY_FILE")
+            .env_remove("DECEPTICON_FORCED_MODEL")
+            .env_remove("DECEPTICON_DESKTOP_MODEL")
+            .env_remove("DECEPTICON_QUANTUM_MODEL")
+            .env_remove("DECEPTICON_BUDGET__ENGAGEMENT_USD")
+            .env_remove("DECEPTICON_BUDGET__PER_AGENT_USD")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
         if let Some(image) = image {
             command.env("DECEPTICON_OPENSHELL_IMAGE", image);
+        }
+        if let Some(model_route) = model_route {
+            command
+                .env("DECEPTICON_QUANTUM_MODEL_ROUTE_MODE", "direct")
+                .env("DECEPTICON_QUANTUM_MODEL_BASE_URL", model_route.base_url)
+                .env("DECEPTICON_QUANTUM_MODEL_KEY_FILE", model_route.key_file)
+                .env("DECEPTICON_QUANTUM_MODEL", model_route.model);
         }
         let mut child = command
             .spawn()
@@ -395,6 +428,21 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
         .await
         .unwrap();
     for statement in [
+        "DROP TABLE quantum_observation_commits",
+        "DROP TRIGGER quantum_saver_manifest_no_update",
+        "DROP TRIGGER quantum_saver_manifest_no_delete",
+        "DROP TRIGGER quantum_saver_entries_no_update",
+        "DROP TRIGGER quantum_saver_entries_no_delete",
+        "DROP TRIGGER quantum_saver_checkpoint_no_insert",
+        "DROP TRIGGER quantum_saver_checkpoint_no_update",
+        "DROP TRIGGER quantum_saver_checkpoint_no_delete",
+        "DROP TRIGGER quantum_saver_writes_no_insert",
+        "DROP TRIGGER quantum_saver_writes_no_update",
+        "DROP TRIGGER quantum_saver_writes_no_delete",
+        "DROP TABLE quantum_saver_manifest_entries",
+        "DROP TABLE quantum_saver_manifests",
+        "DROP TABLE writes",
+        "DROP TABLE checkpoints",
         "DROP TABLE quantum_run_checkpoints",
         "DROP TABLE quantum_run_events",
         "DROP TABLE quantum_run_attempts",
@@ -461,7 +509,7 @@ async fn v6_legacy_hex_binding_is_preserved_by_v7_upgrade() {
             .fetch_one(&pool)
             .await
             .unwrap(),
-        8
+        10
     );
 }
 
@@ -743,6 +791,50 @@ async fn cleanup_live_owned(
         }
         tokio::time::sleep(StdDuration::from_millis(500)).await;
     }
+}
+
+#[cfg(target_os = "linux")]
+async fn local_model_server() -> (String, JoinHandle<()>, Arc<Mutex<Vec<serde_json::Value>>>) {
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let observed = requests.clone();
+    let app = axum::Router::new().route(
+        "/v1/chat/completions",
+        axum::routing::post(move |axum::Json(body): axum::Json<serde_json::Value>| {
+            observed.lock().expect("model requests").push(body);
+            async {
+                axum::Json(serde_json::json!({
+                    "id": "chatcmpl-unit8-live",
+                    "object": "chat.completion",
+                    "created": 0,
+                    "model": "zai/GLM-4.7",
+                    "choices": [{
+                        "index": 0,
+                        "message": {
+                            "role": "assistant",
+                            "content": "Unit 8 live graph completed."
+                        },
+                        "finish_reason": "stop"
+                    }],
+                    "usage": {
+                        "prompt_tokens": 1,
+                        "completion_tokens": 1,
+                        "total_tokens": 2
+                    }
+                }))
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("model listener");
+    let endpoint = format!(
+        "http://{}/v1",
+        listener.local_addr().expect("model listener address")
+    );
+    let server = tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("serve local model");
+    });
+    (endpoint, server, requests)
 }
 
 #[tokio::test]
@@ -1466,5 +1558,220 @@ async fn live_work_server_process_restart_reopens_store_and_reattaches_runtime()
     println!(
         "live work_server process restart workspace={} sandbox={} binding_digest={} final_owned_inventory=0",
         binding.workspace_name, binding.sandbox_name, receipt.binding_digest
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
+async fn live_quantum_invocation_reattaches_binding_runs_graph_and_cleans_owned_resources() {
+    assert_eq!(
+        std::env::var("DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST").as_deref(),
+        Ok("1"),
+        "set DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST=1"
+    );
+    let endpoint =
+        std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("set DECEPTICON_OPENSHELL_ENDPOINT");
+    let image =
+        std::env::var("DECEPTICON_OPENSHELL_IMAGE").expect("set DECEPTICON_OPENSHELL_IMAGE");
+    let cleanup_client = OpenShellClient::connect(ClientConfig::new(endpoint.clone()))
+        .await
+        .expect("connect retained OpenShell gateway");
+    let PendingWork { home, store, id } = pending_work_with_image(&image).await;
+    let intent = store.execution_intent(&id).await.unwrap().unwrap();
+    let claimed = claim(&store, &id).await;
+    let target = WorkSandboxTarget::from_claim(&claimed).expect("live Quantum target");
+    drop(claimed);
+
+    let model_home = tempfile::tempdir().expect("model fixture directory");
+    let model_key = model_home.path().join("model.key");
+    std::fs::write(&model_key, "unit8-local-model-key").expect("model fixture key");
+    let (model_endpoint, model_server, model_requests) = local_model_server().await;
+    let mut process = Some(
+        WorkServerProcess::start_with_model(
+            home.path(),
+            &endpoint,
+            Some(&image),
+            Some(QuantumModelRoute {
+                base_url: &model_endpoint,
+                key_file: &model_key,
+                model: "zai/GLM-4.7",
+            }),
+        )
+        .expect("start Quantum work_server"),
+    );
+    let headers = {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            "x-decepticon-work-auth",
+            data_encoding::HEXLOWER
+                .encode(&HTTP_SECRET)
+                .parse()
+                .unwrap(),
+        );
+        headers
+    };
+    let http = reqwest::Client::builder()
+        .no_proxy()
+        .default_headers(headers)
+        .build()
+        .unwrap();
+    let started = Instant::now();
+    let result: Result<(SandboxBinding, serde_json::Value), String> = async {
+        let process = process.as_ref().expect("Quantum work_server");
+        let admission_url = format!(
+            "{}/v1/works/{}/execution-intents/{}/admission",
+            process.url,
+            id.as_str(),
+            intent.id
+        );
+        let invocation_url = format!(
+            "{}/v1/works/{}/execution-intents/{}/quantum-invocations",
+            process.url,
+            id.as_str(),
+            intent.id
+        );
+        let run_url = format!(
+            "{}/v1/works/{}/execution-intents/{}/quantum-run",
+            process.url,
+            id.as_str(),
+            intent.id
+        );
+        let admission_deadline = Instant::now() + StdDuration::from_secs(180);
+        loop {
+            let response = http
+                .post(&admission_url)
+                .body("")
+                .send()
+                .await
+                .map_err(|error| format!("Quantum admission request: {error}"))?;
+            match response.status() {
+                StatusCode::OK => break,
+                StatusCode::ACCEPTED | StatusCode::SERVICE_UNAVAILABLE
+                    if Instant::now() < admission_deadline =>
+                {
+                    tokio::time::sleep(StdDuration::from_millis(500)).await;
+                }
+                status => {
+                    return Err(format!(
+                        "Quantum admission stopped at {status}: {}",
+                        response.text().await.unwrap_or_default()
+                    ));
+                }
+            }
+        }
+        let binding = store
+            .sandbox_binding(&id)
+            .await
+            .map_err(|error| format!("read Quantum binding: {error}"))?
+            .ok_or_else(|| "Quantum admission has no binding".to_owned())?;
+        let request_id = uuid::Uuid::new_v4().to_string();
+        let invocation = http
+            .post(&invocation_url)
+            .json(&serde_json::json!({
+                "operation": "start",
+                "request_id": request_id
+            }))
+            .send()
+            .await
+            .map_err(|error| format!("Quantum invocation request: {error}"))?;
+        if invocation.status() != StatusCode::OK {
+            return Err(format!(
+                "Quantum invocation returned {}: {}",
+                invocation.status(),
+                invocation.text().await.unwrap_or_default()
+            ));
+        }
+        let invocation = invocation
+            .json::<serde_json::Value>()
+            .await
+            .map_err(|error| format!("Quantum invocation body: {error}"))?;
+        if invocation["run_id"].as_str().is_none()
+            || !matches!(invocation["status"].as_str(), Some("preparing" | "running"))
+        {
+            return Err(format!(
+                "Quantum invocation response is invalid: {invocation}"
+            ));
+        }
+        let run_deadline = Instant::now() + StdDuration::from_secs(90);
+        loop {
+            let run = http
+                .get(&run_url)
+                .send()
+                .await
+                .map_err(|error| format!("Quantum run readback: {error}"))?
+                .error_for_status()
+                .map_err(|error| format!("Quantum run readback status: {error}"))?
+                .json::<serde_json::Value>()
+                .await
+                .map_err(|error| format!("Quantum run readback body: {error}"))?;
+            match run["status"].as_str() {
+                Some("completed") => break Ok((binding, run)),
+                Some("failed" | "cancelled" | "outcome_unknown") => {
+                    break Err(format!("Quantum run ended unsuccessfully: {run}"));
+                }
+                _ if Instant::now() < run_deadline => {
+                    tokio::time::sleep(StdDuration::from_millis(100)).await;
+                }
+                _ => break Err(format!("Quantum run did not finish before timeout: {run}")),
+            }
+        }
+    }
+    .await;
+
+    let stop = process
+        .take()
+        .expect("Quantum work_server")
+        .stop()
+        .map_err(|error| format!("stop Quantum work_server: {error}"));
+    let binding = result.as_ref().ok().map(|(binding, _)| binding);
+    let cleanup = cleanup_live_owned(&cleanup_client, &target, binding).await;
+    model_server.abort();
+    if let Err(error) = stop {
+        panic!("Quantum work_server stop failed after {result:?}: {error}");
+    }
+    if let Err(error) = cleanup {
+        panic!("live Quantum cleanup failed after {result:?}: {error}");
+    }
+    let (binding, run) = result.expect("live Quantum invocation completes");
+    let events = run["events"].as_array().expect("Quantum event list");
+    let kinds = events
+        .iter()
+        .filter_map(|event| event["kind"].as_str())
+        .collect::<Vec<_>>();
+    for expected in [
+        "attempt_claimed",
+        "attempt_dispatched",
+        "observation",
+        "attempt_completed",
+    ] {
+        assert!(kinds.contains(&expected), "missing {expected}: {kinds:?}");
+    }
+    let requests = model_requests.lock().expect("model requests");
+    assert_eq!(requests.len(), 1, "unexpected model requests: {requests:?}");
+    let messages = requests[0]["messages"]
+        .as_array()
+        .expect("production model messages");
+    assert!(
+        messages.iter().any(|message| {
+            message["role"] == "user"
+                && message["content"].as_str()
+                    == Some("Begin the approved engagement. Read /workspace/plan/roe.json before target-facing work and stay within that scope.")
+        }),
+        "approved input did not reach the production graph"
+    );
+    assert!(
+        requests[0]["tools"]
+            .as_array()
+            .is_some_and(|tools| !tools.is_empty()),
+        "production graph exposed no work-bound tools"
+    );
+    println!(
+        "live Quantum invocation workspace={} sandbox={} binding_digest={} events={} model_requests=1 elapsed_ms={} final_owned_inventory=0",
+        binding.workspace_name,
+        binding.sandbox_name,
+        binding.binding_digest,
+        events.len(),
+        started.elapsed().as_millis()
     );
 }

@@ -10,7 +10,11 @@ import (
 
 func (c *Compose) query(args ...string) ([]byte, error) {
 	command := exec.Command(c.Runtime.Bin, append(c.baseArgs(), args...)...)
-	command.Env = c.composeEnv()
+	var err error
+	command.Env, err = c.composeEnv()
+	if err != nil {
+		return nil, err
+	}
 	output, err := command.Output()
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {

@@ -43,8 +43,13 @@ static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
         .expect("recorded payload catalog is valid JSON")
 });
 
-type PayloadCache = HashMap<PathBuf, (Option<SystemTime>, Arc<Vec<PayloadBundle>>)>;
-static CACHE: LazyLock<Mutex<PayloadCache>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+#[derive(Default)]
+struct PayloadCache {
+    epoch: u64,
+    entries: HashMap<PathBuf, (Option<SystemTime>, Arc<Vec<PayloadBundle>>)>,
+}
+
+static CACHE: LazyLock<Mutex<PayloadCache>> = LazyLock::new(|| Mutex::new(PayloadCache::default()));
 
 fn classify_dir(name: &str) -> Option<String> {
     let key = name.trim().to_lowercase();
@@ -193,40 +198,57 @@ pub fn merged_payloads(root: Option<&Path>) -> Arc<Vec<PayloadBundle>> {
     let Some(repo) = confined_repo(root, REPO_SLUG) else {
         return Arc::new(CATALOG.bundled.clone());
     };
-    let modified = fs::metadata(&repo)
-        .and_then(|metadata| metadata.modified())
-        .ok();
-    if let Some((_, rows)) = CACHE
-        .lock()
-        .expect("payload cache mutex")
-        .get(&repo)
-        .filter(|(cached_modified, _)| *cached_modified == modified)
-    {
-        return rows.clone();
-    }
-    let mut rows = Vec::new();
-    let mut seen = HashSet::new();
-    for row in CATALOG
-        .bundled
-        .iter()
-        .cloned()
-        .chain(ingested_payloads(&repo))
-    {
-        if seen.insert((row.vuln_class.clone(), row.payload.clone())) {
-            rows.push(row);
+    let mut latest = Arc::new(CATALOG.bundled.clone());
+    for _ in 0..super::CACHE_LOAD_ATTEMPTS {
+        let modified = fs::metadata(&repo)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        let epoch = {
+            let cache = CACHE.lock().expect("payload cache mutex");
+            if let Some((_, rows)) = cache
+                .entries
+                .get(&repo)
+                .filter(|(cached_modified, _)| *cached_modified == modified)
+            {
+                return rows.clone();
+            }
+            cache.epoch
+        };
+        let mut rows = Vec::new();
+        let mut seen = HashSet::new();
+        for row in CATALOG
+            .bundled
+            .iter()
+            .cloned()
+            .chain(ingested_payloads(&repo))
+        {
+            if seen.insert((row.vuln_class.clone(), row.payload.clone())) {
+                rows.push(row);
+            }
         }
+        let rows = Arc::new(rows);
+        super::pause_reference_read(root);
+        let modified_after = fs::metadata(&repo)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        latest = Arc::clone(&rows);
+        let mut cache = CACHE.lock().expect("payload cache mutex");
+        if cache.epoch != epoch || modified_after != modified {
+            continue;
+        }
+        cache
+            .entries
+            .insert(repo.clone(), (modified, Arc::clone(&rows)));
+        return rows;
     }
-    let rows = Arc::new(rows);
-    CACHE
-        .lock()
-        .expect("payload cache mutex")
-        .insert(repo, (modified, rows.clone()));
-    rows
+    latest
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
     if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
-        CACHE.lock().expect("payload cache mutex").remove(&repo);
+        let mut cache = CACHE.lock().expect("payload cache mutex");
+        cache.epoch = cache.epoch.wrapping_add(1);
+        cache.entries.remove(&repo);
     }
 }
 

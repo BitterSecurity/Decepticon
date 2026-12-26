@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           id=$(docker image inspect decepticon-litellm:uid-qualification --format '{{.Id}}')
-          python3 scripts/maintenance/qualify_litellm_uid.py "$id" --expected-uid 0 --expected-arch "$ARCH"
+          python3 scripts/maintenance/qualify_litellm_uid.py "$id" --expected-uid 10001 --expected-arch "$ARCH" --credential-layout managed
       - name: Qualify optional immutable registry candidate
         if: env.CANDIDATE != ''
         run: |

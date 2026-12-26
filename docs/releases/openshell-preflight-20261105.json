@@ -105,7 +105,7 @@
     }
   },
   "packageBuild": {
-    "command": "bash /home/catow/.local/bin/with-build-slot uv build --all-packages --out-dir <private-candidate-directory>",
+    "command": "bash $HOME/.local/bin/with-build-slot uv build --all-packages --out-dir <private-candidate-directory>",
     "exitCode": 0,
     "version": "0.0.0 local sentinel; not a release",
     "files": {

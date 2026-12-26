@@ -4,7 +4,9 @@ This current ownership map replaces the old prompt-line inventory. Line-number
 snapshots and retired skill instructions are not runtime contracts. Read the
 [extension contract](design/extension-contract.md) before adding an agent, skill,
 workflow or client adapter, and [file conventions](agent-file-conventions.md) for
-workspace storage and presentation.
+workspace storage and presentation. Process, client, runtime, store, and
+install owners are recorded in the [A1 system map](architecture/system-map.md).
+This page remains the workspace-artifact map.
 
 All paths below are relative to the engagement workspace.
 

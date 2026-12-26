@@ -31,7 +31,7 @@ An independent reviewer inspected the source against merged base `d7ea8e81`. The
 
 An in-memory API route is not an installed Decepticon graph server. No real
 model dispatch, Postgres persistence, service process ownership, workspace
-authorization, transcript recovery or Manul desktop flow is measured in this
+authorization, transcript recovery or desktop flow is measured in this
 unit. The search uses a read-only POST route; the CLI does not add an execution
 grant. The caller-supplied engagement filter and returned metadata are not
 authorization evidence.

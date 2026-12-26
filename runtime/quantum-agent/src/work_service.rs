@@ -13,23 +13,86 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
+use tokio::sync::watch;
 
+use crate::quantum_invocation::{
+    LiveQuantumRuntimeBackend, QuantumInvocationStatus, QuantumInvoker,
+};
 use crate::sandbox::work_reconciliation::ReconcileOutcome;
 pub use crate::sandbox::work_reconciliation::ReconciliationRunner;
 pub use crate::sandbox::work_runtime::WorkRuntimeRegistry;
 use crate::work_intake::IntakeEngine;
+use crate::work_quantum::{
+    SupportedWorkGraph, WorkGraphCatalog, WorkGraphConfig, WorkQuantumError,
+    WorkQuantumInvokeRequest, WorkQuantumRuntime,
+};
 use crate::work_store::{
     ApprovalPreview, DraftSave, ExecutionIntent, ExpectedCandidate, ExpectedTurn, FirstMessage,
-    IntakeTurn, PinnedSandboxImage, RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict,
+    IntakeTurn, PinnedSandboxImage, ProcessInstanceId, QuantumEvent, QuantumEventKind,
+    QuantumRunState, RoeApproval, RoeCandidate, RuntimeAttachError, RuntimeConflict,
     RuntimeMissing, SandboxReconciliation, SandboxReconciliationClaimOutcome,
     SandboxReconciliationState, ScopeDraft, StartExecution, Work, WorkId, WorkState, WorkStore,
     WorkStoreError,
 };
+use serde_json::{Value, json};
 
 const HEADER: &str = "x-decepticon-work-auth";
 // JSON may encode every message byte and all 128 request-ID bytes as six-byte escapes.
 const MAX_BODY_BYTES: usize = 6 * 1_048_576 + 1_024;
 const MAX_PAGE_SIZE: u32 = 100;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WorkServiceShutdownReason {
+    QuantumOwnerFailed,
+}
+
+impl std::fmt::Display for WorkServiceShutdownReason {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::QuantumOwnerFailed => "quantum invocation owner failed",
+        })
+    }
+}
+
+#[derive(Clone)]
+pub struct WorkServiceShutdown {
+    requested: watch::Sender<Option<WorkServiceShutdownReason>>,
+}
+
+impl WorkServiceShutdown {
+    pub fn new() -> Self {
+        let (requested, _) = watch::channel(None);
+        Self { requested }
+    }
+
+    pub fn request(&self, reason: WorkServiceShutdownReason) {
+        if self.requested.borrow().is_none() {
+            self.requested.send_replace(Some(reason));
+        }
+    }
+
+    pub fn subscribe(&self) -> watch::Receiver<Option<WorkServiceShutdownReason>> {
+        self.requested.subscribe()
+    }
+
+    pub async fn requested(&self) -> WorkServiceShutdownReason {
+        let mut requested = self.subscribe();
+        loop {
+            if let Some(reason) = *requested.borrow_and_update() {
+                return reason;
+            }
+            if requested.changed().await.is_err() {
+                panic!("work service shutdown sender dropped without a fatal reason");
+            }
+        }
+    }
+}
+
+impl Default for WorkServiceShutdown {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[derive(Clone)]
 struct ServiceState {
@@ -43,6 +106,7 @@ pub struct WorkExecutionRuntime {
     sandbox_image: Option<PinnedSandboxImage>,
     reconciliation_runner: Option<ReconciliationRunner>,
     runtime_registry: Option<Arc<WorkRuntimeRegistry>>,
+    quantum: Option<Arc<WorkQuantumRuntime>>,
 }
 
 impl WorkExecutionRuntime {
@@ -54,11 +118,38 @@ impl WorkExecutionRuntime {
             sandbox_image,
             reconciliation_runner,
             runtime_registry: None,
+            quantum: None,
         }
     }
 
     pub fn with_runtime_registry(mut self, registry: Arc<WorkRuntimeRegistry>) -> Self {
         self.runtime_registry = Some(registry);
+        self
+    }
+
+    pub fn with_quantum_model_route(
+        mut self,
+        store: WorkStore,
+        registry: Arc<WorkRuntimeRegistry>,
+        process_id: ProcessInstanceId,
+        route: crate::model_route::ResolvedModelRoute,
+        shutdown: WorkServiceShutdown,
+    ) -> Result<Self, String> {
+        let config = WorkGraphConfig::new(route.base_url, route.key_file, route.assignments)?;
+        let catalog = WorkGraphCatalog::new(config);
+        let backend = LiveQuantumRuntimeBackend::new(registry, catalog);
+        let invoker = QuantumInvoker::new(store.clone(), process_id, backend, shutdown.clone())
+            .map_err(|error| error.to_string())?;
+        let pin = SupportedWorkGraph::WorkV1
+            .pin()
+            .map_err(|error| error.to_string())?;
+        self.quantum = Some(Arc::new(WorkQuantumRuntime::new(store, pin, invoker)));
+        Ok(self)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_quantum_runtime(mut self, runtime: Arc<WorkQuantumRuntime>) -> Self {
+        self.quantum = Some(runtime);
         self
     }
 }
@@ -305,6 +396,36 @@ struct IntakePage {
 }
 
 #[derive(Deserialize)]
+struct QuantumEventPage {
+    page_size: Option<u16>,
+    after_sequence: Option<u64>,
+}
+
+#[derive(Serialize)]
+struct WorkQuantumInvocationView {
+    run_id: String,
+    revision: u64,
+    status: &'static str,
+}
+
+#[derive(Serialize)]
+struct WorkQuantumEventView {
+    sequence: u64,
+    kind: &'static str,
+    created_at: String,
+    content: Value,
+}
+
+#[derive(Serialize)]
+struct WorkQuantumRunView {
+    run_id: String,
+    revision: u64,
+    status: &'static str,
+    events: Vec<WorkQuantumEventView>,
+    next_after: u64,
+}
+
+#[derive(Deserialize)]
 struct SubmitIntakeTurnRequest {
     request_id: String,
     content: String,
@@ -379,6 +500,23 @@ fn runtime_error(error_value: RuntimeAttachError) -> (StatusCode, Json<ErrorView
             error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured")
         }
         RuntimeAttachError::NotAttached => error(StatusCode::NOT_FOUND, "runtime_not_attached"),
+    }
+}
+
+fn quantum_error(error_value: WorkQuantumError) -> (StatusCode, Json<ErrorView>) {
+    match error_value {
+        WorkQuantumError::InvalidInput => error(StatusCode::BAD_REQUEST, "invalid_input"),
+        WorkQuantumError::Authorization => {
+            error(StatusCode::PRECONDITION_FAILED, "authorization_not_live")
+        }
+        WorkQuantumError::Conflict => error(StatusCode::CONFLICT, "needs_attention"),
+        WorkQuantumError::DurableState => error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error"),
+        WorkQuantumError::Invocation(
+            crate::quantum_invocation::QuantumInvocationError::RequestConflict,
+        ) => error(StatusCode::CONFLICT, "request_conflict"),
+        WorkQuantumError::Invocation(_) => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "execution_unavailable")
+        }
     }
 }
 
@@ -851,6 +989,209 @@ async fn current_execution_runtime(
     Ok(Json(runtime_view(&binding, "attached")))
 }
 
+fn invocation_status(status: QuantumInvocationStatus) -> &'static str {
+    match status {
+        QuantumInvocationStatus::Preparing => "preparing",
+        QuantumInvocationStatus::Running { .. } => "running",
+        QuantumInvocationStatus::Cancelling => "cancelling",
+        QuantumInvocationStatus::Completed => "completed",
+        QuantumInvocationStatus::Paused => "paused",
+        QuantumInvocationStatus::Failed { .. } => "failed",
+        QuantumInvocationStatus::Cancelled => "cancelled",
+        QuantumInvocationStatus::OutcomeUnknown { .. } => "outcome_unknown",
+    }
+}
+
+fn durable_run_status(status: QuantumRunState) -> &'static str {
+    match status {
+        QuantumRunState::Ready => "ready",
+        QuantumRunState::Claimed => "claimed",
+        QuantumRunState::Running => "running",
+        QuantumRunState::Retryable => "retryable",
+        QuantumRunState::Paused => "paused",
+        QuantumRunState::CancelRequested => "cancel_requested",
+        QuantumRunState::Completed => "completed",
+        QuantumRunState::Failed => "failed",
+        QuantumRunState::Cancelled => "cancelled",
+        QuantumRunState::OutcomeUnknown => "outcome_unknown",
+    }
+}
+
+fn execution_content(event: &QuantumEvent) -> Value {
+    match event.kind {
+        QuantumEventKind::Observation => observation_content(&event.payload),
+        QuantumEventKind::EventBudgetExhausted => json!({"type": "budget", "exhausted": true}),
+        kind => json!({"type": "status", "status": redacted_event_kind(kind)}),
+    }
+}
+
+fn interrupted_content(body: &Value) -> Value {
+    let questions = body.get("questions").cloned().unwrap_or_else(|| json!([]));
+    if questions.as_array().is_some_and(|items| !items.is_empty()) {
+        return json!({
+            "type": "ask_user_question",
+            "count": body.get("count").and_then(Value::as_u64).unwrap_or(0),
+            "questions": questions,
+        });
+    }
+    let pause_code = body
+        .get("pause_code")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty());
+    let pause_detail = body
+        .get("pause_detail")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty());
+    if pause_code.is_some() || pause_detail.is_some() {
+        json!({
+            "type": "status",
+            "status": "paused",
+            "kind": "decepticon.time_window",
+            "code": pause_code,
+            "detail": pause_detail,
+        })
+    } else {
+        json!({
+            "type": "status",
+            "status": "interrupted",
+            "count": body.get("count").and_then(Value::as_u64).unwrap_or(0),
+        })
+    }
+}
+
+fn observation_content(payload: &Value) -> Value {
+    let kind = payload.get("kind").and_then(Value::as_str).unwrap_or("");
+    let body = payload.get("body").cloned().unwrap_or(Value::Null);
+    match kind {
+        "assistant_text" => json!({
+            "type": "ai_message",
+            "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+            "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+        }),
+        "tool_lifecycle" => {
+            let tool_name = body.get("tool_name").and_then(Value::as_str);
+            let bash = matches!(tool_name, Some("execute" | "bash" | "bash_output"));
+            json!({
+                "type": if bash { "bash_result" } else { "tool_result" },
+                "tool_name": tool_name,
+                "phase": body.get("phase").and_then(Value::as_str).unwrap_or(""),
+                "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+                "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+            })
+        }
+        "interrupted" => interrupted_content(&body),
+        "subagent" => json!({
+            "type": body.get("event").and_then(Value::as_str).unwrap_or("subagent"),
+            "agent": body.get("agent").and_then(Value::as_str).unwrap_or(""),
+            "content": body.get("text").and_then(Value::as_str).unwrap_or(""),
+            "tool_name": body.get("tool_name").cloned().unwrap_or(Value::Null),
+            "tool_args": body.get("tool_args").and_then(Value::as_str).unwrap_or(""),
+            "status": body.get("status").cloned().unwrap_or(Value::Null),
+            "truncated": body.get("truncated").and_then(Value::as_bool).unwrap_or(false),
+        }),
+        "budget" => json!({
+            "type": "budget",
+            "kind": body.get("type").and_then(Value::as_str).unwrap_or("budget_usage"),
+            "spent_usd": body.get("spent_usd").cloned().unwrap_or(Value::Null),
+            "cap_usd": body.get("cap_usd").cloned().unwrap_or(Value::Null),
+            "used_pct": body.get("used_pct").cloned().unwrap_or(Value::Null),
+        }),
+        "graph_stopped" => json!({
+            "type": "status",
+            "status": body.get("outcome").and_then(Value::as_str).unwrap_or("stopped"),
+        }),
+        _ => json!({"type": "status", "status": "observation"}),
+    }
+}
+
+fn redacted_event_kind(kind: QuantumEventKind) -> &'static str {
+    match kind {
+        QuantumEventKind::AttemptClaimed => "attempt_claimed",
+        QuantumEventKind::AttemptDispatched => "attempt_dispatched",
+        QuantumEventKind::FailedBeforeDispatch => "failed_before_dispatch",
+        QuantumEventKind::AttemptCompleted => "attempt_completed",
+        QuantumEventKind::AttemptFailed => "attempt_failed",
+        QuantumEventKind::AttemptPaused => "attempt_paused",
+        QuantumEventKind::CancelRequested => "cancel_requested",
+        QuantumEventKind::AttemptCancelled => "attempt_cancelled",
+        QuantumEventKind::OutcomeUnknown => "outcome_unknown",
+        QuantumEventKind::Observation => "observation",
+        QuantumEventKind::EventBudgetExhausted => "event_budget_exhausted",
+    }
+}
+
+async fn invoke_quantum(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+    body: Result<Json<WorkQuantumInvokeRequest>, JsonRejection>,
+) -> ApiResult<Json<WorkQuantumInvocationView>> {
+    let Json(body) = body.map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_input"))?;
+    let work_id = parse_id(&work)?;
+    let runtime = state
+        .execution
+        .quantum
+        .as_ref()
+        .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "execution_not_configured"))?;
+    let (request_id, operation) = body.into_parts().map_err(quantum_error)?;
+    let invocation = runtime
+        .invoke(&work_id, &intent, request_id, operation)
+        .await
+        .map_err(quantum_error)?;
+    let run = state
+        .store
+        .quantum_run(invocation.run_id())
+        .await
+        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error"))?
+        .ok_or_else(|| error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error"))?;
+    Ok(Json(WorkQuantumInvocationView {
+        run_id: run.id.to_string(),
+        revision: run.revision,
+        status: invocation_status(invocation.status()),
+    }))
+}
+
+async fn quantum_run_readback(
+    State(state): State<Arc<ServiceState>>,
+    Path((work, intent)): Path<(String, String)>,
+    Query(page): Query<QuantumEventPage>,
+) -> ApiResult<Json<WorkQuantumRunView>> {
+    let work_id = parse_id(&work)?;
+    let run = state
+        .store
+        .quantum_run_for_work(&work_id)
+        .await
+        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error"))?
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, "not_found"))?;
+    if run.intent_id != intent {
+        return Err(error(StatusCode::NOT_FOUND, "not_found"));
+    }
+    let page_size = page.page_size.unwrap_or(100);
+    let page_size = std::num::NonZeroU16::new(page_size)
+        .filter(|limit| limit.get() <= 100)
+        .ok_or_else(|| error(StatusCode::BAD_REQUEST, "invalid_input"))?;
+    let events = state
+        .store
+        .quantum_run_events(&run.id, page.after_sequence.unwrap_or(0), page_size)
+        .await
+        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "storage_error"))?;
+    Ok(Json(WorkQuantumRunView {
+        run_id: run.id.to_string(),
+        revision: run.revision,
+        status: durable_run_status(run.state),
+        events: events
+            .events
+            .into_iter()
+            .map(|event| WorkQuantumEventView {
+                sequence: event.sequence,
+                kind: redacted_event_kind(event.kind),
+                created_at: event.created_at.clone(),
+                content: execution_content(&event),
+            })
+            .collect(),
+        next_after: events.next_after,
+    }))
+}
+
 /// Caller supplies a 32-byte secret over a host-only channel; only its lowercase
 /// hex representation is accepted on requests. The secret is never logged.
 pub fn router(store: WorkStore, secret: [u8; 32]) -> Router {
@@ -962,6 +1303,14 @@ fn routes(
             "/v1/works/{work}/execution-intents/{intent}/runtime",
             post(attach_execution_runtime).get(current_execution_runtime),
         )
+        .route(
+            "/v1/works/{work}/execution-intents/{intent}/quantum-invocations",
+            post(invoke_quantum),
+        )
+        .route(
+            "/v1/works/{work}/execution-intents/{intent}/quantum-run",
+            get(quantum_run_readback),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
     (routes, state)
 }
@@ -969,6 +1318,63 @@ fn routes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn interrupted_observations_keep_question_and_time_window_kinds() {
+        let question = observation_content(&json!({
+            "kind": "interrupted",
+            "body": {
+                "count": 1,
+                "questions": [{
+                    "id": "ask-1",
+                    "question": "Choose the engagement mode",
+                    "header": "Mode",
+                    "options": [{"label": "Internal", "description": "Internal only"}],
+                    "multi_select": false,
+                    "allow_other": true
+                }]
+            }
+        }));
+        assert_eq!(question["type"], "ask_user_question");
+        assert_eq!(question["questions"][0]["header"], "Mode");
+        assert_eq!(question["questions"][0]["options"][0]["label"], "Internal");
+
+        let pause = observation_content(&json!({
+            "kind": "interrupted",
+            "body": {
+                "count": 1,
+                "questions": [],
+                "pause_code": "BLACKOUT_WINDOW",
+                "pause_detail": "falls inside blackout window"
+            }
+        }));
+        assert_eq!(pause["type"], "status");
+        assert_eq!(pause["kind"], "decepticon.time_window");
+        assert_eq!(pause["code"], "BLACKOUT_WINDOW");
+        assert_ne!(pause["type"], "ask_user_question");
+
+        let empty = observation_content(&json!({
+            "kind": "interrupted",
+            "body": {"count": 1, "questions": []}
+        }));
+        assert_eq!(empty["type"], "status");
+        assert_eq!(empty["status"], "interrupted");
+
+        let subagent = observation_content(&json!({
+            "kind": "subagent",
+            "body": {
+                "event": "subagent_message",
+                "agent": "recon",
+                "text": "Recon specialist reply",
+                "tool_name": null,
+                "tool_args": null,
+                "status": null,
+                "truncated": false
+            }
+        }));
+        assert_eq!(subagent["type"], "subagent_message");
+        assert_eq!(subagent["content"], "Recon specialist reply");
+    }
 
     #[test]
     fn runtime_errors_have_a_complete_bounded_http_mapping() {

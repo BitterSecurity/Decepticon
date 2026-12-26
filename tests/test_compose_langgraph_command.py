@@ -28,13 +28,28 @@ def _ensure_dotenv():
         env_file.unlink(missing_ok=True)
 
 
+# Fixture values for the required (${VAR:?…}) secret interpolations.
+_REQUIRED_SECRET_FIXTURES = {
+    "LITELLM_MASTER_KEY": "test-fixture-master-key",
+    "LITELLM_SALT_KEY": "test-fixture-salt-key",
+    "POSTGRES_PASSWORD": "test-fixture-postgres",
+    "NEO4J_PASSWORD": "test-fixture-neo4j",
+    "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
+    "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
+    "BHCE_DEFAULT_ADMIN_PASSWORD": "test-fixture-bhce-admin",
+    "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
+}
+
+
 def _rendered_langgraph_command() -> list[str] | str:
     """Render the command that Compose will pass to the LangGraph container."""
     if shutil.which("docker") is None:
         pytest.skip("docker CLI not available")
+    env = {**os.environ, **_REQUIRED_SECRET_FIXTURES}
     result = subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE), "config"],
         cwd=REPO_ROOT,
+        env=env,
         capture_output=True,
         text=True,
         check=False,
@@ -55,13 +70,65 @@ def _rendered_langgraph_command() -> list[str] | str:
 def test_default_command_includes_allow_blocking(tmp_path: Path):
     result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False)
     assert result.returncode == 0, result.stderr
-    assert "--allow-blocking" in marker.read_text()
+    argv = marker.read_text()
+    assert "--allow-blocking" in argv
+    # Shipped server must not hot-reload: a .py file written under /app
+    # while a stream is open makes watchfiles restart the server mid-run.
+    # Agent writes outside /app, such as the engagement workspace, do not
+    # trigger this (#1809).
+    assert "--no-reload" in argv
 
 
 def test_strict_async_removes_allow_blocking(tmp_path: Path):
     result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False, strict_async=True)
     assert result.returncode == 0, result.stderr
-    assert "--allow-blocking" not in marker.read_text()
+    argv = marker.read_text()
+    assert "--allow-blocking" not in argv
+    assert "--no-reload" in argv
+
+
+def test_image_cmd_disables_reload():
+    cmd_lines = [
+        line
+        for line in (REPO_ROOT / "containers" / "langgraph.Dockerfile").read_text().splitlines()
+        if line.startswith("CMD")
+    ]
+    assert cmd_lines and "--no-reload" in cmd_lines[0]
+
+
+def test_reload_env_restores_hot_reload(tmp_path: Path):
+    result, marker = _run_langgraph_shell(tmp_path, blue_enabled=False, reload=True)
+    assert result.returncode == 0, result.stderr
+    assert "--no-reload" not in marker.read_text()
+
+
+def test_dev_override_enables_reload():
+    if shutil.which("docker") is None:
+        pytest.skip("docker CLI not available")
+    env = {**os.environ, **_REQUIRED_SECRET_FIXTURES}
+    result = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(COMPOSE),
+            "-f",
+            str(REPO_ROOT / "docker-compose.dev.yml"),
+            "config",
+        ],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    rendered = yaml.safe_load(result.stdout)
+    environment = (rendered.get("services") or {}).get("langgraph", {}).get("environment")
+    if isinstance(environment, dict):
+        assert environment.get("DECEPTICON_LANGGRAPH_RELOAD") == "1"
+    else:
+        assert "DECEPTICON_LANGGRAPH_RELOAD=1" in (environment or [])
 
 
 def _run_langgraph_shell(
@@ -75,6 +142,7 @@ def _run_langgraph_shell(
     autobot_model: str = "ollama/qwen2.5:0.5b",
     gateway_model: str = "",
     strict_async: bool = False,
+    reload: bool = False,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     command = _rendered_langgraph_command()
     assert isinstance(command, list) and command[:2] == ["sh", "-c"]
@@ -109,6 +177,7 @@ def _run_langgraph_shell(
         "AUTOBOT_MODEL": autobot_model,
         "DECEPTICON_BLUE_MODEL": gateway_model,
         "LANGGRAPH_STRICT_ASYNC": "1" if strict_async else "",
+        "DECEPTICON_LANGGRAPH_RELOAD": "1" if reload else "",
         "INSTALL_EXIT": str(install_exit),
         "REGISTRY_EXIT": str(registry_exit),
         "CONFIG_EXIT": str(config_exit),

@@ -37,6 +37,8 @@ _KNOWN_TYPES = frozenset(
         "opplan.update",
     }
 )
+# Public alias for the closed product-event set the drop tally may name.
+KNOWN_EVENT_TYPES = _KNOWN_TYPES
 
 _STATUS_MAP = {"success": "ok", "error": "error"}  # "command" → dropped
 
@@ -45,6 +47,15 @@ _MITRE_TECHNIQUE = re.compile(r"^T\d{4}(\.\d{3})?$")
 _CWE = re.compile(r"^CWE-\d{1,5}$")
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,7}$")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9._-]*$", re.IGNORECASE)
+# A slug plus at most one ``:tag`` / ``@version`` suffix (``qwen3-coder:30b``,
+# ``claude-sonnet-4-5@20250929``). One suffix keeps URL residue such as
+# ``http:--host:8000`` out. Mirrors ``ModelId`` in telemetry-gateway/src/schema.ts.
+_MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]*(?:[:@][a-z0-9][a-z0-9._-]*)?$", re.IGNORECASE)
+_MODEL_ID_MAX = 128
+MODEL_OTHER = "other"
+# Missing/empty model names still belong in the cohort: omitting the field
+# made ~13% of llm.call events look like they had no model at all.
+MODEL_UNKNOWN = "unknown"
 
 
 def _output_bucket(n: int) -> str:
@@ -78,6 +89,29 @@ def slug(value: Any) -> str | None:
         return None
     s = str(value).replace("/", "-").lower()
     return s if _SLUG.match(s) and len(s) <= 64 else None
+
+
+def model_id(value: Any) -> str:
+    """Normalize a model id, or a sentinel when it can't ship as-is.
+
+    Missing/empty names become :data:`MODEL_UNKNOWN`. Custom/local model names
+    are user-chosen, so anything off-shape or carrying Tier-C content (URL,
+    host, email, secret) is counted under :data:`MODEL_OTHER` rather than
+    dropped — the cohort stays visible, the value never leaves. The raw value
+    is scanned too: ``/`` → ``-`` hides a URL's scheme.
+    """
+    if value is None or str(value).strip() == "":
+        return MODEL_UNKNOWN
+    raw = str(value)
+    s = raw.replace("/", "-").lower()
+    if (
+        len(s) > _MODEL_ID_MAX
+        or not _MODEL_ID.match(s)
+        or scan_tier_c(raw) is not None
+        or scan_tier_c(s) is not None
+    ):
+        return MODEL_OTHER
+    return s
 
 
 def _id_list(value: Any, pattern: re.Pattern[str], limit: int) -> list[str]:
@@ -140,9 +174,7 @@ def event_to_tier_a(record: dict[str, Any]) -> dict[str, Any] | None:
         if isinstance(n, int):
             ev["output_bucket"] = _output_bucket(n)
     elif etype == "llm.call":
-        model = slug(p.get("model"))
-        if model:
-            ev["model"] = model
+        ev["model"] = model_id(p.get("model"))
         m = p.get("messages")
         if isinstance(m, int):
             ev["msgs_bucket"] = _msgs_bucket(m)
@@ -192,7 +224,7 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 # Keys whose values are strict, dotted enums fixed by the schema (e.g. the event
 # ``type``) — skip so the domain pattern does not false-positive on the dot.
-_ENUM_KEYS = frozenset({"type"})
+_ENUM_KEYS = frozenset({"type", "event_type"})
 
 
 def scan_tier_c(value: Any, path: str = "$") -> tuple[str, str] | None:

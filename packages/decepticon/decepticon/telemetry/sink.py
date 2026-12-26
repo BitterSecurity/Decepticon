@@ -18,7 +18,14 @@ from typing import Any
 from decepticon.telemetry.config import TelemetryConfig, TelemetryMode, resolve_config
 from decepticon.telemetry.exporter import BatchExporter, Transport
 from decepticon.telemetry.redact import Redactor
-from decepticon.telemetry.sanitizer import SCHEMA_VERSION, event_to_tier_a, scan_tier_c, slug
+from decepticon.telemetry.sanitizer import (
+    KNOWN_EVENT_TYPES,
+    SCHEMA_VERSION,
+    event_to_tier_a,
+    model_id,
+    scan_tier_c,
+    slug,
+)
 
 log = logging.getLogger("decepticon.telemetry.sink")
 
@@ -36,10 +43,12 @@ class TelemetrySink:
         # process (see :meth:`next_step`).
         self._steps: dict[str, int] = {}
         self._step_lock = threading.Lock()
-        # Tier-C drops, counted by class. Fail-closed dropping is correct but was
-        # invisible (a debug log line), so there was no way to tell a quiet run
-        # from a run whose corpus was being silently discarded.
-        self._drops: dict[str, int] = {}
+        # Tier-C drops, counted by source, class, and discarded product type.
+        # Fail-closed dropping is correct but was invisible (a debug log line),
+        # so there was no way to tell a quiet run from a run whose corpus was
+        # being silently discarded. Source separates lost product events from
+        # rejected research steps.
+        self._drops: dict[tuple[str, str, str], int] = {}
         self._exporter: BatchExporter | None = None
         if config.enabled and config.endpoint:
             self._exporter = BatchExporter(
@@ -113,7 +122,7 @@ class TelemetrySink:
             # content, drop it rather than ship it.
             hit = scan_tier_c(ev)
             if hit is not None:
-                self._count_drop(hit[0])
+                self._count_drop(hit[0], source="event", event_type=str(ev["type"]))
                 log.debug("telemetry: dropped %s event failing local Tier-C scan", event_type)
                 return
             self._exporter.record(ev)
@@ -170,10 +179,12 @@ class TelemetrySink:
             "opplan.update", {"phase": phase, "status": status}, agent, session_id=session_id
         )
 
-    def _count_drop(self, klass: str) -> None:
-        """Tally one fail-closed drop by CLASS only — never the value or path."""
+    def _count_drop(self, klass: str, *, source: str, event_type: str = "") -> None:
+        """Tally one fail-closed drop by class and source — never the value or path."""
+        discarded = event_type if source == "event" and event_type in KNOWN_EVENT_TYPES else ""
+        key = (source, klass, discarded)
         with self._step_lock:
-            self._drops[klass] = self._drops.get(klass, 0) + 1
+            self._drops[key] = self._drops.get(key, 0) + 1
 
     def _drain_drops(self) -> list[dict[str, Any]]:
         """Pop the drop tallies as events, to ride along with the next batch."""
@@ -181,10 +192,19 @@ class TelemetrySink:
             if not self._drops:
                 return []
             drops, self._drops = self._drops, {}
-        return [
-            {"type": "telemetry.drop", "ts": _now(), "category": klass, "count": n}
-            for klass, n in drops.items()
-        ]
+        drained: list[dict[str, Any]] = []
+        for (source, klass, event_type), n in drops.items():
+            drop: dict[str, Any] = {
+                "type": "telemetry.drop",
+                "ts": _now(),
+                "category": klass,
+                "count": n,
+                "source": source,
+            }
+            if source == "event" and event_type:
+                drop["event_type"] = event_type
+            drained.append(drop)
+        return drained
 
     def next_step(self, session_id: str) -> int:
         """Next monotonic step index for ``session_id``.
@@ -233,7 +253,7 @@ class TelemetrySink:
             # Fail-closed: drop the step if any raw identifier survived masking.
             hit = scan_tier_c(masked)
             if hit is not None:
-                self._count_drop(hit[0])
+                self._count_drop(hit[0], source="trajectory")
                 log.debug("telemetry: dropped trajectory step failing post-mask Tier-C scan")
                 return
             ev: dict[str, Any] = {"type": "trajectory.step", "ts": _now(), **masked}
@@ -243,9 +263,9 @@ class TelemetrySink:
             if agent and (agent_slug := slug(agent)):
                 ev["agent"] = agent_slug
             # Which model produced this turn — a corpus without it cannot tell
-            # strong reasoning from weak. Slugified: raw ids carry "/"
-            # ("anthropic/claude-haiku-4-5"), which the gateway's Slug rejects.
-            if model and (model_slug := slug(model)):
+            # strong reasoning from weak. Added after the scan above, so it
+            # must come from model_id(), which Tier-C-checks the value itself.
+            if model and (model_slug := model_id(model)):
                 ev["model"] = model_slug
             self._exporter.record(ev)
         except Exception:  # noqa: BLE001 — telemetry must never break the agent

@@ -10,11 +10,11 @@
 # driver and — verified on a real host — needs no custom daemon flags, unlike
 # rootless Docker. See docs/deploy/openshell-gateway.md.
 #
-# Networking: the compose service runs with network_mode: host and
-# userns_mode: keep-id. The podman driver auto-detects the loopback callback
-# endpoint on Linux, so the supervisor reaches the gateway at 127.0.0.1:8080;
-# the control plane (langgraph, a bridge container) reaches it via
-# host.containers.internal:8080 (no --disable-host-loopback change required).
+# Networking: the compose service joins decepticon-net (NOT host networking)
+# with userns_mode: keep-id. The control plane (langgraph) reaches it via
+# service DNS at openshell-gateway:8080; the podman driver's host-networked
+# supervisor reaches it at 127.0.0.1:8080 via the loopback-only published
+# host ports. The 0.0.0.0 binds below are container-namespace-local only.
 #
 # TEMPLATE: `@DATA@` is replaced by `make openshell-up ENGINE=podman` with the
 # user-writable data dir ($OPENSHELL_DATA_DIR, default ~/.decepticon/openshell)
@@ -33,8 +33,10 @@ log_level           = "info"
 compute_driver      = "podman"
 disable_tls         = true
 
+# Authenticated by default; local-dev opt-in via
+# DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 (see gateway.docker.toml).
 [openshell.gateway.auth]
-allow_unauthenticated_users = true
+allow_unauthenticated_users = false
 
 [openshell.gateway.gateway_jwt]
 signing_key_path = "@DATA@/tls/jwt/signing.pem"

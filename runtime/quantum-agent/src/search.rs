@@ -9,7 +9,15 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 
 use crate::opplan::ObjectiveStatus;
 
+pub(crate) mod evidence;
 pub mod runtime;
+pub mod specialist_return;
+
+/// Python `TERMINAL_CANDIDATE_STATUSES` for `search_exhausted`.
+pub const TERMINAL_CANDIDATE_STATUSES: [&str; 3] = ["refuted", "blocked", "independently_verified"];
+
+/// Python `TERMINAL_CANDIDATE_STATUS_TEXT`.
+pub const TERMINAL_CANDIDATE_STATUS_TEXT: &str = "refuted, blocked, or independently_verified";
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Version2;
@@ -225,6 +233,14 @@ pub fn ready_objectives(objectives: &[SearchObjective], facts: &[SearchFact]) ->
         })
         .map(|objective| objective.id.clone())
         .collect()
+}
+
+pub fn independently_verified_requires_attestation(
+    document_uuid: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{document_uuid}: independently_verified requires a current verifier attestation of this candidate and live evidence"
+    )
 }
 
 #[cfg(test)]

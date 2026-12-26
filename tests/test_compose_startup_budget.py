@@ -15,6 +15,19 @@ COMPOSE = Path(__file__).resolve().parents[1] / "docker-compose.yml"
 def _rendered_services(tmp_path: Path, env: dict[str, str]) -> dict:
     if shutil.which("docker") is None:
         pytest.skip("Docker CLI is unavailable")
+    # Fixture values for the required (${VAR:?…}) secret interpolations.
+    # Preserves the caller-provided env (incl. the startup-budget override).
+    env = {
+        **env,
+        "LITELLM_MASTER_KEY": "test-fixture-master-key",
+        "LITELLM_SALT_KEY": "test-fixture-salt-key",
+        "POSTGRES_PASSWORD": "test-fixture-postgres",
+        "NEO4J_PASSWORD": "test-fixture-neo4j",
+        "BHCE_POSTGRES_PASSWORD": "test-fixture-bhce-postgres",
+        "BHCE_NEO4J_PASSWORD": "test-fixture-bhce-neo4j",
+        "BHCE_DEFAULT_ADMIN_PASSWORD": "test-fixture-bhce-admin",
+        "BHCE_JWT_SIGNING_KEY": "test-fixture-bhce-jwt",
+    }
     dotenv = tmp_path / ".env"
     dotenv.write_text("")
     result = subprocess.run(
@@ -63,5 +76,21 @@ def test_time_window_resumer_health_probes_the_langgraph_service(tmp_path: Path)
     health = _rendered_services(tmp_path, os.environ.copy())["time-window-resumer"]["healthcheck"]
     probe = " ".join(health["test"])
     assert not health.get("disable")
+    assert "time-window-resume" in probe
     assert "http://langgraph:2024/ok" in probe
     assert "localhost" not in probe
+
+
+def test_langgraph_memory_limits_default_and_override(tmp_path: Path) -> None:
+    env = os.environ.copy()
+    env.pop("DECEPTICON_LANGGRAPH_MEM_LIMIT", None)
+    env.pop("DECEPTICON_LANGGRAPH_MEMSWAP_LIMIT", None)
+    default_lg = _rendered_services(tmp_path, env)["langgraph"]
+    assert default_lg["mem_limit"] == 4 * 1024**3
+    assert default_lg["memswap_limit"] == 8 * 1024**3
+
+    env["DECEPTICON_LANGGRAPH_MEM_LIMIT"] = "6g"
+    env["DECEPTICON_LANGGRAPH_MEMSWAP_LIMIT"] = "12g"
+    custom_lg = _rendered_services(tmp_path, env)["langgraph"]
+    assert custom_lg["mem_limit"] == 6 * 1024**3
+    assert custom_lg["memswap_limit"] == 12 * 1024**3

@@ -48,12 +48,9 @@ cargo_exec=$repo_root/scripts/cargo
 export DECEPTICON_RUST_SOURCE_ROOT=$repo_root/runtime/quantum-agent
 
 slot=${DECEPTICON_BUILD_SLOT:-}
-if [[ -z $slot && -x ${HOME:-}/.local/bin/with-build-slot ]]; then
-    slot=${HOME}/.local/bin/with-build-slot
-fi
 if [[ -n $slot ]]; then
     if [[ ! -f $slot ]]; then
-        printf 'Build-slot script does not exist: %s\n' "$slot" >&2
+        printf 'Build wrapper does not exist: %s\n' "$slot" >&2
         exit 2
     fi
     if $focused; then
@@ -69,5 +66,5 @@ if command -v lockf >/dev/null 2>&1; then
     exec lockf -k "$git_common_dir/decepticon-cargo-run.lock" "$cargo_exec" "$@"
 fi
 
-printf 'A shared Cargo target needs a build slot, flock, or lockf.\n' >&2
+printf 'A shared Cargo target needs DECEPTICON_BUILD_SLOT, flock, or lockf.\n' >&2
 exit 2

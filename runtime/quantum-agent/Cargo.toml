@@ -7,6 +7,8 @@ publish = false
 
 [dependencies]
 axum = "0.8"
+quantum-agent-checkpoint = "=0.0.1"
+quantum-agent-checkpoint-sqlite = "=0.0.1"
 quantum-agent-harness = "=0.0.3"
 quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
 quantum-agent-sdk = "=0.0.1"
@@ -29,13 +31,15 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 serde_yaml = "0.9"
 toml = "0.8"
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "rustls"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "rustls", "stream"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
 sha2 = "0.10"
 subtle = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tonic = "0.14.9"
 uuid = { version = "1", features = ["v4", "serde"] }
+unicode-general-category = "1.1.0"
 url = "2"
 
 [target.'cfg(unix)'.dependencies]
@@ -46,3 +50,10 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 
 [dev-dependencies]
 tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+
+[build-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "0.8"

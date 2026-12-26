@@ -76,6 +76,13 @@ class TestIsRealKey:
         google_key = "AIzaSyDeadBeefDeadBeefDeadBeefDeadBeef0"
         assert _is_real_key(google_key, AuthMethod.GOOGLE_API) is True
 
+    def test_accepts_gemini_ai_studio_auth_key(self) -> None:
+        # New AI Studio keys start with AQ. and are about 53 characters.
+        auth_key = "AQ." + ("a" * 50)
+        assert _is_real_key(auth_key, AuthMethod.GOOGLE_API) is True
+        assert _is_real_key("AQ.short", AuthMethod.GOOGLE_API) is False
+        assert _is_real_key("sk-" + ("a" * 40), AuthMethod.GOOGLE_API) is False
+
 
 class TestOAuthCredentialsPresent:
     """OAuth detection requires the credential file alongside the boolean.
@@ -1923,6 +1930,16 @@ class TestLLMTimeout:
             assert isinstance(exc.__cause__, asyncio.TimeoutError)
         else:
             raise AssertionError("expected LLMTimeoutError")
+
+    def test_call_with_timeout_keeps_inner_timeout_distinct_from_guard(self) -> None:
+        from decepticon.llm.factory import call_with_timeout
+
+        async def transport_timeout() -> None:
+            await asyncio.sleep(0.01)
+            raise TimeoutError("read timed out")
+
+        with pytest.raises(TimeoutError, match="read timed out"):
+            asyncio.run(call_with_timeout(transport_timeout(), 50))
 
     def test_call_with_timeout_returns_successful_result(self) -> None:
         from decepticon.llm.factory import call_with_timeout

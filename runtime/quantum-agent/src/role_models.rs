@@ -266,6 +266,23 @@ fn oauth_file_exists(path: &str) -> bool {
 }
 
 impl RoleModelCatalog {
+    pub fn selector_env_names(&self) -> Vec<String> {
+        let mut names = vec![
+            "DECEPTICON_FORCED_MODEL".into(),
+            "DECEPTICON_DESKTOP_MODEL".into(),
+            "DECEPTICON_QUANTUM_MODEL".into(),
+            "DECEPTICON_MODEL_PROFILE".into(),
+            "DECEPTICON_AUTH_PRIORITY".into(),
+        ];
+        names.extend(self.catalog.roles.keys().map(|role| {
+            format!(
+                "DECEPTICON_MODEL_{}",
+                role.to_ascii_uppercase().replace('-', "_")
+            )
+        }));
+        names
+    }
+
     pub fn builtin() -> Self {
         Self {
             catalog: serde_json::from_str(include_str!("../role_model_catalog.json"))
@@ -538,7 +555,18 @@ impl RoleModelCatalog {
             return match field_state(env(key), aliases) {
                 Field::Placeholder => None,
                 Field::Empty => Some(format!("{prefix}{default}")),
-                Field::Real => configured(env(key)).map(|model| format!("{prefix}{model}")),
+                Field::Real => configured(env(key)).map(|model| {
+                    // A value that already carries this provider prefix is
+                    // the LiteLLM id. Prefixing it again would request a
+                    // route the proxy never registered.
+                    if model.len() > prefix.len()
+                        && model.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+                    {
+                        format!("{prefix}{}", &model[prefix.len()..])
+                    } else {
+                        format!("{prefix}{model}")
+                    }
+                }),
             };
         }
         if name == "openai_compat_gateway_api" {
@@ -590,6 +618,18 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn google_api_accepts_ai_studio_auth_keys() {
+        let catalog: Catalog =
+            serde_json::from_str(include_str!("../role_model_catalog.json")).unwrap();
+        let prefixes = &catalog.methods["google_api"].prefixes;
+        assert!(prefixes.iter().any(|prefix| prefix == "AIza"));
+        assert!(prefixes.iter().any(|prefix| prefix == "AQ."));
+        let auth_key = format!("AQ.{}", "c".repeat(50));
+        assert!(real_key(&auth_key, prefixes));
+        assert!(!real_key(&format!("sk-{}", "c".repeat(40)), prefixes));
     }
 
     #[test]
@@ -994,6 +1034,19 @@ mod tests {
                 .unwrap()["decepticon"]
                 .primary,
             "custom/gpt-4o-mini"
+        );
+        let custom_qualified = fixture(&[
+            ("DECEPTICON_AUTH_PRIORITY", "custom_openai_api"),
+            ("CUSTOM_OPENAI_API_BASE", "http://localhost:9000/v1"),
+            ("CUSTOM_OPENAI_API_KEY", "123456789012345678901234"),
+            ("CUSTOM_OPENAI_MODEL", "custom/qwen3-coder"),
+        ]);
+        assert_eq!(
+            RoleModelCatalog::builtin()
+                .resolve(&custom_qualified)
+                .unwrap()["decepticon"]
+                .primary,
+            "custom/qwen3-coder"
         );
         let ollama_model_only = fixture(&[
             ("DECEPTICON_AUTH_PRIORITY", "ollama_local"),

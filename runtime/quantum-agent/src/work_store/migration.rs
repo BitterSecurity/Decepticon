@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{PinnedSandboxImage, Result, WorkState, WorkStoreError};
 
-const SCHEMA_VERSION: i64 = 8;
+const SCHEMA_VERSION: i64 = 10;
 
 const SANDBOX_BINDINGS_V7: &str = "CREATE TABLE sandbox_bindings (work_id TEXT PRIMARY KEY NOT NULL, intent_id TEXT NOT NULL UNIQUE, workspace_id TEXT NOT NULL, workspace_name TEXT NOT NULL, sandbox_id TEXT NOT NULL UNIQUE, sandbox_name TEXT NOT NULL, runtime_generation TEXT NOT NULL, effective_policy_version INTEGER NOT NULL CHECK (effective_policy_version > 0), effective_policy_sha256 TEXT NOT NULL CHECK (length(effective_policy_sha256) = 64 AND effective_policy_sha256 NOT GLOB '*[^0-9a-f]*'), image_evidence TEXT, binding_digest TEXT NOT NULL UNIQUE CHECK ((length(binding_digest) = 64 AND binding_digest NOT GLOB '*[^0-9a-f]*') OR (length(binding_digest) = 52 AND binding_digest NOT GLOB '*[^a-z2-7]*')), admitted_at TEXT NOT NULL, UNIQUE(intent_id, work_id), FOREIGN KEY(intent_id, work_id) REFERENCES execution_intents(id, work_id) ON DELETE CASCADE, FOREIGN KEY(intent_id, work_id) REFERENCES sandbox_reconciliations(intent_id, work_id) ON DELETE CASCADE)";
 
@@ -12,6 +12,34 @@ const QUANTUM_RUNS_V8: &str = "CREATE TABLE quantum_runs (id TEXT PRIMARY KEY NO
 const QUANTUM_ATTEMPTS_V8: &str = "CREATE TABLE quantum_run_attempts (id TEXT PRIMARY KEY NOT NULL, run_id TEXT NOT NULL REFERENCES quantum_runs(id), ordinal INTEGER NOT NULL CHECK (ordinal > 0), operation TEXT NOT NULL CHECK (operation IN ('start', 'retry', 'resume')), request_id TEXT NOT NULL, request_sha256 TEXT NOT NULL CHECK (length(request_sha256) = 64 AND request_sha256 NOT GLOB '*[^0-9a-f]*'), owner_process_id TEXT NOT NULL, claim_token_sha256 TEXT NOT NULL CHECK (length(claim_token_sha256) = 64 AND claim_token_sha256 NOT GLOB '*[^0-9a-f]*'), resume_checkpoint_namespace TEXT, resume_checkpoint_id TEXT, resume_value_sha256 TEXT CHECK (resume_value_sha256 IS NULL OR (length(resume_value_sha256) = 64 AND resume_value_sha256 NOT GLOB '*[^0-9a-f]*')), state TEXT NOT NULL CHECK (state IN ('claimed', 'failed_before_dispatch', 'dispatched', 'completed', 'paused', 'failed_after_dispatch', 'cancel_requested', 'cancelled', 'outcome_unknown')), claimed_at TEXT NOT NULL, dispatched_at TEXT, finished_at TEXT, UNIQUE(run_id, id), UNIQUE(run_id, ordinal), UNIQUE(run_id, request_id), FOREIGN KEY(run_id, resume_checkpoint_namespace, resume_checkpoint_id) REFERENCES quantum_run_checkpoints(run_id, checkpoint_namespace, checkpoint_id), CHECK ((resume_checkpoint_namespace IS NULL) = (resume_checkpoint_id IS NULL)), CHECK ((operation = 'resume') = (resume_checkpoint_id IS NOT NULL)), CHECK (operation = 'resume' OR resume_value_sha256 IS NULL), CHECK ((state IN ('claimed', 'failed_before_dispatch')) = (dispatched_at IS NULL)), CHECK ((state IN ('failed_before_dispatch', 'completed', 'paused', 'failed_after_dispatch', 'cancelled', 'outcome_unknown')) = (finished_at IS NOT NULL)))";
 const QUANTUM_EVENTS_V8: &str = "CREATE TABLE quantum_run_events (run_id TEXT NOT NULL REFERENCES quantum_runs(id), sequence INTEGER NOT NULL CHECK (sequence BETWEEN 1 AND 4096), attempt_id TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('attempt_claimed', 'attempt_dispatched', 'failed_before_dispatch', 'attempt_completed', 'attempt_failed', 'attempt_paused', 'cancel_requested', 'attempt_cancelled', 'outcome_unknown', 'observation', 'event_budget_exhausted')), payload_json TEXT NOT NULL CHECK (length(CAST(payload_json AS BLOB)) <= 65536 AND json_valid(payload_json)), payload_sha256 TEXT NOT NULL CHECK (length(payload_sha256) = 64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*'), created_at TEXT NOT NULL, PRIMARY KEY(run_id, sequence), FOREIGN KEY(run_id, attempt_id) REFERENCES quantum_run_attempts(run_id, id))";
 const QUANTUM_CHECKPOINTS_V8: &str = "CREATE TABLE quantum_run_checkpoints (run_id TEXT NOT NULL REFERENCES quantum_runs(id), checkpoint_namespace TEXT NOT NULL CHECK (length(CAST(checkpoint_namespace AS BLOB)) BETWEEN 1 AND 512), checkpoint_id TEXT NOT NULL CHECK (length(CAST(checkpoint_id AS BLOB)) BETWEEN 1 AND 512), attempt_id TEXT NOT NULL, parent_checkpoint_namespace TEXT CHECK (parent_checkpoint_namespace IS NULL OR length(CAST(parent_checkpoint_namespace AS BLOB)) BETWEEN 1 AND 512), parent_checkpoint_id TEXT CHECK (parent_checkpoint_id IS NULL OR length(CAST(parent_checkpoint_id AS BLOB)) BETWEEN 1 AND 512), saver_kind TEXT NOT NULL CHECK (length(saver_kind) BETWEEN 1 AND 64 AND saver_kind NOT GLOB '*[^a-z0-9_]*'), checkpoint_map_json TEXT NOT NULL CHECK (length(CAST(checkpoint_map_json AS BLOB)) <= 65536 AND json_valid(checkpoint_map_json)), checkpoint_config_sha256 TEXT NOT NULL CHECK (length(checkpoint_config_sha256) = 64 AND checkpoint_config_sha256 NOT GLOB '*[^0-9a-f]*'), metadata_sha256 TEXT NOT NULL CHECK (length(metadata_sha256) = 64 AND metadata_sha256 NOT GLOB '*[^0-9a-f]*'), observed_event_sequence INTEGER NOT NULL CHECK (observed_event_sequence BETWEEN 1 AND 4096), attached_at TEXT NOT NULL, PRIMARY KEY(run_id, checkpoint_namespace, checkpoint_id), FOREIGN KEY(run_id, attempt_id) REFERENCES quantum_run_attempts(run_id, id), FOREIGN KEY(run_id, parent_checkpoint_namespace, parent_checkpoint_id) REFERENCES quantum_run_checkpoints(run_id, checkpoint_namespace, checkpoint_id), FOREIGN KEY(run_id, observed_event_sequence) REFERENCES quantum_run_events(run_id, sequence), CHECK ((parent_checkpoint_namespace IS NULL) = (parent_checkpoint_id IS NULL)))";
+
+const SAVER_CHECKPOINTS_V9: &str = "CREATE TABLE checkpoints (thread_id TEXT NOT NULL, checkpoint_ns TEXT NOT NULL DEFAULT '', checkpoint_id TEXT NOT NULL, parent_checkpoint_id TEXT, type TEXT, checkpoint BLOB, metadata BLOB, PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id))";
+const SAVER_WRITES_V9: &str = "CREATE TABLE writes (thread_id TEXT NOT NULL, checkpoint_ns TEXT NOT NULL DEFAULT '', checkpoint_id TEXT NOT NULL, task_id TEXT NOT NULL, task_path TEXT NOT NULL DEFAULT '', idx INTEGER NOT NULL, channel TEXT NOT NULL, type TEXT, value BLOB, PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx))";
+const SAVER_MANIFESTS_V9: &str = "CREATE TABLE quantum_saver_manifests (run_id TEXT NOT NULL, checkpoint_namespace TEXT NOT NULL, checkpoint_id TEXT NOT NULL, attempt_id TEXT NOT NULL, observed_event_sequence INTEGER NOT NULL CHECK (observed_event_sequence BETWEEN 1 AND 4096), thread_id TEXT NOT NULL CHECK (length(CAST(thread_id AS BLOB)) BETWEEN 1 AND 512), raw_checkpoint_namespace TEXT NOT NULL CHECK (length(CAST(raw_checkpoint_namespace AS BLOB)) <= 512), raw_checkpoint_id TEXT NOT NULL CHECK (length(CAST(raw_checkpoint_id AS BLOB)) BETWEEN 1 AND 512), parent_checkpoint_namespace TEXT, parent_checkpoint_id TEXT, attempt_ordinal INTEGER NOT NULL CHECK (attempt_ordinal > 0), graph_id TEXT NOT NULL CHECK (length(graph_id) BETWEEN 1 AND 128 AND graph_id NOT GLOB '*[^a-zA-Z0-9._-]*'), graph_revision_sha256 TEXT NOT NULL CHECK (length(graph_revision_sha256) = 64 AND graph_revision_sha256 NOT GLOB '*[^0-9a-f]*'), checkpoint_config_sha256 TEXT NOT NULL CHECK (length(checkpoint_config_sha256) = 64 AND checkpoint_config_sha256 NOT GLOB '*[^0-9a-f]*'), metadata_sha256 TEXT NOT NULL CHECK (length(metadata_sha256) = 64 AND metadata_sha256 NOT GLOB '*[^0-9a-f]*'), entry_count INTEGER NOT NULL CHECK (entry_count BETWEEN 1 AND 1024), manifest_sha256 TEXT NOT NULL CHECK (length(manifest_sha256) = 64 AND manifest_sha256 NOT GLOB '*[^0-9a-f]*'), checkpoint_bytes_total INTEGER NOT NULL CHECK (checkpoint_bytes_total BETWEEN 0 AND 67108864), metadata_bytes_total INTEGER NOT NULL CHECK (metadata_bytes_total BETWEEN 0 AND 67108864), writes_bytes_total INTEGER NOT NULL CHECK (writes_bytes_total BETWEEN 0 AND 67108864), saver_format_version INTEGER NOT NULL CHECK (saver_format_version = 1), attested_at TEXT NOT NULL, PRIMARY KEY(run_id, checkpoint_namespace, checkpoint_id), FOREIGN KEY(run_id, checkpoint_namespace, checkpoint_id) REFERENCES quantum_run_checkpoints(run_id, checkpoint_namespace, checkpoint_id), FOREIGN KEY(run_id, attempt_id) REFERENCES quantum_run_attempts(run_id, id), FOREIGN KEY(run_id, observed_event_sequence) REFERENCES quantum_run_events(run_id, sequence), FOREIGN KEY(run_id, parent_checkpoint_namespace, parent_checkpoint_id) REFERENCES quantum_run_checkpoints(run_id, checkpoint_namespace, checkpoint_id), CHECK ((parent_checkpoint_namespace IS NULL) = (parent_checkpoint_id IS NULL)))";
+const SAVER_MANIFEST_ENTRIES_V9: &str = "CREATE TABLE quantum_saver_manifest_entries (run_id TEXT NOT NULL, checkpoint_namespace TEXT NOT NULL, checkpoint_id TEXT NOT NULL, ordinal INTEGER NOT NULL CHECK (ordinal BETWEEN 0 AND 1023), role TEXT NOT NULL CHECK (role IN ('selected', 'dependency')), raw_checkpoint_namespace TEXT NOT NULL CHECK (length(CAST(raw_checkpoint_namespace AS BLOB)) <= 512), raw_checkpoint_id TEXT NOT NULL CHECK (length(CAST(raw_checkpoint_id AS BLOB)) BETWEEN 1 AND 512), parent_checkpoint_id TEXT CHECK (parent_checkpoint_id IS NULL OR length(CAST(parent_checkpoint_id AS BLOB)) BETWEEN 1 AND 512), checkpoint_type TEXT NOT NULL CHECK (length(CAST(checkpoint_type AS BLOB)) BETWEEN 1 AND 64), checkpoint_sha256 TEXT NOT NULL CHECK (length(checkpoint_sha256) = 64 AND checkpoint_sha256 NOT GLOB '*[^0-9a-f]*'), checkpoint_bytes INTEGER NOT NULL CHECK (checkpoint_bytes BETWEEN 0 AND 67108864), metadata_sha256 TEXT NOT NULL CHECK (length(metadata_sha256) = 64 AND metadata_sha256 NOT GLOB '*[^0-9a-f]*'), metadata_bytes INTEGER NOT NULL CHECK (metadata_bytes BETWEEN 0 AND 67108864), writes_sha256 TEXT NOT NULL CHECK (length(writes_sha256) = 64 AND writes_sha256 NOT GLOB '*[^0-9a-f]*'), writes_count INTEGER NOT NULL CHECK (writes_count BETWEEN 0 AND 4096), writes_bytes INTEGER NOT NULL CHECK (writes_bytes BETWEEN 0 AND 67108864), PRIMARY KEY(run_id, checkpoint_namespace, checkpoint_id, ordinal), UNIQUE(run_id, checkpoint_namespace, checkpoint_id, raw_checkpoint_namespace, raw_checkpoint_id), FOREIGN KEY(run_id, checkpoint_namespace, checkpoint_id) REFERENCES quantum_saver_manifests(run_id, checkpoint_namespace, checkpoint_id))";
+
+const QUANTUM_OBSERVATION_COMMITS_V10: &str = "CREATE TABLE quantum_observation_commits (run_id TEXT NOT NULL, attempt_id TEXT NOT NULL, ordinal INTEGER NOT NULL CHECK (ordinal BETWEEN 1 AND 4095), request_sha256 TEXT CHECK (request_sha256 IS NULL OR (length(request_sha256) = 64 AND request_sha256 NOT GLOB '*[^0-9a-f]*')), event_sequence INTEGER NOT NULL CHECK (event_sequence BETWEEN 1 AND 4095), decision TEXT NOT NULL CHECK (decision IN ('recorded', 'cancel_requested', 'legacy_cancel_requested')), committed_at TEXT NOT NULL, PRIMARY KEY (run_id, attempt_id, ordinal), UNIQUE (run_id, event_sequence), FOREIGN KEY (run_id, attempt_id) REFERENCES quantum_run_attempts(run_id, id), FOREIGN KEY (run_id, event_sequence) REFERENCES quantum_run_events(run_id, sequence), CHECK ((decision = 'legacy_cancel_requested') = (request_sha256 IS NULL)))";
+const QUANTUM_OBSERVATION_INDEX_V10: &str = "CREATE INDEX quantum_observation_commits_attempt_idx ON quantum_observation_commits(run_id, attempt_id, event_sequence)";
+const QUANTUM_OBSERVATION_TRIGGERS_V10: &[&str] = &[
+    "CREATE TRIGGER quantum_observation_commits_no_update BEFORE UPDATE ON quantum_observation_commits BEGIN SELECT RAISE(ABORT, 'quantum observation commits are immutable'); END",
+    "CREATE TRIGGER quantum_observation_commits_no_delete BEFORE DELETE ON quantum_observation_commits BEGIN SELECT RAISE(ABORT, 'quantum observation commits are immutable'); END",
+];
+
+const SAVER_IMMUTABILITY_TRIGGERS_V9: &[&str] = &[
+    "CREATE TRIGGER quantum_saver_manifest_no_update BEFORE UPDATE ON quantum_saver_manifests BEGIN SELECT RAISE(ABORT, 'quantum saver manifests are immutable'); END",
+    "CREATE TRIGGER quantum_saver_manifest_no_delete BEFORE DELETE ON quantum_saver_manifests BEGIN SELECT RAISE(ABORT, 'quantum saver manifests are immutable'); END",
+    "CREATE TRIGGER quantum_saver_entries_no_update BEFORE UPDATE ON quantum_saver_manifest_entries BEGIN SELECT RAISE(ABORT, 'quantum saver manifest entries are immutable'); END",
+    "CREATE TRIGGER quantum_saver_entries_no_delete BEFORE DELETE ON quantum_saver_manifest_entries BEGIN SELECT RAISE(ABORT, 'quantum saver manifest entries are immutable'); END",
+    "CREATE TRIGGER quantum_saver_checkpoint_no_insert BEFORE INSERT ON checkpoints WHEN EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = NEW.thread_id AND e.raw_checkpoint_namespace = NEW.checkpoint_ns AND e.raw_checkpoint_id = NEW.checkpoint_id) BEGIN SELECT RAISE(ABORT, 'attested quantum checkpoint is immutable'); END",
+    "CREATE TRIGGER quantum_saver_checkpoint_no_update BEFORE UPDATE ON checkpoints WHEN EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = OLD.thread_id AND e.raw_checkpoint_namespace = OLD.checkpoint_ns AND e.raw_checkpoint_id = OLD.checkpoint_id) OR EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = NEW.thread_id AND e.raw_checkpoint_namespace = NEW.checkpoint_ns AND e.raw_checkpoint_id = NEW.checkpoint_id) BEGIN SELECT RAISE(ABORT, 'attested quantum checkpoint is immutable'); END",
+    "CREATE TRIGGER quantum_saver_checkpoint_no_delete BEFORE DELETE ON checkpoints WHEN EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = OLD.thread_id AND e.raw_checkpoint_namespace = OLD.checkpoint_ns AND e.raw_checkpoint_id = OLD.checkpoint_id) BEGIN SELECT RAISE(ABORT, 'attested quantum checkpoint is immutable'); END",
+];
+
+const SAVER_WRITE_TRIGGERS_V9: &[&str] = &[
+    "CREATE TRIGGER quantum_saver_writes_no_insert BEFORE INSERT ON writes WHEN EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = NEW.thread_id AND e.raw_checkpoint_namespace = NEW.checkpoint_ns AND e.raw_checkpoint_id = NEW.checkpoint_id) AND NOT EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) JOIN quantum_runs r ON r.id = m.run_id JOIN quantum_run_attempts a ON a.run_id = r.id AND a.id = r.active_attempt_id WHERE m.thread_id = NEW.thread_id AND e.raw_checkpoint_namespace = NEW.checkpoint_ns AND e.raw_checkpoint_id = NEW.checkpoint_id AND e.role = 'selected' AND r.state = 'running' AND a.state = 'dispatched' AND a.operation = 'resume' AND a.resume_checkpoint_namespace = m.checkpoint_namespace AND a.resume_checkpoint_id = m.checkpoint_id AND NOT EXISTS (SELECT 1 FROM quantum_saver_manifest_entries d JOIN quantum_saver_manifests dm USING (run_id, checkpoint_namespace, checkpoint_id) WHERE dm.run_id = m.run_id AND d.role = 'dependency' AND d.raw_checkpoint_namespace = NEW.checkpoint_ns AND d.raw_checkpoint_id = NEW.checkpoint_id AND dm.attempt_ordinal >= a.ordinal)) BEGIN SELECT RAISE(ABORT, 'attested quantum writes are frozen'); END",
+    "CREATE TRIGGER quantum_saver_writes_no_update BEFORE UPDATE ON writes WHEN (EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = OLD.thread_id AND e.raw_checkpoint_namespace = OLD.checkpoint_ns AND e.raw_checkpoint_id = OLD.checkpoint_id) OR EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = NEW.thread_id AND e.raw_checkpoint_namespace = NEW.checkpoint_ns AND e.raw_checkpoint_id = NEW.checkpoint_id)) AND NOT (NEW.thread_id = OLD.thread_id AND NEW.checkpoint_ns = OLD.checkpoint_ns AND NEW.checkpoint_id = OLD.checkpoint_id AND EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) JOIN quantum_runs r ON r.id = m.run_id JOIN quantum_run_attempts a ON a.run_id = r.id AND a.id = r.active_attempt_id WHERE m.thread_id = OLD.thread_id AND e.raw_checkpoint_namespace = OLD.checkpoint_ns AND e.raw_checkpoint_id = OLD.checkpoint_id AND e.role = 'selected' AND r.state = 'running' AND a.state = 'dispatched' AND a.operation = 'resume' AND a.resume_checkpoint_namespace = m.checkpoint_namespace AND a.resume_checkpoint_id = m.checkpoint_id AND NOT EXISTS (SELECT 1 FROM quantum_saver_manifest_entries d JOIN quantum_saver_manifests dm USING (run_id, checkpoint_namespace, checkpoint_id) WHERE dm.run_id = m.run_id AND d.role = 'dependency' AND d.raw_checkpoint_namespace = OLD.checkpoint_ns AND d.raw_checkpoint_id = OLD.checkpoint_id AND dm.attempt_ordinal >= a.ordinal))) BEGIN SELECT RAISE(ABORT, 'attested quantum writes are frozen'); END",
+    "CREATE TRIGGER quantum_saver_writes_no_delete BEFORE DELETE ON writes WHEN EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) WHERE m.thread_id = OLD.thread_id AND e.raw_checkpoint_namespace = OLD.checkpoint_ns AND e.raw_checkpoint_id = OLD.checkpoint_id) AND NOT EXISTS (SELECT 1 FROM quantum_saver_manifest_entries e JOIN quantum_saver_manifests m USING (run_id, checkpoint_namespace, checkpoint_id) JOIN quantum_runs r ON r.id = m.run_id JOIN quantum_run_attempts a ON a.run_id = r.id AND a.id = r.active_attempt_id WHERE m.thread_id = OLD.thread_id AND e.raw_checkpoint_namespace = OLD.checkpoint_ns AND e.raw_checkpoint_id = OLD.checkpoint_id AND e.role = 'selected' AND r.state = 'running' AND a.state = 'dispatched' AND a.operation = 'resume' AND a.resume_checkpoint_namespace = m.checkpoint_namespace AND a.resume_checkpoint_id = m.checkpoint_id AND NOT EXISTS (SELECT 1 FROM quantum_saver_manifest_entries d JOIN quantum_saver_manifests dm USING (run_id, checkpoint_namespace, checkpoint_id) WHERE dm.run_id = m.run_id AND d.role = 'dependency' AND d.raw_checkpoint_namespace = OLD.checkpoint_ns AND d.raw_checkpoint_id = OLD.checkpoint_id AND dm.attempt_ordinal >= a.ordinal)) BEGIN SELECT RAISE(ABORT, 'attested quantum writes are frozen'); END",
+];
 
 const QUANTUM_INDEXES_V8: &[&str] = &[
     QUANTUM_BINDING_INDEX_V8,
@@ -57,6 +85,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         1 => {
             verify_v1(&mut transaction).await?;
@@ -67,6 +97,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         2 => {
             verify_v2(&mut transaction).await?;
@@ -76,6 +108,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         3 => {
             verify_drafts_v3(&mut transaction).await?;
@@ -84,6 +118,8 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         4 => {
             verify_v4(&mut transaction).await?;
@@ -91,26 +127,43 @@ pub(super) async fn migrate(options: &SqliteConnectOptions) -> Result<()> {
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         5 => {
             verify_v5(&mut transaction).await?;
             migrate_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         6 => {
             verify_v6(&mut transaction).await?;
             migrate_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         7 => {
             verify_v7(&mut transaction).await?;
             migrate_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
+        }
+        8 => {
+            verify_v8(&mut transaction).await?;
+            migrate_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
+        }
+        9 => {
+            verify_v9(&mut transaction).await?;
+            migrate_v10(&mut transaction).await?;
         }
         SCHEMA_VERSION => {}
         other => return Err(WorkStoreError::UnsupportedSchema(other)),
     }
-    verify_v8(&mut transaction).await?;
+    verify_v10(&mut transaction).await?;
     let invalid = sqlx::query("PRAGMA foreign_key_check")
         .fetch_optional(&mut *transaction)
         .await?;
@@ -251,6 +304,310 @@ async fn verify_v7(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Res
     if definition.as_deref() != Some(SANDBOX_BINDINGS_V7) {
         return Err(WorkStoreError::InvalidStoredState(
             "sandbox binding receipt constraint is invalid".into(),
+        ));
+    }
+    Ok(())
+}
+
+async fn migrate_v9(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    for statement in [
+        SAVER_CHECKPOINTS_V9,
+        SAVER_WRITES_V9,
+        SAVER_MANIFESTS_V9,
+        SAVER_MANIFEST_ENTRIES_V9,
+    ] {
+        sqlx::query(statement).execute(&mut **transaction).await?;
+    }
+    for statement in SAVER_IMMUTABILITY_TRIGGERS_V9
+        .iter()
+        .chain(SAVER_WRITE_TRIGGERS_V9)
+    {
+        sqlx::query(*statement).execute(&mut **transaction).await?;
+    }
+    sqlx::query("PRAGMA user_version = 9")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn migrate_v10(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    sqlx::query(QUANTUM_OBSERVATION_COMMITS_V10)
+        .execute(&mut **transaction)
+        .await?;
+    sqlx::query(
+        "INSERT INTO quantum_observation_commits \
+         (run_id, attempt_id, ordinal, request_sha256, event_sequence, decision, committed_at) \
+         SELECT run_id, attempt_id, \
+           ROW_NUMBER() OVER (PARTITION BY run_id, attempt_id ORDER BY sequence), \
+           payload_sha256, sequence, 'recorded', created_at \
+         FROM quantum_run_events WHERE kind = 'observation' ORDER BY run_id, attempt_id, sequence",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "INSERT INTO quantum_observation_commits \
+         (run_id, attempt_id, ordinal, request_sha256, event_sequence, decision, committed_at) \
+         SELECT e.run_id, e.attempt_id, \
+           1 + (SELECT COUNT(*) FROM quantum_run_events o WHERE o.run_id = e.run_id \
+             AND o.attempt_id = e.attempt_id AND o.kind = 'observation'), \
+           NULL, e.sequence, 'legacy_cancel_requested', e.created_at \
+         FROM quantum_run_events e WHERE e.kind = 'event_budget_exhausted' \
+         ORDER BY e.run_id, e.attempt_id, e.sequence",
+    )
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(QUANTUM_OBSERVATION_INDEX_V10)
+        .execute(&mut **transaction)
+        .await?;
+    for statement in QUANTUM_OBSERVATION_TRIGGERS_V10 {
+        sqlx::query(*statement).execute(&mut **transaction).await?;
+    }
+    sqlx::query("PRAGMA user_version = 10")
+        .execute(&mut **transaction)
+        .await?;
+    Ok(())
+}
+
+async fn verify_v10(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v9(transaction).await?;
+    let definition: Option<String> = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' \
+         AND name = 'quantum_observation_commits'",
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
+    if definition.as_deref() != Some(QUANTUM_OBSERVATION_COMMITS_V10) {
+        return Err(WorkStoreError::InvalidStoredState(
+            "quantum observation commit schema is invalid".into(),
+        ));
+    }
+    let index: Option<String> = sqlx::query_scalar(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' \
+         AND name = 'quantum_observation_commits_attempt_idx'",
+    )
+    .fetch_optional(&mut **transaction)
+    .await?;
+    if index.as_deref() != Some(QUANTUM_OBSERVATION_INDEX_V10) {
+        return Err(WorkStoreError::InvalidStoredState(
+            "quantum observation commit index is invalid".into(),
+        ));
+    }
+    for statement in QUANTUM_OBSERVATION_TRIGGERS_V10 {
+        let name = statement
+            .split_whitespace()
+            .nth(2)
+            .ok_or_else(|| WorkStoreError::InvalidStoredState("invalid v10 trigger".into()))?;
+        let definition: Option<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?")
+                .bind(name)
+                .fetch_optional(&mut **transaction)
+                .await?;
+        if definition.as_deref() != Some(*statement) {
+            return Err(WorkStoreError::InvalidStoredState(format!(
+                "{name} trigger is invalid"
+            )));
+        }
+    }
+    verify_columns(
+        transaction,
+        "quantum_observation_commits",
+        &[
+            "run_id",
+            "attempt_id",
+            "ordinal",
+            "request_sha256",
+            "event_sequence",
+            "decision",
+            "committed_at",
+        ],
+    )
+    .await?;
+    let invalid: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM quantum_observation_commits c \
+         LEFT JOIN quantum_run_attempts a ON a.run_id = c.run_id AND a.id = c.attempt_id \
+         LEFT JOIN quantum_run_events e ON e.run_id = c.run_id AND e.sequence = c.event_sequence \
+         WHERE a.id IS NULL OR e.sequence IS NULL OR e.attempt_id != c.attempt_id \
+         OR e.created_at != c.committed_at \
+         OR (c.decision = 'recorded' AND \
+           (e.kind != 'observation' OR e.payload_sha256 != c.request_sha256)) \
+         OR (c.decision IN ('cancel_requested', 'legacy_cancel_requested') \
+           AND e.kind != 'event_budget_exhausted') \
+         OR c.ordinal != (SELECT COUNT(*) FROM quantum_observation_commits p \
+           WHERE p.run_id = c.run_id AND p.attempt_id = c.attempt_id \
+             AND p.ordinal <= c.ordinal)",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    if invalid != 0 {
+        return Err(WorkStoreError::InvalidStoredState(
+            "invalid quantum observation commit authority".into(),
+        ));
+    }
+    Ok(())
+}
+
+async fn verify_v9(transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>) -> Result<()> {
+    verify_v8(transaction).await?;
+    for (name, expected) in [
+        ("checkpoints", SAVER_CHECKPOINTS_V9),
+        ("writes", SAVER_WRITES_V9),
+        ("quantum_saver_manifests", SAVER_MANIFESTS_V9),
+        ("quantum_saver_manifest_entries", SAVER_MANIFEST_ENTRIES_V9),
+    ] {
+        let definition: Option<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")
+                .bind(name)
+                .fetch_optional(&mut **transaction)
+                .await?;
+        if definition.as_deref() != Some(expected) {
+            return Err(WorkStoreError::InvalidStoredState(format!(
+                "{name} schema is invalid"
+            )));
+        }
+    }
+    for statement in SAVER_IMMUTABILITY_TRIGGERS_V9
+        .iter()
+        .chain(SAVER_WRITE_TRIGGERS_V9)
+    {
+        let name = statement
+            .split_whitespace()
+            .nth(2)
+            .ok_or_else(|| WorkStoreError::InvalidStoredState("invalid v9 trigger".into()))?;
+        let definition: Option<String> =
+            sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?")
+                .bind(name)
+                .fetch_optional(&mut **transaction)
+                .await?;
+        if definition.as_deref() != Some(*statement) {
+            return Err(WorkStoreError::InvalidStoredState(format!(
+                "{name} trigger is invalid"
+            )));
+        }
+    }
+    verify_columns(
+        transaction,
+        "checkpoints",
+        &[
+            "thread_id",
+            "checkpoint_ns",
+            "checkpoint_id",
+            "parent_checkpoint_id",
+            "type",
+            "checkpoint",
+            "metadata",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "writes",
+        &[
+            "thread_id",
+            "checkpoint_ns",
+            "checkpoint_id",
+            "task_id",
+            "task_path",
+            "idx",
+            "channel",
+            "type",
+            "value",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "quantum_saver_manifests",
+        &[
+            "run_id",
+            "checkpoint_namespace",
+            "checkpoint_id",
+            "attempt_id",
+            "observed_event_sequence",
+            "thread_id",
+            "raw_checkpoint_namespace",
+            "raw_checkpoint_id",
+            "parent_checkpoint_namespace",
+            "parent_checkpoint_id",
+            "attempt_ordinal",
+            "graph_id",
+            "graph_revision_sha256",
+            "checkpoint_config_sha256",
+            "metadata_sha256",
+            "entry_count",
+            "manifest_sha256",
+            "checkpoint_bytes_total",
+            "metadata_bytes_total",
+            "writes_bytes_total",
+            "saver_format_version",
+            "attested_at",
+        ],
+    )
+    .await?;
+    verify_columns(
+        transaction,
+        "quantum_saver_manifest_entries",
+        &[
+            "run_id",
+            "checkpoint_namespace",
+            "checkpoint_id",
+            "ordinal",
+            "role",
+            "raw_checkpoint_namespace",
+            "raw_checkpoint_id",
+            "parent_checkpoint_id",
+            "checkpoint_type",
+            "checkpoint_sha256",
+            "checkpoint_bytes",
+            "metadata_sha256",
+            "metadata_bytes",
+            "writes_sha256",
+            "writes_count",
+            "writes_bytes",
+        ],
+    )
+    .await?;
+    let invalid_manifests: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM quantum_saver_manifests m \
+         LEFT JOIN quantum_run_checkpoints c USING (run_id, checkpoint_namespace, checkpoint_id) \
+         LEFT JOIN quantum_run_attempts a ON a.run_id = m.run_id AND a.id = m.attempt_id \
+         LEFT JOIN quantum_run_events e ON e.run_id = m.run_id \
+           AND e.sequence = m.observed_event_sequence \
+         LEFT JOIN quantum_runs r ON r.id = m.run_id \
+         WHERE c.run_id IS NULL OR a.id IS NULL OR e.sequence IS NULL OR r.id IS NULL \
+         OR c.saver_kind != 'quantum_sqlite_v1' OR c.attempt_id != m.attempt_id \
+         OR c.observed_event_sequence != m.observed_event_sequence \
+         OR c.checkpoint_config_sha256 != m.checkpoint_config_sha256 \
+         OR c.metadata_sha256 != m.metadata_sha256 \
+         OR r.checkpoint_thread_id != m.thread_id OR r.graph_id != m.graph_id \
+         OR r.graph_revision_sha256 != m.graph_revision_sha256 OR a.ordinal != m.attempt_ordinal \
+         OR m.entry_count != (SELECT COUNT(*) FROM quantum_saver_manifest_entries x \
+            WHERE x.run_id = m.run_id AND x.checkpoint_namespace = m.checkpoint_namespace \
+              AND x.checkpoint_id = m.checkpoint_id) \
+         OR NOT EXISTS (SELECT 1 FROM quantum_saver_manifest_entries x \
+            WHERE x.run_id = m.run_id AND x.checkpoint_namespace = m.checkpoint_namespace \
+              AND x.checkpoint_id = m.checkpoint_id AND x.role = 'selected' \
+              AND x.raw_checkpoint_namespace = m.raw_checkpoint_namespace \
+              AND x.raw_checkpoint_id = m.raw_checkpoint_id)",
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    let manifest_namespaces = sqlx::query(
+        "SELECT checkpoint_namespace, raw_checkpoint_namespace FROM quantum_saver_manifests",
+    )
+    .fetch_all(&mut **transaction)
+    .await?;
+    let invalid_namespace_key = manifest_namespaces.iter().any(|row| {
+        let Ok(checkpoint_namespace) = row.try_get::<String, _>("checkpoint_namespace") else {
+            return true;
+        };
+        let Ok(raw_namespace) = row.try_get::<String, _>("raw_checkpoint_namespace") else {
+            return true;
+        };
+        checkpoint_namespace != super::quantum_saver::receipt_namespace_key(&raw_namespace)
+    });
+    if invalid_manifests != 0 || invalid_namespace_key {
+        return Err(WorkStoreError::InvalidStoredState(
+            "invalid quantum saver manifest ownership".into(),
         ));
     }
     Ok(())
@@ -1214,6 +1571,11 @@ async fn verify_columns(
         "quantum_run_attempts" => "PRAGMA table_info(quantum_run_attempts)",
         "quantum_run_events" => "PRAGMA table_info(quantum_run_events)",
         "quantum_run_checkpoints" => "PRAGMA table_info(quantum_run_checkpoints)",
+        "checkpoints" => "PRAGMA table_info(checkpoints)",
+        "writes" => "PRAGMA table_info(writes)",
+        "quantum_saver_manifests" => "PRAGMA table_info(quantum_saver_manifests)",
+        "quantum_saver_manifest_entries" => "PRAGMA table_info(quantum_saver_manifest_entries)",
+        "quantum_observation_commits" => "PRAGMA table_info(quantum_observation_commits)",
         _ => {
             return Err(WorkStoreError::InvalidStoredState(
                 "unknown schema table".into(),

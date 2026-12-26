@@ -45,6 +45,9 @@ tool. Create, inspect, and modify files with bounded shell commands through bash
 
 class DecepticonTerminalBenchAgent(BaseAgent):
     SUPPORTS_ATIF = True
+    AGENT_NAME = AGENT_NAME
+    SYSTEM_PROMPT = SYSTEM_PROMPT
+    BENCHMARK = "terminal-bench-2.1"
 
     def __init__(
         self,
@@ -120,17 +123,17 @@ class DecepticonTerminalBenchAgent(BaseAgent):
     ) -> None:
         record_path = self.logs_dir / "decepticon-runtime.jsonl"
         messages: list[BaseMessage] = []
-        sandbox = HarborSandboxAdapter(environment)
+        sandbox = HarborSandboxAdapter(environment, benchmark=self.BENCHMARK)
         set_sandbox(sandbox)
         graph = create_agent(
             self._model(),
             tools=self.tools,
-            system_prompt=SYSTEM_PROMPT,
+            system_prompt=self.SYSTEM_PROMPT,
             middleware=[
                 SandboxNotificationMiddleware(sandbox=sandbox),
                 RecordingMiddleware(path=record_path),
             ],
-            name=AGENT_NAME,
+            name=self.AGENT_NAME,
         ).with_config({"recursion_limit": 1000})
         result = await graph.ainvoke({"messages": [{"role": "user", "content": instruction}]})
         messages = list(result["messages"])
@@ -149,7 +152,8 @@ class DecepticonTerminalBenchAgent(BaseAgent):
             model_name=self.model_name,
             session_id=session_id,
             metrics=metrics,
-            system_prompt=SYSTEM_PROMPT,
+            system_prompt=self.SYSTEM_PROMPT,
+            agent_name=self.AGENT_NAME,
         )
         context.n_input_tokens = input_tokens or None
         context.n_cache_tokens = cache_tokens or None

@@ -4,7 +4,7 @@ This record covers the [proposed architecture](../design/chat-first-engagement-d
 It verifies source claims and document consistency. No runtime, desktop app,
 OpenShell isolation, or Windows package was tested for this design change.
 The source checks below were first recorded on 2026-12-15. The
-[Manul and SaaS audit](../design/desktop-reference-audit-20261216.md) was
+[desktop visual baseline and SaaS audit](../design/desktop-reference-audit-20261216.md) was
 rechecked on 2026-12-17 against the same remote main commits and supplemented
 with the Security workspace screen. Present implementation status is summarized
 after the historical review.
@@ -26,11 +26,11 @@ after the historical review.
 | Rust has a revisioned artifact model, but its mutation path is search-bound | `runtime/quantum-agent/src/artifact/model.rs`; `runtime/quantum-agent/src/search/artifact_tools.rs` on draft PR #1399 | UUID, revision and content hash exist in the Rust model. The create-only publication behavior is in draft PR #1399. Its tools use protected search checkpoint state and still need a separate work-owned trusted store and live OpenShell proof. |
 | Canonical finding files are the legacy read surface | `packages/decepticon/decepticon/mcp_server/findings.py`; `runtime/quantum-agent/src/reporting/quality.rs` | Python MCP reads canonical finding Markdown or a legacy graph; the Rust checker validates structure and evidence paths. Neither proves an independent verifier receipt for a desktop work. |
 
-Two independent design candidates and a cross-review are preserved under
-`.audit/chat-engagement-candidate-a.md`, `.audit/chat-engagement-candidate-b.md`
-and `.audit/chat-engagement-judge.md`. The judge scored the two-thread option
-25/30 and the one-thread option 22/30. The proposed design also adopts the
-one-thread candidate's separate approval, sandbox and run states.
+The accepted design is recorded in
+[chat-first local engagement architecture](../design/chat-first-engagement-desktop.md).
+The review scored the two-thread option 25/30 and the one-thread option 22/30.
+The proposed design also adopts the one-thread candidate's separate approval,
+sandbox and run states.
 
 ## Verification and limits
 
@@ -87,11 +87,11 @@ workflow. Intake, approval, one-sandbox execution, durable result stream,
 Tauri host and the rendered Windows desktop journey remain open. In particular,
 `clients/desktop` exists in unmerged draft #1365, not in current `main`.
 
-Manul `main` remained `5cc6b036` and SaaS `main` remained `36726ffc` when
+The desktop visual baseline remained at the inspected `5cc6b036` revision and SaaS `main` remained `36726ffc` when
 rechecked. Their primary local checkouts were behind those remote commits, so
 source claims were checked from the remote `main` Git objects. SaaS remote
 `main` does contain the seven-step `packages/product-ui` creation form,
 wildcard proposal, scope-change confirmation reset and BloodHound run tab
-recorded in the linked audit. Manul's `SecurityWorkspace` status, activity and
+recorded in the linked audit. The reference `SecurityWorkspace` status, activity and
 evidence surface was added to that audit; its `SecurityChat` is a child of the
 screen, not the whole engagement UI.

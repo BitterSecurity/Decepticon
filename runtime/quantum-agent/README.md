@@ -1,12 +1,13 @@
 # Quantum Agent runtime migration
 
-The `artifact` module now contains the pure document registry and revision
-transitions that mirror the Python search coordinator. Rust fixtures record actual
-Python create, commit, rename, reporter edit, and pinned link results. The
-module does not register tools or materialize files in OpenShell. The Python
-search coordinator remains the only active artifact writer until the Rust
-search middleware, admitted file backend, and checkpoint migration pass the
-v3.0.0 release gates.
+The `artifact` module contains the document registry, revision transitions,
+and workspace publication that mirror the Python search coordinator. Rust
+fixtures record actual Python create, commit, rename, reporter edit, and
+pinned link results. Create, edit, commit, and `publish_artifacts` write
+`/workspace/` snapshots, views, and `plan/artifact-registry.json`. Python
+checkpoints are not yet resumable in Rust, and receipt writing remains later
+work. The Python search coordinator remains the default artifact writer until
+the checkpoint migration passes the v3.0.0 release gates.
 
 Artifact metadata uses insertion order for Python-compatible Markdown bytes,
 including nested JSON objects. The crate enables `serde_json/preserve_order`
@@ -104,12 +105,13 @@ The `search` module ports the Python search session and receipt checkpoint
 records, task-event merge rules, plan review, and objective readiness. The
 coordinator registers `SearchCheckpointMiddleware` and the checkpoint-owned
 `inspect_artifacts`, `create_artifact`, `edit_artifact`, `commit_artifact`, and
-`publish_artifacts` tools for an eligible search session. Mutation updates the
-protected registry and leaves `materialized` false. `publish_artifacts` fails
-closed until an admitted OpenShell workspace publisher exists. The middleware
-rejects a model turn that combines mutations or combines a mutation with
-`task()`. An unmaterialized registry blocks later task dispatch. These records
-do not make Python checkpoints resumable in Rust.
+`publish_artifacts` tools for an eligible search session. Mutation writes the
+protected registry, then materializes snapshots, views, and
+`plan/artifact-registry.json` under `/workspace/`. A storage failure keeps the
+new document with `materialized` false so `publish_artifacts` can retry. The
+middleware rejects a model turn that combines mutations or combines a mutation
+with `task()`. An unmaterialized registry blocks later task dispatch. These
+records do not make Python checkpoints resumable in Rust.
 
 `ModelOverrideMiddleware` is mounted in the model-override slot. It accepts
 the global `model_override` state/context value or a role entry in
@@ -307,7 +309,8 @@ Postgres records, checkpointer and store with Redis cross-instance messages.
 The default OSS Compose stack still runs the Python server, and existing
 Python checkpoints have not been migrated.
 Set `DECEPTICON_OPENSHELL_ENDPOINT` to the local gateway host and port, such as
-`host.docker.internal:8080`, to opt into the admitted OpenShell file and Bash
+`openshell-gateway:8080` (compose service DNS) or `127.0.0.1:8080` (the
+gateway's loopback-published host port), to opt into the admitted OpenShell file and Bash
 tools. The server accepts a full `http://` or `https://` URL as well. It uses
 `DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
 `DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as
@@ -432,14 +435,15 @@ explicitly selects one registered alias for every role. Compose mounts
 path to the real `ChatOpenAi` model. It rejects an unreadable key or mounted
 OpsControl socket at startup. See
 [`docs/verification/rust-quantum-compose-preview-20261206.md`](../../docs/verification/rust-quantum-compose-preview-20261206.md)
-for the exact local command and measured limits. The preview now supplies a
-dedicated PostgreSQL service and named volume to Quantum API through
-`DATABASE_URI`. It disables cross-instance clustering for one local server and
-limits the pool to 10 connections. Checkpoint persistence across restart is
-measured with the current-source Rust image and a real LiteLLM route. The
-overlay also forwards the existing Neo4j
-connection and waits for its health before exposing the Rust KG tools. The
-one-click migration requires
+for the exact local command and measured limits. The preview sets
+`DATABASE_URI` to host `postgres` and database `decepticon_quantum` on the
+shared Postgres instance. Overlay service `quantum-db-init` creates that
+database when it is missing. LiteLLM keeps database `litellm`. The preview
+disables cross-instance clustering for one local server and limits the pool
+to 10 connections. Checkpoint persistence across restart is measured with
+the current-source Rust image and a real LiteLLM route. The overlay also
+forwards the existing Neo4j connection and waits for its health before
+exposing the Rust KG tools. The one-click migration requires
 the same localhost-only port binding, durable local checkpoint storage,
 sandbox access, workspace persistence, and the launcher's readiness contract.
 Switch the Compose service only after the domain tools,

@@ -166,14 +166,23 @@ def build_search_tools(backend: BackendProtocol) -> list[BaseTool]:
             }
             match disposition:
                 case "goal_met":
-                    if (
-                        not objectives
-                        or not goals
-                        or not set(goals) <= reported
-                        or any(row.status == "blocked" for row in objectives)
-                    ):
+                    reasons: list[str] = []
+                    if not objectives:
+                        reasons.append("OPPLAN has no objectives")
+                    if not goals:
+                        reasons.append("no qualifying verified High/Critical finding")
+                    elif not set(goals) <= reported:
+                        missing = sorted(set(goals) - reported)
+                        reasons.append(
+                            "assessment report does not pin latest revision of qualifying "
+                            f"finding(s): {', '.join(missing)}"
+                        )
+                    if any(row.status == "blocked" for row in objectives):
+                        reasons.append("OPPLAN still has blocked objective(s)")
+                    if reasons:
                         raise SearchContractError(
-                            "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success"
+                            "Goal requires verified High/Critical and completed mandatory "
+                            f"coverage; unresolved work is not success ({'; '.join(reasons)})"
                         )
                 case "budget_exhausted":
                     if session.max_dispatches is None or len(events) < session.max_dispatches:

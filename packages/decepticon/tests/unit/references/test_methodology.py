@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import os
+import threading
 from pathlib import Path
 
+from decepticon.tools.references import methodology
 from decepticon.tools.references.methodology import (
     classes_present,
     classify_filename,
+    invalidate_chapters_cache,
     load_chapters,
     lookup,
 )
@@ -57,6 +61,43 @@ class TestLoadChapters:
         _build_cache(tmp_path)
         chapters = load_chapters(root=tmp_path)
         assert not any(c.title.lower() == "readme" for c in chapters)
+
+    def test_in_flight_load_does_not_reinsert_pre_hydrate_chapter(self, tmp_path: Path) -> None:
+        repo = _build_cache(tmp_path)
+        chapter = repo / "SSRF.md"
+        chapter.write_text("OLD CHAPTER\n", encoding="utf-8")
+        dir_mtime = repo.stat().st_mtime
+        invalidate_chapters_cache()
+        started = threading.Event()
+        release = threading.Event()
+        original = methodology._compute_chapters
+
+        def paused(root: Path | None) -> list[methodology.Chapter]:
+            chapters = original(root)
+            started.set()
+            assert release.wait(5)
+            return chapters
+
+        methodology._compute_chapters = paused
+        loaded: list[str] = []
+
+        def reader() -> None:
+            loaded.extend(item.body for item in load_chapters(root=tmp_path))
+
+        thread = threading.Thread(target=reader)
+        thread.start()
+        assert started.wait(5)
+        chapter.write_text("NEW CHAPTER\n", encoding="utf-8")
+        os.utime(repo, (dir_mtime, dir_mtime))
+        invalidate_chapters_cache()
+        release.set()
+        thread.join(5)
+        methodology._compute_chapters = original
+        assert "NEW CHAPTER\n" in loaded
+        assert "OLD CHAPTER\n" not in loaded
+        cached = [item.body for item in load_chapters(root=tmp_path)]
+        assert "NEW CHAPTER\n" in cached
+        assert "OLD CHAPTER\n" not in cached
 
 
 class TestLookup:

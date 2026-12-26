@@ -9,7 +9,7 @@ This verifies the Rust Quantum runtime against the public `quantum-agent-harness
 - `cargo +1.100 clippy --locked --all-targets -- -D warnings`, Rustfmt, and `git diff --check`: passed.
 - The CLI streaming package and CLI built with the repository's npm lockfile. CLI typecheck and the affected `runControls`, `RuntimeFooter`, `SessionFooter`, and `useAgent` tests passed, 81 tests across four files.
 
-Cargo build, test, and Clippy commands and the two application builds used `/home/catow/.local/bin/with-build-slot`. The Cargo target was isolated to this worktree in RAM.
+Cargo build, test, and Clippy commands and the two application builds used `$HOME/.local/bin/with-build-slot`. The Cargo target was isolated to this worktree in RAM.
 
 ## API and terminal measurements
 

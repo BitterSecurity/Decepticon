@@ -32,7 +32,7 @@ authorization/target refusal, malformed/missing/oversized/non-UTF-8 bytes,
 revision drift, redacted failures without host fallback, local compatibility,
 factory isolation and the still-enforced safety override guard. Scoped Ruff
 0.17.3 check passed after formatting. Logs are retained under
-`/home/catow/GIT/decepticon-pr-review-20261101/oss-planning-document-source-r2-20261110.log`.
+`$HOME/GIT/decepticon-pr-review-20261101/oss-planning-document-source-r2-20261110.log`.
 
 The companion SaaS source review separately exercises a loopback HTTP source,
 actual LangGraph tool-runtime injection, generation-CAS behavior and current

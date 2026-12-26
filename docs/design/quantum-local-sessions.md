@@ -49,4 +49,4 @@ It checks scoped paging, descending update-time order, foreign engagement and
 workspace, and legacy
 rejection, and that a search does
 not create or modify a thread. The actual Decepticon graph server, Postgres
-persistence and installed Manul process boundary remain separate gates.
+persistence and installed desktop process boundary remain separate gates.

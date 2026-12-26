@@ -9,6 +9,9 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
+	opsinternal "github.com/BitterSecurity/Decepticon/clients/launcher/internal/infracontrol"
+	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/platform"
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/updater"
 )
 
@@ -148,6 +151,27 @@ func TestCredentialMountFallbackUnixKeepsDevNull(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, emptyCredentialFileName)); !os.IsNotExist(err) {
 		t.Fatalf("Unix credential fallback must not create a placeholder: %v", err)
+	}
+}
+
+func TestLiteLLMRuntimeUserMatchesPrivateCredentialOwner(t *testing.T) {
+	for _, tc := range []struct {
+		name, goos, requested, want string
+		uid, gid                    int
+		wantErr                     bool
+	}{
+		{name: "linux host owner", goos: "linux", uid: 1234, gid: 2345, want: "1234:2345"},
+		{name: "desktop default", goos: "windows", uid: -1, gid: -1, want: "10001:10001"},
+		{name: "explicit direct compose owner", goos: "linux", uid: 1234, gid: 2345, requested: "3456:4567", want: "3456:4567"},
+		{name: "reject root override", goos: "linux", uid: 1234, gid: 2345, requested: "0:0", wantErr: true},
+		{name: "reject malformed override", goos: "linux", uid: 1234, gid: 2345, requested: "user:group", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := opsinternal.LiteLLMRuntimeUserFor(tc.goos, tc.uid, tc.gid, tc.requested)
+			if (err != nil) != tc.wantErr || got != tc.want {
+				t.Fatalf("user=%q error=%v; want user=%q error=%v", got, err, tc.want, tc.wantErr)
+			}
+		})
 	}
 }
 
@@ -359,5 +383,125 @@ func TestCheckDefaultCredentials_RefusesMissingOrEmpty(t *testing.T) {
 		if err := checkDefaultCredentials(env); err == nil {
 			t.Fatalf("empty %s must be refused", name)
 		}
+	}
+}
+
+// Default-admission regression: the tokenless SDK client cannot admit
+// against the authenticated-by-default gateway, and this stack ships no
+// OIDC provider. On the loopback/bridge-only topology the launcher must
+// persist the explicit opt-in itself so a fresh `decepticon start`
+// admits out of the box, while respecting an operator's explicit value.
+func TestEnsureOpenShellLoopbackOptInPersistsWhenUnset(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", "")
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("LITELLM_MASTER_KEY=custom-master\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"LITELLM_MASTER_KEY": "custom-master"}
+	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "1" || os.Getenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED") != "1" {
+		t.Fatal("loopback opt-in was not applied to env/process")
+	}
+	savedEnv, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if savedEnv["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "1" {
+		t.Fatal("opt-in was not persisted to .env")
+	}
+	// Idempotent: a second call keeps the persisted value.
+	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "1" {
+		t.Fatal("second ensure changed the persisted opt-in")
+	}
+}
+
+func TestEnsureOpenShellLoopbackOptInRespectsExplicitValue(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", "")
+	path := filepath.Join(home, ".env")
+	seed := "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=0\n"
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED": "0"}
+	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+		t.Fatal(err)
+	}
+	if env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"] != "0" {
+		t.Fatal("explicit opt-out was overwritten")
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(saved) != seed {
+		t.Fatalf("explicit opt-out .env was modified: %q", saved)
+	}
+}
+
+func TestEnsureOpenShellLoopbackOptInProcessOverridesEnvFile(t *testing.T) {
+	for _, test := range []struct{ process, file string }{{"0", "1"}, {"1", "0"}} {
+		t.Run(test.process+"_over_"+test.file, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("DECEPTICON_HOME", home)
+			t.Setenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED", test.process)
+			path := filepath.Join(home, ".env")
+			seed := "DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=" + test.file + "\n"
+			if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			env := map[string]string{"DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED": test.file}
+			if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+				t.Fatal(err)
+			}
+			if got := os.Getenv("DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"); got != test.process {
+				t.Fatalf("process override changed from %q to %q", test.process, got)
+			}
+			if got := env["DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED"]; got != test.process {
+				t.Fatalf("effective configuration = %q, want process override %q", got, test.process)
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != seed {
+				t.Fatalf("persisted .env changed: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestPersistHostOSWritesAllowlistedFamily(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_HOST_OS", "")
+	path := filepath.Join(home, ".env")
+	if err := os.WriteFile(path, []byte("DECEPTICON_TELEMETRY=off\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"DECEPTICON_TELEMETRY": "off"}
+	if err := persistHostOS(env); err != nil {
+		t.Fatal(err)
+	}
+	want := platform.HostOSFamily()
+	if want == "" {
+		t.Fatal("test host GOOS is not in the telemetry allow-list")
+	}
+	if env["DECEPTICON_HOST_OS"] != want || os.Getenv("DECEPTICON_HOST_OS") != want {
+		t.Fatalf("host OS family = env %q process %q, want %q", env["DECEPTICON_HOST_OS"], os.Getenv("DECEPTICON_HOST_OS"), want)
+	}
+	saved, err := config.LoadEnv(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved["DECEPTICON_HOST_OS"] != want {
+		t.Fatalf("persisted DECEPTICON_HOST_OS = %q, want %q", saved["DECEPTICON_HOST_OS"], want)
+	}
+	if saved["DECEPTICON_TELEMETRY"] != "off" {
+		t.Fatal("persistHostOS clobbered an unrelated .env key")
 	}
 }

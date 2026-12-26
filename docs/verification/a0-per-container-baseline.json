@@ -1,0 +1,220 @@
+{
+  "schema": "decepticon.a0-per-container/v1",
+  "project": "decepticon-a0",
+  "image_tag": "dev",
+  "stabilize_seconds": 30.0,
+  "idle_seconds": 60.0,
+  "startup_elapsed_seconds": 87.053,
+  "readiness": {
+    "ok": true,
+    "graph_id": "decepticon",
+    "assistant_count": 1
+  },
+  "services": [
+    {
+      "service": "postgres",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": "healthy"
+    },
+    {
+      "service": "litellm",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": "healthy"
+    },
+    {
+      "service": "neo4j",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": "healthy"
+    },
+    {
+      "service": "sandbox",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": "healthy"
+    },
+    {
+      "service": "langgraph",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": "healthy"
+    },
+    {
+      "service": "cli",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": null
+    },
+    {
+      "service": "openshell-gateway-init",
+      "restart_count": 0,
+      "status": "exited",
+      "exit_code": 0,
+      "health": null
+    },
+    {
+      "service": "openshell-public-web-image",
+      "restart_count": 0,
+      "status": "exited",
+      "exit_code": 0,
+      "health": null
+    },
+    {
+      "service": "openshell-gateway",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": null
+    },
+    {
+      "service": "skillogy",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": "healthy"
+    },
+    {
+      "service": "time-window-resumer",
+      "restart_count": 0,
+      "status": "running",
+      "exit_code": 0,
+      "health": "healthy"
+    }
+  ],
+  "idle": [
+    {
+      "service": "postgres",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 129376256,
+      "memory_peak_bytes": 137592832,
+      "cpu_usage_usec_delta": 185690
+    },
+    {
+      "service": "litellm",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 780275712,
+      "memory_peak_bytes": 1118167040,
+      "cpu_usage_usec_delta": 958338
+    },
+    {
+      "service": "neo4j",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 1145901056,
+      "memory_peak_bytes": 1156546560,
+      "cpu_usage_usec_delta": 561308
+    },
+    {
+      "service": "sandbox",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 69382144,
+      "memory_peak_bytes": 71860224,
+      "cpu_usage_usec_delta": 90019
+    },
+    {
+      "service": "langgraph",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 484708352,
+      "memory_peak_bytes": 499843072,
+      "cpu_usage_usec_delta": 1107071
+    },
+    {
+      "service": "cli",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 73490432,
+      "memory_peak_bytes": 132415488,
+      "cpu_usage_usec_delta": 49237
+    },
+    {
+      "service": "openshell-gateway",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 85057536,
+      "memory_peak_bytes": 86966272,
+      "cpu_usage_usec_delta": 96540
+    },
+    {
+      "service": "skillogy",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 172621824,
+      "memory_peak_bytes": 183865344,
+      "cpu_usage_usec_delta": 496167
+    },
+    {
+      "service": "time-window-resumer",
+      "idle_seconds": 60.0,
+      "memory_current_bytes": 104886272,
+      "memory_peak_bytes": 107896832,
+      "cpu_usage_usec_delta": 55491
+    }
+  ],
+  "disk": [
+    {
+      "service": "postgres",
+      "size_rw_bytes": 20480,
+      "size_rootfs_bytes": 318603264
+    },
+    {
+      "service": "litellm",
+      "size_rw_bytes": 73728,
+      "size_rootfs_bytes": 1485717504
+    },
+    {
+      "service": "neo4j",
+      "size_rw_bytes": 268582912,
+      "size_rootfs_bytes": 876761088
+    },
+    {
+      "service": "sandbox",
+      "size_rw_bytes": 65536,
+      "size_rootfs_bytes": 3923791872
+    },
+    {
+      "service": "langgraph",
+      "size_rw_bytes": 36864,
+      "size_rootfs_bytes": 484012032
+    },
+    {
+      "service": "cli",
+      "size_rw_bytes": 16384,
+      "size_rootfs_bytes": 658018304
+    },
+    {
+      "service": "openshell-gateway-init",
+      "size_rw_bytes": 16384,
+      "size_rootfs_bytes": 184897536
+    },
+    {
+      "service": "openshell-public-web-image",
+      "size_rw_bytes": 4096,
+      "size_rootfs_bytes": 110571520
+    },
+    {
+      "service": "openshell-gateway",
+      "size_rw_bytes": 36864,
+      "size_rootfs_bytes": 184918016
+    },
+    {
+      "service": "skillogy",
+      "size_rw_bytes": 172032,
+      "size_rootfs_bytes": 204701696
+    },
+    {
+      "service": "time-window-resumer",
+      "size_rw_bytes": 4096,
+      "size_rootfs_bytes": 483979264
+    }
+  ],
+  "notes": [
+    "Per-container rows are not summed into the Stage 0 outer-cgroup total.",
+    "One-shot services have no idle sample.",
+    "Container IDs, start timestamps, and host cgroup paths were removed from this committed record.",
+    "startup_elapsed_seconds is the harness timer from compose up through idle sampling and disk inspection."
+  ]
+}

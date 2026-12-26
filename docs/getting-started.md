@@ -2,7 +2,7 @@
 
 The installer selects a [published OSS release](https://github.com/BitterSecurity/Decepticon/releases/latest),
 not the source on `main`. Use the guide at your installed version's tag for the
-matching commands. See [version history](../CHAGELOG.md) for unreleased changes.
+matching commands. See [version history](../CHANGELOG.md) for unreleased changes.
 
 ## Prerequisites
 
@@ -19,11 +19,41 @@ That's it. Everything else runs inside containers.
 
 ## Install
 
+> **Windows:** If SmartScreen warns you or Microsoft Defender flags a file or
+> script, stop and record the exact message and filename. Keep protections
+> enabled and leave quarantined files in place. See the
+> [Windows warning and verification guide](setup-guide.md#windows-security-warnings-inspect-before-running).
+
+Download and read the installer, then run the reviewed file:
+
 ```bash
-curl -fsSL https://decepticon.red/install | bash
+curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
+less /tmp/decepticon-install.sh
+bash /tmp/decepticon-install.sh
 ```
 
-This installs the `decepticon` CLI to your system.
+This installs the `decepticon` CLI to your system. The shortcut
+`curl -fsSL https://decepticon.red/install | bash` skips that review.
+
+### Windows (PowerShell, native)
+
+Download and inspect the installer before running it:
+
+```powershell
+$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
+Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
+$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
+$installerSource
+```
+
+After reviewing the displayed script, keep the same PowerShell session open
+and run that same reviewed script text:
+
+```powershell
+& ([scriptblock]::Create($installerSource))
+decepticon onboard
+decepticon
+```
 
 ---
 
@@ -40,6 +70,8 @@ The interactive setup wizard guides you through:
 3. **Credentials** — API key, OAuth token, or endpoint URL (depending on auth method)
 4. **Model Profile** — `eco` (balanced), `max` (performance), `test` (development)
 5. **LangSmith** — Optional tracing for LLM observability
+
+The wizard also asks about [research telemetry](../TELEMETRY.md), separately from LangSmith. Fresh installs preselect sharing. Research telemetry can include your own objectives, commands, and observations after masking. Select **No** to decline sharing.
 
 For detailed provider setup including OAuth configuration, see [Setup Guide](setup-guide.md).
 
@@ -94,7 +126,7 @@ terminal scrollback. It does not create a new engagement. Leaving the chat
 disconnects its stream; waiting local messages are not submitted after exit.
 
 This guide describes current `main`; some controls are unreleased. Check
-[version history](../CHAGELOG.md) and [upgrade behavior](cli-experience.md#upgrade-behavior)
+[version history](../CHANGELOG.md) and [upgrade behavior](cli-experience.md#upgrade-behavior)
 against your installed version. See the [full command reference](cli-reference.md#slash-commands)
 for aliases and Blue sensor commands.
 
@@ -104,8 +136,14 @@ for aliases and Blue sensor commands.
 
 ```bash
 decepticon stop     # Stop all services, keep data
-make clean          # Stop + remove all volumes (resets everything)
+make clean          # Stop services, remove this project's Compose volumes, delete .dogfood/
 ```
+
+`make clean` tears down the installed Compose project and the development
+project, then deletes `.dogfood/`. It removes named volumes labeled for
+those projects. Host files such as `~/.decepticon/.env` and
+`~/.decepticon/workspace/` stay in place, and data already sent to
+external services is not retracted. See [TELEMETRY.md](../TELEMETRY.md).
 
 ---
 

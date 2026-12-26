@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
 use crate::sandbox::local::LocalBindingResolver;
 use crate::sandbox::shell::shell_quote;
+use crate::sandbox::work_graph::WorkGraphScope;
 
 const RUNNER: &str = "python3 -I -m decepticon_sandbox.browser call";
 const SANDBOX_WORKSPACE: &str = "/workspace";
@@ -67,11 +68,15 @@ impl BrowserCall {
         provider: &str,
         mut args: Map<String, Value>,
         state: &Value,
+        exact_work_root: bool,
     ) -> Result<Self, String> {
         let raw_workspace = state
             .get("workspace_path")
             .and_then(Value::as_str)
             .ok_or("browser tools require an explicit workspace_path")?;
+        if exact_work_root {
+            WorkGraphScope::require_workspace(Some(raw_workspace))?;
+        }
         let workspace = normalize_workspace(Some(raw_workspace));
         if workspace != raw_workspace
             || workspace.split('/').any(|part| part == "." || part == "..")
@@ -225,7 +230,11 @@ fn format_result(data: &Value) -> String {
     parts.join("\n")
 }
 
-fn tools_with_resolver(resolver: ClientResolver, provider: &str) -> Vec<ToolRef> {
+fn tools_with_resolver(
+    resolver: ClientResolver,
+    provider: &str,
+    exact_work_root: bool,
+) -> Vec<ToolRef> {
     let provider = if provider.trim().is_empty() {
         DEFAULT_PROVIDER.to_owned()
     } else {
@@ -249,8 +258,14 @@ fn tools_with_resolver(resolver: ClientResolver, provider: &str) -> Vec<ToolRef>
                     let action = action.clone();
                     let provider = provider.clone();
                     async move {
-                        let call = BrowserCall::parse(&action, &provider, args, &runtime.state)
-                            .map_err(|error| Fail::Py("ValueError", error))?;
+                        let call = BrowserCall::parse(
+                            &action,
+                            &provider,
+                            args,
+                            &runtime.state,
+                            exact_work_root,
+                        )
+                        .map_err(|error| Fail::Py("ValueError", error))?;
                         Ok(Value::String(call.execute(&resolver).await))
                     }
                 },
@@ -267,7 +282,15 @@ pub fn admitted_browser_tools(resolver: Arc<LocalBindingResolver>, provider: &st
         let resolver = resolver.clone();
         Box::pin(async move { Ok(resolver.resolve(&workspace).await?.daemon.clone()) })
     });
-    tools_with_resolver(resolve, provider)
+    tools_with_resolver(resolve, provider, false)
+}
+
+pub(crate) fn work_browser_tools(scope: WorkGraphScope, provider: &str) -> Vec<ToolRef> {
+    let resolve: ClientResolver = Arc::new(move |workspace| {
+        let scope = scope.clone();
+        Box::pin(async move { scope.daemon_for_workspace(&workspace) })
+    });
+    tools_with_resolver(resolve, provider, true)
 }
 
 #[cfg(test)]
@@ -343,6 +366,7 @@ mod tests {
                     "obscura",
                     args.as_object().expect("browser arguments").clone(),
                     &json!({"workspace_path":SANDBOX_WORKSPACE}),
+                    false,
                 )?;
                 let output = call.execute(&resolved).await;
                 if !output.starts_with(&format!("[browser {action} via obscura] OK")) {
@@ -411,6 +435,7 @@ mod tests {
             "obscura",
             args.as_object().expect("args").clone(),
             &json!({"workspace_path":"/workspace/eng"}),
+            false,
         )
         .expect("valid browser call")
     }
@@ -453,7 +478,7 @@ mod tests {
             "browser_capabilities",
         ];
         let resolver: ClientResolver = Arc::new(|_| Box::pin(async { Err("unused".into()) }));
-        let tools = tools_with_resolver(resolver.clone(), "obscura");
+        let tools = tools_with_resolver(resolver.clone(), "obscura", false);
         assert_eq!(
             tools.iter().map(|tool| tool.name()).collect::<Vec<_>>(),
             expected
@@ -464,7 +489,7 @@ mod tests {
                 .iter()
                 .all(|tool| tool.args_schema()["additionalProperties"] == false)
         );
-        assert!(tools_with_resolver(resolver, " NONE ").is_empty());
+        assert!(tools_with_resolver(resolver, " NONE ", false).is_empty());
     }
 
     #[tokio::test]
@@ -541,7 +566,7 @@ mod tests {
             system_prompt: "Use the browser as data.".into(),
             backend: Arc::new(StateBackend) as BackendRef,
             subagents: vec![],
-            tools: tools_with_resolver(resolved(fake.clone()), "obscura"),
+            tools: tools_with_resolver(resolved(fake.clone()), "obscura", false),
             model_info: ModelInfo::default(),
             step_budget: None,
             budget: None,
@@ -567,7 +592,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_invalid_workspace_url_and_oversize_argument_before_resolution() {
+    fn work_browser_requires_the_exact_workspace_root_and_bounded_arguments() {
         let args = json!({"url":"file:///etc/passwd"})
             .as_object()
             .expect("args")
@@ -577,7 +602,8 @@ mod tests {
                 "navigate",
                 "obscura",
                 args,
-                &json!({"workspace_path":"/workspace/eng"})
+                &json!({"workspace_path":"/workspace/eng"}),
+                false,
             )
             .is_err()
         );
@@ -586,7 +612,8 @@ mod tests {
                 "back",
                 "obscura",
                 Map::new(),
-                &json!({"workspace_path":"/workspace"})
+                &json!({"workspace_path":"/workspace"}),
+                true,
             )
             .is_ok()
         );
@@ -596,7 +623,8 @@ mod tests {
                     "back",
                     "obscura",
                     Map::new(),
-                    &json!({"workspace_path":workspace})
+                    &json!({"workspace_path":workspace}),
+                    true,
                 )
                 .is_err()
             );
@@ -607,7 +635,8 @@ mod tests {
                 "evaluate",
                 "obscura",
                 accepted.as_object().expect("args").clone(),
-                &json!({"workspace_path":"/workspace/eng"})
+                &json!({"workspace_path":"/workspace/eng"}),
+                false,
             )
             .is_ok()
         );
@@ -617,7 +646,8 @@ mod tests {
                 "evaluate",
                 "obscura",
                 oversized.as_object().expect("args").clone(),
-                &json!({"workspace_path":"/workspace/eng"})
+                &json!({"workspace_path":"/workspace/eng"}),
+                false,
             )
             .is_err()
         );

@@ -9,10 +9,12 @@ use axum::{
 };
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use sha2::{Digest, Sha256};
-use std::{collections::HashSet, sync::Arc};
+use std::collections::HashSet;
 
 use crate::agent::intake;
-use crate::runtime_bundles::{PLUGIN_GRAPH_IDS, STANDARD_GRAPH_IDS};
+use crate::runtime_bundles::{
+    PLUGIN_GRAPH_IDS, PluginResolution, STANDARD_GRAPH_IDS, selected_plugin_resolution,
+};
 
 mod roe_preflight;
 pub(crate) use roe_preflight::preflight_reviewed;
@@ -32,12 +34,16 @@ struct BundleStatus {
 struct BundlesResponse {
     bundles: [BundleStatus; 2],
     toggle_supported: bool,
+    resolution: PluginResolution,
 }
 
-fn bundle_inventory(graph_ids: impl IntoIterator<Item = String>) -> BundlesResponse {
+fn bundle_inventory(
+    graph_ids: impl IntoIterator<Item = String>,
+) -> Result<BundlesResponse, StatusCode> {
     let registered: HashSet<String> = graph_ids.into_iter().collect();
-    BundlesResponse {
+    Ok(BundlesResponse {
         toggle_supported: false,
+        resolution: selected_plugin_resolution().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
         bundles: [
             BundleStatus {
                 name: "standard",
@@ -50,7 +56,7 @@ fn bundle_inventory(graph_ids: impl IntoIterator<Item = String>) -> BundlesRespo
                 graphs: PLUGIN_GRAPH_IDS,
             },
         ],
-    }
+    })
 }
 
 #[derive(Serialize)]
@@ -186,15 +192,15 @@ struct LocalProtocol {
 }
 
 pub fn routes(graph_ids: impl IntoIterator<Item = String>) -> Router {
-    let inventory = Arc::new(bundle_inventory(graph_ids));
+    let graph_ids: Vec<String> = graph_ids.into_iter().collect();
     Router::new()
         .route("/_decepticon/local/protocol", get(local_protocol))
         .route("/_decepticon/roles/{role}/purpose", get(role_purpose))
         .route(
             "/_decepticon/bundles",
             get(move || {
-                let inventory = Arc::clone(&inventory);
-                async move { Json((*inventory).clone()) }
+                let graph_ids = graph_ids.clone();
+                async move { bundle_inventory(graph_ids).map(Json) }
             }),
         )
         .route(

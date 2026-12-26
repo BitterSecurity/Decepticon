@@ -1,15 +1,15 @@
-# Desktop reference audit: Manul and Decepticon SaaS
+# Desktop reference audit: desktop visual baseline and Decepticon SaaS
 
 Status: implementation reference, inspected on 2026-12-16 and rechecked from
-remote `main` Git objects on 2026-12-17. Manul `main` was `5cc6b036`;
-Decepticon SaaS `main` was `36726ffc`. This records source behavior,
+remote `main` Git objects on 2026-12-17. The desktop visual baseline was
+`5cc6b036`; Decepticon SaaS `main` was `36726ffc`. This records source behavior,
 not a claim that the proposed desktop flow already works.
 
-## Native boundary from Manul
+## Native boundary from the desktop visual baseline
 
-Manul separates a Tauri 2 host (`src-tauri`), provider and runtime adapters
-(`crates/manul-adapters`), an application core independent of Tauri
-(`crates/manul-core`), and a React renderer (`src/desktop`). Its host owns the
+The desktop visual baseline separates a Tauri 2 host (`src-tauri`), provider and
+runtime adapters, an application core independent of Tauri, and a React renderer
+(`src/desktop`). Its host owns the
 app-local data directory, process lifetime, recovery, window events, theme
 icons, menu, tray and typed IPC (`src-tauri/src/lib.rs`, `companion.rs`,
 `chrome.rs`, `background.rs`). Its capability file lists commands available to
@@ -19,26 +19,26 @@ React bridge parses responses and subscribes to host events
 (`src/desktop/bridge.ts`). Windows packaging and a native verification harness
 live under `scripts/desktop/`.
 
-Manul's `SecurityWorkspace` (`src/desktop/security-workspace.tsx`) is a fuller
+The reference `SecurityWorkspace` (`src/desktop/security-workspace.tsx`) is a fuller
 screen with local status, Quantum API controls, activity scopes, records and
 evidence. Its `SecurityChat` child uses header and side-panel portals. The
 native `security_chat.rs` saves a turn under `SecurityChat` and `ReviewLease`,
-calls the adapter, then records its reply. The Decepticon runtime adapter at
-`crates/manul-adapters/src/runtimes/decepticon.rs` executes a bounded Python
-review bridge through an installed runtime. This screen has no Decepticon work,
+calls the adapter, then records its reply. The Decepticon runtime adapter in the
+reference adapters crate executes a bounded Python review bridge through an
+installed runtime. This screen has no Decepticon work,
 RoE approval, OpenShell binding, execution event stream or work-owned findings
 service. Its React chat (`src/desktop/security-chat.tsx`) supplies useful draft
 retry, focus and status behavior, but its Security thread cannot be treated as
 an engagement.
 
-## Manul desktop screen and interaction audit
+## Desktop visual baseline screen and interaction audit
 
 The visible desktop composition in `src/desktop/main.tsx` is a compact rail,
 one mounted `WorkspaceSurface`, a central conversation, a Security workspace
 and an optional detail panel. The native window starts at 1120 × 780 with a
 760 × 560 minimum (`src-tauri/tauri.conf.json`). The rail expands to reveal
 labels; the companion switcher sits above
-the chat and pairs the current character with a short presence line. Manul's
+the chat and pairs the current character with a short presence line. The reference
 Security screen keeps the chat as the main surface and opens review details in
 a side panel. `desktop.css` caps the general conversation width at 750 px,
 while Security uses the available width and gives its detail panel a clamped
@@ -62,7 +62,7 @@ content remain readable. `saas-glass/policy.tsx` switches to a solid surface for
 reduced transparency, high contrast or forced colors, and motion is reduced
 when requested. For Decepticon, use this material hierarchy and fallback, but
 use the selected open-bot-avatar glass characters and agent roster rather than
-Manul's character art or companion carousel. The primary switcher identifies
+the reference character art or companion carousel. The primary switcher identifies
 **engagements**; specialist avatars identify the speaker and activity inside
 that work. Avoid giving every tool event the same visual weight as a message.
 

@@ -234,11 +234,17 @@ def import_specialist_edits(
         )
         role = "reporter" if context.role in _REPORTERS else "finding_verifier"
         if role == "finding_verifier":
+            hashes = evidence_hashes(draft, backend)
+            if draft.metadata.get("verification_status") == "verified" and not hashes:
+                raise ArtifactError(
+                    "Verified finding has no evidence_pointer or evidence_manifest; "
+                    "record evidence files before sealing the verification verdict."
+                )
             draft = draft.model_copy(
                 update={
                     "metadata": {
                         **draft.metadata,
-                        "verified_evidence_hashes": evidence_hashes(draft, backend),
+                        "verified_evidence_hashes": hashes,
                         "verified_scope_digest": handoff.scope_digest,
                     }
                 }

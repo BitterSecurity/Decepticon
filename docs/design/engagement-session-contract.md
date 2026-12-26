@@ -4,7 +4,15 @@ Status: accepted adapter contract. Resolves the design question in
 [issue #1043](https://github.com/BitterSecurity/Decepticon/issues/1043).
 The mappings below describe the existing OSS transports; this document does not
 introduce a new server API or claim that a downstream Desktop/cloud adapter is
-qualified. The OSS dashboard remains a visualization surface.
+qualified. The OSS dashboard remains a visualization surface. The A2
+LangGraph-compatible HTTP and stream freeze that keeps those mappings on the
+default path is [runtime-contract.md](../architecture/runtime-contract.md).
+The first-party `/dc/v1` resource names for those same mappings are
+[dc-v1-contract.md](../architecture/dc-v1-contract.md). The Quantum
+preview HTTP surface for those names is
+[dc-v1-server.md](../architecture/dc-v1-server.md). Desktop Work
+execution-record events that carry TUI content are
+[desktop-event-parity.md](../architecture/desktop-event-parity.md).
 
 ## Identity and authority
 

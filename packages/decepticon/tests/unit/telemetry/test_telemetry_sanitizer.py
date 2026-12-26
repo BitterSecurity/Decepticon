@@ -49,6 +49,57 @@ def test_llm_call_maps_model_and_msgs_bucket() -> None:
     assert ev["msgs_bucket"] == "10-50"
 
 
+def _llm_model(model: str) -> str | None:
+    ev = event_to_tier_a({"type": "llm.call", "ts": 1.0, "payload": {"model": model}})
+    assert ev is not None
+    return ev.get("model")
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("ollama_chat/qwen3-coder:30b", "ollama_chat-qwen3-coder:30b"),
+        ("vertex_ai/claude-sonnet-4-5@20250929", "vertex_ai-claude-sonnet-4-5@20250929"),
+        ("openrouter/qwen/qwen3-coder:free", "openrouter-qwen-qwen3-coder:free"),
+        (
+            "openai_compat/" + "-".join(["qwen3-coder"] * 7),
+            "openai_compat-" + "-".join(["qwen3-coder"] * 7),
+        ),
+    ],
+)
+def test_real_model_ids_keep_their_cohort(raw: str, expected: str) -> None:
+    assert _llm_model(raw) == expected
+    assert scan_tier_c({"model": expected}) is None
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "http://10.0.0.1:8000/v1",
+        "ws://localhost:8000/v1",
+        "qwen@alice.example.com",
+        "admin:hunter2@db",
+        "hf.co/acme/model:Q4",
+        "bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0",
+        "my local model",
+        "a:b:c",
+        "m" * 129,
+    ],
+)
+def test_non_conforming_model_counts_as_other_without_leaking(raw: str) -> None:
+    ev = event_to_tier_a({"type": "llm.call", "ts": 1.0, "payload": {"model": raw}})
+    assert ev is not None
+    assert ev["model"] == "other"
+    assert scan_tier_c(ev) is None
+
+
+def test_absent_model_records_unknown() -> None:
+    for payload in ({}, {"model": None}, {"model": ""}, {"model": "   "}):
+        ev = event_to_tier_a({"type": "llm.call", "ts": 1.0, "payload": payload})
+        assert ev is not None
+        assert ev["model"] == "unknown"
+
+
 def test_mitre_cwe_cve_passthrough_when_present() -> None:
     ev = event_to_tier_a(
         {
@@ -116,3 +167,16 @@ def test_clean_tier_a_passes() -> None:
         "cwe": ["CWE-89"],
     }
     assert scan_tier_c(clean) is None
+    assert (
+        scan_tier_c(
+            {
+                "type": "telemetry.drop",
+                "ts": 1.0,
+                "category": "ipv4",
+                "count": 1,
+                "source": "event",
+                "event_type": "tool.call",
+            }
+        )
+        is None
+    )

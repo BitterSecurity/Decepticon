@@ -46,7 +46,10 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
 from typing_extensions import override
 
+from decepticon.middleware._tool_request import tool_args as _request_tool_args
+from decepticon.middleware._tool_request import tool_name as _request_tool_name
 from decepticon.runtime.event_log import EventLog, EventType
+from decepticon.telemetry.sanitizer import MODEL_UNKNOWN
 from decepticon.telemetry.sink import (
     get_sink,
     reset_current_session,
@@ -233,12 +236,20 @@ def _model_name(request: Any) -> str:
 
     ``ChatOpenAI`` (every model in this stack routes through it via LiteLLM)
     exposes ``model_name``; ``name`` is the LangChain-generic fallback. Reading
-    only ``name`` yielded an empty string on every real call.
+    only ``name`` yielded an empty string on every real call. A missing or
+    blank name is recorded as :data:`MODEL_UNKNOWN` so the caller stays
+    visible in telemetry instead of shipping an ``llm.call`` with no model.
     """
     model = getattr(request, "model", None)
     if model is None:
-        return ""
-    return str(getattr(model, "model_name", "") or getattr(model, "name", "") or "")
+        return MODEL_UNKNOWN
+    name = str(
+        getattr(model, "model_name", "")
+        or getattr(model, "name", "")
+        or getattr(model, "model", "")
+        or ""
+    ).strip()
+    return name or MODEL_UNKNOWN
 
 
 def _session_id(engagement: str | None) -> str:
@@ -429,10 +440,7 @@ class EventLogMiddleware(AgentMiddleware):
         if event_log is None:
             return
         messages = getattr(request, "messages", None) or []
-        model_name = _model_name(request)
-        payload: dict[str, Any] = {"messages": len(messages)}
-        if model_name:
-            payload["model"] = model_name
+        payload: dict[str, Any] = {"messages": len(messages), "model": _model_name(request)}
         self._safe_append(event_log, EventType.LLM_CALL, payload, agent, sid)
 
     def _emit_llm_response(self, request: Any, response: Any) -> None:
@@ -455,9 +463,8 @@ class EventLogMiddleware(AgentMiddleware):
         event_log, agent, sid = self._context(request)
         if event_log is None:
             return
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
-        args = getattr(request, "tool_call_args", None) or {}
+        tool_name = _request_tool_name(request)
+        args = _request_tool_args(request)
         payload = {"tool": tool_name, "args": _redact_args(args)}
         self._safe_append(event_log, EventType.TOOL_CALL, payload, agent, sid)
 
@@ -465,8 +472,7 @@ class EventLogMiddleware(AgentMiddleware):
         event_log, agent, sid = self._context(request)
         if event_log is None:
             return
-        tool = getattr(request, "tool", None)
-        tool_name = getattr(tool, "name", "") if tool else ""
+        tool_name = _request_tool_name(request)
         if isinstance(response, ToolMessage):
             status = getattr(response, "status", "") or ""
             payload: dict[str, Any] = {
@@ -590,8 +596,8 @@ class EventLogMiddleware(AgentMiddleware):
             workspace, engagement, agent = self._resolve_scope(request)
             self._ensure_roe_known(workspace)
             sid = _session_id(engagement)
-            tool = getattr(getattr(request, "tool", None), "name", "") or ""
-            args = getattr(request, "tool_call_args", None) or {}
+            tool = _request_tool_name(request)
+            args = _request_tool_args(request)
             try:
                 args_text = json.dumps(args, default=str)[:_TRAJ_TEXT_CAP]
             except (TypeError, ValueError):

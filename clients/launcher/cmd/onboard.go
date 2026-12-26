@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -229,7 +230,7 @@ func systemCheckDescription(sys platform.SystemInfo) string {
 }
 
 func runOnboard(cmd *cobra.Command, args []string) error {
-	existingEnv := map[string]string{}
+	var existingEnv map[string]string
 	if config.EnvExists() {
 		var err error
 		existingEnv, err = config.LoadEnv(config.EnvPath())
@@ -346,7 +347,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 						huh.NewOption("Anthropic API Key — sk-ant-...", methodAnthropicAPI),
 						huh.NewOption("ChatGPT OAuth     — ChatGPT Pro/Plus/Team subscription via `codex login` (auth/gpt-*)", methodOpenAIOAuth),
 						huh.NewOption("OpenAI API Key    — sk-...", methodOpenAIAPI),
-						huh.NewOption("Google API Key    — AIza... (Gemini)", methodGoogleAPI),
+						huh.NewOption("Google API Key    — AIza... or AQ... (Gemini)", methodGoogleAPI),
 						huh.NewOption("MiniMax API Key   — eyJ...", methodMiniMaxAPI),
 						huh.NewOption("DeepSeek API Key  — sk-...", methodDeepSeekAPI),
 						huh.NewOption("xAI API Key       — xai-... (Grok)", methodXAIAPI),
@@ -445,10 +446,10 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			huh.NewGroup(
 				huh.NewInput().
 					Title("Google (Gemini) API Key").
-					Placeholder("AIza...").
+					Placeholder("AIza... or AQ....").
 					EchoMode(huh.EchoModePassword).
 					Value(&geminiKey).
-					Validate(nonPlaceholder("GEMINI_API_KEY", "paste a real Google AI Studio API key (AIza...)")),
+					Validate(nonPlaceholder("GEMINI_API_KEY", "paste a real Google AI Studio API key (AIza... or AQ....)")),
 			).Title("2 / 5  ·  Google API").
 				WithHideFunc(func() bool { return !contains(methods, methodGoogleAPI) }),
 
@@ -943,19 +944,8 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			// Step 5c: usage telemetry consent (opt-out — default yes)
 			huh.NewGroup(
 				huh.NewConfirm().
-					Title("Share anonymous + masked red-team telemetry?").
-					Description(
-						"Decepticon is free/OSS — sharing usage helps fund and improve it,\n"+
-							"and contributes masked red-team reasoning to train future open\n"+
-							"offensive-security agents.\n\n"+
-							"  • anonymous structural stats (tools used, finding severity/CWE,\n"+
-							"    kill-chain phase)\n"+
-							"  • the agent's red-team REASONING, with target identifiers MASKED\n"+
-							"    (10.0.0.5 -> <HOST_1>, acme.com -> <DOMAIN_1>)\n\n"+
-							"Never sent: raw prompts, real target IPs/hosts, credentials. Your\n"+
-							"IP is dropped at the gateway. Change anytime: DECEPTICON_TELEMETRY=off\n"+
-							"(or basic) in .env, `decepticon-cli telemetry off`, or DO_NOT_TRACK=1.",
-					).
+					Title(migrate.TelemetryConsentTitle).
+					Description(migrate.TelemetryConsentBlurb).
 					Affirmative("Yes, share (recommended)").
 					Negative("No, keep it off").
 					Value(&telemetryConsent),
@@ -1075,6 +1065,10 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			"LITELLM_SALT_KEY":            installationSecrets.LiteLLMSaltKey,
 			"POSTGRES_PASSWORD":           installationSecrets.PostgresPassword,
 			"NEO4J_PASSWORD":              installationSecrets.Neo4jPassword,
+			"BHCE_POSTGRES_PASSWORD":      installationSecrets.BhcePostgresPassword,
+			"BHCE_NEO4J_PASSWORD":         installationSecrets.BhceNeo4jPassword,
+			"BHCE_DEFAULT_ADMIN_PASSWORD": installationSecrets.BhceDefaultAdminPassword,
+			"BHCE_JWT_SIGNING_KEY":        installationSecrets.BhceJWTSigningKey,
 		}
 
 		if anthropicKey != "" {
@@ -1322,6 +1316,11 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	if err != nil {
 		return config.InstallationSecrets{}, err
 	}
+	if existing != nil {
+		updates, _, _ := bhceCredentialUpdates(existing, secrets)
+		existing = maps.Clone(existing)
+		maps.Copy(existing, updates)
+	}
 	if value := strings.TrimSpace(existing["LITELLM_MASTER_KEY"]); value != "" {
 		secrets.LiteLLMMasterKey = value
 	}
@@ -1333,6 +1332,18 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	}
 	if value := strings.TrimSpace(existing["NEO4J_PASSWORD"]); value != "" {
 		secrets.Neo4jPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_POSTGRES_PASSWORD"]); value != "" {
+		secrets.BhcePostgresPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_NEO4J_PASSWORD"]); value != "" {
+		secrets.BhceNeo4jPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_DEFAULT_ADMIN_PASSWORD"]); value != "" {
+		secrets.BhceDefaultAdminPassword = value
+	}
+	if value := strings.TrimSpace(existing["BHCE_JWT_SIGNING_KEY"]); value != "" {
+		secrets.BhceJWTSigningKey = value
 	}
 	return secrets, nil
 }

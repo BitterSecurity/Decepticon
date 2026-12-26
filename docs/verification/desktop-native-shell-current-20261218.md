@@ -6,7 +6,7 @@ The current main already contains the Work service's Unix socket and
 Windows named-pipe transports from #1627. The host now probes those endpoints
 before starting a service for the same `DECEPTICON_HOME`.
 
-The shell retains Manul's detached toolbar, expandable rail and single glass
+The shell retains the reference detached toolbar, expandable rail and single glass
 workspace. Its default rail shows engagement names. The background now uses
 SaaS's daybreak lake image, byte-for-byte equal to the SaaS source at
 `c81eca51a0298c884f41d74b487e9bcc25086dfd880b67dcfe572ae4d40f22fa`.
@@ -22,11 +22,10 @@ the composer returned to its empty state. The details panel opened at 248 px,
 moved focus to its close button, and showed saved-state guidance. Escape closed
 it and returned focus to the trigger. The rail collapsed and the toolbar
 control changed to **Expand sidebar**. Browser preview uses tab-local data;
-these checks do not exercise Tauri or the native Work service. Screenshots are
-`C:\Users\catow\Pictures\Screenshots\decepticon-pr1629-manul-saas-lake-work-1120-20261218.png`
-and `decepticon-pr1629-manul-saas-lake-details-1120-20261218.png` in the same
-directory. Review copies are [the saved Work screen](screenshots/desktop-native-manul-lake-work-20261218.png)
-and [the details screen](screenshots/desktop-native-manul-lake-details-20261218.png).
+these checks do not exercise Tauri or the native Work service. Screenshots of the
+1120 × 780 work screen and details screen were saved locally. Review copies are
+[the saved Work screen](screenshots/desktop-native-lake-work-20261218.png)
+and [the details screen](screenshots/desktop-native-lake-details-20261218.png).
 The TaskSpace and Vite server were closed.
 
 The Windows integration test starts one `work_server`, creates a saved
@@ -47,7 +46,7 @@ an interactive Windows desktop check.
 - `cargo +1.100 metadata --manifest-path
   clients/desktop/src-tauri/Cargo.toml --locked --offline --format-version 1
   --no-deps --filter-platform x86_64-pc-windows-msvc`: passed.
-- `bash /home/catow/.local/bin/with-build-slot npm --prefix clients/desktop
+- `bash $HOME/.local/bin/with-build-slot npm --prefix clients/desktop
   run build`: deferred with exit 75 before build. Windows C: had 1.5 GiB free
   against the coordinator's 5 GiB gate; WSL had 758.7 GiB free.
 

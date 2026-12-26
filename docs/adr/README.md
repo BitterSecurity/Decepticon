@@ -79,5 +79,8 @@ Use [`template.md`](template.md) as the starting point.
 | [0018](0018-safe-uninstall-workspace-preservation.md) | Preserve requested workspace before destructive uninstall | Proposed |
 | [0019](0019-separate-capabilities-from-business-workflows.md) | Separate specialist capabilities from business workflows | Proposed |
 | [0020](0020-operator-roe-provisioning.md) | Operator provisioning of a missing RoE | Proposed |
+| [0021](0021-expose-dc-v1-beside-compatible-api.md) | Expose /dc/v1 beside the LangGraph-compatible API | Proposed |
+| [0022](0022-expose-remaining-dc-v1-operations.md) | Expose remaining /dc/v1 operations on the Quantum preview | Proposed |
+| [0023](0023-carry-tui-content-on-work-execution-records.md) | Carry TUI content on Work execution records | Proposed |
 
 Keep this index in sync when you land a new ADR.

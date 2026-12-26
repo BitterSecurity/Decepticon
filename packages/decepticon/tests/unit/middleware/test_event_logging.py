@@ -9,6 +9,7 @@ from langchain_core.messages import ToolMessage
 
 from decepticon.middleware.event_logging import (
     EventLogMiddleware,
+    _model_name,
     _redact_args,
     _summarize_value,
 )
@@ -117,6 +118,23 @@ def test_model_call_writes_llm_call_then_response_pair(tmp_path: Path):
     assert events[1].payload["stop"] == "stop"
 
 
+def test_missing_model_name_records_unknown(tmp_path: Path):
+    mw = EventLogMiddleware()
+    req = _ModelRequest(tmp_path, "eng-unknown", messages=["a"], model="", agent="recon")
+    mw.wrap_model_call(req, lambda _r: type("R", (), {})())
+    events = list(read_events(_events_path(tmp_path, "eng-unknown")))
+    assert events[0].payload["model"] == "unknown"
+
+    class _Bare:
+        pass
+
+    bare = _ModelRequest(tmp_path, "eng-unknown-2", messages=["a"], model="ignored", agent="recon")
+    bare.model = _Bare()
+    assert _model_name(bare) == "unknown"
+    bare.model = None
+    assert _model_name(bare) == "unknown"
+
+
 # ── tool round-trip ──────────────────────────────────────────────────────────
 
 
@@ -140,6 +158,28 @@ def test_tool_call_writes_call_then_result_pair(tmp_path: Path):
     assert events[0].payload["args"]["token"] == "***REDACTED***"
     assert events[1].payload["status"] == "success"
     assert events[1].payload["output_chars"] == len("uid=0(root)")
+
+
+def test_tool_call_uses_langgraph_tool_call_request_shape(tmp_path: Path):
+    """A real ToolCallRequest stores args under tool_call, not tool_call_args."""
+    from langgraph.prebuilt.tool_node import ToolCallRequest
+
+    mw = EventLogMiddleware(role="recon")
+    req = ToolCallRequest(
+        tool_call={"name": "bash", "args": {"command": "id", "token": "s3cr3t"}, "id": "t1"},
+        tool=_Tool("bash"),
+        state={"workspace_path": str(tmp_path), "engagement_name": "eng-2"},
+        runtime={"tool_call_id": "t1"},
+    )
+    result = ToolMessage(content="uid=0", tool_call_id="t1", name="bash", status="success")
+
+    assert mw.wrap_tool_call(req, lambda _r: result) is result
+
+    events = list(read_events(_events_path(tmp_path, "eng-2")))
+    assert events[0].payload["tool"] == "bash"
+    assert events[0].payload["args"]["command"] == "<str:2>"
+    assert events[0].payload["args"]["token"] == "***REDACTED***"
+    assert events[0].agent == "recon"
 
 
 def test_finding_tool_writes_finding_after_successful_result(tmp_path: Path):

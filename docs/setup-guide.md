@@ -271,7 +271,7 @@ OPENAI_API_KEY=sk-proj-...
 | Anthropic | `ANTHROPIC_API_KEY` | `sk-ant-...` | [console.anthropic.com](https://console.anthropic.com) |
 | OpenAI | `OPENAI_API_KEY` | `sk-proj-...` | [platform.openai.com](https://platform.openai.com) |
 | DeepSeek | `DEEPSEEK_API_KEY` | `sk-...` | [platform.deepseek.com](https://platform.deepseek.com) |
-| Google | `GEMINI_API_KEY` | `AIza...` | [aistudio.google.com](https://aistudio.google.com) |
+| Google | `GEMINI_API_KEY` | `AIza...` or `AQ.` | [aistudio.google.com](https://aistudio.google.com) |
 | xAI | `XAI_API_KEY` | `xai-...` | [console.x.ai](https://console.x.ai) |
 | Mistral | `MISTRAL_API_KEY` | `...` | [console.mistral.ai](https://console.mistral.ai) |
 | Cohere | `COHERE_API_KEY` | `...` | [dashboard.cohere.com](https://dashboard.cohere.com) |
@@ -288,6 +288,20 @@ OPENAI_API_KEY=sk-proj-...
 | Z.ai (GLM) | `ZAI_API_KEY` | `...` | [z.ai/manage](https://z.ai/manage) |
 | Alibaba DashScope (Qwen) | `DASHSCOPE_API_KEY` | `sk-...` | [dashscope.console.aliyun.com](https://dashscope.console.aliyun.com) |
 | GitHub Models | `GITHUB_TOKEN` | `github_pat_...` | [github.com/settings/personal-access-tokens](https://github.com/settings/personal-access-tokens) |
+
+**MiniMax region.** Native `minimax/*` routes default to `https://api.minimax.io/v1`.
+For Mainland China, set `MINIMAX_API_BASE=https://api.minimaxi.com/v1` in the
+LiteLLM service's `.env` after onboarding. Use a `MINIMAX_API_KEY` authorized for
+that endpoint. Omit the trailing slash after `/v1`. Only use a trusted HTTPS
+endpoint because it receives your key and requests. The separate `minimax_plan/*`
+routes still use that key at the international endpoint.
+
+On upgrade, review any existing override and update both the mounted
+`config/litellm.yaml` and the LiteLLM image containing the optional model catalog.
+An explicit route address takes precedence. Recheck the setting after
+`decepticon onboard --reset`, which rewrites `.env`. For a Compose installation,
+recreate the proxy with `docker compose up -d --force-recreate litellm` to load
+environment changes.
 
 If `api.z.ai` rejects the LiteLLM container's egress IP, you can try `ZAI_API_BASE=https://open.bigmodel.cn/api/paas/v4` in the `.env` file used by the LiteLLM service. Set `ZAI_API_KEY` to a key authorized for that endpoint, then restart the container. LiteLLM [documents separate credentials](https://docs.litellm.ai/docs/providers/bigmodel) for its international Z.AI and domestic BigModel platforms, so the same key might not work on both.
 
@@ -816,6 +830,8 @@ The wizard walks through 6 screens:
 | 5 | Profile | `eco` (balanced), `max` (performance), `test` (dev), `custom` (any model) |
 | 6 | Observability | Optional LangSmith tracing |
 
+The wizard asks about [research telemetry](../TELEMETRY.md) separately from LangSmith. Fresh installs preselect sharing. Your objectives, commands, and observations may still contain sensitive text after masking. Select **No** to decline sharing.
+
 Configuration saves to `~/.decepticon/.env`. Re-run anytime with `decepticon onboard --reset`.
 
 ### Step 3: Launch the Platform
@@ -916,9 +932,35 @@ decepticon logs neo4j
 # Stop services (preserves data)
 decepticon stop
 
-# Full reset (removes all data)
+# Remove Compose volumes for this project. Host files stay.
 cd ~/.decepticon && docker compose down -v
 ```
+
+`docker compose down -v` stops the stack and deletes named volumes that
+carry this Compose project's label. That includes the default volumes
+`langgraph_data`, `postgres_data`, `neo4j_data`, and `neo4j_logs`, plus
+optional volumes created under the same project, such as `sliver_data`,
+`bhce_neo4j_data`, `bhce_neo4j_logs`, `havoc-data`, and `havoc-profiles`.
+Host files under `~/.decepticon`, including `.env`, `workspace/`, and
+`telemetry/`, stay in place. Data already sent to model providers, or to
+telemetry when it was enabled, is not retracted. See
+[TELEMETRY.md](../TELEMETRY.md).
+
+Quantum preview stores live checkpoints in database `decepticon_quantum`
+on the shared `postgres` service. Older preview stacks created a separate
+Docker volume. Compose no longer declares that volume, so `down -v` does
+not delete it. The leftover volume name is usually
+`decepticon_quantum_postgres_data`. A custom Compose project name prefixes
+`quantum_postgres_data` with that project name. List volumes with
+`docker volume ls`. Inspect the leftover volume with
+`docker volume inspect decepticon_quantum_postgres_data`. To read rows,
+start a one-shot `postgres:17-alpine` container with that volume mounted
+at `/var/lib/postgresql/data`. Do not publish a host port if `5432` is
+already taken. Then connect with `psql` to database `decepticon_quantum`.
+Do not attach the leftover data directory to the shared `postgres`
+container. New preview sessions write to `decepticon_quantum` on the
+shared instance. Old preview sessions stay in the leftover volume.
+Decepticon does not import those leftover rows.
 
 ### Quick Reference — Common Workflows
 
@@ -1132,7 +1174,7 @@ decepticon kg-health
 
 ```bash
 decepticon stop
-cd ~/.decepticon && docker compose down -v   # Remove all volumes
+cd ~/.decepticon && docker compose down -v   # Remove this project's Compose volumes; host files stay
 decepticon onboard --reset                    # Re-run setup
 decepticon                                    # Fresh start
 ```

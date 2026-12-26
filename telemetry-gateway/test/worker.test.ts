@@ -45,6 +45,7 @@ describe("telemetry gateway worker", () => {
     expect(sent.batch[0].event).toBe("tool.call");
     expect(sent.batch[0].distinct_id).toBe(VALID_BATCH.install_id);
     expect(sent.batch[0].properties.schema_version).toBe(VALID_BATCH.schema_version);
+    expect(sent.batch[0].properties.source).toBe("telemetry");
     // Privacy: no IP anywhere in the forwarded payload.
     expect(JSON.stringify(sent)).not.toMatch(/cf-connecting|\bip\b/i);
   });
@@ -80,6 +81,32 @@ describe("telemetry gateway worker", () => {
     expect(b.klass).toBe("ipv4");
     expect(JSON.stringify(b)).not.toContain("10.0.0.5");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("preserves a drop tally path as drop_source without letting the client spoof source", async () => {
+    const fetchMock = okFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const dropBatch = {
+      ...VALID_BATCH,
+      events: [
+        {
+          type: "telemetry.drop",
+          ts: 1718880000,
+          category: "url",
+          count: 2,
+          source: "event",
+          event_type: "tool.call",
+        },
+      ],
+    };
+    const res = await worker.fetch(post(dropBatch), ENV);
+    expect(res.status).toBe(202);
+    const sent = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(sent.batch[0].event).toBe("telemetry.drop");
+    expect(sent.batch[0].properties.source).toBe("telemetry");
+    expect(sent.batch[0].properties.drop_source).toBe("event");
+    expect(sent.batch[0].properties.event_type).toBe("tool.call");
+    expect(sent.batch[0].properties.category).toBe("url");
   });
 
   it("forwards a properly masked trajectory step (202)", async () => {

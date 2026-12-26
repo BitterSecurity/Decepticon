@@ -15,7 +15,9 @@
 #   DECEPTICON_VERSION   — install a specific version (default: latest)
 #   DECEPTICON_HOME      — install directory (default: %USERPROFILE%\.decepticon)
 #   SKIP_PULL            — set to "true" to skip the Docker image pull
-#   DECEPTICON_SKIP_VERIFY — set to "1" to opt out of checksum verification
+#   DECEPTICON_SKIP_VERIFY — set to "1" to opt out of checksum and signature
+#                            verification. The installer prints a warning and
+#                            does not ask again. Do not set this in CI by accident.
 # ─────────────────────────────────────────────────────────────────────
 
 Set-StrictMode -Version Latest
@@ -84,12 +86,85 @@ function Resolve-Version {
 # ── SHA-256 helpers ──────────────────────────────────────────────────
 function Get-Sha256 { param($Path) (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLower() }
 
+function Test-SkipVerify { $env:DECEPTICON_SKIP_VERIFY -eq '1' }
+
+function Write-SkipVerify {
+    Write-Warn 'DECEPTICON_SKIP_VERIFY=1 is set.'
+    Write-Warn 'Checksum and signature checks are off for this install.'
+    Write-Warn 'A compromised release or download can then execute as your user.'
+    Write-Warn 'Unset it unless you reviewed this script and the files it downloads.'
+}
+
+function Test-VersionAtLeast {
+    param($Version, $Minimum)
+    $left = ($Version -split '-', 2)[0].Split('.')
+    $right = $Minimum.Split('.')
+    for ($i = 0; $i -lt 3; $i++) {
+        $av = if ($i -lt $left.Count) { [int]($left[$i] -replace '\D', '') } else { 0 }
+        $bv = if ($i -lt $right.Count) { [int]$right[$i] } else { 0 }
+        if ($av -gt $bv) { return $true }
+        if ($av -lt $bv) { return $false }
+    }
+    return $true
+}
+
+$script:UnsignedWarned = $false
+function Assert-AssetSignature {
+    param($Name, $Path, $Version)
+    $bundleUrl = "$ReleaseBase/v$Version/$Name.bundle"
+    $bundle = Join-Path $env:TEMP "$Name.bundle"
+    $found = $true
+    try {
+        Invoke-WebRequest -Uri $bundleUrl -OutFile $bundle
+    } catch {
+        $found = $false
+    }
+    if ($found) {
+        if (-not (Test-Command 'cosign')) {
+            Remove-Item $bundle -ErrorAction SilentlyContinue
+            Write-Err "v$Version publishes a Sigstore bundle for $Name, but cosign is not on PATH."
+            Write-Err 'Install cosign: https://docs.sigstore.dev/cosign/system_config/installation/'
+            if (Test-SkipVerify) { Write-SkipVerify; return }
+            exit 1
+        }
+        $ok = $false
+        try {
+            & cosign verify-blob --yes `
+                --bundle $bundle `
+                --certificate-identity-regexp '^https://github.com/BitterSecurity/Decepticon/\.github/workflows/release\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' `
+                --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' `
+                $Path
+            if ($LASTEXITCODE -eq 0) { $ok = $true }
+        } catch {
+            $ok = $false
+        }
+        Remove-Item $bundle -ErrorAction SilentlyContinue
+        if (-not $ok) {
+            Write-Err "Sigstore verification failed for $Name. Refusing to continue."
+            exit 1
+        }
+        Write-Info "Verified Sigstore bundle for $Name."
+        return
+    }
+    Remove-Item $bundle -ErrorAction SilentlyContinue
+    if (Test-VersionAtLeast $Version '2.3.0') {
+        Write-Err "v$Version must publish $Name.bundle. Refusing an unsigned release."
+        if (Test-SkipVerify) { Write-SkipVerify; return }
+        exit 1
+    }
+    if (-not $script:UnsignedWarned) {
+        $script:UnsignedWarned = $true
+        Write-Warn "v$Version has no Sigstore bundle for $Name."
+        Write-Warn 'SHA-256 still runs. It detects corruption, not a release signed by the same account that published the checksum.'
+    }
+}
+
 function Assert-Sha256 {
     param($Path, $Expected, $Label)
     if (-not $Expected) {
         Write-Err "Integrity check failed: no checksum recorded for $Label."
-        if ($env:DECEPTICON_SKIP_VERIFY -eq '1') {
-            Write-Warn '  -> skipping verification (DECEPTICON_SKIP_VERIFY=1).'
+        if (Test-SkipVerify) {
+            Write-SkipVerify
             return
         }
         exit 1
@@ -103,6 +178,22 @@ function Assert-Sha256 {
     }
 }
 
+function Invoke-ComposePullWithRenderOnlySecrets {
+    $secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'POSTGRES_PASSWORD', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
+    $previous = @{}
+    try {
+        foreach ($key in $secrets) {
+            $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+            [Environment]::SetEnvironmentVariable($key, 'decepticon-render-only-placeholder', 'Process')
+        }
+        docker compose --profile cli pull
+    } finally {
+        foreach ($key in $previous.Keys) {
+            [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process')
+        }
+    }
+}
+
 # ── Main ─────────────────────────────────────────────────────────────
 function Main {
     Write-Host ''
@@ -111,6 +202,7 @@ function Main {
     Write-Host ''
 
     Invoke-Preflight
+    if (Test-SkipVerify) { Write-SkipVerify }
 
     $version    = Resolve-Version
     $arch       = Get-Arch
@@ -135,6 +227,7 @@ function Main {
         $manifestPath = Join-Path $installDir '.config-checksums.txt'
         try {
             Invoke-WebRequest -Uri "$ReleaseBase/v$version/config-checksums.txt" -OutFile $manifestPath
+            Assert-AssetSignature 'config-checksums.txt' $manifestPath $version
         } catch {
             Write-Err "Failed to download config-checksums.txt for v$version (pre-1.0.27 release?)."
             Write-Err 'Install a newer release or set DECEPTICON_SKIP_VERIFY=1 to opt out.'
@@ -166,6 +259,7 @@ function Main {
         $sumsPath = Join-Path $env:TEMP 'decepticon-checksums.txt'
         try {
             Invoke-WebRequest -Uri "$ReleaseBase/v$version/checksums.txt" -OutFile $sumsPath
+            Assert-AssetSignature 'checksums.txt' $sumsPath $version
             $expected = $null
             foreach ($line in Get-Content $sumsPath) {
                 $p = $line -split '\s+', 2 | Where-Object { $_ }
@@ -197,8 +291,15 @@ function Main {
         Push-Location $installDir
         $env:DECEPTICON_VERSION = $version
         $env:DECEPTICON_HOME    = $installDir
-        try { docker compose --profile cli pull } catch { Write-Warn 'Warning: failed to pull some images - run "decepticon update" later.' }
-        Pop-Location
+        # Required Compose secrets are placeholders until onboarding. Scope
+        # them to pull so irm | iex cannot leave them in the caller's shell.
+        try {
+            Invoke-ComposePullWithRenderOnlySecrets
+        } catch {
+            Write-Warn 'Warning: failed to pull some images - run "decepticon update" later.'
+        } finally {
+            Pop-Location
+        }
     }
 
     Write-Host ''

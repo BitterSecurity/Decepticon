@@ -55,9 +55,17 @@ struct Bundle {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
+struct PluginResolution {
+    source: String,
+    value: Option<String>,
+    enabled: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
 struct Inventory {
     bundles: Vec<Bundle>,
     toggle_supported: bool,
+    resolution: PluginResolution,
 }
 
 #[derive(Debug, Deserialize)]
@@ -545,6 +553,8 @@ mod tests {
         assert_eq!(bundles["bundles"][0]["name"], "standard");
         assert_eq!(bundles["bundles"][0]["enabled"], false);
         assert_eq!(bundles["toggle_supported"], false);
+        assert!(bundles["resolution"]["source"].as_str().is_some());
+        assert!(bundles["resolution"]["enabled"].as_array().is_some());
         task.abort();
     }
 

@@ -13,6 +13,15 @@ use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, messages};
 
 const VECTOR: &str = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
 
+#[test]
+fn work_verifier_requires_the_exact_workspace_root() {
+    assert_eq!(
+        workspace(&json!({"workspace_path":"/workspace"}), true).unwrap(),
+        "/workspace"
+    );
+    assert!(workspace(&json!({"workspace_path":"/workspace/child"}), true).is_err());
+}
+
 struct FakeSession {
     outputs: Mutex<VecDeque<Result<String, String>>>,
     calls: Mutex<Vec<(String, Value)>>,
@@ -199,7 +208,7 @@ async fn graph_tool_returns_python_json_string() {
         model,
         AgentOpts {
             name: Some("finding_verifier".into()),
-            tools: vec![tool_with_resolver(resolver)],
+            tools: vec![tool_with_resolver(resolver, false)],
             model_info: ModelInfo::default(),
             ..Default::default()
         },

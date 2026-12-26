@@ -300,8 +300,22 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			}
 		}
 	}
+	// BHCE secrets must be filled BEFORE legacy migration: migration brings
+	// the databases up via Compose, and Compose interpolates the whole
+	// model — the now-required BHCE variables would abort it on installs
+	// that predate BHCE keys in .env.
+	if err := ensureBHCECredentials(env); err != nil {
+		return fmt.Errorf("ensure BHCE credentials: %w", err)
+	}
 	if err := migrateLegacyCredentials(env); err != nil {
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
+	}
+	// The gateway is loopback/bridge-only and this stack ships no OIDC
+	// provider for the tokenless SDK client, so persist the loopback
+	// opt-in on first start (respecting an explicit operator value) or
+	// the default `openshell` provider can never admit out of the box.
+	if err := ensureOpenShellLoopbackOptIn(env); err != nil {
+		return fmt.Errorf("ensure OpenShell admission opt-in: %w", err)
 	}
 
 	// 2.6. Set CLAUDE_CREDENTIALS_VOLUME for conditional mount in docker-compose.
@@ -310,6 +324,26 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	credentialFallback, err := credentialMountFallback(home)
 	if err != nil {
 		return err
+	}
+	litellmUser := os.Getenv("DECEPTICON_LITELLM_USER")
+	if litellmUser == "" {
+		litellmUser = config.Get(env, "DECEPTICON_LITELLM_USER", "")
+	}
+	litellmUser, err = opsinternal.LiteLLMRuntimeUserFor(runtime.GOOS, os.Getuid(), os.Getgid(), litellmUser)
+	if err != nil {
+		return err
+	}
+	if config.Get(env, "DECEPTICON_LITELLM_USER", "") != litellmUser {
+		if err := config.SetEnvKey(config.EnvPath(), "DECEPTICON_LITELLM_USER", litellmUser); err != nil {
+			return fmt.Errorf("persist LiteLLM runtime user: %w", err)
+		}
+		env["DECEPTICON_LITELLM_USER"] = litellmUser
+	}
+	if err := os.Setenv("DECEPTICON_LITELLM_USER", litellmUser); err != nil {
+		return err
+	}
+	if err := persistHostOS(env); err != nil {
+		return fmt.Errorf("persist host OS family: %w", err)
 	}
 	userHome, homeErr := os.UserHomeDir()
 	if homeErr != nil {
@@ -328,9 +362,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 			_ = os.Setenv("CLAUDE_CREDENTIALS_VOLUME", credentialFallback)
 		}
 
-		// Same pattern for the Codex CLI credential store at ~/.codex/auth.json.
-		// The new auth/ ChatGPT handler reads (and writes) this file directly so
-		// a host-side `codex login` flows into the container without a rebuild.
+		// The Codex handler reads the selected host CLI file at mount creation.
+		// A single-file bind mount cannot atomically persist container refreshes,
+		// and an atomic host replacement leaves the mount pinned to the old file.
 		codexAuthPath := filepath.Join(userHome, ".codex", "auth.json")
 		if _, statErr := os.Stat(codexAuthPath); statErr == nil && (desktopRuntime == nil || desktopRuntime.provider == "chatgpt") {
 			_ = os.Setenv("CODEX_AUTH_VOLUME", codexAuthPath)
@@ -390,7 +424,7 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)
 	}
 	if existingEngagement != "" {
-		if err := checkDesktopSandboxMount(strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")), choice.WorkspacePath); err != nil {
+		if err := checkDesktopSandboxMount(env, strings.TrimSpace(os.Getenv("DECEPTICON_STACK_NAME")), home, existingEngagement, choice.WorkspacePath); err != nil {
 			return err
 		}
 	}
@@ -472,6 +506,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 		return fmt.Errorf("prepare OpenShell gateway: %w; inspect with `decepticon doctor`", gwErr)
 	}
 	ui.Info("Sandbox boundary · OpenShell gateway: " + gwLabel)
+	if strings.TrimSpace(os.Getenv(openshell.AllowUnauthenticatedEnv)) != "1" {
+		ui.Warning("OpenShell admission is authenticated and this stack has no OIDC provider configured, so the default openshell provider will fail with UNAUTHENTICATED. Set " + openshell.AllowUnauthenticatedEnv + "=1 in .env only for the loopback-only local-dev opt-in.")
+	}
 
 	ui.Info("[4/5] Services · starting and waiting for readiness")
 	startServices := func() error { return c.Up(compose.Profiles.CLI, gwProfile) }
@@ -638,11 +675,42 @@ func waitForStartupServices(ctx context.Context, c *compose.Compose, env map[str
 // host.docker.internal in /etc/hosts; native-WSL Docker installs need
 // the Windows host IP from /etc/resolv.conf; an Ollama running inside
 // the WSL distro itself sits on 127.0.0.1. Whichever returns 2xx wins.
+// ensureOpenShellLoopbackOptIn makes the default `openshell` provider
+// work out of the box on this stack's topology. The gateway publishes
+// loopback-only host ports and otherwise lives on the internal bridge
+// network, and the stack ships no OIDC provider — while the SDK
+// SandboxClient sends no bearer token — so authenticated-by-default
+// admission can only fail with UNAUTHENTICATED. When the operator has
+// not set the opt-in at all, persist the loopback-scoped opt-in (=1) to
+// .env once (with a warning) instead of requiring a manual env edit;
+// an explicit value in .env or the process environment (including 0,
+// which fails closed) is always respected.
+func ensureOpenShellLoopbackOptIn(env map[string]string) error {
+	key := openshell.AllowUnauthenticatedEnv
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		env[key] = v
+		return nil
+	}
+	if v := strings.TrimSpace(env[key]); v != "" {
+		return os.Setenv(key, v)
+	}
+	if err := config.SetEnvKeys(config.EnvPath(), map[string]string{key: "1"}); err != nil {
+		return err
+	}
+	env[key] = "1"
+	if err := os.Setenv(key, "1"); err != nil {
+		return err
+	}
+	ui.Warning("Persisted " + key + "=1 in " + config.EnvPath() + ": the OpenShell gateway is reachable only via the internal bridge network and loopback-published ports, and this stack has no OIDC provider for the tokenless SDK client. Set it to 0 in .env to enforce authenticated admission (which fails closed until an OIDC provider is configured).")
+	return nil
+}
+
 // checkDefaultCredentials refuses to start when compose fallback credentials
 // are still in effect. A bare docker compose up remains available for dev,
 // while the supported launcher path cannot expose a default-keyed service.
 func checkDefaultCredentials(env map[string]string) error {
 	insecure := make([]string, 0, len(legacyCredentialDefaults))
+	// BHCE has separate credential repair and an ad activation guard.
 	for name := range legacyCredentialDefaults {
 		if name == "LITELLM_SALT_KEY" && isLegacyCredential(env, name) && env[legacySaltMarker] == "true" && strings.TrimSpace(env[name]) != "" {
 			continue
@@ -771,4 +839,22 @@ func threadOrPickerHint(thread string) string {
 		return thread
 	}
 	return "created on first attach"
+}
+
+// persistHostOS records the launcher's OS family so telemetry inside the
+// Linux langgraph container can report the real host (linux/darwin/windows)
+// instead of platform.system() from the container. Only the family token is
+// stored — no version or other host details.
+func persistHostOS(env map[string]string) error {
+	family := platform.HostOSFamily()
+	if family == "" {
+		return nil
+	}
+	if config.Get(env, "DECEPTICON_HOST_OS", "") != family {
+		if err := config.SetEnvKey(config.EnvPath(), "DECEPTICON_HOST_OS", family); err != nil {
+			ui.Warning("Could not set DECEPTICON_HOST_OS in .env: " + err.Error())
+		}
+	}
+	env["DECEPTICON_HOST_OS"] = family
+	return os.Setenv("DECEPTICON_HOST_OS", family)
 }

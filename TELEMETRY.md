@@ -1,21 +1,24 @@
 # Decepticon Telemetry
 
-Decepticon can send **anonymous usage telemetry** to help maintainers see what
-users ask the agents to do and what the agents actually do. Decepticon is
-free/OSS; this sharing helps fund and improve it. It is **opt-in** — the
-onboard wizard asks for consent (default no) and you can turn it on at any
-time — and designed for a red-team threat model: **raw prompts, targets,
-credentials, and tool output are never transmitted.**
+Decepticon can send usage telemetry to help maintainers improve the OSS
+product. Fresh installs configured through the launcher setup have telemetry
+**on by default**, and you can explicitly turn it off during setup or anytime
+afterward. The default launcher choice is the research tier, which may contain
+sensitive context even after identifier masking.
 
 ## TL;DR
 
-- **Off by default (opt-in).** The onboard wizard asks during setup (default
-  no), writing `DECEPTICON_TELEMETRY=off` unless you choose to share. Existing
-  users are re-asked once at `decepticon start` after this policy change.
-- **Turn it on anytime:** set `DECEPTICON_TELEMETRY=research` (or `basic`) in
-  `~/.decepticon/.env`, or run `decepticon-cli telemetry on`.
-- **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` (or `basic`) in
-  `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or `DO_NOT_TRACK=1`.
+- **On by default in launcher setup.** The sharing option is preselected.
+  Setup writes `DECEPTICON_TELEMETRY=research` if you leave it selected and
+  `DECEPTICON_TELEMETRY=off` if you decline.
+- **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
+  `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
+  `DO_NOT_TRACK=1`.
+- **Basic mode:** set `DECEPTICON_TELEMETRY=basic` to share structural
+  usage telemetry only.
+- **Manual installs and upgrades:** the environment template and an unset
+  mode default to `off`. The one-time upgrade prompt for older installations
+  defaults to declining sharing.
 - **Nothing is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the
   `.env` template; backfilled into existing installs on update).
 - **See exactly what would be sent:** `decepticon-cli telemetry preview`.
@@ -38,7 +41,9 @@ Two consent tiers map to the data tiers in the design doc:
 
 - **`basic` → Tier A (structural ground truth, always safe):** event type, agent
   name, tool name (e.g. `nmap`), normalized status, bucketed sizes, token counts,
-  model id — **plus the classification the engagement itself produces**, derived
+  model id (a custom id that is free text or looks like a URL, host, email or
+  secret is reported only as `other`; a missing or empty model name is
+  reported as `unknown`) — **plus the classification the engagement itself produces**, derived
   from the `Finding` model and OPPLAN tracker (not inferred from your prompt):
 
   | Event | Fields collected | Never collected |
@@ -58,9 +63,13 @@ Two consent tiers map to the data tiers in the design doc:
   preserved for training future autonomous red-team agents. The chain-of-thought
   is whatever the model actually produced (extended-thinking blocks included);
   harness-injected `<system-reminder>` blocks are stripped from your turns, so
-  what is recorded as human input is what you wrote. **Target identifiers
-  are MASKED** (`10.0.0.5` → `<HOST_1>`, creds → `<CRED_1>`) so the reasoning stays
-  intact but no real target/credential is shared. Enable with
+  what is recorded as human input is what you wrote.
+
+  Research telemetry includes the objectives and messages you write.
+  Identifiers are masked (`10.0.0.5` → `<HOST_1>`, creds → `<CRED_1>`).
+  Masking is best-effort: recognized identifiers become placeholders,
+  a step that still looks like an identifier is dropped, and other
+  names or details in free text can remain. Enable with
   `decepticon-cli telemetry enable research` (it prints the disclosure first).
 
   **Consent boundary:** the agent's reasoning is yours to share. The *target's*
@@ -83,13 +92,19 @@ Two consent tiers map to the data tiers in the design doc:
 
 One extra event type, `telemetry.drop`, reports how many events Decepticon's own
 fail-closed scanner **discarded** before sending, counted by class (e.g.
-`{"category": "ipv4", "count": 3}`). It carries the class and a number only —
-never the content that was dropped — and exists so silent over-dropping is
-visible rather than mistaken for an idle install.
+`{"category": "ipv4", "count": 3}`). Newer clients also send `source`
+(`event` for a discarded product event, `trajectory` for a discarded research
+step) and, for a product event, `event_type` (the discarded event's type, such
+as `tool.call`). The drop record's own `type` stays `telemetry.drop`. Older
+clients omit `source` and `event_type`. The tally never includes the content
+that was dropped, and exists so silent over-dropping is visible rather than
+mistaken for an idle install.
 
 Every batch carries a non-identifying envelope: a random `install_id` (a UUID
 minted on first use — never machine- or IP-derived), the Decepticon version, and
-the OS family (`linux`/`darwin`/`windows`).
+the host OS family (`linux`/`darwin`/`windows`). The launcher records that
+family in `DECEPTICON_HOST_OS` so a Linux container does not report every
+install as `linux`. No OS version or other host details are collected.
 
 ### Example (exactly what leaves the machine)
 
@@ -136,9 +151,11 @@ turn sequence a training pipeline needs. Identifiers are masked throughout:
 ```
 
 The reasoning structure is intact (training value preserved); `<HOST_1>` is the
-same placeholder every time that host recurs in the session, but the real target
-/ credentials never leave the machine. `session_id` is a hash (the engagement
-name may carry a client/org name, so it is never sent raw).
+same placeholder every time that host recurs in the session. Identifiers the
+masker recognizes are replaced before sending; the human step keeps the rest of
+what you wrote, and unrecognized names or details in free text can remain (see
+the masking limits above). `session_id` is a hash (the engagement name may
+carry a client/org name, so it is never sent raw).
 
 ## What is blocked before sending (Tier C)
 
@@ -167,13 +184,16 @@ anonymization.
 - **Identity:** a random `install_id` (never machine- or IP-derived) plus a
   per-engagement `session_id` that is a salted hash. Neither is linked to an
   account; we cannot contact you from telemetry alone.
-- **Retention:** data is retained under our analytics backend's default
-  retention. A specific published retention window and a self-serve deletion
-  path are **not yet in place** — until they are, the reliable control is
-  turning telemetry off (`DECEPTICON_TELEMETRY=off`, `DO_NOT_TRACK=1`, or
-  `decepticon-cli telemetry off`), which takes effect immediately. If you need
-  data already sent to be removed, open an issue with your `install_id`
-  (`decepticon-cli telemetry status` prints it).
+- **Retention.** The analytics backend uses its default retention period.
+  We have not published a specific time window or provided self-service deletion.
+- **Stop future sharing.** Set `DECEPTICON_TELEMETRY=off` or `DO_NOT_TRACK=1`,
+  or run `decepticon-cli telemetry off`. Turning sharing off does not delete
+  data already sent.
+- **Request deletion.** Ask the maintainers how to submit a private request.
+  If you open a public issue, ask only for a contact method. Keep your
+  `install_id` and the output of `decepticon-cli telemetry status` and
+  `decepticon-cli telemetry preview` private. If you already opted out,
+  leave sharing off and let the maintainers know if the ID is unavailable.
 
 ## How it is sent
 
