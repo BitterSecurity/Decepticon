@@ -76,7 +76,7 @@ fn split_url(target: &str) -> Result<(String, String), Fail> {
     Ok((netloc.into(), path.into()))
 }
 
-fn check_netloc(netloc: &str) -> Result<(), Fail> {
+pub(crate) fn check_netloc(netloc: &str) -> Result<(), Fail> {
     let invalid = || value_error("Invalid IPv6 URL");
     match (netloc.contains('['), netloc.contains(']')) {
         (false, false) => {}

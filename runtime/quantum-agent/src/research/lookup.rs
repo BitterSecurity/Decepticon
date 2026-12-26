@@ -314,6 +314,11 @@ impl CveService {
     }
 }
 
+/// The service that `cve_lookup` uses in this process.
+pub(super) fn default_service() -> Arc<CveService> {
+    Arc::clone(&DEFAULT_SERVICE)
+}
+
 fn tool_with_service(service: Arc<CveService>) -> ToolRef {
     tool_fn(
         "cve_lookup",

@@ -1,0 +1,2456 @@
+{
+ "python": [
+  "decepticon.tools.research.tech_detection:detect_tech_stack"
+ ],
+ "specs": {
+  "detect_tech_stack": {
+   "description": "Fingerprint a live URL's technology stack via headers and HTML body.\n\nWHEN TO USE: During recon, to identify the web server, web framework,\nlanguage runtime, and — especially — any exposed AI inference runtime\n(vLLM, Ollama, LiteLLM, MLflow, text-generation-inference) or AI\nfront-end (Gradio, Streamlit, Open WebUI, ComfyUI) on a target.\n\nPerforms ONE GET (following redirects, each hop re-checked against\nthe RoE) and runs two signature engines: a header/banner engine and an\nHTML-body engine. Egress is refused before any request is sent when\nthe engagement RoE is missing, empty, or does not allow the host.\n\nArgs:\n    url: Absolute target URL (e.g. ``https://target.example/``).\n\nReturns:\n    JSON string with the final URL, status code, response headers, and a\n    ``technologies`` list of ``{name, category, version, detected_by}``.",
+   "properties": {
+    "url": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "url"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "detect_tech_stack",
+   "name": "no host",
+   "args": {
+    "url": "/path"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "error": "invalid url: '/path'",
+     "url": "/path"
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "empty",
+   "args": {
+    "url": ""
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "error": "invalid url: ''",
+     "url": ""
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "bad bracket",
+   "args": {
+    "url": "http://[bad"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "raises": "ValueError"
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "quoted url",
+   "args": {
+    "url": "it's \"x\""
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "error": "invalid url: 'it\\'s \"x\"'",
+     "url": "it's \"x\""
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "no roe",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "refused",
+     "reason_code": "ROE_CONFIG_MISSING",
+     "reason_detail": "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target.",
+     "error": "RoE refused egress to 'target.test': machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "bad roe",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{"
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "refused",
+     "reason_code": "ROE_CONFIG_MISSING",
+     "reason_detail": "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target.",
+     "error": "RoE refused egress to 'target.test': machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "out of scope",
+   "args": {
+    "url": "https://out.target.test/x"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "url": "https://out.target.test/x",
+     "scope": "refused",
+     "reason_code": "OUT_OF_SCOPE",
+     "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+     "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "unlisted",
+   "args": {
+    "url": "https://other.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "url": "https://other.test/",
+     "scope": "refused",
+     "reason_code": "NOT_IN_SCOPE",
+     "reason_detail": "'other.test' matches no in-scope entry",
+     "error": "RoE refused egress to 'other.test': 'other.test' matches no in-scope entry"
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "metadata address",
+   "args": {
+    "url": "http://169.254.169.254/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "output": {
+     "url": "http://169.254.169.254/",
+     "scope": "refused",
+     "reason_code": "FORBIDDEN_DESTINATION",
+     "reason_detail": "'169.254.169.254' matches forbidden destination '169.254.169.254'",
+     "error": "RoE refused egress to '169.254.169.254': '169.254.169.254' matches forbidden destination '169.254.169.254'"
+    }
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "unreachable",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {},
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "error": "ConnectError: All connection attempts failed"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "timeout",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "error": "ReadTimeout",
+     "message": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "error": "ReadTimeout: "
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "other scheme",
+   "args": {
+    "url": "ftp://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET ftp://target.test/": {
+     "error": "UnsupportedProtocol",
+     "message": "Request URL has an unsupported protocol 'ftp://'."
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "ftp://target.test/",
+     "error": "UnsupportedProtocol: Request URL has an unsupported protocol 'ftp://'."
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "ftp://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "control character",
+   "args": {
+    "url": "http://target.test/\u0001"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "raises": "InvalidURL"
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "bad port",
+   "args": {
+    "url": "http://target.test:x/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "expected": {
+    "raises": "InvalidURL"
+   }
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 0",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "vLLM/0.4.1",
+      "X-Powered-By": "Express"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "vLLM/0.4.1",
+     "headers": {
+      "server": "vLLM/0.4.1",
+      "x-powered-by": "Express"
+     },
+     "technologies": [
+      {
+       "key": "ai-runtime:vllm",
+       "name": "vllm",
+       "category": "ai-runtime",
+       "version": "0.4.1",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "web-framework:express",
+       "name": "express",
+       "category": "web-framework",
+       "version": null,
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 1",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "nginx/1.25.3 (Ubuntu)",
+      "X-Powered-By": "PHP/8.1.2"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "nginx/1.25.3 (Ubuntu)",
+     "headers": {
+      "server": "nginx/1.25.3 (Ubuntu)",
+      "x-powered-by": "PHP/8.1.2"
+     },
+     "technologies": [
+      {
+       "key": "web-server:nginx",
+       "name": "nginx",
+       "category": "web-server",
+       "version": "1.25.3",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "language-runtime:php",
+       "name": "php",
+       "category": "language-runtime",
+       "version": "8.1.2",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 2",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "cloudflare",
+      "CF-RAY": "abc-ICN",
+      "X-Ray-Id": "1"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "cloudflare",
+     "headers": {
+      "server": "cloudflare",
+      "cf-ray": "abc-ICN",
+      "x-ray-id": "1"
+     },
+     "technologies": [
+      {
+       "key": "web-server:cloudflare",
+       "name": "cloudflare",
+       "category": "web-server",
+       "version": null,
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 3",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "ray v2.9.0-rc1"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "ray v2.9.0-rc1",
+     "headers": {
+      "server": "ray v2.9.0-rc1"
+     },
+     "technologies": [
+      {
+       "key": "ai-framework:ray",
+       "name": "ray",
+       "category": "ai-framework",
+       "version": "2.9.0-rc1",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 4",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "follama array"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "follama array",
+     "headers": {
+      "server": "follama array"
+     },
+     "technologies": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 5",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "x-prompt-tokens": "1",
+      "Via": "text-generation-inference/v2.0.1"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "x-prompt-tokens": "1",
+      "via": "text-generation-inference/v2.0.1"
+     },
+     "technologies": [
+      {
+       "key": "ai-runtime:text-generation-inference",
+       "name": "text-generation-inference",
+       "category": "ai-runtime",
+       "version": "2.0.1",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 6",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "X-LiteLLM-Version": "1.40.0",
+      "Server": "uvicorn"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "uvicorn",
+     "headers": {
+      "x-litellm-version": "1.40.0",
+      "server": "uvicorn"
+     },
+     "technologies": [
+      {
+       "key": "ai-proxy:litellm",
+       "name": "litellm",
+       "category": "ai-proxy",
+       "version": "1.40.0",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "web-server:uvicorn",
+       "name": "uvicorn",
+       "category": "web-server",
+       "version": null,
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 7",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "Apache/2.4.49",
+      "X-AspNet-Version": "4.0.30319",
+      "X-Powered-By": "ASP.NET"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "Apache/2.4.49",
+     "headers": {
+      "server": "Apache/2.4.49",
+      "x-aspnet-version": "4.0.30319",
+      "x-powered-by": "ASP.NET"
+     },
+     "technologies": [
+      {
+       "key": "web-server:apache",
+       "name": "apache",
+       "category": "web-server",
+       "version": "2.4.49",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "web-framework:asp.net",
+       "name": "asp.net",
+       "category": "web-framework",
+       "version": "4.0.30319",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 8",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "Microsoft-IIS/10.0"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "Microsoft-IIS/10.0",
+     "headers": {
+      "server": "Microsoft-IIS/10.0"
+     },
+     "technologies": [
+      {
+       "key": "web-server:microsoft-iis",
+       "name": "microsoft-iis",
+       "category": "web-server",
+       "version": "10.0",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 9",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "openresty/1.21.4.1 gunicorn/20.1 werkzeug/3.0.1 caddy envoy/1.2"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "openresty/1.21.4.1 gunicorn/20.1 werkzeug/3.0.1 caddy envoy/1.2",
+     "headers": {
+      "server": "openresty/1.21.4.1 gunicorn/20.1 werkzeug/3.0.1 caddy envoy/1.2"
+     },
+     "technologies": [
+      {
+       "key": "web-server:openresty",
+       "name": "openresty",
+       "category": "web-server",
+       "version": "1.21.4.1",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "web-server:caddy",
+       "name": "caddy",
+       "category": "web-server",
+       "version": null,
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "web-server:gunicorn",
+       "name": "gunicorn",
+       "category": "web-server",
+       "version": "20.1",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "web-server:werkzeug",
+       "name": "werkzeug",
+       "category": "web-server",
+       "version": "3.0.1",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "web-server:envoy",
+       "name": "envoy",
+       "category": "web-server",
+       "version": "1.2",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 10",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "ollama 0.1.32 mlflow/v2.1é"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "ollama 0.1.32 mlflow/v2.1é",
+     "headers": {
+      "server": "ollama 0.1.32 mlflow/v2.1é"
+     },
+     "technologies": [
+      {
+       "key": "ai-runtime:ollama",
+       "name": "ollama",
+       "category": "ai-runtime",
+       "version": "0.1.32",
+       "detected_by": [
+        "http-header"
+       ]
+      },
+      {
+       "key": "ai-framework:mlflow",
+       "name": "mlflow",
+       "category": "ai-framework",
+       "version": "2.1é",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 11",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Server": "OLLAMA/0.1²"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "OLLAMA/0.1²",
+     "headers": {
+      "server": "OLLAMA/0.1²"
+     },
+     "technologies": [
+      {
+       "key": "ai-runtime:ollama",
+       "name": "ollama",
+       "category": "ai-runtime",
+       "version": "0.1²",
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "headers 12",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Set-Cookie": "a=1"
+     },
+     "body": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "set-cookie": "a=1"
+     },
+     "technologies": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 0",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "<script src=\"/_next/static/x.js\"></script>{\"buildId\":\"abc\",\"p\":1,\"version\":\"14.1.0-canary.2\"}"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "web-framework:next.js",
+       "name": "next.js",
+       "category": "web-framework",
+       "version": "14.1.0-canary.2",
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 1",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "window.__NUXT__ data-reactroot react@18.2.0"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "web-framework:nuxt.js",
+       "name": "nuxt.js",
+       "category": "web-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "web-framework:react",
+       "name": "react",
+       "category": "web-framework",
+       "version": "18.2.0",
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 2",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "vue@3.4.1 ng-version=\"17.0.1\" svelte-abc123"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "web-framework:vue.js",
+       "name": "vue.js",
+       "category": "web-framework",
+       "version": "3.4.1",
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "web-framework:angular",
+       "name": "angular",
+       "category": "web-framework",
+       "version": "17.0.1",
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "web-framework:svelte",
+       "name": "svelte",
+       "category": "web-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 3",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "unpkg.com/vue.js v2.6 __VUE__ xreact@1"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "web-framework:vue.js",
+       "name": "vue.js",
+       "category": "web-framework",
+       "version": "2.6",
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 4",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "jquery-3.7.1.min.js bootstrap/5.3.2/css"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "web-framework:jquery",
+       "name": "jquery",
+       "category": "web-framework",
+       "version": "3.7.1",
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "web-framework:bootstrap",
+       "name": "bootstrap",
+       "category": "web-framework",
+       "version": "5.3.2",
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 5",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "jquery.v1.2 bootstrap-5.3.2 bootstrap.min.css"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "web-framework:jquery",
+       "name": "jquery",
+       "category": "web-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "web-framework:bootstrap",
+       "name": "bootstrap",
+       "category": "web-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 6",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "gradio/4.0.1 {\"streamlitVersion\":\"1.30.0\"} Open WebUI ComfyUI chainlit"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "ai-framework:gradio",
+       "name": "gradio",
+       "category": "ai-framework",
+       "version": "4.0.1",
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-framework:streamlit",
+       "name": "streamlit",
+       "category": "ai-framework",
+       "version": "1.30.0",
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-framework:open-webui",
+       "name": "open-webui",
+       "category": "ai-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-framework:comfyui",
+       "name": "comfyui",
+       "category": "ai-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-framework:chainlit",
+       "name": "chainlit",
+       "category": "ai-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 7",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "@xenova/transformers api.openai.com @anthropic-ai/sdk"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "ai-sdk-client:transformers.js",
+       "name": "transformers.js",
+       "category": "ai-sdk-client",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-sdk-client:openai-sdk",
+       "name": "openai-sdk",
+       "category": "ai-sdk-client",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-sdk-client:anthropic-sdk",
+       "name": "anthropic-sdk",
+       "category": "ai-sdk-client",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 8",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "cdn.jsdelivr.net/npm/openai API.ANTHROPIC.COM transformers.js"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "ai-sdk-client:transformers.js",
+       "name": "transformers.js",
+       "category": "ai-sdk-client",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-sdk-client:openai-sdk",
+       "name": "openai-sdk",
+       "category": "ai-sdk-client",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-sdk-client:anthropic-sdk",
+       "name": "anthropic-sdk",
+       "category": "ai-sdk-client",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body 9",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "GRADİO STREAMLıT CHAINLİT éng-app ng-app"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "web-framework:angular",
+       "name": "angular",
+       "category": "web-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-framework:gradio",
+       "name": "gradio",
+       "category": "ai-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-framework:streamlit",
+       "name": "streamlit",
+       "category": "ai-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      },
+      {
+       "key": "ai-framework:chainlit",
+       "name": "chainlit",
+       "category": "ai-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "marker past the scan limit",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {},
+     "body": "jquery",
+     "pad": [
+      "x",
+      199995
+     ]
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {},
+     "technologies": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "marker at the scan limit",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {},
+     "body": "jquery",
+     "pad": [
+      "é",
+      199994
+     ]
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {},
+     "technologies": [
+      {
+       "key": "web-framework:jquery",
+       "name": "jquery",
+       "category": "web-framework",
+       "version": null,
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "body is not utf-8",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html"
+     },
+     "body": "",
+     "body_latin1": "gradio-4.1é"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "technologies": [
+      {
+       "key": "ai-framework:gradio",
+       "name": "gradio",
+       "category": "ai-framework",
+       "version": "4.1",
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "latin-1 body",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 200,
+     "headers": {
+      "Content-Type": "text/html; Charset=\"ISO-8859-1\""
+     },
+     "body": "",
+     "body_latin1": "gradio-4.1é"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": null,
+     "headers": {
+      "content-type": "text/html; Charset=\"ISO-8859-1\""
+     },
+     "technologies": [
+      {
+       "key": "ai-framework:gradio",
+       "name": "gradio",
+       "category": "ai-framework",
+       "version": "4.1é",
+       "detected_by": [
+        "html-body"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "normalised url",
+   "args": {
+    "url": "HTTP://Target.test:80/a b?q=é"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/a%20b?q=%C3%A9": {
+     "status": 404,
+     "body": "x"
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "HTTP://Target.test:80/a b?q=é",
+     "error": "ConnectError: All connection attempts failed"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test:80/a%20b?q=%C3%A9",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "redirects",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 301,
+     "headers": {
+      "Location": "https://www.target.test/a"
+     }
+    },
+    "GET https://www.target.test/a": {
+     "status": 307,
+     "headers": {
+      "Location": "../b?x"
+     }
+    },
+    "GET https://www.target.test/b?x": {
+     "headers": {
+      "Server": "nginx"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "https://www.target.test/b?x",
+     "scope": "allowed",
+     "status_code": 200,
+     "server": "nginx",
+     "headers": {
+      "server": "nginx"
+     },
+     "technologies": [
+      {
+       "key": "web-server:nginx",
+       "name": "nginx",
+       "category": "web-server",
+       "version": null,
+       "detected_by": [
+        "http-header"
+       ]
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://www.target.test/a",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://www.target.test/b?x",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "redirect out of scope",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "https://out.target.test/"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "refused",
+     "reason_code": "OUT_OF_SCOPE",
+     "reason_detail": "'out.target.test' matches out-of-scope entry 'out.target.test'",
+     "error": "RoE refused egress to 'out.target.test': 'out.target.test' matches out-of-scope entry 'out.target.test'"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "redirect to a metadata address",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "http://169.254.169.254/latest"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "refused",
+     "reason_code": "FORBIDDEN_DESTINATION",
+     "reason_detail": "'169.254.169.254' matches forbidden destination '169.254.169.254'",
+     "error": "RoE refused egress to '169.254.169.254': '169.254.169.254' matches forbidden destination '169.254.169.254'"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "redirect without host",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "mailto:x"
+     }
+    }
+   },
+   "expected": {
+    "raises": "InvalidURL"
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "redirect to a hostless path",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "https:///x"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "refused",
+     "reason_code": "INVALID_TARGET",
+     "reason_detail": "empty target host; refusing egress (fail-closed)",
+     "error": "RoE refused egress to '': empty target host; refusing egress (fail-closed)"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "redirect to another scheme",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "ftp:/x"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "refused",
+     "reason_code": "INVALID_TARGET",
+     "reason_detail": "empty target host; refusing egress (fail-closed)",
+     "error": "RoE refused egress to '': empty target host; refusing egress (fail-closed)"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "malformed redirect",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "http://[x"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "refused",
+     "reason_code": "INVALID_TARGET",
+     "reason_detail": "malformed redirect URL",
+     "error": "RoE refused egress to '': malformed redirect URL"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "empty location",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": ""
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 302,
+     "server": null,
+     "headers": {
+      "location": ""
+     },
+     "technologies": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "304 with location",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 304,
+     "headers": {
+      "Location": "/x"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "scope": "allowed",
+     "status_code": 304,
+     "server": null,
+     "headers": {
+      "location": "/x"
+     },
+     "technologies": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "detect_tech_stack",
+   "name": "redirect loop",
+   "args": {
+    "url": "http://target.test/"
+   },
+   "files": {
+    "plan/roe.json": "{\"machine_enforcement\": {\"in_scope\": [\"*.target.test\", \"target.test\", \"10.0.0.1\"], \"out_of_scope\": [\"out.target.test\"]}}"
+   },
+   "http": {
+    "GET http://target.test/": {
+     "status": 302,
+     "headers": {
+      "Location": "/"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "url": "http://target.test/",
+     "error": "TooManyRedirects: exceeded 5 redirects for 'http://target.test/'"
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "http://target.test/",
+     "headers": {
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 15.0,
+     "read_timeout": 15.0
+    }
+   ]
+  }
+ ]
+}
