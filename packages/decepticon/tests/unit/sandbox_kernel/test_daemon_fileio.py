@@ -9,9 +9,6 @@ tests are POSIX-only (see the module-level skip).
 from __future__ import annotations
 
 import os
-import shutil
-import uuid
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -88,17 +85,16 @@ def test_upload_empty_list() -> None:
 
 
 @pytest.fixture
-def download_workspace() -> Iterator[Path]:
-    root = Path("/workspace") / f"pytest-daemon-dl-{uuid.uuid4().hex}"
+def download_workspace(tmp_path: Path) -> Path:
+    root = tmp_path / "workspace"
     root.mkdir()
-    try:
-        yield root
-    finally:
-        shutil.rmtree(root, ignore_errors=True)
+    return root
 
 
 def _download_sandbox(workspace: Path) -> DaemonSandbox:
-    return DaemonSandbox(workspace_path=str(workspace))
+    sandbox = DaemonSandbox()
+    sandbox._workspace_path = str(workspace)
+    return sandbox
 
 
 def test_download_reads_file(download_workspace: Path) -> None:
@@ -152,7 +148,7 @@ def test_download_rejects_traversal_outside_workspace(
 ) -> None:
     outside = tmp_path / "secret.txt"
     outside.write_bytes(b"outside-secret")
-    traversal = str(download_workspace / ".." / ".." / outside.relative_to("/"))
+    traversal = str(download_workspace / ".." / "secret.txt")
 
     [resp] = _download_sandbox(download_workspace).download_files([traversal])
 
@@ -170,6 +166,35 @@ def test_download_rejects_symlink_escape(download_workspace: Path, tmp_path: Pat
 
     assert resp.content is None
     assert resp.error == "invalid_path"
+
+
+def test_download_rejects_hardlink_to_outside_secret(
+    download_workspace: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "secret.txt"
+    outside.write_bytes(b"outside-secret")
+    link = download_workspace / "hardlink-secret"
+    os.link(outside, link)
+
+    [resp] = _download_sandbox(download_workspace).download_files([str(link)])
+
+    assert resp.content is None
+    assert resp.error == "invalid_path"
+    assert outside.read_bytes() == b"outside-secret"
+
+
+def test_upload_refuses_hardlink_to_outside_secret(
+    download_workspace: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "secret.txt"
+    outside.write_bytes(b"outside-secret")
+    link = download_workspace / "hardlink-secret"
+    os.link(outside, link)
+
+    [resp] = DaemonSandbox().upload_files([(str(link), b"overwritten")])
+
+    assert resp.error == "invalid_path"
+    assert outside.read_bytes() == b"outside-secret"
 
 
 def test_download_refuses_oversized_file(download_workspace: Path) -> None:

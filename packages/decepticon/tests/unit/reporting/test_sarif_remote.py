@@ -98,6 +98,8 @@ def remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict]:
     _shared_sandbox.cache_clear()
     requests: list[tuple[str, str]] = []
     roots = {host: tmp_path / host for host in ("sandbox-a", "sandbox-b")}
+    for root in roots.values():
+        (root / "workspace").mkdir(parents=True)
     active = {"host": "sandbox-a"}
 
     def mounted_path(path: str) -> Path:
@@ -109,8 +111,10 @@ def remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict]:
             virtual = "/workspace" + text[len(workspace_real) :]
         else:
             raise AssertionError(text)
-        assert virtual.startswith("/workspace/")
-        return roots[active["host"]] / virtual.removeprefix("/")
+        assert virtual == "/workspace" or virtual.startswith("/workspace/")
+        mapped = roots[active["host"]] / virtual.removeprefix("/")
+        mapped.parent.mkdir(parents=True, exist_ok=True)
+        return mapped
 
     monkeypatch.setattr(daemon, "Path", mounted_path)
     monkeypatch.setattr(server, "_backend", DaemonSandbox())

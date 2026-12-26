@@ -3,10 +3,8 @@
 import importlib
 import json
 import os
-import shutil
 import subprocess
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -71,9 +69,10 @@ def test_daemon_execute_forwards_stdin_to_subprocess():
 @pytest.mark.skipif(os.name == "nt", reason="Execution daemon uses POSIX commands and paths")
 def test_real_http_transport_preserves_files_and_agent_filesystem_helpers(tmp_path, monkeypatch):
     app = importlib.import_module("decepticon_sandbox.server.app")
-    workspace = Path("/workspace") / f"pytest-daemon-wire-{tmp_path.name}"
-    workspace.mkdir(parents=True, exist_ok=True)
-    backend = DaemonSandbox(workspace_path=str(workspace))
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    backend = DaemonSandbox()
+    backend._workspace_path = str(workspace)
     # This wire test owns no tmux sessions and must not reap another task's.
     monkeypatch.setattr(backend, "reap_orphaned_tmux_sessions", lambda: 0)
     monkeypatch.setattr(app, "_backend", backend)
@@ -117,7 +116,6 @@ def test_real_http_transport_preserves_files_and_agent_filesystem_helpers(tmp_pa
         client.headers.pop("Authorization")
         assert client.post("/execute", json={"command": "printf forbidden"}).status_code == 401
         transport.close()
-    shutil.rmtree(workspace, ignore_errors=True)
 
 
 def test_bounded_planning_download_refuses_oversized_file_before_transfer(tmp_path, monkeypatch):
@@ -125,38 +123,22 @@ def test_bounded_planning_download_refuses_oversized_file_before_transfer(tmp_pa
     app_module = importlib.import_module("decepticon_sandbox.server.app")
     daemon_module = importlib.import_module("decepticon_sandbox.kernel.daemon")
     limit = 512 * 1024
-    (tmp_path / "exact.json").write_bytes(b"x" * limit)
-    (tmp_path / "oversized.json").write_bytes(b"x" * (limit * 4))
+    workspace = tmp_path / "workspace"
+    plan = workspace / "plan"
+    plan.mkdir(parents=True)
+    (plan / "exact.json").write_bytes(b"x" * limit)
+    (plan / "oversized.json").write_bytes(b"x" * (limit * 4))
     read_sizes = []
+    real_read = daemon_module.os.read
 
-    class BoundedReader:
-        def __init__(self, stream):
-            self.stream = stream
+    def bounded_read(fd, size):
+        read_sizes.append(size)
+        assert 0 < size <= limit + 1
+        return real_read(fd, size)
 
-        def read(self, size=-1):
-            read_sizes.append(size)
-            assert 0 < size <= limit + 1
-            return self.stream.read(size)
-
-    class MappedFile:
-        def __init__(self, path):
-            self.path = tmp_path / Path(str(path)).name
-
-        def is_dir(self):
-            return self.path.is_dir()
-
-        @contextmanager
-        def open(self, mode):
-            with self.path.open(mode) as stream:
-                yield BoundedReader(stream)
-
-        def read_bytes(self):
-            pytest.fail("A bounded download must not materialize the complete file")
-
-    # Only translate the daemon's POSIX-absolute fixture paths into this test's
-    # native temporary directory. Real kernel open/read and HTTP serialization run.
-    monkeypatch.setattr(daemon_module, "Path", MappedFile)
+    monkeypatch.setattr(daemon_module.os, "read", bounded_read)
     backend = DaemonSandbox()
+    backend._workspace_path = str(workspace)
     monkeypatch.setattr(backend, "reap_orphaned_tmux_sessions", lambda: 0)
     monkeypatch.setattr(backend, "kill_all_sessions", lambda: 0)
     monkeypatch.setattr(app_module, "_get_backend", lambda: backend)
@@ -180,13 +162,14 @@ def test_bounded_planning_download_refuses_oversized_file_before_transfer(tmp_pa
             base_url="http://testserver", transport=httpx.MockTransport(bridge)
         )
         try:
-            paths = ["/workspace/plan/exact.json", "/workspace/plan/oversized.json"]
+            paths = [str(plan / "exact.json"), str(plan / "oversized.json")]
             exact, oversized = transport.download_files(paths, max_bytes=limit)
             assert exact.path == paths[0] and exact.error is None
             assert exact.content == b"x" * limit
             assert oversized.path == paths[1] and oversized.error == "file_too_large"
             assert oversized.content is None
-            assert read_sizes == [limit + 1, limit + 1]
+            assert max(read_sizes) <= limit + 1
+            assert sum(read_sizes) <= 2 * (limit + 1)
             assert (
                 client.post("/download_files", json={"paths": paths, "max_bytes": 0}).status_code
                 == 422
