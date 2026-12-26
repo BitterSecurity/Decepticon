@@ -67,8 +67,20 @@ fn session_path(workspace: &Path, session_id: &str) -> Result<PathBuf, String> {
         .join(format!("{session_id}.jsonl")))
 }
 
+fn python_isspace(ch: char) -> bool {
+    ch.is_whitespace() || matches!(ch, '\u{001C}'..='\u{001F}')
+}
+
+fn python_strip(value: &str) -> &str {
+    value.trim_matches(python_isspace)
+}
+
+fn python_split(value: &str) -> impl Iterator<Item = &str> {
+    value.split(python_isspace).filter(|part| !part.is_empty())
+}
+
 fn clip(value: &str, max_chars: usize) -> String {
-    value.trim().chars().take(max_chars).collect()
+    python_strip(value).chars().take(max_chars).collect()
 }
 
 fn char_len(value: &str) -> usize {
@@ -148,7 +160,7 @@ fn read_jsonl(path: &Path) -> Vec<Value> {
     };
     let mut events = Vec::new();
     for line in text.lines() {
-        if line.trim().is_empty() {
+        if python_strip(line).is_empty() {
             continue;
         }
         if let Ok(Value::Object(event)) = serde_json::from_str::<Value>(line) {
@@ -182,7 +194,7 @@ fn clamp_limit(limit: i64, max: i64) -> usize {
 }
 
 fn excerpt(content: &str, query: &str, max_chars: usize) -> String {
-    let flat = content.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = python_split(content).collect::<Vec<_>>().join(" ");
     let chars: Vec<char> = flat.chars().collect();
     let lower_flat: String = flat.to_lowercase();
     let lower_query = query.to_lowercase();
@@ -228,16 +240,16 @@ pub fn append_agent_trace(workspace: Option<&Path>, input: AppendTrace<'_>) -> S
 
 fn append_inner(workspace: Option<&Path>, input: AppendTrace<'_>) -> Result<Value, String> {
     let workspace = workspace_root(workspace)?;
-    let session_id = input.session_id.trim();
+    let session_id = python_strip(input.session_id);
     let path = session_path(workspace, session_id)?;
-    let text = input.content.trim();
+    let text = python_strip(input.content);
     if text.is_empty() {
         return Err("content is required".into());
     }
     if char_len(text) > MAX_CONTENT {
         return Err(format!("content exceeds {MAX_CONTENT} characters"));
     }
-    let mut kind = input.kind.trim().to_lowercase();
+    let mut kind = python_strip(input.kind).to_lowercase();
     if kind.is_empty() {
         kind = "observation".into();
     }
@@ -374,13 +386,13 @@ fn search_inner(
     limit: i64,
 ) -> Result<Value, String> {
     let workspace = workspace_root(workspace)?;
-    let query = query.trim();
+    let query = python_strip(query);
     if query.is_empty() || char_len(query) > 200 {
         return Err("query is required and must be at most 200 characters".into());
     }
     let sessions = sessions_map(&read_index(&index_path(workspace))?);
     let candidate_ids = if !session_id.is_empty() {
-        let trimmed = session_id.trim();
+        let trimmed = python_strip(session_id);
         session_path(workspace, trimmed)?;
         vec![trimmed.to_string()]
     } else {
@@ -447,7 +459,7 @@ fn get_inner(
     limit: i64,
 ) -> Result<Value, String> {
     let workspace = workspace_root(workspace)?;
-    let session_id = session_id.trim();
+    let session_id = python_strip(session_id);
     let events = read_jsonl(&session_path(workspace, session_id)?);
     let offset = offset.max(0) as usize;
     let limit = clamp_limit(limit, 500);
@@ -734,6 +746,64 @@ mod tests {
         assert_eq!(long_excerpt.chars().count(), 163);
         assert!(long_excerpt.ends_with("..."));
         assert_eq!(&long_excerpt[..160], "A".repeat(160));
+    }
+
+    #[test]
+    fn python_separators_strip_and_split_like_isspace() {
+        let workspace = tempfile::tempdir().unwrap();
+        let separators = ['\u{001C}', '\u{001D}', '\u{001E}', '\u{001F}'];
+        for (index, separator) in separators.iter().enumerate() {
+            let only = separator.to_string();
+            assert_eq!(
+                append(workspace.path(), &format!("only-{index}"), &only)["error"],
+                "content is required"
+            );
+            let stored = append(
+                workspace.path(),
+                &format!("trail-{index}"),
+                &format!("note{separator}"),
+            );
+            assert_eq!(stored["event"]["content"], "note");
+            let long = format!("{}{separator}", "a".repeat(16000));
+            let accepted = append(workspace.path(), &format!("len-{index}"), &long);
+            assert_eq!(accepted["error"], Value::Null);
+            assert_eq!(
+                accepted["event"]["content"]
+                    .as_str()
+                    .unwrap()
+                    .chars()
+                    .count(),
+                16000
+            );
+            assert_eq!(
+                parse(&search_agent_traces(
+                    Some(workspace.path()),
+                    &only,
+                    "",
+                    "",
+                    20
+                ))["error"],
+                "query is required and must be at most 200 characters"
+            );
+            let inner = format!("left{separator}needle{separator}right");
+            append(workspace.path(), &format!("inner-{index}"), &inner);
+            let search = parse(&search_agent_traces(
+                Some(workspace.path()),
+                "needle",
+                "",
+                &format!("inner-{index}"),
+                20,
+            ));
+            assert_eq!(search["results"][0]["excerpt"], "left needle right");
+            let brief = parse(&agent_coordination_brief(Some(workspace.path())));
+            let row = brief["recent"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["session_id"] == format!("inner-{index}"))
+                .unwrap();
+            assert_eq!(row["latest"]["excerpt"], "left needle right");
+        }
     }
 
     #[test]
