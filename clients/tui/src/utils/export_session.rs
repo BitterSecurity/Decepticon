@@ -85,7 +85,7 @@ fn export_directory(env: &Env) -> Result<PathBuf> {
 }
 
 /// `mkdir(path, { recursive: true, mode: 0o700 })`.
-pub(super) fn create_private_directory(path: &Path) -> Result<()> {
+pub(crate) fn create_private_directory(path: &Path) -> Result<()> {
     let mut builder = std::fs::DirBuilder::new();
     builder.recursive(true);
     #[cfg(unix)]
