@@ -1,0 +1,3 @@
+//! Compares rendering with output recorded from the Ink client.
+
+mod trees;

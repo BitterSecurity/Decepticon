@@ -14,4 +14,5 @@ pub mod signal;
 pub mod streaming;
 pub mod terminal;
 pub mod types;
+pub mod ui;
 pub mod utils;
