@@ -16,7 +16,7 @@ The primary purpose of this Makefile. Run these before tagging a release.
 | `make smoke` | Compose-only smoke (no launcher, no onboard wizard) — fastest possible release-shape check. Replicates only the launcher's `compose up` step: clean → build images locally → `up -d --no-build --wait` → health checks. Use when you only changed the compose stack. |
 | `make launcher` | Build the Go launcher binary at `clients/launcher/bin/decepticon`. Embedded version is `dev`, which skips release update notices and versioned config sync inside the launcher. Invoked automatically by `make dogfood`. |
 
-`make dogfood` runs against an isolated `.dogfood/` directory so the user's real `~/.decepticon` is never touched. `make clean` removes Compose volumes labeled for the installed and development projects, and deletes `.dogfood/`. Host files under `~/.decepticon` stay in place.
+`make dogfood` runs against an isolated `.dogfood/` directory so the user's real `~/.decepticon` is never touched. That home links `docker-compose.yml`, `config/`, `containers/`, and `.env.example` from the checkout. It writes `docker-compose.override.yml` so later launcher rebuilds use the checkout as the Compose build context. `make clean` removes Compose volumes labeled for the installed and development projects, and deletes `.dogfood/`. Host files under `~/.decepticon` stay in place.
 
 ---
 
