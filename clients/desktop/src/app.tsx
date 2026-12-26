@@ -93,7 +93,6 @@ export function App() {
   const dock = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const composer = useRef<HTMLTextAreaElement>(null);
-  const panelTrigger = useRef<HTMLButtonElement>(null);
   const panelClose = useRef<HTMLButtonElement>(null);
   const conversation = useRef<HTMLElement>(null);
   const selection = useRef(0);
@@ -295,7 +294,7 @@ export function App() {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [panel]);
-  function closePanel() { setPanel(false); requestAnimationFrame(() => panelTrigger.current?.focus()); }
+  function closePanel() { setPanel(false); requestAnimationFrame(() => conversation.current?.focus()); }
   function openPanel() { setPanel(true); requestAnimationFrame(() => panelClose.current?.focus()); }
 
   async function send() {
@@ -413,7 +412,6 @@ export function App() {
                   <span className="desktop-presence sr-only" role="status">{presence}</span>
                 </div>
               </div>
-              <button ref={panelTrigger} className="text-button sr-only" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>
             </header>
             <section ref={conversation} className="desktop-conversation" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
