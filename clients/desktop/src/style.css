@@ -56,6 +56,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   --rail-compact: 64px;
   --rail-expanded: 218px;
   --felt-portrait-size: 168px;
+  --shadow-composer: 0 2px 8px #0000000d;
   color: var(--scene-ink);
   color-scheme: light;
   display: flex;
@@ -231,6 +232,16 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-companion[data-backdrop=habitat] .desktop-workspace > .work-glass-underlay {
   --lq-refraction-gain: calc(.77 - .25 * var(--habitat-lighting) + .32 * var(--habitat-sunset));
   --lq-specular-gain: calc(.84 - .43 * var(--habitat-lighting) + .39 * var(--habitat-sunset));
+}
+.desktop-companion .liqui-glass.work-glass-underlay {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
 }
 .desktop-companion[data-backdrop=habitat] .desktop-workspace::after {
   content: "";
@@ -479,7 +490,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 }
 
 .desktop-workspace,
-.composer,
+.desktop-composer-bar,
 .welcome-card,
 .desktop-rail-atmosphere {
   transition: background-color var(--scene-lighting-change), border-color var(--scene-lighting-change),
@@ -489,7 +500,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   .desktop-companion[data-backdrop=habitat],
   .desktop-habitat-layer,
   .desktop-workspace,
-  .composer,
+  .desktop-composer-bar,
   .welcome-card,
   .desktop-rail-atmosphere { transition: none; }
   .desktop-habitat-tone:is([data-habitat-phase=dusk],[data-habitat-phase=night]) { opacity: 0 !important; }
@@ -564,7 +575,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   transform: translateX(-50%);
   transition-property: none;
 }
-.desktop-bar .text-button { pointer-events: auto; }
+.desktop-bar .desktop-identity:has(.welcome-skink) {
+  top: 4px;
+}
 .desktop-identity {
   position: absolute;
   left: 50%;
@@ -603,8 +616,9 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .welcome-skink {
   position: relative;
   z-index: 3;
-  margin-bottom: -54px;
+  margin-bottom: calc(-1 * var(--felt-glass-tuck) - 20px);
   object-fit: contain;
+  object-position: center bottom;
   filter: drop-shadow(0 10px 16px #0000002e);
 }
 .companion-avatar,
@@ -666,7 +680,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   position: relative;
   isolation: isolate;
   margin-top: calc(-1 * var(--felt-glass-tuck));
-  padding: 10px 16px 5px;
+  padding: 14px 16px 5px;
   border: 1px solid var(--shell-edge);
   border-radius: 999px;
   background: transparent;
@@ -700,7 +714,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 }
 .desktop-identity:has(.welcome-skink) {
   --felt-glass-tuck: calc(var(--felt-portrait-size) * .24375);
-  margin-block-start: calc(4px - var(--felt-portrait-size) * .16);
+  margin-block-start: calc(-8px - var(--felt-portrait-size) * .2);
 }
 .desktop-identity-name { font-weight: 550; font-size: 14px; line-height: 1.5; }
 .desktop-presence { font-size: 12px; line-height: 1.5; color: var(--muted); }
@@ -739,34 +753,76 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .pending-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
 .composer-dock { position: absolute; z-index: 2; right: max(18px, calc((100% - 750px) / 2)); bottom: 10px; left: max(18px, calc((100% - 750px) / 2)); padding: 0; pointer-events: none; }
-.composer-dock > * { pointer-events: auto; }
-.composer {
+.composer-dock > :not(.sr-only) { pointer-events: auto; }
+
+/* Manul src/desktop/desktop.css — composer base */
+.desktop-composer { border-radius: var(--ds-radius-panel, 22px); background: var(--card, var(--control-surface)); border-color: var(--border, var(--line)); }
+.desktop-composer textarea { min-height: 62px; max-height: 150px; }
+.desktop-composer:has(textarea:focus-visible) { box-shadow: none; border-color: var(--ring, var(--accent)); }
+.desktop-composer [data-slot="input-group-button"] { border-radius: 50%; }
+.desktop-composer-space { flex: 1; }
+
+.desktop-composer-bar { border-radius: 22px; padding: 5px; box-shadow: var(--shadow-composer); }
+.desktop-composer-bar:has([data-slot="input-group-control"]:enabled) { opacity: 1; }
+.desktop-composer-bar textarea { field-sizing: content; min-height: 44px; padding-inline: 12px; }
+.desktop-composer-bar [data-align="block-end"] { flex-wrap: wrap; gap: 4px; padding: 0 3px 3px; }
+
+/* Manul src/desktop/conversation-surface.css — desktop composer liquid glass */
+.desktop-companion .desktop-composer-bar {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-  position: relative;
-  overflow: hidden;
-  min-height: 92px;
-  padding: 12px 12px 10px 16px;
-  border: 1px solid #ffffff8a;
-  border-radius: 28px;
-  background: var(--composer-surface);
-  box-shadow: 0 10px 36px -14px #07171a55;
-  backdrop-filter: blur(26px) saturate(1.12);
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--shell-edge);
+  background: transparent;
+  border-radius: 24px;
+  color: var(--scene-ink);
+  box-shadow: inset 0 1px 0 var(--shell-glint),
+    inset 0 4px 6px -5px var(--shell-glint), inset 0 -1px 0 var(--shell-low),
+    inset 0 -5px 8px -7px var(--shell-low), 0 2px 6px -2px var(--shell-contact),
+    0 8px 36px -12px var(--shell-shadow);
 }
-.composer > .work-glass-underlay { position: absolute; inset: 0; pointer-events: none; opacity: .10; }
-.composer textarea { display: block; width: 100%; min-height: 36px; max-height: 150px; position: relative; resize: none; overflow-y: auto; padding: 4px 4px 2px; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 14px; line-height: 1.5; }
-.composer textarea::placeholder { color: var(--muted); }
-.composer-bottom {
+.desktop-companion .desktop-composer-bar textarea[data-slot="input-group-control"] {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--scene-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  padding-block: 8px;
+}
+.desktop-companion .desktop-composer-bar textarea[data-slot="input-group-control"]::-webkit-scrollbar { display: none; }
+.desktop-companion .desktop-composer-bar textarea[data-slot="input-group-control"]::placeholder { color: var(--scene-muted); }
+.desktop-workspace .desktop-composer-bar:focus-within { border-color: color-mix(in srgb, var(--scene-ink) 42%, transparent); }
+.desktop-companion .desktop-composer-bar [data-align="block-end"] {
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  position: relative;
-  padding: 0 3px 3px;
+  width: 100%;
 }
+.desktop-composer-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--scene-muted);
+}
+.desktop-composer-icon:hover {
+  background: color-mix(in srgb, var(--scene-ink) 7%, transparent);
+  color: var(--scene-ink);
+}
+
 .desktop-composer-space { flex: 1 1 auto; min-width: 8px; }
 .desktop-composer-model {
   display: inline-flex;
@@ -836,21 +892,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 .desktop-companion .desktop-composer-action:enabled:hover {
   background-color: color-mix(in srgb, var(--scene-ink) 9%, transparent);
 }
-.composer-plus {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--scene-muted);
-  font-size: 20px;
-  line-height: 1;
-}
-.composer-plus:hover { background: color-mix(in srgb, var(--scene-ink) 7%, transparent); color: var(--scene-ink); }
-.composer-bottom .desktop-composer-mode { flex: none; }
-.composer-bottom .desktop-composer-action { flex: none; margin-inline-start: 0; font-size: 18px; line-height: 1; }
-.composer:focus-within { border-color: color-mix(in srgb, var(--ink) 42%, transparent); }
+.desktop-composer-bar .desktop-composer-mode { flex: none; }
+.desktop-composer-bar .desktop-composer-action { flex: none; margin-inline-start: 0; }
 .error { margin: 7px 0 0; padding: 8px 10px; border-radius: 7px; background: #66212bdc; color: white; font-size: 11px; }
 .error button { margin-left: 10px; border: 0; background: transparent; color: white; text-decoration: underline; }
 
@@ -872,12 +915,12 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .desktop-habitat-layer, .desktop-companion::before, .work-glass-underlay { display: none !important; }
-  .desktop-workspace, .composer, .detail-panel, .desktop-rail-atmosphere, .welcome-card { backdrop-filter: none; }
+  .desktop-workspace, .desktop-composer-bar, .detail-panel, .desktop-rail-atmosphere, .welcome-card { backdrop-filter: none; }
   .desktop-companion { --workspace-surface: #f7faf4; --composer-surface: #fbfcf6; background: #f4f8f0; }
   .desktop-companion[data-atmosphere=night] { --workspace-surface: #17272b; --composer-surface: #1a2b2e; background: #142428; }
 }
 @media (forced-colors: active) {
   .desktop-companion, .desktop-companion[data-atmosphere=night] { color: CanvasText; background: Canvas; }
-  .desktop-workspace, .composer, .detail-panel { border-color: CanvasText; background: Canvas; color: CanvasText; }
+  .desktop-workspace, .desktop-companion .desktop-composer-bar, .detail-panel { border-color: CanvasText; background: Canvas; color: CanvasText; }
   .rail-work[aria-current=page] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
