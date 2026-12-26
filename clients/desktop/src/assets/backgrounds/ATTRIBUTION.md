@@ -4,7 +4,7 @@ The desktop day habitat uses an original generated landscape (`habitat-overcast-
 
 # Companion art
 
-`assets/companion/welcome-skink.png` is the MS Choi welcome reference felt skink (single avatar on the welcome screen). `assets/companion/decepticon-motion/*` are Manul motion sprites for in-chat felt animation after an engagement starts. None are used as in-app product logos.
+The welcome screen shows `decepticon-motion/still.png` (transparent felt skink). MS Choi’s `desktop-welcome-skink.png` store reference is a screen capture for appearance only. `decepticon-motion/*` motion sprites run after an engagement starts. None are in-app product logos.
 
 # Workspace lake photography
 
