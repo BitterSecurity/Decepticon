@@ -25,20 +25,23 @@ the obligation list; the map and the contract do not close an obligation.
 - Closed by: Rust emits the same event schema under the same consent states and
   Tier-C scanning, verified against the gateway schema.
 
+## Closed
+
 ### Claude OAuth refusal as `content_filter`
 
 - Source: #1456, #1822. The shared LiteLLM handler now reports refusals as
   `finish_reason: content_filter` with `stop_details`. Maintainer decision:
   ordinary invoke and stream match Python.
-- Rust: On `3ccb3ed8`, ordinary invoke and stream keep the empty turn and
-  `finish_reason: content_filter`, matching Python. They do not raise
-  `ContentFilterFinishReasonError`.
-- Closed by: A later merged PR independently verifies a Rust ordinary invoke
-  and stream against a refusal response. Both keep the empty turn and
-  `finish_reason: content_filter`. Neither raises
-  `ContentFilterFinishReasonError`.
-
-## Closed
+- Closed by: Independent recheck on `4e868db252371a43601cc2cbf9c8a16a35baed44`.
+  Quantum `POST /runs/wait` and `POST /runs/stream` against a loopback refusal
+  both returned HTTP 200 with an empty assistant turn and
+  `finish_reason: content_filter`. Neither raised
+  `ContentFilterFinishReasonError`. Commands included `git fetch origin main`,
+  `scripts/dev-rust.sh +1.100 build --locked --bin server`, the Quantum server
+  start with `DECEPTICON_QUANTUM_MODEL_BASE_URL=http://127.0.0.1:18081/v1`, and
+  those two Quantum HTTP posts with `assistant_id: decepticon`. Limits: Python
+  LangGraph HTTP was not started. LiteLLM handler tests were not rerun. Quantum
+  `/runs/stream` still sent a non-stream model request.
 
 ### Windows event log append
 
