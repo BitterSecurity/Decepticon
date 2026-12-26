@@ -1,6 +1,7 @@
 //! Sandbox daemon operations carried over an admitted OpenShell session.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -11,6 +12,53 @@ use sha1::{Digest, Sha1};
 
 use super::transport::OpenShellTransport;
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SandboxSessionError {
+    python_type: &'static str,
+    message: String,
+}
+
+impl SandboxSessionError {
+    pub(crate) fn new(python_type: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            python_type,
+            message: message.into(),
+        }
+    }
+
+    pub(crate) fn sandbox(message: impl Into<String>) -> Self {
+        Self::new("SandboxError", message)
+    }
+
+    pub(crate) fn connect(message: impl Into<String>) -> Self {
+        Self::new("ConnectError", message)
+    }
+
+    pub(crate) fn key_error(key: &str) -> Self {
+        Self::new("KeyError", format!("'{key}'"))
+    }
+
+    pub(crate) fn python_type(&self) -> &'static str {
+        self.python_type
+    }
+
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for SandboxSessionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl From<SandboxSessionError> for String {
+    fn from(error: SandboxSessionError) -> Self {
+        error.message
+    }
+}
+
 /// The production implementation is `OpenShellTransport`, whose every call
 /// verifies the host admission receipt. Tests use an in-memory route peer.
 pub(crate) trait SessionRequest: Send + Sync {
@@ -20,6 +68,23 @@ pub(crate) trait SessionRequest: Send + Sync {
         body: Value,
         timeout: f64,
     ) -> Fut<'a, Result<Value, String>>;
+
+    fn python_crash_type(&self) -> &'static str {
+        "SandboxError"
+    }
+
+    fn request_session<'a>(
+        &'a self,
+        path: &'a str,
+        body: Value,
+        timeout: f64,
+    ) -> Fut<'a, Result<Value, SandboxSessionError>> {
+        Box::pin(async move {
+            self.request(path, body, timeout)
+                .await
+                .map_err(|message| SandboxSessionError::new(self.python_crash_type(), message))
+        })
+    }
 }
 
 impl SessionRequest for OpenShellTransport {
@@ -30,6 +95,17 @@ impl SessionRequest for OpenShellTransport {
         timeout: f64,
     ) -> Fut<'a, Result<Value, String>> {
         Box::pin(async move { OpenShellTransport::request(self, path, body, timeout).await })
+    }
+
+    fn request_session<'a>(
+        &'a self,
+        path: &'a str,
+        body: Value,
+        timeout: f64,
+    ) -> Fut<'a, Result<Value, SandboxSessionError>> {
+        Box::pin(
+            async move { OpenShellTransport::request_session(self, path, body, timeout).await },
+        )
     }
 }
 
@@ -370,10 +446,23 @@ impl SandboxDaemonClient {
         is_input: bool,
         workspace_path: Option<&str>,
     ) -> Result<String, String> {
+        self.execute_tmux_session(command, session, timeout, is_input, workspace_path)
+            .await
+            .map_err(Into::into)
+    }
+
+    pub(crate) async fn execute_tmux_session(
+        &self,
+        command: &str,
+        session: &str,
+        timeout: Option<i64>,
+        is_input: bool,
+        workspace_path: Option<&str>,
+    ) -> Result<String, SandboxSessionError> {
         let request_timeout = timeout.map_or(self.timeout, |seconds| seconds as f64 + 10.0);
         let data = self
             .transport
-            .request(
+            .request_session(
                 "/execute_tmux",
                 json!({"command":command,"session":session,"timeout":timeout,"is_input":is_input,"workspace_path":workspace_path}),
                 request_timeout,
@@ -383,9 +472,13 @@ impl SandboxDaemonClient {
             self.register(
                 BackgroundJob::provisional(session, command, workspace_path),
                 true,
-            )?;
+            )
+            .map_err(SandboxSessionError::sandbox)?;
         }
-        Ok(string(&data, "output")?.into())
+        data.get("output")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| SandboxSessionError::key_error("output"))
     }
 
     pub async fn start_background(

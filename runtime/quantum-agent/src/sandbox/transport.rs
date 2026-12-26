@@ -9,6 +9,7 @@ use futures::{StreamExt, future::BoxFuture};
 use openshell_sdk::{OpenShellClient, raw};
 use serde_json::{Value, json};
 
+use crate::sandbox::client::SandboxSessionError;
 use crate::work_store::{RuntimeAttachError, RuntimeConflict};
 
 const MAX_MESSAGE_BYTES: usize = 8 * 1024 * 1024;
@@ -76,6 +77,80 @@ fn decode_response(path: &str, stdout: &[u8]) -> Result<Value, String> {
         return Err(format!("OpenShell session operation failed: HTTP {status}"));
     }
     Ok(payload.clone())
+}
+
+pub(crate) fn finish_openshell_session(
+    path: &str,
+    exit_code: i32,
+    stdout: &[u8],
+) -> Result<Value, String> {
+    if exit_code != 0 {
+        return Err("OpenShell session bridge failed; execution outcome may be unknown".into());
+    }
+    decode_response(path, stdout)
+}
+
+fn python_oserror_message(error: &std::io::Error) -> String {
+    if let Some(code) = error.raw_os_error() {
+        let display = error.to_string();
+        let detail = display
+            .strip_suffix(&format!(" (os error {code})"))
+            .unwrap_or(display.as_str())
+            .trim_end_matches('.');
+        #[cfg(windows)]
+        {
+            format!("[WinError {code}] {detail}")
+        }
+        #[cfg(not(windows))]
+        {
+            format!("[Errno {code}] {detail}")
+        }
+    } else {
+        error.to_string()
+    }
+}
+
+fn python_connect_message(error: &(dyn std::error::Error + 'static)) -> Option<String> {
+    let mut current = Some(error);
+    while let Some(err) = current {
+        if let Some(io) = err.downcast_ref::<std::io::Error>() {
+            return Some(python_oserror_message(io));
+        }
+        current = err.source();
+    }
+    None
+}
+
+#[derive(Debug, Eq, PartialEq)]
+enum ExecFailure {
+    Attach(RuntimeAttachError),
+    Connect(String),
+}
+
+impl ExecFailure {
+    fn is_ambiguous(&self) -> bool {
+        matches!(self, Self::Attach(RuntimeAttachError::AmbiguousExecOutcome))
+    }
+
+    fn into_attach(self) -> RuntimeAttachError {
+        match self {
+            Self::Attach(error) => error,
+            Self::Connect(_) => RuntimeAttachError::AmbiguousExecOutcome,
+        }
+    }
+
+    fn into_session(self) -> SandboxSessionError {
+        match self {
+            Self::Attach(error) => SandboxSessionError::sandbox(error.to_string()),
+            Self::Connect(message) => SandboxSessionError::connect(message),
+        }
+    }
+}
+
+impl From<RuntimeAttachError> for ExecFailure {
+    fn from(error: RuntimeAttachError) -> Self {
+        Self::Attach(error)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -208,9 +283,33 @@ impl OpenShellTransport {
 
     /// Execute exactly once: an SDK error may follow a successful mutation.
     pub async fn request(&self, path: &str, body: Value, timeout: f64) -> Result<Value, String> {
-        self.request_typed(path, body, timeout)
+        self.request_session(path, body, timeout)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.message().to_string())
+    }
+
+    pub(crate) async fn request_session(
+        &self,
+        path: &str,
+        body: Value,
+        timeout: f64,
+    ) -> Result<Value, SandboxSessionError> {
+        let wire = encode_request(path, body, timeout).map_err(SandboxSessionError::sandbox)?;
+        let result = self
+            .exec_session(
+                vec![
+                    "/usr/bin/python3".into(),
+                    "-I".into(),
+                    MANAGED_BRIDGE.into(),
+                ],
+                wire,
+                Duration::from_secs(timeout.ceil() as u64 + 10),
+                response_limit(path),
+            )
+            .await
+            .map_err(ExecFailure::into_session)?;
+        finish_openshell_session(path, result.exit_code, &result.stdout)
+            .map_err(SandboxSessionError::sandbox)
     }
 
     pub async fn request_typed(
@@ -249,15 +348,27 @@ impl OpenShellTransport {
         execution_timeout: Duration,
         output_limit: usize,
     ) -> Result<GuardedExecResult, RuntimeAttachError> {
+        self.exec_session(command, stdin, execution_timeout, output_limit)
+            .await
+            .map_err(ExecFailure::into_attach)
+    }
+
+    async fn exec_session(
+        &self,
+        command: Vec<String>,
+        stdin: Vec<u8>,
+        execution_timeout: Duration,
+        output_limit: usize,
+    ) -> Result<GuardedExecResult, ExecFailure> {
         guarded_exec_sequence(
-            self.check_work_admission(),
+            async { self.check_work_admission().await.map_err(ExecFailure::from) },
             async {
                 self.client
                     .raw_grpc_fresh()
                     .await
-                    .map_err(|_| RuntimeAttachError::GatewayUnavailable)
+                    .map_err(|_| ExecFailure::Attach(RuntimeAttachError::GatewayUnavailable))
             },
-            self.check_work_admission(),
+            async { self.check_work_admission().await.map_err(ExecFailure::from) },
             |mut grpc, admission| async move {
                 let request = raw::ExecSandboxRequest {
                     request_id: String::new(),
@@ -280,16 +391,25 @@ impl OpenShellTransport {
                     let mut stream = grpc
                         .exec_sandbox(request)
                         .await
-                        .map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)?
+                        .map_err(|error| {
+                            python_connect_message(&error).map_or(
+                                ExecFailure::Attach(RuntimeAttachError::AmbiguousExecOutcome),
+                                ExecFailure::Connect,
+                            )
+                        })?
                         .into_inner();
                     let mut stdout = Vec::new();
                     let mut exit_code = None;
                     while let Some(event) = stream.next().await {
-                        let event = event.map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)?;
+                        let event = event.map_err(|_| {
+                            ExecFailure::Attach(RuntimeAttachError::AmbiguousExecOutcome)
+                        })?;
                         match event.payload {
                             Some(raw::proto::exec_sandbox_event::Payload::Stdout(chunk)) => {
                                 if chunk.data.len() > output_limit.saturating_sub(stdout.len()) {
-                                    return Err(RuntimeAttachError::AmbiguousExecOutcome);
+                                    return Err(ExecFailure::Attach(
+                                        RuntimeAttachError::AmbiguousExecOutcome,
+                                    ));
                                 }
                                 stdout.extend_from_slice(&chunk.data);
                             }
@@ -299,17 +419,20 @@ impl OpenShellTransport {
                             _ => {}
                         }
                     }
-                    Ok::<GuardedExecResult, RuntimeAttachError>(GuardedExecResult {
+                    Ok::<GuardedExecResult, ExecFailure>(GuardedExecResult {
                         stdout,
-                        exit_code: exit_code.ok_or(RuntimeAttachError::AmbiguousExecOutcome)?,
+                        exit_code: exit_code.ok_or(ExecFailure::Attach(
+                            RuntimeAttachError::AmbiguousExecOutcome,
+                        ))?,
                     })
                 };
                 tokio::time::timeout(execution_timeout + Duration::from_secs(5), execution)
                     .await
-                    .map_err(|_| RuntimeAttachError::AmbiguousExecOutcome)
+                    .map_err(|_| ExecFailure::Attach(RuntimeAttachError::AmbiguousExecOutcome))
                     .and_then(|result| result)
             },
-            || self.check_work_admission(),
+            || async { self.check_work_admission().await.map_err(ExecFailure::from) },
+            ExecFailure::is_ambiguous,
         )
         .await
     }
@@ -325,38 +448,38 @@ impl OpenShellTransport {
     }
 }
 
-async fn guarded_exec_sequence<C, I, A, B, D, DFuture, P, PFuture>(
+async fn guarded_exec_sequence<E, C, I, A, B, D, DFuture, P, PFuture>(
     initial_check: I,
     acquire: A,
     before_dispatch: B,
     dispatch: D,
     postcheck: P,
-) -> Result<GuardedExecResult, RuntimeAttachError>
+    is_ambiguous: fn(&E) -> bool,
+) -> Result<GuardedExecResult, E>
 where
-    I: Future<Output = Result<OpenShellAdmission, RuntimeAttachError>>,
-    A: Future<Output = Result<C, RuntimeAttachError>>,
-    B: Future<Output = Result<OpenShellAdmission, RuntimeAttachError>>,
+    I: Future<Output = Result<OpenShellAdmission, E>>,
+    A: Future<Output = Result<C, E>>,
+    B: Future<Output = Result<OpenShellAdmission, E>>,
     D: FnOnce(C, OpenShellAdmission) -> DFuture,
-    DFuture: Future<Output = Result<GuardedExecResult, RuntimeAttachError>>,
+    DFuture: Future<Output = Result<GuardedExecResult, E>>,
     P: FnOnce() -> PFuture,
-    PFuture: Future<Output = Result<OpenShellAdmission, RuntimeAttachError>>,
+    PFuture: Future<Output = Result<OpenShellAdmission, E>>,
 {
     initial_check.await?;
     let client = acquire.await?;
     let admission = before_dispatch.await?;
     let execution = dispatch(client, admission).await;
     let postcheck = postcheck().await.map(|_| ());
-    resolve_guarded_exec(execution, postcheck)
+    resolve_guarded_exec(execution, postcheck, is_ambiguous)
 }
 
-fn resolve_guarded_exec(
-    execution: Result<GuardedExecResult, RuntimeAttachError>,
-    postcheck: Result<(), RuntimeAttachError>,
-) -> Result<GuardedExecResult, RuntimeAttachError> {
+fn resolve_guarded_exec<E>(
+    execution: Result<GuardedExecResult, E>,
+    postcheck: Result<(), E>,
+    is_ambiguous: fn(&E) -> bool,
+) -> Result<GuardedExecResult, E> {
     match (execution, postcheck) {
-        (Err(RuntimeAttachError::AmbiguousExecOutcome), _) => {
-            Err(RuntimeAttachError::AmbiguousExecOutcome)
-        }
+        (Err(error), _) if is_ambiguous(&error) => Err(error),
         (Err(error), _) => Err(error),
         (Ok(_), Err(error)) => Err(error),
         (Ok(result), Ok(())) => Ok(result),
@@ -494,6 +617,10 @@ mod tests {
             let current = current.clone();
             Box::pin(async move { Ok(current.lock().expect("state").clone()) })
         })
+    }
+
+    fn runtime_attach_ambiguous(error: &RuntimeAttachError) -> bool {
+        matches!(error, RuntimeAttachError::AmbiguousExecOutcome)
     }
 
     fn receipt() -> OpenShellAdmission {
@@ -669,6 +796,27 @@ mod tests {
     }
 
     #[test]
+    fn session_finish_keeps_python_openshell_http_500_and_bridge_messages() {
+        assert_eq!(
+            finish_openshell_session(
+                "/execute_tmux",
+                0,
+                br#"{"status":500,"body":{"token":"secret"}}"#,
+            )
+            .expect_err("HTTP 500"),
+            "OpenShell session operation failed: HTTP 500"
+        );
+        assert_eq!(
+            finish_openshell_session("/execute_tmux", 1, b"{}").expect_err("bridge"),
+            "OpenShell session bridge failed; execution outcome may be unknown"
+        );
+        assert_ne!(
+            RuntimeAttachError::Conflict(RuntimeConflict::DaemonProtocol).to_string(),
+            "OpenShell session operation failed: HTTP 500"
+        );
+    }
+
+    #[test]
     fn download_response_has_room_for_a_bounded_kg_artifact() {
         let encoded_artifact = 4 * (16_usize * 1024 * 1024).div_ceil(3);
         assert!(response_limit("/download_files") >= encoded_artifact + 64 * 1024);
@@ -686,6 +834,7 @@ mod tests {
         let ambiguity = resolve_guarded_exec(
             Err(RuntimeAttachError::AmbiguousExecOutcome),
             Err(RuntimeAttachError::AuthorizationNotLive),
+            runtime_attach_ambiguous,
         );
         assert_eq!(ambiguity, Err(RuntimeAttachError::AmbiguousExecOutcome));
 
@@ -698,6 +847,7 @@ mod tests {
             Err(RuntimeAttachError::Conflict(
                 RuntimeConflict::BindingIdentity,
             )),
+            runtime_attach_ambiguous,
         );
         assert!(matches!(
             changed,
@@ -746,6 +896,7 @@ mod tests {
                     Ok(receipt())
                 }
             },
+            runtime_attach_ambiguous,
         )
         .await;
         assert_eq!(result, Err(RuntimeAttachError::GatewayUnavailable));
@@ -774,6 +925,7 @@ mod tests {
                     Err(RuntimeAttachError::AuthorizationNotLive)
                 }
             },
+            runtime_attach_ambiguous,
         )
         .await;
         assert_eq!(result, Err(RuntimeAttachError::AmbiguousExecOutcome));
@@ -803,6 +955,7 @@ mod tests {
                     Ok(receipt())
                 }
             },
+            runtime_attach_ambiguous,
         )
         .await;
         assert_eq!(result, Err(RuntimeAttachError::AuthorizationNotLive));
