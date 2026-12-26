@@ -1,0 +1,1337 @@
+{
+ "specs": {
+  "kg_ingest_sarif": {
+   "description": "Ingest a SARIF report (semgrep, bandit, gitleaks, trivy, codeql) into the graph.\n\nWHEN TO USE: After running any SARIF-emitting scanner. Lifts every\n``result`` in the file into a Vulnerability node linked to its\nCodeLocation and File, so the chain planner can reason about\nsource-level bugs.\n\nEXAMPLES:\n    semgrep --sarif --config=auto /workspace/src > /workspace/semgrep.sarif\n    bandit -r /workspace/src -f sarif -o /workspace/bandit.sarif\n    gitleaks detect --source /workspace/src --report-format sarif --report-path /workspace/gitleaks.sarif\n\nArgs:\n    path: Absolute path to the SARIF file (must be inside the sandbox\n        workspace or host bind mount).\n    scanner_hint: Override the scanner name. Useful when the SARIF\n        driver name is anonymised or mislabeled.\n\nReturns:\n    JSON with the ingested result count and updated graph stats.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "scanner_hint": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "rules, tags and locations",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\", \"rules\": [{\"id\": \"r1\", \"shortDescription\": {\"text\": \"short\"}, \"fullDescription\": {\"text\": \"full\"}, \"help\": {\"text\": \"help\"}, \"properties\": {\"tags\": [\"cwe:CWE-89\", \"CWE:cwe-79\", \"security\", 5, \"HIGH\"]}}, {\"id\": \"r2\", \"properties\": {\"security-severity\": \"9.8\", \"tags\": [\"LOW\"]}}, {\"id\": \"r3\", \"shortDescription\": null, \"help\": {\"text\": \"\"}, \"properties\": {\"tags\": []}}, {\"noid\": 1}, {\"id\": \"\"}, {\"id\": \"r1b\", \"properties\": {\"tags\": \"ab\"}}]}, \"extensions\": [{\"rules\": [{\"id\": \"ext\", \"help\": {\"text\": \"from ext\"}}, {\"id\": \"r1\", \"help\": {\"text\": \"ignored\"}}]}, {}]}, \"results\": [{\"ruleId\": \"r1\", \"message\": {\"text\": \"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"src/a.py\"}, \"region\": {\"startLine\": 3, \"endLine\": 5}}}]}, {\"ruleId\": \"r2\", \"message\": \"text\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"src/a.py\"}, \"region\": {\"startLine\": 0}}}]}, {\"ruleId\": \"r3\", \"message\": {\"markdown\": \"md\"}, \"level\": \"NOTE\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": null}, \"region\": {}}}]}, {\"ruleId\": \"r1b\", \"message\": null, \"level\": \"none\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"\"}, \"region\": {}}}]}, {\"ruleId\": \"gone\", \"level\": \"error\", \"message\": {}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {}}}]}, {\"level\": \"odd\", \"message\": 5, \"locations\": []}, {\"ruleId\": \"ext\", \"level\": \"warning\", \"locations\": [{}]}, {\"ruleId\": \"r1\", \"message\": {\"text\": \"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"src/a.py\"}, \"region\": {\"startLine\": 3, \"endLine\": 6}}}]}]}]}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 8,\n  \"stats\": {\n    \"nodes\": 12,\n    \"edges\": 6,\n    \"node.Vulnerability\": 7,\n    \"node.CodeLocation\": 3,\n    \"node.SourceFile\": 2,\n    \"edge.DEFINED_IN\": 6\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::r1::src/a.py::3",
+         "label": "[semgrep:r1] mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "r1",
+          "severity": "high",
+          "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+          "file": "src/a.py",
+          "start_line": 3,
+          "end_line": 6,
+          "short_description": "short",
+          "description": "full",
+          "help": "help",
+          "tags": [
+           "cwe:CWE-89",
+           "CWE:cwe-79",
+           "security",
+           5,
+           "HIGH"
+          ],
+          "cwe": [
+           "CWE-89",
+           "CWE:CWE-79"
+          ],
+          "_legacy_id": "2ae152df3312be76"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::r2::src/a.py::0",
+         "label": "[semgrep:r2] text",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "r2",
+          "severity": "critical",
+          "message": "text",
+          "file": "src/a.py",
+          "start_line": 0,
+          "end_line": 0,
+          "tags": [
+           "LOW"
+          ],
+          "_legacy_id": "297f2773262b6044"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::r3::None::None",
+         "label": "[semgrep:r3] md",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "r3",
+          "severity": "info",
+          "message": "md",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "db8903e25c7f7847"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::r1b::::None",
+         "label": "[semgrep:r1b] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "r1b",
+          "severity": "info",
+          "message": "",
+          "file": "",
+          "start_line": null,
+          "end_line": null,
+          "tags": "ab",
+          "_legacy_id": "6d666ff9c6243414"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::gone::b.py::None",
+         "label": "[semgrep:gone] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "gone",
+          "severity": "high",
+          "message": "",
+          "file": "b.py",
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "73b38079a0e6c2e4"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::unknown-rule::None::None",
+         "label": "[semgrep:unknown-rule] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "unknown-rule",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "ad4eca9c2b876bf1"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::ext::None::None",
+         "label": "[semgrep:ext] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "ext",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "help": "from ext",
+          "_legacy_id": "fa76213a6ef3b9dd"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CodeLocation",
+         "key": "src/a.py::3",
+         "label": "src/a.py:3",
+         "props": {
+          "file": "src/a.py",
+          "start_line": 3,
+          "end_line": 6,
+          "_legacy_id": "3c72fb2f18e27d4f"
+         }
+        },
+        {
+         "kind": "CodeLocation",
+         "key": "src/a.py::0",
+         "label": "src/a.py",
+         "props": {
+          "file": "src/a.py",
+          "start_line": 0,
+          "end_line": 0,
+          "_legacy_id": "0c864a798205fe33"
+         }
+        },
+        {
+         "kind": "CodeLocation",
+         "key": "b.py::None",
+         "label": "b.py",
+         "props": {
+          "file": "b.py",
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "57dd03b390a51c43"
+         }
+        }
+       ],
+       "kind": "CodeLocation"
+      },
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "src/a.py",
+         "label": "src/a.py",
+         "props": {
+          "_legacy_id": "ec59ee42007626a8"
+         }
+        },
+        {
+         "kind": "SourceFile",
+         "key": "b.py",
+         "label": "b.py",
+         "props": {
+          "_legacy_id": "96b4af9f5b2726e3"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      }
+     ],
+     "edges": [
+      {
+       "src": "2ae152df3312be76",
+       "dst": "3c72fb2f18e27d4f",
+       "edge_key": "f6d0bf5e2b200fcf",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      },
+      {
+       "src": "3c72fb2f18e27d4f",
+       "dst": "ec59ee42007626a8",
+       "edge_key": "9d86fdc2ea715348",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      },
+      {
+       "src": "297f2773262b6044",
+       "dst": "0c864a798205fe33",
+       "edge_key": "e39f96c6f66830f7",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      },
+      {
+       "src": "0c864a798205fe33",
+       "dst": "ec59ee42007626a8",
+       "edge_key": "d9a91bbd3b7e7490",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      },
+      {
+       "src": "73b38079a0e6c2e4",
+       "dst": "57dd03b390a51c43",
+       "edge_key": "9802e5dc118d213f",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      },
+      {
+       "src": "57dd03b390a51c43",
+       "dst": "96b4af9f5b2726e3",
+       "edge_key": "2b51581424959d4f",
+       "weight": 1.0,
+       "props": {},
+       "kind": "DEFINED_IN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "scores",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\", \"rules\": [{\"id\": \"r1\", \"shortDescription\": {\"text\": \"short\"}, \"fullDescription\": {\"text\": \"full\"}, \"help\": {\"text\": \"help\"}, \"properties\": {\"tags\": [\"cwe:CWE-89\", \"CWE:cwe-79\", \"security\", 5, \"HIGH\"]}}, {\"id\": \"r2\", \"properties\": {\"security-severity\": \"9.8\", \"tags\": [\"LOW\"]}}, {\"id\": \"r3\", \"shortDescription\": null, \"help\": {\"text\": \"\"}, \"properties\": {\"tags\": []}}, {\"noid\": 1}, {\"id\": \"\"}, {\"id\": \"r1b\", \"properties\": {\"tags\": \"ab\"}}]}}, \"results\": [{\"ruleId\": \"10\", \"properties\": {\"security-severity\": 10}}, {\"ruleId\": \"9.0\", \"properties\": {\"security-severity\": \"9.0\"}}, {\"ruleId\": \"8.9\", \"properties\": {\"security-severity\": 8.9}}, {\"ruleId\": \"7\", \"properties\": {\"security-severity\": \"7\"}}, {\"ruleId\": \"6.9\", \"properties\": {\"security-severity\": 6.9}}, {\"ruleId\": \"4\", \"properties\": {\"security-severity\": 4}}, {\"ruleId\": \"3.9\", \"properties\": {\"security-severity\": 3.9}}, {\"ruleId\": \"0.1\", \"properties\": {\"security-severity\": 0.1}}, {\"ruleId\": \"0.05\", \"properties\": {\"security-severity\": \"0.05\"}}, {\"ruleId\": \"-1\", \"properties\": {\"security-severity\": -1}}, {\"ruleId\": \"high\", \"properties\": {\"security-severity\": \"high\"}}, {\"ruleId\": \"nan\", \"properties\": {\"security-severity\": \"nan\"}}, {\"ruleId\": \" 5 \", \"properties\": {\"security-severity\": \" 5 \"}}, {\"ruleId\": \"True\", \"properties\": {\"security-severity\": true}}, {\"ruleId\": \"[1]\", \"properties\": {\"security-severity\": [1]}}, {\"ruleId\": \"0\", \"properties\": {\"security-severity\": 0}}, {\"ruleId\": \"\", \"properties\": {\"security-severity\": \"\"}}, {\"ruleId\": \"r2\", \"properties\": {\"security-severity\": 0}}]}]}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 18,\n  \"stats\": {\n    \"nodes\": 18,\n    \"edges\": 0,\n    \"node.Vulnerability\": 18\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::10::None::None",
+         "label": "[semgrep:10] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "10",
+          "severity": "critical",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "7888d2d1e32fe963"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::9.0::None::None",
+         "label": "[semgrep:9.0] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "9.0",
+          "severity": "critical",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "ac7a152192afc8ee"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::8.9::None::None",
+         "label": "[semgrep:8.9] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "8.9",
+          "severity": "high",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "0ef16b575e111db6"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::7::None::None",
+         "label": "[semgrep:7] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "7",
+          "severity": "high",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "051f616f9e0f32c1"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::6.9::None::None",
+         "label": "[semgrep:6.9] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "6.9",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "72b9ebf5e0f243c2"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::4::None::None",
+         "label": "[semgrep:4] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "4",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "62b74641e850adfd"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::3.9::None::None",
+         "label": "[semgrep:3.9] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "3.9",
+          "severity": "low",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "f92582a2111c3388"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::0.1::None::None",
+         "label": "[semgrep:0.1] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "0.1",
+          "severity": "low",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "fe3f5398ed4525c0"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::0.05::None::None",
+         "label": "[semgrep:0.05] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "0.05",
+          "severity": "info",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "931625a381428620"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::-1::None::None",
+         "label": "[semgrep:-1] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "-1",
+          "severity": "info",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "cac176a788c33bf2"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::high::None::None",
+         "label": "[semgrep:high] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "high",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "e6419b5903ef8dc4"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::nan::None::None",
+         "label": "[semgrep:nan] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "nan",
+          "severity": "info",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "7b409156301fce47"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep:: 5 ::None::None",
+         "label": "[semgrep: 5 ] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": " 5 ",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "1f464c815fadfef8"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::True::None::None",
+         "label": "[semgrep:True] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "True",
+          "severity": "low",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "6cf4d9bc8c662b6a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::[1]::None::None",
+         "label": "[semgrep:[1]] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "[1]",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "28284fdb1c6dc27a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::0::None::None",
+         "label": "[semgrep:0] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "0",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "04cbae097183c38b"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::unknown-rule::None::None",
+         "label": "[semgrep:unknown-rule] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "unknown-rule",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "ad4eca9c2b876bf1"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "semgrep::r2::None::None",
+         "label": "[semgrep:r2] ",
+         "props": {
+          "scanner": "semgrep",
+          "rule_id": "r2",
+          "severity": "critical",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "tags": [
+           "LOW"
+          ],
+          "_legacy_id": "544b4aaafa34ab12"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "no driver name",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {}}, \"results\": [{}]}]}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 1,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.Vulnerability\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "unknown::unknown-rule::None::None",
+         "label": "[unknown:unknown-rule] ",
+         "props": {
+          "scanner": "unknown",
+          "rule_id": "unknown-rule",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "aa00a529eac5ee49"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "scanner hint and earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "scanner_hint": "trivy"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{}]}]}"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"ingested\": 1,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 1,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.EXPOSES\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "trivy::unknown-rule::None::None",
+         "label": "[trivy:unknown-rule] ",
+         "props": {
+          "scanner": "trivy",
+          "rule_id": "unknown-rule",
+          "severity": "medium",
+          "message": "",
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "_legacy_id": "55aa75f8db5e8534"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      }
+     ],
+     "engagements": [
+      "acme"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "broken json",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\":"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "no runs",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\":null}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "top level list",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'list' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "run is a string",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\":[\"x\"]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'str' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "runs is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\":5}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "'int' object is not iterable",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "tool is a list",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\":[{\"tool\":[\"x\"]}]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'list' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "level is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"level\": 5}]}]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'int' object has no attribute 'lower'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "rule id is a list",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": [\"x\"]}]}]}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "unhashable type: 'list'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "rule in the index has a list id",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\", \"rules\": [{\"id\": [\"x\"]}]}}, \"results\": []}]}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "unhashable type: 'list'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "numeric rule id and scanner",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": 7, \"rules\": [{\"id\": 5, \"help\": {\"text\": \"h\"}}]}}, \"results\": [{\"ruleId\": 5, \"message\": {\"text\": [\"a\", 1]}}]}]}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 1,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.Vulnerability\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "7::5::None::None",
+         "label": "[7:5] ['a', 1]",
+         "props": {
+          "scanner": 7,
+          "rule_id": 5,
+          "severity": "medium",
+          "message": [
+           "a",
+           1
+          ],
+          "file": null,
+          "start_line": null,
+          "end_line": null,
+          "help": "h",
+          "_legacy_id": "a0c69ec92651cd9b"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "message text is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"message\": {\"text\": 5}}]}]}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "'int' object is not subscriptable",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "message text is an object",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"message\": {\"text\": {\"a\": 1}}}]}]}"
+   },
+   "expected": {
+    "raises": "KeyError",
+    "message": "slice(None, 80, None)",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "uri is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": 5}, \"region\": {}}}]}]}]}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for Node\nlabel\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "locations is an object",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"locations\": {\"a\": 1}}]}]}"
+   },
+   "expected": {
+    "raises": "KeyError",
+    "message": "0",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "locations is a string",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"locations\": \"x\"}]}]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'str' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "locations is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"locations\": 5}]}]}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "'int' object is not subscriptable",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "location is null",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"locations\": [null]}]}]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'NoneType' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "properties is a list",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"properties\": [1]}]}]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'list' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "rule tags is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\", \"rules\": [{\"id\": \"q\", \"properties\": {\"tags\": 5}}]}}, \"results\": [{\"ruleId\": \"q\"}]}]}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "'int' object is not iterable",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"ingested\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{}"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_sarif\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_sarif",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_sarif\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}
