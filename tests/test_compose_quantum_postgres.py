@@ -55,7 +55,9 @@ def test_quantum_overlay_text_uses_shared_postgres() -> None:
     assert "decepticon_quantum" in script
     assert "DATABASE_URL=postgresql://decepticon:" in base
     assert "@postgres:5432/litellm" in base
-    assert "quantum-db-init:" not in base
+    assert "quantum-db-init:" in base
+    assert "@postgres:5432/decepticon_quantum" in base
+    assert "quantum-postgres:" not in base
 
 
 def _compose_env() -> dict[str, str]:
@@ -125,13 +127,17 @@ def test_rendered_quantum_overlay_uses_shared_postgres() -> None:
 def test_rendered_default_stack_keeps_one_postgres() -> None:
     rendered = _render([BASE])
     services = rendered["services"]
-    postgres_services = [
-        name
-        for name, spec in services.items()
-        if str(spec.get("image", "")).startswith("postgres:")
-    ]
-    assert postgres_services == ["postgres"]
+    postgres_servers = []
+    for name, spec in services.items():
+        image = str(spec.get("image", ""))
+        command = spec.get("command") or []
+        command_text = " ".join(command) if isinstance(command, list) else str(command)
+        if image.startswith("postgres:") and command_text.split(" ", 1)[0] == "postgres":
+            postgres_servers.append(name)
+    assert postgres_servers == ["postgres"]
     assert "quantum-postgres" not in services
-    assert "quantum-db-init" not in services
+    assert "quantum-db-init" in services
     litellm_url = _env_value(services["litellm"]["environment"], "DATABASE_URL")
     assert "@postgres:5432/litellm" in litellm_url
+    database_uri = _env_value(services["langgraph"]["environment"], "DATABASE_URI")
+    assert "@postgres:5432/decepticon_quantum" in database_uri

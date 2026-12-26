@@ -1,8 +1,8 @@
-"""A2 first `/dc/v1` server stage stays on the Quantum preview.
+"""A2 `/dc/v1` routes stay mounted on the Quantum server.
 
-These checks fail when the server record omits a mounted route, when the
-Quantum binary does not merge those routes, or when the default Compose
-path is rewritten in this stage.
+These checks fail when the server record omits a mounted route or when the
+Quantum binary does not merge those routes. Default Compose now starts that
+Quantum server.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def test_dc_v1_server_record_is_linked_and_lists_routes() -> None:
         assert "dc-v1-server.md" in linked, relative
 
 
-def test_quantum_preview_mounts_dc_v1_and_default_compose_does_not() -> None:
+def test_quantum_preview_mounts_dc_v1_and_default_compose_starts_quantum() -> None:
     runtime = (ROOT / "runtime/quantum-agent/src/dc_v1.rs").read_text(encoding="utf-8")
     server = (ROOT / "runtime/quantum-agent/src/bin/server.rs").read_text(encoding="utf-8")
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
@@ -62,7 +62,9 @@ def test_quantum_preview_mounts_dc_v1_and_default_compose_does_not() -> None:
     assert "Last-Event-ID" in runtime
     assert "dc_v1::routes" in server
     assert "langgraph" in compose
-    assert "/dc/v1" not in compose
+    assert "decepticon-quantum-server" in compose
+    assert "langgraph dev" not in compose
+    assert "containers/quantum-agent.Dockerfile" in compose
     assert "decepticon-quantum-server" in quantum_compose
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "`/dc/v1` first server stage" not in changelog
