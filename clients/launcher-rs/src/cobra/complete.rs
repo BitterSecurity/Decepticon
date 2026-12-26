@@ -2,11 +2,11 @@
 
 use std::io::Write;
 
-use super::execute::print;
 use super::find::find;
 use super::flags::sorted;
 use super::{Args, Command, Directive, Failure, Flag, Invocation, Parsed, list};
 use crate::internal::platform::go;
+use crate::internal::ui::print_raw;
 
 const WITHOUT_DESCRIPTIONS: &str = "__completeNoDesc";
 
@@ -35,9 +35,9 @@ fn run(call: &Invocation<'_>) -> Result<(), Failure> {
     for name in names {
         let end = if plain { ['\t', '\n'] } else { ['\n', '\n'] };
         let shown = name.split(end).next().unwrap_or_default();
-        print(&format!("{}\n", shown.trim()));
+        print_raw(&format!("{}\n", shown.trim()));
     }
-    print(&format!(":{}\n", directive as u8));
+    print_raw(&format!(":{}\n", directive as u8));
     eprintln!("Completion ended with directive: ShellCompDirective{directive:?}");
     Ok(())
 }

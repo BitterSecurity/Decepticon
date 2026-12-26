@@ -1,5 +1,3 @@
-use std::io::Write;
-
 use super::complete::{child_names, complete_command};
 use super::completion_command::completion_command;
 use super::find::{Found, find};
@@ -66,12 +64,6 @@ impl Chain<'_> {
     }
 }
 
-/// Writes to standard output without styling.
-pub(super) fn print(text: &str) {
-    // A closed standard output must not stop the launcher, as in Go.
-    let _ = std::io::stdout().write_all(text.as_bytes());
-}
-
 pub(super) fn parse(found: Found<'_>) -> Result<Invocation<'_>, Error> {
     let builtin = found.chain.builtin_flags();
     let flags: Vec<&Flag> = found.chain.flags().into_iter().chain(&builtin).collect();
@@ -96,7 +88,7 @@ fn call(found: Found<'_>) -> Result<(), Failure> {
         return Ok(());
     }
     if let Some(version) = command.version.as_deref().filter(|_| call.bool("version")) {
-        print(version);
+        ui::print_raw(version);
         return Ok(());
     }
     let Some(run) = command.run else {

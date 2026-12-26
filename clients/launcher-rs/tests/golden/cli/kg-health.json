@@ -1,0 +1,67 @@
+[
+ {
+  "args": [
+   "kg-health",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Run read-only host diagnostics against the running Quantum Agent\nruntime and the published Neo4j HTTP endpoint, then print a JSON\nreport. Exit code 0 when both are healthy, 1 otherwise.\n\nThe stack must be running: start it with 'decepticon start' first,\nand inspect service logs with 'decepticon logs langgraph' when a\ncheck fails.\n\nUsage:\n  decepticon kg-health [flags]\n\nAliases:\n  kg-health, graph-health\n\nExamples:\n  decepticon kg-health       Run diagnostics (also: decepticon graph-health)\n  decepticon graph-health    Same diagnostics as kg-health\n\nFlags:\n  -h, --help   help for kg-health\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "kg-health"
+  ],
+  "code": 0,
+  "stdout": "Run read-only host diagnostics against the running Quantum Agent\nruntime and the published Neo4j HTTP endpoint, then print a JSON\nreport. Exit code 0 when both are healthy, 1 otherwise.\n\nThe stack must be running: start it with 'decepticon start' first,\nand inspect service logs with 'decepticon logs langgraph' when a\ncheck fails.\n\nUsage:\n  decepticon kg-health [flags]\n\nAliases:\n  kg-health, graph-health\n\nExamples:\n  decepticon kg-health       Run diagnostics (also: decepticon graph-health)\n  decepticon graph-health    Same diagnostics as kg-health\n\nFlags:\n  -h, --help   help for kg-health\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "kg-health",
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "kg-health",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "kg-health",
+   "-"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for kg-health\n-h\thelp for kg-health\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "graph-health",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Run read-only host diagnostics against the running Quantum Agent\nruntime and the published Neo4j HTTP endpoint, then print a JSON\nreport. Exit code 0 when both are healthy, 1 otherwise.\n\nThe stack must be running: start it with 'decepticon start' first,\nand inspect service logs with 'decepticon logs langgraph' when a\ncheck fails.\n\nUsage:\n  decepticon kg-health [flags]\n\nAliases:\n  kg-health, graph-health\n\nExamples:\n  decepticon kg-health       Run diagnostics (also: decepticon graph-health)\n  decepticon graph-health    Same diagnostics as kg-health\n\nFlags:\n  -h, --help   help for kg-health\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "kg"
+  ],
+  "code": 0,
+  "stdout": "kg-health\tDiagnose the running Quantum runtime and knowledge graph\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ }
+]

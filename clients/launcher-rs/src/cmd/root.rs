@@ -3,7 +3,7 @@
 mod help_ux;
 
 use super::legacy_credentials::ensure_bhce_for_command;
-use super::{doctor, infracontrol, logs, mcp, skill};
+use super::{doctor, health, infracontrol, logs, mcp, remove, skill, status, stop, update};
 use crate::cobra::{self, Command, Failure, Flag};
 use crate::internal::ui;
 
@@ -44,9 +44,14 @@ fn subcommands() -> Vec<Command> {
     vec![
         doctor::command(),
         infracontrol::command(),
+        health::command(),
         logs::command(),
         mcp::command(),
+        remove::command(),
         skill::command(),
+        status::command(),
+        stop::command(),
+        update::command(),
     ]
 }
 
@@ -131,7 +136,11 @@ fn flags() -> [Flag; 11] {
 pub fn execute() {
     let args = std::env::args_os().skip(1);
     let args: Vec<String> = args.map(|arg| arg.to_string_lossy().into_owned()).collect();
-    let Err((path, failure)) = cobra::execute(command(), &args) else {
+    run(&args);
+}
+
+pub(super) fn run(args: &[String]) {
+    let Err((path, failure)) = cobra::execute(command(), args) else {
         return;
     };
     match failure {
