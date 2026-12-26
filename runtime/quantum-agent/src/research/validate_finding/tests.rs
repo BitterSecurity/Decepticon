@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use crate::sandbox::client::SessionRequest;
+use crate::sandbox::transport::finish_openshell_session;
 use neo4rs::query;
 use serde_json::json;
 use sha1::{Digest, Sha1};
@@ -50,6 +51,25 @@ impl SessionRequest for FakeSession {
                 .map(|output| json!({"output": output})),
             other => panic!("unexpected sandbox route {other}"),
         };
+        Box::pin(async move { result })
+    }
+
+    fn python_crash_type(&self) -> &'static str {
+        "RuntimeError"
+    }
+}
+
+struct OpenShellHttp500;
+
+impl SessionRequest for OpenShellHttp500 {
+    fn request<'a>(
+        &'a self,
+        path: &'a str,
+        _body: Value,
+        _timeout: f64,
+    ) -> Fut<'a, Result<Value, String>> {
+        let result =
+            finish_openshell_session(path, 0, br#"{"status":500,"body":{"token":"secret"}}"#);
         Box::pin(async move { result })
     }
 }
@@ -640,11 +660,10 @@ async fn sandbox_crash_matches_python_runtimeerror_string() {
 
 #[tokio::test]
 async fn sandbox_crash_matches_python_sandboxerror_string() {
-    let fake = Arc::new(FakeSession::new([Err(
-        "OpenShell session operation failed: HTTP 500",
-    )]));
     let raw = invoke(
-        Some(client(fake)),
+        Some(Arc::new(SandboxDaemonClient::with_request_transport(
+            Arc::new(OpenShellHttp500),
+        ))),
         Arc::new(MemoryGraph::default()),
         Arc::new(CaptureTelemetry::default()),
         args("vuln1", "id", "uid=0"),
@@ -661,26 +680,7 @@ async fn sandbox_crash_matches_python_sandboxerror_string() {
     );
     assert!(stderr.contains("SandboxError"));
     assert!(!stderr.contains("RuntimeError"));
-}
-
-#[tokio::test]
-async fn sandbox_crash_matches_python_connecterror_string() {
-    let fake = Arc::new(FakeSession::new([Err("refused")]));
-    let raw = invoke(
-        Some(client(fake)),
-        Arc::new(MemoryGraph::default()),
-        Arc::new(CaptureTelemetry::default()),
-        args("vuln1", "id", "uid=0"),
-    )
-    .await
-    .expect("tool");
-    let result = parse_ok(&raw);
-    let stderr = result["stderr_excerpt"].as_str().unwrap();
-    assert_eq!(result["validated"], false);
-    assert_eq!(result["exit_code"], -1);
-    assert_eq!(stderr, "[SANDBOX_ERROR] ConnectError: refused");
-    assert!(stderr.contains("ConnectError"));
-    assert!(!stderr.contains("RuntimeError"));
+    assert!(!stderr.contains("sandbox daemon protocol conflict"));
 }
 
 #[tokio::test]

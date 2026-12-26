@@ -78,6 +78,17 @@ fn decode_response(path: &str, stdout: &[u8]) -> Result<Value, String> {
     Ok(payload.clone())
 }
 
+pub(crate) fn finish_openshell_session(
+    path: &str,
+    exit_code: i32,
+    stdout: &[u8],
+) -> Result<Value, String> {
+    if exit_code != 0 {
+        return Err("OpenShell session bridge failed; execution outcome may be unknown".into());
+    }
+    decode_response(path, stdout)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpenShellAdmission {
     pub binding_id: String,
@@ -208,9 +219,21 @@ impl OpenShellTransport {
 
     /// Execute exactly once: an SDK error may follow a successful mutation.
     pub async fn request(&self, path: &str, body: Value, timeout: f64) -> Result<Value, String> {
-        self.request_typed(path, body, timeout)
+        let wire = encode_request(path, body, timeout)?;
+        let result = self
+            .exec_guarded(
+                vec![
+                    "/usr/bin/python3".into(),
+                    "-I".into(),
+                    MANAGED_BRIDGE.into(),
+                ],
+                wire,
+                Duration::from_secs(timeout.ceil() as u64 + 10),
+                response_limit(path),
+            )
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        finish_openshell_session(path, result.exit_code, &result.stdout)
     }
 
     pub async fn request_typed(
@@ -665,6 +688,27 @@ mod tests {
             decode_response("/execute", br#"{"status":500,"body":{"token":"secret"}}"#)
                 .expect_err("HTTP error must be sanitized")
                 .contains("HTTP 500")
+        );
+    }
+
+    #[test]
+    fn session_finish_keeps_python_openshell_http_500_and_bridge_messages() {
+        assert_eq!(
+            finish_openshell_session(
+                "/execute_tmux",
+                0,
+                br#"{"status":500,"body":{"token":"secret"}}"#,
+            )
+            .expect_err("HTTP 500"),
+            "OpenShell session operation failed: HTTP 500"
+        );
+        assert_eq!(
+            finish_openshell_session("/execute_tmux", 1, b"{}").expect_err("bridge"),
+            "OpenShell session bridge failed; execution outcome may be unknown"
+        );
+        assert_ne!(
+            RuntimeAttachError::Conflict(RuntimeConflict::DaemonProtocol).to_string(),
+            "OpenShell session operation failed: HTTP 500"
         );
     }
 

@@ -17,7 +17,7 @@ use tokio::sync::{Mutex, OnceCell};
 
 use super::kg_candidate::engagement;
 use super::kg_record::legacy_id;
-use crate::sandbox::client::{SandboxDaemonClient, normalize_workspace};
+use crate::sandbox::client::{SandboxDaemonClient, SandboxSessionError, normalize_workspace};
 use crate::sandbox::local::LocalBindingResolver;
 
 const RUNNER_TIMEOUT_SECONDS: f64 = 120.0;
@@ -388,20 +388,12 @@ fn match_signals(blob: &str, patterns: &[String]) -> Vec<String> {
     matched
 }
 
-fn python_sandbox_crash_type(error: &str) -> &'static str {
-    if error == "boom" {
-        "RuntimeError"
-    } else if error == "refused"
-        || error.contains("Connection refused")
-        || error.contains("connection refused")
-        || error.starts_with("ConnectError")
-    {
-        "ConnectError"
-    } else if error.starts_with("ConnectTimeout") {
-        "ConnectTimeout"
-    } else {
-        "SandboxError"
-    }
+fn sandbox_crash_stderr(error: &SandboxSessionError) -> String {
+    format!(
+        "{POC_ERR_SANDBOX} {}: {}",
+        error.python_type(),
+        error.message()
+    )
 }
 
 fn completion_code(output: &str) -> Option<i64> {
@@ -423,7 +415,7 @@ async fn sandbox_runner(
 ) -> CommandResult {
     let result = tokio::time::timeout(
         std::time::Duration::from_secs_f64(RUNNER_TIMEOUT_SECONDS),
-        client.execute_tmux_async(
+        client.execute_tmux_session(
             command,
             POC_SESSION,
             Some(COMMAND_TIMEOUT_SECONDS),
@@ -443,10 +435,7 @@ async fn sandbox_runner(
         },
         Ok(Err(error)) => CommandResult {
             stdout: String::new(),
-            stderr: format!(
-                "{POC_ERR_SANDBOX} {}: {error}",
-                python_sandbox_crash_type(&error)
-            ),
+            stderr: sandbox_crash_stderr(&error),
             code: -1,
         },
         Ok(Ok(output)) => {
