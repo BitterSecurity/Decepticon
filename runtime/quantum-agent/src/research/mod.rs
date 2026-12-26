@@ -11,3 +11,4 @@ pub mod kg_summary;
 pub mod lookup;
 pub mod package;
 pub mod scanner;
+pub mod traces;
