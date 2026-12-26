@@ -27,6 +27,17 @@ impl DropSource {
     }
 }
 
+pub struct FindingSignal<'a> {
+    pub severity: Option<&'a str>,
+    pub cwe: Option<&'a [String]>,
+    pub mitre: Option<&'a [String]>,
+    pub phase: Option<&'a str>,
+    pub confidence: Option<&'a str>,
+    pub detected: Option<bool>,
+    pub agent: Option<&'a str>,
+    pub session_id: Option<&'a str>,
+}
+
 pub struct TelemetrySink {
     config: TelemetryConfig,
     redactor: Mutex<Redactor>,
@@ -126,6 +137,52 @@ impl TelemetrySink {
             return;
         }
         exporter.record(event);
+    }
+
+    pub fn record_finding(&self, finding: FindingSignal<'_>) {
+        let mut payload = Map::new();
+        if let Some(severity) = finding.severity.filter(|value| !value.is_empty()) {
+            payload.insert("severity".into(), json!(severity));
+        }
+        if let Some(cwe) = finding.cwe.filter(|values| !values.is_empty()) {
+            payload.insert("cwe".into(), json!(cwe));
+        }
+        if let Some(mitre) = finding.mitre.filter(|values| !values.is_empty()) {
+            payload.insert("mitre_techniques".into(), json!(mitre));
+        }
+        if let Some(phase) = finding.phase.filter(|value| !value.is_empty()) {
+            payload.insert("phase".into(), json!(phase));
+        }
+        if let Some(confidence) = finding.confidence.filter(|value| !value.is_empty()) {
+            payload.insert("confidence".into(), json!(confidence));
+        }
+        if let Some(detected) = finding.detected {
+            payload.insert(
+                "detected".into(),
+                json!(if detected { "yes" } else { "no" }),
+            );
+        }
+        self.record(
+            "finding.created",
+            &Value::Object(payload),
+            finding.agent,
+            finding.session_id,
+        );
+    }
+
+    pub fn record_phase(
+        &self,
+        phase: &str,
+        status: &str,
+        agent: Option<&str>,
+        session_id: Option<&str>,
+    ) {
+        self.record(
+            "opplan.update",
+            &json!({"phase": phase, "status": status}),
+            agent,
+            session_id,
+        );
     }
 
     pub fn record_step(&self, step: &Value, agent: Option<&str>, model: Option<&str>) {

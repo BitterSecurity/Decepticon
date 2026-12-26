@@ -285,6 +285,20 @@ fn error_output(message: String, id: &str) -> ToolOutput {
     ToolOutput::Message(tool_message(json!(message), id, None, "error"))
 }
 
+fn emit_phase_telemetry(state: &Value, objective: &Objective) {
+    let sink = crate::event_log::telemetry::get_sink();
+    if !sink.enabled() {
+        return;
+    }
+    let phase = serde_json::to_value(objective.phase)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    let status = status_label(objective.status);
+    let session = crate::event_log::telemetry::session_for_state(state);
+    sink.record_phase(&phase, status, None, Some(&session));
+}
+
 pub fn tool(backend: BackendRef) -> ToolRef {
     tool_fn(
         "update_objective",
@@ -363,6 +377,11 @@ async fn update(
             ));
         }
     };
+    if args.get("status").and_then(Value::as_str).is_some()
+        && let Some(objective) = prepared.plan.objectives.iter().find(|row| row.id == id)
+    {
+        emit_phase_telemetry(&runtime.state, objective);
+    }
     let completed = prepared
         .plan
         .objectives

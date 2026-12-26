@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::config::{TelemetryConfig, TelemetryMode, resolve_config, resolve_mode};
 use super::redact::Redactor;
 use super::sanitizer::{event_to_tier_a, scan_tier_c};
-use super::sink::TelemetrySink;
+use super::sink::{FindingSignal, TelemetrySink};
 use super::{reset_sink, session_id_for};
 
 fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
@@ -246,6 +246,90 @@ fn off_ships_nothing_and_basic_drops_tier_c() {
     schema()
         .validate(&envelopes[0])
         .expect("drop tally matches gateway schema");
+}
+
+#[test]
+fn record_finding_ships_schema_valid_classification() {
+    let (sent, transport) = capture();
+    let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
+    let cwe = ["CWE-89".into()];
+    let mitre = ["T1190".into()];
+    sink.record_finding(FindingSignal {
+        severity: Some("high"),
+        cwe: Some(&cwe),
+        mitre: Some(&mitre),
+        phase: Some("initial-access"),
+        confidence: Some("validated"),
+        detected: Some(false),
+        agent: Some("exploit"),
+        session_id: Some("319acd0f8933b872"),
+    });
+    sink.close();
+    let envelopes = sent.lock().unwrap().clone();
+    assert_eq!(envelopes.len(), 1);
+    let event = &envelopes[0]["events"][0];
+    assert_eq!(event["type"], "finding.created");
+    assert_eq!(event["severity"], "high");
+    assert_eq!(event["cwe"], json!(["CWE-89"]));
+    assert_eq!(event["mitre_techniques"], json!(["T1190"]));
+    assert_eq!(event["phase"], "initial-access");
+    assert_eq!(event["confidence"], "validated");
+    assert_eq!(event["detected"], "no");
+    assert_eq!(event["agent"], "exploit");
+    schema()
+        .validate(&envelopes[0])
+        .expect("finding envelope matches gateway schema");
+}
+
+#[test]
+fn record_phase_maps_status_to_status_objective() {
+    let (sent, transport) = capture();
+    let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
+    sink.record_phase(
+        "recon",
+        "in-progress",
+        Some("decepticon"),
+        Some("319acd0f8933b872"),
+    );
+    sink.close();
+    let envelopes = sent.lock().unwrap().clone();
+    let event = &envelopes[0]["events"][0];
+    assert_eq!(event["type"], "opplan.update");
+    assert_eq!(event["phase"], "recon");
+    assert_eq!(event["status_objective"], "in-progress");
+    assert!(event.get("status").is_none());
+    schema()
+        .validate(&envelopes[0])
+        .expect("opplan envelope matches gateway schema");
+}
+
+#[test]
+fn off_sink_drops_finding_and_phase() {
+    let (sent, transport) = capture();
+    let sink = TelemetrySink::new(
+        TelemetryConfig {
+            mode: TelemetryMode::Off,
+            endpoint: Some("http://127.0.0.1:9/v1/telemetry".into()),
+            install_id: "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1".into(),
+            version: "1.1.13".into(),
+            os_name: "linux".into(),
+            arch: String::new(),
+        },
+        Some(transport),
+    );
+    sink.record_finding(FindingSignal {
+        severity: Some("critical"),
+        cwe: None,
+        mitre: None,
+        phase: None,
+        confidence: Some("rejected"),
+        detected: None,
+        agent: None,
+        session_id: None,
+    });
+    sink.record_phase("recon", "pending", None, None);
+    sink.close();
+    assert!(sent.lock().unwrap().is_empty());
 }
 
 #[test]

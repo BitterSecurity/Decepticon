@@ -7,7 +7,27 @@ mod sink;
 use std::sync::{Arc, Mutex, OnceLock};
 
 pub use redact::KnownKind;
-pub use sink::{TelemetrySink, session_id_for};
+pub use sink::{FindingSignal, TelemetrySink, session_id_for};
+
+pub fn engagement_of(state: &serde_json::Value) -> String {
+    state
+        .get("engagement_name")
+        .or_else(|| state.get("engagement_id"))
+        .and_then(serde_json::Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            std::env::var("DECEPTICON_ENGAGEMENT_ID")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
+        .unwrap_or_else(|| "default-engagement".into())
+}
+
+pub fn session_for_state(state: &serde_json::Value) -> String {
+    let sink = get_sink();
+    session_id_for(sink.install_id(), &engagement_of(state))
+}
 
 #[cfg(test)]
 pub use config::{TelemetryConfig, TelemetryMode, resolve_config};

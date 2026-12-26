@@ -21,7 +21,12 @@ the obligation list; the map and the contract do not close an obligation.
   structural events and, with basic consent, masked trajectory steps, with
   fail-closed Tier-C scanning. Off ships nothing. A stored `research` value
   maps to basic.
-- Rust: no telemetry.
+- Rust: the event-log path ships structural events and, with basic consent,
+  masked trajectory steps. `research` maps to basic. Off ships nothing.
+  Finding and OPPLAN ground-truth emitters now match the Python
+  `record_finding` and `record_phase` payloads on
+  `validate_workspace_finding` and `update_objective`. Python KG
+  `validate_poc` and bounty finding emitters have no Rust tool yet.
 - Closed by: Rust emits the same event schema under the same consent states and
   Tier-C scanning, verified against the gateway schema.
 
