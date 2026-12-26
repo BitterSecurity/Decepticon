@@ -14,4 +14,10 @@ if (missing.length) {
   console.error("verify-shell-marker: bundle missing", missing.join(", "));
   process.exit(1);
 }
+const forbidden = ["idle.webp", "FeltMotionPortrait", "idleFeltMotion"];
+const leaked = forbidden.filter(m => bundle.includes(m));
+if (leaked.length) {
+  console.error("verify-shell-marker: welcome must not ship motion stack:", leaked.join(", "));
+  process.exit(1);
+}
 console.log("verify-shell-marker: ok", js);

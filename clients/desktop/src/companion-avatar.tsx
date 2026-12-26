@@ -1,7 +1,6 @@
-import { FeltMotionPortrait, idleFeltMotion } from "./felt-motion";
+import { WelcomeSkink } from "./welcome-skink";
 
-/** Welcome identity uses the same Manul Decepticon skink motion stack as chat. */
-/** `label` is reserved for future screen-reader copy; identity wordmark stays out of the chrome. */
+/** Desktop identity uses only the MS Choi felt still (`decepticon-motion/still.png`). */
 export function CompanionAvatar({ size }: { size: number; label: string }) {
-  return <FeltMotionPortrait motion={idleFeltMotion} active restWhenIdle size={size} />;
+  return <WelcomeSkink size={size} />;
 }
