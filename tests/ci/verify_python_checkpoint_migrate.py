@@ -1,0 +1,263 @@
+"""Drive python_checkpoint_migrate against a disposable Postgres.
+
+Set PCM_ADMIN_URI to a postgres URI whose database can CREATE DATABASE.
+Set PYTHON_CHECKPOINT_MIGRATE_PYTHON to a Python that can import langgraph.
+Build first with scripts/dev-rust.sh +1.100 build --locked --bin python_checkpoint_migrate.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ADMIN = os.environ.get("PCM_ADMIN_URI", "")
+PYTHON = os.environ.get("PYTHON_CHECKPOINT_MIGRATE_PYTHON", os.environ.get("PYTHON", "python3"))
+
+
+def binary() -> Path:
+    target = (
+        os.environ.get("CARGO_TARGET_DIR")
+        or subprocess.check_output(
+            ["scripts/dev-rust.sh", "--print-target-dir"], cwd=ROOT, text=True
+        ).strip()
+    )
+    path = Path(target)
+    if not path.is_absolute():
+        path = (ROOT / "runtime/quantum-agent" / path).resolve()
+    return path / "debug/python_checkpoint_migrate"
+
+
+def db_uri(name: str) -> str:
+    base, _, query = ADMIN.partition("?")
+    prefix = base.rsplit("/", 1)[0]
+    return f"{prefix}/{name}" + (f"?{query}" if query else "")
+
+
+def psql(uri: str, sql: str) -> str:
+    result = subprocess.run(
+        ["psql", "--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-At", "-d", uri, "-c", sql],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr)
+    return result.stdout.strip()
+
+
+def create_database(name: str) -> None:
+    psql(ADMIN, f'CREATE DATABASE "{name}"')
+
+
+def drop_database(name: str) -> None:
+    psql(ADMIN, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+def file_hashes(root: Path) -> dict[str, str]:
+    import hashlib
+
+    out = {}
+    for path in sorted(root.iterdir()):
+        if path.is_file():
+            out[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return out
+
+
+WRITE_STORE = r"""
+import pickle
+import sys
+from pathlib import Path
+
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+root = Path(sys.argv[1])
+thread_id = sys.argv[2]
+checkpoint_id = sys.argv[3]
+serde = JsonPlusSerializer()
+version = "00000000000000000000000000000001.0.1"
+messages = [HumanMessage(content="fixture question"), AIMessage(content="fixture answer")]
+search_state = {"query": "fixture search"}
+checkpoint = {
+    "v": 4,
+    "id": checkpoint_id,
+    "ts": "2026-12-26T00:00:00+00:00",
+    "channel_versions": {"messages": version, "search_state": version},
+    "versions_seen": {"SearchRuntimeMiddleware.after_model": {"messages": version}},
+    "updated_channels": None,
+}
+metadata = {
+    "source": "update",
+    "step": 0,
+    "thread_id": thread_id,
+    "graph_id": "decepticon",
+}
+storage = {
+    thread_id: {
+        "": {
+            checkpoint_id: (serde.dumps_typed(checkpoint), serde.dumps_typed(metadata), None)
+        }
+    }
+}
+blobs = {
+    (thread_id, "", "messages", version): serde.dumps_typed(messages),
+    (thread_id, "", "search_state", version): serde.dumps_typed(search_state),
+}
+ops = {
+    "runs": [],
+    "threads": [
+        {
+            "thread_id": thread_id,
+            "created_at": "2026-12-26T00:00:00+00:00",
+            "updated_at": "2026-12-26T00:00:00+00:00",
+            "state_updated_at": "2026-12-26T00:00:00+00:00",
+            "metadata": {"graph_id": "decepticon"},
+            "status": "idle",
+            "config": {},
+            "values": {
+                "messages": messages,
+                "search_state": search_state,
+                "authorization_confirmed": False,
+                "delegation_failure_events": {},
+                "delegation_failure_handled": {},
+            },
+            "interrupts": {},
+            "error": None,
+        }
+    ],
+    "assistants": [],
+    "assistant_versions": [],
+    "crons": [],
+}
+root.mkdir(parents=True, exist_ok=True)
+(root / ".langgraph_checkpoint.1.pckl").write_bytes(pickle.dumps(storage))
+(root / ".langgraph_checkpoint.2.pckl").write_bytes(pickle.dumps({}))
+(root / ".langgraph_checkpoint.3.pckl").write_bytes(pickle.dumps(blobs))
+(root / ".langgraph_ops.pckl").write_bytes(pickle.dumps(ops))
+(root / ".langgraph_retry_counter.pckl").write_bytes(pickle.dumps({}))
+(root / "store.pckl").write_bytes(pickle.dumps({}))
+(root / "store.vectors.pckl").write_bytes(pickle.dumps({}))
+"""
+
+
+def write_store(root: Path, thread_id: str, checkpoint_id: str) -> None:
+    subprocess.run(
+        [PYTHON, "-c", WRITE_STORE, str(root), thread_id, checkpoint_id],
+        check=True,
+    )
+
+
+@unittest.skipUnless(ADMIN, "PCM_ADMIN_URI is required")
+@unittest.skipUnless(os.uname().sysname == "Linux", "Linux only")
+class PythonCheckpointMigrateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.bin = binary()
+        if not cls.bin.is_file():
+            raise FileNotFoundError(f"missing {cls.bin}")
+        probe = subprocess.run(
+            [PYTHON, "-c", "from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if probe.returncode:
+            raise unittest.SkipTest("langgraph JsonPlusSerializer is required")
+
+    def setUp(self) -> None:
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name)
+        suffix = uuid.uuid4().hex[:8]
+        self.dst = f"pcm_dst_{suffix}"
+        self.busy = f"pcm_busy_{suffix}"
+        self.addCleanup(drop_database, self.dst)
+        self.addCleanup(drop_database, self.busy)
+        self.thread_id = str(uuid.uuid4())
+        self.checkpoint_id = f"1f20{uuid.uuid4().hex[:20]}"
+        self.source = self.root / "store"
+        write_store(self.source, self.thread_id, self.checkpoint_id)
+        self.before = file_hashes(self.source)
+
+    def cli(self, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
+        env = os.environ.copy()
+        env["PYTHON_CHECKPOINT_MIGRATE_PYTHON"] = PYTHON
+        result = subprocess.run(
+            [self.bin, *args], capture_output=True, text=True, timeout=60, check=False, env=env
+        )
+        self.assertEqual(result.returncode, status, result.stderr + result.stdout)
+        return result
+
+    def test_inspect_refuses_missing_files_and_prints_no_values(self) -> None:
+        missing = self.cli("inspect", str(self.root / "absent"), status=1)
+        self.assertTrue(missing.stderr)
+        empty = self.root / "empty"
+        empty.mkdir()
+        refused = self.cli("inspect", str(empty), status=1)
+        self.assertTrue(refused.stderr)
+        inspect = self.cli("inspect", str(self.source))
+        self.assertIn(".langgraph_ops.pckl", inspect.stdout)
+        self.assertIn("sha256", inspect.stdout)
+        self.assertNotIn("fixture question", inspect.stdout)
+        self.assertNotIn("fixture search", inspect.stdout)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_migrate_keeps_ids_and_refuses_unsafe_targets(self) -> None:
+        create_database(self.dst)
+        migrated = self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.assertIn(f"migrated database {self.dst}", migrated.stdout)
+        self.assertIn("migrated-readable 1", migrated.stdout)
+        self.assertIn("SOURCE not modified", migrated.stdout)
+        self.assertIn("default Compose not switched", migrated.stdout)
+        self.assertIn("resume remains unsupported", migrated.stdout)
+        self.assertNotIn("fixture question", migrated.stdout)
+        self.assertEqual(file_hashes(self.source), self.before)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT thread_id FROM lgs_thread"),
+            self.thread_id,
+        )
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT checkpoint_id FROM checkpoints"),
+            self.checkpoint_id,
+        )
+        again = self.cli("migrate", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("already has tables", again.stderr)
+        create_database(self.busy)
+        holder = subprocess.Popen(
+            ["psql", "--no-psqlrc", "-d", db_uri(self.busy), "-c", "SELECT pg_sleep(30)"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(holder.kill)
+        time.sleep(0.4)
+        busy = self.cli("migrate", str(self.source), db_uri(self.busy), status=1)
+        self.assertIn("another session", busy.stderr)
+        holder.kill()
+        holder.wait(timeout=5)
+        live = self.root / "live"
+        write_store(live, str(uuid.uuid4()), f"1f20{uuid.uuid4().hex[:20]}")
+        (live / ".langgraph_ops.pckl.tmp").write_bytes(b"tmp")
+        create_database(self.dst + "b")
+        self.addCleanup(drop_database, self.dst + "b")
+        refused = self.cli("migrate", str(live), db_uri(self.dst + "b"), status=1)
+        self.assertIn("live", refused.stderr)
+        writer = self.root / "writer"
+        write_store(writer, str(uuid.uuid4()), f"1f20{uuid.uuid4().hex[:20]}")
+        holder = subprocess.Popen(["sleep", "30"], cwd=writer)
+        self.addCleanup(holder.kill)
+        create_database(self.dst + "c")
+        self.addCleanup(drop_database, self.dst + "c")
+        running = self.cli("migrate", str(writer), db_uri(self.dst + "c"), status=1)
+        self.assertIn("live", running.stderr)
+        holder.kill()
+        holder.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()
