@@ -147,17 +147,30 @@ pub fn set_create_mode(options: &mut std::fs::OpenOptions, mode: u32) {
 #[cfg(not(unix))]
 pub fn set_create_mode(_options: &mut std::fs::OpenOptions, _mode: u32) {}
 
+/// Errors name the directory that could not be made, which may be a parent.
 pub fn mkdir_all(path: impl AsRef<Path>, mode: u32) -> Result<()> {
     let path = path.as_ref();
+    if let Ok(info) = std::fs::metadata(path) {
+        if info.is_dir() {
+            return Ok(());
+        }
+        let err = io::Error::from(io::ErrorKind::NotADirectory);
+        return Err(Error::file("mkdir", path, &err));
+    }
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        mkdir_all(parent, mode)?;
+    }
     let mut builder = std::fs::DirBuilder::new();
-    builder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, mode);
     #[cfg(not(unix))]
     let _ = mode;
-    builder
-        .create(path)
-        .map_err(|err| Error::file("mkdir", path, &err))
+    match builder.create(path) {
+        Err(err) if !std::fs::symlink_metadata(path).is_ok_and(|info| info.is_dir()) => {
+            Err(Error::file("mkdir", path, &err))
+        }
+        _ => Ok(()),
+    }
 }
 
 pub fn exists(path: impl AsRef<Path>) -> bool {

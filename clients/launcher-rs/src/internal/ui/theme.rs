@@ -1,0 +1,111 @@
+//! The forms' colours: recessed graphite fields with a raised silver focus.
+
+use super::form::{Error, Field, FieldStyles, Form, Group, Styles, theme_base};
+use super::style::Style;
+use super::{
+    COLOR_BORDER, COLOR_FOCUS, COLOR_GROUND, COLOR_MUTED, COLOR_RAISED, COLOR_SURFACE, COLOR_TEXT,
+};
+
+struct Ramp {
+    text: &'static str,
+    focus: &'static str,
+    muted: &'static str,
+    surface: &'static str,
+    raised: &'static str,
+    border: &'static str,
+    ink: &'static str,
+}
+
+const DARK: Ramp = Ramp {
+    text: COLOR_TEXT,
+    focus: COLOR_FOCUS,
+    muted: COLOR_MUTED,
+    surface: COLOR_SURFACE,
+    raised: COLOR_RAISED,
+    border: COLOR_BORDER,
+    ink: COLOR_GROUND,
+};
+
+/// Keeps the text legible on a light terminal.
+const LIGHT: Ramp = Ramp {
+    text: "#343434",
+    focus: "#141414",
+    muted: "#666666",
+    surface: "#f4f4f4",
+    raised: "#dedede",
+    border: "#aaaaaa",
+    ink: "#f4f4f4",
+};
+
+pub fn decepticon_theme(is_dark: bool) -> Styles {
+    let ramp = if is_dark { DARK } else { LIGHT };
+    let base = theme_base();
+    let mut focused = paint(base.focused, &ramp);
+    let mut blurred = paint(base.blurred, &ramp);
+    focused.base = focused
+        .base
+        .border_foreground(ramp.focus)
+        .background(ramp.surface)
+        .padding_right(1);
+    blurred.base = blurred.base.border_foreground(ramp.border);
+    Styles {
+        form_base: base.form_base.foreground(ramp.text),
+        group_base: base.group_base.foreground(ramp.text),
+        group_title: Style::new()
+            .foreground(ramp.focus)
+            .bold(true)
+            .padding_bottom(1),
+        group_description: Style::new().foreground(ramp.muted),
+        focused,
+        blurred,
+    }
+}
+
+fn paint(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
+    let strong = |style: Style| style.foreground(ramp.focus).bold(true);
+    let mut input = field.input;
+    input.text = input.text.foreground(ramp.text).background(ramp.surface);
+    input.placeholder = input
+        .placeholder
+        .foreground(ramp.muted)
+        .background(ramp.surface);
+    input.prompt = input.prompt.foreground(ramp.muted);
+    FieldStyles {
+        base: field.base.foreground(ramp.text),
+        title: field.title.foreground(ramp.text).bold(true),
+        description: field.description.foreground(ramp.muted),
+        // The option under the cursor has a background of its own. It stays
+        // legible when the terminal's background was detected wrongly.
+        selected_option: strong(field.selected_option).background(ramp.raised),
+        unselected_option: field.unselected_option.foreground(ramp.text),
+        selected_prefix: field.selected_prefix.foreground(ramp.focus),
+        unselected_prefix: field.unselected_prefix.foreground(ramp.muted),
+        select_selector: field.select_selector.foreground(ramp.focus),
+        multi_select_selector: field.multi_select_selector.foreground(ramp.focus),
+        error_indicator: strong(field.error_indicator),
+        error_message: strong(field.error_message),
+        input,
+        input_cursor: field.input_cursor.foreground(ramp.focus),
+        focused_button: field
+            .focused_button
+            .background(ramp.focus)
+            .foreground(ramp.ink)
+            .bold(true),
+        blurred_button: field
+            .blurred_button
+            .background(ramp.raised)
+            .foreground(ramp.text),
+        card: field
+            .card
+            .foreground(ramp.text)
+            .border_foreground(ramp.border),
+        note_title: strong(field.note_title),
+    }
+}
+
+/// Asks one question in the same theme as onboarding.
+pub fn run_field(field: impl Field + 'static) -> Result<(), Error> {
+    Form::new(vec![Group::new(vec![Box::new(field)])])
+        .with_theme(decepticon_theme)
+        .run()
+}

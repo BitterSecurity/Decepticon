@@ -165,6 +165,28 @@
     "NO_COLOR=1"
    ],
    "Profile": "ANSI"
+  },
+  {
+   "Env": [
+    "TERM=screen",
+    "CLICOLOR_FORCE=1"
+   ],
+   "Profile": "ANSI256"
+  },
+  {
+   "Env": [
+    "TERM=screen-256color",
+    "TTY_FORCE=1"
+   ],
+   "Profile": "ANSI256"
+  },
+  {
+   "Env": [
+    "TERM=screen",
+    "TTY_FORCE=1",
+    "COLORTERM=truecolor"
+   ],
+   "Profile": "ANSI256"
   }
  ],
  "steps": [

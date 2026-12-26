@@ -155,3 +155,18 @@ fn join_cleans_like_filepath() {
         assert_eq!(join(parts), Path::new(want), "{parts:?}");
     }
 }
+
+#[test]
+fn mkdir_all_names_the_part_that_failed() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("file");
+    std::fs::write(&file, "").unwrap();
+    let err = mkdir_all(file.join("a/b"), 0o755).unwrap_err();
+    let want = format!("mkdir {}: not a directory", file.display());
+    assert_eq!(err.to_string(), want);
+
+    let nested = dir.path().join("x/y/z");
+    mkdir_all(&nested, 0o755).unwrap();
+    mkdir_all(&nested, 0o755).unwrap();
+    assert!(nested.is_dir());
+}

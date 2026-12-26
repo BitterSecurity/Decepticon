@@ -2,8 +2,12 @@
 
 pub mod ansi;
 mod banner;
+pub mod form;
 pub mod profile;
 pub mod style;
+pub mod tea;
+mod theme;
+pub mod widget;
 
 use std::io::{self, IsTerminal, Write};
 use std::sync::LazyLock;
@@ -12,6 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ansi::sgr;
 use profile::{Environ, Profile};
 use style::Style;
+pub use theme::{decepticon_theme, run_field};
 
 pub const COLOR_GROUND: &str = "#101010";
 pub const COLOR_SURFACE: &str = "#1c1c1c";
