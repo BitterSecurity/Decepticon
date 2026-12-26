@@ -63,12 +63,14 @@ async fn run(calls: Vec<messages::ToolCall>, names: &[&'static str]) -> (Value, 
         run_controls: None,
     })
     .unwrap();
-    let result = Arc::new(graph)
-        .invoke(json!({"messages":[{"role":"user","content":"inspect"}]}))
-        .await
-        .unwrap();
+    let result = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "opplan-guard",
+        json!({"messages":[{"role":"user","content":"inspect"}]}),
+    )
+    .await;
     let invocations = seen.lock().unwrap().clone();
-    (result.value, invocations)
+    (result, invocations)
 }
 
 fn rejected<'a>(state: &'a Value, id: &str) -> &'a Value {

@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::engagement_backend::EngagementBackend;
 use quantum_agent_harness::prelude::{
-    BackendRef, CVal, ChatModel, FilesystemBackend, GenericFakeChatModel, Graph, ModelInfo,
-    RunOpts, Saver, StateBackend, invoke_v2,
+    BackendRef, CVal, ChatModel, FilesystemBackend, Graph, ModelInfo, RunOpts, Saver, StateBackend,
+    invoke_v2, tool_fn,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
@@ -39,8 +39,27 @@ fn graph_with_model(role: &str, model: Arc<dyn ChatModel>) -> Graph {
     graph_with_backend(role, model, Arc::new(StateBackend))
 }
 
+struct RepeatingAnswer(&'static str);
+
+impl ChatModel for RepeatingAnswer {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let answer = self.0;
+        Box::pin(async move { Ok(messages::ai(answer, None, &[])) })
+    }
+}
+
 fn graph(role: &str) -> Graph {
-    graph_with_model(role, Arc::new(GenericFakeChatModel::new([json!("ready")])))
+    graph_with_model(role, Arc::new(RepeatingAnswer("ready")))
+}
+
+async fn unfinished_checkpoint(
+    graph: &Arc<Graph>,
+    saver: &Saver,
+    thread: &str,
+    input: Value,
+    opts: RunOpts,
+) -> Value {
+    super::unfinished_close::checkpoint(graph, saver, thread, input, opts).await
 }
 
 struct InspectCallingModel {
@@ -98,7 +117,7 @@ async fn coordinator_search_guidance_is_capability_scoped_and_cannot_echo_run_id
             role,
             Arc::new(GuidanceCaptureModel(seen.clone())),
         ));
-        invoke_v2(
+        let outcome = invoke_v2(
             &graph,
             &Saver::memory(),
             "search-guidance",
@@ -106,12 +125,17 @@ async fn coordinator_search_guidance_is_capability_scoped_and_cannot_echo_run_id
                 json!({"messages":[{"role":"user","content":"state the current search"}]}),
             ),
             &RunOpts {
-                context,
+                context: context.clone(),
+                recursion_limit: 80,
                 ..Default::default()
             },
         )
-        .await
-        .unwrap();
+        .await;
+        match outcome {
+            Ok(_) => {}
+            Err(error) if expected && super::unfinished_close::is_premature(&error) => {}
+            Err(error) => panic!("{error:?}"),
+        }
         let seen = seen.lock().unwrap();
         let (system, tools) = &seen[0];
         assert!(system.contains("Search checkpoint test"));
@@ -233,18 +257,23 @@ async fn coordinator_rejects_parallel_artifact_mutations_before_state_updates() 
             second_turn: None,
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"record both findings"}]}))
-        .await
-        .expect("parallel mutation calls return stable guard messages");
+    let saver = Saver::memory();
+    let result = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "parallel-artifact-mutations",
+        json!({"messages":[{"role":"user","content":"record both findings"}]}),
+        RunOpts::default(),
+    )
+    .await;
     for id in ["create-1", "create-2"] {
-        let response = tool_response(&result.value, id);
+        let response = tool_response(&result, id);
         assert_eq!(response["status"], "error");
         assert!(response["content"].as_str().unwrap().contains(
             "[SEARCH_GUARD:serialize_mutation] Serialize document/search mutations separately from task dispatch."
         ));
     }
-    assert!(result.value.get("artifact_registry").is_none());
+    assert!(result.get("artifact_registry").is_none());
 }
 
 #[tokio::test]
@@ -264,19 +293,24 @@ async fn coordinator_rejects_artifact_mutation_mixed_with_task_dispatch() {
             second_turn: None,
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"record and verify"}]}))
-        .await
-        .unwrap();
+    let saver = Saver::memory();
+    let result = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "coordinator_rejects_artifact_mutation_mixed_with_task_dispatch",
+        json!({"messages":[{"role":"user","content":"record and verify"}]}),
+        RunOpts::default(),
+    )
+    .await;
     for id in ["create-1", "task-1"] {
         assert!(
-            tool_response(&result.value, id)["content"]
+            tool_response(&result, id)["content"]
                 .as_str()
                 .unwrap()
                 .contains("[SEARCH_GUARD:serialize_mutation]")
         );
     }
-    assert!(result.value.get("artifact_registry").is_none());
+    assert!(result.get("artifact_registry").is_none());
 }
 
 #[tokio::test]
@@ -301,16 +335,15 @@ async fn coordinator_blocks_task_dispatch_while_artifacts_are_not_materialized()
             second_turn: None,
         }),
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"verify"}]})),
-        &RunOpts::default(),
+        json!({"messages":[{"role":"user","content":"verify"}]}),
+        RunOpts::default(),
     )
-    .await
-    .unwrap();
-    let response = tool_response(&result.value, "task-1");
+    .await;
+    let response = tool_response(&result, "task-1");
     assert_eq!(response["status"], "error");
     assert!(response["content"].as_str().unwrap().contains(
         "[SEARCH_GUARD:publication_pending] Document publication pending; retry publish_artifacts before task dispatch."
@@ -334,17 +367,16 @@ async fn coordinator_blocks_task_dispatch_for_an_invalid_artifact_registry() {
             second_turn: None,
         }),
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"verify"}]})),
-        &RunOpts::default(),
+        json!({"messages":[{"role":"user","content":"verify"}]}),
+        RunOpts::default(),
     )
-    .await
-    .unwrap();
+    .await;
     assert!(
-        tool_response(&result.value, "task-1")["content"]
+        tool_response(&result, "task-1")["content"]
             .as_str()
             .unwrap()
             .contains("[SEARCH_GUARD:invalid_artifact_registry]")
@@ -363,11 +395,16 @@ async fn coordinator_rejects_model_supplied_artifact_actor_with_stable_guidance(
             second_turn: None,
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"record the finding"}]}))
-        .await
-        .unwrap();
-    let response = tool_response(&result.value, "create-1");
+    let saver = Saver::memory();
+    let result = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "coordinator_rejects_model_supplied_artifact_actor_with_stable_guidance",
+        json!({"messages":[{"role":"user","content":"record the finding"}]}),
+        RunOpts::default(),
+    )
+    .await;
+    let response = tool_response(&result, "create-1");
     assert_eq!(response["status"], "error");
     assert!(response["content"].as_str().unwrap().contains(
         "[SEARCH_GUARD:server_owned_actor] The actor is server-owned and must not be supplied. Do not retry this call with an actor field."
@@ -376,7 +413,7 @@ async fn coordinator_rejects_model_supplied_artifact_actor_with_stable_guidance(
         response["additional_kwargs"]["search_guard"]["reason"],
         "server_owned_actor"
     );
-    assert!(result.value.get("artifact_registry").is_none());
+    assert!(result.get("artifact_registry").is_none());
 }
 
 #[tokio::test]
@@ -418,17 +455,16 @@ async fn coordinator_edits_and_commits_with_the_server_owned_actor() {
             )]),
         }),
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"update and commit"}]})),
-        &RunOpts::default(),
+        json!({"messages":[{"role":"user","content":"update and commit"}]}),
+        RunOpts::default(),
     )
-    .await
-    .unwrap();
+    .await;
     let registry: Value =
-        serde_json::from_str(result.value["artifact_registry"].as_str().unwrap()).unwrap();
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
     let artifact = &registry["artifacts"][document_uuid];
     assert_eq!(artifact["draft_version"], 2);
     assert_eq!(artifact["draft"]["title"], "Tenant Ω read confirmed");
@@ -436,7 +472,7 @@ async fn coordinator_edits_and_commits_with_the_server_owned_actor() {
     assert_eq!(artifact["revisions"][0]["author"]["actor"], "decepticon");
     assert_eq!(artifact["revisions"][0]["author"]["role"], "decepticon");
     for id in ["edit-1", "commit-1"] {
-        let response = tool_response(&result.value, id);
+        let response = tool_response(&result, id);
         assert_eq!(response["status"], "success");
         let content: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
         assert_eq!(content["materialized"], json!(true));
@@ -458,11 +494,16 @@ async fn create_artifact_publishes_the_checkpoint_registry() {
             )]),
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"record the finding"}]}))
-        .await
-        .unwrap();
-    let raw = result.value["artifact_registry"]
+    let saver = Saver::memory();
+    let result = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "create_artifact_publishes_the_checkpoint_registry",
+        json!({"messages":[{"role":"user","content":"record the finding"}]}),
+        RunOpts::default(),
+    )
+    .await;
+    let raw = result["artifact_registry"]
         .as_str()
         .expect("checkpoint registry is a JSON string");
     let registry: Value = serde_json::from_str(raw).unwrap();
@@ -472,7 +513,7 @@ async fn create_artifact_publishes_the_checkpoint_registry() {
     let artifact = artifacts.values().next().unwrap();
     assert_eq!(artifact["label"], json!("FIND-01"));
     assert_eq!(artifact["draft"]["kind"], json!("finding"));
-    let messages = result.value["messages"].as_array().unwrap();
+    let messages = result["messages"].as_array().unwrap();
     let created = messages
         .iter()
         .find(|message| message.get("tool_call_id") == Some(&json!("create-1")))
@@ -1003,31 +1044,30 @@ async fn coordinator_starts_pending_search_without_activating_a_conversation() {
 async fn explicit_search_is_active_and_unsupported_policy_does_not_bootstrap() {
     let explicit_graph = Arc::new(graph("decepticon"));
     let saver = Saver::memory();
-    let input = Input::Value(json!({"messages":[{"role":"user","content":"search"}]}));
-    let result = invoke_v2(
+    let input = json!({"messages":[{"role":"user","content":"search"}]});
+    let result = unfinished_checkpoint(
         &explicit_graph,
         &saver,
         "explicit-search",
         input.clone(),
-        &RunOpts {
+        RunOpts {
             context: Some(json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1","search_max_dispatches":3,"thread_id":"explicit-search"}})),
             ..Default::default()
         },
     )
-    .await
-    .expect("explicit search runs");
+    .await;
     let state: SearchSession =
-        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+        serde_json::from_str(result["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(state.run_id, "run-1");
     assert_eq!(state.thread_id, "explicit-search");
     assert_eq!(state.max_dispatches.unwrap().get(), 3);
-    assert_eq!(result.value["search_turn_active"], true);
+    assert_eq!(result["search_turn_active"], true);
 
     let unsupported = invoke_v2(
         &Arc::new(graph("decepticon")),
         &saver,
         "unsupported-search",
-        input,
+        Input::Value(input),
         &RunOpts {
             context: Some(json!({"configurable":{"search_policy_version":1}})),
             ..Default::default()
@@ -1254,15 +1294,14 @@ async fn finalize_search_reports_unresolved_candidate_status_through_the_tool() 
         context: Some(json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}})),
         ..Default::default()
     };
-    invoke_v2(
+    unfinished_checkpoint(
         &seed,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        &opts,
+        json!({"messages":[{"role":"user","content":"start search"}]}),
+        opts.clone(),
     )
-    .await
-    .unwrap();
+    .await;
     let mut session = SearchSession::new(String::new(), "run-1".into(), "now".into());
     session.reviewed_task_ids = vec!["run-1:experiment".into()];
     update_state(
@@ -1304,16 +1343,15 @@ async fn finalize_search_reports_unresolved_candidate_status_through_the_tool() 
             second_turn: None,
         }),
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"Close the reviewed search"}]})),
-        &opts,
+        json!({"messages":[{"role":"user","content":"Close the reviewed search"}]}),
+        opts,
     )
-    .await
-    .unwrap();
-    let response = tool_response(&result.value, "first-finalize");
+    .await;
+    let response = tool_response(&result, "first-finalize");
     assert_eq!(response["status"], "error");
     let text = response["content"].as_str().unwrap();
     assert!(text.contains(&uuid.to_string()));
@@ -1335,13 +1373,18 @@ async fn coordinator_serializes_finalize_search_with_artifact_mutations() {
             second_turn: None,
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"record and finalize"}]}))
-        .await
-        .unwrap();
+    let saver = Saver::memory();
+    let result = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "coordinator_serializes_finalize_search_with_artifact_mutations",
+        json!({"messages":[{"role":"user","content":"record and finalize"}]}),
+        RunOpts::default(),
+    )
+    .await;
     for id in ["create-1", "finalize-1"] {
         assert!(
-            tool_response(&result.value, id)["content"]
+            tool_response(&result, id)["content"]
                 .as_str()
                 .unwrap()
                 .contains("[SEARCH_GUARD:serialize_mutation]")
@@ -1407,15 +1450,14 @@ async fn seed_review_session(
         context: Some(json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}})),
         ..Default::default()
     };
-    invoke_v2(
+    unfinished_checkpoint(
         &seed,
         saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        &opts,
+        json!({"messages":[{"role":"user","content":"start search"}]}),
+        opts.clone(),
     )
-    .await
-    .unwrap();
+    .await;
     update_state(
         &seed,
         saver,
@@ -1475,32 +1517,31 @@ async fn review_search_writes_reviewed_plan_revision_and_task_ids() {
             second_turn: None,
         }),
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"Review the returned work"}]})),
-        &RunOpts {
+        json!({"messages":[{"role":"user","content":"Review the returned work"}]}),
+        RunOpts {
             context: Some(
                 json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}}),
             ),
             ..Default::default()
         },
     )
-    .await
-    .unwrap();
-    let response = tool_response(&result.value, "review-1");
+    .await;
+    let response = tool_response(&result, "review-1");
     assert_eq!(response["status"], "success");
     assert_eq!(
         response["content"].as_str().unwrap(),
         "Search reviewed at OPPLAN revision 1. Next: OBJ-01"
     );
     let session: SearchSession =
-        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+        serde_json::from_str(result["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(session.reviewed_plan_revision, 1);
     assert_eq!(session.reviewed_task_ids, vec!["run-1:experiment"]);
     assert_eq!(
-        result.value["search_last_review"].as_str().unwrap(),
+        result["search_last_review"].as_str().unwrap(),
         "Continue recon after the returned experiment."
     );
 }
@@ -1525,23 +1566,20 @@ async fn review_search_rejects_stale_revision_without_writing_review_state() {
             second_turn: None,
         }),
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(
-            json!({"messages":[{"role":"user","content":"Review with a stale revision"}]}),
-        ),
-        &RunOpts {
+        json!({"messages":[{"role":"user","content":"Review with a stale revision"}]}),
+        RunOpts {
             context: Some(
                 json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}}),
             ),
             ..Default::default()
         },
     )
-    .await
-    .unwrap();
-    let response = tool_response(&result.value, "review-stale");
+    .await;
+    let response = tool_response(&result, "review-stale");
     assert_eq!(response["status"], "error");
     assert!(
         response["content"]
@@ -1550,15 +1588,10 @@ async fn review_search_rejects_stale_revision_without_writing_review_state() {
             .contains("Review requires the current OPPLAN revision")
     );
     let session: SearchSession =
-        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+        serde_json::from_str(result["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(session.reviewed_plan_revision, 0);
     assert!(session.reviewed_task_ids.is_empty());
-    assert!(
-        result
-            .value
-            .get("search_last_review")
-            .is_none_or(Value::is_null)
-    );
+    assert!(result.get("search_last_review").is_none_or(Value::is_null));
 }
 
 #[tokio::test]
@@ -1574,13 +1607,18 @@ async fn coordinator_serializes_review_search_with_artifact_mutations() {
             second_turn: None,
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"record and review"}]}))
-        .await
-        .unwrap();
+    let saver = Saver::memory();
+    let result = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "coordinator_serializes_review_search_with_artifact_mutations",
+        json!({"messages":[{"role":"user","content":"record and review"}]}),
+        RunOpts::default(),
+    )
+    .await;
     for id in ["create-1", "review-1"] {
         assert!(
-            tool_response(&result.value, id)["content"]
+            tool_response(&result, id)["content"]
                 .as_str()
                 .unwrap()
                 .contains("[SEARCH_GUARD:serialize_mutation]")
@@ -1651,34 +1689,33 @@ async fn review_search_requires_next_ready_objective_and_rejects_unreadied_next(
             )]),
         }),
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"Try to break review"}]})),
-        &RunOpts {
+        json!({"messages":[{"role":"user","content":"Try to break review"}]}),
+        RunOpts {
             context: Some(
                 json!({"configurable":{"search_policy_version":2,"search_run_id":"run-1"}}),
             ),
             ..Default::default()
         },
     )
-    .await
-    .unwrap();
+    .await;
     assert!(
-        tool_response(&result.value, "review-missing-next")["content"]
+        tool_response(&result, "review-missing-next")["content"]
             .as_str()
             .unwrap()
             .contains("Select the next executable objective while work remains")
     );
     assert!(
-        tool_response(&result.value, "review-unreadied")["content"]
+        tool_response(&result, "review-unreadied")["content"]
             .as_str()
             .unwrap()
             .contains("Next objective must be a current status-ready OPPLAN leaf")
     );
     let session: SearchSession =
-        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+        serde_json::from_str(result["search_state"].as_str().unwrap()).unwrap();
     assert_eq!(session.reviewed_plan_revision, 0);
     assert!(session.reviewed_task_ids.is_empty());
 }
@@ -1735,24 +1772,23 @@ async fn coordinator_commit_publishes_workspace_files_and_unblocks_task() {
         }),
         backend,
     ));
-    let result = invoke_v2(
+    let result = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"commit then verify"}],
             "workspace_path":"/workspace/run-a"
-        })),
-        &RunOpts::default(),
+        }),
+        RunOpts::default(),
     )
-    .await
-    .unwrap();
-    let committed = tool_response(&result.value, "commit-1");
+    .await;
+    let committed = tool_response(&result, "commit-1");
     assert_eq!(committed["status"], "success");
     let body: Value = serde_json::from_str(committed["content"].as_str().unwrap()).unwrap();
     assert_eq!(body["materialized"], json!(true));
     let published: Value =
-        serde_json::from_str(result.value["artifact_registry"].as_str().unwrap()).unwrap();
+        serde_json::from_str(result["artifact_registry"].as_str().unwrap()).unwrap();
     assert_eq!(published["materialized"], json!(true));
     let snapshot = root
         .path()
@@ -1775,7 +1811,7 @@ async fn coordinator_commit_publishes_workspace_files_and_unblocks_task() {
     .unwrap();
     assert!(registry_bytes.starts_with(b"{\n  \"schema_version\": 2"));
     assert!(!registry_bytes.ends_with(b"\n"));
-    let task = tool_response(&result.value, "task-1");
+    let task = tool_response(&result, "task-1");
     assert!(
         !task["content"]
             .as_str()
@@ -1814,28 +1850,22 @@ async fn coordinator_state_backend_commit_checkpoints_published_files() {
         }),
         backend,
     ));
-    let committed = invoke_v2(
+    let committed = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"commit the finding"}],
             "workspace_path":"/workspace/run-a"
-        })),
-        &RunOpts::default(),
+        }),
+        RunOpts::default(),
     )
-    .await
-    .unwrap();
-    assert_eq!(
-        tool_response(&committed.value, "commit-1")["status"],
-        "success"
-    );
+    .await;
+    assert_eq!(tool_response(&committed, "commit-1")["status"], "success");
     let published: Value =
-        serde_json::from_str(committed.value["artifact_registry"].as_str().unwrap()).unwrap();
+        serde_json::from_str(committed["artifact_registry"].as_str().unwrap()).unwrap();
     assert_eq!(published["materialized"], json!(true));
-    let files = committed.value["files"]
-        .as_object()
-        .expect("checkpoint files");
+    let files = committed["files"].as_object().expect("checkpoint files");
     let registry_file = files["/workspace/run-a/plan/artifact-registry.json"]["content"]
         .as_str()
         .expect("registry file");
@@ -1886,27 +1916,25 @@ async fn failed_publication_keeps_the_document_and_retries() {
         }),
         backend.clone(),
     ));
-    let failed = invoke_v2(
+    let failed = unfinished_checkpoint(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"commit"}],
             "workspace_path":"/workspace/run-a"
-        })),
-        &RunOpts::default(),
+        }),
+        RunOpts::default(),
     )
-    .await
-    .unwrap();
-    let pending = tool_response(&failed.value, "commit-1");
+    .await;
+    let pending = tool_response(&failed, "commit-1");
     assert_eq!(pending["status"], "error");
     assert!(
         pending["content"].as_str().unwrap().contains(
             "Publication pending; retry publish_artifacts without recreating the document:"
         )
     );
-    let saved: Value =
-        serde_json::from_str(failed.value["artifact_registry"].as_str().unwrap()).unwrap();
+    let saved: Value = serde_json::from_str(failed["artifact_registry"].as_str().unwrap()).unwrap();
     assert_eq!(saved["materialized"], json!(false));
     assert_eq!(
         saved["artifacts"][document_uuid]["revisions"]
@@ -1929,24 +1957,20 @@ async fn failed_publication_keeps_the_document_and_retries() {
         }),
         backend,
     ));
-    let retried = invoke_v2(
+    let retried = unfinished_checkpoint(
         &retry_graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"retry publication"}],
             "workspace_path":"/workspace/run-a"
-        })),
-        &RunOpts::default(),
+        }),
+        RunOpts::default(),
     )
-    .await
-    .unwrap();
-    assert_eq!(
-        tool_response(&retried.value, "publish-1")["status"],
-        "success"
-    );
+    .await;
+    assert_eq!(tool_response(&retried, "publish-1")["status"], "success");
     let published: Value =
-        serde_json::from_str(retried.value["artifact_registry"].as_str().unwrap()).unwrap();
+        serde_json::from_str(retried["artifact_registry"].as_str().unwrap()).unwrap();
     assert_eq!(published["materialized"], json!(true));
     assert!(
         root.path()
@@ -2003,11 +2027,16 @@ async fn publish_artifacts_rejects_extra_arguments() {
             second_turn: None,
         }),
     ));
-    let result = graph
-        .invoke(json!({"messages":[{"role":"user","content":"publish"}]}))
-        .await
-        .unwrap();
-    let response = tool_response(&result.value, "publish-1");
+    let saver = Saver::memory();
+    let result = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "publish_artifacts_rejects_extra_arguments",
+        json!({"messages":[{"role":"user","content":"publish"}]}),
+        RunOpts::default(),
+    )
+    .await;
+    let response = tool_response(&result, "publish-1");
     assert_eq!(response["status"], "error");
     assert!(
         response["content"]
@@ -2015,4 +2044,240 @@ async fn publish_artifacts_rejects_extra_arguments() {
             .unwrap()
             .contains("publish_artifacts accepts no arguments")
     );
+}
+
+#[tokio::test]
+async fn unfinished_explicit_search_cannot_close_with_a_plain_answer() {
+    let graph = Arc::new(graph("decepticon"));
+    let saver = Saver::memory();
+    let state = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "plain-final",
+        json!({"messages":[{"role":"user","content":"Find a verified High vulnerability"}]}),
+        RunOpts {
+            context: Some(json!({"configurable":{"thread_id":"plain-final","search_policy_version":2,"search_run_id":"run-1"}})),
+            ..Default::default()
+        },
+    )
+    .await;
+    let session: SearchSession =
+        serde_json::from_str(state["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session.final_attempts, 3);
+    assert_eq!(state["search_turn_active"], true);
+    assert_eq!(state["search_receipt"], "");
+}
+
+#[tokio::test]
+async fn assessment_work_keeps_the_closure_guard() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![finding_call(
+                "create-guard",
+                "create-guard",
+                "Guard finding",
+            )],
+            second_turn: None,
+        }),
+    ));
+    let saver = Saver::memory();
+    let state = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "assessment-work",
+        json!({"messages":[{"role":"user","content":"Record the finding"}]}),
+        RunOpts::default(),
+    )
+    .await;
+    assert_eq!(state["search_turn_active"], true);
+    assert_eq!(state["search_receipt"], "");
+    assert_eq!(tool_response(&state, "create-guard")["status"], "success");
+}
+
+#[tokio::test]
+async fn conversation_tools_do_not_start_assessment_work() {
+    let graph = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(InspectCallingModel {
+            seen_tools: Arc::new(Mutex::new(Vec::new())),
+            calls: AtomicUsize::new(0),
+            args: json!({}),
+        }),
+    ));
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"What is the current status?"}]}))
+        .await
+        .expect("conversation tool turn closes");
+    assert_eq!(result.value["search_turn_active"], false);
+    let session: SearchSession =
+        serde_json::from_str(result.value["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session.final_attempts, 0);
+    assert_eq!(
+        messages::content_text(result.value["messages"].as_array().unwrap().last().unwrap()),
+        "done"
+    );
+}
+
+#[tokio::test]
+async fn autohunt_requires_a_receipt_before_any_work() {
+    let graph = Arc::new(graph("decepticon"));
+    let saver = Saver::memory();
+    let state = unfinished_checkpoint(
+        &graph,
+        &saver,
+        "autohunt-close",
+        json!({"messages":[{"role":"user","content":"Assess the configured target"}]}),
+        RunOpts {
+            context: Some(json!({"configurable":{"target_type":"web_url","target_value":"https://example.com"}})),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(state["search_turn_active"], true);
+    assert_eq!(state["search_receipt"], "");
+}
+
+#[tokio::test]
+async fn operator_question_and_answer_do_not_start_assessment_work() {
+    let question = tool_fn(
+        "ask_user_question",
+        "Ask the operator for a choice; does not perform assessment work",
+        json!({"type":"object","properties":{}}),
+        |_, _| async { Ok::<_, Fail>("No assessment requested") },
+    )
+    .into_ref();
+    let graph = Arc::new(
+        build_agent(AgentBuild {
+            model: Arc::new(GuardModel {
+                calls: AtomicUsize::new(0),
+                first_turn: vec![messages::ToolCall::new(
+                    "ask_user_question",
+                    json!({}),
+                    "question",
+                )],
+                second_turn: None,
+            }),
+            role: "decepticon".into(),
+            system_prompt: "Search checkpoint test".into(),
+            backend: Arc::new(StateBackend),
+            subagents: vec![],
+            tools: vec![question],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .expect("question graph compiles"),
+    );
+    let result = graph
+        .invoke(json!({"messages":[{"role":"user","content":"Help me choose what to do next"}]}))
+        .await
+        .expect("operator question stays conversational");
+    assert_eq!(result.value["search_turn_active"], false);
+    assert_eq!(result.value["search_receipt"], "");
+    assert_eq!(
+        messages::content_text(result.value["messages"].as_array().unwrap().last().unwrap()),
+        "done"
+    );
+    assert!(
+        result.value["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(
+                |message| message.pointer("/additional_kwargs/decepticon_internal")
+                    != Some(&json!(true))
+            )
+    );
+}
+
+#[tokio::test]
+async fn conversation_preserves_terminal_receipt_until_new_assessment_work() {
+    let thread = "completed-search";
+    let saver = Saver::memory();
+    let greeting = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(RepeatingAnswer("Hi!")),
+    ));
+    invoke_v2(
+        &greeting,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"hello"}]})),
+        &RunOpts {
+            context: Some(json!({"configurable":{"thread_id":"completed-search"}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("greeting bootstraps a pending search");
+    let mut terminal = SearchSession::new(
+        thread.into(),
+        "finished".into(),
+        "2026-10-25T00:00:00Z".into(),
+    );
+    terminal.status = SearchStatus::Terminal;
+    terminal.disposition = Some(Disposition::BudgetExhausted);
+    let receipt = r#"{"run_id":"finished","disposition":"budget_exhausted"}"#;
+    update_state(
+        &greeting,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![
+            (
+                "search_state".into(),
+                CVal::json(json!(serde_json::to_string(&terminal).unwrap())),
+            ),
+            ("search_receipt".into(), CVal::json(json!(receipt))),
+            ("search_turn_active".into(), CVal::json(json!(true))),
+        ])),
+        None,
+    )
+    .await
+    .unwrap();
+    let conversation = invoke_v2(
+        &greeting,
+        &saver,
+        thread,
+        Input::Value(json!({"messages":[{"role":"user","content":"hi"}]})),
+        &RunOpts {
+            context: Some(json!({"configurable":{"thread_id":"completed-search"}})),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("closed search still answers a greeting");
+    assert_eq!(
+        conversation.value["search_state"],
+        serde_json::to_string(&terminal).unwrap()
+    );
+    assert_eq!(conversation.value["search_receipt"], receipt);
+    let work = Arc::new(graph_with_model(
+        "decepticon",
+        Arc::new(GuardModel {
+            calls: AtomicUsize::new(0),
+            first_turn: vec![finding_call("new-work", "new-work", "Next finding")],
+            second_turn: None,
+        }),
+    ));
+    let next = unfinished_checkpoint(
+        &work,
+        &saver,
+        thread,
+        json!({"messages":[{"role":"user","content":"Begin the next assessment"}]}),
+        RunOpts {
+            context: Some(json!({"configurable":{"thread_id":"completed-search"}})),
+            ..Default::default()
+        },
+    )
+    .await;
+    let next_session: SearchSession =
+        serde_json::from_str(next["search_state"].as_str().unwrap()).unwrap();
+    assert_ne!(next_session.run_id, "finished");
+    assert_eq!(next["search_receipt"], "");
 }

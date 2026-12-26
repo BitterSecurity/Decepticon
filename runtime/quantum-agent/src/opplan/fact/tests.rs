@@ -145,14 +145,15 @@ async fn run(root: &std::path::Path, reference: &str) -> Value {
         run_controls: None,
     })
     .unwrap();
-    Arc::new(graph)
-        .invoke(json!({
+    crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "record-fact",
+        json!({
             "messages":[{"role":"user","content":"record"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value
+        }),
+    )
+    .await
 }
 
 fn reply(state: &Value) -> &Value {

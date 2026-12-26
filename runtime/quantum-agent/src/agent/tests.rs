@@ -312,6 +312,9 @@ async fn coordinator_rejects_task_without_an_opplan() {
                     )],
                 ),
                 json!("Cannot delegate yet."),
+                json!("Cannot delegate yet."),
+                json!("Cannot delegate yet."),
+                json!("Cannot delegate yet."),
             ])),
             role: parent.into(),
             system_prompt: "Coordinate".into(),
@@ -330,11 +333,20 @@ async fn coordinator_rejects_task_without_an_opplan() {
             run_controls: None,
         })
         .expect("coordinator graph");
-        let state = Arc::new(coordinator)
-            .invoke(json!({"messages":[{"role":"user","content":"Inspect host A"}]}))
+        let state = if parent == "decepticon" {
+            crate::search::runtime::unfinished_close::from_graph(
+                coordinator,
+                "unplanned-task",
+                json!({"messages":[{"role":"user","content":"Inspect host A"}]}),
+            )
             .await
-            .expect("graph runs")
-            .value;
+        } else {
+            Arc::new(coordinator)
+                .invoke(json!({"messages":[{"role":"user","content":"Inspect host A"}]}))
+                .await
+                .expect("graph runs")
+                .value
+        };
         let reply = state["messages"]
             .as_array()
             .expect("messages")
@@ -464,13 +476,15 @@ async fn role_slot_repairs_a_dangling_tool_call_before_model() {
         run_controls: None,
     })
     .expect("graph compiles");
-    Arc::new(graph)
-        .invoke(json!({"messages": [
+    let _ = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "dangling-tool-call",
+        json!({"messages": [
             {"role": "user", "content": "continue"},
             messages::ai("", None, &[messages::ToolCall::new("missing", json!({}), "dangling-1")])
-        ]}))
-        .await
-        .expect("graph runs");
+        ]}),
+    )
+    .await;
     let messages = seen.lock().expect("capture lock");
     assert!(messages.iter().any(|message| {
         messages::is_tool(message)
@@ -957,6 +971,9 @@ async fn coordinator_delegates_parallel_specialist_calls() {
                     ],
                 ),
                 json!("Recon has finished."),
+                json!("Recon has finished."),
+                json!("Recon has finished."),
+                json!("Recon has finished."),
             ])),
             role: "decepticon".into(),
             system_prompt: "Delegate to specialists.".into(),
@@ -979,30 +996,29 @@ async fn coordinator_delegates_parallel_specialist_calls() {
         StreamMode::Custom,
     ])
     .with_subgraphs(true);
-    invoke(
-        &Arc::new(coordinator),
-        &Saver::memory(),
+    let coordinator = Arc::new(coordinator);
+    let saver = Saver::memory();
+    let error = invoke(
+        &coordinator,
+        &saver,
         "delegation-thread",
         Input::Value(json!({"messages":[{"role":"user","content":"Inspect host A."}],"workspace_path":"/workspace/run-a"})),
         &RunOpts {
             stream,
+            recursion_limit: 80,
             ..Default::default()
         },
         &mut |event| events.push(event),
     )
     .await
-    .expect("delegation completes");
-    let state = events
-        .iter()
-        .rev()
-        .find_map(|event| match event {
-            Event::Values {
-                state,
-                interrupts: None,
-            } => Some(stream::state_json(state)),
-            _ => None,
-        })
-        .expect("final state");
+    .expect_err("unfinished delegated search cannot close");
+    assert!(crate::search::runtime::unfinished_close::is_premature(
+        &error
+    ));
+    let state = get_state(&coordinator, &saver, "delegation-thread", None, false)
+        .await
+        .expect("preserved delegation checkpoint")
+        .values_json();
     let replies = state["messages"].as_array().expect("messages");
     let stale = replies
         .iter()
@@ -1025,7 +1041,13 @@ async fn coordinator_delegates_parallel_specialist_calls() {
         .expect("second task tool reply");
     assert!(messages::content_text(second_reply).starts_with("Recon finished:"));
     assert_eq!(
-        messages::content_text(replies.last().expect("final response")),
+        messages::content_text(
+            replies
+                .iter()
+                .rev()
+                .find(|message| messages::msg_type(message) == "ai")
+                .expect("final response")
+        ),
         "Recon has finished."
     );
     let transcript = state["subagent_transcripts"]

@@ -5,10 +5,10 @@ use crate::engagement_backend::EngagementBackend;
 use quantum_agent_harness::agents::{AgentOpts, Fut, HookOut, Middleware, create_quantum_agent};
 use quantum_agent_harness::prelude::{
     BackendRef, CVal, Channel, ChatModel, CompiledSubAgent, FilesystemBackend, Graph, ModelInfo,
-    NodeCtx, NodeOut, RunOpts, Saver, StateBackend, StateKey, invoke_v2,
+    NodeCtx, NodeOut, RunOpts, Saver, StateBackend, StateKey, get_state,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
-use quantum_agent_harness::quantum_agent::pregel::{Input, update_state};
+use quantum_agent_harness::quantum_agent::pregel::update_state;
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 use serde_json::{Map, Value, json};
 
@@ -22,6 +22,31 @@ const WORKSPACE: &str = "/workspace/run-a";
 const RUN_ID: &str = "run-1";
 const OBJECTIVE: &str = "OBJ-01";
 const SCOPE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+struct RepeatingReady;
+
+impl ChatModel for RepeatingReady {
+    fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        Box::pin(async {
+            Ok(quantum_agent_harness::prelude::messages::ai(
+                "ready",
+                None,
+                &[],
+            ))
+        })
+    }
+}
+
+async fn observe_search(
+    graph: &Arc<Graph>,
+    saver: &Saver,
+    thread: &str,
+    input: Value,
+    opts: &RunOpts,
+) -> Value {
+    crate::search::runtime::unfinished_close::observe(graph, saver, thread, input, opts.clone())
+        .await
+}
 
 struct SequenceModel {
     calls: AtomicUsize,
@@ -242,9 +267,7 @@ fn forging_specialist(model: Arc<dyn ChatModel>, backend: BackendRef) -> Compile
 
 fn seed_graph() -> Graph {
     build_agent(AgentBuild {
-        model: Arc::new(quantum_agent_harness::prelude::GenericFakeChatModel::new([
-            json!("ready"),
-        ])),
+        model: Arc::new(RepeatingReady),
         role: "decepticon".into(),
         system_prompt: "Search return seed".into(),
         backend: Arc::new(StateBackend),
@@ -287,15 +310,14 @@ async fn seed_search_with_opts(
     opts: &RunOpts,
 ) {
     let seed = Arc::new(seed_graph());
-    invoke_v2(
+    crate::search::runtime::unfinished_close::checkpoint(
         &seed,
         saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        opts,
+        json!({"messages":[{"role":"user","content":"start search"}]}),
+        opts.clone(),
     )
-    .await
-    .unwrap();
+    .await;
     update_state(
         &seed,
         saver,
@@ -523,19 +545,17 @@ async fn commit_finding(saver: &Saver, thread: &str, backend: BackendRef) -> Val
             backend,
         ),
     ));
-    invoke_v2(
+    observe_search(
         &graph,
         saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"commit the finding"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
     .await
-    .unwrap()
-    .value
 }
 
 #[tokio::test]
@@ -567,19 +587,17 @@ async fn child_return_cannot_replace_artifact_registry() {
             backend,
         ),
     ));
-    let returned = invoke_v2(
+    let returned = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"dispatch a specialist that forges the registry"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert_eq!(tool_response(&returned, "task-forge")["status"], "success");
     let raw = returned["artifact_registry"].as_str().unwrap();
     assert!(!raw.contains("attacker"));
@@ -652,19 +670,17 @@ async fn specialist_return_imports_finding_and_requires_review() {
         backend.clone(),
         specialist_graph(specialist, backend),
     ));
-    let returned = invoke_v2(
+    let returned = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"dispatch the reporter"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     let events = returned["search_task_events"].as_object().unwrap();
     let event = events
         .iter()
@@ -750,19 +766,17 @@ async fn failed_return_restores_canonical_files_and_records_the_event() {
         backend.clone(),
         specialist_graph(specialist.clone(), backend),
     ));
-    let returned = invoke_v2(
+    let returned = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"dispatch a specialist that writes invalid finding YAML"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert!(specialist.calls.load(Ordering::SeqCst) >= 2);
     let failed = tool_response(&returned, "task-fail");
     assert_eq!(failed["status"], "error");
@@ -826,19 +840,17 @@ async fn publication_failure_blocks_until_publish_clears_recovery() {
         backend.clone(),
         specialist_graph(specialist.clone(), backend.clone()),
     ));
-    let failed = invoke_v2(
+    let failed = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"import while publication is obstructed"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     let registry: Value =
         serde_json::from_str(failed["artifact_registry"].as_str().unwrap()).unwrap();
     assert_eq!(registry["materialized"], json!(false));
@@ -879,19 +891,17 @@ async fn publication_failure_blocks_until_publish_clears_recovery() {
         backend.clone(),
         specialist_graph(specialist, backend),
     ));
-    let published_again = invoke_v2(
+    let published_again = observe_search(
         &publish_graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"retry publication"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert_eq!(
         tool_response(&published_again, "publish-1")["status"],
         "success"
@@ -935,19 +945,17 @@ async fn state_backed_import_returns_command_files() {
         backend.clone(),
         specialist_graph(specialist, backend),
     ));
-    let returned = invoke_v2(
+    let returned = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"import on the state backend"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert_eq!(tool_response(&returned, "task-state")["status"], "success");
     let files = returned["files"].as_object().expect("checkpoint files");
     let view = files
@@ -1019,19 +1027,17 @@ async fn commit_hypothesis(saver: &Saver, thread: &str, backend: BackendRef) -> 
             backend.clone(),
         ),
     ));
-    let created = invoke_v2(
+    let created = observe_search(
         &create,
         saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"record the candidate hypothesis"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert_eq!(tool_response(&created, "create-hyp")["status"], "success");
     let registry: Value =
         serde_json::from_str(created["artifact_registry"].as_str().unwrap()).unwrap();
@@ -1068,19 +1074,17 @@ async fn commit_hypothesis(saver: &Saver, thread: &str, backend: BackendRef) -> 
             backend,
         ),
     ));
-    let committed = invoke_v2(
+    let committed = observe_search(
         &commit,
         saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"commit the candidate hypothesis"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert_eq!(tool_response(&committed, "commit-hyp")["status"], "success");
     committed
 }
@@ -1136,19 +1140,17 @@ async fn verifier_return_imports_attested_finding_edits() {
             backend,
         ),
     ));
-    let returned = invoke_v2(
+    let returned = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"dispatch the verifier"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts_with_scope(Some(SCOPE)),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert_eq!(tool_response(&returned, "task-verify")["status"], "success");
     let registry: Value =
         serde_json::from_str(returned["artifact_registry"].as_str().unwrap()).unwrap();
@@ -1197,19 +1199,17 @@ async fn status_error_return_restores_a_finding_dirtied_before_the_crash() {
         backend.clone(),
         specialist_graph(specialist.clone(), backend),
     ));
-    let returned = invoke_v2(
+    let returned = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"dispatch a reporter that crashes after writing"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert!(specialist.calls.load(Ordering::SeqCst) >= 2);
     let failed = tool_response(&returned, "task-crash");
     assert_eq!(failed["status"], "error");
@@ -1263,19 +1263,17 @@ async fn failed_non_writer_return_restores_files_without_registry_write() {
         backend.clone(),
         specialist_graph_for("recon", "recon", specialist.clone(), backend),
     ));
-    let returned = invoke_v2(
+    let returned = observe_search(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"dispatch recon that crashes after writing"}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
-    .await
-    .unwrap()
-    .value;
+    .await;
     assert!(specialist.calls.load(Ordering::SeqCst) >= 2);
     assert_eq!(tool_response(&returned, "task-recon")["status"], "error");
     let restored =
@@ -1384,33 +1382,25 @@ async fn invoke_turn(
         backend,
         specialist,
     ));
-    invoke_v2(
+    observe_search(
         &graph,
         saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content": content}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts(),
     )
     .await
-    .unwrap()
-    .value
 }
 
 async fn set_objective_status(saver: &Saver, thread: &str, id: &str, status: &str) {
     let seed = Arc::new(seed_graph());
-    let state = invoke_v2(
-        &seed,
-        saver,
-        thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"read objectives"}]})),
-        &search_opts(),
-    )
-    .await
-    .unwrap()
-    .value;
+    let state = get_state(&seed, saver, thread, None, false)
+        .await
+        .unwrap()
+        .values_json();
     let mut objectives = state["objectives"].as_array().cloned().unwrap_or_default();
     for objective in &mut objectives {
         if objective["id"] == id {
@@ -3891,19 +3881,17 @@ async fn invoke_scoped_turn(
         backend,
         specialist,
     ));
-    invoke_v2(
+    observe_search(
         &graph,
         saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content": content}],
             "workspace_path": WORKSPACE
-        })),
+        }),
         &search_opts_with_scope(scope),
     )
     .await
-    .unwrap()
-    .value
 }
 
 async fn prepare_verified_close(

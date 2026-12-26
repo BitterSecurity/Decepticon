@@ -193,6 +193,9 @@ mod tests {
                     ],
                 ),
                 json!("ATT&CK lookup checked."),
+                json!("ATT&CK lookup checked."),
+                json!("ATT&CK lookup checked."),
+                json!("ATT&CK lookup checked."),
             ])),
             role: "decepticon".into(),
             system_prompt: "Use ATT&CK only after lookup.".into(),
@@ -207,11 +210,12 @@ mod tests {
             run_controls: None,
         })
         .expect("coordinator graph");
-        let state = Arc::new(graph)
-            .invoke(json!({"messages":[{"role":"user","content":"Validate ATT&CK IDs"}]}))
-            .await
-            .expect("coordinator runs")
-            .value;
+        let state = crate::search::runtime::unfinished_close::from_graph(
+            graph,
+            "attack-lookup",
+            json!({"messages":[{"role":"user","content":"Validate ATT&CK IDs"}]}),
+        )
+        .await;
         let reply = |id: &str| {
             let response = state["messages"]
                 .as_array()

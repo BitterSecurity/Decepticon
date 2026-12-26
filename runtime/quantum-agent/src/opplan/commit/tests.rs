@@ -97,14 +97,15 @@ async fn graph_commit_persists_file_before_advancing_state() {
         run_controls: None,
     })
     .unwrap();
-    let result = Arc::new(graph)
-        .invoke(json!({
+    let result = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "graph-commit",
+        json!({
             "messages":[{"role":"user","content":"plan"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value;
+        }),
+    )
+    .await;
     let persisted = root.path().join("workspace/run-a/plan/opplan.json");
     let disk: Value = serde_json::from_str(&std::fs::read_to_string(persisted).unwrap()).unwrap();
     assert_eq!(disk["revision"], 1);
@@ -140,14 +141,15 @@ async fn state_backend_commit_carries_file_write_into_graph_checkpoint() {
         run_controls: None,
     })
     .unwrap();
-    let state = Arc::new(graph)
-        .invoke(json!({
+    let state = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "state-backend-commit",
+        json!({
             "messages":[{"role":"user","content":"plan"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value;
+        }),
+    )
+    .await;
     let content = state["files"]["/workspace/run-a/plan/opplan.json"]["content"]
         .as_str()
         .expect("checkpointed file");
@@ -181,14 +183,15 @@ async fn failed_disk_revision_does_not_advance_graph_state() {
         run_controls: None,
     })
     .unwrap();
-    let result = Arc::new(graph)
-        .invoke(json!({
+    let result = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "graph-commit",
+        json!({
             "messages":[{"role":"user","content":"plan"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value;
+        }),
+    )
+    .await;
     let reply = result["messages"]
         .as_array()
         .unwrap()

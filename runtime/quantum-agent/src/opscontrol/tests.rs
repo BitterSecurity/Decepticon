@@ -126,6 +126,9 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
                     )],
                 ),
                 messages::ai("ready", None, &[]),
+                messages::ai("ready", None, &[]),
+                messages::ai("ready", None, &[]),
+                messages::ai("ready", None, &[]),
             ])),
             role: "decepticon".into(),
             system_prompt: "Coordinate".into(),
@@ -143,19 +146,25 @@ async fn unix_socket_round_trip_and_engagement_scoped_notifications() {
     )
     .unwrap();
     let mut events = Vec::new();
-    invoke(
-        &Arc::new(graph),
-        &Saver::memory(),
+    let graph = Arc::new(graph);
+    let saver = Saver::memory();
+    let error = invoke(
+        &graph,
+        &saver,
         "ops-tool-thread",
         Input::Value(json!({"messages":[messages::human("Start AD tools.", None)]})),
         &RunOpts {
             context: Some(json!({"engagement_name":"eng-1"})),
+            recursion_limit: 80,
             ..Default::default()
         },
         &mut |event| events.push(event),
     )
     .await
-    .unwrap();
+    .expect_err("ops_start is search work");
+    assert!(crate::search::runtime::unfinished_close::is_premature(
+        &error
+    ));
     assert!(
         requests
             .lock()

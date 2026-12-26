@@ -8,7 +8,7 @@ use quantum_agent_harness::agents::{
     Fut, HookOut, Middleware, ModelCall, ModelResult, Next, append_to_system,
 };
 use quantum_agent_harness::prelude::{
-    BackendRef, CVal, Channel, Fail, StateKey, ToolRef, messages, tool_fn,
+    BackendRef, CVal, Channel, Fail, NodeCtx, StateKey, ToolRef, messages, tool_fn,
 };
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
@@ -90,6 +90,8 @@ const CONVERSATION_TOOLS: [&str; 7] = [
     "grep",
     "ask_user_question",
 ];
+const PREMATURE_DIRECTIVE: &str = "The search has no validated terminal receipt. Inspect prior recon, hypothesis/path UUIDs and new results, replan through OPPLAN, then review_search. Continue useful discriminating experiments; finalize_search only when its evidence and stopping conditions hold.";
+const PREMATURE_CLOSURE: &str = "Repeated premature closure: OPPLAN search remains unfinished; preserve checkpoint for resumption";
 
 fn search_error(message: impl Into<String>) -> Fail {
     Fail::Py("ValueError", message.into())
@@ -292,7 +294,7 @@ fn search_work_in_turn(messages_in_state: &[Value]) -> bool {
     false
 }
 
-fn latest_tool_calls(state: &Value) -> Vec<messages::ToolCall> {
+fn latest_ai(state: &Map<String, Value>) -> Option<&Value> {
     state
         .get("messages")
         .and_then(Value::as_array)
@@ -302,8 +304,116 @@ fn latest_tool_calls(state: &Value) -> Vec<messages::ToolCall> {
                 .rev()
                 .find(|message| messages::msg_type(message) == "ai")
         })
+}
+
+fn latest_tool_calls(state: &Value) -> Vec<messages::ToolCall> {
+    state
+        .as_object()
+        .and_then(latest_ai)
         .map(messages::tool_calls)
         .unwrap_or_default()
+}
+
+fn configured_run_id(context: Option<&Value>) -> Option<&str> {
+    configurable(context)
+        .and_then(|values| values.get("search_run_id"))
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+}
+
+fn restarted_session(context: Option<&Value>) -> Result<SearchSession, Fail> {
+    let config = configurable(context);
+    let thread_id = config
+        .and_then(|values| values.get("thread_id"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    let mut session = SearchSession::new(
+        thread_id,
+        Uuid::new_v4().to_string(),
+        Utc::now().to_rfc3339_opts(SecondsFormat::Micros, false),
+    );
+    session.max_dispatches = match config.and_then(|values| values.get("search_max_dispatches")) {
+        None | Some(Value::Null) => None,
+        Some(value) => value
+            .as_u64()
+            .and_then(NonZeroU64::new)
+            .ok_or_else(|| search_error("search_max_dispatches must be positive"))
+            .map(Some)?,
+    };
+    Ok(session)
+}
+
+fn encode_session(session: &SearchSession) -> Result<Value, Fail> {
+    Ok(json!(
+        serde_json::to_string(session).map_err(|error| search_error(error.to_string()))?
+    ))
+}
+
+fn tool_call_update(
+    session: &SearchSession,
+    calls: &[messages::ToolCall],
+    context: Option<&Value>,
+) -> Result<HookOut, Fail> {
+    if !calls
+        .iter()
+        .any(|call| !CONVERSATION_TOOLS.contains(&call.name.as_str()))
+    {
+        return Ok(None);
+    }
+    if session.disposition.is_some() && configured_run_id(context).is_none() {
+        let session = restarted_session(context)?;
+        return Ok(Some(vec![
+            ("search_turn_active".into(), json!(true)),
+            ("search_state".into(), encode_session(&session)?),
+            ("search_receipt".into(), json!("")),
+        ]));
+    }
+    Ok(Some(vec![("search_turn_active".into(), json!(true))]))
+}
+
+fn unfinished_close_update(
+    state: &Map<String, Value>,
+    mut session: SearchSession,
+) -> Result<HookOut, Fail> {
+    if !state
+        .get("search_turn_active")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return Ok(None);
+    }
+    if session.disposition.is_some() && state.get("search_receipt").is_some_and(truthy) {
+        return Ok(None);
+    }
+    if session.final_attempts >= 3 {
+        return Err(search_error(PREMATURE_CLOSURE));
+    }
+    session.final_attempts += 1;
+    let mut directive = messages::human(PREMATURE_DIRECTIVE, None);
+    directive["additional_kwargs"] = json!({"decepticon_internal": true});
+    Ok(Some(vec![
+        ("search_state".into(), encode_session(&session)?),
+        ("jump_to".into(), json!("model")),
+        ("messages".into(), json!([directive])),
+    ]))
+}
+
+fn after_model_update(
+    state: &Map<String, Value>,
+    context: Option<&Value>,
+) -> Result<HookOut, Fail> {
+    let Some(session) = eligible_session(state, context) else {
+        return Ok(None);
+    };
+    let Some(latest) = latest_ai(state) else {
+        return Ok(None);
+    };
+    let calls = messages::tool_calls(latest);
+    if !calls.is_empty() {
+        return tool_call_update(&session, &calls, context);
+    }
+    unfinished_close_update(state, session)
 }
 
 fn guard_error(id: &str, reason: &str, detail: &str) -> ToolOutput {
@@ -633,6 +743,26 @@ impl Middleware for SearchCheckpointMiddleware {
         PROTECTED.into_iter().map(str::to_owned).collect()
     }
 
+    fn has_after_model(&self) -> bool {
+        true
+    }
+
+    fn after_model<'a>(
+        &'a self,
+        state: &'a Map<String, Value>,
+        ctx: &'a NodeCtx,
+    ) -> Fut<'a, Result<HookOut, Fail>> {
+        Box::pin(async move { after_model_update(state, ctx.context()) })
+    }
+
+    fn can_jump_to(&self, hook: &str) -> Vec<&'static str> {
+        if hook == "after_model" {
+            vec!["model"]
+        } else {
+            Vec::new()
+        }
+    }
+
     fn has_wrap_model_call(&self) -> bool {
         true
     }
@@ -736,6 +866,94 @@ impl Middleware for SearchCheckpointMiddleware {
                 })
             },
         ))
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod unfinished_close {
+    use std::sync::Arc;
+
+    use quantum_agent_harness::prelude::{Graph, RunOpts, Saver, get_state, invoke_v2, messages};
+    use quantum_agent_harness::quantum_agent::pregel::Input;
+    use serde_json::{Value, json};
+
+    use super::{Fail, PREMATURE_CLOSURE, PREMATURE_DIRECTIVE, SearchSession};
+
+    pub(crate) fn is_premature(error: &Fail) -> bool {
+        matches!(error, Fail::Py(_, message) if message.contains(PREMATURE_CLOSURE))
+    }
+
+    fn with_limit(mut opts: RunOpts) -> RunOpts {
+        if opts.recursion_limit < 80 {
+            opts.recursion_limit = 80;
+        }
+        opts
+    }
+
+    pub(crate) async fn checkpoint(
+        graph: &Arc<Graph>,
+        saver: &Saver,
+        thread: &str,
+        input: Value,
+        opts: RunOpts,
+    ) -> Value {
+        let error = invoke_v2(graph, saver, thread, Input::Value(input), &with_limit(opts))
+            .await
+            .expect_err("unfinished search must not close");
+        assert!(is_premature(&error), "{error:?}");
+        let state = get_state(graph, saver, thread, None, false)
+            .await
+            .expect("preserved checkpoint")
+            .values_json();
+        let messages_in_state = state["messages"].as_array().expect("messages");
+        let turn_start = messages_in_state
+            .iter()
+            .rposition(|message| {
+                messages::msg_type(message) == "human"
+                    && message.pointer("/additional_kwargs/decepticon_internal")
+                        != Some(&json!(true))
+            })
+            .unwrap_or(0);
+        let directives = messages_in_state[turn_start..]
+            .iter()
+            .filter(|message| {
+                messages::msg_type(message) == "human"
+                    && messages::content_text(message).starts_with(PREMATURE_DIRECTIVE)
+                    && message.pointer("/additional_kwargs/decepticon_internal")
+                        == Some(&json!(true))
+            })
+            .count();
+        if directives == 0 {
+            let session: SearchSession =
+                serde_json::from_str(state["search_state"].as_str().expect("search session"))
+                    .expect("search session JSON");
+            assert_eq!(session.final_attempts, 3, "{}", state["messages"]);
+        } else {
+            assert_eq!(directives, 3, "{}", state["messages"]);
+        }
+        state
+    }
+
+    pub(crate) async fn observe(
+        graph: &Arc<Graph>,
+        saver: &Saver,
+        thread: &str,
+        input: Value,
+        opts: RunOpts,
+    ) -> Value {
+        match invoke_v2(graph, saver, thread, Input::Value(input), &with_limit(opts)).await {
+            Ok(result) => result.value,
+            Err(error) if is_premature(&error) => get_state(graph, saver, thread, None, false)
+                .await
+                .expect("preserved checkpoint")
+                .values_json(),
+            Err(error) => panic!("{error:?}"),
+        }
+    }
+
+    pub(crate) async fn from_graph(graph: Graph, thread: &str, input: Value) -> Value {
+        let graph = Arc::new(graph);
+        checkpoint(&graph, &Saver::memory(), thread, input, RunOpts::default()).await
     }
 }
 

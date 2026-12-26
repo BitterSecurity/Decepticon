@@ -167,14 +167,15 @@ async fn graph_revocation_persists_transitive_invalidation_before_state_update()
         run_controls: None,
     })
     .unwrap();
-    let state = Arc::new(graph)
-        .invoke(json!({
+    let state = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "revoke-fact",
+        json!({
             "messages":[{"role":"user","content":"revoke"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value;
+        }),
+    )
+    .await;
     assert_eq!(state["plan_revision"], 8, "{}", state["messages"]);
     assert_eq!(state["plan_facts"][0]["verified"], false);
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
