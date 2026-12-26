@@ -4,6 +4,7 @@
 mod common;
 mod control;
 mod delegated;
+mod keyboard;
 mod mock;
 mod requests;
 mod saved;

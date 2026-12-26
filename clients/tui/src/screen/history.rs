@@ -118,3 +118,68 @@ impl History {
         if text == "\n" { String::new() } else { text }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::streaming::derive_sub_agent_sessions;
+
+    fn event(id: &str, timestamp: i64, kind: EventKind, session: &str, text: &str) -> AgentEvent {
+        AgentEvent {
+            id: id.into(),
+            timestamp,
+            session_id: Some(session.into()),
+            subagent: Some("recon".into()),
+            status: Some(crate::types::Status::Success),
+            ..AgentEvent::new(kind, text)
+        }
+    }
+
+    fn print(history: &mut History, events: &[AgentEvent]) -> String {
+        history.print(&Source {
+            conversation: "0-decepticon".into(),
+            version: "v1",
+            events,
+            sessions: &derive_sub_agent_sessions(events),
+            look: Look::default(),
+            columns: 120,
+            level: Level::None,
+        })
+    }
+
+    /// Ported from `REPL.sessions.test.tsx`.
+    #[test]
+    fn prints_each_session_once_whichever_completes_first() {
+        for (first, second) in [("a", "b"), ("b", "a")] {
+            let end = |time, session: &str| {
+                event(
+                    &format!("end-{session}"),
+                    time,
+                    EventKind::SubagentEnd,
+                    session,
+                    "",
+                )
+            };
+            let mut events = vec![
+                event("start-a", 1, EventKind::SubagentStart, "a", "LOCAL-A"),
+                event("start-b", 2, EventKind::SubagentStart, "b", "LOCAL-B"),
+                event("message-a", 3, EventKind::AiMessage, "a", "MESSAGE-A"),
+                event("message-b", 4, EventKind::AiMessage, "b", "MESSAGE-B"),
+            ];
+            let mut history = History::default();
+            let mut output = print(&mut history, &events);
+            assert!(!output.contains("Done ("), "{output}");
+            for (time, session) in [(5, first), (6, second)] {
+                events.push(end(time, session));
+                let added = print(&mut history, &events);
+                assert_eq!(added.matches("Done (").count(), 1, "{added}");
+                output += &added;
+            }
+            for text in ["MESSAGE-A", "MESSAGE-B"] {
+                assert_eq!(output.matches(text).count(), 1, "{output}");
+            }
+            let place = |session: &str| output.find(&format!("MESSAGE-{}", session.to_uppercase()));
+            assert!(place(first) < place(second), "{output}");
+        }
+    }
+}

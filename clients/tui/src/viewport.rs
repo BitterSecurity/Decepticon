@@ -330,6 +330,7 @@ fn draw_event(event: &AgentEvent, screen: &Screen<'_>, expanded: bool) -> Drawn 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::EventKind;
 
     #[test]
     fn shows_the_note_about_copied_text_for_two_seconds() {
@@ -344,5 +345,83 @@ mod tests {
         viewport.tick(until);
         assert!(!shown(&viewport).contains("Copied"));
         assert_eq!(viewport.deadline(), None);
+    }
+
+    /// Ported from `ConversationViewport.test.tsx`: a box of 12 rows.
+    fn show(viewport: &mut Viewport, events: &[AgentEvent]) -> Vec<String> {
+        let screen = Screen {
+            look: Look::default(),
+            level: Level::None,
+            columns: 80,
+            expand_all: false,
+            session: "fixture",
+        };
+        let mut lines = Vec::new();
+        for _ in 0..3 {
+            viewport.update(events, &screen);
+            let page = crate::ui::row().height(12).width(80);
+            lines = draw(page.child(viewport.node()), 80, Level::None).lines();
+            if !viewport.measure() {
+                break;
+            }
+        }
+        lines
+    }
+
+    fn event(id: String, kind: EventKind, content: String) -> AgentEvent {
+        AgentEvent {
+            id,
+            ..AgentEvent::new(kind, content)
+        }
+    }
+
+    fn mouse(y: i32, kind: MouseKind, delta: i32) -> MouseEvent {
+        MouseEvent {
+            x: 2,
+            y,
+            button: 0,
+            kind,
+            delta,
+            shift: false,
+            ctrl: false,
+            alt: false,
+        }
+    }
+
+    #[test]
+    fn keeps_a_historical_page_stable_and_follows_again_at_the_bottom() {
+        let line = |index: usize| {
+            let text = format!("line-{index}");
+            event(index.to_string(), EventKind::System, text)
+        };
+        let mut events: Vec<AgentEvent> = (0..40).map(line).collect();
+        let mut viewport = Viewport::new();
+        assert!(show(&mut viewport, &events).join("\n").contains("line-39"));
+        viewport.mouse(&mouse(3, MouseKind::Wheel, -6));
+        let mut old = show(&mut viewport, &events);
+        assert!(old.pop().expect("note").contains("Reviewing"));
+        events.push(event("new".into(), EventKind::System, "NEWEST".into()));
+        let mut page = show(&mut viewport, &events);
+        page.pop();
+        assert_eq!(page, old);
+        let (_, key) = crate::terminal::keypress::parse_keypress("\x1b[1;5F");
+        viewport.key(&key);
+        assert!(show(&mut viewport, &events).join("\n").contains("NEWEST"));
+    }
+
+    #[test]
+    fn opens_a_clicked_tool_result_and_stays_in_bounds() {
+        let payload: Vec<String> = (0..20).map(|index| format!("payload-{index}")).collect();
+        let result = AgentEvent {
+            tool_name: Some("read_file".into()),
+            ..event("tool".into(), EventKind::ToolResult, payload.join("\n"))
+        };
+        let events = [result];
+        let mut viewport = Viewport::new();
+        show(&mut viewport, &events);
+        viewport.mouse(&mouse(2, MouseKind::Press, 0));
+        let page = show(&mut viewport, &events);
+        assert!(page.join("\n").contains("payload-19"), "{page:#?}");
+        assert!(page.len() <= 12);
     }
 }
