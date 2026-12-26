@@ -220,6 +220,7 @@ Plugin graphs currently registered in `graph_registry.py`:
 | Telemetry gateway | Node service | Same opt-in collector | Clients with consent | required only for opt-in telemetry |
 | `legacy_checkpoint_audit` | Rust audit binary | Migration helper for A4 | Operators/migration | required for A4, not for default start |
 | `workspace_backup` | Rust backup binary | Preserve/export helper | Backup flows | required for data protection |
+| `quantum_checkpoint_backup` | Rust Quantum Postgres backup binary | Snapshot and restore of a stopped `decepticon_quantum` database into a new empty database | Operators | required for Quantum checkpoint restore |
 | Blue observer binary | Rust `blue_observer` | Same optional Blue surface | Blue observation | required only when Blue is enabled |
 
 ## Launcher command inventory
@@ -280,7 +281,8 @@ Blue, registered only when Blue is available:
 Binaries under `runtime/quantum-agent/src/bin`:
 `server` (`decepticon-quantum-server`), `time_window_resume`,
 `work_server`, `quantum_local`, `skill_audit`, `legacy_checkpoint_audit`,
-`workspace_backup`, `references_hydrate`, `blue_observer`.
+`workspace_backup`, `quantum_checkpoint_backup`, `references_hydrate`,
+`blue_observer`.
 
 Quantum operator routes: `GET /_decepticon/local/protocol`,
 `GET /_decepticon/roles/{role}/purpose`, `GET /_decepticon/bundles`,
