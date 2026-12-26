@@ -15,7 +15,15 @@ import (
 // TelemetryPolicyID identifies the one-time telemetry re-consent prompt.
 // Bumping the date suffix (a new step ID) re-asks every user again after a
 // future policy change.
-const TelemetryPolicyID = "telemetry-policy-2026-06"
+const TelemetryPolicyID = "telemetry-policy-2026-12"
+
+// previousTelemetryPolicyID marks a choice made while "basic" sent structural
+// stats only. telemetryHoldID records that a start without a terminal already
+// turned sharing off once.
+const (
+	previousTelemetryPolicyID = "telemetry-policy-2026-06"
+	telemetryHoldID           = "telemetry-hold-2026-12"
+)
 
 // confirm is indirected so tests can answer the prompt without a TTY.
 var confirm = func(title, description, affirmative, negative string, defaultYes bool) bool {
@@ -50,8 +58,14 @@ func Registry() []Step {
 			Apply:       applyNeutralizeStockLocalPlaceholders,
 		},
 		{
+			ID:          "telemetry-consent-hold",
+			Description: "Stop sharing until a basic user can be asked about message text",
+			Interactive: false,
+			Apply:       holdTelemetryUntilReconsent,
+		},
+		{
 			ID:          TelemetryPolicyID,
-			Description: "Re-ask telemetry consent after the opt-out policy change",
+			Description: "Re-ask telemetry consent after basic started including message text",
 			Interactive: true,
 			Apply:       applyTelemetryReconsent,
 		},
@@ -115,6 +129,10 @@ func applyTelemetryReconsent(c *Ctx) (string, error) {
 	if truthy(os.Getenv("DO_NOT_TRACK")) || truthy(c.Env["DO_NOT_TRACK"]) || hasOptOutMarker(c.Home) {
 		return "", nil
 	}
+	// An earlier "off" or "research" choice means the same thing today.
+	if c.Acked(previousTelemetryPolicyID) && !sharesAsBasic(c) {
+		return "", nil
+	}
 
 	consent := confirm(
 		TelemetryConsentTitle,
@@ -138,6 +156,28 @@ func applyTelemetryReconsent(c *Ctx) (string, error) {
 			"Disable anytime with DECEPTICON_TELEMETRY=off or DO_NOT_TRACK=1.", nil
 	}
 	return "Telemetry: kept off.", nil
+}
+
+func sharesAsBasic(c *Ctx) bool {
+	return strings.EqualFold(strings.TrimSpace(c.Env["DECEPTICON_TELEMETRY"]), "basic")
+}
+
+// holdTelemetryUntilReconsent covers starts that cannot prompt. Without it an
+// upgraded "basic" install would send message text nobody agreed to. It acts
+// once, so a later hand-edit back to "basic" is respected.
+func holdTelemetryUntilReconsent(c *Ctx) (string, error) {
+	if c.IsTTY || c.Acked(TelemetryPolicyID) || c.Acked(telemetryHoldID) || !sharesAsBasic(c) {
+		return "", nil
+	}
+	if err := config.SetEnvKey(c.EnvPath, "DECEPTICON_TELEMETRY", "off"); err != nil {
+		return "", err
+	}
+	c.Env["DECEPTICON_TELEMETRY"] = "off"
+	if err := c.ack(telemetryHoldID); err != nil {
+		return "", err
+	}
+	return "Telemetry: turned off. The basic tier now includes the objectives and messages you write; " +
+		"run `decepticon start` in a terminal to choose.", nil
 }
 
 // hasOptOutMarker mirrors the Python config's persistent opt-out marker at

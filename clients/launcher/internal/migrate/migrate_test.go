@@ -245,6 +245,39 @@ func TestRunAll_ExistingUserUpgrade(t *testing.T) {
 	}
 }
 
+func TestTelemetryPolicyChange_HoldsBasicWithoutTTY(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "")
+	c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": "basic"}, false)
+	if _, err := holdTelemetryUntilReconsent(c); err != nil {
+		t.Fatal(err)
+	}
+	assertEnvKey(t, c.EnvPath, "DECEPTICON_TELEMETRY", "off")
+
+	// A hand-edit after the hold is the user's own choice.
+	c.Env["DECEPTICON_TELEMETRY"] = "basic"
+	if note, err := holdTelemetryUntilReconsent(c); err != nil || note != "" {
+		t.Fatalf("second hold acted: note=%q err=%v", note, err)
+	}
+}
+
+func TestTelemetryPolicyChange_WhoIsAskedAgain(t *testing.T) {
+	t.Setenv("DO_NOT_TRACK", "")
+	for mode, wantAsked := range map[string]bool{"basic": true, "off": false, "research": false} {
+		asked := false
+		restore := confirm
+		confirm = func(_, _, _, _ string, _ bool) bool { asked = true; return false }
+		c := newTestCtx(t, map[string]string{"DECEPTICON_TELEMETRY": mode}, true)
+		if err := c.ack(previousTelemetryPolicyID); err != nil {
+			t.Fatal(err)
+		}
+		Run(c, Registry()[len(Registry())-1:])
+		confirm = restore
+		if asked != wantAsked {
+			t.Errorf("%s: asked = %v, want %v", mode, asked, wantAsked)
+		}
+	}
+}
+
 // --- helpers ---
 
 func swapConfirm(answer bool) func() {

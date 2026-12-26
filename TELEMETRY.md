@@ -25,6 +25,9 @@ even after identifier masking.
   sets `basic` and includes an endpoint. Updates can add missing keys without
   replacing an existing consent value or an explicitly empty endpoint.
   The one-time upgrade prompt for older installations defaults to **No**.
+- **Upgrading with an earlier `basic` choice:** that choice did not cover
+  message text, so the launcher asks again. A start without a terminal sets
+  `off` once, until you can answer.
 - **Nothing is sent** without a `DECEPTICON_TELEMETRY_ENDPOINT` (shipped in the launcher's
   `.env` template; backfilled into existing installs on update).
 - **Preview structural events:** `decepticon-cli telemetry preview` shows
