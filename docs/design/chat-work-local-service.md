@@ -23,18 +23,23 @@ service compares it in constant time. No secret enters an argument, URL,
 environment variable, response or log. The protocol is private to the host,
 not an agent tool or a browser-facing public API.
 
-On Linux and Windows, the same routes also listen on the OS-protected local
+On Linux, macOS, and Windows, the same routes also listen on the OS-protected local
 attach endpoint. `work_server --attach-endpoint --home ABSOLUTE_PATH` prints a
 JSON endpoint without reading a secret or opening the work index. The Tauri
 host probes that endpoint before spawning a server. If another service wins
 the home lease during startup, it retries the protected endpoint for a bounded
 interval. It sends no bearer token over this transport; Unix peer UID checks
 or the Windows current-user pipe ACL provide its local admission boundary.
+On Linux the Unix socket sits in `/run/user/<uid>` or a validated
+`/tmp/decepticon-work-<uid>` directory. On macOS the socket sits in a private
+short `TMPDIR` when that directory is safe, otherwise in a validated
+`/private/tmp/decepticon-work-<uid>` directory after resolving the `/tmp`
+symlink. The Darwin path stays within the 104-byte Unix socket limit.
 Only a Tauri-owned child uses the loopback token. An attached connection never
 owns or terminates the existing server. Transport or malformed-response loss
 discards the connection without replaying a write; the next operator action
 reconnects, and request IDs preserve explicit retry semantics.
-On Linux and Windows, a server started by Tauri stays available after the
+On Linux, macOS, and Windows, a server started by Tauri stays available after the
 window exits. Tauri requires a responsive protected attach endpoint before it
 returns from startup. If that endpoint is unavailable, it stops and reaps the
 new child rather than leaving a service that other clients cannot reach. A

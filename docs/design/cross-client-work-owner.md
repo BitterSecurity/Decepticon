@@ -48,7 +48,11 @@ socket path limit for a long `DECEPTICON_HOME` and prevent even the existing
 HTTP service from starting. If no safe short directory exists, keep the
 legacy authenticated HTTP service available and disable only local attach.
 This is the accepted path deviation for the first Linux implementation.
-Other Unix platforms still need a protected attach path and peer checks.
+On macOS, place the Unix domain socket in the current user's private `TMPDIR`
+when that directory is safe and the socket path fits Darwin's 104-byte limit.
+Otherwise resolve the `/tmp` symlink and use a validated mode-0700
+directory under the sticky temp root. Check peer credentials on both Unix
+hosts.
 On Windows, derive a named pipe name from the canonical home and current user
 SID, then restrict its ACL to that SID. The attach endpoint must reject a
 different user before accepting a request. Same-user processes remain in the same

@@ -7,7 +7,7 @@ use std::{
     sync::Arc,
 };
 
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(unix, windows))]
 use decepticon_quantum_runtime::local_attach::{LocalListener, serve_local_with_execution_runtime};
 use decepticon_quantum_runtime::{
     sandbox::work_reconciliation::openshell_reconciliation_runner,
@@ -113,7 +113,7 @@ fn execution_runtime(
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1).peekable();
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(any(unix, windows))]
     if args.next_if(|arg| arg == "--attach-endpoint").is_some() {
         let home = match (args.next(), args.next(), args.next()) {
             (Some(flag), Some(path), None) if flag == "--home" => PathBuf::from(path),
@@ -122,8 +122,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !home.is_absolute() {
             return Err("absolute home required".into());
         }
-        #[cfg(target_os = "linux")]
-        let endpoint = decepticon_quantum_runtime::local_attach::linux_endpoint(&home)?
+        #[cfg(unix)]
+        let endpoint = decepticon_quantum_runtime::local_attach::unix_endpoint(&home)?
             .to_string_lossy()
             .into_owned();
         #[cfg(windows)]
@@ -198,7 +198,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     store.mark_interrupted_intake().await?;
     let intake = IntakeEngine::from_env(store.clone()).await;
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(any(unix, windows))]
     let local = match LocalListener::bind(&home.canonicalize()?).await {
         Ok(listener) => Some(listener),
         Err(error) => {
@@ -210,7 +210,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::io::stdout().flush()?;
     intake.resume_pending().await;
     let serving = async {
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(unix, windows))]
         {
             if let Some(local) = local {
                 let local_store = store.clone();
@@ -244,7 +244,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .await?;
             }
         }
-        #[cfg(not(any(target_os = "linux", windows)))]
+        #[cfg(not(any(unix, windows)))]
         axum::serve(
             listener,
             work_service::router_with_intake_and_execution_runtime(
