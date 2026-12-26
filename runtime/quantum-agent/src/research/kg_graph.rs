@@ -14,7 +14,7 @@ use tokio::sync::OnceCell;
 
 use super::kg_compat::{KG_TOOL_LOCK, health_connect_config, unavailable};
 use crate::python_call::Args;
-use crate::python_json::dumps;
+use crate::python_file::dumps;
 use crate::python_tool::{now_seconds, parameters_schema, pretty, python_error, truthy};
 use crate::reporting::kg::{
     Edge, KnowledgeGraph, Node, edge_id, load_connected, python_str, rows, run_engagement,

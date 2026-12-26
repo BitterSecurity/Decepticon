@@ -11,7 +11,7 @@ use super::kg_graph::{GraphTool, Step, Store, graph_tool, neo4j_store};
 use super::kg_recon::{Listener, cve_node, host_node, link_both, service_node};
 use super::kg_xml::{self, Element, PARSE_ERROR};
 use crate::python_call::Args;
-use crate::python_json::{caught, read_bytes};
+use crate::python_file::{caught, read_bytes};
 use crate::python_tool::strip;
 use crate::python_value::{int_text, prefix};
 use crate::reporting::kg::KnowledgeGraph;

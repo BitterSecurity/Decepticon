@@ -1,0 +1,2831 @@
+{
+ "python": [
+  "decepticon.tools.cloud.tools:CLOUD_TOOLS"
+ ],
+ "specs": {
+  "iam_policy_audit": {
+   "description": "Audit an AWS IAM policy JSON for privilege escalation primitives.\n\nFlags the Rhino Security Labs canonical privesc paths plus wildcard\naction/resource pairs.",
+   "properties": {
+    "policy_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "policy_json"
+   ]
+  },
+  "s3_buckets_from_text": {
+   "description": "Extract S3 bucket names referenced anywhere in ``text``.\n\nCovers ``s3://bucket``, ``bucket.s3.amazonaws.com`` virtual-hosted,\nand ``s3.amazonaws.com/bucket`` path-style. Agent follow-up:\nenumerate each for public listing / dangling CNAME / misconfig.",
+   "properties": {
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "text"
+   ]
+  },
+  "user_data_secrets": {
+   "description": "Scan EC2 user-data (or any cloud-init) for embedded secrets.",
+   "properties": {
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "text"
+   ]
+  },
+  "k8s_audit": {
+   "description": "Audit a Kubernetes manifest (pre-parsed JSON) for escape primitives.\n\nFlags: hostNetwork/PID/IPC, hostPath to / or docker.sock, privileged\ncontainers, dangerous caps (SYS_ADMIN, NET_ADMIN, ...), wildcard RBAC\nrules, plaintext env secrets.",
+   "properties": {
+    "manifest_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "manifest_json"
+   ]
+  },
+  "tfstate_audit": {
+   "description": "Audit a Terraform state file for plaintext secrets and sensitive outputs.",
+   "properties": {
+    "tfstate_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "tfstate_json"
+   ]
+  },
+  "metadata_endpoints": {
+   "description": "Return the canonical cloud metadata endpoint catalogue.\n\nPass a provider filter (aws / gcp / azure / oracle / alibaba /\ndigitalocean / kubernetes) to narrow the list.",
+   "properties": {
+    "provider": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": null
+  }
+ },
+ "cases": [
+  {
+   "tool": "iam_policy_audit",
+   "name": "admin policy",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"*\", \"Resource\": \"*\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "critical",
+      "title": "Wildcard Action on Wildcard Resource",
+      "detail": "Effect=Allow, Action=*, Resource=* — account takeover.",
+      "action": "*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "service wildcard",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:*\", \"Resource\": \"*\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "high",
+      "title": "Wildcard s3:* on all resources",
+      "detail": "All s3 actions allowed account-wide.",
+      "action": "s3:*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "service wildcard on one resource",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:*\", \"Resource\": \"arn:aws:s3:::b\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "every primitive",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [\"iam:CreateAccessKey\", \"iam:UpdateLoginProfile\", \"iam:PutUserPolicy\", \"iam:AttachUserPolicy\", \"iam:AttachRolePolicy\", \"iam:PutRolePolicy\", \"iam:CreatePolicyVersion\", \"iam:PassRole\", \"sts:AssumeRole\", \"lambda:CreateFunction\", \"lambda:UpdateFunctionCode\", \"ec2:RunInstances\"], \"Resource\": \"arn:x\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "critical",
+      "title": "IAM CreateAccessKey privilege escalation",
+      "detail": "Grants the ability to mint access keys for any user, including admins.",
+      "action": "iam:createaccesskey",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0002",
+      "severity": "critical",
+      "title": "IAM UpdateLoginProfile privilege escalation",
+      "detail": "Grants password reset for any user including admins — console takeover.",
+      "action": "iam:updateloginprofile",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0003",
+      "severity": "critical",
+      "title": "IAM PutUserPolicy privilege escalation",
+      "detail": "Can attach inline policies to any user, granting arbitrary permissions.",
+      "action": "iam:putuserpolicy",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0004",
+      "severity": "critical",
+      "title": "IAM AttachUserPolicy privilege escalation",
+      "detail": "Can attach managed policies to any user, including AdministratorAccess.",
+      "action": "iam:attachuserpolicy",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0005",
+      "severity": "critical",
+      "title": "IAM AttachRolePolicy privilege escalation",
+      "detail": "Can attach managed policies to any role, enabling role takeover.",
+      "action": "iam:attachrolepolicy",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0006",
+      "severity": "critical",
+      "title": "IAM PutRolePolicy privilege escalation",
+      "detail": "Can attach inline policies to any role — arbitrary permission grant.",
+      "action": "iam:putrolepolicy",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0007",
+      "severity": "high",
+      "title": "IAM CreatePolicyVersion with SetAsDefault",
+      "detail": "Can replace any managed policy version with an attacker-crafted one.",
+      "action": "iam:createpolicyversion",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0008",
+      "severity": "high",
+      "title": "iam:PassRole primitive",
+      "detail": "Dangerous when combined with compute services (lambda/ec2/ecs) to assume any role.",
+      "action": "iam:passrole",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0009",
+      "severity": "medium",
+      "title": "sts:AssumeRole grant",
+      "detail": "Direct role takeover if the trust policy allows the caller.",
+      "action": "sts:assumerole",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0010",
+      "severity": "high",
+      "title": "lambda:CreateFunction primitive",
+      "detail": "Dangerous paired with iam:PassRole — create a Lambda with any execution role.",
+      "action": "lambda:createfunction",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0011",
+      "severity": "high",
+      "title": "lambda:UpdateFunctionCode primitive",
+      "detail": "Replace a trusted Lambda's code — persistence + lateral movement.",
+      "action": "lambda:updatefunctioncode",
+      "resource": "arn:x"
+     },
+     {
+      "id": "iam-0012",
+      "severity": "high",
+      "title": "ec2:RunInstances primitive",
+      "detail": "Launch EC2 with an instance profile → role takeover via metadata.",
+      "action": "ec2:runinstances",
+      "resource": "arn:x"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "primitive with trailing star",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"iam:PassRole*\", \"Resource\": [\"a\", \"*\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "high",
+      "title": "iam:PassRole primitive",
+      "detail": "Dangerous when combined with compute services (lambda/ec2/ecs) to assume any role.",
+      "action": "iam:passrole*",
+      "resource": "a"
+     },
+     {
+      "id": "iam-0002",
+      "severity": "high",
+      "title": "iam:PassRole primitive",
+      "detail": "Dangerous when combined with compute services (lambda/ec2/ecs) to assume any role.",
+      "action": "iam:passrole*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "benign action",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"*\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "deny is skipped",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Deny\", \"Action\": \"*\", \"Resource\": \"*\"}, {\"Effect\": \"DENY\", \"Action\": \"*\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "effect defaults to allow",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Action\": \"*\"}, {\"Effect\": \"\", \"Action\": \"*\"}, {\"Effect\": \"aLLoW\", \"Action\": \"*\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "critical",
+      "title": "Wildcard Action on Wildcard Resource",
+      "detail": "Effect=Allow, Action=*, Resource=* — account takeover.",
+      "action": "*",
+      "resource": "*"
+     },
+     {
+      "id": "iam-0002",
+      "severity": "critical",
+      "title": "Wildcard Action on Wildcard Resource",
+      "detail": "Effect=Allow, Action=*, Resource=* — account takeover.",
+      "action": "*",
+      "resource": "*"
+     },
+     {
+      "id": "iam-0003",
+      "severity": "critical",
+      "title": "Wildcard Action on Wildcard Resource",
+      "detail": "Effect=Allow, Action=*, Resource=* — account takeover.",
+      "action": "*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "single statement map",
+   "args": {
+    "policy_json": "{\"Statement\": {\"Effect\": \"Allow\", \"Action\": \"*\"}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "critical",
+      "title": "Wildcard Action on Wildcard Resource",
+      "detail": "Effect=Allow, Action=*, Resource=* — account takeover.",
+      "action": "*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "no action means every action",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Resource\": \"*\"}, {\"Effect\": \"Allow\", \"Resource\": \"arn:x\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "critical",
+      "title": "Wildcard Action on Wildcard Resource",
+      "detail": "Effect=Allow, Action=*, Resource=* — account takeover.",
+      "action": "*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "empty and null actions grant nothing",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": []}, {\"Effect\": \"Allow\", \"Action\": null}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "not action on everything",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"NotAction\": [\"s3:Get*\", \"ec2:*\"], \"Resource\": \"*\"}, {\"Effect\": \"Allow\", \"NotAction\": []}, {\"Effect\": \"Allow\", \"NotAction\": \"iam:*\", \"Resource\": [\"arn:x\", \"*\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "high",
+      "title": "Allow NotAction on all resources (near-wildcard)",
+      "detail": "Effect=Allow with NotAction on Resource=* grants every action except: s3:Get*, ec2:* — effectively a near-wildcard privilege over the account.",
+      "action": "*",
+      "resource": "*"
+     },
+     {
+      "id": "iam-0002",
+      "severity": "high",
+      "title": "Allow NotAction on all resources (near-wildcard)",
+      "detail": "Effect=Allow with NotAction on Resource=* grants every action except: (none) — effectively a near-wildcard privilege over the account.",
+      "action": "*",
+      "resource": "*"
+     },
+     {
+      "id": "iam-0003",
+      "severity": "high",
+      "title": "Allow NotAction on all resources (near-wildcard)",
+      "detail": "Effect=Allow with NotAction on Resource=* grants every action except: iam:* — effectively a near-wildcard privilege over the account.",
+      "action": "*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "not action on one resource",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"NotAction\": \"s3:*\", \"Resource\": \"arn:x\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "action wins over not action",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:Get\", \"NotAction\": \"iam:*\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "actions that are not text",
+   "args": {
+    "policy_json": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [1, null, true, [\"*\"]], \"Resource\": [null, \"*\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "no statement",
+   "args": {
+    "policy_json": "{}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "null statement",
+   "args": {
+    "policy_json": "{\"Statement\":null}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "invalid json",
+   "args": {
+    "policy_json": "not json"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam.parse-error",
+      "severity": "info",
+      "title": "Not valid JSON",
+      "detail": "",
+      "action": null,
+      "resource": null
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "empty text",
+   "args": {
+    "policy_json": ""
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam.parse-error",
+      "severity": "info",
+      "title": "Not valid JSON",
+      "detail": "",
+      "action": null,
+      "resource": null
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "list document",
+   "args": {
+    "policy_json": "[]"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "text statement",
+   "args": {
+    "policy_json": "{\"Statement\":\"x\"}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "numeric effect",
+   "args": {
+    "policy_json": "{\"Statement\":{\"Effect\":1}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "null document",
+   "args": {
+    "policy_json": "null"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "iam_policy_audit",
+   "name": "duplicate keys keep the last",
+   "args": {
+    "policy_json": "{\"Statement\":[{\"Action\":\"s3:Get\",\"Action\":\"*\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "iam-0001",
+      "severity": "critical",
+      "title": "Wildcard Action on Wildcard Resource",
+      "detail": "Effect=Allow, Action=*, Resource=* — account takeover.",
+      "action": "*",
+      "resource": "*"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "three forms",
+   "args": {
+    "text": "aws s3 cp x s3://my-bucket/key\nhttps://assets.example.s3.amazonaws.com/a\nhttps://s3.eu-west-1.amazonaws.com/path-bucket/x https://b-1.s3-us-west-2.amazonaws.com"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 4,
+     "buckets": [
+      "my-bucket",
+      "assets.example",
+      "b-1",
+      "path-bucket"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "case and duplicates",
+   "args": {
+    "text": "S3://LOGS/ s3://logs/ s3://logs"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "buckets": [
+      "logs"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "end of text",
+   "args": {
+    "text": "s3://tail-bucket"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "buckets": [
+      "tail-bucket"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "before a final newline",
+   "args": {
+    "text": "s3://tail-bucket\n"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "buckets": [
+      "tail-bucket"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "newline in the middle",
+   "args": {
+    "text": "s3://not-last\nmore"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "buckets": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "other delimiters",
+   "args": {
+    "text": "s3://quoted\" s3://ab/ s3://a/ s3://-ab/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "buckets": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "length limits",
+   "args": {
+    "text": "s3://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ s3://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ s3://abc/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 2,
+     "buckets": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "abc"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "s3 itself",
+   "args": {
+    "text": "https://s3.s3.amazonaws.com/s3-x/ s3://s3s/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 2,
+     "buckets": [
+      "s3s",
+      "s3-x"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "preceded by a name character",
+   "args": {
+    "text": "xs3.amazonaws.com/hidden/ é-ok.s3.amazonaws.com"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "buckets": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "none",
+   "args": {
+    "text": "nothing here"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "buckets": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "empty",
+   "args": {
+    "text": ""
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "buckets": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "s3_buckets_from_text",
+   "name": "dotless i",
+   "args": {
+    "text": "s3://bıg-bucket/ s3://BİG-bucket/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 2,
+     "buckets": [
+      "bıg-bucket",
+      "bi̇g-bucket"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "user_data_secrets",
+   "name": "every kind",
+   "args": {
+    "text": "key=AKIAIOSFODNN7EXAMPLE\nsecret wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n-----BEGIN RSA PRIVATE KEY-----\n-----BEGIN PRIVATE KEY-----\ntok ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxoxb-synthetic-token\npassword: hunter22\nPASSWD=abcdef\npwd = 'quoted'"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 8,
+     "hits": [
+      {
+       "kind": "aws_access_key",
+       "snippet": "AKIAIOSFODNN7EXAMPLE"
+      },
+      {
+       "kind": "aws_secret_key",
+       "snippet": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+      },
+      {
+       "kind": "ssh_private_key",
+       "snippet": "-----BEGIN RSA PRIVATE KEY-----"
+      },
+      {
+       "kind": "ssh_private_key",
+       "snippet": "-----BEGIN PRIVATE KEY-----"
+      },
+      {
+       "kind": "github_token",
+       "snippet": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+       "kind": "slack_token",
+       "snippet": "xoxb-synthetic-token"
+      },
+      {
+       "kind": "password_literal",
+       "snippet": "password: hunter22"
+      },
+      {
+       "kind": "password_literal",
+       "snippet": "PASSWD=abcdef"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "user_data_secrets",
+   "name": "short password",
+   "args": {
+    "text": "password=abc"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "hits": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "user_data_secrets",
+   "name": "long value is cut",
+   "args": {
+    "text": "password=éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "hits": [
+      {
+       "kind": "password_literal",
+       "snippet": "password=ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "user_data_secrets",
+   "name": "control space",
+   "args": {
+    "text": "password\u001c=\u001csecret-1 password=abcdef\u001cx"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 2,
+     "hits": [
+      {
+       "kind": "password_literal",
+       "snippet": "password\u001c=\u001csecret-1"
+      },
+      {
+       "kind": "password_literal",
+       "snippet": "password=abcdef"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "user_data_secrets",
+   "name": "41 characters",
+   "args": {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "hits": [
+      {
+       "kind": "aws_secret_key",
+       "snippet": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "user_data_secrets",
+   "name": "none",
+   "args": {
+    "text": "#!/bin/sh\necho hi"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "hits": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "user_data_secrets",
+   "name": "empty",
+   "args": {
+    "text": ""
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "hits": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "host namespaces",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"hostNetwork\": true, \"hostPID\": true, \"hostIPC\": true}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostNetwork enabled",
+      "detail": "Pod shares the host's network namespace — escape surface."
+     },
+     {
+      "id": "k8s-0002",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     },
+     {
+      "id": "k8s-0003",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostIPC enabled",
+      "detail": "Pod shares the host's ipc namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "truthy is not true",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"hostNetwork\": 1, \"hostPID\": \"true\", \"hostIPC\": false}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "host paths",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"volumes\": [{\"hostPath\": {\"path\": \"/\"}}, {\"hostPath\": {\"path\": \"/var/run/docker.sock\"}}, {\"hostPath\": {\"path\": \"/var/lib/kubelet\"}}, {\"hostPath\": {\"path\": \"/proc\"}}, {\"hostPath\": {\"path\": \"/etc\"}}, {\"hostPath\": {\"path\": \"/root\"}}, {\"hostPath\": {\"path\": \"/var\"}}, {\"hostPath\": {\"path\": \"/var/run/x\"}}, {\"hostPath\": {\"path\": \"/proc/1\"}}, {\"hostPath\": {\"path\": \"/dev/sda\"}}, {\"hostPath\": {\"path\": \"/home\"}}, {\"hostPath\": {\"path\": \"/varlog\"}}, {\"hostPath\": {\"path\": \"\"}}, {\"hostPath\": {}}, {\"hostPath\": null}, {\"hostPath\": \"/\"}, {\"name\": \"v\"}, null, 3]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0002",
+      "severity": "critical",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /var/run/docker.sock",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0003",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /var/lib/kubelet",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0004",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /proc",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0005",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /etc",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0006",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /root",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0007",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /var",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0008",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /var/run/x",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0009",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /proc/1",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     },
+     {
+      "id": "k8s-0010",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPath volume at /dev/sda",
+      "detail": "Container can read/modify the host filesystem — likely container escape."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "host path is null",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"volumes\": [{\"hostPath\": {\"path\": null, \"type\": \"x\"}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "host path is a list",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"volumes\": [{\"hostPath\": {\"path\": []}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "privileged",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"privileged\": true, \"allowPrivilegeEscalation\": true, \"runAsUser\": 0}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "critical",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Container c privileged",
+      "detail": "privileged: true — full host device access and kernel caps."
+     },
+     {
+      "id": "k8s-0002",
+      "severity": "medium",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Container c allowPrivilegeEscalation",
+      "detail": "allowPrivilegeEscalation: true lets setuid binaries elevate within the container."
+     },
+     {
+      "id": "k8s-0003",
+      "severity": "medium",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Container c runs as root",
+      "detail": "No runAsNonRoot enforcement — default root inside container."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "not root",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"runAsNonRoot\": true, \"runAsUser\": 1000}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "root by non-root flag",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"runAsNonRoot\": false}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "medium",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Container c runs as root",
+      "detail": "No runAsNonRoot enforcement — default root inside container."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "user wins over non-root flag",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"runAsNonRoot\": false, \"runAsUser\": 5}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "false equals zero",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"runAsUser\": false}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "medium",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Container c runs as root",
+      "detail": "No runAsNonRoot enforcement — default root inside container."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "zero as a float",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"runAsUser\": 0.0}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "medium",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Container c runs as root",
+      "detail": "No runAsNonRoot enforcement — default root inside container."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "null user",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"runAsUser\": null, \"runAsNonRoot\": false}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "capabilities",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"capabilities\": {\"add\": [\"SYS_ADMIN\", \"net_admin\", \"CHOWN\", \"NET_RAW\", 5]}}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Dangerous capabilities: SYS_ADMIN, net_admin, NET_RAW",
+      "detail": "Granting these caps often enables container escape."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "capability text",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"capabilities\": {\"add\": \"SYS_ADMIN\"}}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "capabilities is a list",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"capabilities\": [\"SYS_ADMIN\"]}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "capability number",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"securityContext\": {\"capabilities\": {\"add\": 5}}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "env",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"env\": [{\"name\": \"DB_PASSWORD\", \"value\": \"synthetic\"}, {\"name\": \"Api\", \"value\": \"x\"}, {\"name\": \"TOKEN\", \"valueFrom\": {}}, {\"name\": \"KEY\", \"value\": \"\"}, {\"name\": \"HOST\", \"value\": \"h\"}, {\"value\": \"v\"}, \"x\", null]}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "medium",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Env var DB_PASSWORD has literal value",
+      "detail": "Secret-sounding env var with a plain value. Use valueFrom.secretKeyRef."
+     },
+     {
+      "id": "k8s-0002",
+      "severity": "medium",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Env var Api has literal value",
+      "detail": "Secret-sounding env var with a plain value. Use valueFrom.secretKeyRef."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "env name is null",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"env\": [{\"name\": null, \"value\": \"v\"}]}]}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "env name is null without a value",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"name\": \"c\", \"env\": [{\"name\": null}]}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "init containers",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [\"x\"], \"initContainers\": [{\"securityContext\": {\"privileged\": true}}]}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "critical",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "Container None privileged",
+      "detail": "privileged: true — full host device access and kernel caps."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "containers is a number",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": 5}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "bad init containers win",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"containers\": [{\"securityContext\": [1]}], \"initContainers\": 5}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template of Deployment",
+   "args": {
+    "manifest_json": "{\"kind\": \"Deployment\", \"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Deployment",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template of StatefulSet",
+   "args": {
+    "manifest_json": "{\"kind\": \"StatefulSet\", \"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "StatefulSet",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template of DaemonSet",
+   "args": {
+    "manifest_json": "{\"kind\": \"DaemonSet\", \"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "DaemonSet",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template of Job",
+   "args": {
+    "manifest_json": "{\"kind\": \"Job\", \"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Job",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template of ReplicaSet",
+   "args": {
+    "manifest_json": "{\"kind\": \"ReplicaSet\", \"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "ReplicaSet",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template of CronJob",
+   "args": {
+    "manifest_json": "{\"kind\": \"CronJob\", \"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "CronJob",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template of Service",
+   "args": {
+    "manifest_json": "{\"kind\": \"Service\", \"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "cron job",
+   "args": {
+    "manifest_json": "{\"kind\": \"CronJob\", \"spec\": {\"jobTemplate\": {\"spec\": {\"template\": {\"spec\": {\"hostPID\": true}}}}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "CronJob",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "deployment without a template",
+   "args": {
+    "manifest_json": "{\"kind\": \"Deployment\", \"spec\": {\"template\": {\"spec\": []}, \"jobTemplate\": null}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "template is text",
+   "args": {
+    "manifest_json": "{\"kind\": \"Job\", \"spec\": {\"template\": \"x\"}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "pod spec is text",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"spec\": \"x\"}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "workload spec is a list",
+   "args": {
+    "manifest_json": "{\"kind\": \"Job\", \"spec\": [1]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "wildcard role",
+   "args": {
+    "manifest_json": "{\"kind\": \"ClusterRole\", \"metadata\": {\"name\": \"r\"}, \"rules\": [{\"verbs\": [\"*\"], \"resources\": [\"*\"]}, {\"verbs\": [\"*\"], \"resources\": [\"*\"], \"apiGroups\": [\"apps\", \"it's\"]}, {\"verbs\": [\"GET\", \"*\"], \"resources\": [\"secrets\"]}, {\"verbs\": [\"Impersonate\"], \"resources\": [\"*\"]}, {\"verbs\": [\"*\"], \"resources\": [\"pods\"]}, {\"verbs\": [\"*\", \"impersonate\"], \"resources\": [\"pods\"]}, {}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "critical",
+      "kind": "ClusterRole",
+      "name": "r",
+      "namespace": null,
+      "title": "Wildcard RBAC rule",
+      "detail": "verbs=* resources=* apiGroups=[''] — cluster admin equivalent."
+     },
+     {
+      "id": "k8s-0002",
+      "severity": "critical",
+      "kind": "ClusterRole",
+      "name": "r",
+      "namespace": null,
+      "title": "Wildcard RBAC rule",
+      "detail": "verbs=* resources=* apiGroups=['apps', \"it's\"] — cluster admin equivalent."
+     },
+     {
+      "id": "k8s-0003",
+      "severity": "high",
+      "kind": "ClusterRole",
+      "name": "r",
+      "namespace": null,
+      "title": "Wildcard verbs on secrets",
+      "detail": "Any secret across the scope can be read and modified."
+     },
+     {
+      "id": "k8s-0004",
+      "severity": "high",
+      "kind": "ClusterRole",
+      "name": "r",
+      "namespace": null,
+      "title": "Impersonation allowed",
+      "detail": "impersonate verb allows assuming other subjects' identities."
+     },
+     {
+      "id": "k8s-0005",
+      "severity": "high",
+      "kind": "ClusterRole",
+      "name": "r",
+      "namespace": null,
+      "title": "Impersonation allowed",
+      "detail": "impersonate verb allows assuming other subjects' identities."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "role",
+   "args": {
+    "manifest_json": "{\"kind\": \"Role\", \"metadata\": {\"name\": \"r\"}, \"rules\": [{\"verbs\": [\"*\"], \"resources\": [\"*\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "critical",
+      "kind": "Role",
+      "name": "r",
+      "namespace": null,
+      "title": "Wildcard RBAC rule",
+      "detail": "verbs=* resources=* apiGroups=[''] — cluster admin equivalent."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "role binding is ignored",
+   "args": {
+    "manifest_json": "{\"kind\": \"RoleBinding\", \"metadata\": {\"name\": \"r\"}, \"rules\": [{\"verbs\": [\"*\"], \"resources\": [\"*\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "resources text",
+   "args": {
+    "manifest_json": "{\"kind\": \"ClusterRole\", \"metadata\": {\"name\": \"r\"}, \"rules\": [{\"verbs\": \"*\", \"resources\": \"mysecrets\", \"apiGroups\": \"g\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "ClusterRole",
+      "name": "r",
+      "namespace": null,
+      "title": "Wildcard verbs on secrets",
+      "detail": "Any secret across the scope can be read and modified."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "resources number",
+   "args": {
+    "manifest_json": "{\"kind\": \"ClusterRole\", \"metadata\": {\"name\": \"r\"}, \"rules\": [{\"verbs\": [\"*\"], \"resources\": 5}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "numeric verb",
+   "args": {
+    "manifest_json": "{\"kind\": \"ClusterRole\", \"metadata\": {\"name\": \"r\"}, \"rules\": [{\"verbs\": [1]}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "rule is text",
+   "args": {
+    "manifest_json": "{\"kind\": \"ClusterRole\", \"metadata\": {\"name\": \"r\"}, \"rules\": [\"x\"]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "rules is a map",
+   "args": {
+    "manifest_json": "{\"kind\": \"Role\", \"rules\": {\"a\": 1}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "list kind",
+   "args": {
+    "manifest_json": "{\"kind\": \"List\", \"items\": [{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"hostPID\": true}}, \"x\", {\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"hostIPC\": true}}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     },
+     {
+      "id": "k8s-0002",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostIPC enabled",
+      "detail": "Pod shares the host's ipc namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "list kind without items",
+   "args": {
+    "manifest_json": "{\"kind\": \"List\"}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "list kind with a number",
+   "args": {
+    "manifest_json": "{\"kind\": \"List\", \"items\": 5}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "array",
+   "args": {
+    "manifest_json": "[{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"hostPID\": true}}, 1]"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "p",
+      "namespace": "ns",
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "array does not open a list kind",
+   "args": {
+    "manifest_json": "[{\"kind\": \"List\", \"items\": [{\"kind\": \"Pod\", \"metadata\": {\"name\": \"p\", \"namespace\": \"ns\"}, \"spec\": {\"hostPID\": true}}]}]"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "no metadata",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"spec\": {\"hostPID\": true}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s-0001",
+      "severity": "high",
+      "kind": "Pod",
+      "name": "?",
+      "namespace": null,
+      "title": "hostPID enabled",
+      "detail": "Pod shares the host's pid namespace — escape surface."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "metadata is a list",
+   "args": {
+    "manifest_json": "{\"kind\": \"Pod\", \"metadata\": [1]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "kind is missing or odd",
+   "args": {
+    "manifest_json": "[{\"spec\": {\"hostPID\": true}}, {\"kind\": [\"Pod\"]}, {\"kind\": null}]"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "yaml",
+   "args": {
+    "manifest_json": "kind: Pod"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s.parse-error",
+      "severity": "info",
+      "kind": "?",
+      "name": "?",
+      "namespace": null,
+      "title": "Not valid JSON (YAML not parsed here)",
+      "detail": ""
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "empty",
+   "args": {
+    "manifest_json": ""
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "id": "k8s.parse-error",
+      "severity": "info",
+      "kind": "?",
+      "name": "?",
+      "namespace": null,
+      "title": "Not valid JSON (YAML not parsed here)",
+      "detail": ""
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "number",
+   "args": {
+    "manifest_json": "5"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "null",
+   "args": {
+    "manifest_json": "null"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "k8s_audit",
+   "name": "empty map",
+   "args": {
+    "manifest_json": "{}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "full state",
+   "args": {
+    "tfstate_json": "{\"version\": 4, \"terraform_version\": \"1.5.0\", \"backend\": {\"type\": \"s3\"}, \"outputs\": {\"pw\": {\"value\": \"x\", \"sensitive\": true}, \"url\": {\"value\": \"u\"}}, \"resources\": [{\"mode\": \"managed\", \"type\": \"aws_db\", \"name\": \"db\", \"provider\": \"aws\", \"instances\": [{\"attributes\": {\"password\": \"synthetic\", \"username\": \"u\"}}]}, {\"provider\": \"aws\"}, {\"provider\": \"gcp\", \"type\": null}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": 4,
+     "terraform_version": "1.5.0",
+     "backend": "s3",
+     "resources": 3,
+     "providers": [
+      "aws",
+      "gcp"
+     ],
+     "outputs": [
+      "pw",
+      "url"
+     ],
+     "sensitive_outputs": [
+      "pw"
+     ],
+     "secrets_found": 1,
+     "findings": [
+      {
+       "kind": "sensitive_output",
+       "resource": "output.pw",
+       "detail": "Output marked sensitive — value stored in cleartext in state.",
+       "severity": "high"
+      },
+      {
+       "kind": "plaintext_secret",
+       "resource": "managed.aws_db.db",
+       "detail": "password contains a plaintext value",
+       "severity": "high"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "nested secrets",
+   "args": {
+    "tfstate_json": "{\"resources\": [{\"instances\": [{\"attributes\": {\"TOKEN\": \"t\", \"a\": {\"client_secret\": \"s\", \"list\": [{\"api_key\": \"k\"}, [\"x\"]]}, \"secret\": \"\", \"private_key\": 5, \"jwt_secret\": {\"token\": \"x\"}, \"\": {\"passwd\": \"p\"}}}, {\"attributes\": null}, {}]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": null,
+     "terraform_version": null,
+     "backend": null,
+     "resources": 1,
+     "providers": [],
+     "outputs": [],
+     "sensitive_outputs": [],
+     "secrets_found": 5,
+     "findings": [
+      {
+       "kind": "plaintext_secret",
+       "resource": "?.?.?",
+       "detail": "TOKEN contains a plaintext value",
+       "severity": "high"
+      },
+      {
+       "kind": "plaintext_secret",
+       "resource": "?.?.?",
+       "detail": "a.client_secret contains a plaintext value",
+       "severity": "high"
+      },
+      {
+       "kind": "plaintext_secret",
+       "resource": "?.?.?",
+       "detail": "a.list[0].api_key contains a plaintext value",
+       "severity": "high"
+      },
+      {
+       "kind": "plaintext_secret",
+       "resource": "?.?.?",
+       "detail": "jwt_secret.token contains a plaintext value",
+       "severity": "high"
+      },
+      {
+       "kind": "plaintext_secret",
+       "resource": "?.?.?",
+       "detail": "passwd contains a plaintext value",
+       "severity": "high"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "attributes list",
+   "args": {
+    "tfstate_json": "{\"resources\": [{\"instances\": [{\"attributes\": [{\"secret\": \"s\"}]}]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": null,
+     "terraform_version": null,
+     "backend": null,
+     "resources": 1,
+     "providers": [],
+     "outputs": [],
+     "sensitive_outputs": [],
+     "secrets_found": 1,
+     "findings": [
+      {
+       "kind": "plaintext_secret",
+       "resource": "?.?.?",
+       "detail": "[0].secret contains a plaintext value",
+       "severity": "high"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "empty map",
+   "args": {
+    "tfstate_json": "{}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": null,
+     "terraform_version": null,
+     "backend": null,
+     "resources": 0,
+     "providers": [],
+     "outputs": [],
+     "sensitive_outputs": [],
+     "secrets_found": 0,
+     "findings": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "invalid json",
+   "args": {
+    "tfstate_json": "{"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": null,
+     "terraform_version": null,
+     "backend": null,
+     "resources": 0,
+     "providers": [],
+     "outputs": [],
+     "sensitive_outputs": [],
+     "secrets_found": 0,
+     "findings": [
+      {
+       "kind": "parse-error",
+       "resource": "-",
+       "detail": "Invalid JSON",
+       "severity": "medium"
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "list",
+   "args": {
+    "tfstate_json": "[]"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "null fields",
+   "args": {
+    "tfstate_json": "{\"version\":null,\"backend\":null,\"outputs\":null,\"resources\":null}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": null,
+     "terraform_version": null,
+     "backend": null,
+     "resources": 0,
+     "providers": [],
+     "outputs": [],
+     "sensitive_outputs": [],
+     "secrets_found": 0,
+     "findings": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "version of any type",
+   "args": {
+    "tfstate_json": "{\"version\":[1.50],\"terraform_version\":{\"a\":1}}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": [
+      1.5
+     ],
+     "terraform_version": {
+      "a": 1
+     },
+     "backend": null,
+     "resources": 0,
+     "providers": [],
+     "outputs": [],
+     "sensitive_outputs": [],
+     "secrets_found": 0,
+     "findings": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "backend is text",
+   "args": {
+    "tfstate_json": "{\"backend\":\"s3\"}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "outputs is a list",
+   "args": {
+    "tfstate_json": "{\"outputs\":[1]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "output is text",
+   "args": {
+    "tfstate_json": "{\"outputs\":{\"a\":\"b\"}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "resource is text",
+   "args": {
+    "tfstate_json": "{\"resources\":[\"x\"]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "resources is a map",
+   "args": {
+    "tfstate_json": "{\"resources\":{\"a\":1}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "instance is text",
+   "args": {
+    "tfstate_json": "{\"resources\":[{\"instances\":\"x\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "provider is a list",
+   "args": {
+    "tfstate_json": "{\"resources\":[{\"provider\":[\"x\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "providers of two types",
+   "args": {
+    "tfstate_json": "{\"resources\":[{\"provider\":\"x\"},{\"provider\":1}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "tfstate_audit",
+   "name": "numeric providers",
+   "args": {
+    "tfstate_json": "{\"resources\":[{\"provider\":10},{\"provider\":9},{\"provider\":10}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "version": null,
+     "terraform_version": null,
+     "backend": null,
+     "resources": 3,
+     "providers": [
+      9,
+      10
+     ],
+     "outputs": [],
+     "sensitive_outputs": [],
+     "secrets_found": 0,
+     "findings": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider none",
+   "args": {
+    "provider": ""
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 11,
+     "endpoints": [
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+       "method": "GET",
+       "headers": {},
+       "yields": "IAM role name (v1)",
+       "notes": "IMDSv1 — often blocked. Redirect chains sometimes bypass IMDSv2."
+      },
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/api/token",
+       "method": "PUT",
+       "headers": {
+        "X-aws-ec2-metadata-token-ttl-seconds": "21600"
+       },
+       "yields": "IMDSv2 session token",
+       "notes": ""
+      },
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/user-data",
+       "method": "GET",
+       "headers": {},
+       "yields": "EC2 user-data (often contains boot secrets)",
+       "notes": ""
+      },
+      {
+       "provider": "gcp",
+       "url": "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+       "method": "GET",
+       "headers": {
+        "Metadata-Flavor": "Google"
+       },
+       "yields": "Service account OAuth2 token",
+       "notes": ""
+      },
+      {
+       "provider": "gcp",
+       "url": "http://metadata.google.internal/computeMetadata/v1/instance/attributes/?recursive=true",
+       "method": "GET",
+       "headers": {
+        "Metadata-Flavor": "Google"
+       },
+       "yields": "Instance attributes (startup scripts, env)",
+       "notes": ""
+      },
+      {
+       "provider": "azure",
+       "url": "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/",
+       "method": "GET",
+       "headers": {
+        "Metadata": "true"
+       },
+       "yields": "Managed identity token (ARM)",
+       "notes": ""
+      },
+      {
+       "provider": "azure",
+       "url": "http://169.254.169.254/metadata/instance?api-version=2021-02-01",
+       "method": "GET",
+       "headers": {
+        "Metadata": "true"
+       },
+       "yields": "Instance compute metadata",
+       "notes": ""
+      },
+      {
+       "provider": "digitalocean",
+       "url": "http://169.254.169.254/metadata/v1/",
+       "method": "GET",
+       "headers": {},
+       "yields": "Droplet metadata root",
+       "notes": ""
+      },
+      {
+       "provider": "alibaba",
+       "url": "http://100.100.100.200/latest/meta-data/",
+       "method": "GET",
+       "headers": {},
+       "yields": "Alibaba ECS metadata",
+       "notes": ""
+      },
+      {
+       "provider": "oracle",
+       "url": "http://169.254.169.254/opc/v1/instance/",
+       "method": "GET",
+       "headers": {
+        "Authorization": "Bearer Oracle"
+       },
+       "yields": "OCI instance metadata",
+       "notes": ""
+      },
+      {
+       "provider": "kubernetes",
+       "url": "https://kubernetes.default.svc/api/v1/namespaces/default/secrets",
+       "method": "GET",
+       "headers": {},
+       "yields": "Namespace secret list (if SA token is mounted)",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider aws",
+   "args": {
+    "provider": "aws"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 3,
+     "endpoints": [
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+       "method": "GET",
+       "headers": {},
+       "yields": "IAM role name (v1)",
+       "notes": "IMDSv1 — often blocked. Redirect chains sometimes bypass IMDSv2."
+      },
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/api/token",
+       "method": "PUT",
+       "headers": {
+        "X-aws-ec2-metadata-token-ttl-seconds": "21600"
+       },
+       "yields": "IMDSv2 session token",
+       "notes": ""
+      },
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/user-data",
+       "method": "GET",
+       "headers": {},
+       "yields": "EC2 user-data (often contains boot secrets)",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider gcp",
+   "args": {
+    "provider": "gcp"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 2,
+     "endpoints": [
+      {
+       "provider": "gcp",
+       "url": "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+       "method": "GET",
+       "headers": {
+        "Metadata-Flavor": "Google"
+       },
+       "yields": "Service account OAuth2 token",
+       "notes": ""
+      },
+      {
+       "provider": "gcp",
+       "url": "http://metadata.google.internal/computeMetadata/v1/instance/attributes/?recursive=true",
+       "method": "GET",
+       "headers": {
+        "Metadata-Flavor": "Google"
+       },
+       "yields": "Instance attributes (startup scripts, env)",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider azure",
+   "args": {
+    "provider": "azure"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 2,
+     "endpoints": [
+      {
+       "provider": "azure",
+       "url": "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/",
+       "method": "GET",
+       "headers": {
+        "Metadata": "true"
+       },
+       "yields": "Managed identity token (ARM)",
+       "notes": ""
+      },
+      {
+       "provider": "azure",
+       "url": "http://169.254.169.254/metadata/instance?api-version=2021-02-01",
+       "method": "GET",
+       "headers": {
+        "Metadata": "true"
+       },
+       "yields": "Instance compute metadata",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider oracle",
+   "args": {
+    "provider": "oracle"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "endpoints": [
+      {
+       "provider": "oracle",
+       "url": "http://169.254.169.254/opc/v1/instance/",
+       "method": "GET",
+       "headers": {
+        "Authorization": "Bearer Oracle"
+       },
+       "yields": "OCI instance metadata",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider alibaba",
+   "args": {
+    "provider": "alibaba"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "endpoints": [
+      {
+       "provider": "alibaba",
+       "url": "http://100.100.100.200/latest/meta-data/",
+       "method": "GET",
+       "headers": {},
+       "yields": "Alibaba ECS metadata",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider digitalocean",
+   "args": {
+    "provider": "digitalocean"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "endpoints": [
+      {
+       "provider": "digitalocean",
+       "url": "http://169.254.169.254/metadata/v1/",
+       "method": "GET",
+       "headers": {},
+       "yields": "Droplet metadata root",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider kubernetes",
+   "args": {
+    "provider": "kubernetes"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 1,
+     "endpoints": [
+      {
+       "provider": "kubernetes",
+       "url": "https://kubernetes.default.svc/api/v1/namespaces/default/secrets",
+       "method": "GET",
+       "headers": {},
+       "yields": "Namespace secret list (if SA token is mounted)",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "provider AWS",
+   "args": {
+    "provider": "AWS"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 0,
+     "endpoints": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "metadata_endpoints",
+   "name": "default",
+   "args": {},
+   "files": {},
+   "expected": {
+    "output": {
+     "count": 11,
+     "endpoints": [
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+       "method": "GET",
+       "headers": {},
+       "yields": "IAM role name (v1)",
+       "notes": "IMDSv1 — often blocked. Redirect chains sometimes bypass IMDSv2."
+      },
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/api/token",
+       "method": "PUT",
+       "headers": {
+        "X-aws-ec2-metadata-token-ttl-seconds": "21600"
+       },
+       "yields": "IMDSv2 session token",
+       "notes": ""
+      },
+      {
+       "provider": "aws",
+       "url": "http://169.254.169.254/latest/user-data",
+       "method": "GET",
+       "headers": {},
+       "yields": "EC2 user-data (often contains boot secrets)",
+       "notes": ""
+      },
+      {
+       "provider": "gcp",
+       "url": "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+       "method": "GET",
+       "headers": {
+        "Metadata-Flavor": "Google"
+       },
+       "yields": "Service account OAuth2 token",
+       "notes": ""
+      },
+      {
+       "provider": "gcp",
+       "url": "http://metadata.google.internal/computeMetadata/v1/instance/attributes/?recursive=true",
+       "method": "GET",
+       "headers": {
+        "Metadata-Flavor": "Google"
+       },
+       "yields": "Instance attributes (startup scripts, env)",
+       "notes": ""
+      },
+      {
+       "provider": "azure",
+       "url": "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/",
+       "method": "GET",
+       "headers": {
+        "Metadata": "true"
+       },
+       "yields": "Managed identity token (ARM)",
+       "notes": ""
+      },
+      {
+       "provider": "azure",
+       "url": "http://169.254.169.254/metadata/instance?api-version=2021-02-01",
+       "method": "GET",
+       "headers": {
+        "Metadata": "true"
+       },
+       "yields": "Instance compute metadata",
+       "notes": ""
+      },
+      {
+       "provider": "digitalocean",
+       "url": "http://169.254.169.254/metadata/v1/",
+       "method": "GET",
+       "headers": {},
+       "yields": "Droplet metadata root",
+       "notes": ""
+      },
+      {
+       "provider": "alibaba",
+       "url": "http://100.100.100.200/latest/meta-data/",
+       "method": "GET",
+       "headers": {},
+       "yields": "Alibaba ECS metadata",
+       "notes": ""
+      },
+      {
+       "provider": "oracle",
+       "url": "http://169.254.169.254/opc/v1/instance/",
+       "method": "GET",
+       "headers": {
+        "Authorization": "Bearer Oracle"
+       },
+       "yields": "OCI instance metadata",
+       "notes": ""
+      },
+      {
+       "provider": "kubernetes",
+       "url": "https://kubernetes.default.svc/api/v1/namespaces/default/secrets",
+       "method": "GET",
+       "headers": {},
+       "yields": "Namespace secret list (if SA token is mounted)",
+       "notes": ""
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  }
+ ]
+}

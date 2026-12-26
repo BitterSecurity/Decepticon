@@ -1,446 +1,569 @@
-//! Python's `json.loads`, file access and their error messages, for ported tools
-//! that show those messages to the model.
+//! Python `json.loads`, `json.dumps`, `repr` and the container operations that
+//! ported tools apply to loaded values.
+//!
+//! Numbers are stored in Python's text form, so `1e5` prints as `100000.0`.
+//! `NaN`, infinities and floats that overflow to them become `null`, because a
+//! JSON value cannot hold them, and lone surrogate escapes become U+FFFD.
 
-use std::fs;
-use std::io::ErrorKind;
-use std::path::{Component, Path, PathBuf};
+use std::fmt;
 
 use quantum_agent_harness::prelude::Fail;
+use quantum_agent_harness::quantum_agent::pycompat::py_float;
 use serde_json::{Map, Number, Value};
+use unicode_general_category::{GeneralCategory, get_general_category};
 
-use crate::evidence::{python_repr, python_repr_str};
-use crate::python_tool::python_error;
-use crate::research::shared_notes::dump_string;
+use crate::python_tool::{python_error, type_name};
 
-/// The classes `except OSError` catches, as produced by [`os_fail`].
-pub(crate) const OS_ERRORS: [&str; 5] = [
-    "OSError",
-    "FileNotFoundError",
-    "PermissionError",
-    "IsADirectoryError",
-    "NotADirectoryError",
-];
-const JSON_ERROR: &str = "JSONDecodeError";
-/// Nesting Python would still accept; deeper input risks this thread's stack.
+/// Nesting that `loads` accepts, chosen to fit a 2 MiB worker stack.
 const MAX_DEPTH: usize = 500;
+/// Python refuses to convert longer integers.
+const MAX_INT_DIGITS: usize = 4300;
 
-/// Python `except (OSError, <kinds>) as e`: gives `str(e)`, or passes the error on.
-pub(crate) fn caught(error: Fail, kinds: &[&str]) -> Result<String, Fail> {
-    match error {
-        Fail::Py(kind, message) if OS_ERRORS.contains(&kind) || kinds.contains(&kind) => {
-            Ok(message)
-        }
-        other => Err(other),
+#[derive(Debug, PartialEq)]
+pub(crate) struct JsonError {
+    /// The Python exception type.
+    pub(crate) kind: &'static str,
+    message: String,
+}
+
+impl fmt::Display for JsonError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
     }
 }
 
-/// Python `pathlib.Path(text)`, which drops `.` parts and repeated slashes.
-pub(crate) fn python_path(text: &str) -> PathBuf {
-    let path: PathBuf = Path::new(text).components().collect();
-    if path.as_os_str().is_empty() {
-        PathBuf::from(".")
-    } else {
-        path
+impl JsonError {
+    pub(crate) fn is_decode_error(&self) -> bool {
+        self.kind == "JSONDecodeError"
     }
 }
 
-/// Python `Path(text).resolve()`: links are followed, missing parts are kept.
-pub(crate) fn resolve(text: &str) -> Result<PathBuf, Fail> {
-    let start = std::env::current_dir().map_err(|error| os_fail(&error, Path::new(".")))?;
-    let mut resolved = PathBuf::new();
-    for part in start.join(text).components() {
-        match part {
-            Component::ParentDir => {
-                resolved.pop();
-            }
-            part => resolved.push(part),
-        }
-        if resolved.is_symlink()
-            && let Ok(target) = resolved.canonicalize()
-        {
-            resolved = target;
-        }
-    }
-    Ok(resolved)
-}
-
-/// The paths in a directory, in the order the system lists them.
-pub(crate) fn read_dir(path: &Path) -> Result<Vec<PathBuf>, Fail> {
-    fs::read_dir(path)
-        .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect())
-        .map_err(|error| os_fail(&error, path))
-}
-
-fn os_fail(error: &std::io::Error, path: &Path) -> Fail {
-    let kind = match error.kind() {
-        ErrorKind::NotFound => "FileNotFoundError",
-        ErrorKind::PermissionDenied => "PermissionError",
-        ErrorKind::IsADirectory => "IsADirectoryError",
-        ErrorKind::NotADirectory => "NotADirectoryError",
-        _ => "OSError",
-    };
-    let text = error.to_string();
-    let reason = text.split(" (os error").next().unwrap_or(&text);
-    let path = python_repr_str(&path.to_string_lossy());
-    let message = match error.raw_os_error() {
-        Some(code) => format!("[Errno {code}] {reason}: {path}"),
-        None => text.clone(),
-    };
-    python_error(kind, message)
-}
-
-pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, Fail> {
-    fs::read(path).map_err(|error| os_fail(&error, path))
-}
-
-fn decode(bytes: Vec<u8>) -> Result<String, Fail> {
-    String::from_utf8(bytes).map_err(|error| {
-        let start = error.utf8_error().valid_up_to();
-        let bytes = error.as_bytes();
-        let (end, reason) = match error.utf8_error().error_len() {
-            None => (bytes.len(), "unexpected end of data"),
-            Some(length) if matches!(bytes[start], 0xc2..=0xf4) => {
-                (start + length, "invalid continuation byte")
-            }
-            Some(length) => (start + length, "invalid start byte"),
-        };
-        let place = if end - start == 1 {
-            format!("byte 0x{:02x} in position {start}", bytes[start])
-        } else {
-            format!("bytes in position {start}-{}", end - 1)
-        };
-        python_error(
-            "UnicodeDecodeError",
-            format!("'utf-8' codec can't decode {place}: {reason}"),
-        )
-    })
-}
-
-fn universal_newlines(text: &str) -> String {
-    text.replace("\r\n", "\n").replace('\r', "\n")
-}
-
-/// Python `path.read_text(encoding="utf-8")`.
-pub(crate) fn read_text(path: &Path) -> Result<String, Fail> {
-    decode(read_bytes(path)?).map(|text| universal_newlines(&text))
-}
-
-/// Python `path.read_text(encoding="utf-8", errors="replace")`.
-pub(crate) fn read_text_lossy(path: &Path) -> Result<String, Fail> {
-    Ok(universal_newlines(&String::from_utf8_lossy(&read_bytes(
-        path,
-    )?)))
-}
-
-/// Python `str.splitlines()`.
-pub(crate) fn splitlines(text: &str) -> Vec<&str> {
-    let is_break = |ch: char| {
-        matches!(
-            ch,
-            '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}'
-                ..='\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}'
-        )
-    };
-    let mut lines = Vec::new();
-    let mut rest = text;
-    while let Some(end) = rest.find(is_break) {
-        lines.push(&rest[..end]);
-        let ended = &rest[end..];
-        let width = if ended.starts_with("\r\n") {
-            2
-        } else {
-            ended.chars().next().map_or(1, char::len_utf8)
-        };
-        rest = &ended[width..];
-    }
-    if !rest.is_empty() {
-        lines.push(rest);
-    }
-    lines
-}
-
-/// Python `json.dumps(value)`: one line, ASCII only. Unlike `dump_line`, it keeps
-/// integers beyond 64 bits exact.
-pub(crate) fn dumps(value: &Value) -> String {
-    match value {
-        Value::String(text) => dump_string(text, true),
-        Value::Array(items) => {
-            let items: Vec<_> = items.iter().map(dumps).collect();
-            format!("[{}]", items.join(", "))
-        }
-        Value::Object(map) => {
-            let items: Vec<_> = map
-                .iter()
-                .map(|(key, item)| format!("{}: {}", dump_string(key, true), dumps(item)))
-                .collect();
-            format!("{{{}}}", items.join(", "))
-        }
-        Value::Null => "null".into(),
-        Value::Bool(flag) => flag.to_string(),
-        // Floats print alike in `json.dumps` and `repr`.
-        Value::Number(_) => python_repr(value),
+impl From<JsonError> for Fail {
+    fn from(error: JsonError) -> Self {
+        python_error(error.kind, error.message)
     }
 }
 
-/// Python `json.loads`. JSON values that Rust cannot hold differ: `NaN` and
-/// infinities become `null`, unpaired surrogates become U+FFFD.
-pub(crate) fn loads(text: &str) -> Result<Value, Fail> {
-    let mut decoder = Decoder {
-        text: text.chars().collect(),
-        at: 0,
-    };
-    if decoder.peek() == Some('\u{feff}') {
-        return Err(decoder.error("Unexpected UTF-8 BOM (decode using utf-8-sig)", 0));
-    }
-    decoder.space();
-    let value = decoder.value(0)?;
-    decoder.space();
-    if decoder.at != decoder.text.len() {
-        return Err(decoder.error("Extra data", decoder.at));
+type Parsed<T> = Result<T, JsonError>;
+
+struct Parser<'a> {
+    text: &'a str,
+    bytes: &'a [u8],
+    at: usize,
+    non_finite: bool,
+}
+
+/// Python `json.loads(text)`.
+pub(crate) fn loads(text: &str) -> Parsed<Value> {
+    Parser::new(text).document()
+}
+
+/// `loads` that fails with `ValueError` on numbers `json.dumps(allow_nan=False)`
+/// refuses to write.
+pub(crate) fn loads_finite(text: &str) -> Parsed<Value> {
+    let mut parser = Parser::new(text);
+    let value = parser.document()?;
+    if parser.non_finite {
+        return Err(JsonError {
+            kind: "ValueError",
+            message: "Out of range float values are not JSON compliant".into(),
+        });
     }
     Ok(value)
 }
 
-struct Decoder {
-    text: Vec<char>,
-    at: usize,
+/// Python `json.loads(data)` for a UTF-8 body.
+pub(crate) fn loads_bytes(data: &[u8]) -> Parsed<Value> {
+    let data = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
+    let text = std::str::from_utf8(data).map_err(|error| JsonError {
+        kind: "UnicodeDecodeError",
+        message: error.to_string(),
+    })?;
+    loads(text)
 }
 
-impl Decoder {
-    fn peek(&self) -> Option<char> {
-        self.text.get(self.at).copied()
+impl<'a> Parser<'a> {
+    fn new(text: &'a str) -> Self {
+        Self {
+            text,
+            bytes: text.as_bytes(),
+            at: 0,
+            non_finite: false,
+        }
+    }
+
+    fn error<T>(&self, message: &str, at: usize) -> Parsed<T> {
+        let before = &self.text[..at];
+        let line = before.matches('\n').count() + 1;
+        let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+        let position = before.chars().count();
+        Err(JsonError {
+            kind: "JSONDecodeError",
+            message: format!("{message}: line {line} column {column} (char {position})"),
+        })
+    }
+
+    fn document(&mut self) -> Parsed<Value> {
+        if self.text.starts_with('\u{feff}') {
+            return self.error("Unexpected UTF-8 BOM (decode using utf-8-sig)", 0);
+        }
+        self.space();
+        let value = self.value(0)?;
+        self.space();
+        if self.at != self.bytes.len() {
+            return self.error("Extra data", self.at);
+        }
+        Ok(value)
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(self.at).copied()
     }
 
     fn space(&mut self) {
-        while matches!(self.peek(), Some(' ' | '\t' | '\n' | '\r')) {
+        while matches!(self.peek(), Some(b' ' | b'\t' | b'\n' | b'\r')) {
             self.at += 1;
         }
     }
 
-    fn error(&self, reason: &str, at: usize) -> Fail {
-        let before = &self.text[..at.min(self.text.len())];
-        let line = before.iter().filter(|ch| **ch == '\n').count() + 1;
-        let column = match before.iter().rposition(|ch| *ch == '\n') {
-            Some(newline) => at - newline,
-            None => at + 1,
-        };
-        python_error(
-            JSON_ERROR,
-            format!("{reason}: line {line} column {column} (char {at})"),
-        )
-    }
-
-    fn literal(&mut self, word: &str) -> bool {
-        let found = self.text[self.at..]
-            .iter()
-            .copied()
-            .take(word.len())
-            .eq(word.chars());
-        if found {
-            self.at += word.len();
-        }
-        found
-    }
-
-    fn value(&mut self, depth: usize) -> Result<Value, Fail> {
+    fn value(&mut self, depth: usize) -> Parsed<Value> {
         if depth > MAX_DEPTH {
-            return Err(python_error(
-                "RecursionError",
-                "maximum recursion depth exceeded while decoding a JSON document",
-            ));
+            return Err(JsonError {
+                kind: "RecursionError",
+                message: "maximum recursion depth exceeded while decoding JSON".into(),
+            });
         }
         match self.peek() {
-            Some('"') => self.string().map(Value::String),
-            Some('{') => self.object(depth),
-            Some('[') => self.array(depth),
+            Some(b'"') => self.string().map(Value::String),
+            Some(b'{') => self.object(depth),
+            Some(b'[') => self.array(depth),
             _ => self.scalar(),
         }
     }
 
-    fn scalar(&mut self) -> Result<Value, Fail> {
+    fn scalar(&mut self) -> Parsed<Value> {
+        let rest = &self.bytes[self.at..];
         for (word, value) in [
             ("null", Value::Null),
             ("true", Value::Bool(true)),
             ("false", Value::Bool(false)),
-            ("NaN", Value::Null),
-            ("Infinity", Value::Null),
-            ("-Infinity", Value::Null),
         ] {
-            if self.literal(word) {
+            if rest.starts_with(word.as_bytes()) {
+                self.at += word.len();
                 return Ok(value);
+            }
+        }
+        for word in ["NaN", "Infinity", "-Infinity"] {
+            if rest.starts_with(word.as_bytes()) {
+                self.at += word.len();
+                self.non_finite = true;
+                return Ok(Value::Null);
             }
         }
         self.number()
     }
 
-    fn digits(&self, from: usize) -> usize {
-        self.text[from..]
-            .iter()
-            .take_while(|ch| ch.is_ascii_digit())
-            .count()
+    fn digits(&self, mut at: usize) -> usize {
+        while self.bytes.get(at).is_some_and(u8::is_ascii_digit) {
+            at += 1;
+        }
+        at
     }
 
-    fn number(&mut self) -> Result<Value, Fail> {
+    fn number(&mut self) -> Parsed<Value> {
         let start = self.at;
-        let mut end = start + usize::from(self.peek() == Some('-'));
-        let whole = self.digits(end);
-        if whole == 0 {
-            return Err(self.error("Expecting value", start));
+        let first = start + usize::from(self.peek() == Some(b'-'));
+        let whole = match self.bytes.get(first) {
+            Some(b'0') => first + 1,
+            Some(b'1'..=b'9') => self.digits(first),
+            _ => return self.error("Expecting value", start),
+        };
+        let mut end = whole;
+        if self.bytes.get(end) == Some(&b'.') && self.digits(end + 1) > end + 1 {
+            end = self.digits(end + 1);
         }
-        end += if self.text[end] == '0' { 1 } else { whole };
-        let integer_end = end;
-        if self.text.get(end) == Some(&'.') && self.digits(end + 1) > 0 {
-            end += 1 + self.digits(end + 1);
-        }
-        if matches!(self.text.get(end), Some('e' | 'E')) {
-            let sign = usize::from(matches!(self.text.get(end + 1), Some('+' | '-')));
-            let digits = self.digits((end + 1 + sign).min(self.text.len()));
-            if digits > 0 {
-                end += 1 + sign + digits;
+        if matches!(self.bytes.get(end), Some(b'e' | b'E')) {
+            let sign = usize::from(matches!(self.bytes.get(end + 1), Some(b'+' | b'-')));
+            let exponent = end + 1 + sign;
+            if self.digits(exponent) > exponent {
+                end = self.digits(exponent);
             }
         }
         self.at = end;
-        let raw: String = self.text[start..end].iter().collect();
-        if end != integer_end {
-            let float = raw.parse().ok().and_then(Number::from_f64);
-            return Ok(float.map_or(Value::Null, Value::Number));
+        let text = &self.text[start..end];
+        if end == whole {
+            return self.integer(text, whole - first);
         }
-        let raw = if raw == "-0" { "0" } else { &raw };
-        serde_json::from_str(raw).map_err(|_| self.error("Expecting value", start))
+        Ok(self.float(text))
     }
 
-    fn string(&mut self) -> Result<String, Fail> {
-        let begin = self.at;
+    fn integer(&self, text: &str, digits: usize) -> Parsed<Value> {
+        if digits > MAX_INT_DIGITS {
+            return Err(JsonError {
+                kind: "ValueError",
+                message: format!(
+                    "Exceeds the limit ({MAX_INT_DIGITS} digits) for integer string conversion: value has {digits} digits; use sys.set_int_max_str_digits() to increase the limit"
+                ),
+            });
+        }
+        let text = if text == "-0" { "0" } else { text };
+        match text.parse::<Number>() {
+            Ok(number) => Ok(Value::Number(number)),
+            Err(_) => self.error("Expecting value", self.at - text.len()),
+        }
+    }
+
+    fn float(&mut self, text: &str) -> Value {
+        let number = text
+            .parse::<f64>()
+            .ok()
+            .filter(|value| value.is_finite())
+            .and_then(|value| py_float(value).parse::<Number>().ok());
+        match number {
+            Some(number) => Value::Number(number),
+            None => {
+                self.non_finite = true;
+                Value::Null
+            }
+        }
+    }
+
+    fn object(&mut self, depth: usize) -> Parsed<Value> {
+        let mut map = Map::new();
         self.at += 1;
-        let mut out = String::new();
+        self.space();
+        if self.peek() == Some(b'}') {
+            self.at += 1;
+            return Ok(Value::Object(map));
+        }
         loop {
-            let unterminated = "Unterminated string starting at";
-            match self.peek() {
-                None => return Err(self.error(unterminated, begin)),
-                Some('"') => {
-                    self.at += 1;
-                    return Ok(out);
-                }
-                Some('\\') if self.at + 1 == self.text.len() => {
-                    return Err(self.error(unterminated, begin));
-                }
-                Some('\\') => out.push(self.escape()?),
-                Some(ch) if ch < ' ' => {
-                    return Err(self.error("Invalid control character at", self.at));
-                }
-                Some(ch) => {
-                    out.push(ch);
-                    self.at += 1;
-                }
+            if self.peek() != Some(b'"') {
+                return self.error("Expecting property name enclosed in double quotes", self.at);
+            }
+            let key = self.string()?;
+            self.space();
+            if self.peek() != Some(b':') {
+                return self.error("Expecting ':' delimiter", self.at);
+            }
+            self.at += 1;
+            self.space();
+            let value = self.value(depth + 1)?;
+            map.insert(key, value);
+            if self.closes(b'}', "Illegal trailing comma before end of object")? {
+                return Ok(Value::Object(map));
             }
         }
     }
 
-    fn escape(&mut self) -> Result<char, Fail> {
-        let start = self.at;
-        let plain = match self.text[start + 1] {
-            ch @ ('"' | '\\' | '/') => ch,
-            'b' => '\u{8}',
-            'f' => '\u{c}',
-            'n' => '\n',
-            'r' => '\r',
-            't' => '\t',
-            'u' => return self.unicode_escape(),
-            _ => return Err(self.error("Invalid \\escape", start)),
-        };
-        self.at += 2;
-        Ok(plain)
-    }
-
-    fn hex_unit(&self, at: usize) -> Result<u32, Fail> {
-        let digits = self.text.get(at..at + 4).unwrap_or(&[]);
-        let unit = digits
-            .iter()
-            .try_fold(0, |unit, ch| Some(unit * 16 + ch.to_digit(16)?));
-        match unit {
-            Some(unit) if digits.len() == 4 => Ok(unit),
-            _ => Err(self.error("Invalid \\uXXXX escape", at - 1)),
-        }
-    }
-
-    fn unicode_escape(&mut self) -> Result<char, Fail> {
-        let first = self.hex_unit(self.at + 2)?;
-        self.at += 6;
-        if (0xd800..0xdc00).contains(&first)
-            && self.peek() == Some('\\')
-            && self.text.get(self.at + 1) == Some(&'u')
-        {
-            let second = self.hex_unit(self.at + 2)?;
-            if (0xdc00..0xe000).contains(&second) {
-                self.at += 6;
-                let code = 0x10000 + ((first - 0xd800) << 10) + (second - 0xdc00);
-                return Ok(char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER));
-            }
-        }
-        Ok(char::from_u32(first).unwrap_or(char::REPLACEMENT_CHARACTER))
-    }
-
-    /// After one item: true when another follows, false at the closing bracket.
-    fn more(&mut self, close: char, container: &str) -> Result<bool, Fail> {
-        self.space();
-        let comma = self.at;
-        match self.peek() {
-            Some(ch) if ch == close => {
-                self.at += 1;
-                return Ok(false);
-            }
-            Some(',') => self.at += 1,
-            _ => return Err(self.error("Expecting ',' delimiter", comma)),
-        }
-        self.space();
-        if self.peek() == Some(close) {
-            let reason = format!("Illegal trailing comma before end of {container}");
-            return Err(self.error(&reason, comma));
-        }
-        Ok(true)
-    }
-
-    fn array(&mut self, depth: usize) -> Result<Value, Fail> {
+    fn array(&mut self, depth: usize) -> Parsed<Value> {
+        let mut items = Vec::new();
         self.at += 1;
         self.space();
-        let mut items = Vec::new();
-        if self.peek() == Some(']') {
+        if self.peek() == Some(b']') {
             self.at += 1;
             return Ok(Value::Array(items));
         }
         loop {
             items.push(self.value(depth + 1)?);
-            if !self.more(']', "array")? {
+            if self.closes(b']', "Illegal trailing comma before end of array")? {
                 return Ok(Value::Array(items));
             }
         }
     }
 
-    fn object(&mut self, depth: usize) -> Result<Value, Fail> {
-        self.at += 1;
+    /// Consumes what follows a member: the closing bracket (`true`) or a comma.
+    fn closes(&mut self, bracket: u8, trailing: &str) -> Parsed<bool> {
         self.space();
-        let mut map = Map::new();
-        if self.peek() == Some('}') {
-            self.at += 1;
-            return Ok(Value::Object(map));
+        let at = self.at;
+        match self.peek() {
+            Some(byte) if byte == bracket => {
+                self.at += 1;
+                return Ok(true);
+            }
+            Some(b',') => self.at += 1,
+            _ => return self.error("Expecting ',' delimiter", at),
         }
+        self.space();
+        if self.peek() == Some(bracket) {
+            return self.error(trailing, at);
+        }
+        Ok(false)
+    }
+
+    fn string(&mut self) -> Parsed<String> {
+        let begin = self.at;
+        self.at += 1;
+        let mut out = String::new();
         loop {
-            if self.peek() != Some('"') {
-                let reason = "Expecting property name enclosed in double quotes";
-                return Err(self.error(reason, self.at));
+            let start = self.at;
+            while !matches!(self.peek(), None | Some(b'"' | b'\\' | 0..=0x1f)) {
+                self.at += 1;
             }
-            let key = self.string()?;
-            self.space();
-            if self.peek() != Some(':') {
-                return Err(self.error("Expecting ':' delimiter", self.at));
-            }
-            self.at += 1;
-            self.space();
-            map.insert(key, self.value(depth + 1)?);
-            if !self.more('}', "object")? {
-                return Ok(Value::Object(map));
+            out.push_str(&self.text[start..self.at]);
+            match self.peek() {
+                None => return self.error("Unterminated string starting at", begin),
+                Some(b'"') => {
+                    self.at += 1;
+                    return Ok(out);
+                }
+                Some(b'\\') => {
+                    let ch = self.escape(begin)?;
+                    out.push(ch);
+                }
+                Some(_) => return self.error("Invalid control character at", self.at),
             }
         }
+    }
+
+    fn escape(&mut self, begin: usize) -> Parsed<char> {
+        let slash = self.at;
+        let ch = match self.bytes.get(slash + 1) {
+            None => return self.error("Unterminated string starting at", begin),
+            Some(b'"') => '"',
+            Some(b'\\') => '\\',
+            Some(b'/') => '/',
+            Some(b'b') => '\u{8}',
+            Some(b'f') => '\u{c}',
+            Some(b'n') => '\n',
+            Some(b'r') => '\r',
+            Some(b't') => '\t',
+            Some(b'u') => return self.unicode_escape(slash + 1),
+            Some(_) => return self.error("Invalid \\escape", slash),
+        };
+        self.at = slash + 2;
+        Ok(ch)
+    }
+
+    /// The four hex digits after the `u` at `at`.
+    fn hex4(&self, at: usize) -> Parsed<u32> {
+        let digits = self
+            .bytes
+            .get(at + 1..at + 5)
+            .filter(|digits| digits.iter().all(u8::is_ascii_hexdigit));
+        let Some(digits) = digits else {
+            return self.error("Invalid \\uXXXX escape", at);
+        };
+        Ok(digits.iter().fold(0, |code, digit| {
+            code * 16 + (*digit as char).to_digit(16).unwrap_or(0)
+        }))
+    }
+
+    fn unicode_escape(&mut self, at: usize) -> Parsed<char> {
+        let code = self.hex4(at)?;
+        self.at = at + 5;
+        let pair = (0xd800..0xdc00).contains(&code)
+            && self.bytes[self.at..].starts_with(b"\\u")
+            && self.bytes.len() > self.at + 6;
+        if pair {
+            let low = self.hex4(self.at + 1)?;
+            if (0xdc00..0xe000).contains(&low) {
+                self.at += 6;
+                let joined = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
+                return Ok(char::from_u32(joined).unwrap_or('\u{fffd}'));
+            }
+        }
+        Ok(char::from_u32(code).unwrap_or('\u{fffd}'))
+    }
+}
+
+/// Python `json.dumps(value, ensure_ascii=False)`.
+pub(crate) fn dumps(value: &Value) -> String {
+    let mut out = String::new();
+    write_json(value, (", ", ": "), false, &mut out);
+    out
+}
+
+/// Python `json.dumps(value)`, which escapes everything outside ASCII.
+pub(crate) fn dumps_ascii(value: &Value) -> String {
+    let mut out = String::new();
+    write_json(value, (", ", ": "), true, &mut out);
+    out
+}
+
+fn write_json(value: &Value, separators: (&str, &str), ascii: bool, out: &mut String) {
+    match value {
+        Value::Array(items) => {
+            out.push('[');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(separators.0);
+                }
+                write_json(item, separators, ascii, out);
+            }
+            out.push(']');
+        }
+        Value::Object(map) => {
+            out.push('{');
+            for (index, (key, item)) in map.iter().enumerate() {
+                if index > 0 {
+                    out.push_str(separators.0);
+                }
+                write_scalar(&Value::String(key.clone()), ascii, out);
+                out.push_str(separators.1);
+                write_json(item, separators, ascii, out);
+            }
+            out.push('}');
+        }
+        scalar => write_scalar(scalar, ascii, out),
+    }
+}
+
+fn write_scalar(value: &Value, ascii: bool, out: &mut String) {
+    let text = value.to_string();
+    if !ascii {
+        out.push_str(&text);
+        return;
+    }
+    for ch in text.chars() {
+        if ch.is_ascii() && ch != '\u{7f}' {
+            out.push(ch);
+        } else {
+            let mut units = [0; 2];
+            for unit in ch.encode_utf16(&mut units) {
+                out.push_str(&format!("\\u{unit:04x}"));
+            }
+        }
+    }
+}
+
+/// Python `str(value)`.
+pub(crate) fn text(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => repr(other),
+    }
+}
+
+/// Python `repr(value)`.
+pub(crate) fn repr(value: &Value) -> String {
+    match value {
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => str_repr(text),
+        Value::Array(items) => {
+            let items: Vec<_> = items.iter().map(repr).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::Object(map) => {
+            let items: Vec<_> = map
+                .iter()
+                .map(|(key, item)| format!("{}: {}", str_repr(key), repr(item)))
+                .collect();
+            format!("{{{}}}", items.join(", "))
+        }
+    }
+}
+
+fn printable(ch: char) -> bool {
+    use GeneralCategory::{
+        Control, Format, LineSeparator, ParagraphSeparator, PrivateUse, SpaceSeparator, Surrogate,
+        Unassigned,
+    };
+    ch == ' '
+        || !matches!(
+            get_general_category(ch),
+            Control
+                | Format
+                | LineSeparator
+                | ParagraphSeparator
+                | PrivateUse
+                | SpaceSeparator
+                | Surrogate
+                | Unassigned
+        )
+}
+
+pub(crate) fn str_repr(text: &str) -> String {
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::from(quote);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            ch if ch == quote => {
+                out.push('\\');
+                out.push(ch);
+            }
+            ch if printable(ch) => out.push(ch),
+            ch => match u32::from(ch) {
+                code @ 0..=0xff => out.push_str(&format!("\\x{code:02x}")),
+                code @ 0x100..=0xffff => out.push_str(&format!("\\u{code:04x}")),
+                code => out.push_str(&format!("\\U{code:08x}")),
+            },
+        }
+    }
+    out.push(quote);
+    out
+}
+
+pub(crate) fn no_attribute(value: &Value, name: &str) -> Fail {
+    python_error(
+        "AttributeError",
+        format!("'{}' object has no attribute '{name}'", type_name(value)),
+    )
+}
+
+/// The text behind a Python string method call such as `value.lower()`.
+pub(crate) fn string<'a>(value: &'a Value, method: &str) -> Result<&'a str, Fail> {
+    value.as_str().ok_or_else(|| no_attribute(value, method))
+}
+
+/// The map behind a Python `value.items()`.
+pub(crate) fn items(value: &Value) -> Result<&Map<String, Value>, Fail> {
+    value
+        .as_object()
+        .ok_or_else(|| no_attribute(value, "items"))
+}
+
+/// The items of a Python `for item in value or []`.
+pub(crate) fn iterate(value: Option<&Value>) -> Result<Vec<Value>, Fail> {
+    match value {
+        None => Ok(Vec::new()),
+        Some(value) if !crate::python_tool::truthy(value) => Ok(Vec::new()),
+        Some(Value::Array(items)) => Ok(items.clone()),
+        Some(Value::Object(map)) => Ok(map.keys().cloned().map(Value::String).collect()),
+        Some(Value::String(text)) => Ok(text.chars().map(|ch| Value::String(ch.into())).collect()),
+        Some(other) => Err(python_error(
+            "TypeError",
+            format!("'{}' object is not iterable", type_name(other)),
+        )),
+    }
+}
+
+/// Python `needle in value`.
+pub(crate) fn contains(value: &Value, needle: &str) -> Result<bool, Fail> {
+    match value {
+        Value::Array(items) => Ok(items.iter().any(|item| item.as_str() == Some(needle))),
+        Value::Object(map) => Ok(map.contains_key(needle)),
+        Value::String(text) => Ok(text.contains(needle)),
+        other => Err(python_error(
+            "TypeError",
+            format!("argument of type '{}' is not iterable", type_name(other)),
+        )),
+    }
+}
+
+/// Python `value[:count]`.
+pub(crate) fn prefix(value: &Value, count: usize) -> Result<Value, Fail> {
+    match value {
+        Value::Array(items) => Ok(items.iter().take(count).cloned().collect()),
+        Value::String(text) => Ok(Value::String(text.chars().take(count).collect())),
+        Value::Object(_) => Err(python_error(
+            "KeyError",
+            format!("slice(None, {count}, None)"),
+        )),
+        other => Err(python_error(
+            "TypeError",
+            format!("'{}' object is not subscriptable", type_name(other)),
+        )),
     }
 }
 
@@ -450,35 +573,42 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn text_and_json_match_recorded_python_calls() {
-        let recorded: Value =
-            serde_json::from_str(include_str!("../fixtures/parity-units/python_values.json"))
-                .unwrap();
-        for case in recorded["loads"].as_array().unwrap() {
-            let actual = match loads(case["text"].as_str().unwrap()) {
-                Ok(value) => json!({"dumps": dumps(&value)}),
-                Err(Fail::Py(kind, message)) => json!({"raises": kind, "message": message}),
-                Err(other) => panic!("{other:?}"),
-            };
-            assert_eq!(actual, case["expected"], "{}", case["text"]);
-        }
-        let workspace = tempfile::tempdir().unwrap();
-        for case in recorded["read_text"].as_array().unwrap() {
-            let path = workspace.path().join("case");
-            let bytes: Vec<u8> = serde_json::from_value(case["bytes"].clone()).unwrap();
-            fs::write(&path, bytes).unwrap();
-            let actual = match read_text(&path) {
-                Ok(text) => json!({"lines": splitlines(&text)}),
-                Err(Fail::Py(kind, message)) => json!({"raises": kind, "message": message}),
-                Err(other) => panic!("{other:?}"),
-            };
-            assert_eq!(actual, case["expected"], "{}", case["bytes"]);
+    fn loads_matches_recorded_python_results() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../fixtures/parity-units/json.json")).unwrap();
+        for case in cases.as_array().unwrap() {
+            let input = case["input"].as_str().unwrap();
+            match loads(input) {
+                Ok(value) => {
+                    assert_eq!(repr(&value), case["repr"], "{input:?}");
+                    assert_eq!(dumps(&value), case["dumps"], "{input:?}");
+                    assert_eq!(dumps_ascii(&value), case["dumps_ascii"], "{input:?}");
+                }
+                Err(error) => {
+                    assert_eq!(error.kind, case["raises"], "{input:?}");
+                    assert_eq!(error.to_string(), case["message"], "{input:?}");
+                }
+            }
         }
     }
 
     #[test]
-    fn deep_nesting_is_an_error_not_a_crash() {
-        let nested = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
-        assert!(matches!(loads(&nested), Err(Fail::Py("RecursionError", _))));
+    fn values_a_json_value_cannot_hold_are_replaced() {
+        assert_eq!(
+            loads(r#"[NaN, -Infinity, 1e999, "\ud800"]"#).unwrap(),
+            json!([null, null, null, "\u{fffd}"])
+        );
+        assert_eq!(loads_finite("[NaN]").unwrap_err().kind, "ValueError");
+        let deep = "[".repeat(100_000);
+        assert_eq!(loads(&deep).unwrap_err().kind, "RecursionError");
+    }
+
+    #[test]
+    fn bytes_may_carry_a_byte_order_mark() {
+        assert_eq!(loads_bytes(b"\xef\xbb\xbf{}").unwrap(), json!({}));
+        assert_eq!(
+            loads_bytes(b"\"\xff\"").unwrap_err().kind,
+            "UnicodeDecodeError"
+        );
     }
 }
