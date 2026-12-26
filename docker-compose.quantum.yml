@@ -106,6 +106,8 @@ services:
       DECEPTICON_LANGUAGE: ${DECEPTICON_LANGUAGE:-en}
       DECEPTICON_BROWSER_PROVIDER: ${DECEPTICON_BROWSER_PROVIDER:-obscura}
       DECEPTICON_RUNTIME_ENGAGEMENT: ${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      BLUE_SENSOR_URL: http://blue-receiver:8082
+      BLUE_MONITOR_URL: http://blue-monitor:8085
       DECEPTICON_NEO4J_URI: bolt://neo4j:7687
       DECEPTICON_NEO4J_USER: neo4j
       DECEPTICON_NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}

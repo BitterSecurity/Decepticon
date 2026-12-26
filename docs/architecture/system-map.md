@@ -280,7 +280,7 @@ Blue, registered only when Blue is available:
 
 Binaries under `runtime/quantum-agent/src/bin`:
 `server` (`decepticon-quantum-server`), `time_window_resume`,
-`work_server`, `quantum_local`, `skill_audit`, `legacy_checkpoint_audit`,
+`decepticon-mcp`, `work_server`, `quantum_local`, `skill_audit`, `legacy_checkpoint_audit`,
 `workspace_backup`, `quantum_checkpoint_backup`, `references_hydrate`,
 `blue_observer`.
 
