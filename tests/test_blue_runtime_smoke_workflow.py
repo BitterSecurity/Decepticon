@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-WORKFLOW = (
-    Path(__file__).resolve().parents[1] / ".github" / "workflows" / "blue-runtime-smoke.yml"
-)
+WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "blue-runtime-smoke.yml"
 
 
 def test_blue_runtime_smoke_starts_quantum_compose_with_the_model_secret() -> None:
