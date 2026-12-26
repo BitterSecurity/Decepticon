@@ -33,7 +33,7 @@ pub struct ExportError {
 }
 
 #[derive(Debug, Clone)]
-enum Json {
+pub(crate) enum Json {
     Null,
     Bool(bool),
     Int(String),
@@ -47,7 +47,7 @@ enum Json {
 }
 
 impl Json {
-    fn get<'a>(&'a self, key: &str) -> Option<&'a Json> {
+    pub(crate) fn get<'a>(&'a self, key: &str) -> Option<&'a Json> {
         match self {
             Json::Object(fields) => fields
                 .iter()
@@ -57,7 +57,7 @@ impl Json {
         }
     }
 
-    fn type_name(&self) -> &'static str {
+    pub(crate) fn type_name(&self) -> &'static str {
         match self {
             Json::Null => "NoneType",
             Json::Bool(_) => "bool",
@@ -325,7 +325,7 @@ fn path_exists(path: &Path) -> bool {
     fs::metadata(path).is_ok()
 }
 
-fn mkdir_p(path: &Path) -> Result<(), ExportError> {
+pub(crate) fn mkdir_p(path: &Path) -> Result<(), ExportError> {
     if path_exists(path) {
         if path.is_dir() {
             return Ok(());
@@ -368,7 +368,7 @@ fn read_text_or_skip(path: &Path) -> Result<Option<String>, ExportError> {
     }
 }
 
-fn decode_utf8(bytes: &[u8]) -> Result<String, ExportError> {
+pub(crate) fn decode_utf8(bytes: &[u8]) -> Result<String, ExportError> {
     match std::str::from_utf8(bytes) {
         Ok(text) => Ok(text.to_owned()),
         Err(error) => {
@@ -391,7 +391,7 @@ fn decode_utf8(bytes: &[u8]) -> Result<String, ExportError> {
     }
 }
 
-fn os_error(path: &Path, error: std::io::Error) -> ExportError {
+pub(crate) fn os_error(path: &Path, error: std::io::Error) -> ExportError {
     let display = path.display();
     match error.raw_os_error() {
         Some(2) => ExportError {
@@ -504,7 +504,7 @@ fn dump_tool(value: &Json) -> String {
     dump(value, false)
 }
 
-fn dump(value: &Json, ensure_ascii: bool) -> String {
+pub(crate) fn dump(value: &Json, ensure_ascii: bool) -> String {
     let mut out = String::new();
     write_json(&mut out, value, 0, ensure_ascii);
     out
@@ -570,7 +570,7 @@ fn pad(out: &mut String, indent: usize) {
     }
 }
 
-fn write_string(out: &mut String, text: &str, ensure_ascii: bool) {
+pub(crate) fn write_string(out: &mut String, text: &str, ensure_ascii: bool) {
     out.push('"');
     for ch in text.chars() {
         match ch {
@@ -629,7 +629,7 @@ fn python_float(value: f64) -> String {
     text
 }
 
-fn parse_json(text: &str) -> Result<Json, String> {
+pub(crate) fn parse_json(text: &str) -> Result<Json, String> {
     if text.starts_with('\u{feff}') {
         return Err(
             "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)".into(),
