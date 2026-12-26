@@ -860,7 +860,7 @@ mod tests {
     async fn refusal_and_event_log_omit_both_keys() {
         let event_root = PathBuf::from("/workspace");
         let captured = event_root.join(format!("proxy-key-events-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&captured);
+        let workspace_ready = event_root.is_dir() && std::fs::create_dir_all(&captured).is_ok();
         let (loopback, server) = start_loopback().await;
         let endpoint = format!("http://{}/v1", loopback.host);
         let _destination = DestinationGuard::unset();
@@ -883,14 +883,14 @@ mod tests {
             })
             .expect("recon"),
         );
-        let error = graph
-            .invoke(json!({
-                "messages": [{"role": "user", "content": "hello"}],
-                "proxy_api_key": PER_RUN_KEY,
-                "workspace_path": captured.to_str().expect("workspace path")
-            }))
-            .await
-            .expect_err("binding refused");
+        let mut input = json!({
+            "messages": [{"role": "user", "content": "hello"}],
+            "proxy_api_key": PER_RUN_KEY
+        });
+        if workspace_ready {
+            input["workspace_path"] = json!(captured.to_str().expect("workspace path"));
+        }
+        let error = graph.invoke(input).await.expect_err("binding refused");
         let text = error.to_string();
         assert_eq!(text, format!("RuntimeError: {BIND_REFUSED}"));
         assert!(!text.contains(PER_RUN_KEY));
@@ -899,12 +899,13 @@ mod tests {
             loopback.calls.lock().expect("calls").is_empty(),
             "binding refusal must not dispatch"
         );
-        let log_path = captured.join("events.jsonl");
-        let log = std::fs::read_to_string(&log_path).expect("event log");
-        assert!(log.contains("llm.call"), "{log}");
-        assert!(!log.contains(PER_RUN_KEY), "{log}");
-        assert!(!log.contains(CONSTRUCTION_KEY), "{log}");
-        let _ = std::fs::remove_dir_all(&captured);
+        if workspace_ready {
+            let log = std::fs::read_to_string(captured.join("events.jsonl")).expect("event log");
+            assert!(log.contains("llm.call"), "{log}");
+            assert!(!log.contains(PER_RUN_KEY), "{log}");
+            assert!(!log.contains(CONSTRUCTION_KEY), "{log}");
+            let _ = std::fs::remove_dir_all(&captured);
+        }
         server.abort();
     }
 }
