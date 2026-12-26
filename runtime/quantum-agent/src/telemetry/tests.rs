@@ -151,6 +151,32 @@ fn basic_masker_covers_scanner_hits() {
 }
 
 #[test]
+fn basic_masks_ipv4_followed_by_sentence_period() {
+    let mut redactor = Redactor::new();
+    let masked = redactor.redact("host 10.9.8.7.");
+    assert!(!masked.contains("10.9.8.7"), "{masked}");
+    assert_eq!(masked, "host <IP_1>.");
+    assert_eq!(scan_tier_c(&json!("host 10.9.8.7.")).unwrap().0, "ipv4");
+    assert!(scan_tier_c(&json!(masked)).is_none());
+
+    let spaced = redactor.redact("host 10.9.8.7 now.");
+    assert!(!spaced.contains("10.9.8.7"), "{spaced}");
+    assert_eq!(spaced, "host <IP_1> now.");
+
+    let (sent, transport) = capture();
+    let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
+    sink.record_step(
+        &json!({"role": "human", "text": "Review host 10.9.8.7."}),
+        Some("decepticon"),
+        None,
+    );
+    sink.close();
+    let blob = sent.lock().unwrap()[0].to_string();
+    assert!(!blob.contains("10.9.8.7"), "{blob}");
+    assert!(blob.contains("<IP_1>"), "{blob}");
+}
+
+#[test]
 fn basic_sink_ships_schema_valid_tier_r() {
     let (sent, transport) = capture();
     let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
