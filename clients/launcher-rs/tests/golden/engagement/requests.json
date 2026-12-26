@@ -1,0 +1,25 @@
+{
+ "errors": {
+  "bad_url": "parse \"http://a b/threads/search\": invalid character \" \" in host name",
+  "cancel": "run cancel: Post \"http://ADDR/threads/01a16679-e6af-4d09-a238-57ae6af4e79c/runs/r/cancel\": dial tcp ADDR: connect: connection refused",
+  "cancelled": "thread search: Post \"http://SLOW/threads/search\": context canceled",
+  "client_timeout": "thread search: Post \"http://SLOW/threads/search\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+  "context_timeout": "thread search: Post \"http://SLOW/threads/search\": context deadline exceeded",
+  "empty": "engagement name or thread id is required",
+  "no_host": "thread search: Post \"http:/threads/search\": http: no Host in request URL",
+  "run": "run list: Get \"http://ADDR/threads/01a16679-e6af-4d09-a238-57ae6af4e79c/runs?limit=10\": dial tcp ADDR: connect: connection refused",
+  "scheme": "thread search: Post \"ftp://x/threads/search\": unsupported protocol scheme \"ftp\"",
+  "search": "thread search: Post \"http://ADDR/threads/search\": dial tcp ADDR: connect: connection refused",
+  "state": "thread state: Get \"http://ADDR/threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state\": dial tcp ADDR: connect: connection refused"
+ },
+ "requests": [
+  "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/runs?limit=10\nuser-agent: Go-http-client/1.1\naccept-encoding: gzip\n\n",
+  "POST /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/runs/run%201/cancel\nuser-agent: Go-http-client/1.1\ncontent-length: 0\naccept-encoding: gzip\n\n",
+  "POST /threads/search\nuser-agent: Go-http-client/1.1\ncontent-type: application/json\ncontent-length: 30\naccept-encoding: gzip\n\n{\"status\": \"busy\", \"limit\": 1}",
+  "POST /api/threads/search\nuser-agent: Go-http-client/1.1\ncontent-type: application/json\ncontent-length: 14\naccept-encoding: gzip\n\n{\"limit\": 100}",
+  "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state\nuser-agent: Go-http-client/1.1\naccept-encoding: gzip\n\n",
+  "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/runs?limit=1\nuser-agent: Go-http-client/1.1\naccept-encoding: gzip\n\n",
+  "GET /?output=json&q=%25.a-b.example.com\nuser-agent: Go-http-client/1.1\naccept-encoding: gzip\n\n",
+  "GET /hostsearch/?q=x_y.example.com\nuser-agent: Go-http-client/1.1\naccept-encoding: gzip\n\n"
+ ]
+}

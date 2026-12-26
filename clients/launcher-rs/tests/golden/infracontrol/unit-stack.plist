@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>red.decepticon.opscontrol.stack2</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/bin/decepticon</string>
+        <string>infracontrol</string>
+        <string>daemon</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>DECEPTICON_HOME</key>
+        <string>/home/user/.decepticon</string>
+        <key>DECEPTICON_STACK_NAME</key>
+        <string>stack2</string>
+        <key>DECEPTICON_OPSCONTROL_RUN_DIR</key>
+        <string>/tmp/ops-run</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/home/user/.decepticon/run/opscontrol.stack2.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/home/user/.decepticon/run/opscontrol.stack2.err.log</string>
+</dict>
+</plist>
