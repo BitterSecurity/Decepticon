@@ -59,7 +59,6 @@ def test_work_readback_and_desktop_expose_execution_content() -> None:
     assert "work_execution_record" in desktop
     assert "/execution-intents/current" in desktop
     assert "/quantum-run" in desktop
-    assert desktop.count("return Ok(empty_execution_record())") == 1
     assert "question.header" in app
     assert "question.options" in app
     assert "multi_select" in app

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 import typer
+from click import unstyle
 
 
 def _invoke(workspace: Path, source: Path, *flags: str) -> subprocess.CompletedProcess[str]:
@@ -255,15 +256,25 @@ def test_rejects_invalid_authorization_without_writing(
 
 @pytest.mark.parametrize("flag", ["allow_cloud_metadata", "allow_sensitive_tlds"])
 @pytest.mark.parametrize("value", [None, 0, 1, "false", [], {}])
+@pytest.mark.parametrize("force_color", [False, True])
 def test_rejects_non_boolean_permissions_without_writing(
-    workspace: Path, source: Path, flag: str, value: object
+    workspace: Path,
+    source: Path,
+    flag: str,
+    value: object,
+    force_color: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if force_color:
+        monkeypatch.setenv("FORCE_COLOR", "1")
+    else:
+        monkeypatch.delenv("FORCE_COLOR", raising=False)
     payload = json.loads(source.read_text())
     payload["machine_enforcement"][flag] = value
     source.write_text(json.dumps(payload))
     result = _invoke(workspace, source, "--confirm")
     assert result.returncode == 2, result.stderr
-    error_text = " ".join(result.stderr.replace("│", " ").split())
+    error_text = " ".join(unstyle(result.stderr).replace("│", " ").split())
     assert f"machine_enforcement.{flag} must be a JSON boolean" in error_text
     assert not (workspace / "plan" / "roe.json").exists()
 
