@@ -79,6 +79,23 @@ fn python_split(value: &str) -> impl Iterator<Item = &str> {
     value.split(python_isspace).filter(|part| !part.is_empty())
 }
 
+fn python_ensure_ascii(encoded: &str) -> String {
+    let mut out = String::with_capacity(encoded.len());
+    for ch in encoded.chars() {
+        if ch == '\u{007F}' {
+            out.push_str("\\u007f");
+        } else if ch.is_ascii() {
+            out.push(ch);
+        } else {
+            let mut units = [0u16; 2];
+            for unit in ch.encode_utf16(&mut units) {
+                out.push_str(&format!("\\u{unit:04x}"));
+            }
+        }
+    }
+    out
+}
+
 fn clip(value: &str, max_chars: usize) -> String {
     python_strip(value).chars().take(max_chars).collect()
 }
@@ -141,8 +158,10 @@ fn write_index(path: &Path, index: &Map<String, Value>) -> Result<(), String> {
             .unwrap_or("index.json"),
         Uuid::new_v4().simple()
     ));
-    let body = serde_json::to_string_pretty(&sorted_value(&Value::Object(index.clone())))
-        .map_err(|error| error.to_string())?;
+    let body = python_ensure_ascii(
+        &serde_json::to_string_pretty(&sorted_value(&Value::Object(index.clone())))
+            .map_err(|error| error.to_string())?,
+    );
     fs::write(&tmp, body).map_err(|error| error.to_string())?;
     fs::rename(&tmp, path).map_err(|error| {
         let _ = fs::remove_file(&tmp);
@@ -285,7 +304,7 @@ fn append_inner(workspace: Option<&Path>, input: AppendTrace<'_>) -> Result<Valu
     writeln!(
         file,
         "{}",
-        serde_json::to_string(&event).map_err(|error| error.to_string())?
+        python_ensure_ascii(&serde_json::to_string(&event).map_err(|error| error.to_string())?)
     )
     .map_err(|error| error.to_string())?;
     let mut index = read_index(&index_path(workspace))?;
@@ -803,6 +822,37 @@ mod tests {
                 .find(|row| row["session_id"] == format!("inner-{index}"))
                 .unwrap();
             assert_eq!(row["latest"]["excerpt"], "left needle right");
+        }
+    }
+
+    #[test]
+    fn jsonl_escapes_python_splitlines_separators() {
+        let workspace = tempfile::tempdir().unwrap();
+        let separators = [
+            ('\u{0085}', "\\u0085"),
+            ('\u{2028}', "\\u2028"),
+            ('\u{2029}', "\\u2029"),
+        ];
+        for (index, (separator, escape)) in separators.iter().enumerate() {
+            let session_id = format!("linesep-{index}");
+            let content = format!("left{separator}needle{separator}right");
+            let appended = append(workspace.path(), &session_id, &content);
+            assert_eq!(appended["event"]["content"], content);
+            let jsonl = fs::read_to_string(
+                workspace
+                    .path()
+                    .join(format!("traces/sessions/{session_id}.jsonl")),
+            )
+            .unwrap();
+            assert!(
+                !jsonl.contains(*separator),
+                "raw {escape} remained in {session_id}"
+            );
+            assert!(jsonl.contains(escape), "missing {escape} in {session_id}");
+            assert_eq!(jsonl.lines().count(), 1);
+            let page = parse(&get_agent_trace(Some(workspace.path()), &session_id, 0, 10));
+            assert_eq!(page["total"], 1);
+            assert_eq!(page["events"][0]["content"], content);
         }
     }
 
