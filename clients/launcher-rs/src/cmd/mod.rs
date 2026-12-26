@@ -18,6 +18,8 @@ pub mod local_models;
 pub mod logs;
 pub mod mcp;
 pub mod ollama_models;
+mod onboard;
+mod onboard_gate;
 pub mod probe_urls;
 mod remove;
 mod root;
