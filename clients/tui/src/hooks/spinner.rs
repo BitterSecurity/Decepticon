@@ -28,6 +28,12 @@ impl Spinner {
         (elapsed / INTERVAL.as_millis()) as usize
     }
 
+    /// When the next frame is due.
+    pub fn deadline(&self) -> Option<Instant> {
+        let frames = u32::try_from(self.tick() + 1).unwrap_or(u32::MAX);
+        self.0.map(|since| since + INTERVAL.saturating_mul(frames))
+    }
+
     pub fn frame(&self) -> &'static str {
         FRAMES[self.tick() % FRAMES.len()]
     }

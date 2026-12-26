@@ -38,8 +38,10 @@ pub fn watch(host: Rc<Host>) -> (Rc<Cell<ServiceStatus>>, tokio::task::JoinHandl
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
             interval.tick().await;
-            shared.set(check(&host).await);
-            host.redraw.notify_one();
+            let status = check(&host).await;
+            if shared.replace(status) != status {
+                host.redraw.notify_one();
+            }
         }
     });
     (status, task)

@@ -158,8 +158,11 @@ impl BlueNotifications {
     }
 
     fn update(&self, change: impl FnOnce(&mut BlueState)) {
+        let before = self.state.borrow().clone();
         change(&mut self.state.borrow_mut());
-        self.host.redraw.notify_one();
+        if *self.state.borrow() != before {
+            self.host.redraw.notify_one();
+        }
     }
 
     fn emit(&self, message: &str) {
