@@ -151,7 +151,7 @@ def test_openshell_host_refuses_a_provider_downgrade(
 ) -> None:
     monkeypatch.setenv("DECEPTICON_SANDBOX_PROVIDER", "openshell")
     with pytest.raises(RuntimeError, match="downgrade"):
-        host.build_sandbox_backend({"configurable": {"sandbox_provider": "http"}})
+        host.build_sandbox_backend({"configurable": {"sandbox_provider": "docker"}})
 
 
 def test_openshell_request_needs_a_trusted_resolver_returning_an_admitted_backend(

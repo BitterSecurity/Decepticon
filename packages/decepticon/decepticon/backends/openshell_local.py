@@ -38,8 +38,9 @@ import json
 import logging
 import os
 import time
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from decepticon_sandbox.server.session_client import (
     MANAGED_BRIDGE,
@@ -48,13 +49,19 @@ from decepticon_sandbox.server.session_client import (
     MAX_MESSAGE_BYTES,
 )
 
-from decepticon.backends.http_transport import SandboxError
+from decepticon.backends.daemon_client import SandboxError
 from decepticon.middleware.policy_compiler import (
     CompiledRoePolicy,
     compile_openshell_policy,
     sandbox_binding_digest,
     sandbox_name,
 )
+
+
+class _CompiledPolicy(Protocol):
+    @property
+    def policy(self) -> Mapping[str, Any]: ...
+
 
 log = logging.getLogger(__name__)
 
@@ -136,7 +143,7 @@ def _approval_hash(workspace_path: str) -> str:
     return hashlib.sha256(roe_path.read_bytes()).hexdigest()
 
 
-def _policy_spec(compiled: CompiledRoePolicy):
+def _policy_spec(compiled: _CompiledPolicy):
     """Convert the compiled mapping into a ``SandboxSpec`` with policy attached.
 
     The YAML vocabulary maps onto the proto: ``filesystem_policy`` →
@@ -230,7 +237,7 @@ def _assert_effective_policy_matches(effective, compiled_spec):
 
 
 def _verified_runtime(
-    client: Any, name: str, workspace: str, compiled: CompiledRoePolicy, *, binding_digest: str
+    client: Any, name: str, workspace: str, compiled: _CompiledPolicy, *, binding_digest: str
 ):
     """Read effective policy and loaded ACK, bracketing them with runtime identity.
 
@@ -364,7 +371,7 @@ def _wait_for_session_daemon(session: Any, *, approved_roe: bytes) -> None:
 
 
 def _attach_or_create(
-    client: Any, name: str, workspace: str, compiled: CompiledRoePolicy, *, binding_digest: str
+    client: Any, name: str, workspace: str, compiled: _CompiledPolicy, *, binding_digest: str
 ) -> Any:
     try:
         client.get(name, workspace=workspace)
@@ -453,12 +460,9 @@ def resolve_local_binding(run_config: Any):
     ref = _attach_or_create(client, name, workspace, compiled, binding_digest=binding_digest)
     session = client.get_session(name, workspace=workspace)
     _wait_for_session_daemon(session, approved_roe=approved_roe)
-    binding_id = (
-        configurable.get("openshell_binding_id")
-        if isinstance(configurable.get("openshell_binding_id"), str)
-        and configurable.get("openshell_binding_id")
-        else f"local-{name}"
-    )
+    binding_id = configurable.get("openshell_binding_id")
+    if not isinstance(binding_id, str) or not binding_id:
+        binding_id = f"local-{name}"
     receipt = _receipt(
         ref,
         binding_id=binding_id,

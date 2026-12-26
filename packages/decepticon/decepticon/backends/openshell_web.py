@@ -6,7 +6,7 @@ import threading
 from pathlib import Path
 from typing import Sequence
 
-from decepticon.backends.http_transport import SandboxError
+from decepticon.backends.daemon_client import SandboxError
 from decepticon.backends.openshell_local import (
     _attach_or_create,
     _client,

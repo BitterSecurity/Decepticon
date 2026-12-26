@@ -19,7 +19,7 @@ import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from typing import Any
 
 log = logging.getLogger("decepticon.telemetry.otel")
@@ -240,7 +240,7 @@ def record_llm_token_usage(
         _set_span_attribute(span, "decepticon.llm.completion_tokens", int(completion_tokens))
 
 
-def set_current_objective_id(objective_id: str | None) -> object | None:
+def set_current_objective_id(objective_id: str | None) -> Token[str | None] | None:
     """Bind an OPPLAN objective id into the current context.
 
     Returns a token that the caller can pass to
@@ -252,7 +252,7 @@ def set_current_objective_id(objective_id: str | None) -> object | None:
     return _current_objective_id.set(objective_id)
 
 
-def reset_current_objective_id(token: object | None) -> None:
+def reset_current_objective_id(token: Token[str | None] | None) -> None:
     """Unbind a previously-set OPPLAN objective id."""
     if token is None:
         return
