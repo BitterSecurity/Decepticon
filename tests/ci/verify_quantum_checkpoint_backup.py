@@ -1,0 +1,172 @@
+"""Drive the built quantum_checkpoint_backup binary against a disposable Postgres.
+
+Set QCKPT_ADMIN_URI to a postgres URI whose database can CREATE DATABASE.
+Build first with scripts/dev-rust.sh +1.100 build --locked --bin quantum_checkpoint_backup.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ADMIN = os.environ.get("QCKPT_ADMIN_URI", "")
+TABLES = (
+    "checkpoint_blobs",
+    "checkpoint_writes",
+    "checkpoints",
+    "lgs_thread",
+    "store",
+)
+
+
+def binary() -> Path:
+    target = os.environ.get("CARGO_TARGET_DIR") or subprocess.check_output(
+        ["scripts/dev-rust.sh", "--print-target-dir"], cwd=ROOT, text=True
+    ).strip()
+    path = Path(target)
+    if not path.is_absolute():
+        path = (ROOT / "runtime/quantum-agent" / path).resolve()
+    return path / "debug/quantum_checkpoint_backup"
+
+
+def db_uri(name: str) -> str:
+    base, _, query = ADMIN.partition("?")
+    prefix = base.rsplit("/", 1)[0]
+    return f"{prefix}/{name}" + (f"?{query}" if query else "")
+
+
+def psql(uri: str, sql: str) -> str:
+    result = subprocess.run(
+        ["psql", "--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-At", "-d", uri, "-c", sql],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr)
+    return result.stdout.strip()
+
+
+def create_database(name: str) -> None:
+    psql(ADMIN, f'CREATE DATABASE "{name}"')
+
+
+def drop_database(name: str) -> None:
+    psql(ADMIN, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+def seed(uri: str, marker: str) -> None:
+    for table in TABLES:
+        psql(uri, f'CREATE TABLE "{table}" (id TEXT PRIMARY KEY, body TEXT NOT NULL)')
+        psql(uri, f"INSERT INTO \"{table}\" VALUES ('row', '{marker}')")
+
+
+@unittest.skipUnless(ADMIN, "QCKPT_ADMIN_URI is required")
+@unittest.skipUnless(os.uname().sysname == "Linux", "Linux only")
+class QuantumCheckpointBackupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.bin = binary()
+        if not cls.bin.is_file():
+            raise FileNotFoundError(f"missing {cls.bin}")
+
+    def setUp(self) -> None:
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name)
+        suffix = uuid.uuid4().hex[:8]
+        self.src = f"qckpt_src_{suffix}"
+        self.dst = f"qckpt_dst_{suffix}"
+        self.live = f"qckpt_live_{suffix}"
+        create_database(self.src)
+        self.addCleanup(drop_database, self.src)
+        self.addCleanup(drop_database, self.dst)
+        self.addCleanup(drop_database, self.live)
+        seed(db_uri(self.src), "original")
+        self.snapshot = self.root / "snap"
+
+    def cli(self, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
+        result = subprocess.run(
+            [self.bin, *args], capture_output=True, text=True, timeout=60, check=False
+        )
+        self.assertEqual(result.returncode, status, result.stderr + result.stdout)
+        return result
+
+    def test_backup_restore_keeps_source_and_refuses_unsafe_targets(self) -> None:
+        src = db_uri(self.src)
+        self.cli("backup", src, str(self.snapshot))
+        inspect = self.cli("inspect", str(self.snapshot))
+        payload = json.loads(inspect.stdout)
+        self.assertEqual(payload["status"], "verified")
+        self.assertEqual(payload["source_database"], self.src)
+        self.assertNotIn("original", inspect.stdout)
+        self.cli("validate", src, str(self.snapshot))
+        create_database(self.dst)
+        restore = self.cli("restore", str(self.snapshot), db_uri(self.dst))
+        self.assertIn(f"restored database {self.dst}", restore.stdout)
+        self.assertIn("session checkpoints restored", restore.stdout)
+        self.assertIn("Not restored:", restore.stdout)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT body FROM lgs_thread WHERE id = 'row'"),
+            "original",
+        )
+        self.assertEqual(
+            psql(src, "SELECT body FROM lgs_thread WHERE id = 'row'"),
+            "original",
+        )
+        again = self.cli("restore", str(self.snapshot), db_uri(self.dst), status=1)
+        self.assertIn("already has tables", again.stderr)
+        self.cli("backup", src, str(self.snapshot), status=1)
+        create_database(self.live)
+        holder = subprocess.Popen(
+            ["psql", "--no-psqlrc", "-d", db_uri(self.live), "-c", "SELECT pg_sleep(30)"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(holder.kill)
+        time.sleep(0.4)
+        busy = self.cli("restore", str(self.snapshot), db_uri(self.live), status=1)
+        self.assertIn("another session", busy.stderr)
+        holder.kill()
+        holder.wait(timeout=5)
+        psql(
+            db_uri(self.live),
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
+        )
+
+    def test_backup_refuses_a_live_source_and_validate_detects_change(self) -> None:
+        src = db_uri(self.src)
+        holder = subprocess.Popen(
+            ["psql", "--no-psqlrc", "-d", src, "-c", "SELECT pg_sleep(30)"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(holder.kill)
+        time.sleep(0.4)
+        busy = self.cli("backup", src, str(self.snapshot), status=1)
+        self.assertIn("another session", busy.stderr)
+        holder.kill()
+        holder.wait(timeout=5)
+        psql(
+            src,
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
+        )
+        self.cli("backup", src, str(self.snapshot))
+        psql(src, "UPDATE lgs_thread SET body = 'changed' WHERE id = 'row'")
+        changed = self.cli("validate", src, str(self.snapshot), status=1)
+        self.assertIn("content digest", changed.stderr)
+        dump = self.snapshot / "decepticon_quantum.dump"
+        dump.write_bytes(dump.read_bytes() + b"x")
+        corrupt = self.cli("inspect", str(self.snapshot), status=1)
+        self.assertTrue(corrupt.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
