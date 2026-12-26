@@ -23,6 +23,7 @@ pub mod kg_context;
 pub(crate) mod llm_timeout;
 #[cfg(any(unix, windows))]
 pub mod local_attach;
+pub mod mcp_registry;
 pub mod model_inventory;
 pub mod model_output;
 pub mod model_override;

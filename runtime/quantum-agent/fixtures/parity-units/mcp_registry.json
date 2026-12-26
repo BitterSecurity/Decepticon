@@ -1,0 +1,2370 @@
+{
+ "specs": {
+  "list_mcps": {
+   "description": "List all configured MCP server connections.\n\nWHEN TO USE: To discover what MCP servers are available for tool\ndiscovery. Shows connection status and tool counts.",
+   "properties": {},
+   "required": null
+  },
+  "search_mcp_tools": {
+   "description": "Search for tools across MCP connections.\n\nWHEN TO USE: When you need a capability not in the standard toolset.\nSearch by name or description to find relevant MCP tools.\n\nArgs:\n    connection: Filter to a specific MCP connection name\n    query: Search in tool names and descriptions\n    limit: Max results (default 20)",
+   "properties": {
+    "connection": {
+     "type": "string",
+     "default": ""
+    },
+    "query": {
+     "type": "string",
+     "default": ""
+    },
+    "limit": {
+     "type": "integer",
+     "default": 20
+    }
+   },
+   "required": null
+  },
+  "get_mcp_tool_schema": {
+   "description": "Get the input schema for a specific MCP tool.\n\nWHEN TO USE: Before calling an MCP tool, get its schema to\nunderstand required parameters.",
+   "properties": {
+    "connection": {
+     "type": "string"
+    },
+    "tool_name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "connection",
+    "tool_name"
+   ]
+  },
+  "call_mcp": {
+   "description": "Call a tool on an MCP server.\n\nWHEN TO USE: After finding a relevant MCP tool via search_mcp_tools,\ncall it with the required arguments.\n\nArgs:\n    connection: The MCP connection name\n    tool_name: The tool to call\n    arguments_json: JSON string of tool arguments",
+   "properties": {
+    "connection": {
+     "type": "string"
+    },
+    "tool_name": {
+     "type": "string"
+    },
+    "arguments_json": {
+     "type": "string",
+     "default": "{}"
+    }
+   },
+   "required": [
+    "connection",
+    "tool_name"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "list",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"alpha\",\n      \"description\": \"First é\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 6\n    },\n    {\n      \"name\": \"beta\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 2\n    },\n    {\n      \"name\": \"gamma\",\n      \"description\": \"\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 3\n}"
+    }
+   ]
+  },
+  {
+   "name": "search",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "SCAN"
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "connection": "beta"
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "connection": "nope"
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 1
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 0
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": -1
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 3
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "scan",
+      "limit": 2
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "connection": "alpha",
+      "query": "zzz"
+     }
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "7"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"old\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"bare\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"plain\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"7\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"\",\n      \"description\": \"nameless scan\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-c\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 8\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"\",\n      \"description\": \"nameless scan\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-c\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 4\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-c\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 2\n}"
+    },
+    {
+     "text": "{\n  \"results\": [],\n  \"total\": 0\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 2\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 2\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 2\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"old\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"bare\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 4\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"\",\n      \"description\": \"nameless scan\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 3\n}"
+    },
+    {
+     "text": "{\n  \"results\": [],\n  \"total\": 0\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"7\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 1\n}"
+    }
+   ]
+  },
+  {
+   "name": "schema",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "Scan"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "old"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "bare"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "plain"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "7"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "alpha",
+      "tool_name": ""
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "scan"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "nope",
+      "tool_name": "x"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "beta",
+      "tool_name": "scan-b"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connection\": \"alpha\",\n  \"tool\": \"Scan\",\n  \"schema\": {\n    \"type\": \"object\",\n    \"z\": 1,\n    \"a\": [\n      1.0\n    ]\n  },\n  \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"alpha\",\n  \"tool\": \"old\",\n  \"schema\": {\n    \"x\": 1\n  },\n  \"description\": \"\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"alpha\",\n  \"tool\": \"bare\",\n  \"schema\": {},\n  \"description\": \"\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"alpha\",\n  \"tool\": \"plain\",\n  \"schema\": {},\n  \"description\": \"\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"alpha\",\n  \"tool\": \"7\",\n  \"schema\": {},\n  \"description\": \"\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"alpha\",\n  \"tool\": \"\",\n  \"schema\": {},\n  \"description\": \"nameless scan\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: scan in alpha\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"connection not found: nope\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"beta\",\n  \"tool\": \"scan-b\",\n  \"schema\": {},\n  \"description\": \"\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "no files",
+   "configs": [
+    null,
+    null
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "b"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "a",
+      "tool_name": "b"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [],\n  \"total\": 0\n}"
+    },
+    {
+     "text": "{\n  \"results\": [],\n  \"total\": 0\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"connection not found: a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"connection not found: a\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "second file",
+   "configs": [
+    null,
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"alpha\",\n      \"description\": \"First é\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 6\n    },\n    {\n      \"name\": \"beta\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 2\n    },\n    {\n      \"name\": \"gamma\",\n      \"description\": \"\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 3\n}"
+    }
+   ]
+  },
+  {
+   "name": "bad first file",
+   "configs": [
+    "{",
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"alpha\",\n      \"description\": \"First é\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 6\n    },\n    {\n      \"name\": \"beta\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 2\n    },\n    {\n      \"name\": \"gamma\",\n      \"description\": \"\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 3\n}"
+    }
+   ]
+  },
+  {
+   "name": "object in first file",
+   "configs": [
+    "{\"name\": \"x\"}",
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"alpha\",\n      \"description\": \"First é\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 6\n    },\n    {\n      \"name\": \"beta\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 2\n    },\n    {\n      \"name\": \"gamma\",\n      \"description\": \"\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 3\n}"
+    }
+   ]
+  },
+  {
+   "name": "first file wins",
+   "configs": [
+    "[{\"name\": \"x\"}]",
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"x\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 1\n}"
+    }
+   ]
+  },
+  {
+   "name": "byte order mark",
+   "configs": [
+    "﻿[]",
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"alpha\",\n      \"description\": \"First é\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 6\n    },\n    {\n      \"name\": \"beta\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 2\n    },\n    {\n      \"name\": \"gamma\",\n      \"description\": \"\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 3\n}"
+    }
+   ]
+  },
+  {
+   "name": "not utf8",
+   "configs": [
+    "[\"ÿ\"]",
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "UnicodeDecodeError",
+      "'utf-8' codec can't decode byte 0xff in position 2: invalid start byte"
+     ]
+    },
+    {
+     "raises": [
+      "UnicodeDecodeError",
+      "'utf-8' codec can't decode byte 0xff in position 2: invalid start byte"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "too long number",
+   "configs": [
+    "[11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "ValueError",
+      "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "duplicate names",
+   "configs": [
+    "[{\"name\": \"a\", \"url\": \"1\"}, {\"name\": \"b\"}, {\"name\": \"a\", \"description\": \"second\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"a\",\n      \"description\": \"second\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    },\n    {\n      \"name\": \"b\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 2\n}"
+    }
+   ]
+  },
+  {
+   "name": "number names",
+   "configs": [
+    "[{\"name\": 1}, {\"name\": 1.0, \"description\": \"again\"}, {\"name\": true, \"transport\": null}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "connection": "1"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "1",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": 1,\n      \"description\": \"\",\n      \"transport\": null,\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [],\n  \"total\": 0\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"connection not found: 1\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "text server",
+   "configs": [
+    "[\"a\"]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "AttributeError",
+      "'str' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'str' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'str' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'str' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'str' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'str' object has no attribute 'get'"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "null server",
+   "configs": [
+    "[null]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "AttributeError",
+      "'NoneType' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'NoneType' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'NoneType' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'NoneType' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'NoneType' object has no attribute 'get'"
+     ]
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'NoneType' object has no attribute 'get'"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "list name",
+   "configs": [
+    "[{\"name\": [\"a\"]}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "TypeError",
+      "unhashable type: 'list'"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "unhashable type: 'list'"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "unhashable type: 'list'"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "unhashable type: 'list'"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "unhashable type: 'list'"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "unhashable type: 'list'"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "null tools",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": null}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "TypeError",
+      "object of type 'NoneType' has no len()"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'NoneType' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'NoneType' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'NoneType' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'NoneType' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'NoneType' object is not iterable"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "text tools",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": \"xy\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"a\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 2\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"a\",\n      \"tool\": \"x\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"a\",\n      \"tool\": \"y\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 2\n}"
+    },
+    {
+     "text": "{\n  \"results\": [],\n  \"total\": 0\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: t in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: None in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: ['x'] in a\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "object tools",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": {\"k\": 1}}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"a\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 1\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"a\",\n      \"tool\": \"k\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [],\n  \"total\": 0\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: t in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: None in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: ['x'] in a\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "number tools",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": 5}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "TypeError",
+      "object of type 'int' has no len()"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'int' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'int' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'int' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'int' object is not iterable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'int' object is not iterable"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "number tool name",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": [{\"name\": 5}]}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"a\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 1\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"a\",\n      \"tool\": 5,\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "raises": [
+      "AttributeError",
+      "'int' object has no attribute 'lower'"
+     ]
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: t in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: None in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: ['x'] in a\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "null description",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": [{\"name\": \"t\", \"description\": null}]}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"a\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 1\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'NoneType' object is not subscriptable"
+     ]
+    },
+    {
+     "raises": [
+      "TypeError",
+      "'NoneType' object is not subscriptable"
+     ]
+    },
+    {
+     "text": "{\n  \"connection\": \"a\",\n  \"tool\": \"t\",\n  \"schema\": {},\n  \"description\": null\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: None in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: ['x'] in a\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "list description",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": [{\"name\": \"t\", \"description\": [\"d\"]}]}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"a\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 1\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"a\",\n      \"tool\": \"t\",\n      \"description\": [\n        \"d\"\n      ]\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"a\",\n      \"tool\": \"t\",\n      \"description\": [\n        \"d\"\n      ]\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"a\",\n  \"tool\": \"t\",\n  \"schema\": {},\n  \"description\": [\n    \"d\"\n  ]\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: None in a\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: ['x'] in a\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "other tool types",
+   "configs": [
+    "[{\"name\": \"a\", \"tools\": [null, 1.5, [\"x\"], true]}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "query": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "t"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "None"
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "a",
+      "tool_name": "['x']"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"a\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 4\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"a\",\n      \"tool\": \"None\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"a\",\n      \"tool\": \"1.5\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"a\",\n      \"tool\": \"['x']\",\n      \"description\": \"\"\n    },\n    {\n      \"connection\": \"a\",\n      \"tool\": \"True\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 4\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"a\",\n      \"tool\": \"True\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 1\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool not found: t in a\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"a\",\n  \"tool\": \"None\",\n  \"schema\": {},\n  \"description\": \"\"\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"a\",\n  \"tool\": \"['x']\",\n  \"schema\": {},\n  \"description\": \"\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"r\": [1e3]}",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n5",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nnull",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n\"\\u00e9\""
+   ],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "Scan",
+      "arguments_json": "{\"b\": 1.50, \"a\": \"é\"}"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "Scan"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "a/../b?c",
+      "arguments_json": "  "
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x",
+      "arguments_json": "[1]"
+     }
+    }
+   ],
+   "requests": [
+    "POST /tools/Scan HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 32\r\n\r\n{\"arguments\":{\"b\":1.5,\"a\":\"Ã©\"}}",
+    "POST /tools/Scan HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}",
+    "POST /tools/b?c HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}",
+    "POST /tools/x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 17\r\n\r\n{\"arguments\":[1]}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"result\": {\n    \"r\": [\n      1000.0\n    ]\n  },\n  \"status_code\": 200\n}"
+    },
+    {
+     "text": "{\n  \"result\": 5,\n  \"status_code\": 200\n}"
+    },
+    {
+     "text": "{\n  \"result\": null,\n  \"status_code\": 200\n}"
+    },
+    {
+     "text": "{\n  \"result\": \"é\",\n  \"status_code\": 200\n}"
+    }
+   ]
+  },
+  {
+   "name": "call refused",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x",
+      "arguments_json": "{"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "nope",
+      "tool_name": "x",
+      "arguments_json": "{"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "gamma",
+      "tool_name": "no"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "beta",
+      "tool_name": "x"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x",
+      "arguments_json": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"invalid arguments_json\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"connection not found: nope\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"tool 'no' not in allowed_tools for gamma\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"unsupported transport: stdio\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    },
+    {
+     "raises": [
+      "ValueError",
+      "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "call allowed",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "gamma",
+      "tool_name": "ok"
+     }
+    }
+   ],
+   "requests": [
+    "POST /tools/ok HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"result\": {},\n  \"status_code\": 200\n}"
+    }
+   ]
+  },
+  {
+   "name": "call failures",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [
+    "HTTP/1.1 500 X\r\nConnection: close\r\nContent-Type: text/plain; charset=latin-1\r\n\r\né",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nnot json",
+    "",
+    "RESET",
+    "HTTP/1.1 302 X\r\nConnection: close\r\nLocation: /y\r\n\r\nmoved",
+    "HTTP/1.1 201 X\r\nConnection: close\r\n\r\n{}"
+   ],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [
+    "POST /tools/x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}",
+    "POST /tools/x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}",
+    "POST /tools/x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}",
+    "POST /tools/x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}",
+    "POST /tools/x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}",
+    "POST /tools/x HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"result\": \"é\",\n  \"status_code\": 500\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"JSONDecodeError: Expecting value: line 1 column 1 (char 0)\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"RemoteProtocolError: Server disconnected without sending a response.\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"ReadError: [Errno 104] Connection reset by peer\"\n}"
+    },
+    {
+     "text": "{\n  \"result\": \"moved\",\n  \"status_code\": 302\n}"
+    },
+    {
+     "text": "{\n  \"result\": \"{}\",\n  \"status_code\": 201\n}"
+    }
+   ]
+  },
+  {
+   "name": "call with nan",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x",
+      "arguments_json": "[NaN]"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"ValueError: Out of range float values are not JSON compliant: nan\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call through proxy",
+   "configs": [
+    "[{\"name\": \"p\", \"transport\": \"http\", \"url\": \"http://mcp.invalid/base/\"}]"
+   ],
+   "env": {
+    "HTTP_PROXY": "http://127.0.0.1:PORT"
+   },
+   "responses": [
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n1"
+   ],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "p",
+      "tool_name": "t"
+     }
+    }
+   ],
+   "requests": [
+    "POST http://mcp.invalid/base/tools/t HTTP/1.1\r\nHost: mcp.invalid\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: keep-alive\r\nUser-Agent: python-httpx/0.28.1\r\nContent-Type: application/json\r\nContent-Length: 16\r\n\r\n{\"arguments\":{}}"
+   ],
+   "replies": [
+    {
+     "text": "{\n  \"result\": 1,\n  \"status_code\": 200\n}"
+    }
+   ]
+  },
+  {
+   "name": "call with bad proxy",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {
+    "ALL_PROXY": "http://h:x"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "alpha",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"InvalidURL: Invalid port: 'x'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call no url",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": \"http\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: http\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call stdio",
+   "configs": [
+    "[{\"name\": \"s\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: stdio\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call null transport",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": null}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: None\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call HTTP",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": \"HTTP\", \"url\": \"http://127.0.0.1:PORT\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: HTTP\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call number url",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": \"http\", \"url\": 5}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"AttributeError: 'int' object has no attribute 'rstrip'\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call closed port",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:1\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"ConnectError: [Errno 111] Connection refused\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call unknown host",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": \"http\", \"url\": \"http://nope.invalid\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"ConnectError: [Errno -2] Name or service not known\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call relative url",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": \"http\", \"url\": \"x\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"UnsupportedProtocol: Request URL is missing an 'http://' or 'https://' protocol.\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call ftp url",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": \"http\", \"url\": \"ftp://x\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"UnsupportedProtocol: Request URL has an unsupported protocol 'ftp://'.\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call allowed text",
+   "configs": [
+    "[{\"name\": \"s\", \"allowed_tools\": \"xyz\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: stdio\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call allowed text miss",
+   "configs": [
+    "[{\"name\": \"s\", \"allowed_tools\": \"yz\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"tool 'x' not in allowed_tools for s\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call allowed number",
+   "configs": [
+    "[{\"name\": \"s\", \"allowed_tools\": 5}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "TypeError",
+      "argument of type 'int' is not iterable"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "call allowed empty",
+   "configs": [
+    "[{\"name\": \"s\", \"allowed_tools\": []}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: stdio\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call allowed object",
+   "configs": [
+    "[{\"name\": \"s\", \"allowed_tools\": {\"x\": 0}}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: stdio\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "call transport list",
+   "configs": [
+    "[{\"name\": \"s\", \"transport\": [\"http\"], \"url\": \"http://127.0.0.1:PORT\"}]"
+   ],
+   "env": {},
+   "responses": [],
+   "steps": [
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "s",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"error\": \"unsupported transport: ['http']\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "host integration acme",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {
+    "DECEPTICON_HOST_INTEGRATION": "acme"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 1
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "beta",
+      "tool_name": "scan-b"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "beta",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "host integration  ",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {
+    "DECEPTICON_HOST_INTEGRATION": " "
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 1
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "beta",
+      "tool_name": "scan-b"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "beta",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "text": "{\n  \"connections\": [\n    {\n      \"name\": \"alpha\",\n      \"description\": \"First é\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 6\n    },\n    {\n      \"name\": \"beta\",\n      \"description\": \"\",\n      \"transport\": \"stdio\",\n      \"status\": \"configured\",\n      \"tool_count\": 2\n    },\n    {\n      \"name\": \"gamma\",\n      \"description\": \"\",\n      \"transport\": \"http\",\n      \"status\": \"configured\",\n      \"tool_count\": 0\n    }\n  ],\n  \"total\": 3\n}"
+    },
+    {
+     "text": "{\n  \"results\": [\n    {\n      \"connection\": \"alpha\",\n      \"tool\": \"Scan\",\n      \"description\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"\n    },\n    {\n      \"connection\": \"beta\",\n      \"tool\": \"scan-b\",\n      \"description\": \"\"\n    }\n  ],\n  \"total\": 2\n}"
+    },
+    {
+     "text": "{\n  \"connection\": \"beta\",\n  \"tool\": \"scan-b\",\n  \"schema\": {},\n  \"description\": \"\"\n}"
+    },
+    {
+     "text": "{\n  \"error\": \"unsupported transport: stdio\",\n  \"hint\": \"Only 'http' transport is currently supported for direct calls\"\n}"
+    }
+   ]
+  },
+  {
+   "name": "host integration -bad",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {
+    "DECEPTICON_HOST_INTEGRATION": "-bad"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 1
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "beta",
+      "tool_name": "scan-b"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "beta",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "host integration xxxxxx",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {
+    "DECEPTICON_HOST_INTEGRATION": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 1
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "beta",
+      "tool_name": "scan-b"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "beta",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "invalid_host_integration_selection"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "host integration  a.b ",
+   "configs": [
+    "[{\"name\": \"alpha\", \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT//\", \"description\": \"First é\", \"tools\": [{\"name\": \"Scan\", \"description\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\", \"inputSchema\": {\"type\": \"object\", \"z\": 1, \"a\": [1.0]}}, {\"name\": \"old\", \"schema\": {\"x\": 1}}, {\"name\": \"bare\"}, \"plain\", 7, {\"description\": \"nameless scan\"}]}, {\"name\": \"\", \"tools\": 3}, {\"tools\": []}, {\"name\": \"beta\", \"tools\": [\"scan-b\", \"scan-c\"]}, {\"name\": \"gamma\", \"allowed_tools\": [\"ok\"], \"transport\": \"http\", \"url\": \"http://127.0.0.1:PORT\", \"tools\": []}]"
+   ],
+   "env": {
+    "DECEPTICON_HOST_INTEGRATION": " a.b "
+   },
+   "responses": [],
+   "steps": [
+    {
+     "tool": "list_mcps",
+     "args": {}
+    },
+    {
+     "tool": "search_mcp_tools",
+     "args": {
+      "limit": 1
+     }
+    },
+    {
+     "tool": "get_mcp_tool_schema",
+     "args": {
+      "connection": "beta",
+      "tool_name": "scan-b"
+     }
+    },
+    {
+     "tool": "call_mcp",
+     "args": {
+      "connection": "beta",
+      "tool_name": "x"
+     }
+    }
+   ],
+   "requests": [],
+   "replies": [
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    },
+    {
+     "raises": [
+      "HostPolicyError",
+      "required_host_integration_unavailable"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -110,7 +110,7 @@ impl Case {
         }
     }
 
-    fn with_port(&self, text: &str) -> String {
+    pub(crate) fn with_port(&self, text: &str) -> String {
         text.replace("PORT", &self.port.to_string())
     }
 

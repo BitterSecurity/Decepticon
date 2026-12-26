@@ -196,7 +196,9 @@ impl Client {
         if !body.is_empty() && find(&headers, "content-length").is_none() {
             headers.push(("Content-Length".into(), body.len().to_string().into()));
         }
-        if let Some(content_type) = content_type {
+        if let Some(content_type) = content_type
+            && find(&headers, "content-type").is_none()
+        {
             headers.push(("Content-Type".into(), content_type.into()));
         }
         prepend_automatic_headers(method, &url, &mut headers);
