@@ -639,6 +639,51 @@ async fn sandbox_crash_matches_python_runtimeerror_string() {
 }
 
 #[tokio::test]
+async fn sandbox_crash_matches_python_sandboxerror_string() {
+    let fake = Arc::new(FakeSession::new([Err(
+        "OpenShell session operation failed: HTTP 500",
+    )]));
+    let raw = invoke(
+        Some(client(fake)),
+        Arc::new(MemoryGraph::default()),
+        Arc::new(CaptureTelemetry::default()),
+        args("vuln1", "id", "uid=0"),
+    )
+    .await
+    .expect("tool");
+    let result = parse_ok(&raw);
+    let stderr = result["stderr_excerpt"].as_str().unwrap();
+    assert_eq!(result["validated"], false);
+    assert_eq!(result["exit_code"], -1);
+    assert_eq!(
+        stderr,
+        "[SANDBOX_ERROR] SandboxError: OpenShell session operation failed: HTTP 500"
+    );
+    assert!(stderr.contains("SandboxError"));
+    assert!(!stderr.contains("RuntimeError"));
+}
+
+#[tokio::test]
+async fn sandbox_crash_matches_python_connecterror_string() {
+    let fake = Arc::new(FakeSession::new([Err("refused")]));
+    let raw = invoke(
+        Some(client(fake)),
+        Arc::new(MemoryGraph::default()),
+        Arc::new(CaptureTelemetry::default()),
+        args("vuln1", "id", "uid=0"),
+    )
+    .await
+    .expect("tool");
+    let result = parse_ok(&raw);
+    let stderr = result["stderr_excerpt"].as_str().unwrap();
+    assert_eq!(result["validated"], false);
+    assert_eq!(result["exit_code"], -1);
+    assert_eq!(stderr, "[SANDBOX_ERROR] ConnectError: refused");
+    assert!(stderr.contains("ConnectError"));
+    assert!(!stderr.contains("RuntimeError"));
+}
+
+#[tokio::test]
 async fn output_hash_is_sha1_prefix() {
     let stdout = "uid=0(root)";
     let fake = Arc::new(FakeSession::owned([Ok(complete(stdout))]));
