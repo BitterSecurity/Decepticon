@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Process /vouch command
+        id: vouch
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
@@ -75,6 +76,7 @@ jobs:
 
             if (!isMaintainer) {
               console.log(`${commenter} does not have maintainer permissions. Ignoring.`);
+              core.setOutput('newly_vouched', 'false');
               return;
             }
 
@@ -157,6 +159,7 @@ jobs:
 
             if (!added) {
               console.log(`${discussionAuthor} is already vouched.`);
+              core.setOutput('newly_vouched', 'false');
               await postDiscussionComment(
                 `@${discussionAuthor} is already vouched. They can submit pull requests.`
               );
@@ -176,4 +179,30 @@ jobs:
 
             await closeDiscussion();
 
+            core.setOutput('newly_vouched', 'true');
+            core.setOutput('handle', discussionAuthor);
+            core.setOutput('voucher', commenter);
+            core.setOutput('discussion_url', context.payload.discussion.html_url || '');
+
             console.log(`Vouched ${discussionAuthor} (approved by ${commenter}) and closed the discussion.`);
+
+      # VOUCHED.td lives on the dedicated "vouched" branch and is updated
+      # with GITHUB_TOKEN, so a push workflow would not run. Notify here
+      # only after a newly added handle. continue-on-error keeps a Discord
+      # outage from failing the vouch itself.
+      - name: Check out notification helper
+        if: steps.vouch.outputs.newly_vouched == 'true'
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Notify Discord of new vouch
+        if: steps.vouch.outputs.newly_vouched == 'true'
+        continue-on-error: true
+        env:
+          DISCORD_CONTRIBUTE_WEBHOOK: ${{ secrets.DISCORD_CONTRIBUTE_WEBHOOK }}
+          VOUCH_HANDLE: ${{ steps.vouch.outputs.handle }}
+          VOUCH_BY: ${{ steps.vouch.outputs.voucher }}
+          VOUCH_DISCUSSION_URL: ${{ steps.vouch.outputs.discussion_url }}
+        run: python3 .github/scripts/discord_notify.py vouch
