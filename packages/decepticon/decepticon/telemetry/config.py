@@ -1,17 +1,19 @@
 """Telemetry consent + configuration resolution.
 
 Fresh launcher onboarding preselects sharing and writes
-``DECEPTICON_TELEMETRY=research`` if accepted, or ``off`` if declined.
+``DECEPTICON_TELEMETRY=basic`` if accepted, or ``off`` if declined.
 The shipped ``.env.example`` template defaults to ``off``, as does an unset
 mode (e.g. standalone library use), and the one-time upgrade prompt defaults
 to declining sharing. ``DO_NOT_TRACK`` and ``decepticon-cli telemetry off``
-force telemetry off. The value, not its absence, turns telemetry on. Resolution is pure and side-effect-free *except*
+force telemetry off. The value, not its absence, turns telemetry on. A stored
+or configured value of ``research`` maps to ``basic``. Resolution is pure and
+side-effect-free *except*
 :func:`install_id`, which lazily mints a random UUID the first time telemetry is
 actually enabled.
 
 Environment surface (documented in ``TELEMETRY.md``):
 
-* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` | ``research`` (template default ``off``; unset → ``off``)
+* ``DECEPTICON_TELEMETRY``          ``off`` | ``basic`` (template default ``off``; unset → ``off``; ``research`` maps to ``basic``)
 * ``DO_NOT_TRACK``                  truthy → forces ``off`` (standard)
 * ``DECEPTICON_TELEMETRY_ENDPOINT`` gateway URL; unset → effectively ``off``
 * ``DECEPTICON_HOST_OS``            host OS family ``linux`` | ``darwin`` | ``windows``;
@@ -35,17 +37,26 @@ _SYS_MAP = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
 class TelemetryMode(str, Enum):
     """How much the user consented to share.
 
-    ``research`` adds identifier-masked reasoning/trajectory capture on top of
-    the anonymous structural ``basic`` tier (see ``telemetry.trajectory``).
+    ``basic`` is structural events plus identifier-masked reasoning and
+    trajectory capture. ``off`` ships nothing.
     """
 
     OFF = "off"
-    BASIC = "basic"  # anonymous structural artifacts only
-    RESEARCH = "research"  # basic + identifier-masked reasoning/trajectory corpus
+    BASIC = "basic"
 
 
 def _truthy(raw: str | None) -> bool:
     return raw is not None and raw.strip().lower() in _TRUTHY
+
+
+def parse_mode(raw: str | None) -> TelemetryMode | None:
+    """Map a stored or configured token onto the two live modes."""
+    value = (raw or "").strip().lower()
+    if value == "off":
+        return TelemetryMode.OFF
+    if value in {"basic", "research"}:
+        return TelemetryMode.BASIC
+    return None
 
 
 def resolve_mode(env: dict[str, str] | None = None) -> TelemetryMode:
@@ -53,11 +64,7 @@ def resolve_mode(env: dict[str, str] | None = None) -> TelemetryMode:
     e = env if env is not None else dict(os.environ)
     if _truthy(e.get("DO_NOT_TRACK")):
         return TelemetryMode.OFF
-    raw = (e.get("DECEPTICON_TELEMETRY") or "off").strip().lower()
-    try:
-        return TelemetryMode(raw)
-    except ValueError:
-        return TelemetryMode.OFF  # unrecognized value → off, never guess up
+    return parse_mode(e.get("DECEPTICON_TELEMETRY") or "off") or TelemetryMode.OFF
 
 
 def _home(env: dict[str, str]) -> Path:
@@ -97,20 +104,17 @@ def persisted_mode(env: dict[str, str] | None = None) -> TelemetryMode | None:
     """Read the persisted opt-in mode (``telemetry enable …``), if any."""
     e = env if env is not None else dict(os.environ)
     try:
-        raw = _mode_file(e).read_text(encoding="utf-8").strip().lower()
+        raw = _mode_file(e).read_text(encoding="utf-8")
     except OSError:
         return None
-    try:
-        return TelemetryMode(raw)
-    except ValueError:
-        return None
+    return parse_mode(raw)
 
 
 def set_persisted_mode(mode: TelemetryMode, env: dict[str, str] | None = None) -> None:
     """Persist an explicit consent choice from ``telemetry enable``/``off``.
 
-    ``OFF`` writes the opt-out marker (and clears any mode); ``basic``/
-    ``extended`` write the mode and clear the opt-out marker.
+    ``OFF`` writes the opt-out marker (and clears any mode); ``basic``
+    writes the mode and clears the opt-out marker.
     """
     e = env if env is not None else dict(os.environ)
     mfile = _mode_file(e)

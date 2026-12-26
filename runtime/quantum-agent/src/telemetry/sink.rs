@@ -29,7 +29,6 @@ impl DropSource {
 
 pub struct TelemetrySink {
     config: TelemetryConfig,
-    research: bool,
     redactor: Mutex<Redactor>,
     steps: Mutex<HashMap<String, u64>>,
     drops: Mutex<HashMap<(DropSource, String, String), u64>>,
@@ -38,7 +37,6 @@ pub struct TelemetrySink {
 
 impl TelemetrySink {
     pub fn new(config: TelemetryConfig, transport: Option<Transport>) -> Arc<Self> {
-        let research = config.mode == TelemetryMode::Research;
         let enabled = config.enabled();
         let endpoint = config.endpoint.clone();
         Arc::new_cyclic(|weak: &std::sync::Weak<Self>| {
@@ -56,7 +54,6 @@ impl TelemetrySink {
                 None
             };
             Self {
-                research,
                 redactor: Mutex::new(Redactor::new()),
                 steps: Mutex::new(HashMap::new()),
                 drops: Mutex::new(HashMap::new()),
@@ -70,8 +67,8 @@ impl TelemetrySink {
         self.exporter.is_some()
     }
 
-    pub fn research(&self) -> bool {
-        self.exporter.is_some() && self.research
+    pub fn shares_trajectory(&self) -> bool {
+        self.enabled() && self.config.mode == TelemetryMode::Basic
     }
 
     pub fn install_id(&self) -> &str {
@@ -89,7 +86,7 @@ impl TelemetrySink {
         }
         json!({
             "schema_version": SCHEMA_VERSION,
-            "tier": if self.research { "R" } else { "A" },
+            "tier": if self.shares_trajectory() { "R" } else { "A" },
             "install_id": self.config.install_id,
             "client": client,
             "events": events,
@@ -132,7 +129,7 @@ impl TelemetrySink {
     }
 
     pub fn record_step(&self, step: &Value, agent: Option<&str>, model: Option<&str>) {
-        if !self.research() {
+        if !self.shares_trajectory() {
             return;
         }
         let Some(exporter) = &self.exporter else {
@@ -174,8 +171,17 @@ impl TelemetrySink {
         next
     }
 
+    pub fn remember_secrets(&self, secrets: &[String]) {
+        if !self.shares_trajectory() || secrets.is_empty() {
+            return;
+        }
+        if let Ok(mut redactor) = self.redactor.lock() {
+            redactor.add_known(secrets, KnownKind::Cred);
+        }
+    }
+
     pub fn add_known_targets(&self, targets: &[String], kind: KnownKind) {
-        if !self.research() || targets.is_empty() {
+        if !self.shares_trajectory() || targets.is_empty() {
             return;
         }
         if let Ok(mut redactor) = self.redactor.lock() {

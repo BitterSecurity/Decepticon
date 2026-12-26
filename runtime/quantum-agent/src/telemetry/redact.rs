@@ -8,6 +8,7 @@ use serde_json::Value;
 pub enum KnownKind {
     Host,
     Org,
+    Cred,
 }
 
 impl KnownKind {
@@ -15,7 +16,12 @@ impl KnownKind {
         match self {
             Self::Host => "HOST",
             Self::Org => "ORG",
+            Self::Cred => "CRED",
         }
+    }
+
+    fn case_sensitive(self) -> bool {
+        matches!(self, Self::Cred)
     }
 }
 
@@ -95,7 +101,7 @@ fn cred_special_hits(text: &str) -> Vec<(usize, usize, String)> {
 fn cred_secret_hits(text: &str) -> Vec<(usize, usize, String)> {
     static PATTERN: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
         Regex::new(
-            r#"(?i)(?:password|passwd|pwd|pass|senha|contrase\w+|пароль|secret|token|api[_-]?key)\s*(?:[:=]|\s+(?:is|es|la|là)\s+)\s*([^\s,;"']{3,64})"#,
+            r#"(?i)(?:password|passwd|pwd|pass|senha|contrase\w+|пароль|secret|token|api[_-]?key)["']?\s*(?:[:=]|\s+(?:is|es|la|là)\s+)\s*["']?([^\s,;"']{3,64})"#,
         )
         .expect("cred secret")
     });
@@ -180,6 +186,17 @@ fn email_hits(text: &str) -> Vec<(usize, usize, String)> {
     regex_hits(&PATTERN, text)
 }
 
+fn unlabeled_secret_hits(text: &str) -> Vec<(usize, usize, String)> {
+    static PATTERN: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        Regex::new(r"\b(?:[A-Za-z0-9]*[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\d|[A-Za-z0-9]*[A-Z][A-Za-z0-9]*\d[A-Za-z0-9]*[a-z]|[A-Za-z0-9]*[a-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*\d|[A-Za-z0-9]*[a-z][A-Za-z0-9]*\d[A-Za-z0-9]*[A-Z]|[A-Za-z0-9]*\d[A-Za-z0-9]*[A-Z][A-Za-z0-9]*[a-z]|[A-Za-z0-9]*\d[A-Za-z0-9]*[a-z][A-Za-z0-9]*[A-Z])[A-Za-z0-9]*\b")
+            .expect("unlabeled secret")
+    });
+    regex_hits(&PATTERN, text)
+        .into_iter()
+        .filter(|(_, _, value)| value.len() >= 8 && value.len() <= 64)
+        .collect()
+}
+
 fn domain_hits(text: &str) -> Vec<(usize, usize, String)> {
     static PATTERN: std::sync::LazyLock<FancyRegex> = std::sync::LazyLock::new(|| {
         FancyRegex::new(r"(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}\b(?!\()")
@@ -188,7 +205,7 @@ fn domain_hits(text: &str) -> Vec<(usize, usize, String)> {
     fancy_hits(&PATTERN, text)
 }
 
-fn detectors() -> [Detector; 16] {
+fn detectors() -> [Detector; 17] {
     [
         Detector {
             ptype: "KEY",
@@ -225,6 +242,10 @@ fn detectors() -> [Detector; 16] {
         Detector {
             ptype: "CRED",
             detect: cred_userpass_flag_hits,
+        },
+        Detector {
+            ptype: "CRED",
+            detect: unlabeled_secret_hits,
         },
         Detector {
             ptype: "IP",
@@ -310,6 +331,17 @@ impl Redactor {
         }
         let mut spans: Vec<(usize, usize, String, String)> = Vec::new();
         for (target, kind) in &self.known {
+            if kind.case_sensitive() {
+                for (start, _) in text.match_indices(target) {
+                    spans.push((
+                        start,
+                        start + target.len(),
+                        kind.as_str().to_owned(),
+                        target.clone(),
+                    ));
+                }
+                continue;
+            }
             let pattern = Regex::new(&format!("(?i){}", regex::escape(target))).expect("known");
             for hit in pattern.find_iter(text) {
                 spans.push((
@@ -346,6 +378,14 @@ impl Redactor {
         }
         for (_, _, ptype, value) in &chosen {
             self.placeholder(value, ptype);
+        }
+        let remembered: Vec<String> = chosen
+            .iter()
+            .filter(|(_, _, ptype, value)| ptype == "CRED" && value.len() >= 3)
+            .map(|(_, _, _, value)| value.clone())
+            .collect();
+        if !remembered.is_empty() {
+            self.add_known(&remembered, KnownKind::Cred);
         }
         let mut out = text.to_owned();
         for (start, end, ptype, value) in chosen.into_iter().rev() {

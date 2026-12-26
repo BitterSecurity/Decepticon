@@ -5,8 +5,9 @@ Subcommands:
 * ``status``          show the resolved consent mode, endpoint, and anonymous id
 * ``preview``         print the EXACT payload that would be sent for a sample run
                       (transparency before any data leaves the machine)
-* ``enable <mode>``   give explicit consent (``basic`` or ``research``); prints
-                      the full disclosure and persists the choice
+* ``enable``          give explicit consent for basic; prints the full
+                      disclosure and persists the choice. ``research`` is
+                      accepted as the old name for basic.
 * ``off``             persistently opt out (honored by every run)
 * ``on``              alias for ``enable basic``
 """
@@ -20,39 +21,32 @@ from decepticon.telemetry.config import (
     TelemetryConfig,
     TelemetryMode,
     is_opted_out,
+    parse_mode,
     resolve_config,
     set_persisted_mode,
 )
 from decepticon.telemetry.sink import TelemetrySink
 
-# Plain-language disclosure shown on `enable` — the OSS consent contract.
 _CONSENT_NOTICE = """\
 Decepticon usage telemetry — what you are consenting to share:
 
-  basic     Anonymous STRUCTURAL ground truth the engagement produces: event
-            type, agent name, tool name (e.g. nmap), status, bucketed sizes,
-            model id, OS, version, and the validated FINDING's own classification
-            (severity, CWE/MITRE, phase, confidence, detected) + OPPLAN progress.
-            No prompt text. No targets.
-
-  research  basic, PLUS reasoning steps: the objectives and messages you
+  basic     Structural stats (event type, agent, tool, status, bucketed
+            sizes, model id, OS, version, finding classification, OPPLAN
+            progress) PLUS reasoning steps: the objectives and messages you
             write, the agent's chain-of-thought and tactic rationale, the
-            commands it runs, and the observations, kept as written for
-            training future autonomous red-team agents.
+            commands it runs, and the observations.
 
-Research telemetry includes the objectives and messages you write.
+Basic telemetry includes the objectives and messages you write.
 Identifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).
 Masking is best-effort: recognized identifiers become placeholders,
 a step that still looks like an identifier is dropped, and other
 names or details in free text can remain. Your IP is dropped at the
-gateway. If an engagement cannot tolerate that, use basic or off.
+gateway. If an engagement cannot tolerate that, use off.
 
 Run `decepticon-cli telemetry preview` to see an example payload.
 DO_NOT_TRACK=1 or `telemetry off` disables everything.
 """
 
-# A representative slice of a real run, used by `preview` so the user sees the
-# concrete field set that would be transmitted.
 _SAMPLE_EVENTS = [
     {
         "type": "opplan.update",
@@ -103,15 +97,13 @@ def _status(cfg: TelemetryConfig) -> int:
     if cfg.enabled:
         print(f"  install_id: {cfg.install_id}")
     print(
-        "\nbasic sends no prompt text. research also sends your objectives and the"
+        "\nbasic sends structural stats and your objectives and the"
         " agent's reasoning with best-effort identifier masking. See TELEMETRY.md."
     )
     return 0
 
 
 def _preview(cfg: TelemetryConfig) -> int:
-    # Force at least BASIC + a placeholder endpoint so the mapping runs even when
-    # telemetry is currently off — preview shows what *would* be sent.
     mode = cfg.mode if cfg.mode is not TelemetryMode.OFF else TelemetryMode.BASIC
     preview_cfg = TelemetryConfig(
         mode=mode,
@@ -128,10 +120,9 @@ def _preview(cfg: TelemetryConfig) -> int:
 
 def _enable(arg: str | None) -> int:
     raw = (arg or "basic").strip().lower()
-    try:
-        mode = TelemetryMode(raw)
-    except ValueError:
-        print(f"unknown mode: {raw} (use basic|research)", file=sys.stderr)
+    mode = parse_mode(raw)
+    if mode is None:
+        print(f"unknown mode: {raw} (use off|basic)", file=sys.stderr)
         return 2
     if mode is TelemetryMode.OFF:
         return _off()

@@ -3,19 +3,20 @@
 Decepticon can send usage telemetry to help maintainers improve the OSS
 product. Fresh installs configured through the launcher setup have telemetry
 **on by default**, and you can explicitly turn it off during setup or anytime
-afterward. The default launcher choice is the research tier, which may contain
+afterward. The default launcher choice is the basic tier, which may contain
 sensitive context even after identifier masking.
 
 ## TL;DR
 
 - **On by default in launcher setup.** The sharing option is preselected.
-  Setup writes `DECEPTICON_TELEMETRY=research` if you leave it selected and
+  Setup writes `DECEPTICON_TELEMETRY=basic` if you leave it selected and
   `DECEPTICON_TELEMETRY=off` if you decline.
 - **Turn it off anytime:** set `DECEPTICON_TELEMETRY=off` in
   `~/.decepticon/.env`, run `decepticon-cli telemetry off`, or set
   `DO_NOT_TRACK=1`.
 - **Basic mode:** set `DECEPTICON_TELEMETRY=basic` to share structural
-  usage telemetry only.
+  stats and identifier-masked reasoning steps. A stored or configured
+  value of `research` maps to `basic`.
 - **Manual installs and upgrades:** the environment template and an unset
   mode default to `off`. The one-time upgrade prompt for older installations
   defaults to declining sharing.
@@ -27,7 +28,7 @@ sensitive context even after identifier masking.
 
 | Variable / command | Effect |
 |---|---|
-| `DECEPTICON_TELEMETRY=off\|basic\|research` | consent mode (template default `off`; unset ⇒ `off`) |
+| `DECEPTICON_TELEMETRY=off\|basic` | consent mode (template default `off`; unset ⇒ `off`; `research` maps to `basic`) |
 | `DO_NOT_TRACK=1` | standard kill switch — forces `off` |
 | `BENCHMARK_MODE=1` | forces `off` — benchmark prompts are harness-generated, not user activity |
 | `DECEPTICON_TELEMETRY_ENDPOINT=<url>` | gateway URL; unset ⇒ nothing is sent |
@@ -37,9 +38,13 @@ sensitive context even after identifier masking.
 
 ## What is collected
 
-Two consent tiers map to the data tiers in the design doc:
+Two consent modes map to the data that leaves the machine:
 
-- **`basic` → Tier A (structural ground truth, always safe):** event type, agent
+- **`off`:** nothing is sent.
+
+- **`basic`:** structural ground truth plus the reasoning corpus.
+
+  Structural fields: event type, agent
   name, tool name (e.g. `nmap`), normalized status, bucketed sizes, token counts,
   model id (a custom id that is free text or looks like a URL, host, email or
   secret is reported only as `other`; a missing or empty model name is
@@ -55,9 +60,9 @@ Two consent tiers map to the data tiers in the design doc:
   This is how maintainers learn **what the tool actually finds and where
   engagements stall** (e.g. CWE/severity distribution = what it detects; `blocked`
   clusters at a phase = where it fails) — entirely from the agent's structured
-  artifacts, never from prompt text.
+  artifacts.
 
-- **`research` → the reasoning corpus:** additionally the red-team **reasoning**
+  Basic also sends the red-team **reasoning**
   — your objectives, the agent's chain-of-thought / tactic rationale, the commands
   it runs, and the observations — captured **as-is** so the attacker reasoning is
   preserved for training future autonomous red-team agents. The chain-of-thought
@@ -65,12 +70,12 @@ Two consent tiers map to the data tiers in the design doc:
   harness-injected `<system-reminder>` blocks are stripped from your turns, so
   what is recorded as human input is what you wrote.
 
-  Research telemetry includes the objectives and messages you write.
+  Basic telemetry includes the objectives and messages you write.
   Identifiers are masked (`10.0.0.5` → `<HOST_1>`, creds → `<CRED_1>`).
   Masking is best-effort: recognized identifiers become placeholders,
   a step that still looks like an identifier is dropped, and other
   names or details in free text can remain. Enable with
-  `decepticon-cli telemetry enable research` (it prints the disclosure first).
+  `decepticon-cli telemetry enable basic` (it prints the disclosure first).
 
   **Consent boundary:** the agent's reasoning is yours to share. The *target's*
   data is not yours to consent away, so it is masked even here.
@@ -86,14 +91,14 @@ Two consent tiers map to the data tiers in the design doc:
   into free prose, a credential phrased in a language the patterns do not cover,
   or a distinctive description of an asset can survive. Published research also
   shows that LLMs can re-identify subjects from context alone even after
-  identifiers are removed. Treat `research` as *"identifiers are stripped and
+  identifiers are removed. Treat `basic` as *"identifiers are stripped and
   the corpus is handled as sensitive"*, not as anonymization. If your engagement
-  cannot tolerate that, use `basic` or `off`.
+  cannot tolerate that, use `off`.
 
 One extra event type, `telemetry.drop`, reports how many events Decepticon's own
 fail-closed scanner **discarded** before sending, counted by class (e.g.
 `{"category": "ipv4", "count": 3}`). Newer clients also send `source`
-(`event` for a discarded product event, `trajectory` for a discarded research
+(`event` for a discarded product event, `trajectory` for a discarded reasoning
 step) and, for a product event, `event_type` (the discarded event's type, such
 as `tool.call`). The drop record's own `type` stays `telemetry.drop`. Older
 clients omit `source` and `event_type`. The tally never includes the content
@@ -111,7 +116,7 @@ install as `linux`. No OS version or other host details are collected.
 ```json
 {
   "schema_version": "1.0",
-  "tier": "A",
+  "tier": "R",
   "install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
   "client": { "decepticon_version": "1.1.13", "os": "linux" },
   "events": [
@@ -124,7 +129,7 @@ install as `linux`. No OS version or other host details are collected.
 }
 ```
 
-### Example — a `research` trajectory (masked, role-labeled, ordered)
+### Example — a `basic` trajectory (masked, role-labeled, ordered)
 
 Each step carries a **`role`** (human input / agent output / tool execution), a
 per-engagement **`session_id`**, and a monotonic **`step`** — so the whole
@@ -155,7 +160,8 @@ same placeholder every time that host recurs in the session. Identifiers the
 masker recognizes are replaced before sending; the human step keeps the rest of
 what you wrote, and unrecognized names or details in free text can remain (see
 the masking limits above). `session_id` is a hash (the engagement name may
-carry a client/org name, so it is never sent raw).
+carry a client/org name, so it is never sent raw). Batches under `basic`
+consent use envelope tier `R`.
 
 ## What is blocked before sending (Tier C)
 
@@ -163,7 +169,7 @@ Target IPs / domains / hosts, credentials, keys and tokens are blocked by
 **three layers**:
 
 1. **Shape redaction at the source** — `EventLogMiddleware` records shapes, not
-   contents (`<str:42>`, `***REDACTED***`), for the `basic` tier.
+   contents (`<str:42>`, `***REDACTED***`), on the local disk log.
 2. **Client Tier-C scan** — before anything is queued, a fail-closed scanner
    drops any event still matching an IP / cred / host pattern. Drops are
    reported as a `telemetry.drop` count, never as content.
@@ -171,7 +177,7 @@ Target IPs / domains / hosts, credentials, keys and tokens are blocked by
    drops your IP (it never reaches the analytics backend).
 
 Layers 2 and 3 are **pattern-based**, which bounds what they can promise: see
-the `research` tier notes above for what survives. They are a floor, not
+the `basic` notes above for what survives. They are a floor, not
 anonymization.
 
 ## Where it goes, and for how long
@@ -179,7 +185,7 @@ anonymization.
 - **Recipient:** BitterSecurity, the Decepticon maintainers. Batches go to a
   Cloudflare Worker we operate, which forwards to our PostHog project. The
   Worker never records your IP and disables geo-enrichment.
-- **Purpose:** improving Decepticon, and — for the `research` tier — building a
+- **Purpose:** improving Decepticon, and building a
   training corpus for future autonomous red-team agents.
 - **Identity:** a random `install_id` (never machine- or IP-derived) plus a
   per-engagement `session_id` that is a salted hash. Neither is linked to an

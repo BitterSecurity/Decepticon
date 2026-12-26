@@ -29,9 +29,6 @@ def _events(sent: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [e for env in sent for e in env["events"]]
 
 
-# ── findings (ground-truth structured classification, Tier A) ────────────────
-
-
 def test_record_finding_forwards_structured_classification() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
@@ -59,18 +56,14 @@ def test_record_finding_forwards_structured_classification() -> None:
 
 
 def test_record_finding_available_at_basic_tier() -> None:
-    # Finding classification is structural ground truth → Tier A (basic).
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
         _cfg(TelemetryMode.BASIC), transport=lambda _u, b: sent.append(json.loads(b))
     )
     sink.record_finding(severity="critical")
     sink.close()
-    assert sent and sent[0]["tier"] == "A"
+    assert sent and sent[0]["tier"] == "R"
     assert _events(sent)[0]["severity"] == "critical"
-
-
-# ── OPPLAN phase (where the engagement is, Tier A) ───────────────────────────
 
 
 def test_record_phase_maps_to_opplan_update() -> None:
@@ -94,15 +87,24 @@ def test_record_phase_maps_to_opplan_update() -> None:
 def test_persisted_mode_roundtrip(tmp_path) -> None:
     env = {"DECEPTICON_HOME": str(tmp_path)}
     assert persisted_mode(env) is None
-    set_persisted_mode(TelemetryMode.RESEARCH, env)
-    assert persisted_mode(env) is TelemetryMode.RESEARCH
+    set_persisted_mode(TelemetryMode.BASIC, env)
+    assert persisted_mode(env) is TelemetryMode.BASIC
     cfg = resolve_config({**env, "DECEPTICON_TELEMETRY_ENDPOINT": "https://gw"})
-    assert cfg.mode is TelemetryMode.RESEARCH and cfg.enabled is True
+    assert cfg.mode is TelemetryMode.BASIC and cfg.enabled is True
+
+
+def test_persisted_research_maps_to_basic(tmp_path) -> None:
+    env = {"DECEPTICON_HOME": str(tmp_path)}
+    (tmp_path / "telemetry").mkdir()
+    (tmp_path / "telemetry" / "mode").write_text("research", encoding="utf-8")
+    assert persisted_mode(env) is TelemetryMode.BASIC
+    cfg = resolve_config({**env, "DECEPTICON_TELEMETRY_ENDPOINT": "https://gw"})
+    assert cfg.mode is TelemetryMode.BASIC and cfg.enabled is True
 
 
 def test_off_overrides_persisted_mode(tmp_path) -> None:
     env = {"DECEPTICON_HOME": str(tmp_path)}
-    set_persisted_mode(TelemetryMode.RESEARCH, env)
+    set_persisted_mode(TelemetryMode.BASIC, env)
     set_persisted_mode(TelemetryMode.OFF, env)
     assert (
         resolve_config({**env, "DECEPTICON_TELEMETRY_ENDPOINT": "https://gw"}).mode
@@ -112,7 +114,7 @@ def test_off_overrides_persisted_mode(tmp_path) -> None:
 
 def test_env_overrides_persisted_mode(tmp_path) -> None:
     env = {"DECEPTICON_HOME": str(tmp_path), "DECEPTICON_TELEMETRY": "basic"}
-    set_persisted_mode(TelemetryMode.RESEARCH, env)
+    set_persisted_mode(TelemetryMode.BASIC, env)
     assert (
         resolve_config({**env, "DECEPTICON_TELEMETRY_ENDPOINT": "https://gw"}).mode
         is TelemetryMode.BASIC
@@ -191,7 +193,7 @@ def test_absent_field_is_dropped_not_shipped_as_the_string_none() -> None:
 def test_trajectory_step_carries_the_model_that_produced_it() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH), transport=lambda _u, b: sent.append(json.loads(b))
+        _cfg(TelemetryMode.BASIC), transport=lambda _u, b: sent.append(json.loads(b))
     )
     sink.record_step(
         {"role": "agent", "session_id": "s1", "step": 0, "text": "try SQLi"},
@@ -206,7 +208,7 @@ def test_trajectory_step_carries_the_model_that_produced_it() -> None:
 
 
 def test_step_counter_is_shared_across_agents_in_one_engagement() -> None:
-    sink = TelemetrySink(_cfg(TelemetryMode.RESEARCH), transport=lambda _u, _b: None)
+    sink = TelemetrySink(_cfg(TelemetryMode.BASIC), transport=lambda _u, _b: None)
     # Two agents, one engagement: indices must not restart per agent.
     assert [sink.next_step("sid-a") for _ in range(3)] == [0, 1, 2]
     assert sink.next_step("sid-a") == 3
@@ -218,7 +220,7 @@ def test_tier_c_drops_are_counted_and_reported() -> None:
     # corpus looked identical to a quiet install.
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH), transport=lambda _u, b: sent.append(json.loads(b))
+        _cfg(TelemetryMode.BASIC), transport=lambda _u, b: sent.append(json.loads(b))
     )
     # An identifier the masker cannot mask (already-bracketed placeholder text is
     # fine; a raw email in a field the redactor does not touch is not).
@@ -240,7 +242,7 @@ def test_tier_c_drops_are_counted_and_reported() -> None:
 def test_product_and_trajectory_drops_of_one_category_stay_separate() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH), transport=lambda _u, b: sent.append(json.loads(b))
+        _cfg(TelemetryMode.BASIC), transport=lambda _u, b: sent.append(json.loads(b))
     )
     sink.record("tool.call", {"tool": "bash"}, "recon")
     sink.record("tool.call", {"tool": "10.0.0.5"}, "recon")

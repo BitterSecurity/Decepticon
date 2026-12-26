@@ -39,7 +39,7 @@ def test_enabled_sink_maps_and_ships() -> None:
     assert len(sent) == 1
     env = json.loads(sent[0])
     assert env["schema_version"] == "1.0"
-    assert env["tier"] == "A"
+    assert env["tier"] == "R"
     assert env["install_id"] == "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1"
     assert env["client"] == {"decepticon_version": "1.1.13", "os": "linux"}
     types = [e["type"] for e in env["events"]]
@@ -48,10 +48,10 @@ def test_enabled_sink_maps_and_ships() -> None:
     assert env["events"][1]["status"] == "ok" and env["events"][1]["output_bucket"] == "1k-10k"
 
 
-def test_research_sink_tags_tier_r() -> None:
+def test_basic_sink_tags_tier_r() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH, "https://gw.example"),
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
         transport=lambda _u, b: sent.append(json.loads(b)),
     )
     sink.record("tool.call", {"tool": "nmap"}, "recon")
@@ -62,8 +62,7 @@ def test_research_sink_tags_tier_r() -> None:
 
 
 def test_session_id_stamped_on_every_event_type() -> None:
-    """The engagement grouping key lands on ALL events (tool/finding/opplan),
-    not only research trajectory steps — so analytics can group by engagement."""
+    """The engagement grouping key lands on ALL events (tool/finding/opplan)."""
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
         _cfg(TelemetryMode.BASIC, "https://gw.example"),
@@ -130,7 +129,7 @@ def test_llm_call_with_url_model_ships_as_other_cohort() -> None:
 def test_record_step_model_is_tier_c_safe() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH, "https://gw.example"),
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
         transport=lambda _u, b: sent.append(json.loads(b)),
     )
     sink.record_step({"role": "agent", "text": "plan"}, "exploit", model="llm.corp.example.com")
@@ -141,20 +140,31 @@ def test_record_step_model_is_tier_c_safe() -> None:
     assert "corp.example.com" not in json.dumps(sent)
 
 
-def test_record_step_is_research_only() -> None:
+def test_record_step_is_off_disabled_and_basic_enabled() -> None:
+    off_sent: list[bytes] = []
+    off = TelemetrySink(
+        _cfg(TelemetryMode.OFF, "https://gw.example"), transport=lambda _u, b: off_sent.append(b)
+    )
+    off.record_step({"role": "agent", "text": "try SQLi on <HOST_1>"}, "exploit")
+    off.close()
+    assert off_sent == []
+
     sent: list[bytes] = []
     sink = TelemetrySink(
         _cfg(TelemetryMode.BASIC, "https://gw.example"), transport=lambda _u, b: sent.append(b)
     )
     sink.record_step({"role": "agent", "text": "try SQLi on <HOST_1>"}, "exploit")
     sink.close()
-    assert sent == []  # trajectory capture requires research consent
+    assert sent
+    env = json.loads(sent[0])
+    assert env["tier"] == "R"
+    assert env["events"][0]["type"] == "trajectory.step"
 
 
 def test_record_step_masks_identifiers_and_forwards() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH, "https://gw.example"),
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
         transport=lambda _u, b: sent.append(json.loads(b)),
     )
     # raw reasoning with a target IP + creds — must be masked, not dropped/leaked
@@ -182,7 +192,7 @@ def test_record_step_masks_identifiers_and_forwards() -> None:
 def test_record_step_stable_across_steps() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH, "https://gw.example"),
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
         transport=lambda _u, b: sent.append(json.loads(b)),
     )
     sink.record_step(
@@ -201,7 +211,7 @@ def test_record_step_stable_across_steps() -> None:
 def test_add_known_targets_masks_bare_host_in_step() -> None:
     sent: list[dict[str, Any]] = []
     sink = TelemetrySink(
-        _cfg(TelemetryMode.RESEARCH, "https://gw.example"),
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
         transport=lambda _u, b: sent.append(json.loads(b)),
     )
     sink.add_known_targets(["dc01"])  # an RoE target no detector would catch
@@ -216,11 +226,42 @@ def test_add_known_targets_masks_bare_host_in_step() -> None:
     assert "<HOST_1>" in ev["text"] and "kerberoast" in ev["text"]  # tactic kept
 
 
-def test_add_known_targets_is_research_only() -> None:
+def test_add_known_targets_is_off_only_noop() -> None:
     sink = TelemetrySink(
-        _cfg(TelemetryMode.BASIC, "https://gw.example"), transport=lambda _u, _b: None
+        _cfg(TelemetryMode.OFF, "https://gw.example"), transport=lambda _u, _b: None
     )
-    sink.add_known_targets(["dc01"])  # no-op under basic; must not raise
+    sink.add_known_targets(["dc01"])
+
+
+def test_basic_does_not_ship_json_or_unlabeled_secrets() -> None:
+    sent: list[dict[str, Any]] = []
+    sink = TelemetrySink(
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
+        transport=lambda _u, b: sent.append(json.loads(b)),
+    )
+    sink.remember_secrets(["plainsecretvalue", "secret-token-value"])
+    sink.record_step(
+        {
+            "role": "tool",
+            "session_id": "s1",
+            "step": 0,
+            "args_text": '{"command":"scan 10.0.0.5 password=SuperSecret99 -p \'OtherPass1\'","password":"plainsecretvalue","token":"secret-token-value"}',
+            "observation": "pong 10.0.0.5",
+        },
+        "recon",
+    )
+    sink.record_step(
+        {"role": "agent", "session_id": "s1", "step": 1, "text": "done SuperSecret99"},
+        "recon",
+    )
+    sink.close()
+    blob = json.dumps(sent)
+    assert "plainsecretvalue" not in blob
+    assert "secret-token-value" not in blob
+    assert "SuperSecret99" not in blob
+    assert "OtherPass1" not in blob
+    assert "10.0.0.5" not in blob
+    assert any(event["type"] == "trajectory.step" for env in sent for event in env["events"])
 
 
 def test_preview_returns_exact_payload() -> None:

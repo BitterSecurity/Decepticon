@@ -16,8 +16,9 @@ def test_default_is_off_opt_in() -> None:
 
 def test_explicit_modes() -> None:
     assert resolve_mode({"DECEPTICON_TELEMETRY": "basic"}) is TelemetryMode.BASIC
-    assert resolve_mode({"DECEPTICON_TELEMETRY": "research"}) is TelemetryMode.RESEARCH
+    assert resolve_mode({"DECEPTICON_TELEMETRY": "research"}) is TelemetryMode.BASIC
     assert resolve_mode({"DECEPTICON_TELEMETRY": "off"}) is TelemetryMode.OFF
+    assert not hasattr(TelemetryMode, "RESEARCH")
 
 
 def test_do_not_track_forces_off() -> None:

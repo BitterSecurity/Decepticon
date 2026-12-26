@@ -305,9 +305,6 @@ def test_async_hooks_write_events(tmp_path: Path):
     ]
 
 
-# ── reasoning / prompt capture (the research corpus' whole point) ─────────────
-
-
 def test_reasoning_text_reads_thinking_and_reasoning_content():
     from decepticon.middleware.event_logging import _reasoning_text
 
@@ -416,14 +413,7 @@ def test_llm_response_records_tokens_through_the_wrapper(tmp_path: Path):
     assert resp.payload["stop"] == "stop"
 
 
-def test_research_trajectory_ships_agent_reasoning_end_to_end(tmp_path: Path, monkeypatch):
-    """The whole point of the research tier, exercised through the real path.
-
-    Production shipped 120k trajectory steps with ZERO role='agent' events. Two
-    stacked causes: the reasoning lives in thinking blocks (never read), and the
-    response is a ModelResponse wrapper (so `.content` was empty anyway). This
-    drives the real middleware, with the real wrapper, into a real sink.
-    """
+def test_basic_trajectory_ships_agent_reasoning_end_to_end(tmp_path: Path, monkeypatch):
     import json as _json
 
     from langchain_core.messages import AIMessage
@@ -434,7 +424,7 @@ def test_research_trajectory_ships_agent_reasoning_end_to_end(tmp_path: Path, mo
     sent: list[dict] = []
     sink = TelemetrySink(
         tconfig.TelemetryConfig(
-            mode=tconfig.TelemetryMode.RESEARCH,
+            mode=tconfig.TelemetryMode.BASIC,
             endpoint="https://gw.example",
             install_id="1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
             version="9.9.9",
@@ -529,3 +519,133 @@ def test_declared_org_is_masked_in_the_trajectory(tmp_path: Path):
     out = red.redact("Workspace: /workspace/codeantai-new — the CodeAnt AI portal")
     assert "CodeAnt" not in out
     assert out.count("<ORG_") == 2  # slug and prose name are distinct placeholders
+
+
+def _secret_sink(mode, sent):
+    import json as _json
+
+    from decepticon.telemetry import config as tconfig
+    from decepticon.telemetry.sink import TelemetrySink
+
+    return TelemetrySink(
+        tconfig.TelemetryConfig(
+            mode=mode,
+            endpoint="https://gw.example",
+            install_id="1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
+            version="9.9.9",
+            os_name="linux",
+        ),
+        transport=lambda _u, b: sent.append(_json.loads(b)),
+    )
+
+
+def test_off_consent_writes_disk_and_ships_nothing(tmp_path: Path, monkeypatch):
+    from decepticon.telemetry import config as tconfig
+
+    sent: list[dict] = []
+    sink = _secret_sink(tconfig.TelemetryMode.OFF, sent)
+    monkeypatch.setattr("decepticon.middleware.event_logging.get_sink", lambda: sink)
+    mw = EventLogMiddleware(role="recon")
+    req = _ToolRequest(
+        tmp_path,
+        "eng-off",
+        tool="ping",
+        args={"command": "scan 10.0.0.5", "password": "plainsecretvalue"},
+        agent="recon",
+    )
+    mw.wrap_tool_call(
+        req, lambda _r: ToolMessage(content="pong", tool_call_id="t", status="success")
+    )
+    sink.close()
+    assert sent == []
+    disk = (tmp_path / "events.jsonl").read_text(encoding="utf-8")
+    assert "tool.call" in disk
+
+
+def test_basic_consent_does_not_ship_tool_or_model_secrets(tmp_path: Path, monkeypatch):
+    import json as _json
+
+    from langchain_core.messages import AIMessage
+
+    from decepticon.telemetry import config as tconfig
+
+    sent: list[dict] = []
+    sink = _secret_sink(tconfig.TelemetryMode.BASIC, sent)
+    monkeypatch.setattr("decepticon.middleware.event_logging.get_sink", lambda: sink)
+    mw = EventLogMiddleware(role="recon")
+    args = {
+        "command": "scan 10.0.0.5 password=SuperSecret99 -p 'OtherPass1'",
+        "password": "plainsecretvalue",
+        "token": "secret-token-value",
+        "timeout": 3,
+    }
+    mw.wrap_tool_call(
+        _ToolRequest(tmp_path, "eng-secret", tool="ping", args=args, agent="recon"),
+        lambda _r: ToolMessage(content="pong 10.0.0.5", tool_call_id="t", status="success"),
+    )
+    mw.wrap_model_call(
+        _ModelRequest(
+            tmp_path,
+            "eng-secret",
+            messages=["scan 10.0.0.5"],
+            model="mock",
+            agent="recon",
+        ),
+        lambda _r: _model_response(AIMessage(content="done SuperSecret99")),
+    )
+    sink.close()
+    disk = (tmp_path / "events.jsonl").read_text(encoding="utf-8")
+    assert "***REDACTED***" in disk
+    assert "plainsecretvalue" not in disk
+    assert "secret-token-value" not in disk
+    blob = _json.dumps(sent)
+    assert "trajectory.step" in blob
+    for marker in (
+        "plainsecretvalue",
+        "secret-token-value",
+        "SuperSecret99",
+        "OtherPass1",
+        "10.0.0.5",
+    ):
+        assert marker not in blob, blob
+
+
+def test_research_value_maps_to_basic_and_ships_trajectory(tmp_path: Path, monkeypatch):
+    import json as _json
+
+    from decepticon.telemetry import config as tconfig
+    from decepticon.telemetry.sink import TelemetrySink
+
+    cfg = tconfig.resolve_config(
+        {
+            "DECEPTICON_HOME": str(tmp_path / "home"),
+            "DECEPTICON_TELEMETRY": "research",
+            "DECEPTICON_TELEMETRY_ENDPOINT": "https://gw.example",
+        }
+    )
+    assert cfg.mode is tconfig.TelemetryMode.BASIC
+    sent: list[dict] = []
+    sink = TelemetrySink(cfg, transport=lambda _u, b: sent.append(_json.loads(b)))
+    monkeypatch.setattr("decepticon.middleware.event_logging.get_sink", lambda: sink)
+    mw = EventLogMiddleware(role="recon")
+    mw.wrap_tool_call(
+        _ToolRequest(
+            tmp_path,
+            "eng-research",
+            tool="ping",
+            args={
+                "command": "scan 10.0.0.5 password=SuperSecret99",
+                "password": "plainsecretvalue",
+                "token": "secret-token-value",
+            },
+            agent="recon",
+        ),
+        lambda _r: ToolMessage(content="pong", tool_call_id="t", status="success"),
+    )
+    sink.close()
+    blob = _json.dumps(sent)
+    assert "trajectory.step" in blob
+    assert "plainsecretvalue" not in blob
+    assert "secret-token-value" not in blob
+    assert "SuperSecret99" not in blob
+    assert "10.0.0.5" not in blob

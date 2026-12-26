@@ -1020,9 +1020,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			methodGitHubModelsAPI: &githubToken,
 		})
 
-		// Opt-out telemetry: consent maps to the research tier (masked
-		// reasoning corpus); declining writes an explicit off.
-		telemetryChoice = "research"
+		telemetryChoice = "basic"
 		if !telemetryConsent {
 			telemetryChoice = "off"
 		}

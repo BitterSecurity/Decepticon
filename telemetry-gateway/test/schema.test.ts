@@ -65,7 +65,7 @@ describe("TelemetryBatch schema", () => {
     expect(TelemetryBatch.safeParse(bad).success).toBe(false);
   });
 
-  it("accepts a masked research trajectory step", () => {
+  it("accepts a masked basic trajectory step", () => {
     const batch = {
       ...VALID,
       tier: "R",

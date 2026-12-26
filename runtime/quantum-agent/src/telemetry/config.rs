@@ -12,15 +12,13 @@ const NIL_INSTALL_ID: &str = "00000000-0000-0000-0000-000000000000";
 pub enum TelemetryMode {
     Off,
     Basic,
-    Research,
 }
 
 impl TelemetryMode {
     fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "off" => Some(Self::Off),
-            "basic" => Some(Self::Basic),
-            "research" => Some(Self::Research),
+            "basic" | "research" => Some(Self::Basic),
             _ => None,
         }
     }

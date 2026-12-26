@@ -67,8 +67,9 @@ DECEPTICON_TELEMETRY_ENDPOINT=https://decepticon-telemetry-gateway.<account>.wor
 ```
 
 (Leave `DECEPTICON_TELEMETRY=off` — users opt in via the onboard wizard.) Commit,
-then tag the release as usual. From that release on, users who pick `basic` or
-`research` at onboard will send identifier-masked telemetry to your gateway.
+then tag the release as usual. From that release on, users who pick `basic` at
+onboard will send identifier-masked telemetry to your gateway. A stored
+`research` value is treated as `basic`.
 
 ## Migrating to the Bitter Security hub project (552299)
 

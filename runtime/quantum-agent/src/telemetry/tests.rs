@@ -52,7 +52,11 @@ fn consent_defaults_off_and_fails_closed() {
     assert_eq!(resolve_mode(&env(&[])), TelemetryMode::Off);
     assert_eq!(
         resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "research")])),
-        TelemetryMode::Research
+        TelemetryMode::Basic
+    );
+    assert_eq!(
+        resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "basic")])),
+        TelemetryMode::Basic
     );
     assert_eq!(
         resolve_mode(&env(&[
@@ -84,7 +88,7 @@ fn consent_defaults_off_and_fails_closed() {
         ("DECEPTICON_HOME", home.path().to_str().unwrap()),
         ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
     ]));
-    assert_eq!(persisted.mode, TelemetryMode::Research);
+    assert_eq!(persisted.mode, TelemetryMode::Basic);
     std::fs::write(telemetry.join("opt_out"), "opted out\n").unwrap();
     assert_eq!(
         resolve_config(&env(&[
@@ -138,7 +142,7 @@ fn gateway_tier_c_catches_glued_ip_and_ipv6() {
 }
 
 #[test]
-fn research_masker_covers_scanner_hits() {
+fn basic_masker_covers_scanner_hits() {
     let mut redactor = Redactor::new();
     let masked = redactor.redact("pivot ESXI10.10.0.95 then 2001:db8:85a3:8d3:1319:8a2e:370:7348");
     assert!(!masked.contains("10.10.0.95"));
@@ -147,7 +151,7 @@ fn research_masker_covers_scanner_hits() {
 }
 
 #[test]
-fn basic_sink_ships_schema_valid_tier_a() {
+fn basic_sink_ships_schema_valid_tier_r() {
     let (sent, transport) = capture();
     let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
     sink.record(
@@ -165,7 +169,7 @@ fn basic_sink_ships_schema_valid_tier_a() {
     sink.close();
     let envelopes = sent.lock().unwrap().clone();
     assert_eq!(envelopes.len(), 1);
-    assert_eq!(envelopes[0]["tier"], "A");
+    assert_eq!(envelopes[0]["tier"], "R");
     assert!(envelopes[0]["client"].get("py").is_none());
     schema()
         .validate(&envelopes[0])
@@ -173,9 +177,9 @@ fn basic_sink_ships_schema_valid_tier_a() {
 }
 
 #[test]
-fn research_sink_ships_schema_valid_tier_r_steps() {
+fn basic_sink_ships_schema_valid_tier_r_steps() {
     let (sent, transport) = capture();
-    let sink = TelemetrySink::new(cfg(TelemetryMode::Research), Some(transport));
+    let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
     sink.record_step(
         &json!({
             "role": "agent",
@@ -194,11 +198,11 @@ fn research_sink_ships_schema_valid_tier_r_steps() {
     assert!(!blob.contains("P@ss!2024"));
     schema()
         .validate(&envelopes[0])
-        .expect("research envelope matches gateway schema");
+        .expect("basic envelope matches gateway schema");
 }
 
 #[test]
-fn off_and_basic_do_not_ship_research_or_tier_c() {
+fn off_ships_nothing_and_basic_drops_tier_c() {
     let (sent, transport) = capture();
     let off = TelemetrySink::new(
         TelemetryConfig {
@@ -237,7 +241,7 @@ fn off_and_basic_do_not_ship_research_or_tier_c() {
         .iter()
         .map(|event| event["type"].as_str().unwrap())
         .collect();
-    assert_eq!(types, ["tool.call", "telemetry.drop"]);
+    assert_eq!(types, ["trajectory.step", "tool.call", "telemetry.drop"]);
     assert!(!envelopes[0].to_string().contains("10.0.0.5"));
     schema()
         .validate(&envelopes[0])

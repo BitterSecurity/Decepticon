@@ -10,7 +10,7 @@ pub use redact::KnownKind;
 pub use sink::{TelemetrySink, session_id_for};
 
 #[cfg(test)]
-pub use config::{TelemetryConfig, TelemetryMode};
+pub use config::{TelemetryConfig, TelemetryMode, resolve_config};
 #[cfg(test)]
 pub use exporter::Transport;
 #[cfg(test)]
