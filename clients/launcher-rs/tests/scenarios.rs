@@ -7,13 +7,16 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
 
+use regex::Regex;
 use serde::Deserialize;
 
-/// `$ROOT` stands for the directory of the run, `$PORT` for the server and
-/// `$PID` for the launcher.
+/// `$ROOT` stands for the directory of the run, `$PORT` for the server, `$PID`
+/// for the launcher. The names in `VARYING` stand for what differs by itself.
 #[derive(Deserialize)]
 struct Setup {
     name: String,
@@ -28,6 +31,9 @@ struct Setup {
     env: BTreeMap<String, String>,
     #[serde(default)]
     stdin: String,
+    /// What to answer once each text has appeared, instead of `stdin`.
+    #[serde(default)]
+    answers: Vec<(String, String)>,
     #[serde(default)]
     http: Vec<(String, u16, String)>,
     launcher: Option<String>,
@@ -121,6 +127,8 @@ fn list(root: &Path, dir: &Path, launcher: &str, files: &mut Files<String>) {
             format!("{mode:o} dir")
         } else if name == launcher {
             "launcher".to_string()
+        } else if name.contains("/run/opscontrol") && name.contains(".pid") {
+            format!("{mode:o} ?")
         } else {
             let content = std::fs::read(&path).unwrap_or_else(|_| b"?".to_vec());
             format!("{mode:o} {}", String::from_utf8_lossy(&content))
@@ -149,6 +157,87 @@ fn prepare(setup: &Setup, root: &Path, launcher: &str, fill: impl Fn(&str) -> St
     std::fs::create_dir_all(launcher.parent().unwrap()).unwrap();
     std::fs::copy(env!("CARGO_BIN_EXE_decepticon"), launcher).unwrap();
 }
+
+/// Answers the questions of the launcher and returns what it wrote. An answer
+/// must wait for its question, because each question discards earlier input.
+fn talk(child: &mut Child, setup: &Setup, hide: &dyn Fn(&str) -> String) -> (String, String) {
+    let mut stdin = child.stdin.take();
+    if setup.answers.is_empty() {
+        // A launcher that asks nothing closes the pipe early.
+        let _ = stdin.take().unwrap().write_all(setup.stdin.as_bytes());
+    }
+    let mut stderr = child.stderr.take().unwrap();
+    let errors = std::thread::spawn(move || {
+        let mut text = String::new();
+        stderr.read_to_string(&mut text).unwrap();
+        text
+    });
+    let mut stdout = child.stdout.take().unwrap();
+    let (sender, chunks) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buffer = [0; 65536];
+        while let Ok(count @ 1..) = stdout.read(&mut buffer) {
+            sender.send(buffer[..count].to_vec()).unwrap();
+        }
+    });
+    let mut answers = setup.answers.iter();
+    let mut next = answers.next();
+    let (mut output, mut seen) = (Vec::new(), 0);
+    loop {
+        match chunks.recv_timeout(Duration::from_secs(60)) {
+            Ok(chunk) => output.extend(chunk),
+            Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Timeout) => child.kill().unwrap(),
+        }
+        while let Some((question, answer)) = next {
+            // An answer keeps the output from growing, so nothing is skipped.
+            if !hide(&String::from_utf8_lossy(&output[seen..])).contains(question.as_str()) {
+                break;
+            }
+            seen = output.len();
+            stdin
+                .as_mut()
+                .unwrap()
+                .write_all(answer.as_bytes())
+                .unwrap();
+            next = answers.next();
+        }
+        if next.is_none() {
+            stdin = None;
+        }
+    }
+    assert_eq!(next, None, "{}: never asked", setup.name);
+    (String::from_utf8(output).unwrap(), errors.join().unwrap())
+}
+
+/// A start leaves its infrastructure daemon running.
+fn stop_daemon(root: &Path) {
+    let Ok(files) = std::fs::read_dir(root.join("home/.decepticon/run")) else {
+        return;
+    };
+    let files = files.map(|file| file.unwrap().path());
+    for file in files.filter(|file| file.extension().is_some_and(|name| name == "pid")) {
+        let pid = std::fs::read_to_string(file).unwrap();
+        let pid = pid.trim();
+        let command = Command::new("ps").args(["-o", "args=", "-p", pid]).output();
+        let command = String::from_utf8(command.unwrap().stdout).unwrap();
+        if command.starts_with(root.to_str().unwrap()) {
+            let killed = Command::new("kill").args(["-9", pid]).status().unwrap();
+            assert!(killed.success());
+        }
+    }
+}
+
+/// What no two runs share.
+static VARYING: LazyLock<[(Regex, &str); 4]> = LazyLock::new(|| {
+    let masks = [
+        (r"(OS       ).*", "${1}$$OS"),
+        (r"\b20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ", "$$TIME"),
+        (r"\b(?:[0-9a-f]{64}|[0-9a-f]{48})\b", "$$SECRET"),
+        (r"(\.desktop-compose-)\d+", "${1}$$N"),
+    ];
+    masks.map(|(pattern, name)| (Regex::new(pattern).unwrap(), name))
+});
 
 fn run(setup: Setup) -> Outcome {
     // Short, because the path of a socket has a limit.
@@ -183,15 +272,14 @@ fn run(setup: Setup) -> Outcome {
     let moved = format!("decepticon-remove-{}", child.id());
     let hide = |text: &str| {
         let text = text.replace(name, "$ROOT").replace(&port, "$PORT");
+        let text = VARYING.iter().fold(text, |text, (pattern, name)| {
+            pattern.replace_all(&text, *name).into_owned()
+        });
         text.replace(&moved, "decepticon-remove-$PID")
     };
-    // A launcher that asks nothing closes the pipe early.
-    let _ = child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(setup.stdin.as_bytes());
-    let output = child.wait_with_output().unwrap();
+    let (stdout, stderr) = talk(&mut child, &setup, &hide);
+    let status = child.wait().unwrap();
+    stop_daemon(root);
 
     let mut after = Files::new();
     list(root, root, &launcher, &mut after);
@@ -206,9 +294,9 @@ fn run(setup: Setup) -> Outcome {
     }
     let requests = requests.lock().unwrap().clone();
     Outcome {
-        code: output.status.code().unwrap(),
-        stdout: hide(&String::from_utf8(output.stdout).unwrap()),
-        stderr: hide(&String::from_utf8(output.stderr).unwrap()),
+        code: status.code().unwrap(),
+        stdout: hide(&stdout),
+        stderr: hide(&stderr),
         changes,
         requests,
     }

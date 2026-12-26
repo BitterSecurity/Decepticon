@@ -149,8 +149,8 @@ mod tests {
                 command.name()
             );
         }
-        let names = root.children().iter().map(|command| command.name()).count();
-        assert_eq!(names, 16);
+        let count = root.children().len();
+        assert_eq!(count, 16);
     }
 
     #[test]
