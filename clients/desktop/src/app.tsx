@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ComposerExecutionMode } from "./composer-execution-mode";
+import { ComposerModelPicker } from "./composer-model-picker";
 import { AtmosphereSwitch } from "./atmosphere-switch";
 import { CompanionAvatar } from "./companion-avatar";
 import { WelcomeSkink } from "./welcome-skink";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
-import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
+import { nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { IconArrowLeft, IconArrowRight } from "./toolbar-icons";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
@@ -87,8 +88,7 @@ export function App() {
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
-  const alertsRoot = useRef<HTMLDivElement>(null);
+  const [notificationHost, setNotificationHost] = useState<HTMLDivElement | null>(null);
   const [atmosphere, setAtmosphere] = useState<Atmosphere>(readAtmosphere);
   function chooseAtmosphere(value: Atmosphere) {
     setAtmosphere(value);
@@ -307,19 +307,6 @@ export function App() {
   }, [draft.text, selected, page]);
 
   useEffect(() => {
-    if (!alertsOpen) return;
-    const close = (event: MouseEvent) => {
-      if (!alertsRoot.current?.contains(event.target as Node)) setAlertsOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAlertsOpen(false); };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", escape);
-    return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", escape);
-    };
-  }, [alertsOpen]);
-  useEffect(() => {
     if (!panel) return;
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") closePanel(); };
     window.addEventListener("keydown", escape);
@@ -371,13 +358,13 @@ export function App() {
   const presence = !active ? "Waiting for you" : browserPreview ? "Saved in this tab" : observationError || historyError || executionError ? "Needs attention" : status?.configured === false ? "Intake unavailable" : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Preparing a reply" : stateLabel(active);
   const chatCurrent = page === "chat" && selected === null ? "page" : undefined;
 
-  return <div className="desktop-companion" data-shell-release="manul-parity" data-atmosphere={atmosphere} data-habitat-phase={atmosphere} data-backdrop="habitat" data-native-mac={nativeMac || undefined}>
+  return <div className="desktop-companion" data-shell-release="manul-parity" data-atmosphere={atmosphere} data-habitat-phase={atmosphere} data-backdrop="habitat">
     <div className="desktop-habitat-layer" aria-hidden="true">
       <div className="desktop-habitat-tone" data-habitat-phase="day" />
       <div className="desktop-habitat-tone" data-habitat-phase="dusk" />
       <div className="desktop-habitat-tone" data-habitat-phase="night" />
     </div>
-    <header className="desktop-toolbar" data-custom-caption={nativeWindows} data-overlay-titlebar={nativeMac} aria-label="Workspace navigation">
+    <header className="desktop-toolbar" data-custom-caption={nativeWindows} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
         <WorkGlassUnderlay radius={17} surface="control" />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><IconArrowLeft /></button>
@@ -397,15 +384,10 @@ export function App() {
           canGoForward={canGoForward}
         /> : null}
       </div>
-      <div className="desktop-titlebar-drag" data-tauri-drag-region={nativeWindows || nativeMac ? true : undefined} aria-hidden="true" />
-      {nativeWindows ? <WindowCaption notificationRef={alertsRoot} onError={setError}>
-        <div className="desktop-alerts">
-          <button type="button" aria-label="Alerts" aria-expanded={alertsOpen} aria-haspopup="dialog" onClick={() => setAlertsOpen(value => !value)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9Z" /><path d="M10 18.5a2 2 0 0 0 4 0" /></svg>
-          </button>
-          {alertsOpen ? <div className="desktop-alerts-menu" role="dialog" aria-label="Alerts">No alerts on this device.</div> : null}
-        </div>
-      </WindowCaption> : <div className="desktop-toolbar-glass desktop-caption-notifications" ref={alertsRoot} />}
+      {nativeWindows ? <>
+        <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />
+        <WindowCaption notificationRef={setNotificationHost} onError={setError} />
+      </> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
     </header>
     <div className="desktop-layout">
       <nav className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
@@ -446,10 +428,18 @@ export function App() {
                   {canGoBack ? <button type="button" className="identity-back" aria-label="Back" onClick={() => navigateHistory(-1)}>‹</button> : null}
                   {!active ? <WelcomeSkink size={168} /> : <CompanionAvatar size={168} label="Security" />}
                 </div>
-                <div className="desktop-identity-labels">
-                  <span className="desktop-identity-name">Security</span>
-                  <span className="desktop-presence sr-only" role="status">{presence}</span>
-                </div>
+                {!active ? (
+                  <div className="desktop-identity-labels desktop-identity-brand" data-paw-rest>
+                    <WorkGlassUnderlay radius={22} surface="control" />
+                    <span className="desktop-identity-name">Decepticon</span>
+                    <span className="desktop-presence sr-only" role="status">{presence}</span>
+                  </div>
+                ) : (
+                  <div className="desktop-identity-labels">
+                    <span className="desktop-identity-name">Security</span>
+                    <span className="desktop-presence sr-only" role="status">{presence}</span>
+                  </div>
+                )}
                 {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
               </div>
             </header>
@@ -475,6 +465,11 @@ export function App() {
                   <div className="composer-bottom">
                     <button type="button" className="composer-plus" aria-label="Focus message" onClick={() => composer.current?.focus()}>+</button>
                     <ComposerExecutionMode />
+                    <ComposerModelPicker
+                      disabled={busy || loading || loadFailed}
+                      configured={status?.configured ?? null}
+                      onOpenSettings={() => showPage("settings")}
+                    />
                     <span className="desktop-composer-space" aria-hidden="true" />
                     <button type="submit" className="desktop-composer-action" data-action="send" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button>
                   </div>
