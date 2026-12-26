@@ -27,8 +27,12 @@ the obligation list; the map and the contract do not close an obligation.
   `record_finding` and `record_phase` payloads on
   `validate_workspace_finding` and `update_objective`. The unattached
   Quantum `validate_finding` tool now emits the same finding payload
-  after a graph persist. Bounty finding emitters still have no Rust
-  tool.
+  after a graph persist. Unattached Quantum tools `bounty_scope_check`
+  and `format_bounty_report` now exist in `research/bounty.rs` and match
+  the Python bounty JSON, graph, markdown, and `record_finding` payload.
+  They are not registered on live role inventories. This does not close
+  Telemetry: remaining emitters and gateway-schema verification are
+  still open.
 - Closed by: Rust emits the same event schema under the same consent states and
   Tier-C scanning, verified against the gateway schema.
 

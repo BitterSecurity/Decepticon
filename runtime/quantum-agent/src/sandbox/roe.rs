@@ -362,7 +362,7 @@ fn network_scope_pattern(rule: &ScopeRule, deny: bool) -> Option<String> {
     parsed.host_str().map(str::to_string)
 }
 
-fn matches_domain_glob(pattern: &str, candidate: &str) -> bool {
+pub(crate) fn matches_domain_glob(pattern: &str, candidate: &str) -> bool {
     let escaped = regex::escape(pattern)
         .replace(r"\*", "[^.]+")
         .replace(r"\?", "[^.]");

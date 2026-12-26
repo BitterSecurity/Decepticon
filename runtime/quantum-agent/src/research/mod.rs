@@ -1,5 +1,6 @@
 //! Security research domain logic shared by specialist tools.
 
+pub mod bounty;
 pub mod cache;
 pub mod cve;
 pub mod kg_candidate;
