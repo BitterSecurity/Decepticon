@@ -1878,9 +1878,11 @@ async fn live_attach_socket_rejects_a_second_bind() {
     let first = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
         .await
         .unwrap();
-    let error = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
-        .await
-        .unwrap_err();
+    let error =
+        match decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path()).await {
+            Ok(_) => panic!("second bind succeeded"),
+            Err(error) => error,
+        };
     assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
     drop(first);
 }
