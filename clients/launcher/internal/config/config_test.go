@@ -260,6 +260,9 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 			t.Setenv("HOME", home)
 			t.Setenv("USERPROFILE", home) // Windows: os.UserHomeDir reads USERPROFILE
 			env := map[string]string{c.toggle: "true", c.envName: "anything-not-empty"}
+			if c.toggle == "DECEPTICON_AUTH_GEMINI" || c.toggle == "DECEPTICON_AUTH_GROK" || c.toggle == "DECEPTICON_AUTH_PERPLEXITY" {
+				env["DECEPTICON_MODEL_PROFILE"] = "max"
+			}
 			if err := ValidateAuth(env); err != nil {
 				t.Errorf("expected env-token to satisfy %s: %v", c.toggle, err)
 			}
@@ -276,6 +279,9 @@ func TestValidateAuth_OAuthSubscriptions(t *testing.T) {
 				t.Fatal(err)
 			}
 			env := map[string]string{c.toggle: "true"}
+			if c.toggle == "DECEPTICON_AUTH_GEMINI" || c.toggle == "DECEPTICON_AUTH_GROK" || c.toggle == "DECEPTICON_AUTH_PERPLEXITY" {
+				env["DECEPTICON_MODEL_PROFILE"] = "max"
+			}
 			if err := ValidateAuth(env); err != nil {
 				t.Errorf("expected tokens.json to satisfy %s: %v", c.toggle, err)
 			}

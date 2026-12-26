@@ -51,6 +51,31 @@ func TestEvaluateOnboardGate_OAuthBlankWithAPIKeyWarnsOnly(t *testing.T) {
 	}
 }
 
+func TestEvaluateOnboardGate_MiniMaxEcoBlocks(t *testing.T) {
+	env := map[string]string{
+		"MINIMAX_API_KEY":          "eyJ-shaped-or-not-just-long-enough",
+		"DECEPTICON_AUTH_PRIORITY": "minimax_api",
+		"DECEPTICON_MODEL_PROFILE": "eco",
+	}
+	res := evaluateOnboardGate(onboardGateInput{
+		Methods: []string{"minimax_api"},
+		Env:     env,
+		HomeDir: t.TempDir(),
+	})
+	if !gateProblemsContain(res, "low") {
+		t.Errorf("minimax + eco must block on the missing low tier, got %+v", res.Problems)
+	}
+	env["DECEPTICON_MODEL_PROFILE"] = "max"
+	res = evaluateOnboardGate(onboardGateInput{
+		Methods: []string{"minimax_api"},
+		Env:     env,
+		HomeDir: t.TempDir(),
+	})
+	if len(res.Problems) != 0 {
+		t.Errorf("minimax + max must pass, got %+v", res.Problems)
+	}
+}
+
 func TestEvaluateOnboardGate_PlaceholderKeyBlocks(t *testing.T) {
 	res := evaluateOnboardGate(onboardGateInput{
 		Methods: []string{methodAnthropicAPI},
