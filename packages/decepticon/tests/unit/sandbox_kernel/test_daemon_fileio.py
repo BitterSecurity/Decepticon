@@ -9,6 +9,9 @@ tests are POSIX-only (see the module-level skip).
 from __future__ import annotations
 
 import os
+import shutil
+import uuid
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -84,19 +87,33 @@ def test_upload_empty_list() -> None:
 # ── download_files ──────────────────────────────────────────────────────
 
 
-def test_download_reads_file(tmp_path: Path) -> None:
-    source = tmp_path / "in.txt"
+@pytest.fixture
+def download_workspace() -> Iterator[Path]:
+    root = Path("/workspace") / f"pytest-daemon-dl-{uuid.uuid4().hex}"
+    root.mkdir()
+    try:
+        yield root
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def _download_sandbox(workspace: Path) -> DaemonSandbox:
+    return DaemonSandbox(workspace_path=str(workspace))
+
+
+def test_download_reads_file(download_workspace: Path) -> None:
+    source = download_workspace / "in.txt"
     source.write_bytes(b"payload")
 
-    [resp] = DaemonSandbox().download_files([str(source)])
+    [resp] = _download_sandbox(download_workspace).download_files([str(source)])
 
     assert resp.error is None
     assert resp.content == b"payload"
 
 
-def test_download_round_trips_an_upload(tmp_path: Path) -> None:
-    sandbox = DaemonSandbox()
-    target = str(tmp_path / "rt.bin")
+def test_download_round_trips_an_upload(download_workspace: Path) -> None:
+    sandbox = _download_sandbox(download_workspace)
+    target = str(download_workspace / "rt.bin")
 
     sandbox.upload_files([(target, b"\x00\x01\x02round")])
     [resp] = sandbox.download_files([target])
@@ -104,8 +121,10 @@ def test_download_round_trips_an_upload(tmp_path: Path) -> None:
     assert resp.content == b"\x00\x01\x02round"
 
 
-def test_download_missing_file_reports_not_found(tmp_path: Path) -> None:
-    [resp] = DaemonSandbox().download_files([str(tmp_path / "absent.txt")])
+def test_download_missing_file_reports_not_found(download_workspace: Path) -> None:
+    [resp] = _download_sandbox(download_workspace).download_files(
+        [str(download_workspace / "absent.txt")]
+    )
 
     assert resp.content is None
     assert resp.error == "file_not_found"
@@ -117,21 +136,67 @@ def test_download_rejects_relative_path() -> None:
     assert resp.error == "invalid_path"
 
 
-def test_download_directory_reports_is_directory(tmp_path: Path) -> None:
-    [resp] = DaemonSandbox().download_files([str(tmp_path)])
+def test_download_rejects_path_outside_workspace(download_workspace: Path, tmp_path: Path) -> None:
+    outside = tmp_path / "secret.txt"
+    outside.write_bytes(b"outside-secret")
+
+    [resp] = _download_sandbox(download_workspace).download_files([str(outside)])
+
+    assert resp.content is None
+    assert resp.error == "invalid_path"
+    assert outside.read_bytes() == b"outside-secret"
+
+
+def test_download_rejects_traversal_outside_workspace(
+    download_workspace: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "secret.txt"
+    outside.write_bytes(b"outside-secret")
+    traversal = str(download_workspace / ".." / ".." / outside.relative_to("/"))
+
+    [resp] = _download_sandbox(download_workspace).download_files([traversal])
+
+    assert resp.content is None
+    assert resp.error == "invalid_path"
+
+
+def test_download_rejects_symlink_escape(download_workspace: Path, tmp_path: Path) -> None:
+    outside = tmp_path / "secret.txt"
+    outside.write_bytes(b"outside-secret")
+    link = download_workspace / "escape-link"
+    link.symlink_to(outside)
+
+    [resp] = _download_sandbox(download_workspace).download_files([str(link)])
+
+    assert resp.content is None
+    assert resp.error == "invalid_path"
+
+
+def test_download_refuses_oversized_file(download_workspace: Path) -> None:
+    source = download_workspace / "huge.bin"
+    source.write_bytes(b"x" * 20)
+
+    [resp] = _download_sandbox(download_workspace).download_files([str(source)], max_bytes=8)
+
+    assert resp.content is None
+    assert resp.error == "file_too_large"
+
+
+def test_download_directory_reports_is_directory(download_workspace: Path) -> None:
+    [resp] = _download_sandbox(download_workspace).download_files([str(download_workspace)])
 
     assert resp.content is None
     assert resp.error == "is_directory"
 
 
-def test_download_batch_returns_one_ordered_response_per_input(tmp_path: Path) -> None:
+def test_download_batch_returns_one_ordered_response_per_input(download_workspace: Path) -> None:
     sources: list[str] = []
     for i in range(3):
-        path = tmp_path / f"d{i}.txt"
+        path = download_workspace / f"d{i}.txt"
         path.write_bytes(f"v{i}".encode())
         sources.append(str(path))
 
-    responses = DaemonSandbox().download_files(sources)
+    responses = _download_sandbox(download_workspace).download_files(sources)
 
     assert [r.path for r in responses] == sources
     assert [r.content for r in responses] == [b"v0", b"v1", b"v2"]

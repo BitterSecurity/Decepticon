@@ -67,6 +67,7 @@ intact: agent holds transport, sandbox holds zero transport.
 
 from __future__ import annotations
 
+import os
 import threading
 from pathlib import Path
 from typing import ClassVar
@@ -91,8 +92,8 @@ class DaemonSandbox(SandboxKernel):
         workspace_path: Root of the agent-visible filesystem — set
             from ``SANDBOX_ROOT_DIR`` env (default ``/workspace``). In
             silo plane the gcsfuse mount narrows the actual filesystem
-            view to a single engagement subtree; the daemon does NOT
-            enforce this prefix itself.
+            view to a single engagement subtree. Download reads stay
+            inside this workspace after realpath resolution.
     """
 
     _jobs: ClassVar[BackgroundJobTracker] = BackgroundJobTracker()
@@ -137,20 +138,32 @@ class DaemonSandbox(SandboxKernel):
                 responses.append(FileUploadResponse(path=path, error="file_not_found"))
         return responses
 
+    def _confined_download_path(self, path: str) -> str | None:
+        if not path.startswith("/"):
+            return None
+        try:
+            workspace_root = os.path.realpath(self._workspace_path)
+            resolved = os.path.realpath(path)
+        except (OSError, ValueError):
+            return None
+        if resolved != workspace_root and not resolved.startswith(workspace_root + os.sep):
+            return None
+        return resolved
+
     def download_files(
         self, paths: list[str], *, max_bytes: int | None = None
     ) -> list[FileDownloadResponse]:
-        # See upload_files note on absent path validation.
         if max_bytes is not None and max_bytes <= 0:
             raise ValueError("max_bytes must be positive")
         responses: list[FileDownloadResponse] = []
         for path in paths:
-            if not path.startswith("/"):
+            confined = self._confined_download_path(path)
+            if confined is None:
                 responses.append(
                     FileDownloadResponse(path=path, content=None, error="invalid_path")
                 )
                 continue
-            source = Path(path)
+            source = Path(confined)
             try:
                 if source.is_dir():
                     responses.append(

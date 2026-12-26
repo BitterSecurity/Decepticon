@@ -3,6 +3,7 @@
 import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
@@ -70,13 +71,15 @@ def test_daemon_execute_forwards_stdin_to_subprocess():
 @pytest.mark.skipif(os.name == "nt", reason="Execution daemon uses POSIX commands and paths")
 def test_real_http_transport_preserves_files_and_agent_filesystem_helpers(tmp_path, monkeypatch):
     app = importlib.import_module("decepticon_sandbox.server.app")
-    backend = DaemonSandbox()
+    workspace = Path("/workspace") / f"pytest-daemon-wire-{tmp_path.name}"
+    workspace.mkdir(parents=True, exist_ok=True)
+    backend = DaemonSandbox(workspace_path=str(workspace))
     # This wire test owns no tmux sessions and must not reap another task's.
     monkeypatch.setattr(backend, "reap_orphaned_tmux_sessions", lambda: 0)
     monkeypatch.setattr(app, "_backend", backend)
     monkeypatch.setattr(app, "_required_token", None)
     monkeypatch.setenv("SANDBOX_TOKEN", "owned-wire-test-token")
-    path = str(tmp_path / "roundtrip.txt")
+    path = str(workspace / "roundtrip.txt")
     with TestClient(app.app, headers={"Authorization": "Bearer owned-wire-test-token"}) as client:
         transport = HTTPTransportSandbox("http://testserver")
 
@@ -101,7 +104,7 @@ def test_real_http_transport_preserves_files_and_agent_filesystem_helpers(tmp_pa
         assert executed.output == "owned-kernel-wire" and executed.exit_code == 0
         uploaded = transport.upload_files([(path, b"first line\nsecond line")])
         assert isinstance(uploaded[0], FileUploadResponse) and uploaded[0].error is None
-        downloaded = transport.download_files([path, str(tmp_path / "missing")])
+        downloaded = transport.download_files([path, str(workspace / "missing")])
         assert isinstance(downloaded[0], FileDownloadResponse)
         assert downloaded[0].content == b"first line\nsecond line"
         assert downloaded[1].content is None and downloaded[1].error == "file_not_found"
@@ -114,6 +117,7 @@ def test_real_http_transport_preserves_files_and_agent_filesystem_helpers(tmp_pa
         client.headers.pop("Authorization")
         assert client.post("/execute", json={"command": "printf forbidden"}).status_code == 401
         transport.close()
+    shutil.rmtree(workspace, ignore_errors=True)
 
 
 def test_bounded_planning_download_refuses_oversized_file_before_transfer(tmp_path, monkeypatch):
@@ -136,7 +140,7 @@ def test_bounded_planning_download_refuses_oversized_file_before_transfer(tmp_pa
 
     class MappedFile:
         def __init__(self, path):
-            self.path = tmp_path / path.removeprefix("/workspace/plan/")
+            self.path = tmp_path / Path(str(path)).name
 
         def is_dir(self):
             return self.path.is_dir()
