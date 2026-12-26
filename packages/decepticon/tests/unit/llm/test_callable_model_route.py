@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 from langchain_core.messages import HumanMessage
@@ -78,6 +80,21 @@ def test_real_model_ids_including_tag_and_slash_are_accepted(model: str) -> None
 def test_unconfigured_provider_is_rejected_even_with_a_default_model_id() -> None:
     with pytest.raises(ModelPreflightError, match="No usable model provider"):
         require_callable_model_route("anthropic/claude-opus-4-8")
+
+
+def test_preflight_does_not_import_factory() -> None:
+    source = Path(__file__).resolve().parents[3] / "decepticon" / "llm" / "preflight.py"
+    tree = ast.parse(source.read_text())
+    imported = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    }
+    imported.update(
+        node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module
+    )
+    assert "decepticon.llm.factory" not in imported
 
 
 def test_scripted_fake_without_a_model_id_stays_callable() -> None:

@@ -154,6 +154,23 @@ _NO_PROVIDER_MESSAGE = (
     "Placeholder values from the stock template do not count as configured."
 )
 
+# Factory binds this on import. preflight must not import factory:
+# factory already reaches agents.build, and middleware imports this module.
+_AUTH_INVENTORY: Callable[[], object] | None = None
+
+
+def bind_auth_inventory(inventory_fn: Callable[[], object]) -> None:
+    """Register the factory inventory reader used by the execution gate."""
+    global _AUTH_INVENTORY
+    _AUTH_INVENTORY = inventory_fn
+
+
+def _resolved_inventory(inventory_fn: Callable[[], object] | None = None) -> object:
+    loader = inventory_fn or _AUTH_INVENTORY
+    if loader is None:
+        raise ModelPreflightError(_NO_PROVIDER_MESSAGE)
+    return loader()
+
 
 def require_callable_model_route(
     model: str | None,
@@ -178,9 +195,7 @@ def require_callable_model_route(
         )
     if not require_provider:
         return
-    from decepticon.llm.factory import auth_inventory
-
-    if not auth_inventory().any_active:
+    if not getattr(_resolved_inventory(), "any_active", False):
         raise ModelPreflightError(_NO_PROVIDER_MESSAGE)
 
 
@@ -222,11 +237,7 @@ def preflight_model_configuration(
     separate gate bound to the model route actually selected for a run.
     """
     env = os.environ if environ is None else environ
-    if inventory_fn is None:
-        from decepticon.llm.factory import auth_inventory
-
-        inventory_fn = auth_inventory
-    inventory = inventory_fn()
+    inventory = _resolved_inventory(inventory_fn)
     chain: list[AuthMethod] = list(getattr(inventory, "resolved_chain", ()) or ())
     if not chain:
         raise ModelPreflightError(_NO_PROVIDER_MESSAGE)

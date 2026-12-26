@@ -42,6 +42,7 @@ from decepticon.llm.model_contracts import (
     ROUTE_SAMPLING_EXCLUSIONS,
     RUNTIME_DEFINED_PROVIDERS,
 )
+from decepticon.llm.preflight import bind_auth_inventory
 from decepticon.llm.router import ModelRouter
 from decepticon_core.registry import RoleRegistry
 from decepticon_core.types.llm import (
@@ -2153,3 +2154,6 @@ def create_llm(
     factory = LLMFactory(profile=profile)
     role_str = str(role.value) if isinstance(role, Enum) else str(role)
     return factory.get_model(role_str)
+
+
+bind_auth_inventory(auth_inventory)
