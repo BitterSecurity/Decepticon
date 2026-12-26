@@ -171,6 +171,6 @@ sandboxes, proxy-key binding, or gateway hosting).
 On confirmed design, the first execution unit is Stage 0 (baseline, full map,
 measurement tooling, and raw data) together with the A0 per-container
 measurement. One PR carries one change and its verification evidence; a
-dependent PR starts from the latest `main` after the previous PR merges; at most
-one in-progress PR for this goal at a time. Heavy work runs in the cloud. A
+dependent PR starts from the latest `main` after the previous PR merges, while
+independent units may proceed as parallel PRs. Heavy work runs in the cloud. A
 release or deployment is a separate approval.
