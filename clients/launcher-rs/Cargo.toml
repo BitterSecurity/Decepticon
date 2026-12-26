@@ -18,22 +18,15 @@ argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
 axum = "0.8"
 base64 = "0.23"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-clap = { version = "4.6", features = ["derive", "string"] }
 crossterm = "0.29"
-dirs = "7"
-ed25519-dalek = "2"
 flate2 = "1"
 getrandom = "0.4"
 indexmap = { version = "2", features = ["serde"] }
-ratatui = "0.29"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls", "stream"] }
-semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
-serde_yaml = "0.9"
 sha2 = "0.10"
-tar = "0.4"
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tokio-postgres = "0.7"
