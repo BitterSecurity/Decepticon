@@ -216,14 +216,19 @@ impl Git {
                 if remote != entry.url {
                     return Err("reference remote URL mismatch".into());
                 }
+                let staging = root.join(format!(".{}-hydrate-{}", entry.slug, Uuid::new_v4()));
+                if let Err(error) = super::generation::copy_checkout(&destination, &staging) {
+                    let _ = fs::remove_dir_all(&staging);
+                    return Err(error);
+                }
                 let mut worktree = OsString::from("core.worktree=");
-                worktree.push(&destination);
-                self.run(
+                worktree.push(&staging);
+                let pulled = self.run(
                     &[
                         "-c".into(),
                         worktree,
                         "-C".into(),
-                        destination.clone().into_os_string(),
+                        staging.clone().into_os_string(),
                         "pull".into(),
                         "--ff-only".into(),
                         "origin".into(),
@@ -231,7 +236,28 @@ impl Git {
                     ],
                     Duration::from_secs(120),
                     false,
-                )?;
+                );
+                if let Err(error) = pulled {
+                    let _ = fs::remove_dir_all(&staging);
+                    return Err(error);
+                }
+                if !fs::symlink_metadata(&staging)
+                    .is_ok_and(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
+                    || !staging
+                        .canonicalize()
+                        .is_ok_and(|resolved| resolved.starts_with(root))
+                    || !fs::symlink_metadata(staging.join(".git")).is_ok_and(|metadata| {
+                        metadata.is_dir() && !metadata.file_type().is_symlink()
+                    })
+                    || has_symlink(&staging.join(".git")).unwrap_or(true)
+                {
+                    let _ = fs::remove_dir_all(&staging);
+                    return Err("updated reference checkout is unsafe".into());
+                }
+                if let Err(error) = super::generation::swap_published(root, entry.slug, &staging) {
+                    let _ = fs::remove_dir_all(&staging);
+                    return Err(error);
+                }
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 let staging = root.join(format!(".{}-hydrate-{}", entry.slug, Uuid::new_v4()));
@@ -269,9 +295,9 @@ impl Git {
                     let _ = fs::remove_dir_all(&staging);
                     return Err("reference checkout appeared during clone".into());
                 }
-                if let Err(error) = fs::rename(&staging, &destination) {
+                if let Err(error) = super::generation::swap_published(root, entry.slug, &staging) {
                     let _ = fs::remove_dir_all(&staging);
-                    return Err(format!("cannot install cloned reference: {error}"));
+                    return Err(error);
                 }
             }
             Err(error) => return Err(format!("cannot inspect reference checkout: {error}")),

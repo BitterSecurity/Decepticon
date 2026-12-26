@@ -23,7 +23,6 @@ struct ChapterStamp {
 
 #[derive(Default)]
 struct ChapterCache {
-    epoch: u64,
     entries: HashMap<PathBuf, (ChapterStamp, Vec<Chapter>)>,
 }
 
@@ -192,13 +191,9 @@ fn chapter_stamp(repo: &Path) -> ChapterStamp {
 }
 
 pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
-    let Some(repo) = confined_repo(root, REPO_SLUG) else {
-        return Vec::new();
-    };
-    let mut latest = Vec::new();
-    for _ in 0..super::CACHE_LOAD_ATTEMPTS {
-        let stamp = chapter_stamp(&repo);
-        let epoch = {
+    loop {
+        if let Some(repo) = confined_repo(root, REPO_SLUG) {
+            let stamp = chapter_stamp(&repo);
             let cache = CACHE.lock().expect("methodology cache mutex");
             if let Some((_, chapters)) = cache
                 .entries
@@ -207,35 +202,33 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
             {
                 return chapters.clone();
             }
-            cache.epoch
+        }
+        let Some((repo, generation, chapters)) =
+            super::generation::stable_snapshot(root, REPO_SLUG, read_chapters)
+        else {
+            return Vec::new();
         };
-        let chapters = read_chapters(&repo);
-        super::pause_reference_read(root);
-        let stamp_after = chapter_stamp(&repo);
-        latest = chapters.clone();
-        let mut cache = CACHE.lock().expect("methodology cache mutex");
-        if cache.epoch != epoch || stamp_after != stamp {
+        if root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation) {
             continue;
         }
+        let stamp = chapter_stamp(&repo);
+        let mut cache = CACHE.lock().expect("methodology cache mutex");
         if cache.entries.len() >= CACHE_LIMIT && !cache.entries.contains_key(&repo) {
             cache.entries.clear();
         }
-        cache
-            .entries
-            .insert(repo.clone(), (stamp, chapters.clone()));
+        cache.entries.insert(repo, (stamp, chapters.clone()));
         return chapters;
     }
-    latest
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
+    let _ = super::generation::publish(root, REPO_SLUG);
     if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
         invalidate_cached_repo(&mut CACHE.lock().expect("methodology cache mutex"), &repo);
     }
 }
 
 fn invalidate_cached_repo(cache: &mut ChapterCache, repo: &Path) {
-    cache.epoch = cache.epoch.wrapping_add(1);
     cache.entries.remove(repo);
 }
 

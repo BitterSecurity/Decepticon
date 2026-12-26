@@ -5,7 +5,6 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::SystemTime;
 
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use regex::Regex;
@@ -82,8 +81,7 @@ impl Default for SearchQuery {
 
 #[derive(Default)]
 struct CorpusCache {
-    epoch: u64,
-    entries: HashMap<PathBuf, (Option<SystemTime>, Arc<Vec<BugReport>>)>,
+    entries: HashMap<PathBuf, (String, Arc<Vec<BugReport>>)>,
 }
 
 static CACHE: LazyLock<Mutex<CorpusCache>> = LazyLock::new(|| Mutex::new(CorpusCache::default()));
@@ -319,41 +317,41 @@ fn load_corpus_with_cache(root: Option<&Path>, cache: &Mutex<CorpusCache>) -> Ar
     let Some(root) = root else {
         return Arc::new(Vec::new());
     };
-    if fs::symlink_metadata(root.join(REPO_SLUG))
-        .is_ok_and(|metadata| metadata.file_type().is_symlink())
-    {
-        return Arc::new(Vec::new());
-    }
-    let Some(repo) = confined_repo(Some(&root), REPO_SLUG) else {
-        return Arc::new(Vec::new());
-    };
-    let modified = fs::metadata(&repo)
-        .and_then(|metadata| metadata.modified())
-        .ok();
-    let epoch = {
-        let state = cache.lock().expect("HackerOne cache mutex");
-        if let Some((_, reports)) = state
-            .entries
-            .get(&repo)
-            .filter(|(cached_modified, _)| *cached_modified == modified)
-        {
-            return Arc::clone(reports);
+    loop {
+        if let Some(repo) = confined_repo(Some(&root), REPO_SLUG) {
+            let generation = super::generation::current(&root, REPO_SLUG);
+            let state = cache.lock().expect("HackerOne cache mutex");
+            if let Some((_, reports)) = state
+                .entries
+                .get(&repo)
+                .filter(|(cached_generation, _)| *cached_generation == generation)
+            {
+                return Arc::clone(reports);
+            }
         }
-        state.epoch
-    };
-    let reports = Arc::new(compute_corpus(&repo));
-    let mut state = cache.lock().expect("HackerOne cache mutex");
-    if state.epoch != epoch {
+        let Some((repo, generation, reports)) =
+            super::generation::stable_snapshot(Some(&root), REPO_SLUG, |repo| {
+                Arc::new(compute_corpus(repo))
+            })
+        else {
+            return Arc::new(Vec::new());
+        };
+        if super::generation::current(&root, REPO_SLUG) != generation {
+            continue;
+        }
+        let mut state = cache.lock().expect("HackerOne cache mutex");
+        if state.entries.len() >= CACHE_LIMIT && !state.entries.contains_key(&repo) {
+            state.entries.clear();
+        }
+        state
+            .entries
+            .insert(repo, (generation, Arc::clone(&reports)));
         return reports;
     }
-    if state.entries.len() >= CACHE_LIMIT && !state.entries.contains_key(&repo) {
-        state.entries.clear();
-    }
-    state.entries.insert(repo, (modified, Arc::clone(&reports)));
-    reports
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
+    let _ = super::generation::publish(root, REPO_SLUG);
     if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
         invalidate_cache_for_repo(&CACHE, &repo);
     }
@@ -361,15 +359,12 @@ pub(super) fn invalidate_cache_for_root(root: &Path) {
 
 fn invalidate_cache_for_repo(cache: &Mutex<CorpusCache>, repo: &Path) {
     let mut state = cache.lock().expect("HackerOne cache mutex");
-    state.epoch = state.epoch.wrapping_add(1);
     state.entries.remove(repo);
 }
 
 #[cfg(test)]
 fn invalidate_cache_for(cache: &Mutex<CorpusCache>) {
-    let mut state = cache.lock().expect("HackerOne cache mutex");
-    state.epoch = state.epoch.wrapping_add(1);
-    state.entries.clear();
+    cache.lock().expect("HackerOne cache mutex").entries.clear();
 }
 
 fn normalized_cwe(input: &str) -> String {
@@ -615,6 +610,47 @@ mod tests {
         invalidate_cache_for(&cache);
         let refreshed = load_corpus_with_cache(Some(root.path()), &cache);
         assert_eq!(refreshed[0].title, "New");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn load_racing_hydration_never_returns_the_pre_update_corpus() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = tempfile::tempdir().unwrap();
+        let repo = write_cache(root.path());
+        fs::create_dir(repo.join(".git")).unwrap();
+        assert!(
+            fs::read_to_string(repo.join("tops_by_bounty.md"))
+                .unwrap()
+                .contains("SSRF on api.example.com")
+        );
+        let script = root.path().join("fake-git");
+        let source = "#!/bin/sh\ncase \"$*\" in\n  *remote.origin.url*) printf '%s\\n' 'https://github.com/reddelexc/hackerone-reports';;\n  *pull*) prev=; for arg in \"$@\"; do if [ \"$prev\" = \"-C\" ]; then target=\"$arg\"; fi; prev=\"$arg\"; done; printf '%s\\n' '| Title | Bounty |' '|---|---|' '| [After](https://hackerone.com/reports/after) | $1 |' > \"$target/tops_by_bounty.md\";;\nesac\n";
+        fs::write(&script, source).unwrap();
+        let mut permissions = fs::metadata(&script).unwrap().permissions();
+        permissions.set_mode(0o700);
+        fs::set_permissions(&script, permissions).unwrap();
+        let _pause = crate::references::install_reference_read_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_corpus(Some(&loader_root)));
+        crate::references::wait_for_reference_read_pause();
+        let live_during_read = fs::read_to_string(repo.join("tops_by_bounty.md")).unwrap();
+        assert!(live_during_read.contains("SSRF on api.example.com"));
+        let git = crate::references::fetch::Git::at(script);
+        let report = crate::references::hydrate::hydrate_with_git(
+            Some(root.path()),
+            &["hackerone-reports"],
+            false,
+            &git,
+        )
+        .unwrap();
+        assert!(report.success());
+        crate::references::release_reference_read_pause();
+        let reports = loader.join().expect("racing HackerOne load");
+        assert_ne!(reports[0].title, "SSRF on api.example.com");
+        assert_eq!(reports[0].title, "After");
+        assert_eq!(load_corpus(Some(root.path()))[0].title, "After");
     }
 
     #[cfg(unix)]

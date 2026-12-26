@@ -4,6 +4,7 @@ pub mod analyst;
 pub mod catalog;
 mod corpus;
 pub mod fetch;
+mod generation;
 pub mod h1;
 pub mod hydrate;
 pub mod killchain;
@@ -33,9 +34,6 @@ pub(super) fn confined_repo(root: Option<&Path>, slug: &str) -> Option<PathBuf> 
     let repo = root.join(slug).canonicalize().ok()?;
     repo.starts_with(&root).then_some(repo)
 }
-
-/// Bounded retries when a reference load races cache invalidation.
-pub(super) const CACHE_LOAD_ATTEMPTS: usize = 8;
 
 #[cfg(test)]
 struct ReferenceReadPause {
