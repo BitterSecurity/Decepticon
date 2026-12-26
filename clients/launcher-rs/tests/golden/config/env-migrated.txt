@@ -1,0 +1,7 @@
+A='x'
+#B=1
+ # ANTHROPIC_API_KEY = q
+# [v1.1.8 ADR-0006 migration] specialist workloads now spawn via ops_start; was: COMPOSE_PROFILES=ad 
+DECEPTICON_TELEMETRY=off
+badÿbytes=1
+=x
