@@ -298,20 +298,47 @@ impl CveService {
 
     pub async fn lookup(&self, input: &str) -> Result<Vec<Exploitability>, String> {
         let ids = parse_ids(input)?;
+        Ok(self.lookup_ids(&ids).await)
+    }
+
+    /// Ranked CVE records with no 8-id cap. Enrichment uses this path.
+    pub(crate) async fn lookup_ids(&self, ids: &[String]) -> Vec<Exploitability> {
         let now = now_seconds();
         let kev = self.kev_snapshot(now).await;
         let mut records = Vec::with_capacity(ids.len());
         let mut inserted = false;
         for id in ids {
-            let (record, new_entry) = self.one(&id, kev.as_ref(), now).await;
+            let (record, new_entry) = self.one(id, kev.as_ref(), now).await;
             inserted |= new_entry;
             records.push(record);
         }
         if inserted {
             self.flush_cache().await;
         }
-        Ok(rank_exploitability(records))
+        rank_exploitability(records)
     }
+}
+
+pub(crate) fn host_cve_service() -> Arc<CveService> {
+    Arc::clone(&DEFAULT_SERVICE)
+}
+
+#[cfg(test)]
+pub(crate) fn cve_service_at(
+    nvd: Url,
+    epss: Url,
+    kev: Url,
+    cache_path: Option<std::path::PathBuf>,
+) -> CveService {
+    CveService::new(ServiceConfig {
+        cache_path,
+        references_root: None,
+        endpoints: Endpoints { nvd, epss, kev },
+        nvd_api_key: None,
+        nvd_spacing: Duration::ZERO,
+        auxiliary_timeout: Duration::from_secs(8),
+    })
+    .expect("valid CVE test service")
 }
 
 fn tool_with_service(service: Arc<CveService>) -> ToolRef {
