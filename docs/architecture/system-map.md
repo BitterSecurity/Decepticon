@@ -221,6 +221,7 @@ Plugin graphs currently registered in `graph_registry.py`:
 | `legacy_checkpoint_audit` | Rust audit binary | Migration helper for A4 | Operators/migration | required for A4, not for default start |
 | `workspace_backup` | Rust backup binary | Preserve/export helper | Backup flows | required for data protection |
 | `quantum_checkpoint_backup` | Rust Quantum Postgres backup binary | Snapshot and restore of a stopped `decepticon_quantum` database into a new empty database | Operators | required for Quantum checkpoint restore |
+| `python_checkpoint_migrate` | Rust Python checkpoint migrate binary | Offline identity-preserving migration of a stopped `.langgraph_api` store into a new empty Quantum database | Operators/migration | required for A4 checkpoint copy, not for default start |
 | Blue observer binary | Rust `blue_observer` | Same optional Blue surface | Blue observation | required only when Blue is enabled |
 
 ## Launcher command inventory
@@ -281,8 +282,8 @@ Blue, registered only when Blue is available:
 Binaries under `runtime/quantum-agent/src/bin`:
 `server` (`decepticon-quantum-server`), `time_window_resume`,
 `decepticon-mcp`, `work_server`, `quantum_local`, `skill_audit`, `legacy_checkpoint_audit`,
-`workspace_backup`, `quantum_checkpoint_backup`, `references_hydrate`,
-`blue_observer`.
+`workspace_backup`, `quantum_checkpoint_backup`, `python_checkpoint_migrate`,
+`references_hydrate`, `blue_observer`.
 
 Quantum operator routes: `GET /_decepticon/local/protocol`,
 `GET /_decepticon/roles/{role}/purpose`, `GET /_decepticon/bundles`,
