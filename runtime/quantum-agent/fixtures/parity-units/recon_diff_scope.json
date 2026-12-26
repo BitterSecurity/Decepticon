@@ -1,0 +1,583 @@
+{
+ "python": [
+  "decepticon.tools.research.diff_scope:DIFF_SCOPE_TOOLS"
+ ],
+ "specs": {
+  "get_diff_scope": {
+   "description": "Extract the diff scope between two git refs.\n\nWHEN TO USE: In CI/CD PR scanning mode. Identifies what changed\nso testing can focus on the security-relevant delta.\n\nArgs:\n    diff_base: Base ref (e.g. \"main\", \"origin/main\")\n    diff_head: Head ref (e.g. \"HEAD\", branch name)",
+   "properties": {
+    "diff_base": {
+     "type": "string",
+     "default": "main"
+    },
+    "diff_head": {
+     "type": "string",
+     "default": "HEAD"
+    }
+   },
+   "required": null
+  },
+  "generate_diff_test_plan": {
+   "description": "Generate a security test plan focused on diff changes.\n\nWHEN TO USE: After get_diff_scope, generate targeted test cases\nfor the changed code.\n\nArgs:\n    diff_json: Output from get_diff_scope",
+   "properties": {
+    "diff_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "diff_json"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "get_diff_scope",
+   "name": "mixed changes",
+   "args": {
+    "diff_base": "main",
+    "diff_head": "HEAD"
+   },
+   "git": {
+    "base": {
+     "src/auth.py": "a = 1\n",
+     "old_name.txt": "some long enough content\nfor rename detection\nto work\n",
+     "gone.go": "package x\n",
+     "notes.txt": "n\n"
+    },
+    "head": {
+     "src/auth.py": "a = 2\n",
+     "old_name.txt": null,
+     "new_name.txt": "some long enough content\nfor rename detection\nto work\n",
+     "gone.go": null,
+     "notes.txt": "m\n",
+     ".env": "X=1\n",
+     "Dockerfile": "FROM x\n",
+     "deploy.YAML": "a: 1\n",
+     "img/logo.png": "x\n",
+     "contracts/Vault.sol": "c\n",
+     "lib/a.py.": "x\n",
+     "café.txt": "x\n",
+     "with space.rb": "x\n",
+     "x/.a.b": "1\n",
+     "tab\tname.md": "x\n"
+    }
+   },
+   "expected": {
+    "output": {
+     "total_changes": 14,
+     "security_relevant": 7,
+     "diff_base": "main",
+     "diff_head": "HEAD",
+     "changes": [
+      {
+       "status": "added",
+       "file": ".env",
+       "extension": "",
+       "security_relevant": true
+      },
+      {
+       "status": "added",
+       "file": "Dockerfile",
+       "extension": "",
+       "security_relevant": true
+      },
+      {
+       "status": "added",
+       "file": "\"caf\\303\\251.txt\"",
+       "extension": ".txt\"",
+       "security_relevant": false
+      },
+      {
+       "status": "added",
+       "file": "contracts/Vault.sol",
+       "extension": ".sol",
+       "security_relevant": true
+      },
+      {
+       "status": "added",
+       "file": "deploy.YAML",
+       "extension": ".YAML",
+       "security_relevant": true
+      },
+      {
+       "status": "deleted",
+       "file": "gone.go",
+       "extension": ".go",
+       "security_relevant": true
+      },
+      {
+       "status": "added",
+       "file": "img/logo.png",
+       "extension": ".png",
+       "security_relevant": false
+      },
+      {
+       "status": "added",
+       "file": "lib/a.py.",
+       "extension": "",
+       "security_relevant": false
+      },
+      {
+       "status": "renamed",
+       "file": "old_name.txt\tnew_name.txt",
+       "extension": ".txt",
+       "security_relevant": false
+      },
+      {
+       "status": "modified",
+       "file": "notes.txt",
+       "extension": ".txt",
+       "security_relevant": false
+      },
+      {
+       "status": "modified",
+       "file": "src/auth.py",
+       "extension": ".py",
+       "security_relevant": true
+      },
+      {
+       "status": "added",
+       "file": "\"tab\\tname.md\"",
+       "extension": ".md\"",
+       "security_relevant": false
+      },
+      {
+       "status": "added",
+       "file": "with space.rb",
+       "extension": ".rb",
+       "security_relevant": true
+      },
+      {
+       "status": "added",
+       "file": "x/.a.b",
+       "extension": ".b",
+       "security_relevant": false
+      }
+     ],
+     "priority_files": [
+      ".env",
+      "Dockerfile",
+      "contracts/Vault.sol",
+      "deploy.YAML",
+      "gone.go",
+      "src/auth.py",
+      "with space.rb"
+     ]
+    }
+   }
+  },
+  {
+   "tool": "get_diff_scope",
+   "name": "defaults",
+   "args": {},
+   "git": {
+    "base": {
+     "a.txt": "1"
+    },
+    "head": {
+     "a.txt": "2"
+    }
+   },
+   "expected": {
+    "output": {
+     "total_changes": 1,
+     "security_relevant": 0,
+     "diff_base": "main",
+     "diff_head": "HEAD",
+     "changes": [
+      {
+       "status": "modified",
+       "file": "a.txt",
+       "extension": ".txt",
+       "security_relevant": false
+      }
+     ],
+     "priority_files": []
+    }
+   }
+  },
+  {
+   "tool": "get_diff_scope",
+   "name": "no changes",
+   "args": {},
+   "git": {
+    "base": {
+     "a.txt": "1"
+    },
+    "head": {}
+   },
+   "expected": {
+    "output": {
+     "total_changes": 0,
+     "security_relevant": 0,
+     "diff_base": "main",
+     "diff_head": "HEAD",
+     "changes": [],
+     "priority_files": []
+    }
+   }
+  },
+  {
+   "tool": "get_diff_scope",
+   "name": "unknown ref",
+   "args": {
+    "diff_base": "nope"
+   },
+   "git": {
+    "base": {
+     "a.txt": "1"
+    },
+    "head": {}
+   },
+   "expected": {
+    "output": {
+     "error": "git diff failed: fatal: ambiguous argument 'nope...HEAD': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'"
+    }
+   }
+  },
+  {
+   "tool": "get_diff_scope",
+   "name": "option injection writes a file and gives no output",
+   "args": {
+    "diff_base": "--output=out.txt"
+   },
+   "git": {
+    "base": {
+     "a.txt": "1"
+    },
+    "head": {}
+   },
+   "expected": {
+    "output": {
+     "total_changes": 0,
+     "security_relevant": 0,
+     "diff_base": "--output=out.txt",
+     "diff_head": "HEAD",
+     "changes": [],
+     "priority_files": []
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "not json",
+   "args": {
+    "diff_json": "{"
+   },
+   "expected": {
+    "output": {
+     "error": "invalid diff_json"
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "empty",
+   "args": {
+    "diff_json": ""
+   },
+   "expected": {
+    "output": {
+     "error": "invalid diff_json"
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "list",
+   "args": {
+    "diff_json": "[]"
+   },
+   "expected": {
+    "raises": "AttributeError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "null",
+   "args": {
+    "diff_json": "null"
+   },
+   "expected": {
+    "raises": "AttributeError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "no changes",
+   "args": {
+    "diff_json": "{}"
+   },
+   "expected": {
+    "output": {
+     "total_test_targets": 0,
+     "plan": []
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "changes null",
+   "args": {
+    "diff_json": "{\"changes\":null}"
+   },
+   "expected": {
+    "raises": "TypeError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "changes number",
+   "args": {
+    "diff_json": "{\"changes\":3}"
+   },
+   "expected": {
+    "raises": "TypeError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "changes text",
+   "args": {
+    "diff_json": "{\"changes\":\"ab\"}"
+   },
+   "expected": {
+    "raises": "AttributeError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "changes object",
+   "args": {
+    "diff_json": "{\"changes\":{\"a\":1}}"
+   },
+   "expected": {
+    "raises": "AttributeError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "changes empty text",
+   "args": {
+    "diff_json": "{\"changes\":\"\"}"
+   },
+   "expected": {
+    "output": {
+     "total_test_targets": 0,
+     "plan": []
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "not relevant",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": false, \"file\": \"f\", \"extension\": \"\", \"status\": \"modified\"}, {\"security_relevant\": 0, \"file\": \"f\", \"extension\": \"\", \"status\": \"modified\"}, {\"file\": \"x\"}]}"
+   },
+   "expected": {
+    "output": {
+     "total_test_targets": 0,
+     "plan": []
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "truthy relevance",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": \"no\", \"file\": \"f\", \"extension\": \"\", \"status\": \"modified\"}]}"
+   },
+   "expected": {
+    "output": {
+     "total_test_targets": 1,
+     "plan": [
+      {
+       "file": "f",
+       "change_type": "modified",
+       "suggested_tests": [
+        "general_code_review"
+       ],
+       "priority": "medium"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "every group",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": true, \"file\": \"Auth/Login.py\", \"extension\": \"\", \"status\": \"modified\"}, {\"security_relevant\": true, \"file\": \"API/route.ts\", \"extension\": \"\", \"status\": \"added\"}, {\"security_relevant\": true, \"file\": \"upload.go\", \"extension\": \"\", \"status\": \"modified\"}, {\"security_relevant\": true, \"file\": \"template.html\", \"extension\": \"\", \"status\": \"modified\"}, {\"security_relevant\": true, \"file\": \"db/query.sql\", \"extension\": \"\", \"status\": \"modified\"}, {\"security_relevant\": true, \"file\": \"redirect.php\", \"extension\": \"\", \"status\": \"modified\"}, {\"security_relevant\": true, \"file\": \"Vault.sol\", \"extension\": \".sol\", \"status\": \"modified\"}, {\"security_relevant\": true, \"file\": \"README\", \"extension\": \"\", \"status\": \"modified\"}, {\"security_relevant\": true, \"file\": \"api/auth/upload/view_model_url.sol\", \"extension\": \".sol\", \"status\": \"added\"}]}"
+   },
+   "expected": {
+    "output": {
+     "total_test_targets": 9,
+     "plan": [
+      {
+       "file": "Auth/Login.py",
+       "change_type": "modified",
+       "suggested_tests": [
+        "authentication_bypass",
+        "credential_exposure",
+        "session_fixation"
+       ],
+       "priority": "medium"
+      },
+      {
+       "file": "API/route.ts",
+       "change_type": "added",
+       "suggested_tests": [
+        "broken_access_control",
+        "idor",
+        "injection",
+        "rate_limiting"
+       ],
+       "priority": "high"
+      },
+      {
+       "file": "upload.go",
+       "change_type": "modified",
+       "suggested_tests": [
+        "file_upload_bypass",
+        "path_traversal"
+       ],
+       "priority": "medium"
+      },
+      {
+       "file": "template.html",
+       "change_type": "modified",
+       "suggested_tests": [
+        "ssti",
+        "xss"
+       ],
+       "priority": "medium"
+      },
+      {
+       "file": "db/query.sql",
+       "change_type": "modified",
+       "suggested_tests": [
+        "nosql_injection",
+        "sql_injection"
+       ],
+       "priority": "medium"
+      },
+      {
+       "file": "redirect.php",
+       "change_type": "modified",
+       "suggested_tests": [
+        "open_redirect",
+        "ssrf"
+       ],
+       "priority": "medium"
+      },
+      {
+       "file": "Vault.sol",
+       "change_type": "modified",
+       "suggested_tests": [
+        "access_control",
+        "integer_overflow",
+        "reentrancy"
+       ],
+       "priority": "medium"
+      },
+      {
+       "file": "README",
+       "change_type": "modified",
+       "suggested_tests": [
+        "general_code_review"
+       ],
+       "priority": "medium"
+      },
+      {
+       "file": "api/auth/upload/view_model_url.sol",
+       "change_type": "added",
+       "suggested_tests": [
+        "access_control",
+        "authentication_bypass",
+        "broken_access_control",
+        "credential_exposure",
+        "file_upload_bypass",
+        "idor",
+        "injection",
+        "integer_overflow",
+        "nosql_injection",
+        "open_redirect",
+        "path_traversal",
+        "rate_limiting",
+        "reentrancy",
+        "session_fixation",
+        "sql_injection",
+        "ssrf",
+        "ssti",
+        "xss"
+       ],
+       "priority": "high"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "missing file",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": true, \"extension\": \"\", \"status\": \"x\"}]}"
+   },
+   "expected": {
+    "raises": "KeyError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "missing extension",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": true, \"file\": \"x\", \"status\": \"x\"}]}"
+   },
+   "expected": {
+    "raises": "KeyError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "missing status",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": true, \"file\": \"x\", \"extension\": \"\"}]}"
+   },
+   "expected": {
+    "raises": "KeyError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "file is a number",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": true, \"file\": 3, \"extension\": \"\", \"status\": \"modified\"}]}"
+   },
+   "expected": {
+    "raises": "AttributeError"
+   }
+  },
+  {
+   "tool": "generate_diff_test_plan",
+   "name": "status is null",
+   "args": {
+    "diff_json": "{\"changes\": [{\"security_relevant\": true, \"file\": \"f\", \"extension\": null, \"status\": null}]}"
+   },
+   "expected": {
+    "output": {
+     "total_test_targets": 1,
+     "plan": [
+      {
+       "file": "f",
+       "change_type": null,
+       "suggested_tests": [
+        "general_code_review"
+       ],
+       "priority": "medium"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
