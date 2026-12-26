@@ -1,25 +1,35 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from deepagents.backends import CompositeBackend
 from deepagents.backends.protocol import (
+    BackendProtocol,
     EditResult,
     FileDownloadResponse,
     FileInfo,
     GlobResult,
+    GrepMatch,
     GrepResult,
     LsResult,
     ReadResult,
     WriteResult,
 )
 from deepagents.middleware.filesystem import FilesystemMiddleware as BaseFilesystemMiddleware
-from langchain.agents.middleware.types import ModelRequest, ModelResponse, ToolCallRequest
+from langchain.agents.middleware.types import (
+    AgentState,
+    ModelRequest,
+    ModelResponse,
+    ToolCallRequest,
+)
+from langchain.tools import ToolRuntime
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, ToolMessage
+from langgraph.runtime import Runtime
 
 from decepticon.agents.middleware_slots import _make_filesystem
 from decepticon.backends.http_transport import HTTPSandbox
@@ -31,7 +41,11 @@ from decepticon.middleware.filesystem import (
 )
 
 
-class RecordingBackend:
+class _WorkspaceState(AgentState):
+    workspace_path: str
+
+
+class RecordingBackend(BackendProtocol):
     def __init__(self) -> None:
         self.calls: list[tuple[str, object]] = []
 
@@ -54,16 +68,31 @@ class RecordingBackend:
         self.calls.append(("glob_info", (pattern, path)))
         return [{"path": "plan/roe.json", "is_dir": False}]
 
-    def glob(self, pattern: str, path: str = "/") -> GlobResult:
-        return GlobResult(matches=self.glob_info(pattern, path))
+    def glob(self, pattern: str, path: str | None = None) -> GlobResult:
+        return GlobResult(matches=self.glob_info(pattern, path or "/"))
 
-    def grep_raw(self, pattern: str, path: str | None = None, glob: str | None = None):
+    def grep_raw(
+        self, pattern: str, path: str | None = None, glob: str | None = None
+    ) -> list[GrepMatch] | str:
         self.calls.append(("grep_raw", (pattern, path, glob)))
         suffix = "roe.json" if (path or "").endswith("/plan") else "plan/roe.json"
         return [{"path": f"{path}/{suffix}", "line": 1, "text": "target"}]
 
-    def grep(self, pattern: str, path: str | None = None, glob: str | None = None) -> GrepResult:
-        return GrepResult(matches=self.grep_raw(pattern, path, glob))
+    def grep(
+        self,
+        pattern: str,
+        path: str | None = None,
+        glob: str | None = None,
+        *,
+        max_count: int | None = None,
+    ) -> GrepResult:
+        matches = self.grep_raw(pattern, path, glob)
+        if isinstance(matches, str):
+            return GrepResult(error=matches)
+        truncated = max_count is not None and len(matches) > max_count
+        return GrepResult(
+            matches=matches[:max_count] if truncated else matches, truncated=truncated
+        )
 
     def edit(
         self,
@@ -290,10 +319,16 @@ def test_filesystem_middleware_omits_unscoped_execute_and_recursive_delete() -> 
     }
 
 
-def _read_request(middleware, workspace: str) -> Any:
+def _read_request(middleware, workspace: str) -> ToolCallRequest:
     tool = next(tool for tool in middleware.tools if tool.name == "read_file")
-    runtime = SimpleNamespace(
-        state={"workspace_path": workspace}, config={}, tool_call_id="read-" + workspace
+    state: dict[str, Any] = {"messages": [], "workspace_path": workspace}
+    runtime = ToolRuntime(
+        state=state,
+        context=None,
+        config={},
+        stream_writer=lambda _: None,
+        tool_call_id="read-" + workspace,
+        store=None,
     )
     return ToolCallRequest(
         tool_call={
@@ -317,10 +352,13 @@ def test_upstream_file_tool_uses_bound_engagement_and_then_fails_closed() -> Non
             request,
             lambda req: getattr(req.tool, "func")(**req.tool_call["args"], runtime=req.runtime),
         )
+        assert isinstance(result, ToolMessage)
         assert result.status == "success"
         assert ("read", (workspace + "/note.txt", 0, 20)) in backend.calls
     count = len(backend.calls)
-    assert "No engagement workspace" in middleware.backend.read("/workspace/note.txt").error
+    unbound = middleware.backend.read("/workspace/note.txt")
+    assert unbound.error is not None
+    assert "No engagement workspace" in unbound.error
     assert len(backend.calls) == count
 
 
@@ -345,14 +383,16 @@ async def test_concurrent_upstream_tools_keep_independent_engagement_bindings() 
             for workspace in ("/workspace/first", "/workspace/second")
         )
     )
-    assert all(result.status == "success" for result in results)
+    assert all(isinstance(result, ToolMessage) and result.status == "success" for result in results)
     reads = [
         args[0]
         for operation, args in backend.calls
         if operation == "read" and isinstance(args, tuple)
     ]
     assert sorted(reads) == ["/workspace/first/note.txt", "/workspace/second/note.txt"]
-    assert "No engagement workspace" in middleware.backend.read("/workspace/note.txt").error
+    unbound = middleware.backend.read("/workspace/note.txt")
+    assert unbound.error is not None
+    assert "No engagement workspace" in unbound.error
 
 
 @pytest.mark.asyncio
@@ -364,18 +404,21 @@ async def test_cancellation_clears_the_engagement_binding() -> None:
 
     with pytest.raises(asyncio.CancelledError):
         await middleware.awrap_tool_call(_read_request(middleware, "/workspace/first"), cancelled)
-    assert "No engagement workspace" in middleware.backend.read("/workspace/note.txt").error
+    unbound = middleware.backend.read("/workspace/note.txt")
+    assert unbound.error is not None
+    assert "No engagement workspace" in unbound.error
 
 
 def test_model_side_file_access_uses_request_state_with_runtime_without_state() -> None:
     backend = RecordingBackend()
     middleware = FilesystemMiddleware(backend=backend)
+    state: _WorkspaceState = {"messages": [], "workspace_path": "/workspace/model-run"}
     request = ModelRequest(
         model=FakeListChatModel(responses=["done"]),
         messages=[],
         tools=[],
-        state={"messages": [], "workspace_path": "/workspace/model-run"},
-        runtime=SimpleNamespace(config={}),
+        state=state,
+        runtime=Runtime(context=None),
     )
 
     def handler(request):
@@ -384,7 +427,9 @@ def test_model_side_file_access_uses_request_state_with_runtime_without_state() 
 
     middleware.wrap_model_call(request, handler)
     assert ("read", ("/workspace/model-run/note.txt", 0, 2000)) in backend.calls
-    assert "No engagement workspace" in middleware.backend.read("/workspace/note.txt").error
+    unbound = middleware.backend.read("/workspace/note.txt")
+    assert unbound.error is not None
+    assert "No engagement workspace" in unbound.error
 
 
 def test_upstream_grep_limit_reaches_the_current_engagement_backend() -> None:
@@ -418,7 +463,8 @@ def test_upstream_grep_limit_reaches_the_current_engagement_backend() -> None:
 def test_large_tool_result_is_offloaded_inside_the_bound_engagement() -> None:
     backend = RecordingBackend()
     middleware = FilesystemMiddleware(backend=backend, tool_token_limit_before_evict=1)
-    request = _read_request(middleware, "/workspace/offload-run").override(
+    request = replace(
+        _read_request(middleware, "/workspace/offload-run"),
         tool=None,
         tool_call={"name": "bash", "args": {}, "id": "large-output", "type": "tool_call"},
     )
@@ -435,7 +481,9 @@ def test_large_tool_result_is_offloaded_inside_the_bound_engagement() -> None:
     ]
     assert "/workspace/offload-run/large_tool_results/large-output" in writes
     assert "large_tool_results/large-output" in str(result)
-    assert "No engagement workspace" in middleware.backend.read("/workspace/note.txt").error
+    unbound = middleware.backend.read("/workspace/note.txt")
+    assert unbound.error is not None
+    assert "No engagement workspace" in unbound.error
 
 
 def test_missing_engagement_workspace_fails_closed() -> None:
@@ -591,19 +639,33 @@ class _WriteErrorBackend(RecordingBackend):
 
 
 class _GrepErrorBackend(RecordingBackend):
-    def grep(self, pattern: str, path: str | None = None, glob: str | None = None) -> GrepResult:
+    def grep(
+        self,
+        pattern: str,
+        path: str | None = None,
+        glob: str | None = None,
+        *,
+        max_count: int | None = None,
+    ) -> GrepResult:
         self.calls.append(("grep", (pattern, path, glob)))
         return GrepResult(error=f"Path '{path}': path_not_found")
 
 
 class _GlobErrorBackend(RecordingBackend):
-    def glob(self, pattern: str, path: str = "/") -> GlobResult:
+    def glob(self, pattern: str, path: str | None = None) -> GlobResult:
         self.calls.append(("glob", (pattern, path)))
         return GlobResult(error=f"Path '{path}': path_not_found")
 
 
 class _GrepOutsideRootBackend(RecordingBackend):
-    def grep(self, pattern: str, path: str | None = None, glob: str | None = None) -> GrepResult:
+    def grep(
+        self,
+        pattern: str,
+        path: str | None = None,
+        glob: str | None = None,
+        *,
+        max_count: int | None = None,
+    ) -> GrepResult:
         self.calls.append(("grep", (pattern, path, glob)))
         return GrepResult(matches=[{"path": "/elsewhere/secret", "line": 1, "text": "x"}])
 
