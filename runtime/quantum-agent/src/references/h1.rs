@@ -626,9 +626,7 @@ mod tests {
                 .contains("SSRF on api.example.com")
         );
         let script = root.path().join("fake-git");
-        let source = format!(
-            "#!/bin/sh\ncase \"$*\" in\n  *remote.origin.url*) printf '%s\\n' 'https://github.com/reddelexc/hackerone-reports';;\n  *pull*) prev=; for arg in \"$@\"; do if [ \"$prev\" = \"-C\" ]; then target=\"$arg\"; fi; prev=\"$arg\"; done; printf '%s\\n' '| Title | Bounty |' '|---|---|' '| [After](https://hackerone.com/reports/after) | $1 |' > \"$target/tops_by_bounty.md\";;\nesac\n"
-        );
+        let source = "#!/bin/sh\ncase \"$*\" in\n  *remote.origin.url*) printf '%s\\n' 'https://github.com/reddelexc/hackerone-reports';;\n  *pull*) prev=; for arg in \"$@\"; do if [ \"$prev\" = \"-C\" ]; then target=\"$arg\"; fi; prev=\"$arg\"; done; printf '%s\\n' '| Title | Bounty |' '|---|---|' '| [After](https://hackerone.com/reports/after) | $1 |' > \"$target/tops_by_bounty.md\";;\nesac\n";
         fs::write(&script, source).unwrap();
         let mut permissions = fs::metadata(&script).unwrap().permissions();
         permissions.set_mode(0o700);
