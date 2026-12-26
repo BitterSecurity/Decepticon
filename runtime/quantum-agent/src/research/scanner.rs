@@ -1,7 +1,7 @@
 //! Candidate ranking for the vulnerability research scanner.
 
 #[path = "exploit_intel.rs"]
-mod exploit_intel;
+pub mod exploit_intel;
 
 use indexmap::IndexMap;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
