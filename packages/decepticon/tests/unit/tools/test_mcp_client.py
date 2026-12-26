@@ -336,3 +336,16 @@ async def test_load_mcp_tools_one_bad_server_does_not_kill_others(
         result = await load_mcp_tools(servers)
     assert result == [good_tool]
     assert any("unreachable" in rec.message for rec in caplog.records)
+
+
+def test_parse_mcp_servers_env_roles_and_allowed_tools():
+    servers = parse_mcp_servers_env(
+        '{"kali": {"url": "http://localhost:8000/mcp", "transport": "streamable_http",'
+        ' "roles": ["recon"], "allowed_tools": ["scan"]},'
+        ' "bad": {"url": "http://x/mcp", "roles": "recon"}}'
+    )
+    by_name = {s.name: s for s in servers}
+    assert by_name["kali"].roles == ("recon",)
+    assert by_name["kali"].allowed_tools == ("scan",)
+    # Malformed roles shape fails closed (bind nothing later).
+    assert by_name["bad"].roles == ()

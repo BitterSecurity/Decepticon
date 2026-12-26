@@ -78,6 +78,10 @@ class MCPServerConfig:
         command: executable for stdio transport.
         args: argv tail for stdio transport.
         headers: optional HTTP headers (auth tokens, etc.).
+        roles: roles this server's tools may bind to when auto-wiring into
+            agent graphs (empty = bind nothing; fail-closed, ADR-0024).
+        allowed_tools: bare tool names this server may expose when
+            auto-wiring (empty = bind nothing; fail-closed, ADR-0024).
     """
 
     name: str
@@ -86,6 +90,8 @@ class MCPServerConfig:
     command: str | None = None
     args: tuple[str, ...] = ()
     headers: Mapping[str, str] = field(default_factory=dict)
+    roles: tuple[str, ...] = ()
+    allowed_tools: tuple[str, ...] = ()
 
     def to_client_kwargs(self) -> dict[str, Any]:
         """Render this config as the dict ``MultiServerMCPClient`` expects."""
@@ -146,6 +152,13 @@ def _parse_one(name: str, entry: Any) -> MCPServerConfig | None:
         log.warning("ignoring MCP server %r: 'headers' must be an object", name)
         return None
 
+    def _str_tuple(key: str) -> tuple[str, ...]:
+        raw_list = entry.get(key) or ()
+        if not isinstance(raw_list, (list, tuple)):
+            log.warning("ignoring %s for MCP server %r: must be a list", key, name)
+            return ()
+        return tuple(str(v) for v in raw_list if str(v).strip())
+
     return MCPServerConfig(
         name=name,
         transport=transport,
@@ -153,6 +166,8 @@ def _parse_one(name: str, entry: Any) -> MCPServerConfig | None:
         command=entry.get("command"),
         args=tuple(str(a) for a in args_raw),
         headers={str(k): str(v) for k, v in headers_raw.items()},
+        roles=_str_tuple("roles"),
+        allowed_tools=_str_tuple("allowed_tools"),
     )
 
 
