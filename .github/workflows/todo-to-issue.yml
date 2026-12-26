@@ -52,6 +52,8 @@ jobs:
           persist-credentials: false
 
       - name: Scan for TODO / FIXME / HACK
+        id: scan
+        continue-on-error: true
         # Pinned to a full commit SHA (not the floating @v5 tag): this third-party
         # action runs on trusted ``main`` with ``issues: write`` + GITHUB_TOKEN, so
         # it must be immutable like the repo's other 3rd-party actions (trivy,
@@ -72,6 +74,28 @@ jobs:
           # URL, so a marker that is moved far or heavily re-indented may miss its
           # auto-close. Acceptable here — issues are cheap to close by hand and
           # this avoids granting the workflow write access to the trunk.
+          INSERT_ISSUE_URLS: false
+          CLOSE_ISSUES: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The action downloads linguist data while importing, before it touches any
+      # issue, and aborts when that download fails. One delayed retry is safe.
+      - name: Wait before retrying the scan
+        if: steps.scan.outcome == 'failure'
+        run: sleep 60
+
+      - name: Retry the scan
+        if: steps.scan.outcome == 'failure'
+        uses: alstr/todo-to-issue-action@64aca8fda7023259aada83ba44ad988c4c443657 # v5.1.14
+        with:
+          IDENTIFIERS: >-
+            [
+              {"name": "TODO",  "labels": ["todo"]},
+              {"name": "FIXME", "labels": ["todo", "bug"]},
+              {"name": "HACK",  "labels": ["todo", "tech-debt"]}
+            ]
+          AUTO_P: false
           INSERT_ISSUE_URLS: false
           CLOSE_ISSUES: true
         env:

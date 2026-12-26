@@ -149,7 +149,12 @@ def test_background_consumer_waits_for_native_generation(
         job = sandbox.poll_completion(session)
         assert job is not None
     assert job.status == "done" and job.exit_code == 7
+    # pipe-pane appends to the log asynchronously, so it can trail native completion.
     log = sandbox.read_session_log_diff(session)
+    deadline = time.monotonic() + 5
+    while "[DCPTN:0:/printed]\n" not in log and time.monotonic() < deadline:
+        time.sleep(0.05)
+        log += sandbox.read_session_log_diff(session)
     assert "[DCPTN:0:/printed]\n" in log
 
 
