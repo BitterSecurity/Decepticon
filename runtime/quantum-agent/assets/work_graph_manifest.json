@@ -1,10 +1,10 @@
 {
   "graph_id": "decepticon-work-v1",
-  "state_contract_version": "sha256:5c6161eef517c335a8616d9568aa801ce322c8daec6ada12fe44ea821e7d2dde",
+  "state_contract_version": "sha256:b4f2e5047f3e36c076b9025a21f92b764c5aa606a003fddca405106e5d9794dc",
   "prompt_revision": "sha256:0d00e748acc62d3000880d4092fd87879fb9aa153c8d91763e4f1b637cd3590c",
-  "tool_contract_revision": "sha256:6df35f67c8915ebf30fa6ed1f5437defb4894d678905a1d8870e4a9266629cf3",
-  "middleware_revision": "sha256:da4c7422c17c4502ec5d977134ac2907d7c1c3dbb798b0dc3e9bde7341e2fedd",
+  "tool_contract_revision": "sha256:ed98333579bd0e179fca66d3cd402e19c1fd7df126269c38a6c822065f7be3d3",
+  "middleware_revision": "sha256:b47c5e69ad83b2ef160f7cb6a0e5cdd117c9c63ad78a528e8b6c08469c6ca843",
   "role_roster_revision": "sha256:b9538603c184763245da269ec5dc189ad07aeb558cb220ed946b57774df9c39a",
   "quantum_api_contract_version": "0.0.1@sha256:40f400b6bfe8cc5d19b578c817a56bdf7a919e13a92b56533d8c214a8cb74a05",
-  "observation_policy_revision": "sha256:4698654ed3edd7a8ee9ba6a3284ec7d5c63a7c05cf66433dae0cb4a8bea0a157"
+  "observation_policy_revision": "sha256:a39b6d2000be92b56ea3d2b405d760dd0bf3005ab6a0aab228a2258dd88480a9"
 }

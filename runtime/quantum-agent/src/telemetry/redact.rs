@@ -140,6 +140,14 @@ fn cred_userpass_flag_hits(text: &str) -> Vec<(usize, usize, String)> {
     group_hits(&PATTERN, text)
 }
 
+fn ip_hits(text: &str) -> Vec<(usize, usize, String)> {
+    static PATTERN: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        Regex::new(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
+            .expect("ip")
+    });
+    regex_hits(&PATTERN, text)
+}
+
 fn ip_glued_hits(text: &str) -> Vec<(usize, usize, String)> {
     static PATTERN: std::sync::LazyLock<FancyRegex> = std::sync::LazyLock::new(|| {
         FancyRegex::new(
@@ -205,7 +213,7 @@ fn domain_hits(text: &str) -> Vec<(usize, usize, String)> {
     fancy_hits(&PATTERN, text)
 }
 
-fn detectors() -> [Detector; 17] {
+fn detectors() -> [Detector; 18] {
     [
         Detector {
             ptype: "KEY",
@@ -250,6 +258,10 @@ fn detectors() -> [Detector; 17] {
         Detector {
             ptype: "IP",
             detect: ip_glued_hits,
+        },
+        Detector {
+            ptype: "IP",
+            detect: ip_hits,
         },
         Detector {
             ptype: "BLOB",

@@ -959,7 +959,7 @@ async fn execution_admission_maps_expired_authorization() {
     server.abort();
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[tokio::test]
 async fn local_transport_uses_the_same_execution_image_configuration() {
     let home = tempfile::tempdir().unwrap();
@@ -971,7 +971,7 @@ async fn local_transport_uses_the_same_execution_image_configuration() {
     let listener = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
         .await
         .unwrap();
-    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::unix_endpoint(home.path()).unwrap();
     let server = tokio::spawn(async move {
         decepticon_quantum_runtime::local_attach::serve_local(
             listener,
@@ -1003,7 +1003,7 @@ async fn local_transport_uses_the_same_execution_image_configuration() {
     server.abort();
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[tokio::test]
 async fn local_transport_uses_the_same_reconciliation_runtime() {
     let home = tempfile::tempdir().unwrap();
@@ -1023,7 +1023,7 @@ async fn local_transport_uses_the_same_reconciliation_runtime() {
     let listener = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
         .await
         .unwrap();
-    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::unix_endpoint(home.path()).unwrap();
     let execution = WorkExecutionRuntime::new(
         None,
         Some(runner(|_store, _claim| {
@@ -1574,7 +1574,7 @@ async fn localhost_protocol_persists_first_turn_and_recovers_independent_works()
     server.abort();
 }
 
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(unix, windows))]
 #[test]
 fn binary_reports_attach_endpoint_without_opening_the_work_store() {
     let home = tempfile::tempdir().unwrap();
@@ -1585,8 +1585,8 @@ fn binary_reports_attach_endpoint_without_opening_the_work_store() {
         .unwrap();
     assert!(output.status.success());
     let reported: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    #[cfg(target_os = "linux")]
-    let expected = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path())
+    #[cfg(unix)]
+    let expected = decepticon_quantum_runtime::local_attach::unix_endpoint(home.path())
         .unwrap()
         .to_string_lossy()
         .into_owned();
@@ -1684,7 +1684,7 @@ async fn binary_starts_after_exact_stdin_secret_and_accepts_escaped_message() {
     assert!(!invalid.wait().unwrap().success());
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[tokio::test]
 async fn local_socket_reuses_work_routes_without_bearer_token() {
     let home = tempfile::tempdir().unwrap();
@@ -1701,7 +1701,7 @@ async fn local_socket_reuses_work_routes_without_bearer_token() {
         .read_line(&mut line)
         .unwrap();
     assert!(line.contains("port"));
-    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::unix_endpoint(home.path()).unwrap();
     let client = reqwest::Client::builder()
         .unix_socket(socket.as_path())
         .build()
@@ -1733,7 +1733,7 @@ async fn local_socket_reuses_work_routes_without_bearer_token() {
     child.wait().unwrap();
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[tokio::test]
 async fn local_socket_external_client_helper() {
     let Ok(socket) = std::env::var("DECEPTICON_TEST_WORK_SOCKET") else {
@@ -1755,13 +1755,14 @@ async fn local_socket_external_client_helper() {
     assert_eq!(reopened["id"], id);
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[tokio::test]
 async fn long_home_keeps_legacy_http_and_short_attach_path() {
     let root = tempfile::tempdir().unwrap();
     let home = root.path().join("a".repeat(70)).join("b".repeat(70));
     std::fs::create_dir_all(&home).unwrap();
-    assert!(home.as_os_str().len() > 108);
+    let path_limit = if cfg!(target_os = "macos") { 104 } else { 108 };
+    assert!(home.as_os_str().len() > path_limit);
     let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
         .args(["--home", home.to_str().unwrap(), "--port", "0"])
         .stdin(Stdio::piped())
@@ -1783,8 +1784,8 @@ async fn long_home_keeps_legacy_http_and_short_attach_path() {
         .await
         .unwrap();
     assert_eq!(http.status(), StatusCode::OK);
-    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(&home).unwrap();
-    assert!(socket.as_os_str().len() < 108);
+    let socket = decepticon_quantum_runtime::local_attach::unix_endpoint(&home).unwrap();
+    assert!(socket.as_os_str().len() < path_limit);
     let attached = reqwest::Client::builder()
         .unix_socket(socket.as_path())
         .build()
@@ -1798,13 +1799,13 @@ async fn long_home_keeps_legacy_http_and_short_attach_path() {
     child.wait().unwrap();
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 #[tokio::test]
 async fn occupied_attach_socket_does_not_block_authenticated_http() {
     use std::io::Read as _;
 
     let home = tempfile::tempdir().unwrap();
-    let socket = decepticon_quantum_runtime::local_attach::linux_endpoint(home.path()).unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::unix_endpoint(home.path()).unwrap();
     let other = std::os::unix::net::UnixListener::bind(&socket).unwrap();
     let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_work_server"))
         .args(["--home", home.path().to_str().unwrap(), "--port", "0"])
@@ -1839,6 +1840,51 @@ async fn occupied_attach_socket_does_not_block_authenticated_http() {
     assert!(stderr.contains("local Work attach unavailable"));
     drop(other);
     std::fs::remove_file(socket).unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn stale_attach_socket_is_replaced_and_serves_work_list() {
+    let home = tempfile::tempdir().unwrap();
+    let socket = decepticon_quantum_runtime::local_attach::unix_endpoint(home.path()).unwrap();
+    let stale = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+    drop(stale);
+    assert!(socket.exists());
+    let listener = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
+        .await
+        .unwrap();
+    let store = WorkStore::open(home.path()).await.unwrap();
+    let server = tokio::spawn(async move {
+        decepticon_quantum_runtime::local_attach::serve_local(listener, store, None, None)
+            .await
+            .unwrap();
+    });
+    let listed = Client::builder()
+        .unix_socket(socket)
+        .build()
+        .unwrap()
+        .get("http://localhost/v1/works?offset=0&limit=1")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(listed.status(), StatusCode::OK);
+    server.abort();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn live_attach_socket_rejects_a_second_bind() {
+    let home = tempfile::tempdir().unwrap();
+    let first = decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path())
+        .await
+        .unwrap();
+    let error =
+        match decepticon_quantum_runtime::local_attach::LocalListener::bind(home.path()).await {
+            Ok(_) => panic!("second bind succeeded"),
+            Err(error) => error,
+        };
+    assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
+    drop(first);
 }
 
 #[cfg(windows)]

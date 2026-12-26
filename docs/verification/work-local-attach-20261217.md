@@ -26,8 +26,10 @@ diagnostic. These cases passed in the hosted Linux job.
 Local Linux and native Windows compilation, pipe ACL, same-home launch race,
 stale endpoint replacement, and packaged desktop use remain unverified. The
 Windows endpoint derives its name from the canonical home and current user
-SID. Pipe creation uses a protected DACL and rejects remote clients. macOS
-has no attach transport in this first slice.
+SID. Pipe creation uses a protected DACL and rejects remote clients. The
+2026-12-17 slice left macOS without attach transport. Later work adds a
+Darwin Unix socket with peer UID checks. This record does not claim that
+Darwin path was verified on 2026-12-17.
 Keep this work out of a merge-ready PR until the platform tests and real
 multi-client flows pass.
 

@@ -197,6 +197,7 @@ fn build_agent_named(
         "soundwave"
             | "autohunt"
             | "blue_cell"
+            | "autobot"
             | "vulnresearch"
             | "detector"
             | "verifier"

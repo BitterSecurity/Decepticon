@@ -21,6 +21,6 @@ tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2.4.5"
 
-[target.'cfg(windows)'.dev-dependencies]
+[dev-dependencies]
 rusqlite = { version = "=0.37.0", features = ["bundled"] }
 tempfile = "3"

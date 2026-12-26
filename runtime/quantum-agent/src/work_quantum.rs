@@ -201,6 +201,7 @@ impl WorkV1Builder<'_> {
             step_limit: self.config.step_limit,
             ops_tools: Vec::new(),
             ops_notification: None,
+            extra_subagents: Vec::new(),
         }
         .build_with_observation(contract.root_observation)
         .map(Arc::new)
@@ -496,7 +497,7 @@ mod tests {
 
     const SECRET: [u8; 32] = [0x42; 32];
     const IMAGE: &str = "registry.example/decepticon@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const HISTORICAL_WORK_V1_REVISION: &str = include_str!("../assets/work_graph_pin.sha256");
+    const EXPECTED_WORK_V1_REVISION: &str = include_str!("../assets/work_graph_pin.sha256");
 
     struct CountingModel(Arc<AtomicUsize>);
 
@@ -1484,14 +1485,9 @@ mod tests {
             WORK_GRAPH_OBSERVATION_POLICY_REVISION
         );
         assert_eq!(
-            SupportedWorkGraph::resolve(&StoredGraphPin::from(&supported.pin().unwrap())).unwrap(),
-            SupportedWorkGraph::WorkV1
+            supported.pin().unwrap().revision_sha256().as_str(),
+            EXPECTED_WORK_V1_REVISION.trim()
         );
-        let historical_pin = RunGraphPin::new(
-            &supported.graph_id,
-            Sha256Digest::parse(HISTORICAL_WORK_V1_REVISION.trim()).unwrap(),
-        )
-        .unwrap();
         let changed = WorkGraphManifest {
             tool_contract_revision: "work-binding-tools-v2".into(),
             ..supported.clone()
@@ -1504,11 +1500,14 @@ mod tests {
             .unwrap();
         let run = fixture
             .store
-            .ensure_quantum_run(&authorization, &historical_pin)
+            .ensure_quantum_run(&authorization, &changed.pin().unwrap())
             .await
             .unwrap();
         let reopened = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
-        assert_eq!(reopened.graph, StoredGraphPin::from(&historical_pin));
+        assert_eq!(
+            reopened.graph,
+            StoredGraphPin::from(&changed.pin().unwrap())
+        );
         let model_effects = Arc::new(AtomicUsize::new(0));
         let resolves = Arc::new(AtomicUsize::new(0));
         let quantum = runtime(
@@ -1531,8 +1530,8 @@ mod tests {
             ),
         )
         .await;
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{started}");
-        assert_eq!(started, json!({"code": "execution_unavailable"}));
+        assert_eq!(status, StatusCode::OK, "{started}");
+        assert_eq!(started["run_id"], run.id.to_string());
         terminal(&fixture.store, &run.id).await;
         let rejected = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
         assert_eq!(rejected.state, QuantumRunState::Retryable);

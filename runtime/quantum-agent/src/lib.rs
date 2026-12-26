@@ -5,6 +5,7 @@ pub mod artifact;
 pub mod assistant_limits;
 pub mod attack_lookup;
 pub mod bash;
+pub mod blue;
 pub mod browser;
 pub mod budget;
 pub mod dc_v1;
@@ -19,7 +20,7 @@ pub mod hitl;
 pub mod injection_detector;
 pub mod kg_context;
 pub(crate) mod llm_timeout;
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(unix, windows))]
 pub mod local_attach;
 pub mod model_inventory;
 pub mod model_output;
