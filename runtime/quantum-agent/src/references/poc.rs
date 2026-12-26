@@ -209,6 +209,15 @@ fn published_checkout(root: &Path, slug: &str) -> (Option<PathBuf>, String) {
     )
 }
 
+fn snapshot_identity(root: &Path, slug: &str) -> (Option<PathBuf>, String) {
+    if fs::symlink_metadata(root.join(slug)).is_ok_and(|metadata| metadata.file_type().is_symlink())
+    {
+        (None, super::generation::current(root, slug))
+    } else {
+        published_checkout(root, slug)
+    }
+}
+
 fn snapshot_index(
     root: &Path,
     slug: &str,
@@ -248,7 +257,7 @@ pub fn build_index(root: Option<&Path>) -> PoCIndex {
             absorb(&mut index, mrxn);
             published
         };
-        if published_checkout(&root, TRICKEST) != trickest_published
+        if snapshot_identity(&root, TRICKEST) != trickest_published
             || published_checkout(&root, MRXN) != mrxn_published
             || fs::symlink_metadata(root.join(MRXN))
                 .is_ok_and(|metadata| metadata.file_type().is_symlink())
@@ -775,5 +784,55 @@ mod tests {
             index.lookup("CVE-2024-12345"),
             ["https://example.test/one", "https://example.test/two"]
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn idle_in_root_trickest_symlink_returns_without_hanging() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let real = root.path().join("trickest-real/2024");
+        fs::create_dir_all(&real).unwrap();
+        fs::write(real.join("CVE-2024-12345.md"), "https://example.test/one\n").unwrap();
+        symlink(
+            root.path().join("trickest-real"),
+            root.path().join(TRICKEST),
+        )
+        .unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let load_root = root.path().to_path_buf();
+        std::thread::spawn(move || {
+            let index = build_index(Some(&load_root));
+            sender
+                .send((index.size(), index.lookup("CVE-2024-12345")))
+                .unwrap();
+        });
+        let result = receiver.recv_timeout(std::time::Duration::from_secs(2));
+        let (size, urls) =
+            result.expect("build_index hung on an idle in-root trickest-cve symlink");
+        assert_eq!(size, 0);
+        assert!(urls.is_empty());
+        assert!(lookup_poc("CVE-2024-12345", Some(root.path())).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn idle_in_root_mirror_symlink_returns_without_hanging() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let internal = root.path().join("internal-mirror");
+        fs::create_dir(&internal).unwrap();
+        fs::write(internal.join("CVE-2024-12345.md"), "https://inside.test").unwrap();
+        symlink(&internal, root.path().join(MRXN)).unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let load_root = root.path().to_path_buf();
+        std::thread::spawn(move || {
+            let index = build_index(Some(&load_root));
+            sender.send(index.size()).unwrap();
+        });
+        let size = receiver
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .expect("build_index hung on an idle in-root penetration-testing-poc symlink");
+        assert_eq!(size, 0);
     }
 }
