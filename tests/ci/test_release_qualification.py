@@ -151,6 +151,21 @@ class CandidateIdentityTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "command mismatch for langgraph"):
                     self.verify()
 
+    def test_langgraph_dev_nested_shell_forms_fail_closed(self):
+        server = "exec decepticon-quantum-server --host 0.0.0.0 --port 2024"
+        for command in (
+            f'langgraph "dev" --host 0.0.0.0 --port 2024 &\n{server}',
+            f"\\langgraph dev --host 0.0.0.0 --port 2024 &\n{server}",
+            f"langgraph \\\ndev --host 0.0.0.0 --port 2024 &\n{server}",
+            f"eval 'langgraph dev --host 0.0.0.0 --port 2024' &\n{server}",
+            f"sh -c 'langgraph dev --host 0.0.0.0 --port 2024' &\n{server}",
+        ):
+            with self.subTest(command=command):
+                self.services["langgraph"]["command"] = [command]
+                self.write_rendered()
+                with self.assertRaisesRegex(ValueError, "command mismatch for langgraph"):
+                    self.verify()
+
     def test_langgraph_dev_split_argv_fails_closed(self):
         self.services["langgraph"]["entrypoint"] = ["langgraph"]
         self.services["langgraph"]["command"] = ["dev", "--host", "0.0.0.0", "--port", "2024"]
