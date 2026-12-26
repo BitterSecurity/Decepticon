@@ -271,6 +271,9 @@ fn build_agent_named(
                     middleware.push(run_controls.clone());
                 }
             }
+            "proxy-key-override" => {
+                middleware.push(Arc::new(crate::proxy_key::ProxyKeyOverrideMiddleware));
+            }
             "filesystem" => middleware.push(Arc::new(
                 filesystem::DecepticonFilesystemMiddleware::new(backend.clone()),
             )),

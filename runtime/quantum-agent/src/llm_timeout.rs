@@ -1,7 +1,9 @@
+use std::collections::HashMap;
 use std::future::Future;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
-use quantum_agent_harness::prelude::{ChatModel, ChatOpenAi};
+use quantum_agent_harness::prelude::{ChatModel, ChatOpenAi, OpenAiConfig};
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::errors::{Fail, fail};
 use quantum_agent_harness::quantum_agent_llm::chat_model::{
@@ -84,17 +86,58 @@ pub(crate) fn apply_llm_timeouts(
     Ok(timeouts)
 }
 
+struct SharedOpenAiConfig {
+    model: Weak<dyn ChatModel>,
+    config: OpenAiConfig,
+}
+
+fn shared_openai_configs() -> &'static Mutex<HashMap<usize, SharedOpenAiConfig>> {
+    static CONFIGS: OnceLock<Mutex<HashMap<usize, SharedOpenAiConfig>>> = OnceLock::new();
+    CONFIGS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn model_key(model: &Arc<dyn ChatModel>) -> usize {
+    Arc::as_ptr(model) as *const () as usize
+}
+
+fn remember_openai_config(model: &Arc<dyn ChatModel>, config: OpenAiConfig) {
+    let mut configs = shared_openai_configs()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    configs.retain(|_, entry| entry.model.strong_count() > 0);
+    configs.insert(
+        model_key(model),
+        SharedOpenAiConfig {
+            model: Arc::downgrade(model),
+            config,
+        },
+    );
+}
+
+pub(crate) fn recover_openai_config(model: &Arc<dyn ChatModel>) -> Option<OpenAiConfig> {
+    let mut configs = shared_openai_configs()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    configs.retain(|_, entry| entry.model.strong_count() > 0);
+    let entry = configs.get(&model_key(model))?;
+    let live = entry.model.upgrade()?;
+    Arc::ptr_eq(&live, model).then(|| entry.config.clone())
+}
+
 pub(crate) fn share_openai_model(model: ChatOpenAi) -> std::sync::Arc<dyn ChatModel> {
     let timeouts = resolve_llm_timeouts().unwrap_or(LlmTimeouts {
         request: Duration::from_secs(DEFAULT_REQUEST_TIMEOUT_SECONDS as u64),
         transport: Duration::from_secs(DEFAULT_TRANSPORT_TIMEOUT_SECONDS as u64),
         request_seconds: DEFAULT_REQUEST_TIMEOUT_SECONDS,
     });
-    std::sync::Arc::new(RequestGuardModel {
+    let config = model.config().clone();
+    let shared: Arc<dyn ChatModel> = Arc::new(RequestGuardModel {
         inner: model,
         request: timeouts.request,
         request_seconds: timeouts.request_seconds,
-    })
+    });
+    remember_openai_config(&shared, config);
+    shared
 }
 
 struct RequestGuardModel {
