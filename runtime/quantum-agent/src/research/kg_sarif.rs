@@ -8,8 +8,8 @@ use serde_json::{Map, Value, json};
 
 use super::kg_graph::{GraphTool, Step, Store, graph_tool, neo4j_store};
 use crate::evidence::python_repr;
-use crate::python_call::{Args, dump_line};
-use crate::python_json::{caught, loads, python_path, read_text};
+use crate::python_call::Args;
+use crate::python_json::{caught, dumps, loads, python_path, read_text};
 use crate::python_tool::{object, python_error, truthy, type_name};
 use crate::python_value::{first_given, float, given, iterate, or_null, prefix, string, text};
 use crate::reporting::kg::KnowledgeGraph;
@@ -87,7 +87,7 @@ fn rule_key(id: &Value) -> Result<String, Fail> {
             "TypeError",
             format!("unhashable type: '{}'", type_name(id)),
         )),
-        other => Ok(dump_line(other)),
+        other => Ok(dumps(other)),
     }
 }
 

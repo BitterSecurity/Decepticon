@@ -13,7 +13,8 @@ use serde_json::{Map, Value, json};
 use tokio::sync::OnceCell;
 
 use super::kg_compat::{KG_TOOL_LOCK, health_connect_config, unavailable};
-use crate::python_call::{Args, dump_line};
+use crate::python_call::Args;
+use crate::python_json::dumps;
 use crate::python_tool::{now_seconds, parameters_schema, pretty, python_error, truthy};
 use crate::reporting::kg::{
     Edge, KnowledgeGraph, Node, edge_id, load_connected, python_str, rows, run_engagement,
@@ -121,7 +122,7 @@ fn primitive(value: &Value) -> bool {
 fn flatten(props: &Map<String, Value>) -> Map<String, Value> {
     let flat = |value: &Value| match value {
         Value::Array(items) if items.iter().all(primitive) => value.clone(),
-        Value::Array(_) | Value::Object(_) => Value::String(dump_line(value)),
+        Value::Array(_) | Value::Object(_) => Value::String(dumps(value)),
         _ => value.clone(),
     };
     props

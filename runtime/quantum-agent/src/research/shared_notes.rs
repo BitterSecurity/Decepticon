@@ -239,7 +239,7 @@ fn decode_utf8(bytes: &[u8]) -> Result<String, NotesError> {
     Ok(chars)
 }
 
-fn dump_string(value: &str, ensure_ascii: bool) -> String {
+pub(crate) fn dump_string(value: &str, ensure_ascii: bool) -> String {
     let mut out = String::from("\"");
     for ch in value.chars() {
         match ch {

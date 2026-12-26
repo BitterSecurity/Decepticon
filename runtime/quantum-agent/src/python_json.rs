@@ -8,8 +8,9 @@ use std::path::{Component, Path, PathBuf};
 use quantum_agent_harness::prelude::Fail;
 use serde_json::{Map, Number, Value};
 
-use crate::evidence::python_repr_str;
+use crate::evidence::{python_repr, python_repr_str};
 use crate::python_tool::python_error;
+use crate::research::shared_notes::dump_string;
 
 /// The classes `except OSError` catches, as produced by [`os_fail`].
 pub(crate) const OS_ERRORS: [&str; 5] = [
@@ -156,6 +157,29 @@ pub(crate) fn splitlines(text: &str) -> Vec<&str> {
         lines.push(rest);
     }
     lines
+}
+
+/// Python `json.dumps(value)`: one line, ASCII only. Unlike `dump_line`, it keeps
+/// integers beyond 64 bits exact.
+pub(crate) fn dumps(value: &Value) -> String {
+    match value {
+        Value::String(text) => dump_string(text, true),
+        Value::Array(items) => {
+            let items: Vec<_> = items.iter().map(dumps).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::Object(map) => {
+            let items: Vec<_> = map
+                .iter()
+                .map(|(key, item)| format!("{}: {}", dump_string(key, true), dumps(item)))
+                .collect();
+            format!("{{{}}}", items.join(", "))
+        }
+        Value::Null => "null".into(),
+        Value::Bool(flag) => flag.to_string(),
+        // Floats print alike in `json.dumps` and `repr`.
+        Value::Number(_) => python_repr(value),
+    }
 }
 
 /// Python `json.loads`. JSON values that Rust cannot hold differ: `NaN` and
@@ -423,7 +447,6 @@ impl Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::python_call::dump_line;
     use serde_json::json;
 
     #[test]
@@ -433,7 +456,7 @@ mod tests {
                 .unwrap();
         for case in recorded["loads"].as_array().unwrap() {
             let actual = match loads(case["text"].as_str().unwrap()) {
-                Ok(value) => json!({"dumps": dump_line(&value)}),
+                Ok(value) => json!({"dumps": dumps(&value)}),
                 Err(Fail::Py(kind, message)) => json!({"raises": kind, "message": message}),
                 Err(other) => panic!("{other:?}"),
             };
