@@ -163,6 +163,41 @@ def test_validate_planning_bundle_accepts_complete_authorized_bundle(tmp_path: P
     )
 
 
+def test_planner_reads_stride_threat_model_from_conops(tmp_path: Path) -> None:
+    """The planner gate must accept the CONOPS shape the STRIDE skill writes."""
+    from decepticon_core.types.engagement import CONOPS
+
+    _write_bundle(tmp_path)
+    conops_path = tmp_path / "plan" / "conops.json"
+    payload = json.loads(conops_path.read_text(encoding="utf-8"))
+    payload["threat_actors"] = [
+        {
+            "name": "credential stuffer",
+            "sophistication": "low",
+            "motivation": "financial",
+            "initial_access": ["T1110.004"],
+            "ttps": ["T1078"],
+        }
+    ]
+    payload["attack_narrative"] = (
+        "Browser -> web app (Spoofing): valid-account abuse. "
+        "Web app (Elevation of privilege): client-supplied role header."
+    )
+    conops_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert (
+        validate_planning_bundle(
+            tmp_path,
+            target_value="https://target.example",
+            authorization_confirmed=True,
+        )
+        is None
+    )
+    loaded = CONOPS.model_validate(json.loads(conops_path.read_text(encoding="utf-8")))
+    assert loaded.threat_actors[0].ttps == ["T1078"]
+    assert "Elevation of privilege" in loaded.attack_narrative
+
+
 def test_validate_planning_bundle_rejects_unconfirmed_authorization(tmp_path: Path) -> None:
     _write_bundle(tmp_path)
 

@@ -143,3 +143,53 @@ def test_load_skill_lists_references_and_siblings_for_resolved_slug() -> None:
 
     assert "/skills/standard/analyst/sql-injection/references/cheatsheet.md" in out
     assert "/skills/standard/analyst/sql-injection/variant.md" in out
+
+
+def test_stride_skill_writes_threat_model_into_conops() -> None:
+    """The STRIDE skill must target plan/conops.json (planner-readable).
+
+    The Soundwave WORKFLOW contract keeps the threat model inside
+    CONOPS.threat_actors/attack_narrative; a separate Markdown file is
+    invisible downstream. ATT&CK techniques are entry properties, so the
+    skill frontmatter carries no mitre_attack IMPLEMENTS edges.
+    """
+    from pathlib import Path
+
+    from decepticon.skill_audit.frontmatter import parse_frontmatter
+    from decepticon.tools.skills_registry import iter_skill_records
+    from decepticon_core.types.engagement import CONOPS, ThreatActor
+
+    skills_root = Path(__file__).resolve().parents[3] / "decepticon" / "skills"
+    record = next(r for r in iter_skill_records(skills_root) if r.slug == "stride-threat-model")
+    skill_path = skills_root / record.id.removeprefix("/skills/")
+    text = skill_path.read_text(encoding="utf-8")
+
+    assert "plan/conops.json" in text
+    assert "threat_actors" in text
+    assert "plan/threat-model.md" not in text.split("Do not create")[0].split("Step 5")[-1]
+
+    frontmatter, _body = parse_frontmatter(text)
+    metadata = frontmatter.get("metadata") or {}
+    assert "mitre_attack" not in metadata
+
+    # The planner contract model accepts the entry shape the skill writes.
+    conops = CONOPS(
+        engagement_name="example",
+        executive_summary="Example engagement.",
+        threat_actors=[
+            ThreatActor(
+                name="credential stuffer",
+                sophistication="low",
+                motivation="financial",
+                initial_access=["T1110.004"],
+                ttps=["T1078"],
+            )
+        ],
+        attack_narrative="Browser -> web app (Spoofing): credential stuffing.",
+    )
+    assert conops.threat_actors[0].initial_access == ["T1110.004"]
+    repudiation_rows = [line for line in text.splitlines() if "| Repudiation |" in line]
+    assert repudiation_rows
+    assert all("T1078" not in line for line in repudiation_rows)
+    assert any("| Spoofing |" in line and "T1078" in line for line in text.splitlines())
+    assert any("Elevation of privilege" in line and "T1078" in line for line in text.splitlines())
