@@ -25,9 +25,9 @@ another name outside the workspace.
 
 ``upload_files`` confines writes to the same workspace. It resolves the
 caller path, rejects anything whose real path is outside that workspace,
-and refuses to write through an existing multiply-linked file, because
-that write would change an inode that can still be named from outside
-the workspace.
+then opens the parent directory and the target without following a
+swapped symlink. It writes only after the opened inode is still inside
+the workspace and is not multiply linked.
 
 The remaining daemon operations trust the caller under these deploy
 invariants.
@@ -179,8 +179,8 @@ class DaemonSandbox(SandboxKernel):
                 ):
                     responses.append(FileUploadResponse(path=path, error="invalid_path"))
                     continue
-                target.write_bytes(content)
-                responses.append(FileUploadResponse(path=path, error=None))
+                write_error = self._write_upload_bytes(mapped_path, mapped_workspace, content)
+                responses.append(FileUploadResponse(path=path, error=write_error))
             except PermissionError:
                 responses.append(FileUploadResponse(path=path, error="permission_denied"))
             except IsADirectoryError:
@@ -188,6 +188,76 @@ class DaemonSandbox(SandboxKernel):
             except OSError:
                 responses.append(FileUploadResponse(path=path, error="file_not_found"))
         return responses
+
+    def _write_upload_bytes(
+        self, mapped_path: str, mapped_workspace: str, content: bytes
+    ) -> str | None:
+        parent_fd: int | None = None
+        fd: int | None = None
+        try:
+            parent = os.path.dirname(mapped_path)
+            name = os.path.basename(mapped_path)
+            parent_fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC | os.O_NOFOLLOW)
+            opened_parent = os.readlink(f"/proc/self/fd/{parent_fd}")
+            if opened_parent.endswith(" (deleted)"):
+                return "invalid_path"
+            parent_real = os.path.realpath(opened_parent)
+            if parent_real != mapped_workspace and not parent_real.startswith(
+                mapped_workspace + os.sep
+            ):
+                return "invalid_path"
+            try:
+                fd = os.open(
+                    name,
+                    os.O_WRONLY | os.O_CLOEXEC | os.O_NOFOLLOW,
+                    dir_fd=parent_fd,
+                )
+            except FileNotFoundError:
+                try:
+                    fd = os.open(
+                        name,
+                        os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW,
+                        0o644,
+                        dir_fd=parent_fd,
+                    )
+                except FileExistsError:
+                    fd = os.open(
+                        name,
+                        os.O_WRONLY | os.O_CLOEXEC | os.O_NOFOLLOW,
+                        dir_fd=parent_fd,
+                    )
+            info = os.fstat(fd)
+            if stat.S_ISDIR(info.st_mode):
+                return "is_directory"
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                return "invalid_path"
+            opened = os.readlink(f"/proc/self/fd/{fd}")
+            if opened.endswith(" (deleted)"):
+                return "invalid_path"
+            opened_real = os.path.realpath(opened)
+            if opened_real != mapped_workspace and not opened_real.startswith(
+                mapped_workspace + os.sep
+            ):
+                return "invalid_path"
+            os.ftruncate(fd, 0)
+            view = memoryview(content)
+            while view:
+                written = os.write(fd, view)
+                view = view[written:]
+            return None
+        except PermissionError:
+            return "permission_denied"
+        except IsADirectoryError:
+            return "is_directory"
+        except OSError as error:
+            if error.errno in {errno.ELOOP, errno.EPERM, errno.EXDEV, errno.ENOTDIR, errno.EEXIST}:
+                return "invalid_path"
+            return "file_not_found"
+        finally:
+            if fd is not None:
+                os.close(fd)
+            if parent_fd is not None:
+                os.close(parent_fd)
 
     def download_files(
         self, paths: list[str], *, max_bytes: int | None = None
