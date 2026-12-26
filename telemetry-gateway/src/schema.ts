@@ -26,7 +26,6 @@ export const EVENT_TYPES = [
   "llm.response",
   "finding.created",
   "opplan.update",
-  // Research tier: an identifier-masked reasoning/trajectory step.
   "trajectory.step",
   // Self-observability: how many events the client's own fail-closed Tier-C
   // scan discarded, by class. Carries `category` + `count` and no content —
@@ -126,7 +125,6 @@ export const TelemetryEvent = z
     phase: Slug.optional(),
     /** OPPLAN objective status: pending/in-progress/completed/blocked/cancelled. */
     status_objective: Slug.optional(),
-    // ── research trajectory step (all masked client-side, re-verified here) ──
     /** Who produced this turn: human input / agent output / tool execution. */
     role: z.enum(["human", "agent", "tool"]).optional(),
     /** Monotonic step index within a session — orders the trajectory. */

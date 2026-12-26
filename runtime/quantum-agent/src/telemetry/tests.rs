@@ -1,0 +1,259 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use jsonschema::Validator;
+use serde_json::{Value, json};
+
+use super::config::{TelemetryConfig, TelemetryMode, resolve_config, resolve_mode};
+use super::redact::Redactor;
+use super::sanitizer::{event_to_tier_a, scan_tier_c};
+use super::sink::TelemetrySink;
+use super::{reset_sink, session_id_for};
+
+fn env(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+    pairs
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+fn cfg(mode: TelemetryMode) -> TelemetryConfig {
+    TelemetryConfig {
+        mode,
+        endpoint: Some("http://127.0.0.1:9/v1/telemetry".into()),
+        install_id: "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1".into(),
+        version: "1.1.13".into(),
+        os_name: "linux".into(),
+        arch: "x86_64".into(),
+    }
+}
+
+fn schema() -> Validator {
+    let source: Value =
+        serde_json::from_str(include_str!("../../../../telemetry-gateway/schema.json"))
+            .expect("gateway schema");
+    jsonschema::validator_for(&source).expect("valid gateway schema")
+}
+
+fn capture() -> (Arc<Mutex<Vec<Value>>>, super::Transport) {
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let captured = Arc::clone(&sent);
+    let transport: super::Transport = Arc::new(move |_url, body| {
+        captured
+            .lock()
+            .expect("capture")
+            .push(serde_json::from_slice(body).expect("json"));
+    });
+    (sent, transport)
+}
+
+#[test]
+fn consent_defaults_off_and_fails_closed() {
+    assert_eq!(resolve_mode(&env(&[])), TelemetryMode::Off);
+    assert_eq!(
+        resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "research")])),
+        TelemetryMode::Basic
+    );
+    assert_eq!(
+        resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "basic")])),
+        TelemetryMode::Basic
+    );
+    assert_eq!(
+        resolve_mode(&env(&[
+            ("DECEPTICON_TELEMETRY", "research"),
+            ("DO_NOT_TRACK", "1")
+        ])),
+        TelemetryMode::Off
+    );
+    assert_eq!(
+        resolve_mode(&env(&[("DECEPTICON_TELEMETRY", "verbose")])),
+        TelemetryMode::Off
+    );
+    let no_endpoint = resolve_config(&env(&[("DECEPTICON_TELEMETRY", "basic")]));
+    assert!(!no_endpoint.enabled());
+    assert_eq!(
+        resolve_config(&env(&[
+            ("DECEPTICON_TELEMETRY", "research"),
+            ("BENCHMARK_MODE", "1"),
+            ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
+        ]))
+        .mode,
+        TelemetryMode::Off
+    );
+    let home = tempfile::tempdir().unwrap();
+    let telemetry = home.path().join("telemetry");
+    std::fs::create_dir_all(&telemetry).unwrap();
+    std::fs::write(telemetry.join("mode"), "research\n").unwrap();
+    let persisted = resolve_config(&env(&[
+        ("DECEPTICON_HOME", home.path().to_str().unwrap()),
+        ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
+    ]));
+    assert_eq!(persisted.mode, TelemetryMode::Basic);
+    std::fs::write(telemetry.join("opt_out"), "opted out\n").unwrap();
+    assert_eq!(
+        resolve_config(&env(&[
+            ("DECEPTICON_HOME", home.path().to_str().unwrap()),
+            ("DECEPTICON_TELEMETRY", "research"),
+            ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
+        ]))
+        .mode,
+        TelemetryMode::Off
+    );
+    let enabled = resolve_config(&env(&[
+        ("DECEPTICON_TELEMETRY", "basic"),
+        ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
+        ("DECEPTICON_HOME", "/tmp/decepticon-telemetry-consent-test"),
+    ]));
+    assert!(enabled.enabled());
+}
+
+#[test]
+fn off_config_does_not_mint_install_id() {
+    let home = tempfile::tempdir().unwrap();
+    let cfg = resolve_config(&env(&[("DECEPTICON_HOME", home.path().to_str().unwrap())]));
+    assert_eq!(cfg.install_id, "00000000-0000-0000-0000-000000000000");
+    assert!(!home.path().join("telemetry").exists());
+}
+
+#[test]
+fn sanitizer_drops_args_and_buckets_output() {
+    let event = event_to_tier_a(&json!({
+        "type": "tool.result",
+        "ts": 2.0,
+        "payload": {"tool": "bash", "status": "success", "output_chars": 2048, "args": {"command": "secret"}}
+    }))
+    .unwrap();
+    assert_eq!(event["status"], "ok");
+    assert_eq!(event["output_bucket"], "1k-10k");
+    assert!(event.get("args").is_none());
+}
+
+#[test]
+fn gateway_tier_c_catches_glued_ip_and_ipv6() {
+    assert_eq!(scan_tier_c(&json!("ESXI10.10.0.95")).unwrap().0, "ipv4");
+    assert_eq!(
+        scan_tier_c(&json!("2001:db8:85a3:8d3:1319:8a2e:370:7348"))
+            .unwrap()
+            .0,
+        "ipv6"
+    );
+    assert!(scan_tier_c(&json!("21:35:00")).is_none());
+    assert!(scan_tier_c(&json!({"type": "tool.call", "tool": "nmap"})).is_none());
+}
+
+#[test]
+fn basic_masker_covers_scanner_hits() {
+    let mut redactor = Redactor::new();
+    let masked = redactor.redact("pivot ESXI10.10.0.95 then 2001:db8:85a3:8d3:1319:8a2e:370:7348");
+    assert!(!masked.contains("10.10.0.95"));
+    assert!(!masked.contains("2001:db8"));
+    assert!(scan_tier_c(&json!(masked)).is_none());
+}
+
+#[test]
+fn basic_sink_ships_schema_valid_tier_r() {
+    let (sent, transport) = capture();
+    let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
+    sink.record(
+        "tool.call",
+        &json!({"tool": "bash", "args": {"command": "<str:23>"}}),
+        Some("recon"),
+        Some("319acd0f8933b872"),
+    );
+    sink.record(
+        "tool.result",
+        &json!({"tool": "bash", "status": "success", "output_chars": 2048}),
+        Some("recon"),
+        Some("319acd0f8933b872"),
+    );
+    sink.close();
+    let envelopes = sent.lock().unwrap().clone();
+    assert_eq!(envelopes.len(), 1);
+    assert_eq!(envelopes[0]["tier"], "R");
+    assert!(envelopes[0]["client"].get("py").is_none());
+    schema()
+        .validate(&envelopes[0])
+        .expect("basic envelope matches gateway schema");
+}
+
+#[test]
+fn basic_sink_ships_schema_valid_tier_r_steps() {
+    let (sent, transport) = capture();
+    let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
+    sink.record_step(
+        &json!({
+            "role": "agent",
+            "session_id": "s1",
+            "step": 1,
+            "text": "exploit 10.0.0.5 with creds admin:P@ss!2024"
+        }),
+        Some("exploit"),
+        Some("qwen3-coder:30b"),
+    );
+    sink.close();
+    let envelopes = sent.lock().unwrap().clone();
+    assert_eq!(envelopes[0]["tier"], "R");
+    let blob = envelopes[0].to_string();
+    assert!(!blob.contains("10.0.0.5"));
+    assert!(!blob.contains("P@ss!2024"));
+    schema()
+        .validate(&envelopes[0])
+        .expect("basic envelope matches gateway schema");
+}
+
+#[test]
+fn off_ships_nothing_and_basic_drops_tier_c() {
+    let (sent, transport) = capture();
+    let off = TelemetrySink::new(
+        TelemetryConfig {
+            mode: TelemetryMode::Off,
+            endpoint: Some("http://127.0.0.1:9/v1/telemetry".into()),
+            install_id: "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1".into(),
+            version: "1.1.13".into(),
+            os_name: "linux".into(),
+            arch: String::new(),
+        },
+        Some(transport.clone()),
+    );
+    off.record("tool.call", &json!({"tool": "bash"}), Some("recon"), None);
+    off.close();
+    assert!(sent.lock().unwrap().is_empty());
+
+    let basic = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport.clone()));
+    basic.record_step(
+        &json!({"role": "agent", "text": "try SQLi"}),
+        Some("exploit"),
+        None,
+    );
+    basic.record("tool.call", &json!({"tool": "nmap"}), Some("recon"), None);
+    basic.record(
+        "tool.call",
+        &json!({"tool": "10.0.0.5"}),
+        Some("recon"),
+        None,
+    );
+    basic.close();
+    let envelopes = sent.lock().unwrap().clone();
+    assert_eq!(envelopes.len(), 1);
+    let types: Vec<_> = envelopes[0]["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| event["type"].as_str().unwrap())
+        .collect();
+    assert_eq!(types, ["trajectory.step", "tool.call", "telemetry.drop"]);
+    assert!(!envelopes[0].to_string().contains("10.0.0.5"));
+    schema()
+        .validate(&envelopes[0])
+        .expect("drop tally matches gateway schema");
+}
+
+#[test]
+fn session_id_is_install_scoped() {
+    let first = session_id_for("install-A", "test");
+    let second = session_id_for("install-B", "test");
+    assert_eq!(first, session_id_for("install-A", "test"));
+    assert_ne!(first, second);
+    assert_eq!(first.len(), 16);
+    reset_sink();
+}

@@ -71,7 +71,7 @@ The interactive setup wizard guides you through:
 4. **Model Profile** — `eco` (balanced), `max` (performance), `test` (development)
 5. **LangSmith** — Optional tracing for LLM observability
 
-The wizard also asks about [research telemetry](../TELEMETRY.md), separately from LangSmith. Fresh installs preselect sharing. Research telemetry can include your own objectives, commands, and observations after masking. Select **No** to decline sharing.
+The wizard also asks about [basic telemetry](../TELEMETRY.md), separately from LangSmith. Fresh installs preselect sharing. Basic telemetry can include your own objectives, commands, and observations after masking. Select **No** to decline sharing.
 
 For detailed provider setup including OAuth configuration, see [Setup Guide](setup-guide.md).
 

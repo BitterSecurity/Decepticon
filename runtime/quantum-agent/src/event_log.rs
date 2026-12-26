@@ -1,6 +1,10 @@
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+#[path = "telemetry/mod.rs"]
+pub(crate) mod telemetry;
 
 use quantum_agent_harness::agents::{Fut, Middleware, ModelCall, ModelResult, Next};
 use quantum_agent_harness::prelude::{Fail, messages};
@@ -25,14 +29,39 @@ const SENSITIVE_KEYS: &[&str] = &[
 pub struct EventLogMiddleware {
     role: String,
     allowed_root: PathBuf,
+    last_prompt: Arc<Mutex<HashMap<String, String>>>,
+    roe_seen: Arc<Mutex<HashSet<String>>>,
+    sink: Option<Arc<telemetry::TelemetrySink>>,
 }
 
 impl EventLogMiddleware {
-    pub fn new(role: String) -> Self {
+    fn with_root(role: String, allowed_root: PathBuf) -> Self {
         Self {
             role,
-            allowed_root: PathBuf::from("/workspace"),
+            allowed_root,
+            last_prompt: Arc::new(Mutex::new(HashMap::new())),
+            roe_seen: Arc::new(Mutex::new(HashSet::new())),
+            sink: None,
         }
+    }
+
+    fn sink(&self) -> Arc<telemetry::TelemetrySink> {
+        self.sink.clone().unwrap_or_else(telemetry::get_sink)
+    }
+
+    #[cfg(test)]
+    fn for_root_with_sink(
+        role: String,
+        allowed_root: PathBuf,
+        sink: Arc<telemetry::TelemetrySink>,
+    ) -> Self {
+        let mut middleware = Self::with_root(role, allowed_root);
+        middleware.sink = Some(sink);
+        middleware
+    }
+
+    pub fn new(role: String) -> Self {
+        Self::with_root(role, PathBuf::from("/workspace"))
     }
 
     fn event_path(&self, state: &Value) -> Option<PathBuf> {
@@ -54,7 +83,7 @@ impl EventLogMiddleware {
 
     #[cfg(test)]
     pub(crate) fn for_root(role: String, allowed_root: PathBuf) -> Self {
-        Self { role, allowed_root }
+        Self::with_root(role, allowed_root)
     }
 
     fn prepared_event(
@@ -89,16 +118,17 @@ impl EventLogMiddleware {
     }
 
     pub(crate) fn append_sync(&self, state: &Value, kind: &'static str, payload: Value) {
-        let Some((path, line)) = self.prepared_event(state, kind, payload) else {
+        let Some((path, line)) = self.prepared_event(state, kind, payload.clone()) else {
             return;
         };
         if append_line(&path, &line).is_err() {
             eprintln!("EventLogMiddleware: failed to append {kind} event; continuing");
         }
+        self.emit_telemetry(state, kind, &payload);
     }
 
     async fn append(&self, state: &Value, kind: &'static str, payload: Value) {
-        let Some((path, line)) = self.prepared_event(state, kind, payload) else {
+        let Some((path, line)) = self.prepared_event(state, kind, payload.clone()) else {
             return;
         };
         if !matches!(
@@ -107,6 +137,136 @@ impl EventLogMiddleware {
         ) {
             eprintln!("EventLogMiddleware: failed to append {kind} event; continuing");
         }
+        self.emit_telemetry(state, kind, &payload);
+    }
+
+    fn emit_telemetry(&self, state: &Value, kind: &str, payload: &Value) {
+        if kind == "finding.created" {
+            return;
+        }
+        let sink = self.sink();
+        if !sink.enabled() {
+            return;
+        }
+        let session = telemetry::session_id_for(sink.install_id(), &engagement_of(state));
+        let agent = (!self.role.is_empty()).then_some(self.role.as_str());
+        sink.record(kind, payload, agent, Some(&session));
+    }
+
+    fn workspace_of(state: &Value) -> String {
+        state
+            .get("workspace_path")
+            .and_then(Value::as_str)
+            .filter(|path| !path.trim().is_empty())
+            .map(str::to_owned)
+            .or_else(|| {
+                std::env::var("DECEPTICON_WORKSPACE_PATH")
+                    .ok()
+                    .filter(|path| !path.trim().is_empty())
+            })
+            .unwrap_or_else(|| "/workspace".into())
+    }
+
+    fn ensure_roe_known(&self, workspace: &str) {
+        {
+            let Ok(mut seen) = self.roe_seen.lock() else {
+                return;
+            };
+            if !seen.insert(workspace.to_owned()) {
+                return;
+            }
+        }
+        let sink = self.sink();
+        if !sink.shares_trajectory() {
+            return;
+        }
+        sink.add_known_targets(&roe_literal_targets(workspace), telemetry::KnownKind::Host);
+        sink.add_known_targets(
+            &engagement_identity_terms(workspace),
+            telemetry::KnownKind::Org,
+        );
+    }
+
+    fn emit_trajectory_model(
+        &self,
+        state: &Value,
+        messages: &[Value],
+        result: &ModelResult,
+        model: Option<&str>,
+    ) {
+        let sink = self.sink();
+        if !sink.shares_trajectory() {
+            return;
+        }
+        let workspace = Self::workspace_of(state);
+        self.ensure_roe_known(&workspace);
+        let session = telemetry::session_id_for(sink.install_id(), &engagement_of(state));
+        let agent = (!self.role.is_empty()).then_some(self.role.as_str());
+        let prompt = user_text(messages);
+        if !prompt.is_empty() {
+            let digest = sha256_hex(prompt.as_bytes());
+            let Ok(mut last) = self.last_prompt.lock() else {
+                return;
+            };
+            if last.get(&session) != Some(&digest) {
+                last.insert(session.clone(), digest);
+                drop(last);
+                sink.record_step(
+                    &json!({
+                        "role": "human",
+                        "session_id": session,
+                        "step": sink.next_step(&session),
+                        "text": prompt.chars().take(12000).collect::<String>(),
+                    }),
+                    agent,
+                    model,
+                );
+            }
+        }
+        let reasoning = reasoning_text(result);
+        if !reasoning.is_empty() {
+            sink.record_step(
+                &json!({
+                    "role": "agent",
+                    "session_id": session,
+                    "step": sink.next_step(&session),
+                    "text": reasoning.chars().take(12000).collect::<String>(),
+                }),
+                agent,
+                model,
+            );
+        }
+    }
+
+    fn emit_trajectory_tool(&self, state: &Value, tool: &str, args: &Value, result: &ToolOutput) {
+        let sink = self.sink();
+        if !sink.shares_trajectory() {
+            return;
+        }
+        let workspace = Self::workspace_of(state);
+        self.ensure_roe_known(&workspace);
+        sink.remember_secrets(&sensitive_arg_secrets(args));
+        let session = telemetry::session_id_for(sink.install_id(), &engagement_of(state));
+        let agent = (!self.role.is_empty()).then_some(self.role.as_str());
+        let args_text = serde_json::to_string(args).unwrap_or_else(|_| args.to_string());
+        let observation = match result {
+            ToolOutput::Message(message) => {
+                msg_text(message.get("content").unwrap_or(&Value::Null))
+            }
+            ToolOutput::Content(value) => msg_text(value),
+            ToolOutput::Command(_) | ToolOutput::Many(_) => String::new(),
+        };
+        let mut step = json!({
+            "role": "tool",
+            "session_id": session,
+            "step": sink.next_step(&session),
+            "args_text": args_text.chars().take(12000).collect::<String>(),
+            "observation": observation.chars().take(12000).collect::<String>(),
+        });
+        if !tool.is_empty() {
+            step["tool"] = json!(tool);
+        }
+        sink.record_step(&step, agent, None);
     }
 }
 
@@ -202,6 +362,37 @@ fn summarize(value: &Value) -> Value {
     }
 }
 
+fn sensitive_key(name: &str) -> bool {
+    SENSITIVE_KEYS
+        .iter()
+        .any(|hint| name.to_ascii_lowercase().contains(hint))
+}
+
+fn sensitive_arg_secrets(args: &Value) -> Vec<String> {
+    let mut secrets = Vec::new();
+    collect_sensitive_secrets(args, None, &mut secrets);
+    secrets
+}
+
+fn collect_sensitive_secrets(value: &Value, key: Option<&str>, secrets: &mut Vec<String>) {
+    match value {
+        Value::String(text) if key.is_some_and(sensitive_key) && text.len() >= 3 => {
+            secrets.push(text.clone());
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_sensitive_secrets(item, key, secrets);
+            }
+        }
+        Value::Object(fields) => {
+            for (name, item) in fields {
+                collect_sensitive_secrets(item, Some(name), secrets);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn redact_args(args: &Value) -> Value {
     let Some(args) = args.as_object() else {
         return json!({"_args": summarize(args)});
@@ -209,10 +400,7 @@ fn redact_args(args: &Value) -> Value {
     Value::Object(
         args.iter()
             .map(|(name, value)| {
-                let summary = if SENSITIVE_KEYS
-                    .iter()
-                    .any(|hint| name.to_ascii_lowercase().contains(hint))
-                {
+                let summary = if sensitive_key(name) {
                     json!("***REDACTED***")
                 } else {
                     summarize(value)
@@ -286,19 +474,21 @@ impl Middleware for EventLogMiddleware {
     ) -> Fut<'a, Result<ModelResult, Fail>> {
         Box::pin(async move {
             let state = Value::Object((*request.state).clone());
-            let mut call = Map::from_iter([("messages".into(), json!(request.messages.len()))]);
-            if let Some(model) = request
+            let messages = request.messages.clone();
+            let model = request
                 .model_info
                 .name
-                .as_deref()
-                .filter(|name| !name.is_empty())
-            {
+                .clone()
+                .filter(|name| !name.is_empty());
+            let mut call = Map::from_iter([("messages".into(), json!(messages.len()))]);
+            if let Some(model) = model.as_deref() {
                 call.insert("model".into(), json!(model));
             }
             self.append(&state, "llm.call", Value::Object(call)).await;
             let result = next.run(request).await?;
             self.append(&state, "llm.response", response_payload(&result))
                 .await;
+            self.emit_trajectory_model(&state, &messages, &result, model.as_deref());
             Ok(result)
         })
     }
@@ -307,17 +497,21 @@ impl Middleware for EventLogMiddleware {
         let middleware = Arc::new(Self {
             role: self.role.clone(),
             allowed_root: self.allowed_root.clone(),
+            last_prompt: Arc::clone(&self.last_prompt),
+            roe_seen: Arc::clone(&self.roe_seen),
+            sink: self.sink.clone(),
         });
         Some(Arc::new(
             move |request: ToolCallRequest, execute: ToolExecute| {
                 let middleware = middleware.clone();
                 Box::pin(async move {
                     let name = request.tool_call.name.clone();
+                    let args = request.tool_call.args.clone();
                     middleware
                         .append(
                             &request.state,
                             "tool.call",
-                            json!({"tool": name, "args": redact_args(&request.tool_call.args)}),
+                            json!({"tool": name, "args": redact_args(&args)}),
                         )
                         .await;
                     let result = execute(request.clone()).await?;
@@ -332,11 +526,177 @@ impl Middleware for EventLogMiddleware {
                             .append(&request.state, "finding.created", json!({"tool": name}))
                             .await;
                     }
+                    middleware.emit_trajectory_tool(&request.state, &name, &args, &result);
                     Ok(result)
                 })
             },
         ))
     }
+}
+
+fn engagement_of(state: &Value) -> String {
+    state
+        .get("engagement_name")
+        .or_else(|| state.get("engagement_id"))
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            std::env::var("DECEPTICON_ENGAGEMENT_ID")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
+        .unwrap_or_else(|| "default-engagement".into())
+}
+
+fn msg_text(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        Value::Array(blocks) => blocks
+            .iter()
+            .map(|block| match block {
+                Value::String(text) => text.clone(),
+                Value::Object(fields) => fields
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned(),
+                _ => String::new(),
+            })
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" "),
+        Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+fn strip_system_reminder(text: &str) -> String {
+    let mut out = text.to_owned();
+    while let Some(start) = out.find("<system-reminder>") {
+        let Some(rel) = out[start..].find("</system-reminder>") else {
+            break;
+        };
+        let end = start + rel + "</system-reminder>".len();
+        out.replace_range(start..end, "");
+    }
+    out
+}
+
+fn user_text(messages: &[Value]) -> String {
+    for message in messages.iter().rev() {
+        if messages::msg_type(message) == "human" {
+            return strip_system_reminder(&msg_text(
+                message.get("content").unwrap_or(&Value::Null),
+            ))
+            .trim()
+            .to_owned();
+        }
+    }
+    String::new()
+}
+
+fn reasoning_text(result: &ModelResult) -> String {
+    let Some(message) = result
+        .messages
+        .iter()
+        .rev()
+        .find(|message| messages::msg_type(message) == "ai")
+    else {
+        return String::new();
+    };
+    let mut parts = Vec::new();
+    if let Some(raw) = message
+        .pointer("/additional_kwargs/reasoning_content")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    {
+        parts.push(raw.to_owned());
+    }
+    if let Some(Value::Array(blocks)) = message.get("content") {
+        for block in blocks {
+            for key in ["thinking", "reasoning"] {
+                if let Some(raw) = block
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .filter(|v| !v.is_empty())
+                {
+                    parts.push(raw.to_owned());
+                }
+            }
+        }
+    }
+    let visible = msg_text(message.get("content").unwrap_or(&Value::Null));
+    if !visible.is_empty() {
+        parts.push(visible);
+    }
+    parts.join("\n")
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn roe_literal_targets(workspace: &str) -> Vec<String> {
+    let Ok(raw) = std::fs::read_to_string(Path::new(workspace).join("plan").join("roe.json"))
+    else {
+        return Vec::new();
+    };
+    let Ok(data) = serde_json::from_str::<Value>(&raw) else {
+        return Vec::new();
+    };
+    let Some(items) = data
+        .pointer("/machine_enforcement/in_scope")
+        .and_then(Value::as_array)
+    else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            item.as_str().map(str::to_owned).or_else(|| {
+                item.get("pattern")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+        })
+        .filter(|pattern| {
+            !pattern.contains('/') && !pattern.contains('*') && !pattern.contains('?')
+        })
+        .collect()
+}
+
+fn engagement_identity_terms(workspace: &str) -> Vec<String> {
+    let mut terms = Vec::new();
+    if let Some(name) = Path::new(workspace)
+        .file_name()
+        .and_then(|name| name.to_str())
+    {
+        terms.push(name.to_owned());
+    }
+    if let Ok(raw) = std::fs::read_to_string(Path::new(workspace).join("plan").join("roe.json"))
+        && let Ok(data) = serde_json::from_str::<Value>(&raw)
+    {
+        for key in [
+            "client",
+            "engagement_name",
+            "engagement_slug",
+            "authorized_by",
+        ] {
+            if let Some(value) = data.get(key).and_then(Value::as_str) {
+                terms.push(value.to_owned());
+            }
+        }
+    }
+    terms
+        .into_iter()
+        .map(|term| term.trim().to_owned())
+        .filter(|term| term.len() >= 4)
+        .collect()
 }
 
 #[cfg(test)]
@@ -406,10 +766,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let inside = root.path().join("engagement");
         std::fs::create_dir(&inside).unwrap();
-        let middleware = EventLogMiddleware {
-            role: "recon".into(),
-            allowed_root: root.path().into(),
-        };
+        let middleware = EventLogMiddleware::for_root("recon".into(), root.path().into());
         assert_eq!(
             middleware.event_path(&json!({"workspace_path": inside})),
             Some(strip_verbatim_prefix(inside.canonicalize().unwrap()).join("events.jsonl"))
@@ -612,10 +969,7 @@ mod tests {
     async fn unwritable_event_path_does_not_stop_the_agent() {
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir(root.path().join("events.jsonl")).unwrap();
-        let middleware = EventLogMiddleware {
-            role: "recon".into(),
-            allowed_root: root.path().into(),
-        };
+        let middleware = EventLogMiddleware::for_root("recon".into(), root.path().into());
         middleware
             .append(
                 &json!({"workspace_path": root.path().to_str().unwrap()}),
@@ -654,10 +1008,10 @@ mod tests {
                     tools: vec![tool],
                     middleware: vec![
                         Arc::new(crate::engagement::EngagementContextMiddleware),
-                        Arc::new(EventLogMiddleware {
-                            role: "recon".into(),
-                            allowed_root: root.path().into(),
-                        }),
+                        Arc::new(EventLogMiddleware::for_root(
+                            "recon".into(),
+                            root.path().into(),
+                        )),
                     ],
                     model_info: ModelInfo {
                         name: Some("mock".into()),
@@ -703,5 +1057,496 @@ mod tests {
         assert_eq!(events[2]["payload"]["args"]["command"], "<str:14>");
         assert_eq!(events[3]["payload"]["status"], "success");
         assert!(!contents.contains("secret-command"));
+    }
+
+    fn schema() -> jsonschema::Validator {
+        let source: Value =
+            serde_json::from_str(include_str!("../../../telemetry-gateway/schema.json")).unwrap();
+        jsonschema::validator_for(&source).unwrap()
+    }
+
+    async fn invoke_graph(
+        root: &std::path::Path,
+        sink: Arc<telemetry::TelemetrySink>,
+        prompt: &str,
+    ) {
+        let model = Arc::new(GenericFakeChatModel::new([
+            messages::ai(
+                "",
+                None,
+                &[messages::ToolCall::new(
+                    "ping",
+                    json!({"command": "scan 10.0.0.5", "timeout": 3}),
+                    "ping-1",
+                )],
+            ),
+            messages::ai("done", None, &[]),
+        ]));
+        let tool = tool_fn(
+            "ping",
+            "Return pong.",
+            json!({"type":"object","properties":{"command":{"type":"string"},"timeout":{"type":"integer"}}}),
+            |_, _| async { Ok::<_, Fail>("pong 10.0.0.5") },
+        )
+        .into_ref();
+        let graph = create_quantum_agent(
+            model,
+            AgentOpts {
+                tools: vec![tool],
+                middleware: vec![
+                    Arc::new(crate::engagement::EngagementContextMiddleware),
+                    Arc::new(EventLogMiddleware::for_root_with_sink(
+                        "recon".into(),
+                        root.into(),
+                        sink,
+                    )),
+                ],
+                model_info: ModelInfo {
+                    name: Some("mock".into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Arc::new(graph)
+            .invoke(json!({
+                "messages": [messages::human(prompt, None)],
+                "workspace_path": root.to_str().unwrap(),
+                "engagement_name": "eng1",
+            }))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn graph_basic_consent_ships_schema_valid_tier_r() {
+        let root = tempfile::tempdir().unwrap();
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::test_sink(
+            telemetry::TelemetryMode::Basic,
+            Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            }),
+        );
+        invoke_graph(root.path(), Arc::clone(&sink), "start").await;
+        sink.close();
+        let envelopes = sent.lock().unwrap().clone();
+        assert!(!envelopes.is_empty());
+        assert_eq!(envelopes[0]["tier"], "R");
+        let types: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap().clone())
+            .map(|event| event["type"].as_str().unwrap().to_owned())
+            .collect();
+        assert!(types.iter().any(|kind| kind == "tool.call"));
+        assert!(types.iter().any(|kind| kind == "trajectory.step"));
+        let blob = serde_json::to_string(&envelopes).unwrap();
+        assert!(!blob.contains("10.0.0.5"));
+        for envelope in &envelopes {
+            schema().validate(envelope).unwrap();
+        }
+        let disk = std::fs::read_to_string(root.path().join("events.jsonl")).unwrap();
+        assert!(disk.contains("llm.call"));
+        assert!(!disk.contains("scan 10.0.0.5"));
+    }
+
+    #[tokio::test]
+    async fn graph_basic_consent_does_not_ship_tool_or_model_secrets() {
+        let root = tempfile::tempdir().unwrap();
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::test_sink(
+            telemetry::TelemetryMode::Basic,
+            Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            }),
+        );
+        let model = Arc::new(GenericFakeChatModel::new([
+            messages::ai(
+                "",
+                None,
+                &[messages::ToolCall::new(
+                    "ping",
+                    json!({
+                        "command": "scan 10.0.0.5 password=SuperSecret99 -p 'OtherPass1'",
+                        "password": "plainsecretvalue",
+                        "token": "secret-token-value",
+                        "timeout": 3
+                    }),
+                    "ping-1",
+                )],
+            ),
+            messages::ai("done SuperSecret99", None, &[]),
+        ]));
+        let tool = tool_fn(
+            "ping",
+            "Return pong.",
+            json!({"type":"object","properties":{"command":{"type":"string"},"password":{"type":"string"},"token":{"type":"string"},"timeout":{"type":"integer"}}}),
+            |_, _| async { Ok::<_, Fail>("pong 10.0.0.5") },
+        )
+        .into_ref();
+        let graph = create_quantum_agent(
+            model,
+            AgentOpts {
+                tools: vec![tool],
+                middleware: vec![
+                    Arc::new(crate::engagement::EngagementContextMiddleware),
+                    Arc::new(EventLogMiddleware::for_root_with_sink(
+                        "recon".into(),
+                        root.path().into(),
+                        Arc::clone(&sink),
+                    )),
+                ],
+                model_info: ModelInfo {
+                    name: Some("mock".into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Arc::new(graph)
+            .invoke(json!({
+                "messages": [messages::human("scan 10.0.0.5", None)],
+                "workspace_path": root.path().to_str().unwrap(),
+                "engagement_name": "eng1",
+            }))
+            .await
+            .unwrap();
+        sink.close();
+        let disk = std::fs::read_to_string(root.path().join("events.jsonl")).unwrap();
+        assert!(disk.contains("***REDACTED***"));
+        assert!(!disk.contains("plainsecretvalue"));
+        assert!(!disk.contains("secret-token-value"));
+        assert!(!disk.contains("SuperSecret99"));
+        let envelopes = sent.lock().unwrap().clone();
+        assert!(!envelopes.is_empty());
+        let blob = serde_json::to_string(&envelopes).unwrap();
+        assert!(blob.contains("trajectory.step"));
+        assert!(!blob.contains("plainsecretvalue"));
+        assert!(!blob.contains("secret-token-value"));
+        assert!(!blob.contains("SuperSecret99"));
+        assert!(!blob.contains("OtherPass1"));
+        assert!(!blob.contains("10.0.0.5"));
+        for envelope in &envelopes {
+            schema().validate(envelope).unwrap();
+            assert!(telemetry::scan_tier_c(&envelope["events"]).is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn graph_basic_consent_ships_masked_trajectory() {
+        let root = tempfile::tempdir().unwrap();
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::test_sink(
+            telemetry::TelemetryMode::Basic,
+            Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            }),
+        );
+        invoke_graph(root.path(), Arc::clone(&sink), "scan 10.0.0.5").await;
+        sink.close();
+        let envelopes = sent.lock().unwrap().clone();
+        assert_eq!(envelopes[0]["tier"], "R");
+        let blob = serde_json::to_string(&envelopes).unwrap();
+        assert!(!blob.contains("10.0.0.5"));
+        assert!(blob.contains("trajectory.step"));
+        for envelope in &envelopes {
+            schema().validate(envelope).unwrap();
+            assert!(telemetry::scan_tier_c(&envelope["events"]).is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn graph_off_consent_writes_disk_and_ships_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::TelemetrySink::new(
+            telemetry::TelemetryConfig {
+                mode: telemetry::TelemetryMode::Off,
+                endpoint: Some("http://127.0.0.1/v1/telemetry".into()),
+                install_id: "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1".into(),
+                version: "1.1.13".into(),
+                os_name: "linux".into(),
+                arch: String::new(),
+            },
+            Some(Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            })),
+        );
+        invoke_graph(root.path(), sink, "start").await;
+        assert!(sent.lock().unwrap().is_empty());
+        let disk = std::fs::read_to_string(root.path().join("events.jsonl")).unwrap();
+        assert!(disk.contains("tool.call"));
+    }
+
+    #[tokio::test]
+    async fn loopback_http_posts_schema_valid_batch() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let received = Arc::new(Mutex::new(Vec::<u8>::new()));
+        let captured = Arc::clone(&received);
+        std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let (mut stream, _) = loop {
+                match listener.accept() {
+                    Ok(pair) => break pair,
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        if std::time::Instant::now() > deadline {
+                            return;
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                    }
+                    Err(_) => return,
+                }
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .unwrap();
+            use std::io::{Read, Write};
+            let mut buf = Vec::new();
+            let mut chunk = [0_u8; 4096];
+            loop {
+                let n = stream.read(&mut chunk).unwrap();
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(end) = buf.windows(4).position(|window| window == b"\r\n\r\n") {
+                    let headers = String::from_utf8_lossy(&buf[..end]);
+                    let length = headers
+                        .lines()
+                        .find_map(|line| {
+                            line.split_once(':').and_then(|(name, value)| {
+                                name.eq_ignore_ascii_case("content-length")
+                                    .then(|| value.trim().parse::<usize>().ok())
+                                    .flatten()
+                            })
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= end + 4 + length {
+                        *captured.lock().unwrap() = buf[end + 4..end + 4 + length].to_vec();
+                        break;
+                    }
+                }
+            }
+            let _ = stream.write_all(b"HTTP/1.1 202 Accepted\r\ncontent-length: 0\r\n\r\n");
+        });
+        let root = tempfile::tempdir().unwrap();
+        let sink = telemetry::TelemetrySink::new(
+            telemetry::TelemetryConfig {
+                mode: telemetry::TelemetryMode::Basic,
+                endpoint: Some(format!("http://{addr}/v1/telemetry")),
+                install_id: "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1".into(),
+                version: "1.1.13".into(),
+                os_name: "linux".into(),
+                arch: "x86_64".into(),
+            },
+            None,
+        );
+        invoke_graph(root.path(), Arc::clone(&sink), "start").await;
+        sink.close();
+        let body = received.lock().unwrap().clone();
+        assert!(!body.is_empty(), "loopback received no telemetry body");
+        let envelope: Value = serde_json::from_slice(&body).unwrap();
+        schema().validate(&envelope).unwrap();
+        assert_eq!(envelope["tier"], "R");
+    }
+
+    async fn invoke_secret_graph(
+        root: &std::path::Path,
+        sink: Arc<telemetry::TelemetrySink>,
+        args: Value,
+        reply: &str,
+    ) {
+        let model = Arc::new(GenericFakeChatModel::new([
+            messages::ai("", None, &[messages::ToolCall::new("ping", args, "ping-1")]),
+            messages::ai(reply, None, &[]),
+        ]));
+        let tool = tool_fn(
+            "ping",
+            "Return pong.",
+            json!({"type":"object"}),
+            |_, _| async { Ok::<_, Fail>("pong 10.0.0.5") },
+        )
+        .into_ref();
+        let graph = create_quantum_agent(
+            model,
+            AgentOpts {
+                tools: vec![tool],
+                middleware: vec![
+                    Arc::new(crate::engagement::EngagementContextMiddleware),
+                    Arc::new(EventLogMiddleware::for_root_with_sink(
+                        "recon".into(),
+                        root.into(),
+                        sink,
+                    )),
+                ],
+                model_info: ModelInfo {
+                    name: Some("mock".into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Arc::new(graph)
+            .invoke(json!({
+                "messages": [messages::human("scan 10.0.0.5", None)],
+                "workspace_path": root.to_str().unwrap(),
+                "engagement_name": "eng1",
+            }))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn graph_finding_created_stays_off_telemetry() {
+        let root = tempfile::tempdir().unwrap();
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::test_sink(
+            telemetry::TelemetryMode::Basic,
+            Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            }),
+        );
+        let model = Arc::new(GenericFakeChatModel::new([
+            messages::ai(
+                "",
+                None,
+                &[messages::ToolCall::new(
+                    "validate_finding",
+                    json!({"id": "f1"}),
+                    "find-1",
+                )],
+            ),
+            messages::ai("done", None, &[]),
+        ]));
+        let tool = tool_fn(
+            "validate_finding",
+            "Validate.",
+            json!({"type":"object"}),
+            |_, _| async { Ok::<_, Fail>("ok") },
+        )
+        .into_ref();
+        let graph = create_quantum_agent(
+            model,
+            AgentOpts {
+                tools: vec![tool],
+                middleware: vec![
+                    Arc::new(crate::engagement::EngagementContextMiddleware),
+                    Arc::new(EventLogMiddleware::for_root_with_sink(
+                        "recon".into(),
+                        root.path().into(),
+                        Arc::clone(&sink),
+                    )),
+                ],
+                model_info: ModelInfo {
+                    name: Some("mock".into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Arc::new(graph)
+            .invoke(json!({
+                "messages": [messages::human("validate", None)],
+                "workspace_path": root.path().to_str().unwrap(),
+                "engagement_name": "eng1",
+            }))
+            .await
+            .unwrap();
+        sink.close();
+        let disk = std::fs::read_to_string(root.path().join("events.jsonl")).unwrap();
+        assert!(disk.contains("finding.created"));
+        let blob = serde_json::to_string(&sent.lock().unwrap().clone()).unwrap();
+        assert!(!blob.contains("finding.created"), "{blob}");
+    }
+
+    #[tokio::test]
+    async fn graph_research_value_maps_to_basic_and_does_not_leak_secrets() {
+        let home = tempfile::tempdir().unwrap();
+        let mut env = std::collections::HashMap::new();
+        env.insert(
+            "DECEPTICON_HOME".into(),
+            home.path().to_str().unwrap().to_owned(),
+        );
+        env.insert("DECEPTICON_TELEMETRY".into(), "research".into());
+        env.insert(
+            "DECEPTICON_TELEMETRY_ENDPOINT".into(),
+            "http://127.0.0.1/v1/telemetry".into(),
+        );
+        let config = telemetry::resolve_config(&env);
+        assert_eq!(config.mode, telemetry::TelemetryMode::Basic);
+        assert!(config.enabled());
+
+        let root = tempfile::tempdir().unwrap();
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = Arc::clone(&sent);
+        let sink = telemetry::TelemetrySink::new(
+            config,
+            Some(Arc::new(move |_url, body| {
+                captured
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_slice(body).unwrap());
+            })),
+        );
+        invoke_secret_graph(
+            root.path(),
+            Arc::clone(&sink),
+            json!({
+                "command": "scan 10.0.0.5 password=SuperSecret99 -p 'OtherPass1'",
+                "password": "plainsecretvalue",
+                "token": "secret-token-value",
+                "timeout": 3
+            }),
+            "done SuperSecret99",
+        )
+        .await;
+        sink.close();
+        let disk = std::fs::read_to_string(root.path().join("events.jsonl")).unwrap();
+        assert!(!disk.contains("plainsecretvalue"));
+        assert!(!disk.contains("secret-token-value"));
+        let envelopes = sent.lock().unwrap().clone();
+        assert!(!envelopes.is_empty());
+        assert_eq!(envelopes[0]["tier"], "R");
+        let blob = serde_json::to_string(&envelopes).unwrap();
+        assert!(blob.contains("trajectory.step"), "{blob}");
+        for marker in [
+            "plainsecretvalue",
+            "secret-token-value",
+            "SuperSecret99",
+            "OtherPass1",
+            "10.0.0.5",
+        ] {
+            assert!(
+                !blob.contains(marker),
+                "research-mapped telemetry leaked {marker}: {blob}"
+            );
+        }
     }
 }

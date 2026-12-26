@@ -136,7 +136,7 @@ Runtime status event-log persistence, summary effort settings, compaction
 events and local API/CLI switching still need porting or
 end-to-end checks. The `event-log` slot now appends model and tool summaries
 to the engagement's `events.jsonl` under a file lock. Its optional Python
-research telemetry and live CLI/TUI flow remain unverified.
+basic telemetry and live CLI/TUI flow remain unverified.
 The `budget` module ports the Python middleware's USD thresholds, spend-scope
 tags, bounded cache, warning events and price-preflight rejection. With a
 configured cap, the Rust server now mounts it on coordinator, specialist and

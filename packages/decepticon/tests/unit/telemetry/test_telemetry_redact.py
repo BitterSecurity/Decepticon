@@ -1,6 +1,6 @@
 """Tests for decepticon.telemetry.redact — the identifier masking engine.
 
-Safety-critical: the whole research corpus depends on these never leaking a real
+Safety-critical: the masked corpus depends on these never leaking a real
 target. The corpus is a realistic reasoning blob; the assertion is twofold —
 NOTHING identifying survives, and the reasoning STRUCTURE (stable placeholders)
 does survive.
@@ -73,6 +73,27 @@ def test_redact_obj_recurses() -> None:
     blob = json.dumps(out)
     assert "10.0.0.5" not in blob and "B@d2" not in blob
     assert "<IP_1>" in blob  # same IP stable across nested fields
+
+
+def test_json_password_and_token_values_are_masked() -> None:
+    from decepticon.telemetry.redact import Redactor
+
+    blob = '{"password":"plainsecretvalue","token":"secret-token-value"}'
+    out = Redactor().redact(blob)
+    assert "plainsecretvalue" not in out
+    assert "secret-token-value" not in out
+
+
+def test_unlabeled_mixed_secret_is_masked_after_a_labeled_step() -> None:
+    from decepticon.telemetry.redact import Redactor
+
+    redactor = Redactor()
+    redactor.add_secrets(["plainsecretvalue"])
+    labeled = redactor.redact("scan password=SuperSecret99")
+    later = redactor.redact("done SuperSecret99 and plainsecretvalue")
+    assert "SuperSecret99" not in labeled
+    assert "SuperSecret99" not in later
+    assert "plainsecretvalue" not in later
 
 
 def test_plain_credential_pairs_are_masked_value_only() -> None:

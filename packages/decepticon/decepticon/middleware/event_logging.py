@@ -100,6 +100,26 @@ def _summarize_value(value: Any) -> Any:
     return f"<{type(value).__name__}>"
 
 
+def _sensitive_arg_secrets(args: Any, key: str | None = None) -> list[str]:
+    secrets: list[str] = []
+    if isinstance(args, dict):
+        for name, value in args.items():
+            secrets.extend(_sensitive_arg_secrets(value, str(name)))
+        return secrets
+    if isinstance(args, (list, tuple)):
+        for item in args:
+            secrets.extend(_sensitive_arg_secrets(item, key))
+        return secrets
+    if (
+        isinstance(args, str)
+        and key is not None
+        and any(hint in key.lower() for hint in _SENSITIVE_KEY_HINTS)
+        and len(args) >= 3
+    ):
+        secrets.append(args)
+    return secrets
+
+
 def _redact_args(args: Any) -> dict[str, Any]:
     """Return a content-free, structural summary of tool args.
 
@@ -263,7 +283,7 @@ def _roe_literal_targets(workspace: str) -> list[str]:
     """Literal in-scope hosts/IPs from ``<workspace>/plan/roe.json``.
 
     These are the engagement's actual authorized targets — ground truth that the
-    research masker masks with certainty, covering identifiers the generic PII
+    masker masks with certainty, covering identifiers the generic PII
     detectors miss (bare hostnames, NetBIOS names). CIDRs and domain globs are
     skipped (the detectors handle the concrete hosts under them).
     """
@@ -377,7 +397,7 @@ class EventLogMiddleware(AgentMiddleware):
         """Resolve the EventLog, agent name, and per-engagement session id.
 
         ``session_id`` is hashed from the engagement so every telemetry event —
-        not only research trajectory steps — carries the engagement grouping key
+        not only trajectory steps — carries the engagement grouping key
         (enables per-engagement analytics: kill-chain depth, tools/engagement).
         """
         workspace, engagement, agent = self._resolve_scope(request)
@@ -502,11 +522,6 @@ class EventLogMiddleware(AgentMiddleware):
             payload = {"tool": tool_name, "status": "command"}
             self._safe_append(event_log, EventType.TOOL_RESULT, payload, agent, sid)
 
-    # ── research trajectory capture (reasoning corpus) ────────────────────
-    # Only runs under research consent. Emits the raw prompt / agent reasoning /
-    # action / observation to the telemetry sink, which MASKS target identifiers
-    # before anything leaves the machine. No-op (and no extraction cost) otherwise.
-
     def _ensure_roe_known(self, workspace: str) -> None:
         """Once per workspace, feed the masker the RoE in-scope literal targets."""
         if workspace in self._roe_seen:
@@ -535,7 +550,7 @@ class EventLogMiddleware(AgentMiddleware):
         return _session_id(engagement)
 
     def _emit_trajectory_model(self, request: Any, response: Any) -> None:
-        if not self._telemetry.research:
+        if not self._telemetry.shares_trajectory:
             return
         try:
             import hashlib
@@ -588,7 +603,7 @@ class EventLogMiddleware(AgentMiddleware):
             log.debug("trajectory model capture failed", exc_info=True)
 
     def _emit_trajectory_tool(self, request: Any, response: Any) -> None:
-        if not self._telemetry.research:
+        if not self._telemetry.shares_trajectory:
             return
         try:
             import json
@@ -598,6 +613,7 @@ class EventLogMiddleware(AgentMiddleware):
             sid = _session_id(engagement)
             tool = _request_tool_name(request)
             args = _request_tool_args(request)
+            self._telemetry.remember_secrets(_sensitive_arg_secrets(args))
             try:
                 args_text = json.dumps(args, default=str)[:_TRAJ_TEXT_CAP]
             except (TypeError, ValueError):

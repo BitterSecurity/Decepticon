@@ -57,8 +57,11 @@ _CRED_SPECIAL = re.compile(r"\b[\w.-]+:[^\s:@/]*[!@#$%^&*+=][^\s:@/]*")
 _CRED_SECRET_KV = re.compile(
     r"(?:password|passwd|pwd|pass|senha|contrase\w+|пароль"
     r"|secret|token|api[_-]?key)"
-    r"\s*(?:[:=]|\s+(?:is|es|la|là)\s+)\s*([^\s,;\"']{3,64})",
+    r"[\"']?\s*(?:[:=]|\s+(?:is|es|la|là)\s+)\s*[\"']?([^\s,;\"']{3,64})",
     re.IGNORECASE,
+)
+_UNLABELED_SECRET = re.compile(
+    r"\b(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{8,64}\b"
 )
 # Username pairs, TIGHT form only (`user:bob`). A spaced `user: the attacker` is
 # prose, not a credential, and masking it would corrupt the reasoning.
@@ -191,6 +194,7 @@ class Redactor:
         self._known: list[tuple[str, str]] = sorted(
             {(k, "HOST") for k in (known or []) if k}, key=lambda kv: len(kv[0]), reverse=True
         )
+        self._secrets: list[str] = []
         # Custom classes (no library ships these) + always-on IPv6 fallback, then
         # the LangChain built-ins, then bare-domain last (least specific).
         self._detectors: list[tuple[str, _Detector]] = [
@@ -203,6 +207,7 @@ class Redactor:
             ("CRED", _group_detector(_CRED_USER_KV)),
             ("CRED", _group_detector(_CRED_PW_FLAG)),
             ("CRED", _group_detector(_CRED_USERPASS_FLAG)),
+            ("CRED", _regex_detector(_UNLABELED_SECRET)),
             ("IP", _regex_detector(_IP_GLUED)),
             ("BLOB", _regex_detector(_BLOB)),
             ("IP6", _regex_detector(_IP6)),
@@ -224,6 +229,11 @@ class Redactor:
         merged.update((t, ptype) for t in targets if t)
         self._known = sorted(merged, key=lambda kv: len(kv[0]), reverse=True)
 
+    def add_secrets(self, values: list[str]) -> None:
+        merged = set(self._secrets)
+        merged.update(value for value in values if value and len(value) >= 3)
+        self._secrets = sorted(merged, key=len, reverse=True)
+
     def _placeholder(self, value: str, ptype: str) -> str:
         existing = self._map.get(value)
         if existing is not None:
@@ -239,6 +249,14 @@ class Redactor:
         if not text:
             return text
         spans: list[tuple[int, int, str, str]] = []  # (start, end, ptype, value)
+        for secret in self._secrets:
+            start = 0
+            while True:
+                found = text.find(secret, start)
+                if found < 0:
+                    break
+                spans.append((found, found + len(secret), "CRED", secret))
+                start = found + len(secret)
         for target, ktype in self._known:
             # Case-insensitive: a hostname or project slug is written both ways
             # ("CodeAnt" in prose, "codeant" in a path). The matched TEXT is the
@@ -263,6 +281,7 @@ class Redactor:
         # later occurrences reuse it.
         for _start, _end, ptype, value in chosen:
             self._placeholder(value, ptype)
+        self.add_secrets([value for _s, _e, ptype, value in chosen if ptype == "CRED"])
         # Replace right-to-left so earlier indices stay valid.
         out = text
         for start, end, ptype, value in sorted(chosen, key=lambda s: s[0], reverse=True):

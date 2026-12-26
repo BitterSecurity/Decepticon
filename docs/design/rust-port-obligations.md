@@ -27,9 +27,10 @@ the obligation list; the map and the contract do not close an obligation.
 
 ### Telemetry
 
-- Source: maintainer decision 2026-12-25 (#1797, #1805). Python emits Tier-A
-  events and, with research consent, masked trajectory steps, with fail-closed
-  Tier-C scanning.
+- Source: maintainer decision 2026-12-25 (#1797, #1805). Python emits
+  structural events and, with basic consent, masked trajectory steps, with
+  fail-closed Tier-C scanning. Off ships nothing. A stored `research` value
+  maps to basic.
 - Rust: no telemetry.
 - Closed by: Rust emits the same event schema under the same consent states and
   Tier-C scanning, verified against the gateway schema.

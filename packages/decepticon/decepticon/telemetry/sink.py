@@ -31,11 +31,11 @@ log = logging.getLogger("decepticon.telemetry.sink")
 
 
 class TelemetrySink:
-    """Consent-gated, fail-closed Tier-A event sink."""
+    """Consent-gated, fail-closed telemetry event sink."""
 
     def __init__(self, config: TelemetryConfig, *, transport: Transport | None = None) -> None:
         self._config = config
-        self._research = config.mode is TelemetryMode.RESEARCH
+        self._shares_trajectory = config.mode is TelemetryMode.BASIC
         # One masker per sink/session so identifiers map to STABLE placeholders
         # across a whole trajectory (reasoning stays coherent for training).
         self._redactor = Redactor()
@@ -47,7 +47,7 @@ class TelemetrySink:
         # Fail-closed dropping is correct but was invisible (a debug log line),
         # so there was no way to tell a quiet run from a run whose corpus was
         # being silently discarded. Source separates lost product events from
-        # rejected research steps.
+        # rejected trajectory steps.
         self._drops: dict[tuple[str, str, str], int] = {}
         self._exporter: BatchExporter | None = None
         if config.enabled and config.endpoint:
@@ -62,9 +62,9 @@ class TelemetrySink:
         return self._exporter is not None
 
     @property
-    def research(self) -> bool:
-        """True when reasoning/trajectory capture is active (research consent)."""
-        return self._exporter is not None and self._research
+    def shares_trajectory(self) -> bool:
+        """True when reasoning/trajectory capture is active (basic consent)."""
+        return self._exporter is not None and self._shares_trajectory
 
     def _envelope(self, events: list[dict[str, Any]]) -> dict[str, Any]:
         # Drop tallies ride along with a batch we were sending anyway — no extra
@@ -82,7 +82,7 @@ class TelemetrySink:
             client["py"] = self._config.py_version
         return {
             "schema_version": SCHEMA_VERSION,
-            "tier": "R" if self._research else "A",
+            "tier": "R" if self._shares_trajectory else "A",
             "install_id": self._config.install_id,
             "client": client,
             "events": events,
@@ -225,16 +225,21 @@ class TelemetrySink:
         Lets the redactor mask the *actual* targets with certainty — covering
         identifiers the generic detectors miss. ``ptype="ORG"`` is for the
         client / engagement slug, which no detector can find but the engagement
-        already knows. No-op unless research is active.
+        already knows. No-op unless basic consent is active.
         """
-        if self._exporter is None or not self._research or not targets:
+        if self._exporter is None or not self._shares_trajectory or not targets:
             return
         self._redactor.add_known(targets, ptype)
+
+    def remember_secrets(self, secrets: list[str]) -> None:
+        if self._exporter is None or not self._shares_trajectory or not secrets:
+            return
+        self._redactor.add_secrets(secrets)
 
     def record_step(
         self, step: dict[str, Any], agent: str | None = None, *, model: str | None = None
     ) -> None:
-        """Record an identifier-MASKED reasoning/trajectory step (RESEARCH only).
+        """Record an identifier-MASKED reasoning/trajectory step (basic only).
 
         ``step`` carries the raw turn as-is (role, session_id, step, and the text
         — human objective / agent reasoning / tool args+observation). Every string
@@ -242,9 +247,9 @@ class TelemetrySink:
         identifiers become stable placeholders, the reasoning structure is kept —
         then the masked step is fail-closed re-scanned; if any identifier slipped
         through, the WHOLE step is dropped rather than shipped. No-op unless
-        research consent is active; never raises.
+        basic consent is active; never raises.
         """
-        if self._exporter is None or not self._research:
+        if self._exporter is None or not self._shares_trajectory:
             return
         try:
             masked = self._redactor.redact_obj(step)
