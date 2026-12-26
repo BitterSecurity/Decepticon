@@ -14,6 +14,7 @@ pub mod kg_record;
 pub mod kg_summary;
 pub mod lookup;
 pub mod noise;
+pub mod osint;
 pub mod package;
 mod probe_host;
 mod python_json;
