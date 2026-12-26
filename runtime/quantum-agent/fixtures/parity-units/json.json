@@ -1,0 +1,358 @@
+[
+ {
+  "input": "",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "null",
+  "repr": "None",
+  "dumps": "null",
+  "dumps_ascii": "null"
+ },
+ {
+  "input": "true",
+  "repr": "True",
+  "dumps": "true",
+  "dumps_ascii": "true"
+ },
+ {
+  "input": "false",
+  "repr": "False",
+  "dumps": "false",
+  "dumps_ascii": "false"
+ },
+ {
+  "input": "0",
+  "repr": "0",
+  "dumps": "0",
+  "dumps_ascii": "0"
+ },
+ {
+  "input": "-0",
+  "repr": "0",
+  "dumps": "0",
+  "dumps_ascii": "0"
+ },
+ {
+  "input": "-0.0",
+  "repr": "-0.0",
+  "dumps": "-0.0",
+  "dumps_ascii": "-0.0"
+ },
+ {
+  "input": "-12",
+  "repr": "-12",
+  "dumps": "-12",
+  "dumps_ascii": "-12"
+ },
+ {
+  "input": "1.0",
+  "repr": "1.0",
+  "dumps": "1.0",
+  "dumps_ascii": "1.0"
+ },
+ {
+  "input": "1.50",
+  "repr": "1.5",
+  "dumps": "1.5",
+  "dumps_ascii": "1.5"
+ },
+ {
+  "input": "1E5",
+  "repr": "100000.0",
+  "dumps": "100000.0",
+  "dumps_ascii": "100000.0"
+ },
+ {
+  "input": "1e16",
+  "repr": "1e+16",
+  "dumps": "1e+16",
+  "dumps_ascii": "1e+16"
+ },
+ {
+  "input": "1.5e-7",
+  "repr": "1.5e-07",
+  "dumps": "1.5e-07",
+  "dumps_ascii": "1.5e-07"
+ },
+ {
+  "input": "123456789012345678",
+  "repr": "123456789012345678",
+  "dumps": "123456789012345678",
+  "dumps_ascii": "123456789012345678"
+ },
+ {
+  "input": "0.1",
+  "repr": "0.1",
+  "dumps": "0.1",
+  "dumps_ascii": "0.1"
+ },
+ {
+  "input": "12345678901234567890123",
+  "repr": "12345678901234567890123",
+  "dumps": "12345678901234567890123",
+  "dumps_ascii": "12345678901234567890123"
+ },
+ {
+  "input": "1.",
+  "raises": "JSONDecodeError",
+  "message": "Extra data: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "01",
+  "raises": "JSONDecodeError",
+  "message": "Extra data: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "-",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "-x",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "+1",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 1 (char 0)"
+ },
+ {
+  "input": ".5",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "1e",
+  "raises": "JSONDecodeError",
+  "message": "Extra data: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "1e+",
+  "raises": "JSONDecodeError",
+  "message": "Extra data: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "nul",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "[1,",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 4 (char 3)"
+ },
+ {
+  "input": "[",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "[]",
+  "repr": "[]",
+  "dumps": "[]",
+  "dumps_ascii": "[]"
+ },
+ {
+  "input": "[ ]",
+  "repr": "[]",
+  "dumps": "[]",
+  "dumps_ascii": "[]"
+ },
+ {
+  "input": "[,]",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "[1,]",
+  "raises": "JSONDecodeError",
+  "message": "Illegal trailing comma before end of array: line 1 column 3 (char 2)"
+ },
+ {
+  "input": "[1 , ]",
+  "raises": "JSONDecodeError",
+  "message": "Illegal trailing comma before end of array: line 1 column 4 (char 3)"
+ },
+ {
+  "input": "[1 2]",
+  "raises": "JSONDecodeError",
+  "message": "Expecting ',' delimiter: line 1 column 4 (char 3)"
+ },
+ {
+  "input": "{",
+  "raises": "JSONDecodeError",
+  "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "{}",
+  "repr": "{}",
+  "dumps": "{}",
+  "dumps_ascii": "{}"
+ },
+ {
+  "input": "{ }",
+  "repr": "{}",
+  "dumps": "{}",
+  "dumps_ascii": "{}"
+ },
+ {
+  "input": "{\"a\"",
+  "raises": "JSONDecodeError",
+  "message": "Expecting ':' delimiter: line 1 column 5 (char 4)"
+ },
+ {
+  "input": "{\"a\":",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 6 (char 5)"
+ },
+ {
+  "input": "{\"a\" 1}",
+  "raises": "JSONDecodeError",
+  "message": "Expecting ':' delimiter: line 1 column 6 (char 5)"
+ },
+ {
+  "input": "{\"a\":1,}",
+  "raises": "JSONDecodeError",
+  "message": "Illegal trailing comma before end of object: line 1 column 7 (char 6)"
+ },
+ {
+  "input": "{\"a\":1 , }",
+  "raises": "JSONDecodeError",
+  "message": "Illegal trailing comma before end of object: line 1 column 8 (char 7)"
+ },
+ {
+  "input": "{\"a\":1 \"b\"}",
+  "raises": "JSONDecodeError",
+  "message": "Expecting ',' delimiter: line 1 column 8 (char 7)"
+ },
+ {
+  "input": "{1:2}",
+  "raises": "JSONDecodeError",
+  "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "{\"a\":1,\"b\":[true,null],\"a\":3}",
+  "repr": "{'a': 3, 'b': [True, None]}",
+  "dumps": "{\"a\": 3, \"b\": [true, null]}",
+  "dumps_ascii": "{\"a\": 3, \"b\": [true, null]}"
+ },
+ {
+  "input": "\"a\nb\"",
+  "raises": "JSONDecodeError",
+  "message": "Invalid control character at: line 1 column 3 (char 2)"
+ },
+ {
+  "input": "\"\\x\"",
+  "raises": "JSONDecodeError",
+  "message": "Invalid \\escape: line 1 column 2 (char 1)"
+ },
+ {
+  "input": "\"\\u12\"",
+  "raises": "JSONDecodeError",
+  "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+ },
+ {
+  "input": "\"\\u1234",
+  "raises": "JSONDecodeError",
+  "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "\"\\u12G4\"",
+  "raises": "JSONDecodeError",
+  "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+ },
+ {
+  "input": "\"\\u00e9\\ud83d\\ude00\"",
+  "repr": "'é😀'",
+  "dumps": "\"é😀\"",
+  "dumps_ascii": "\"\\u00e9\\ud83d\\ude00\""
+ },
+ {
+  "input": "\"\\ud83d\\u12\"",
+  "raises": "JSONDecodeError",
+  "message": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+ },
+ {
+  "input": "\"\\ud83d\\u00zz\"",
+  "raises": "JSONDecodeError",
+  "message": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+ },
+ {
+  "input": "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"",
+  "repr": "'\"\\\\/\\x08\\x0c\\n\\r\\t'",
+  "dumps": "\"\\\"\\\\/\\b\\f\\n\\r\\t\"",
+  "dumps_ascii": "\"\\\"\\\\/\\b\\f\\n\\r\\t\""
+ },
+ {
+  "input": "\"abc",
+  "raises": "JSONDecodeError",
+  "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "\"abc\\",
+  "raises": "JSONDecodeError",
+  "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "[1] x",
+  "raises": "JSONDecodeError",
+  "message": "Extra data: line 1 column 5 (char 4)"
+ },
+ {
+  "input": "﻿1",
+  "raises": "JSONDecodeError",
+  "message": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+ },
+ {
+  "input": " \t\r\n[1]\n",
+  "repr": "[1]",
+  "dumps": "[1]",
+  "dumps_ascii": "[1]"
+ },
+ {
+  "input": " 1",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "[\"é​  😀󠀁'\\\"\\u0000\"]",
+  "repr": "['é\\x7f\\u200b\\xa0 😀\\U000e0001\\'\"\\x00']",
+  "dumps": "[\"é​  😀󠀁'\\\"\\u0000\"]",
+  "dumps_ascii": "[\"\\u00e9\\u007f\\u200b\\u00a0 \\ud83d\\ude00\\udb40\\udc01'\\\"\\u0000\"]"
+ },
+ {
+  "input": "[\"it's\"]",
+  "repr": "[\"it's\"]",
+  "dumps": "[\"it's\"]",
+  "dumps_ascii": "[\"it's\"]"
+ },
+ {
+  "input": "{\"é\":\"\\u0001\"}",
+  "repr": "{'é': '\\x01'}",
+  "dumps": "{\"é\": \"\\u0001\"}",
+  "dumps_ascii": "{\"\\u00e9\": \"\\u0001\"}"
+ },
+ {
+  "input": "\"a",
+  "raises": "JSONDecodeError",
+  "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+ },
+ {
+  "input": "{\"a\":\n\n x}",
+  "raises": "JSONDecodeError",
+  "message": "Expecting value: line 3 column 2 (char 8)"
+ },
+ {
+  "input": "[\"é\",\n\"ü\" 1]",
+  "raises": "JSONDecodeError",
+  "message": "Expecting ',' delimiter: line 2 column 5 (char 10)"
+ },
+ {
+  "input": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+  "raises": "ValueError",
+  "message": "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+ }
+]
