@@ -7,6 +7,7 @@ import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
+import { IconArrowLeft, IconArrowRight } from "./toolbar-icons";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
@@ -378,8 +379,8 @@ export function App() {
     <header className="desktop-toolbar" data-custom-caption={nativeWindows} data-overlay-titlebar={nativeMac} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
         <WorkGlassUnderlay radius={17} surface="control" />
-        <button type="button" aria-label="Back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>←</button>
-        <button type="button" aria-label="Forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}>→</button>
+        <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><IconArrowLeft /></button>
+        <button type="button" aria-label="Go forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}><IconArrowRight /></button>
         <button type="button" className="sidebar-toggle" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.2" /><path d="M9 5v14" /></svg>
         </button>

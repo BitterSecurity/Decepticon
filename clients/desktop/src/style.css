@@ -26,8 +26,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   --shell-edge: rgb(255 255 255 / .2);
   --shell-glint: rgb(255 255 255 / .38);
   --shell-low: rgb(255 255 255 / .24);
-  --shell-contact: rgb(32 32 32 / .14);
-  --window-close-hover: #a83649;
+  --shell-contact: rgb(24 24 24 / .2);
+  --window-close-hover: #c42b1c;
   --window-close-foreground: #fff;
   --ink: #303030;
   --muted: #424242;
@@ -209,6 +209,20 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   background: color-mix(in srgb, var(--scene-ink) 10%, transparent);
   color: var(--scene-ink);
 }
+.desktop-toolbar-glass .desktop-menubar button[aria-haspopup]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--scene-ink) 55%, transparent);
+  outline-offset: 1px;
+}
+.desktop-toolbar-glass > button:focus-visible,
+.desktop-caption > button:focus-visible,
+.desktop-alerts > button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--scene-ink) 55%, transparent);
+  outline-offset: 1px;
+}
+.desktop-toolbar-glass button.desktop-caption-close:hover {
+  background: var(--window-close-hover);
+  color: var(--window-close-foreground);
+}
 .desktop-menubar-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -255,6 +269,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 }
 .desktop-toolbar-glass button:disabled { opacity: .72; }
 .desktop-titlebar-drag { flex: 1; min-width: 28px; align-self: stretch; }
+.desktop-caption .contents-host,
 .desktop-caption-notifications,
 .desktop-caption-notifications .desktop-alerts { position: relative; display: flex; align-items: center; }
 .desktop-alerts > button {
@@ -425,7 +440,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   border-radius: 50%;
   font-size: 12px;
   line-height: 1;
-  color: var(--scene-muted);
+  color: color-mix(in srgb, var(--scene-muted), var(--scene-ink) calc(35% + 55% * var(--habitat-night, 0)));
   pointer-events: none;
 }
 .desktop-atmosphere-switch label:has(:checked) > span { color: var(--scene-ink); }

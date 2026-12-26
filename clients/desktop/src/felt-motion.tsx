@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import still from "./assets/companion/manul/still.png";
-import idle from "./assets/companion/manul/idle.webp";
-import listening from "./assets/companion/manul/listening.webp";
-import thinking from "./assets/companion/manul/thinking.webp";
-import working from "./assets/companion/manul/working.webp";
-import approval from "./assets/companion/manul/approval.webp";
-import done from "./assets/companion/manul/done.webp";
-import error from "./assets/companion/manul/error.webp";
-import rest from "./assets/companion/manul/rest.webp";
+import still from "./assets/companion/decepticon-motion/still.png";
+import idle from "./assets/companion/decepticon-motion/idle.webp";
+import listening from "./assets/companion/decepticon-motion/listening.webp";
+import thinking from "./assets/companion/decepticon-motion/thinking.webp";
+import working from "./assets/companion/decepticon-motion/working.webp";
+import approval from "./assets/companion/decepticon-motion/approval.webp";
+import done from "./assets/companion/decepticon-motion/done.webp";
+import error from "./assets/companion/decepticon-motion/error.webp";
+import rest from "./assets/companion/decepticon-motion/rest.webp";
 
 const motionAssets = { idle, listening, thinking, working, approval, done, error, rest };
 export type FeltMotionState = keyof typeof motionAssets;
