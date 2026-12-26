@@ -357,30 +357,10 @@ fn close_search(
     })
 }
 
-fn disposition_name(disposition: Disposition) -> &'static str {
-    match disposition {
-        Disposition::GoalMet => "goal_met",
-        Disposition::BudgetExhausted => "budget_exhausted",
-        Disposition::SearchExhausted => "search_exhausted",
-        Disposition::Blocked => "blocked",
-        Disposition::OperatorStopped => "operator_stopped",
-    }
-}
-
 fn parse_finalize_args(args: &Map<String, Value>) -> Result<FinalizeSearchRequest, String> {
     serde_json::from_value::<FinalizeArgs>(Value::Object(args.clone()))
         .map(|parsed| parsed.request)
         .map_err(|error| format!("Invalid finalize_search arguments: {error}"))
-}
-
-fn unavailable_disposition(disposition: Disposition) -> Option<String> {
-    match disposition {
-        Disposition::OperatorStopped => Some(format!(
-            "finalize_search disposition '{}' is not yet available",
-            disposition_name(disposition)
-        )),
-        _ => None,
-    }
 }
 
 fn reported_latest_revisions(registry: &ArtifactRegistry, report: &Artifact) -> HashSet<String> {
@@ -477,10 +457,9 @@ fn close_landed_disposition(
             check_goal_met(&objectives, &goal_finding_uuids, &reported)?;
             close_search(session, request, &report, goal_finding_uuids)
         }
-        other => Err(format!(
-            "finalize_search disposition '{}' is not yet available",
-            disposition_name(other)
-        )),
+        Disposition::OperatorStopped => {
+            Err("Operator stop is a runtime control, not an agent-declared disposition".into())
+        }
     }
 }
 
@@ -490,9 +469,6 @@ fn apply_finalize_search(
     args: &Map<String, Value>,
 ) -> Result<FinalizeClose, String> {
     let request = parse_finalize_args(args)?;
-    if let Some(error) = unavailable_disposition(request.disposition) {
-        return Err(error);
-    }
     let (session, registry, events, report, objectives) = shared_finalize_gates(state, &request)?;
     close_landed_disposition(
         &request,
@@ -524,9 +500,6 @@ async fn run_finalize_search(
     runtime: &ToolRuntime,
 ) -> Result<FinalizeClose, String> {
     let request = parse_finalize_args(args)?;
-    if let Some(error) = unavailable_disposition(request.disposition) {
-        return Err(error);
-    }
     let (session, registry, events, report, objectives) = shared_finalize_gates(state, &request)?;
     let mut cx = BackendCx::new(state, runtime.store(), runtime.ctx.context().cloned());
     let goal_finding_uuids = qualifying_findings(
@@ -1077,21 +1050,60 @@ mod tests {
 
     #[test]
     fn other_dispositions_fail_closed() {
-        let (registry, _) = committed_status(
-            ArtifactRegistry::default(),
-            ArtifactKind::Hypothesis,
-            "Refuted path",
-            "refuted-path",
-            "refuted",
-            Some("refuted"),
-        );
+        let (registry, report) = exhausted_close_fixture();
         assert_eq!(
             apply_finalize_search(
                 &state_json(&registry, true),
-                &request("operator_stopped", Uuid::nil())
+                &request("operator_stopped", report)
             )
             .unwrap_err(),
-            "finalize_search disposition 'operator_stopped' is not yet available"
+            "Operator stop is a runtime control, not an agent-declared disposition"
+        );
+    }
+
+    #[test]
+    fn operator_stopped_runs_shared_gates_first() {
+        let (registry, report) = exhausted_close_fixture();
+        let mut stale = state_json(&registry, true);
+        stale["plan_revision"] = json!(1);
+        let mut session: SearchSession =
+            serde_json::from_str(stale["search_state"].as_str().unwrap()).unwrap();
+        session.reviewed_plan_revision = 1;
+        session.plan_revision = 1;
+        stale["search_state"] = json!(serde_json::to_string(&session).unwrap());
+        let mut stale_args = request("operator_stopped", report);
+        stale_args.get_mut("request").unwrap()["plan_revision"] = json!(0);
+        assert_eq!(
+            apply_finalize_search(&stale, &stale_args).unwrap_err(),
+            "Review current OPPLAN before finalization"
+        );
+
+        let mut unreviewed = state_json(&registry, true);
+        let mut session: SearchSession =
+            serde_json::from_str(unreviewed["search_state"].as_str().unwrap()).unwrap();
+        session.reviewed_task_ids.clear();
+        unreviewed["search_state"] = json!(serde_json::to_string(&session).unwrap());
+        assert_eq!(
+            apply_finalize_search(&unreviewed, &request("operator_stopped", report)).unwrap_err(),
+            "New specialist results require search review"
+        );
+
+        let mut empty_reason = request("operator_stopped", report);
+        empty_reason.get_mut("request").unwrap()["reason"] = json!("   ");
+        assert_eq!(
+            apply_finalize_search(&state_json(&registry, true), &empty_reason).unwrap_err(),
+            "An evidence-based stopping reason is required"
+        );
+
+        let mut unpublished = registry.clone();
+        unpublished.materialized = false;
+        assert_eq!(
+            apply_finalize_search(
+                &state_json(&unpublished, true),
+                &request("operator_stopped", report)
+            )
+            .unwrap_err(),
+            "Publish pending document writes before finalizing"
         );
     }
 
