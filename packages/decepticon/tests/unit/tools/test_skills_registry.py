@@ -18,6 +18,29 @@ from decepticon.tools.skills_registry import (
 )
 
 
+def test_frontmatter_block_scalar_when_to_use_is_parsed(tmp_path: Path) -> None:
+    skill_dir = tmp_path / "standard" / "analyst" / "blocky"
+    skill_dir.mkdir(parents=True)
+    (skill_dir / "SKILL.md").write_text(
+        "---\n"
+        "name: blocky\n"
+        "description: Block scalar triggers.\n"
+        "metadata:\n"
+        "  when_to_use: |\n"
+        "    blocky trigger alpha\n"
+        "    beta gamma\n"
+        "---\n"
+        "# Blocky\n",
+        encoding="utf-8",
+    )
+
+    records = list(iter_skill_records(tmp_path))
+
+    assert len(records) == 1
+    assert "blocky trigger alpha" in records[0].when_to_use
+    assert "beta gamma" in records[0].when_to_use
+
+
 def _make_record(
     id_: str,
     *,
@@ -220,3 +243,15 @@ class TestIterSkillRecords:
         assert len(records) == 1
         assert records[0].description == ""
         assert records[0].name == "raw"
+
+
+def test_resolve_skill_free_text_falls_back_to_ranking(small_registry) -> None:
+    # No slug/name/fuzzy hit for a natural-language request; the shared
+    # offline ranking (rank_skill_records) is the production fallback.
+    resolved = resolve_skill("hunt sql injection with controlled queries", small_registry)
+    assert isinstance(resolved, SkillRecord)
+    assert resolved.slug == "sql-injection"
+
+
+def test_resolve_skill_free_text_no_match_returns_none(small_registry) -> None:
+    assert resolve_skill("zzzqqq nonexistenttopic", small_registry) is None

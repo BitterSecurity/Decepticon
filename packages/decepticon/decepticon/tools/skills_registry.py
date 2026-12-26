@@ -29,6 +29,7 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 SKILL_PATH_PREFIX = "/skills/"
 _SLUG_NORMALIZE = re.compile(r"[\s_]+")
@@ -46,6 +47,7 @@ class SkillRecord:
     * ``name`` — frontmatter ``name`` field or slug fallback
     * ``description`` — frontmatter ``description`` field or empty string
     * ``source`` — first allowlist source prefix that exposed this record
+    * ``when_to_use`` — frontmatter ``metadata.when_to_use`` text or empty string
     """
 
     id: str
@@ -53,6 +55,7 @@ class SkillRecord:
     name: str
     description: str
     source: str
+    when_to_use: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,18 +97,31 @@ def is_safe_skill_path(path: str) -> bool:
 
 
 def _frontmatter(text: str) -> dict[str, str]:
-    if not text.startswith("---\n"):
+    """Flattened frontmatter via the shared YAML parser.
+
+    Delegates to ``skill_audit.frontmatter.parse_frontmatter`` so nested
+    mappings and block scalars (``description: >``, ``when_to_use: |``)
+    parse exactly once, correctly; scalar ``metadata`` entries are
+    flattened alongside top-level scalars for registry consumers.
+    """
+    from decepticon.skill_audit.frontmatter import FrontmatterParseError, parse_frontmatter
+
+    try:
+        parsed, _body = parse_frontmatter(text)
+    except FrontmatterParseError:
         return {}
-    end = text.find("\n---\n", 4)
-    if end == -1:
-        return {}
-    block = text[4:end]
     out: dict[str, str] = {}
-    for line in block.splitlines():
-        if ":" not in line:
-            continue
-        key, _, value = line.partition(":")
-        out[key.strip()] = value.strip().strip('"').strip("'")
+
+    def put(key: str, value: Any) -> None:
+        if isinstance(value, (str, int, float, bool)):
+            out[key] = str(value)
+
+    for key, value in parsed.items():
+        if isinstance(value, dict):
+            for nested_key, nested_value in value.items():
+                put(str(nested_key), nested_value)
+        else:
+            put(str(key), value)
     return out
 
 
@@ -142,12 +158,14 @@ def iter_skill_records(
             slug = parts[-1].removesuffix(".md")
         name = fm.get("name") or slug
         description = fm.get("description", "").strip()
+        when_to_use = fm.get("when_to_use", "").strip()
         yield SkillRecord(
             id=virtual,
             slug=slug,
             name=name,
             description=description,
             source=source_prefix,
+            when_to_use=when_to_use,
         )
 
 
@@ -213,11 +231,24 @@ def resolve_skill(
 
     slug_index = {r.slug: r for r in pool}
     fuzzy = difflib.get_close_matches(normalized, list(slug_index.keys()), n=5, cutoff=fuzzy_cutoff)
-    if not fuzzy:
-        return None
     if len(fuzzy) == 1:
         return slug_index[fuzzy[0]]
-    return AmbiguousSkill(query=q, candidates=tuple(slug_index[s] for s in fuzzy))
+    if fuzzy:
+        return AmbiguousSkill(query=q, candidates=tuple(slug_index[s] for s in fuzzy))
+
+    # Free-text fallback for the filesystem resolver: shared ranking over
+    # name/when_to_use/description when slug/name/fuzzy matching finds
+    # nothing. Default agents select through Skillogy find_skill, which
+    # uses the same ranker. Single-token slug-like queries stay unresolved
+    # rather than guessing.
+    if " " not in q.strip():
+        return None
+    ranked = rank_skill_records(q, pool)
+    if not ranked:
+        return None
+    if len(ranked) == 1 or ranked[0].slug != ranked[1].slug:
+        return ranked[0]
+    return AmbiguousSkill(query=q, candidates=tuple(ranked[:5]))
 
 
 def list_skill_strings(registry: Iterable[SkillRecord], *, filter: str | None = None) -> list[str]:
@@ -235,6 +266,14 @@ def list_skill_strings(registry: Iterable[SkillRecord], *, filter: str | None = 
     return out
 
 
+def rank_skill_records(query: str, records: Iterable[SkillRecord]) -> list[SkillRecord]:
+    """Rank skill records with the scorer ``find_skill`` uses."""
+    from decepticon.skillogy.ranking import rank_skill_records as rank_shared
+
+    ranked = rank_shared(query, records)
+    return [record for record in ranked if isinstance(record, SkillRecord)]
+
+
 __all__ = [
     "AmbiguousSkill",
     "SKILL_PATH_PREFIX",
@@ -244,5 +283,6 @@ __all__ = [
     "iter_skill_records",
     "list_skill_strings",
     "normalize_slug",
+    "rank_skill_records",
     "resolve_skill",
 ]

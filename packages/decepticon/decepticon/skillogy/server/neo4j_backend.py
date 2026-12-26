@@ -527,15 +527,17 @@ class Neo4jBackend:
         - ``tactic_id``: anchors on a Tactic, follows ``HAS_TECHNIQUE`` to
           its techniques, then back to skills via ``IMPLEMENTS``.
 
-        ``query`` (free text) drives **ranking** via two legs fused with
-        reciprocal-rank fusion:
+        ``query`` (free text) gathers candidates via two legs fused with
+        reciprocal-rank fusion, then reorders those candidates with the
+        shared offline ranker in ``decepticon.skillogy.ranking``:
 
         - *lexical* — field-weighted term search over Skill metadata and body.
           Names and ``when_to_use`` triggers carry the strongest weights;
           body text provides lower-weight recall.
         - *semantic* — cosine k-NN over the per-skill embedding vector
           index, so a term nobody wrote in ``when_to_use`` can still find
-          the skill.
+          the skill. Hits the ranker cannot score stay after ranked hits
+          so a semantic-only match is kept.
 
         The semantic leg is **opt-in**: when no embeddings exist (the
         litellm proxy is unconfigured, or the corpus was never embedded),
@@ -631,10 +633,24 @@ class Neo4jBackend:
             # searchable query returning only ``["lexical"]`` hits is the
             # signal that embeddings are unavailable.
             leg = ["lexical"] if searchable else ["structured"]
-            return [{**rec, "matched_by": list(leg)} for rec in lexical[:limit]]
+            hits = [{**rec, "matched_by": list(leg)} for rec in lexical]
+            if searchable and query:
+                from decepticon.skillogy.ranking import rerank_find_hits
+
+                hits = rerank_find_hits(query, hits)
+            else:
+                hits = [{k: v for k, v in hit.items() if k != "when_to_use"} for hit in hits]
+            return hits[:limit]
 
         semantic = self._find_semantic(query_vec, structured, acl_clause, shared, cand_n)
-        return self._rrf_fuse(lexical, semantic, limit)
+        fused = self._rrf_fuse(lexical, semantic, max(limit, len(lexical) + len(semantic)))
+        if searchable and query:
+            from decepticon.skillogy.ranking import rerank_find_hits
+
+            fused = rerank_find_hits(query, fused)
+        else:
+            fused = [{k: v for k, v in hit.items() if k != "when_to_use"} for hit in fused]
+        return fused[:limit]
 
     # Shared RETURN tail so the lexical and semantic legs yield identical row
     # shapes (``score`` is appended by the semantic leg only and stripped at
@@ -644,7 +660,8 @@ class Neo4jBackend:
     )
     _RETURN_FIELDS = (
         "s.name AS name, s.path AS path, s.subdomain AS subdomain, "
-        "s.description AS description, matched_mitre, matched_tags"
+        "s.description AS description, coalesce(s.when_to_use, '') AS when_to_use, "
+        "matched_mitre, matched_tags"
     )
 
     def _find_lexical(

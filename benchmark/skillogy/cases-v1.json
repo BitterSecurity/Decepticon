@@ -178,6 +178,45 @@
       "expected_paths": [
         "/skills/standard/cloud/aws-iam-enum/SKILL.md"
       ]
+    },
+    {
+      "id": "web-ssti-analyst-canonical",
+      "query": "ssti template injection jinja2 twig freemarker",
+      "allowed_path_prefixes": [
+        "/skills/standard/"
+      ],
+      "expected_paths": [
+        "/skills/standard/analyst/ssti/SKILL.md"
+      ],
+      "forbidden_paths": [
+        "/skills/standard/exploit/web/ssti/SKILL.md"
+      ]
+    },
+    {
+      "id": "web-ssrf-exploit-canonical",
+      "query": "ssrf server side request forgery url fetch cloud metadata",
+      "allowed_path_prefixes": [
+        "/skills/standard/"
+      ],
+      "expected_paths": [
+        "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [
+        "/skills/standard/analyst/ssrf/SKILL.md"
+      ]
+    },
+    {
+      "id": "web-xxe-exploit-canonical",
+      "query": "xxe xml external entity soap dtd",
+      "allowed_path_prefixes": [
+        "/skills/standard/"
+      ],
+      "expected_paths": [
+        "/skills/standard/exploit/web/xxe/SKILL.md"
+      ],
+      "forbidden_paths": [
+        "/skills/standard/analyst/xxe/SKILL.md"
+      ]
     }
   ]
 }

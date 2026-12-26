@@ -74,6 +74,103 @@ def test_empty_both_legs() -> None:
     assert Neo4jBackend._rrf_fuse([], [], limit=10) == []
 
 
+def test_find_skill_reranks_lexical_hits_with_the_shared_ranker(monkeypatch) -> None:
+    """Default find_skill selection follows the shared ranker, not BM25 order."""
+    from decepticon.skillogy import embeddings
+    from decepticon.skillogy.ranking import rank_skill_records
+    from decepticon.tools.skills_registry import SkillRecord
+
+    be = Neo4jBackend.__new__(Neo4jBackend)
+    analyst = {
+        "name": "ssrf",
+        "path": "/skills/standard/analyst/ssrf/SKILL.md",
+        "subdomain": "web",
+        "description": "Hunt SSRF through taint analysis.",
+        "when_to_use": "ssrf taint url http client",
+    }
+    exploit = {
+        "name": "exploit-ssrf",
+        "path": "/skills/standard/exploit/web/ssrf/SKILL.md",
+        "subdomain": "web",
+        "description": "Exploit server-side URL fetching.",
+        "when_to_use": "ssrf url fetch cloud metadata imds gopher dns rebinding",
+    }
+    # Incoming lexical order puts the analyst skill first.
+    monkeypatch.setattr(
+        Neo4jBackend, "_find_lexical", lambda *a, **k: [dict(analyst), dict(exploit)]
+    )
+    monkeypatch.setattr(embeddings, "embed_text", lambda query: None)
+
+    query = "ssrf url fetch cloud metadata"
+    hits = be.find_skill(query=query, limit=2)
+
+    ranked = rank_skill_records(
+        query,
+        [
+            SkillRecord(
+                id=analyst["path"],
+                slug="ssrf",
+                name=analyst["name"],
+                description=analyst["description"],
+                source="",
+                when_to_use=analyst["when_to_use"],
+            ),
+            SkillRecord(
+                id=exploit["path"],
+                slug="ssrf",
+                name=exploit["name"],
+                description=exploit["description"],
+                source="",
+                when_to_use=exploit["when_to_use"],
+            ),
+        ],
+    )
+    assert [record.id for record in ranked][0] == exploit["path"]
+    assert [hit["path"] for hit in hits] == [record.id for record in ranked]
+    assert hits[0]["path"] != analyst["path"]
+    assert all("when_to_use" not in hit for hit in hits)
+    assert hits[0]["matched_by"] == ["lexical"]
+
+
+def test_find_skill_selects_exploit_ssrf_from_the_shipped_corpus(monkeypatch) -> None:
+    """cases-v1 exploit query selects the exploit skill, not the analyst skill."""
+    from pathlib import Path
+
+    from decepticon.skillogy import embeddings
+    from decepticon.tools.skills_registry import iter_skill_records
+
+    skills_root = Path(__file__).resolve().parents[3] / "decepticon" / "skills"
+    records = {record.id: record for record in iter_skill_records(skills_root)}
+    analyst = records["/skills/standard/analyst/ssrf/SKILL.md"]
+    exploit = records["/skills/standard/exploit/web/ssrf/SKILL.md"]
+    incoming = [
+        {
+            "name": analyst.name,
+            "path": analyst.id,
+            "subdomain": "web",
+            "description": analyst.description,
+            "when_to_use": analyst.when_to_use,
+        },
+        {
+            "name": exploit.name,
+            "path": exploit.id,
+            "subdomain": "web",
+            "description": exploit.description,
+            "when_to_use": exploit.when_to_use,
+        },
+    ]
+    be = Neo4jBackend.__new__(Neo4jBackend)
+    monkeypatch.setattr(
+        Neo4jBackend, "_find_lexical", lambda *a, **k: [dict(row) for row in incoming]
+    )
+    monkeypatch.setattr(embeddings, "embed_text", lambda query: None)
+
+    hits = be.find_skill(query="ssrf server side request forgery url fetch cloud metadata", limit=2)
+
+    assert [hit["path"] for hit in hits][0] == exploit.id
+    assert hits[0]["path"] != analyst.id
+
+
 def test_dedup_keeps_first_seen_record() -> None:
     # Same path in both legs: the lexical record (seen first) is kept, so the
     # output shape is the score-free one.
