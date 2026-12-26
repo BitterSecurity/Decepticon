@@ -17,7 +17,7 @@ use super::kg_record::{
 };
 
 const GUIDANCE: &str = "The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).";
-static KG_TOOL_LOCK: Mutex<()> = Mutex::const_new(());
+pub(super) static KG_TOOL_LOCK: Mutex<()> = Mutex::const_new(());
 const NODE_RESERVED: &[&str] = &[
     "engagement",
     "label",
@@ -28,7 +28,7 @@ const NODE_RESERVED: &[&str] = &[
     "_legacy_id",
 ];
 
-fn unavailable(detail: String) -> Value {
+pub(super) fn unavailable(detail: String) -> Value {
     json!({"error":"knowledge_graph_unavailable","detail":detail,"guidance":GUIDANCE})
 }
 
@@ -332,7 +332,7 @@ fn stripped_env(key: &str, default: &str) -> String {
         .to_owned()
 }
 
-fn health_connect_config() -> Result<(String, String, String, String), String> {
+pub(super) fn health_connect_config() -> Result<(String, String, String, String), String> {
     let uri = stripped_env("DECEPTICON_NEO4J_URI", "");
     let user = stripped_env("DECEPTICON_NEO4J_USER", "");
     let password = stripped_env("DECEPTICON_NEO4J_PASSWORD", "");

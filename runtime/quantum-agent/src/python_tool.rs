@@ -22,6 +22,11 @@ pub(crate) fn python_tool(
     parameters: &[(&str, Option<Value>)],
     body: ToolBody,
 ) -> ToolRef {
+    tool_with_schema(name, description, parameters_schema(parameters), body)
+}
+
+/// The argument schema for `(name, default)` parameters.
+pub(crate) fn parameters_schema(parameters: &[(&str, Option<Value>)]) -> Value {
     let mut properties = Map::new();
     let mut required = Vec::new();
     for (parameter, default) in parameters {
@@ -42,7 +47,7 @@ pub(crate) fn python_tool(
     if !required.is_empty() {
         schema["required"] = json!(required);
     }
-    tool_with_schema(name, description, schema, body)
+    schema
 }
 
 /// Builds a tool from a full argument schema.
@@ -310,6 +315,17 @@ pub(crate) mod parity {
         args: Value,
         workspace: Option<&Path>,
     ) -> String {
+        let state = workspace.map(|path| json!({"workspace_path": path.to_str().unwrap()}));
+        invoke_with_state(tools, name, args, state.unwrap_or_else(|| json!({}))).await
+    }
+
+    /// The same with these keys added to the run state.
+    pub(crate) async fn invoke_with_state(
+        tools: Vec<ToolRef>,
+        name: &str,
+        args: Value,
+        extra: Value,
+    ) -> String {
         let graph = build_agent(AgentBuild {
             model: Arc::new(GenericFakeChatModel::new([
                 messages::ai("", None, &[messages::ToolCall::new(name, args, "call-1")]),
@@ -329,8 +345,8 @@ pub(crate) mod parity {
         })
         .expect("graph");
         let mut state = json!({"messages":[{"role":"user","content":"go"}]});
-        if let Some(workspace) = workspace {
-            state["workspace_path"] = json!(workspace.to_str().unwrap());
+        for (key, value) in extra.as_object().unwrap() {
+            state[key] = value.clone();
         }
         let output = Arc::new(graph).invoke(state).await.expect("invoke").value;
         let message = output["messages"]

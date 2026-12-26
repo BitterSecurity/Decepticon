@@ -359,7 +359,7 @@ fn check_bracketed_netloc(netloc: &str) -> Result<(), String> {
     check_bracketed_host(hostname)
 }
 
-fn hostinfo(netloc: &str) -> (&str, Option<&str>) {
+pub(crate) fn hostinfo(netloc: &str) -> (&str, Option<&str>) {
     let hostinfo = netloc
         .rsplit_once('@')
         .map(|(_, host)| host)
@@ -378,7 +378,7 @@ fn hostinfo(netloc: &str) -> (&str, Option<&str>) {
     (hostname, port)
 }
 
-fn parse_port(port: &str) -> Result<u16, String> {
+pub(crate) fn parse_port(port: &str) -> Result<u16, String> {
     if port.chars().all(|ch| ch.is_ascii_digit()) && !port.is_empty() {
         let value: u32 = port.parse().map_err(|_| {
             format!(
@@ -398,7 +398,7 @@ fn parse_port(port: &str) -> Result<u16, String> {
     }
 }
 
-fn lowercase_hostname(hostname: &str) -> String {
+pub(crate) fn lowercase_hostname(hostname: &str) -> String {
     let (head, percent, zone) = match hostname.split_once('%') {
         Some((head, zone)) => (head, "%", zone),
         None => (hostname, "", ""),

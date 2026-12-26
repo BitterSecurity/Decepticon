@@ -42,8 +42,8 @@ fn value_error(message: &str) -> Fail {
     python_error("ValueError", message)
 }
 
-/// Splits a URL as Python's `urlparse` does; gives `(netloc, path)`.
-fn split_url(target: &str) -> Result<(String, String), Fail> {
+/// Splits a URL as Python's `urlsplit` does; gives `(scheme, netloc, rest)`.
+pub(crate) fn split_scheme(target: &str) -> Result<(String, String, String), Fail> {
     let cleaned: String = target
         .trim_start_matches(|ch: char| ch <= ' ')
         .chars()
@@ -64,6 +64,12 @@ fn split_url(target: &str) -> Result<(String, String), Fail> {
         None => ("", rest),
     };
     check_netloc(netloc)?;
+    Ok((scheme, netloc.into(), rest.into()))
+}
+
+/// Splits a URL as Python's `urlparse` does; gives `(netloc, path)`.
+fn split_url(target: &str) -> Result<(String, String), Fail> {
+    let (scheme, netloc, rest) = split_scheme(target)?;
     let mut path = rest.split(['?', '#']).next().unwrap_or("");
     if PARAMS_SCHEMES.contains(&scheme.as_str()) {
         let last_segment = path.rfind('/').unwrap_or(0);
@@ -72,8 +78,12 @@ fn split_url(target: &str) -> Result<(String, String), Fail> {
         }
     }
     // A target without a scheme is not a URL, even when it starts with `//`.
-    let netloc = if scheme.is_empty() { "" } else { netloc };
-    Ok((netloc.into(), path.into()))
+    let netloc = if scheme.is_empty() {
+        String::new()
+    } else {
+        netloc
+    };
+    Ok((netloc, path.into()))
 }
 
 fn check_netloc(netloc: &str) -> Result<(), Fail> {
