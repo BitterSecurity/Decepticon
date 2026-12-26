@@ -388,10 +388,8 @@ fn partial_fingerprints(node: &Node) -> Value {
         _ => String::new(),
     };
     let prop = |key: &str| node.props.get(key).map(python_str).unwrap_or_default();
-    let location = node
-        .props
-        .get("file")
-        .or_else(|| node.props.get("url"))
+    let location = prop_or_empty(&node.props, "file")
+        .or_else(|| prop_or_empty(&node.props, "url"))
         .map(python_str)
         .unwrap_or_default();
     let raw = [
@@ -632,6 +630,59 @@ mod tests {
                 ["uri"],
             format!("workspace/findings/{id}.md")
         );
+    }
+
+    #[test]
+    fn fingerprints_fall_through_falsy_file_to_url() {
+        for (label, file, url, expected) in [
+            (
+                "falsy-empty",
+                json!(""),
+                "/keep-url",
+                "9aae6fc249087366ed24d92199dd2005377094bdd5eb91c67819dd9d665041d8",
+            ),
+            (
+                "falsy-zero",
+                json!(0),
+                "/u",
+                "eb564fea94e0ae026e95ff1ad195ac4e3efe56720d8fde264b514db8444f4138",
+            ),
+            (
+                "falsy-false",
+                json!(false),
+                "/u",
+                "8bc55348cd473bf893eca64d89622a2036e1a917cc45bb1167c3ec835b329177",
+            ),
+            (
+                "null-file",
+                json!(null),
+                "/from-url",
+                "18f3ae28b7ed841143a8270e5280d32d7ffd5ba9e80f60bff5f049311636f505",
+            ),
+        ] {
+            let mut graph = KnowledgeGraph::default();
+            let node = Node::make(
+                "Vulnerability",
+                label,
+                label,
+                props(&[
+                    ("file", file),
+                    ("url", json!(url)),
+                    ("severity", json!("low")),
+                ]),
+            );
+            graph.nodes.insert(node.id.clone(), node);
+            let payload: Value = serde_json::from_str(&render_sarif(&graph, "eng-1")).unwrap();
+            let result = &payload["runs"][0]["results"][0];
+            assert_eq!(
+                result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+                url
+            );
+            assert_eq!(
+                result["partialFingerprints"]["decepticonStableHash"],
+                expected
+            );
+        }
     }
 
     #[tokio::test]
