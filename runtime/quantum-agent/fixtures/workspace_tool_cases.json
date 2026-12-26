@@ -1,0 +1,668 @@
+{
+ "specs": {
+  "finish_engagement": {
+   "description": "Complete the engagement with a structured final report.\n\nWHEN TO USE: Only when ALL testing is complete. This is the ONLY\nway to properly end an engagement. Will REFUSE to complete if:\n- Child agents are still active\n- Coverage has gaps\n- Attack chaining was not considered\n- Required report sections are empty\n\nArgs:\n    executive_summary: High-level summary for leadership\n    methodology: Testing methodology and scope\n    technical_analysis: Detailed technical findings analysis\n    recommendations: Prioritized remediation recommendations\n    attack_chaining_considered: Must be True — confirms you considered chaining findings\n    attack_chaining_notes: How you evaluated chaining confirmed findings",
+   "properties": {
+    "executive_summary": {
+     "type": "string"
+    },
+    "methodology": {
+     "type": "string"
+    },
+    "technical_analysis": {
+     "type": "string"
+    },
+    "recommendations": {
+     "type": "string"
+    },
+    "attack_chaining_considered": {
+     "type": "boolean",
+     "default": false
+    },
+    "attack_chaining_notes": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "executive_summary",
+    "methodology",
+    "technical_analysis",
+    "recommendations"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "finish_engagement",
+   "name": "clean workspace",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "finished": true,
+     "findings": 0,
+     "severity_counts": {},
+     "coverage_gaps_remaining": 0,
+     "open_frontier_remaining": 0,
+     "report_path": "<workspace>/final_report.json"
+    },
+    "files_after": {
+     "final_report.json": {
+      "status": "completed",
+      "completed_at": "<time>",
+      "completed_at_iso": "<time>",
+      "report": {
+       "executive_summary": "Résumé",
+       "methodology": "m",
+       "technical_analysis": "t",
+       "recommendations": "r"
+      },
+      "attack_chaining": {
+       "considered": true,
+       "notes": "none chain"
+      },
+      "findings_summary": {
+       "total": 0,
+       "severity_counts": {}
+      },
+      "coverage_gaps": [],
+      "open_frontier": []
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "blank sections",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": " \u001c\n",
+    "technical_analysis": "t",
+    "recommendations": "",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "required sections are empty",
+     "empty_sections": [
+      "methodology",
+      "recommendations"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "chaining not considered",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": false,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "attack_chaining_considered must be True",
+     "hint": "Before finishing, review all confirmed findings and genuinely consider whether any can be chained for higher impact. Set attack_chaining_considered=True and provide notes."
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "running agents",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"name\": \"recon\", \"status\": \"running\"}, \"b\": {\"id\": \"b\", \"status\": \"running\"}, \"c\": {\"id\": \"c\", \"status\": \"completed\"}}}"
+   },
+   "expected": {
+    "output": {
+     "error": "2 agents still active",
+     "active_agents": [
+      {
+       "id": "a",
+       "name": "recon"
+      },
+      {
+       "id": "b",
+       "name": null
+      }
+     ],
+     "hint": "Stop or wait for all agents to complete before finishing."
+    },
+    "files_after": {
+     "agents/graph.json": {
+      "agents": {
+       "a": {
+        "id": "a",
+        "name": "recon",
+        "status": "running"
+       },
+       "b": {
+        "id": "b",
+        "status": "running"
+       },
+       "c": {
+        "id": "c",
+        "status": "completed"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "stopped agents",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"id\": \"a\", \"status\": \"completed\"}}}"
+   },
+   "expected": {
+    "output": {
+     "finished": true,
+     "findings": 0,
+     "severity_counts": {},
+     "coverage_gaps_remaining": 0,
+     "open_frontier_remaining": 0,
+     "report_path": "<workspace>/final_report.json"
+    },
+    "files_after": {
+     "agents/graph.json": {
+      "agents": {
+       "a": {
+        "id": "a",
+        "status": "completed"
+       }
+      }
+     },
+     "final_report.json": {
+      "status": "completed",
+      "completed_at": "<time>",
+      "completed_at_iso": "<time>",
+      "report": {
+       "executive_summary": "Résumé",
+       "methodology": "m",
+       "technical_analysis": "t",
+       "recommendations": "r"
+      },
+      "attack_chaining": {
+       "considered": true,
+       "notes": "none chain"
+      },
+      "findings_summary": {
+       "total": 0,
+       "severity_counts": {}
+      },
+      "coverage_gaps": [],
+      "open_frontier": []
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "invalid JSON agent graph is ignored",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "agents/graph.json": "{"
+   },
+   "expected": {
+    "output": {
+     "finished": true,
+     "findings": 0,
+     "severity_counts": {},
+     "coverage_gaps_remaining": 0,
+     "open_frontier_remaining": 0,
+     "report_path": "<workspace>/final_report.json"
+    },
+    "files_after": {
+     "agents/graph.json": "{",
+     "final_report.json": {
+      "status": "completed",
+      "completed_at": "<time>",
+      "completed_at_iso": "<time>",
+      "report": {
+       "executive_summary": "Résumé",
+       "methodology": "m",
+       "technical_analysis": "t",
+       "recommendations": "r"
+      },
+      "attack_chaining": {
+       "considered": true,
+       "notes": "none chain"
+      },
+      "findings_summary": {
+       "total": 0,
+       "severity_counts": {}
+      },
+      "coverage_gaps": [],
+      "open_frontier": []
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "running agent without an id",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "agents/graph.json": "{\"agents\": {\"a\": {\"status\": \"running\"}}}"
+   },
+   "expected": {
+    "raises": "KeyError",
+    "files_after": {
+     "agents/graph.json": {
+      "agents": {
+       "a": {
+        "status": "running"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "agent graph that is a list",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "agents/graph.json": "[]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "agents/graph.json": []
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "follow-ups remain",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "coverage.json": "{\"entries\": [{\"surface\": \"/a\", \"risk_area\": \"idor\", \"outcome\": \"needs_follow_up\"}, {\"surface\": \"/b\", \"risk_area\": \"x\", \"outcome\": \"no_issue_found\"}]}"
+   },
+   "expected": {
+    "output": {
+     "error": "coverage follow-ups remain",
+     "coverage_gaps": [
+      {
+       "surface": "/a",
+       "risk_area": "idor"
+      }
+     ]
+    },
+    "files_after": {
+     "coverage.json": {
+      "entries": [
+       {
+        "surface": "/a",
+        "risk_area": "idor",
+        "outcome": "needs_follow_up"
+       },
+       {
+        "surface": "/b",
+        "risk_area": "x",
+        "outcome": "no_issue_found"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "open frontier wins over follow-ups",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "coverage.json": "{\"entries\": [{\"surface\": \"/a\", \"risk_area\": \"idor\", \"outcome\": \"needs_follow_up\"}], \"frontier\": {\"cells\": {\"1\": {\"id\": \"1\", \"surface\": \"/a\", \"risk_area\": \"r\"}, \"2\": {\"id\": \"2\", \"surface\": \"/b\", \"risk_area\": \"r\", \"vector\": \"v\", \"actor\": \"u\", \"state\": \"running\"}, \"3\": {\"state\": \"waived\"}, \"4\": \"text\", \"5\": {\"state\": null}}}}"
+   },
+   "expected": {
+    "output": {
+     "error": "coverage frontier has open cells",
+     "coverage_gaps": [
+      {
+       "surface": "/a",
+       "risk_area": "idor"
+      }
+     ],
+     "open_frontier": [
+      {
+       "id": "1",
+       "surface": "/a",
+       "risk_area": "r",
+       "vector": "",
+       "actor": "",
+       "state": "untested"
+      },
+      {
+       "id": "2",
+       "surface": "/b",
+       "risk_area": "r",
+       "vector": "v",
+       "actor": "u",
+       "state": "running"
+      }
+     ],
+     "hint": "Record evidence for each open cell with record_coverage, or waive it with waive_coverage_cell before finishing."
+    },
+    "files_after": {
+     "coverage.json": {
+      "entries": [
+       {
+        "surface": "/a",
+        "risk_area": "idor",
+        "outcome": "needs_follow_up"
+       }
+      ],
+      "frontier": {
+       "cells": {
+        "1": {
+         "id": "1",
+         "surface": "/a",
+         "risk_area": "r"
+        },
+        "2": {
+         "id": "2",
+         "surface": "/b",
+         "risk_area": "r",
+         "vector": "v",
+         "actor": "u",
+         "state": "running"
+        },
+        "3": {
+         "state": "waived"
+        },
+        "4": "text",
+        "5": {
+         "state": null
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "frontier cells that are a list",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "coverage.json": "{\"frontier\": {\"cells\": [1]}}"
+   },
+   "expected": {
+    "output": {
+     "finished": true,
+     "findings": 0,
+     "severity_counts": {},
+     "coverage_gaps_remaining": 0,
+     "open_frontier_remaining": 0,
+     "report_path": "<workspace>/final_report.json"
+    },
+    "files_after": {
+     "coverage.json": {
+      "frontier": {
+       "cells": [
+        1
+       ]
+      }
+     },
+     "final_report.json": {
+      "status": "completed",
+      "completed_at": "<time>",
+      "completed_at_iso": "<time>",
+      "report": {
+       "executive_summary": "Résumé",
+       "methodology": "m",
+       "technical_analysis": "t",
+       "recommendations": "r"
+      },
+      "attack_chaining": {
+       "considered": true,
+       "notes": "none chain"
+      },
+      "findings_summary": {
+       "total": 0,
+       "severity_counts": {}
+      },
+      "coverage_gaps": [],
+      "open_frontier": []
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "null frontier",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "coverage.json": "{\"frontier\": null}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "coverage.json": {
+      "frontier": null
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "follow-up without a surface",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "coverage.json": "{\"entries\": [{\"outcome\": \"needs_follow_up\"}]}"
+   },
+   "expected": {
+    "raises": "KeyError",
+    "files_after": {
+     "coverage.json": {
+      "entries": [
+       {
+        "outcome": "needs_follow_up"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "null entries",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "coverage.json": "{\"entries\": null}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "coverage.json": {
+      "entries": null
+     }
+    }
+   }
+  },
+  {
+   "tool": "finish_engagement",
+   "name": "severity counts skip deleted and unreadable findings",
+   "args": {
+    "executive_summary": "Résumé",
+    "methodology": "m",
+    "technical_analysis": "t",
+    "recommendations": "r",
+    "attack_chaining_considered": true,
+    "attack_chaining_notes": "none chain"
+   },
+   "files": {
+    "findings/vuln-1.json": "{\"severity\": \"high\"}",
+    "findings/vuln-2.json": "{\"severity\": \"high\", \"deleted\": false}",
+    "findings/vuln-3.json": "{\"severity\": \"low\", \"deleted\": 1}",
+    "findings/vuln-4.json": "{",
+    "findings/vuln-5.json": "[]",
+    "findings/vuln-6.json": "{}",
+    "findings/vuln-7.json": "{\"severity\": [\"x\"]}",
+    "findings/vuln-8.json": "{\"severity\": null}",
+    "findings/other.json": "{\"severity\": \"critical\"}"
+   },
+   "expected": {
+    "output": {
+     "finished": true,
+     "findings": 5,
+     "severity_counts": {
+      "high": 2,
+      "unknown": 1,
+      "null": 1
+     },
+     "coverage_gaps_remaining": 0,
+     "open_frontier_remaining": 0,
+     "report_path": "<workspace>/final_report.json"
+    },
+    "files_after": {
+     "final_report.json": {
+      "status": "completed",
+      "completed_at": "<time>",
+      "completed_at_iso": "<time>",
+      "report": {
+       "executive_summary": "Résumé",
+       "methodology": "m",
+       "technical_analysis": "t",
+       "recommendations": "r"
+      },
+      "attack_chaining": {
+       "considered": true,
+       "notes": "none chain"
+      },
+      "findings_summary": {
+       "total": 5,
+       "severity_counts": {
+        "high": 2,
+        "unknown": 1,
+        "null": 1
+       }
+      },
+      "coverage_gaps": [],
+      "open_frontier": []
+     },
+     "findings/other.json": {
+      "severity": "critical"
+     },
+     "findings/vuln-1.json": {
+      "severity": "high"
+     },
+     "findings/vuln-2.json": {
+      "severity": "high",
+      "deleted": false
+     },
+     "findings/vuln-3.json": {
+      "severity": "low",
+      "deleted": 1
+     },
+     "findings/vuln-4.json": "{",
+     "findings/vuln-5.json": [],
+     "findings/vuln-6.json": {},
+     "findings/vuln-7.json": {
+      "severity": [
+       "x"
+      ]
+     },
+     "findings/vuln-8.json": {
+      "severity": null
+     }
+    }
+   }
+  }
+ ]
+}
