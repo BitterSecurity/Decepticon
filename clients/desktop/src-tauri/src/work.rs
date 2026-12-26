@@ -175,7 +175,7 @@ impl WorkRuntime {
         }
     }
 
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(any(unix, windows))]
     async fn attach_client(&self) -> Option<Client> {
         let mut child = Command::new(&self.binary)
             .arg("--attach-endpoint")
@@ -210,7 +210,7 @@ impl WorkRuntime {
             .redirect(Policy::none())
             .no_proxy()
             .timeout(REQUEST_TIMEOUT);
-        #[cfg(target_os = "linux")]
+        #[cfg(unix)]
         {
             builder = builder.unix_socket(endpoint.endpoint.as_str());
         }
@@ -221,7 +221,7 @@ impl WorkRuntime {
         builder.build().ok()
     }
 
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(not(any(unix, windows)))]
     async fn attach_client(&self) -> Option<Client> {
         None
     }
@@ -263,11 +263,11 @@ impl WorkRuntime {
     }
 
     async fn start_owned(&self, attached: Option<&Client>) -> Result<Connection, String> {
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(unix, windows))]
         if attached.is_none() {
             return Err("Protected local Work endpoint unavailable".into());
         }
-        #[cfg(not(any(target_os = "linux", windows)))]
+        #[cfg(not(any(unix, windows)))]
         let _ = attached;
         let mut secret = [0u8; 32];
         getrandom::fill(&mut secret).map_err(|_| "Cannot create local work secret")?;
@@ -279,7 +279,7 @@ impl WorkRuntime {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
-            .kill_on_drop(cfg!(not(any(target_os = "linux", windows))))
+            .kill_on_drop(cfg!(not(any(unix, windows))))
             .spawn()
             .map_err(|_| "Cannot start local work service")?;
         let mut startup_guard = StartupGuard(Some(Connection::Owned(OwnedChild {
@@ -343,7 +343,7 @@ impl WorkRuntime {
                 }
             }
         }
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(unix, windows))]
         {
             let client = attached.expect("checked protected endpoint");
             let mut ready = false;
@@ -683,7 +683,7 @@ pub(crate) async fn work_intake_turn(
         .filter(|turn| turn.sequence == sequence))
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(unix, windows)))]
 mod tests {
     use super::*;
 

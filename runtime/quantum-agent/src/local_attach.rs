@@ -1,7 +1,7 @@
 //! OS-user authenticated local HTTP transport for Work operations.
 
-#[cfg(target_os = "linux")]
-mod linux {
+#[cfg(unix)]
+mod unix {
     use std::{
         io,
         os::unix::{
@@ -71,20 +71,53 @@ mod linux {
         let canonical = home.canonicalize()?;
         let digest = Sha256::digest(canonical.as_os_str().as_bytes());
         let hash = data_encoding::HEXLOWER.encode(&digest);
-        Ok(directory.join(format!("decepticon-work-{}.sock", &hash[..32])))
+        let path = directory.join(format!("decepticon-work-{}.sock", &hash[..32]));
+        if path.as_os_str().as_bytes().len() > socket_path_limit() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "unix socket path too long",
+            ));
+        }
+        Ok(path)
+    }
+
+    fn socket_path_limit() -> usize {
+        #[cfg(target_os = "macos")]
+        {
+            103
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            107
+        }
     }
 
     fn runtime_directory(uid: u32) -> io::Result<PathBuf> {
-        if let Ok(base) = std::fs::symlink_metadata("/run/user")
-            && base.is_dir()
-            && base.uid() == 0
-            && base.permissions().mode() & 0o022 == 0
+        #[cfg(target_os = "linux")]
         {
-            let directory = PathBuf::from(format!("/run/user/{uid}"));
-            if private_directory(&directory, uid).is_ok() {
+            if let Ok(base) = std::fs::symlink_metadata("/run/user")
+                && base.is_dir()
+                && base.uid() == 0
+                && base.permissions().mode() & 0o022 == 0
+            {
+                let directory = PathBuf::from(format!("/run/user/{uid}"));
+                if private_directory(&directory, uid).is_ok() {
+                    return Ok(directory);
+                }
+            }
+            linux_tmp_directory(uid)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            if let Some(directory) = private_tmp_root(uid)? {
                 return Ok(directory);
             }
+            sticky_tmp_directory(uid)
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn linux_tmp_directory(uid: u32) -> io::Result<PathBuf> {
         let temporary = std::fs::symlink_metadata("/tmp")?;
         if !temporary.is_dir()
             || temporary.uid() != 0
@@ -95,7 +128,46 @@ mod linux {
                 "unsafe runtime root",
             ));
         }
-        let directory = PathBuf::from(format!("/tmp/decepticon-work-{uid}"));
+        private_socket_directory(Path::new("/tmp"), uid)
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn private_tmp_root(uid: u32) -> io::Result<Option<PathBuf>> {
+        let Some(value) = std::env::var_os("TMPDIR") else {
+            return Ok(None);
+        };
+        let directory = PathBuf::from(value);
+        if !directory.is_absolute() {
+            return Ok(None);
+        }
+        if private_directory(&directory, uid).is_err() {
+            return Ok(None);
+        }
+        let probe = directory.join("decepticon-work-0123456789abcdef0123456789abcdef.sock");
+        if probe.as_os_str().as_bytes().len() > socket_path_limit() {
+            return Ok(None);
+        }
+        Ok(Some(directory))
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn sticky_tmp_directory(uid: u32) -> io::Result<PathBuf> {
+        let resolved = Path::new("/tmp").canonicalize()?;
+        let temporary = std::fs::symlink_metadata(&resolved)?;
+        if !temporary.is_dir()
+            || temporary.uid() != 0
+            || temporary.permissions().mode() & 0o1000 == 0
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "unsafe runtime root",
+            ));
+        }
+        private_socket_directory(&resolved, uid)
+    }
+
+    fn private_socket_directory(root: &Path, uid: u32) -> io::Result<PathBuf> {
+        let directory = root.join(format!("decepticon-work-{uid}"));
         match std::fs::DirBuilder::new().mode(0o700).create(&directory) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -154,12 +226,119 @@ mod linux {
     }
 
     pub use LocalListener as PlatformListener;
+
+    #[cfg(all(test, not(target_os = "linux")))]
+    mod tests {
+        use super::*;
+        use std::{
+            ffi::OsString,
+            os::unix::fs::PermissionsExt,
+            sync::{Mutex, MutexGuard},
+        };
+
+        static TMPDIR_LOCK: Mutex<()> = Mutex::new(());
+
+        struct TmpDirGuard {
+            previous: Option<OsString>,
+            _lock: MutexGuard<'static, ()>,
+        }
+
+        impl TmpDirGuard {
+            fn set(value: Option<&Path>) -> Self {
+                let lock = TMPDIR_LOCK
+                    .lock()
+                    .unwrap_or_else(|error| error.into_inner());
+                let previous = std::env::var_os("TMPDIR");
+                match value {
+                    Some(path) => unsafe { std::env::set_var("TMPDIR", path) },
+                    None => unsafe { std::env::remove_var("TMPDIR") },
+                }
+                Self {
+                    previous,
+                    _lock: lock,
+                }
+            }
+        }
+
+        impl Drop for TmpDirGuard {
+            fn drop(&mut self) {
+                match &self.previous {
+                    Some(value) => unsafe { std::env::set_var("TMPDIR", value) },
+                    None => unsafe { std::env::remove_var("TMPDIR") },
+                }
+            }
+        }
+
+        fn private_temp() -> tempfile::TempDir {
+            let directory = tempfile::tempdir().unwrap();
+            std::fs::set_permissions(directory.path(), std::fs::Permissions::from_mode(0o700))
+                .unwrap();
+            directory
+        }
+
+        #[test]
+        fn resolved_tmp_symlink_does_not_block_unix_endpoint() {
+            let home = tempfile::tempdir().unwrap();
+            let _guard = TmpDirGuard::set(None);
+            let socket = endpoint(home.path()).unwrap();
+            assert!(socket.as_os_str().as_bytes().len() <= socket_path_limit());
+            let parent = socket.parent().unwrap();
+            let metadata = std::fs::symlink_metadata(parent).unwrap();
+            assert!(metadata.is_dir());
+            assert_eq!(metadata.uid(), rustix::process::geteuid().as_raw());
+            assert_eq!(metadata.permissions().mode() & 0o077, 0);
+        }
+
+        #[test]
+        fn long_tmpdir_falls_back_to_resolved_sticky_temp() {
+            let home = tempfile::tempdir().unwrap();
+            let long_root = tempfile::tempdir().unwrap();
+            let long = long_root.path().join("x".repeat(80));
+            std::fs::create_dir(&long).unwrap();
+            std::fs::set_permissions(&long, std::fs::Permissions::from_mode(0o700)).unwrap();
+            let _guard = TmpDirGuard::set(Some(&long));
+            let socket = endpoint(home.path()).unwrap();
+            assert!(!socket.starts_with(&long));
+            assert!(socket.as_os_str().as_bytes().len() <= socket_path_limit());
+        }
+
+        #[test]
+        fn unsafe_tmpdir_is_rejected() {
+            let home = tempfile::tempdir().unwrap();
+            let relative = Path::new("relative-tmpdir");
+            let _relative = TmpDirGuard::set(Some(relative));
+            let socket = endpoint(home.path()).unwrap();
+            assert!(!socket.starts_with(relative));
+            drop(_relative);
+
+            let open = private_temp();
+            std::fs::set_permissions(open.path(), std::fs::Permissions::from_mode(0o777)).unwrap();
+            let _open = TmpDirGuard::set(Some(open.path()));
+            let socket = endpoint(home.path()).unwrap();
+            assert!(!socket.starts_with(open.path()));
+        }
+
+        #[test]
+        fn private_short_tmpdir_holds_the_socket() {
+            let home = tempfile::tempdir().unwrap();
+            let tmp = private_temp();
+            let probe = tmp
+                .path()
+                .join("decepticon-work-0123456789abcdef0123456789abcdef.sock");
+            if probe.as_os_str().as_bytes().len() > socket_path_limit() {
+                return;
+            }
+            let _guard = TmpDirGuard::set(Some(tmp.path()));
+            let socket = endpoint(home.path()).unwrap();
+            assert_eq!(socket.parent().unwrap(), tmp.path());
+        }
+    }
 }
 
-#[cfg(target_os = "linux")]
-pub use linux::PlatformListener as LocalListener;
-#[cfg(target_os = "linux")]
-pub use linux::endpoint as linux_endpoint;
+#[cfg(unix)]
+pub use unix::PlatformListener as LocalListener;
+#[cfg(unix)]
+pub use unix::endpoint as unix_endpoint;
 
 #[cfg(windows)]
 mod windows {
@@ -286,7 +465,7 @@ pub use windows::PlatformListener as LocalListener;
 #[cfg(windows)]
 pub use windows::endpoint as windows_endpoint;
 
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(unix, windows))]
 pub async fn serve_local(
     listener: LocalListener,
     store: crate::work_store::WorkStore,
@@ -302,7 +481,7 @@ pub async fn serve_local(
     .await
 }
 
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(unix, windows))]
 pub async fn serve_local_with_execution_runtime(
     listener: LocalListener,
     store: crate::work_store::WorkStore,

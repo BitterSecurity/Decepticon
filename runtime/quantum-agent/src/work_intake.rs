@@ -423,7 +423,7 @@ mod tests {
         server.abort();
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     #[tokio::test]
     async fn local_socket_provisions_and_persists_tool_free_reply() {
         let home = tempfile::tempdir().unwrap();
@@ -437,7 +437,7 @@ mod tests {
         let listener = crate::local_attach::LocalListener::bind(home.path())
             .await
             .unwrap();
-        let socket = crate::local_attach::linux_endpoint(home.path()).unwrap();
+        let socket = crate::local_attach::unix_endpoint(home.path()).unwrap();
         let server = tokio::spawn(async move {
             crate::local_attach::serve_local(listener, store, Some(engine), None)
                 .await
