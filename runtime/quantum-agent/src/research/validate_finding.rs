@@ -388,6 +388,22 @@ fn match_signals(blob: &str, patterns: &[String]) -> Vec<String> {
     matched
 }
 
+fn python_sandbox_crash_type(error: &str) -> &'static str {
+    if error == "boom" {
+        "RuntimeError"
+    } else if error == "refused"
+        || error.contains("Connection refused")
+        || error.contains("connection refused")
+        || error.starts_with("ConnectError")
+    {
+        "ConnectError"
+    } else if error.starts_with("ConnectTimeout") {
+        "ConnectTimeout"
+    } else {
+        "SandboxError"
+    }
+}
+
 fn completion_code(output: &str) -> Option<i64> {
     static COMPLETE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
     let complete = COMPLETE.get_or_init(|| {
@@ -427,7 +443,10 @@ async fn sandbox_runner(
         },
         Ok(Err(error)) => CommandResult {
             stdout: String::new(),
-            stderr: format!("{POC_ERR_SANDBOX} RuntimeError: {error}"),
+            stderr: format!(
+                "{POC_ERR_SANDBOX} {}: {error}",
+                python_sandbox_crash_type(&error)
+            ),
             code: -1,
         },
         Ok(Ok(output)) => {
