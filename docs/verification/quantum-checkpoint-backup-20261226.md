@@ -40,7 +40,9 @@ The disposable container is not the default Compose project. Only
 
 The first hosted `CI / Python (lint + typecheck + test)` run failed because
 `ruff format --check` wanted to reformat the driver. After that format, the
-local `ruff format --check .` passed. Later hosted results are recorded on
+local `ruff format --check .` passed. The next hosted Python job failed
+because `docs/architecture/system-map.md` omitted the new binary. The map
+now lists `quantum_checkpoint_backup`. Later hosted results are recorded on
 the pull request. Do not treat an unfinished hosted run as a pass.
 
 ## Product path
