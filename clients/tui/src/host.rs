@@ -3,6 +3,8 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
+use tokio::sync::Notify;
+
 use crate::api::{GraphApi, LangGraphClient, api_key};
 use crate::env::Env;
 use crate::error::Result;
@@ -16,6 +18,8 @@ pub struct Host {
     assistant_override: RefCell<String>,
     model_override: RefCell<String>,
     next_event: Cell<u64>,
+    /// Wakes the renderer after any state change.
+    pub redraw: Notify,
     /// Orders overlapping `/model` requests; only the newest may report.
     pub model_epoch: Cell<u64>,
 }
@@ -31,8 +35,14 @@ impl Host {
             assistant_override: RefCell::default(),
             model_override: RefCell::new(model),
             next_event: Cell::default(),
+            redraw: Notify::new(),
             model_epoch: Cell::default(),
         }))
+    }
+
+    /// Replace the session store's client before its first use.
+    pub fn use_threads(&self, client: Rc<dyn GraphApi>) -> bool {
+        self.threads.set(client).is_ok()
     }
 
     /// The session store's client, created on first use.

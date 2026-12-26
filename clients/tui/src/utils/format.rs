@@ -1,7 +1,5 @@
 //! Compact text for paths, durations and tool calls.
 
-use serde_json::Value;
-
 use crate::js;
 use crate::types::{Args, EventKind, Status};
 
@@ -170,7 +168,7 @@ fn primary_arg(tool: &str, args: &Args) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     fn args(value: Value) -> Args {
         value.as_object().cloned().unwrap_or_default()

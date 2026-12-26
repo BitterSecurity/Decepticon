@@ -1,0 +1,334 @@
+[
+ {
+  "notification": {
+   "seq": 1,
+   "kind": "detected",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli"
+   }
+  },
+  "en": "[Blue Cell] HIGH sqli detection. Request unknown, HTTP ?, incident inc-1. Real impact under investigation.",
+  "ko": "[Blue Cell] HIGH sqli 감지.  사건 inc-1. 실제 영향은 조사 중입니다.",
+  "details": "#1 · detected"
+ },
+ {
+  "notification": {
+   "seq": 2,
+   "kind": "detected",
+   "payload": {
+    "id": "bare"
+   }
+  },
+  "en": "[Blue Cell] UNKNOWN detection detection. Request unknown, HTTP ?, incident bare. Real impact under investigation.",
+  "ko": "[Blue Cell] UNKNOWN 탐지 감지.  사건 bare. 실제 영향은 조사 중입니다.",
+  "details": "#2 · detected"
+ },
+ {
+  "notification": {
+   "seq": 3,
+   "kind": "detected",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli",
+    "evidence": {
+     "method": "GET",
+     "uri": "/a",
+     "status": 404
+    }
+   }
+  },
+  "en": "[Blue Cell] HIGH sqli detection. Request GET /a, HTTP 404, incident inc-1. Real impact under investigation.",
+  "ko": "[Blue Cell] HIGH sqli 감지. GET /a 사건 inc-1. 실제 영향은 조사 중입니다.",
+  "details": "#3 · detected\n  Observed request: GET /a · HTTP 404"
+ },
+ {
+  "notification": {
+   "seq": 4,
+   "kind": "detected",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli",
+    "evidence": {
+     "uri": "/only"
+    }
+   }
+  },
+  "en": "[Blue Cell] HIGH sqli detection. Request /only, HTTP ?, incident inc-1. Real impact under investigation.",
+  "ko": "[Blue Cell] HIGH sqli 감지. /only 사건 inc-1. 실제 영향은 조사 중입니다.",
+  "details": "#4 · detected\n  Observed request: /only · HTTP ?"
+ },
+ {
+  "notification": {
+   "seq": 5,
+   "kind": "detected",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli",
+    "evidence": {
+     "message_excerpt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   }
+  },
+  "en": "[Blue Cell] HIGH sqli detection. Target log: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx incident inc-1. Real impact under investigation.",
+  "ko": "[Blue Cell] HIGH sqli 감지. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 사건 inc-1. 실제 영향은 조사 중입니다.",
+  "details": "#5 · detected\n  Log excerpt: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ },
+ {
+  "notification": {
+   "seq": 6,
+   "kind": "assessment",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli"
+   }
+  },
+  "en": "[Blue Cell investigation] incident inc-1: assessment ready. /alerts for details.",
+  "ko": "[Blue Cell 조사] 사건 inc-1: 평가가 준비되었습니다. /alerts에서 확인하세요.",
+  "details": "#6 · assessment"
+ },
+ {
+  "notification": {
+   "seq": 7,
+   "kind": "assessment",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli",
+    "analysis": "Confirmed."
+   }
+  },
+  "en": "[Blue Cell investigation] incident inc-1: Confirmed.",
+  "ko": "[Blue Cell 조사] 사건 inc-1: 평가가 준비되었습니다. /alerts에서 확인하세요.",
+  "details": "#7 · assessment\n  Assessment: Confirmed."
+ },
+ {
+  "notification": {
+   "seq": 8,
+   "kind": "assessment",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli",
+    "analysis": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+   }
+  },
+  "en": "[Blue Cell investigation] incident inc-1: word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word … (/alerts)",
+  "ko": "[Blue Cell 조사] 사건 inc-1: 평가가 준비되었습니다. /alerts에서 확인하세요.",
+  "details": "#8 · assessment\n  Assessment: word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word"
+ },
+ {
+  "notification": {
+   "seq": 9,
+   "kind": "analysis_error",
+   "payload": {
+    "id": "inc-1",
+    "severity": "high",
+    "rule_id": "sqli",
+    "error": "timeout"
+   }
+  },
+  "en": "[Blue Cell] incident inc-1 automatic investigation did not complete. Retry with /blue analyze.",
+  "ko": "[Blue Cell] 사건 inc-1의 자동 조사가 완료되지 않았습니다. /blue analyze로 다시 시도하세요.",
+  "details": "#9 · analysis error\n  Error: timeout"
+ },
+ {
+  "notification": {
+   "seq": 10,
+   "kind": "watch_alert",
+   "payload": {
+    "id": "w",
+    "analysis": "Needs review.",
+    "evidence": {
+     "event_seqs": [
+      7,
+      9
+     ]
+    }
+   }
+  },
+  "en": "[Blue Cell] UNKNOWN standing-watch alert. Evidence events 7, 9, incident w.\n  Assessment: Needs review.",
+  "ko": "[Blue Cell] UNKNOWN 상시 감시 경보. 근거 이벤트 7, 9, 사건 w.",
+  "details": "#10 · watch alert\n  Evidence events: 7, 9\n  Assessment: Needs review."
+ },
+ {
+  "notification": {
+   "seq": 11,
+   "kind": "watch_alert",
+   "payload": {
+    "id": "w",
+    "severity": "medium",
+    "evidence": {
+     "event_seqs": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ]
+    }
+   }
+  },
+  "en": "[Blue Cell] MEDIUM standing-watch alert. Evidence events 1, 2, 3, 4, 5, 6, 7, 8, …, incident w.",
+  "ko": "[Blue Cell] MEDIUM 상시 감시 경보. 근거 이벤트 1, 2, 3, 4, 5, 6, 7, 8, …, 사건 w.",
+  "details": "#11 · watch alert\n  Evidence events: 1, 2, 3, 4, 5, 6, 7, 8, …"
+ },
+ {
+  "notification": {
+   "seq": 12,
+   "kind": "watch_alert",
+   "payload": {
+    "id": "w",
+    "evidence": {
+     "event_seqs": []
+    }
+   }
+  },
+  "en": "[Blue Cell] UNKNOWN standing-watch alert. Evidence events ?, incident w.",
+  "ko": "[Blue Cell] UNKNOWN 상시 감시 경보. 근거 이벤트 ?, 사건 w.",
+  "details": "#12 · watch alert"
+ },
+ {
+  "notification": {
+   "seq": 13,
+   "kind": "watch_error",
+   "payload": {
+    "id": "g",
+    "start_seq": 10,
+    "end_seq": 12,
+    "error": "agent unavailable"
+   }
+  },
+  "en": "[Blue Cell] events 10–12 –AI watch failed. agent unavailable",
+  "ko": "[Blue Cell] 이벤트 10–12 AI 감시 실패. agent unavailable",
+  "details": "#13 · watch error\n  Event window: 10–12\n  Error: agent unavailable"
+ },
+ {
+  "notification": {
+   "seq": 14,
+   "kind": "watch_error",
+   "payload": {
+    "id": "g",
+    "start_seq": 10
+   }
+  },
+  "en": "[Blue Cell] events 10–? –AI watch failed. Check the watch state.",
+  "ko": "[Blue Cell] 이벤트 10–? AI 감시 실패. 감시 상태를 확인하세요.",
+  "details": "#14 · watch error\n  Event window: 10–?"
+ },
+ {
+  "notification": {
+   "seq": 15,
+   "kind": "watch_error",
+   "payload": {
+    "id": "g"
+   }
+  },
+  "en": "[Blue Cell] events ?–? –AI watch failed. Check the watch state.",
+  "ko": "[Blue Cell] 이벤트 ?–? AI 감시 실패. 감시 상태를 확인하세요.",
+  "details": "#15 · watch error"
+ },
+ {
+  "notification": {
+   "seq": 16,
+   "kind": "coverage_gap",
+   "payload": {
+    "id": "c",
+    "reason": "collector_restarted"
+   }
+  },
+  "en": "[Blue Cell] Collector restarted. Review the persisted collection counters and recent target events for observation continuity.",
+  "ko": "[Blue Cell] 관측 공백: 수집기가 재시작되었습니다. 수집 카운터와 최근 이벤트의 연속성을 확인하세요.",
+  "details": "#16 · coverage gap\n  Reason: collector_restarted"
+ },
+ {
+  "notification": {
+   "seq": 17,
+   "kind": "coverage_gap",
+   "payload": {
+    "id": "c",
+    "reason": "receiver_state_replaced"
+   }
+  },
+  "en": "[Blue Cell] Receiver store was replaced or reset. Verify the continuity of prior observations.",
+  "ko": "[Blue Cell] 관측 공백: 수신 저장소가 교체되거나 초기화되었습니다. 이전 관측 기록의 연속성을 확인하세요.",
+  "details": "#17 · coverage gap\n  Reason: receiver_state_replaced"
+ },
+ {
+  "notification": {
+   "seq": 18,
+   "kind": "coverage_gap",
+   "payload": {
+    "id": "c",
+    "reason": "collector_data_loss"
+   }
+  },
+  "en": "[Blue Cell] Coverage gap: the collection pipeline dropped records. See /blue metrics for details. The absence of attacks in this window cannot be established.",
+  "ko": "[Blue Cell] 관측 공백: 수집 과정에서 기록이 유실되었습니다. /blue metrics에서 확인하세요. 이 구간에 공격이 없었다고 판단할 수 없습니다.",
+  "details": "#18 · coverage gap\n  Reason: collector_data_loss"
+ },
+ {
+  "notification": {
+   "seq": 19,
+   "kind": "coverage_gap",
+   "payload": {
+    "id": "c",
+    "reason": "collector_data_loss",
+    "counters": {
+     "dropped": 2,
+     "skipped": 1.5
+    }
+   }
+  },
+  "en": "[Blue Cell] Coverage gap: the collection pipeline dropped records. dropped=2, skipped=1.5 The absence of attacks in this window cannot be established.",
+  "ko": "[Blue Cell] 관측 공백: 수집 과정에서 기록이 유실되었습니다. /blue metrics에서 확인하세요. 이 구간에 공격이 없었다고 판단할 수 없습니다.",
+  "details": "#19 · coverage gap\n  Reason: collector_data_loss\n  Counters: dropped=2, skipped=1.5"
+ },
+ {
+  "notification": {
+   "seq": 20,
+   "kind": "coverage_gap",
+   "payload": {
+    "id": "c",
+    "reason": "other",
+    "counters": {}
+   }
+  },
+  "en": "[Blue Cell] Coverage gap: the target log collector or receiver is not responding. Check /blue status.",
+  "ko": "[Blue Cell] 관측 공백: 수집기 또는 수신기가 응답하지 않습니다. /blue status에서 확인하세요.",
+  "details": "#20 · coverage gap\n  Reason: other\n  Counters: "
+ },
+ {
+  "notification": {
+   "seq": 21,
+   "kind": "coverage_gap",
+   "payload": {
+    "id": "c"
+   }
+  },
+  "en": "[Blue Cell] Coverage gap: the target log collector or receiver is not responding. Check /blue status.",
+  "ko": "[Blue Cell] 관측 공백: 수집기 또는 수신기가 응답하지 않습니다. /blue status에서 확인하세요.",
+  "details": "#21 · coverage gap"
+ },
+ {
+  "notification": {
+   "seq": 22,
+   "kind": "coverage_restored",
+   "payload": {
+    "id": "c"
+   }
+  },
+  "en": "[Blue Cell] Collector responded again. Previous coverage gaps cannot be assumed absent.",
+  "ko": "[Blue Cell] 수집기가 다시 응답합니다. 이전 관측 공백은 여전히 확인이 필요합니다.",
+  "details": "#22 · coverage restored"
+ }
+]

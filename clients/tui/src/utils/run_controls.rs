@@ -46,7 +46,8 @@ impl RunControls {
     }
 }
 
-fn valid_model(id: &str) -> bool {
+/// Whether text is a safe model identifier.
+pub fn valid_model(id: &str) -> bool {
     MODEL_ID
         .as_ref()
         .is_some_and(|pattern| pattern.is_match(id))

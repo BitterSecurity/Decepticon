@@ -35,6 +35,9 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs", "process"] }
 
+[target.'cfg(not(unix))'.dependencies]
+same-file = "1"
+
 [dev-dependencies]
 axum = "0.8"
 tempfile = "3"
