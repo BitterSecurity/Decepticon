@@ -1,0 +1,471 @@
+{
+ "python": [
+  "decepticon.tools.ad.tools:AD_TOOLS"
+ ],
+ "specs": {
+  "adcs_audit": {
+   "description": "Deprecated. Prefer ``bhce_cypher`` over BHCE-ingested ADCS data.\n\nCertipy JSON parsing remains available for runs where BHCE wasn't\nused, but BHCE's PostProcessedRelationships covers ESC1-13 +\nGoldenCert + TrustedForNTAuth more comprehensively than this\noffline analyser.",
+   "properties": {
+    "certipy_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "certipy_json"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "adcs_audit",
+   "name": "empty_object",
+   "args": {
+    "certipy_json": "{}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "malformed_json",
+   "args": {
+    "certipy_json": "{bad"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "certipy output must be JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "non_dict_json",
+   "args": {
+    "certipy_json": "[]"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc1",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"User\": {\"Certificate Name Flag\": [\"ENROLLEE_SUPPLIES_SUBJECT\"], \"Extended Key Usage\": [\"Client Authentication\"], \"Enrollment Rights\": [\"Domain Users\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "User",
+      "esc": "ESC1",
+      "severity": "critical",
+      "detail": "Template lets low-priv users supply the subject AND has client-auth EKU. Impersonate any domain account by enrolling with altSubjectName=Administrator."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc2",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"AnyP\": {\"Extended Key Usage\": [\"Any Purpose\"], \"Enrollment Rights\": [\"Authenticated Users\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "AnyP",
+      "esc": "ESC2",
+      "severity": "high",
+      "detail": "Any Purpose EKU enabled for low-priv enrollees. Certificate is usable for code signing, smart card logon, and client auth."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc3",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"Agent\": {\"Extended Key Usage\": [\"Certificate Request Agent\"], \"Enrollment Rights\": [\"Domain Users\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "Agent",
+      "esc": "ESC3",
+      "severity": "high",
+      "detail": "Certificate Request Agent EKU with low-priv enrollment — enrollment agent abuse candidate."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc4",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"Weak\": {\"Write Dacl Principals\": [\"Authenticated Users\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "Weak",
+      "esc": "ESC4",
+      "severity": "high",
+      "detail": "Template ACL grants Write* to a low-priv group. Attacker can rewrite the template to ESC1/ESC2 and then enroll."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc9_no_security_ext",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"NoSec\": {\"no_security_extension\": true, \"Extended Key Usage\": [\"Smart Card Logon\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "NoSec",
+      "esc": "ESC9",
+      "severity": "high",
+      "detail": "CT_FLAG_NO_SECURITY_EXTENSION set with authentication EKU — certificate mapping may allow UPN/DNS impersonation when StrongCertificateBindingEnforcement < 2"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc9_flag_str_hex",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"Flag\": {\"msPKI-Enrollment-Flag\": \"0x80000\", \"Extended Key Usage\": [\"Client Authentication\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "Flag",
+      "esc": "ESC9",
+      "severity": "high",
+      "detail": "CT_FLAG_NO_SECURITY_EXTENSION set with authentication EKU — certificate mapping may allow UPN/DNS impersonation when StrongCertificateBindingEnforcement < 2"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc13",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"Oid\": {\"issuance_policies\": [\"1.3.6.1.4.1.311.21.8\"], \"Enrollment Rights\": [\"Domain Users\"], \"msDS-OIDToGroupLink\": \"CN=VIP,OU=Groups,DC=corp\"}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "Oid",
+      "esc": "ESC13",
+      "severity": "high",
+      "detail": "Issuance policy OID linked to group 'CN=VIP,OU=Groups,DC=corp' — enrolling in this template grants group membership via OID link"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc6_san_flag",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"User Specified SAN\": [\"Enabled\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC6",
+      "severity": "critical",
+      "detail": "CA has EDITF_ATTRIBUTESUBJECTALTNAME2 enabled — any user can request a certificate with a SAN of another principal (domain-wide impersonation)."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc6_editf_true",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"EDITF_ATTRIBUTESUBJECTALTNAME2\": true}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC6",
+      "severity": "critical",
+      "detail": "CA has EDITF_ATTRIBUTESUBJECTALTNAME2 enabled — any user can request a certificate with a SAN of another principal (domain-wide impersonation)."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc8_http",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"Web Enrollment\": [\"http://ca.corp/certsrv\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC8",
+      "severity": "high",
+      "detail": "Web Enrollment reachable over HTTP — NTLM relay candidate. Pair with PetitPotam / PrinterBug for account takeover."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc7_manageca",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"ManageCA Principals\": [\"Domain Users\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC7",
+      "severity": "high",
+      "detail": "Vulnerable CA ACL — low-priv principal has ManageCA rights. Attacker can flip EDITF_ATTRIBUTESUBJECTALTNAME2 or add new officers."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc7_managecerts",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"ManageCertificates Principals\": [\"Everyone\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC7",
+      "severity": "high",
+      "detail": "Vulnerable CA ACL — low-priv principal has ManageCertificates rights. Attacker can approve pending certificate requests."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc7_access_only",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"Access Rights\": [\"Users\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC7",
+      "severity": "high",
+      "detail": "Vulnerable CA ACL — low-priv principal has CA access rights."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc7_access_suppressed",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"Access Rights\": [\"Users\"], \"ManageCA Principals\": [\"Domain Users\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC7",
+      "severity": "high",
+      "detail": "Vulnerable CA ACL — low-priv principal has ManageCA rights. Attacker can flip EDITF_ATTRIBUTESUBJECTALTNAME2 or add new officers."
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc10_upn",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"CertificateMappingMethods\": 4}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC10",
+      "severity": "high",
+      "detail": "CertificateMappingMethods includes UPN mapping (0x4) — allows certificate-based impersonation via UPN mismatch"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc10_no",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"CertificateMappingMethods\": 2}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc11_disabled",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"IF_ENFORCEENCRYPTICERTREQUEST\": false}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "corp-CA",
+      "esc": "ESC11",
+      "severity": "high",
+      "detail": "IF_ENFORCEENCRYPTICERTREQUEST disabled — NTLM relay to ICPR endpoint possible"
+     }
+    ],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "esc11_null_skip",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"corp-CA\": {\"enforce_encryption_icpr\": null}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "template_falsy_value",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"T\": null}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "ca_falsy_value",
+   "args": {
+    "certipy_json": "{\"Certificate Authorities\": {\"CA\": null}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [],
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "eku_type_error",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"T\": {\"Extended Key Usage\": 5}}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "enroll_attr_error",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"T\": {\"Certificate Name Flag\": [\"ENROLLEE_SUPPLIES_SUBJECT\"], \"Extended Key Usage\": [\"Client Authentication\"], \"Enrollment Rights\": [123]}}}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "adcs_audit",
+   "name": "multi",
+   "args": {
+    "certipy_json": "{\"Certificate Templates\": {\"User\": {\"Certificate Name Flag\": [\"ENROLLEE_SUPPLIES_SUBJECT\"], \"Extended Key Usage\": [\"Client Authentication\"], \"Enrollment Rights\": [\"Domain Users\"]}, \"Weak\": {\"Write Owner Principals\": [\"Users\"]}}, \"Certificate Authorities\": {\"corp-CA\": {\"Web Enrollment\": [\"http://ca/certsrv\"], \"ManageCA Principals\": [\"Everyone\"]}}}"
+   },
+   "files": {},
+   "expected": {
+    "output": [
+     {
+      "template": "User",
+      "esc": "ESC1",
+      "severity": "critical",
+      "detail": "Template lets low-priv users supply the subject AND has client-auth EKU. Impersonate any domain account by enrolling with altSubjectName=Administrator."
+     },
+     {
+      "template": "Weak",
+      "esc": "ESC4",
+      "severity": "high",
+      "detail": "Template ACL grants Write* to a low-priv group. Attacker can rewrite the template to ESC1/ESC2 and then enroll."
+     },
+     {
+      "template": "corp-CA",
+      "esc": "ESC8",
+      "severity": "high",
+      "detail": "Web Enrollment reachable over HTTP — NTLM relay candidate. Pair with PetitPotam / PrinterBug for account takeover."
+     },
+     {
+      "template": "corp-CA",
+      "esc": "ESC7",
+      "severity": "high",
+      "detail": "Vulnerable CA ACL — low-priv principal has ManageCA rights. Attacker can flip EDITF_ATTRIBUTESUBJECTALTNAME2 or add new officers."
+     }
+    ],
+    "files_after": {}
+   }
+  }
+ ]
+}

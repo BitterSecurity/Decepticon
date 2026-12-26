@@ -69,8 +69,8 @@
     ],
     "quantum_api": [
       {"path":"assets/work_quantum_api_contract.json","sha256":"fb26687923c8de995d43c1ee9cd6e25940a1480c3a1ee330f62936f5e1dc27ef"},
-      {"path":"Cargo.toml","sha256":"d2988d1c600315c565b79e7fb0ad4022c33852ab2093f5a0d652f66a6cc0a798"},
-      {"path":"Cargo.lock","sha256":"17ca83df47650680244cf76d94be6e538ff42a8a88205b75d08837f0b0da81d4"},
+      {"path":"Cargo.toml","sha256":"0f048a6a102ac7089007e6645dc950ac46fd43e1ec69186665f77749355b9017"},
+      {"path":"Cargo.lock","sha256":"64d5484506858d9ed9a5dbb83fd1c749c22a5eb6f6db1a3f9edf77481f8f72f4"},
       {"path":"vendor/quantum-agent-api/Cargo.toml","sha256":"174205bb0fc57468b9e14c718023615ffc6f18f835e699467893f47bba0eb3ec"},
       {"path":"vendor/quantum-agent-api/src/a2a.rs","sha256":"c78bc46aa9cc4dd2f248c07183ef64c5443908633d68af0626a5f5c672f91a6b"},
       {"path":"vendor/quantum-agent-api/src/a2ui.rs","sha256":"3c33242cd642387d23027fe06f88aff37b67eaeaac296638b51eb1038b152583"},

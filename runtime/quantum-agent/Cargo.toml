@@ -16,7 +16,6 @@ quantum-agent-sdk = "=0.0.1"
 openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "2b9b535669d7348d109ca3193a8114eb30d53435" }
 encoding_rs = "0.8"
 futures = "0.3"
-miniz_oxide = "0.9"
 prost-types = "0.14"
 regex = "1"
 fancy-regex = "0.19.2"
@@ -26,11 +25,13 @@ data-encoding = "2"
 hmac = "0.12"
 indexmap = { version = "2.14.2", features = ["serde"] }
 jsonschema = { version = "0.58.6", default-features = false }
+miniz_oxide = "0.9"
 neo4rs = { version = "=0.8.0", features = ["json"] }
 ipnet = "2"
 jsonwebtoken = "10"
 sha1 = "0.10"
 chrono = "0.4"
+crc = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 serde_yaml = "0.9"

@@ -97,6 +97,39 @@ impl Json {
             Json::Object(_) => "dict",
         }
     }
+
+    /// Convert to a serde value for callers that analyse parsed JSON.
+    /// Non-finite floats (`NaN`/`Infinity`/`-Infinity`, which Python's
+    /// `json.loads` accepts but serde cannot represent) map to `null`.
+    pub(crate) fn to_value(&self) -> Value {
+        match self {
+            Json::Null | Json::NaN | Json::Inf | Json::NegInf => Value::Null,
+            Json::Bool(flag) => Value::Bool(*flag),
+            Json::Int(digits) => digits
+                .parse::<i64>()
+                .map(Value::from)
+                .or_else(|_| digits.parse::<f64>().map(Value::from))
+                .unwrap_or(Value::Null),
+            Json::Float(number) => {
+                serde_json::Number::from_f64(*number).map_or(Value::Null, Value::Number)
+            }
+            Json::String(text) => Value::String(text.clone()),
+            Json::Array(items) => Value::Array(items.iter().map(Json::to_value).collect()),
+            Json::Object(fields) => Value::Object(
+                fields
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.to_value()))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+/// Parse `text` as Python's `json.loads` does, returning a serde value or the
+/// exact `JSONDecodeError` message string Python would raise. Shared with the
+/// ADCS tool, which embeds that message verbatim.
+pub(crate) fn parse_python_json(text: &str) -> Result<Value, String> {
+    parse_json(text).map(|value| value.to_value())
 }
 
 pub fn create_finding(
