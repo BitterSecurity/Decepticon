@@ -51,9 +51,7 @@ class CandidateIdentityTest(unittest.TestCase):
             for service, image in identity.SERVICES.items()
         }
         self.services["langgraph"]["entrypoint"] = ["/bin/sh", "-ec"]
-        self.services["langgraph"]["command"] = [
-            "exec decepticon-quantum-server --host 0.0.0.0 --port 2024"
-        ]
+        self.services["langgraph"]["command"] = [identity.LIVE_LANGGRAPH_SCRIPT]
         self.services["time-window-resumer"]["entrypoint"] = ["decepticon-time-window-resume"]
         self.services["time-window-resumer"]["command"] = [
             "--watch",
@@ -186,6 +184,15 @@ class CandidateIdentityTest(unittest.TestCase):
             f"l=langgraph; d=dev; $l $d --host 0.0.0.0 --port 2024 &\n{server}",
             f"$$(printf '\\154anggraph') dev --host 0.0.0.0 --port 2024 &\n{server}",
             self.nested_eval(9) + f" &\n{server}",
+            "echo bGFuZ2dyYXBoIGRldiAtLWhvc3QgMC4wLjAuMCAtLXBvcnQgMjAyNA== | base64 -d | sh &\n"
+            + server,
+            "echo '4202 trop-- 0.0.0.0 tsoh-- ved hparggnal' | rev | sh &\n" + server,
+            "printf '\\154\\141\\156\\147\\147\\162\\141\\160\\150\\040\\144\\145\\166\\040\\055\\055\\150\\157\\163\\164"
+            "\\040\\060\\056\\060\\056\\060\\056\\060\\040\\055\\055\\160\\157\\162\\164\\040\\062\\060\\062\\064\\012'"
+            " | sh &\n" + server,
+            "awk 'BEGIN{system(\"langgraph dev --host 0.0.0.0 --port 2024 &\")}'\n" + server,
+            "perl -e 'system(\"langgraph dev --host 0.0.0.0 --port 2024 &\")'\n" + server,
+            f"decepticon-langgraph dev --host 0.0.0.0 --port 2024 &\n{server}",
         ):
             with self.subTest(command=command):
                 self.services["langgraph"]["command"] = [command]

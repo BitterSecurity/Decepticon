@@ -16,6 +16,18 @@ SERVICES = {
     "time-window-resumer": "decepticon-quantum-agent",
     "skillogy": "decepticon-skillogy",
 }
+LIVE_LANGGRAPH_SCRIPT = """
+test -r /run/secrets/decepticon_litellm_key ||
+{ echo 'Quantum model key is unreadable' >&2; exit 1; };
+if test -e /var/run/decepticon-ops.sock; then
+  test -S /var/run/decepticon-ops.sock &&
+  test -r /var/run/decepticon-ops.sock &&
+  test -w /var/run/decepticon-ops.sock ||
+  { echo 'OpsControl socket is inaccessible to the Quantum runtime user' >&2; exit 1; };
+fi;
+exec decepticon-quantum-server --host 0.0.0.0 --port 2024
+"""
+LIVE_LANGGRAPH_COMMAND = "/bin/sh -ec\n" + LIVE_LANGGRAPH_SCRIPT
 
 
 def sha(path):
@@ -86,13 +98,19 @@ def uses_python_runtime(text):
     return False
 
 
+def rendered_words(text):
+    try:
+        return shlex.split(text, posix=True)
+    except ValueError:
+        return None
+
+
 def has_langgraph_dev(text):
-    if "$" in text or "`" in text:
+    words = rendered_words(text)
+    expected = rendered_words(LIVE_LANGGRAPH_COMMAND)
+    if words is None or expected is None:
         return True
-    tokens = command_tokens(text)
-    if tokens is None:
-        return True
-    return "langgraph" in tokens and "dev" in tokens
+    return words != expected
 
 
 def require_quantum_commands(services):
