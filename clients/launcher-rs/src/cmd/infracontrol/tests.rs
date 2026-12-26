@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use super::command;
 use super::supervisor::{read_pid, wait_for_socket, write_compose_overlay};
 use crate::internal::platform::testenv::TestEnv;
 

@@ -2,7 +2,8 @@
 
 mod help_ux;
 
-use super::infracontrol;
+use super::legacy_credentials::ensure_bhce_for_command;
+use super::{doctor, infracontrol, logs, mcp, skill};
 use crate::cobra::{self, Command, Failure, Flag};
 use crate::internal::ui;
 
@@ -40,7 +41,13 @@ Manage the stack and installation:
 Run 'decepticon <command> --help' for details on a command.";
 
 fn subcommands() -> Vec<Command> {
-    vec![infracontrol::command()]
+    vec![
+        doctor::command(),
+        infracontrol::command(),
+        logs::command(),
+        mcp::command(),
+        skill::command(),
+    ]
 }
 
 /// The whole command line of the launcher.
@@ -52,6 +59,7 @@ pub fn command() -> Command {
         .version(format!("Decepticon {}\n", version()))
         .before(|call| {
             ui::set_disable_mouse(call.bool("no-mouse"));
+            ensure_bhce_for_command(call);
             Ok(())
         });
     for flag in flags() {
