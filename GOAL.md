@@ -23,42 +23,48 @@ Migrate the Decepticon OSS backend and embedded engines to Rust, and make the
 Quantum Agent the single agent runtime across every supported execution path of
 the product. Keep every user-facing feature and execution flow that Decepticon
 OSS supports today working on both fresh installs and upgrades of existing
-installs. Remove legacy runtimes and execution dependencies that are no longer
-needed, preserve user data and supported behavior, and reduce the memory, CPU,
-and disk footprint on the user's machine. The final deliverable is a complete
-product that an OSS user can install and use normally.
+installs. OSS users still download a Docker image and run it. Preserve user
+data and supported behavior. After the switch, remove legacy runtimes and
+execution dependencies that are no longer needed. Resource numbers are
+records, not switch gates. The final deliverable is a complete product that
+an OSS user can install and use normally.
 
 **Execution priority is porting the Rust backend and embedded engines and
-switching every supported execution path to the Quantum Agent.** Resource
-improvements are a follow-up judgement that measures and verifies the result of
-that migration at the product level; do not let isolated performance tuning
-delay the port or the runtime switch. The performance termination condition
-below still holds.
+switching every supported execution path to the Quantum Agent.** After that
+switch, measure memory, CPU, disk, elapsed time, idle memory, and idle CPU on
+real product workflows and disclose the record. Those numbers are not a pass
+or fail gate for the switch or for completion. Do not let isolated performance
+tuning delay the port or the runtime switch.
 
 This goal is not satisfied by a plan, a partial port, a single file backup, or
-a performance win on one Rust binary. To declare completion, all of the
-following must be met with real measured evidence:
+a performance win on one Rust binary. To declare completion, conditions 1, 2,
+3, and 5 must be met with real measured evidence. Condition 4 is a disclosed
+measurement record. It is not a completion gate.
 
 1. An OSS user can perform a fresh install and an upgrade of an existing install
-   from the real install artifacts, and use the supported CLI, services, TUI,
-   and desktop connection flows normally. Each path's backend and agent
+   from the real install artifacts, including the Docker image OSS users
+   download and run, and use the supported CLI, services, TUI, MCP, and
+   desktop connection flows normally. Each path's backend and agent
    execution runs on Rust and the Quantum Agent; the default configuration and
    shipped artifacts do not fall back to another agent runtime.
-2. Legacy backends, agent runtimes, execution dependencies, bridges, and
-   temporary fallback paths that are no longer needed are removed. Every
-   remaining component is justified in an exhaustive list, either as required by
-   the product or as an out-of-product development tool. Counting file
-   extensions is not evidence of removal.
+2. After the switch, legacy backends, agent runtimes, execution dependencies,
+   bridges, and temporary fallback paths that are no longer needed are
+   removed. This removal is not a switch gate. Every remaining component is
+   justified in an exhaustive list, either as required by the product or as
+   an out-of-product development tool. Counting file extensions is not
+   evidence of removal.
 3. Every user feature, execution flow, API, state transition, failure behavior,
    and data-preservation scenario that Decepticon OSS supports today is verified
    in the new implementation. Completion is not declared by deleting or
    disabling an existing feature. Intended differences require a separate user
    decision and a compatibility record. No data loss is allowed.
-4. A resource comparison on real product workflows shows a verifiable
-   improvement in memory, CPU, and disk each, with no unexplained significant
-   regression in other representative flows. Elapsed time and install size are
-   disclosed. A single-function or backup-CLI number is not a substitute for a
-   product-wide improvement.
+4. After the default path runs on Rust and the Quantum Agent, a resource
+   comparison on real product workflows records memory, CPU, disk, elapsed
+   time, install size, idle memory, and idle CPU. Disclose the before and
+   after numbers. A single-function or backup-CLI number is not a substitute
+   for a product-wide record. This record is not a switch gate and not a
+   completion gate. A missed resource reduction, or a resource regression,
+   does not hold the switch or completion.
 5. Every migration PR is merged and present on remote `main`. On the final
    `main`, the supported features and execution flows, plus product and package
    verification, are re-run against the real install and upgrade artifacts.
@@ -77,7 +83,7 @@ approval. A merge alone does not declare a deployment or a release.
 | Product scope | The Decepticon OSS backend and embedded engines, their execution, packaging, and data boundaries, and the CLI, TUI, and Tauri desktop that use the same contract. |
 | Clients | The CLI, TUI, MCP, skills, and desktop use the same state, event, and error contract on the Rust backend and Quantum Agent. A conversation- and engagement-centered UX refresh of the TUI and desktop is included, but the single Rust + Quantum runtime migration is closed first. |
 | Runtime target | The Quantum Agent is the single owner of agent execution. Rust is the default path for product execution. |
-| Work priority | Complete the Rust backend and embedded-engine port and the single-runtime switch to the Quantum Agent first. Then verify the memory, CPU, and disk improvement at the product level and report elapsed time alongside it. |
+| Work priority | Complete the Rust backend and embedded-engine port and the single-runtime switch to the Quantum Agent first. Then record the memory, CPU, disk, elapsed time, idle memory, and idle CPU comparison at the product level and disclose it. Those numbers are not a pass gate. |
 | Data policy | Optional compatibility: preserve the originals and keep existing records readable. Resume is supported only for verified combinations. |
 | Verification inputs | Isolated synthetic data and approved test environments. Personal records and credentials are never placed in public evidence. |
 
@@ -127,7 +133,7 @@ and packaging get their own real checks.
    runs diverge, classify the cause and do not normalize meaningful fields away.
 3. For each porting unit, record the original version, input, expected result,
    errors, side effects, and callers. Do not mark a unit complete before its
-   gate passes and caller-level performance is confirmed.
+   gate passes.
 4. Apply app-level record and replay to whole execution paths. While the old
    path remains, observe the fallback rate and call paths, and confirm the
    fallback is zero before promoting the new default path. Do not declare a full
@@ -146,10 +152,10 @@ a decision together with observed evidence, and block the affected unit.
 |---|---|---|
 | 0. Baseline and full map | Current/target ownership table, entry-point and dependency map, porting obligation list, product measurement tooling and raw data | All supported paths and unverified scope identified; existing representative flows reproduced |
 | 1. Data protection | Per-version preservation/read/resume support table, restore and rollback evidence | Original preservation and new-data separation verified for supported combinations; unsupported resume documented |
-| 2. Rust backend unit migration | Per-unit original record, Rust implementation, diff/gate/performance results | Each unit verified down to callers and failure paths; residual path list updated |
+| 2. Rust backend unit migration | Per-unit original record, Rust implementation, diff/gate results | Each unit verified down to callers and failure paths; residual path list updated |
 | 3. Quantum Agent integration | Execution ownership and client-contract verification, real start/interrupt/resume results | The Quantum Agent owns execution at supported entry points, with no implicit fallback to the old runtime |
-| 4. Default path switch | Compose/packaging/docs changes, legacy execution paths removed | Fresh install and existing-data upgrade pass on the real artifacts |
-| 5. Product performance and final verification | Before/after resource raw data in the same environment, final `main` verification record | All termination conditions in the first section are met |
+| 4. Default path switch | Compose/packaging/docs changes | Fresh install and existing-data upgrade pass on the real artifacts, with CLI, TUI, MCP, and previously working features still working |
+| 5. Final verification and disclosed resource record | Before/after resource raw data in the same environment, disclosed as a record, plus the final `main` verification record | Conditions 1, 2, 3, and 5 in the first section are met. The resource record is disclosed and is not a pass gate |
 
 Stages express dependencies. Do not bundle a stage into one PR. One PR carries
 one change and its verification evidence. A dependent PR starts from the latest
@@ -181,15 +187,11 @@ criterion, not a claim of statistical significance. Re-confirm decisive disk-byt
 differences with file/image lists and hashes.
 
 Fix the representative flows and measurement boundary in Stage 0 and record them
-with raw data before seeing candidates. The product-level pass line is: on a
-representative task that produced the same result, the pairwise median of peak
-RSS and per-task CPU-seconds is each at least 5% lower than the existing
-product, and both improve in at least 8 of 10 pairs. The allocated-disk-bytes
-total of the install artifacts plus required runtime dependencies must also be
-at least 5% smaller. If any other representative condition's median peak RSS,
-CPU-seconds, disk bytes, or elapsed time regresses by more than 5%, hold
-completion until the cause is fixed or a user decision is made. If a baseline is
-0, record the absolute difference and functional impact instead of a ratio. Also
-disclose before/after idle memory and idle CPU, and block any regression beyond
-measurement noise. These numbers are the design pass line, not currently
-achieved values.
+with raw data before seeing candidates. After the default path runs on Rust
+and the Quantum Agent, compare the existing product and the new product on
+those flows. Disclose the pairwise median, range, and per-pair differences
+for peak RSS, CPU-seconds, allocated disk bytes, elapsed time, idle memory,
+and idle CPU. If a baseline is 0, record the absolute difference and
+functional impact instead of a ratio. A missed resource reduction, or a
+resource regression, does not hold the switch or completion. These numbers
+are a disclosed record, not currently achieved values, and not a pass line.

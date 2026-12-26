@@ -167,3 +167,103 @@ def test_script_refuses_local_model_commands(tmp_path: Path) -> None:
         assert "local-model" in str(exc)
     else:
         raise AssertionError("local model command was not refused")
+
+
+def _product_performance(runner: object) -> dict[str, object]:
+    matches = [item for item in runner.results if item["id"] == "product-performance"]
+    assert len(matches) == 1
+    return matches[0]
+
+
+def _mark_feature_parity(runner: object) -> None:
+    runner.add("synthetic-1", "1", "pass", "synthetic feature-parity condition 1")
+    runner.add("synthetic-2", "2", "pass", "synthetic feature-parity condition 2")
+    runner.add("synthetic-3", "3", "pass", "synthetic feature-parity condition 3")
+
+
+def test_quantum_missing_evidence_records_condition_4_without_requiring_it(
+    tmp_path: Path,
+) -> None:
+    runner = goal_self_check.Runner(ROOT, tmp_path)
+    goal_self_check.check_performance(runner, "quantum", None)
+    item = _product_performance(runner)
+    assert item["condition"] == "4"
+    assert item["verdict"] == "fail"
+    assert item["required"] is False
+
+
+def test_quantum_empty_evidence_records_condition_4_without_requiring_it(
+    tmp_path: Path,
+) -> None:
+    evidence = tmp_path / "empty"
+    evidence.mkdir()
+    runner = goal_self_check.Runner(ROOT, tmp_path)
+    goal_self_check.check_performance(runner, "quantum", evidence)
+    item = _product_performance(runner)
+    assert item["condition"] == "4"
+    assert item["verdict"] == "fail"
+    assert item["required"] is False
+
+
+def test_quantum_pairs_json_records_condition_4_without_requiring_it(
+    tmp_path: Path,
+) -> None:
+    evidence = tmp_path / "pairs"
+    evidence.mkdir()
+    (evidence / "pairs.json").write_text("[]\n", encoding="utf-8")
+    runner = goal_self_check.Runner(ROOT, tmp_path)
+    goal_self_check.check_performance(runner, "quantum", evidence)
+    item = _product_performance(runner)
+    assert item["condition"] == "4"
+    assert item["verdict"] == "fail"
+    assert item["required"] is False
+
+
+def test_python_langgraph_records_condition_4_without_requiring_it(
+    tmp_path: Path,
+) -> None:
+    runner = goal_self_check.Runner(ROOT, tmp_path)
+    goal_self_check.check_performance(runner, "python-langgraph", None)
+    item = _product_performance(runner)
+    assert item["condition"] == "4"
+    assert item["verdict"] == "fail"
+    assert item["required"] is False
+
+
+def test_feature_parity_pass_is_not_failed_by_condition_4(tmp_path: Path) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    pairs = tmp_path / "pairs"
+    pairs.mkdir()
+    (pairs / "pairs.json").write_text("[]\n", encoding="utf-8")
+    cases: list[tuple[str, str, Path | None]] = [
+        ("quantum", "none", None),
+        ("quantum", "empty", empty),
+        ("quantum", "pairs", pairs),
+        ("python-langgraph", "none", None),
+    ]
+    for kind, label, evidence in cases:
+        out = tmp_path / f"run-{kind}-{label}"
+        out.mkdir()
+        runner = goal_self_check.Runner(ROOT, out)
+        _mark_feature_parity(runner)
+        goal_self_check.check_performance(runner, kind, evidence)
+        unmet = goal_self_check.unmet_required_conditions(runner.results, {"1", "2", "3"})
+        assert unmet == []
+        runner.add(
+            "conditions-1-to-3",
+            "5",
+            "fail" if unmet else "pass",
+            "GOAL.md conditions 1-3 are unmet" if unmet else "GOAL.md conditions 1-3 passed",
+        )
+        assert goal_self_check.overall_verdict(runner.results) == "pass"
+
+
+def test_required_condition_2_fail_still_fails_overall(tmp_path: Path) -> None:
+    runner = goal_self_check.Runner(ROOT, tmp_path)
+    _mark_feature_parity(runner)
+    runner.add("legacy-python-agent-removed", "2", "fail", "default path still starts Python")
+    goal_self_check.check_performance(runner, "quantum", None)
+    unmet = goal_self_check.unmet_required_conditions(runner.results, {"1", "2", "3"})
+    assert unmet == ["2"]
+    assert goal_self_check.overall_verdict(runner.results) == "fail"

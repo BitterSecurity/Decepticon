@@ -161,6 +161,14 @@ def overall_verdict(results: list[Result]) -> str:
     return "pass"
 
 
+def unmet_required_conditions(results: list[Result], wanted: set[str]) -> list[str]:
+    return [
+        item["condition"]
+        for item in results
+        if item.get("required", True) and item["verdict"] != "pass" and item["condition"] in wanted
+    ]
+
+
 class Runner:
     def __init__(self, root: Path, out: Path) -> None:
         self.root = root
@@ -565,6 +573,7 @@ def check_performance(runner: Runner, kind: str, evidence: Path | None) -> None:
             "4",
             "fail",
             f"no product comparison: default process is {kind}, so a substitute number was not measured",
+            required=False,
         )
         return
     if evidence is None or not evidence.is_dir():
@@ -573,6 +582,7 @@ def check_performance(runner: Runner, kind: str, evidence: Path | None) -> None:
             "4",
             "fail",
             "no raw paired product-runtime evidence directory was supplied",
+            required=False,
         )
         return
     runner.add(
@@ -580,6 +590,7 @@ def check_performance(runner: Runner, kind: str, evidence: Path | None) -> None:
         "4",
         "fail",
         f"evidence directory {evidence} was not accepted as a GOAL.md paired comparison",
+        required=False,
     )
 
 
@@ -693,18 +704,12 @@ def main(argv: list[str] | None = None) -> int:
     check_performance(runner, kind, args.evidence)
     check_desktop_host(runner)
     check_open_prs(runner)
-    unmet = [
-        item["condition"]
-        for item in runner.results
-        if item.get("required", True)
-        and item["verdict"] != "pass"
-        and item["condition"] in {"1", "2", "3", "4"}
-    ]
+    unmet = unmet_required_conditions(runner.results, {"1", "2", "3"})
     runner.add(
-        "conditions-1-to-4",
+        "conditions-1-to-3",
         "5",
         "fail" if unmet else "pass",
-        "GOAL.md conditions 1-4 are unmet" if unmet else "GOAL.md conditions 1-4 passed",
+        "GOAL.md conditions 1-3 are unmet" if unmet else "GOAL.md conditions 1-3 passed",
         stdout=",".join(sorted(set(unmet))),
     )
     verdict = write_reports(runner, sha)

@@ -49,8 +49,10 @@ default-path evidence remains the Stage 0 and A0 measurement records.
 - A CLI engagement and a desktop Work item are the same Engagement.
 - OpenShell remains the single permission and RoE boundary.
 - A3 required ports: graphs, tools, middleware, optional Blue autobot.
-  Conditional ports, only on a measured win or to keep Python off the
-  desktop install: MCP, diagnostics, headless CLI, skill-knowledge service.
+  MCP, diagnostics, headless CLI, and the skill-knowledge service must still
+  work after the switch. Port those units when the switch needs them,
+  including when leaving them unported would force a Python install onto the
+  desktop. Do not gate those ports on a measured win.
 
 Until A5, the default product path stays Python/LangGraph. Quantum
 Compose, Quantum local CLI, and the desktop `work_server` are preview
