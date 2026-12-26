@@ -150,13 +150,14 @@ def _builtin_detectors() -> list[tuple[str, _Detector]]:
         return _BUILTINS
     try:
         from langchain.agents.middleware._redaction import (
+            PIIMatch,
             detect_email,
             detect_ip,
             detect_mac_address,
             detect_url,
         )
 
-        def _wrap(fn: Callable[[str], list[dict[str, Any]]]) -> _Detector:
+        def _wrap(fn: Callable[[str], list[PIIMatch]]) -> _Detector:
             def detect(text: str) -> list[tuple[int, int, str]]:
                 return [(m["start"], m["end"], m["value"]) for m in fn(text)]
 

@@ -31,10 +31,11 @@ from deepagents.backends.protocol import (
     ReadResult,
 )
 
+from decepticon.backends.daemon_client import SandboxDaemonClient
 from decepticon.backends.http_transport import HTTPTransportSandbox
 
 _DEFAULT_SANDBOX_URL = "http://localhost:9999"
-_openshell_resolver: Callable[[Any], HTTPTransportSandbox] | None = None
+_openshell_resolver: Callable[[Any], SandboxDaemonClient] | None = None
 
 
 class _UnboundOpenShellSandbox(HTTPTransportSandbox):
@@ -91,7 +92,7 @@ class _UnboundOpenShellSandbox(HTTPTransportSandbox):
         return GrepResult(error=None, matches=[], truncated=False)
 
 
-def configure_openshell_resolver(resolver: Callable[[Any], HTTPTransportSandbox] | None) -> None:
+def configure_openshell_resolver(resolver: Callable[[Any], SandboxDaemonClient] | None) -> None:
     """Install a TRUSTED host resolver, never one supplied by agent config.
 
     It must authenticate owner/run/custody, resolve the opaque binding reference
@@ -224,8 +225,8 @@ def _resolve_endpoint(config: Any = None) -> tuple[str, str | None]:
     return url, token
 
 
-def build_sandbox_backend(config: Any = None) -> HTTPTransportSandbox:
-    """Build the HTTP-transport sandbox backend.
+def build_sandbox_backend(config: Any = None) -> SandboxDaemonClient:
+    """Build the daemon client for the selected sandbox provider.
 
     ``config`` — an optional run ``RunnableConfig``. When provided its
     ``configurable.sandbox_url`` / ``sandbox_token`` take precedence over the
@@ -251,7 +252,8 @@ def build_sandbox_backend(config: Any = None) -> HTTPTransportSandbox:
     present; otherwise ``SANDBOX_URL`` / ``SANDBOX_TOKEN`` apply.
 
     Returns:
-        An ``HTTPTransportSandbox`` instance pointed at the daemon URL.
+        An admitted ``OpenShellSandbox`` for the OpenShell provider, an unbound
+        construction placeholder, or a provider-selected daemon client.
 
     Env:
         SANDBOX_URL

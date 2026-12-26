@@ -423,7 +423,7 @@ def test_host_provider_cannot_be_downgraded_by_run_config(admitted, monkeypatch)
     monkeypatch.setenv("DECEPTICON_SANDBOX_PROVIDER", "openshell")
     with pytest.raises(RuntimeError, match="downgrade"):
         factory.build_sandbox_backend(
-            {"configurable": {"sandbox_provider": "http", "sandbox_url": "http://wrong"}}
+            {"configurable": {"sandbox_provider": "docker", "sandbox_url": "http://wrong"}}
         )
     resolver.assert_not_called()
 
