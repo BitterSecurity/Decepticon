@@ -9,6 +9,7 @@ pub mod export_session;
 pub mod format;
 pub mod group_events;
 pub mod keyboard_help;
+pub mod markdown;
 pub mod run_controls;
 pub mod session_question;
 pub mod terminal_text;
