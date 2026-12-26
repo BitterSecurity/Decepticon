@@ -47,13 +47,13 @@ def truncate(text: str, limit: int) -> str:
 
 
 def webhook_url(mode: str) -> str | None:
-    secret_name = WEBHOOK_ENV[mode]
-    value = env(secret_name).strip()
+    env_name = WEBHOOK_ENV[mode]
+    value = env(env_name).strip()
     if not value:
-        print(f"{secret_name} is unset; skipping Discord notification.")
+        print("Discord webhook is unset; skipping notification.")
         return None
     if not value.startswith(WEBHOOK_PREFIXES):
-        print(f"{secret_name} is not a Discord webhook URL; skipping.")
+        print("Discord webhook is not a Discord URL; skipping notification.")
         return None
     return value
 

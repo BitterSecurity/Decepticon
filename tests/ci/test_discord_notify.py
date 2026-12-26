@@ -55,7 +55,8 @@ def run_blocks(workflow: dict[Any, Any]) -> list[str]:
 def test_unset_secret_skips_without_failing() -> None:
     result = run_notify("pr-merged", {"DISCORD_CONTRIBUTE_WEBHOOK": ""})
     assert result.returncode == 0
-    assert "DISCORD_CONTRIBUTE_WEBHOOK is unset" in result.stdout
+    assert "Discord webhook is unset" in result.stdout
+    assert "DISCORD_CONTRIBUTE_WEBHOOK" not in result.stdout
     assert result.stderr == ""
 
 
