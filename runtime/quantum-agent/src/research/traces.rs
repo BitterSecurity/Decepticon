@@ -184,15 +184,11 @@ fn clamp_limit(limit: i64, max: i64) -> usize {
 fn excerpt(content: &str, query: &str, max_chars: usize) -> String {
     let flat = content.split_whitespace().collect::<Vec<_>>().join(" ");
     let chars: Vec<char> = flat.chars().collect();
-    let index = if query.is_empty() {
-        None
-    } else {
-        let lower_flat: String = flat.to_lowercase();
-        let lower_query = query.to_lowercase();
-        lower_flat
-            .find(&lower_query)
-            .map(|byte| lower_flat[..byte].chars().count())
-    };
+    let lower_flat: String = flat.to_lowercase();
+    let lower_query = query.to_lowercase();
+    let index = lower_flat
+        .find(&lower_query)
+        .map(|byte| lower_flat[..byte].chars().count());
     let Some(index) = index else {
         return chars.iter().take(max_chars).collect();
     };
@@ -715,6 +711,29 @@ mod tests {
                 .unwrap()
                 .contains("second note")
         );
+    }
+
+    #[test]
+    fn coordination_brief_empty_query_appends_ellipsis_past_160() {
+        let workspace = tempfile::tempdir().unwrap();
+        append(workspace.path(), "short-1", &"A".repeat(160));
+        let short = parse(&agent_coordination_brief(Some(workspace.path())));
+        let short_excerpt = short["recent"][0]["latest"]["excerpt"].as_str().unwrap();
+        assert_eq!(short_excerpt.chars().count(), 160);
+        assert!(!short_excerpt.ends_with("..."));
+
+        append(workspace.path(), "long-1", &"A".repeat(161));
+        let long = parse(&agent_coordination_brief(Some(workspace.path())));
+        let long_row = long["recent"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["session_id"] == "long-1")
+            .unwrap();
+        let long_excerpt = long_row["latest"]["excerpt"].as_str().unwrap();
+        assert_eq!(long_excerpt.chars().count(), 163);
+        assert!(long_excerpt.ends_with("..."));
+        assert_eq!(&long_excerpt[..160], "A".repeat(160));
     }
 
     #[test]
