@@ -1,0 +1,57 @@
+Examples:
+  /mode      /mode red approve
+  /scope     /scope import <file> --confirm
+  /resume    /resume
+  /export    /export markdown ./findings.md
+  /blue      /blue up 127.0.0.1:3000
+
+Commands — Meta:
+  /help                                                                                                                   Show available commands and shortcuts (also /?)
+  /quit                                                                                                                   Exit Decepticon CLI (also /exit)
+
+Commands — Session:
+  /clear                                                                                                                  Start a fresh conversation; preserve saved sessions (also /new)
+  /file <path>                                                                                                            Load a prompt from a file and send it (also /f)
+  /resume [thread-id]                                                                                                     Choose a saved session and continue its conversation (also /r, /continue)
+  /sessions [all | legacy]                                                                                                Find conversations in this engagement
+  /queue [clear]                                                                                                          Edit or remove waiting messages
+  /export [markdown | json] [path]                                                                                        Export the current conversation without overwriting files
+
+Commands — Model & agents:
+  /model [<model-id> | clear]                                                                                             Show or change the LLM model for this session
+  /agent [<name> | clear]                                                                                                 Show or switch the active orchestrator for this session
+
+Commands — Stack & plugins:
+  /plugins [enable|disable <bundle>]                                                                                      List or toggle agent plugin bundles (also /plugin, /플러그인)
+
+Commands — Mode & scope:
+  /mode [intake | plan | red | blue]                                                                                      Switch Intake, Plan, Red, or Blue conversation
+  /scope import <file> --confirm                                                                                          Import an operator-provided engagement scope (create-only)
+
+Commands — Blue monitoring:
+  /blue <inbox|bookmarks|bookmark|unbookmark|status|verify|sources|events|incidents|metrics|up|engagement|analyze|stop>   Review Blue incidents and manage the local sensor
+  /status                                                                                                                 Show mode, session, connection and Blue monitoring state
+  /alerts [incident-id]                                                                                                   Open the grouped Blue incident inbox
+
+Commands — Diagnostics:
+  /doctor                                                                                                                 Inspect this session's scope, ROE, workflow pins, model and budget (read-only)
+
+Commands — Other:
+  /plan                                                                                                                   Enter optional Plan mode (same as /mode plan)
+  /shortcuts                                                                                                              Show keyboard shortcuts
+  /version                                                                                                                Show the running Decepticon version and CLI runtime (also /about)
+  /pwd                                                                                                                    Show the target workspace and CLI process directory (also /cwd)
+  /tui [fullscreen | inline]                                                                                              Choose fullscreen controls or native scrollback
+  /mouse [on | off]                                                                                                       Enable mouse controls or preserve native selection
+  /answer                                                                                                                 Return to the pending question
+
+Shortcuts:
+Enter send · Shift+Enter / Alt+Enter / Ctrl+J newline · \ then Enter newline
+↑/↓ history or multiline movement · ←/→ move · Home/End line start/end
+Ctrl+←/→ / Alt+B/F move by word · Backspace/Delete remove a character
+Ctrl/Alt+Backspace delete previous word · Ctrl+Delete / Alt+D delete next word
+Ctrl+A/E line start/end · Ctrl+K/U cut to line end/start · Ctrl+W cut previous token
+Ctrl+Y paste last cut · Ctrl+_ undo · Ctrl+R search history · Ctrl+G external editor
+Tab complete · Alt+P model picker · Ctrl+O transcript · ? show/hide this help
+Esc close menu/search first; otherwise pause active run · send a follow-up to continue · /resume sessions
+Ctrl+C pause; twice cancel · idle Ctrl+C clear/exit · empty Ctrl+D twice exit

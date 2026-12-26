@@ -185,6 +185,7 @@ async fn shares_one_ten_second_deadline_between_metadata_and_server_cancellation
         tokio::time::sleep(Duration::from_millis(3990)).await;
         assert!(!switching.is_finished());
         tokio::time::sleep(Duration::from_millis(15)).await;
+        assert!(switching.is_finished());
         assert!(!switching.await.expect("switch"));
         assert!(signal.is_aborted());
         assert_eq!(

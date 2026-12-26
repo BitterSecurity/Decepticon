@@ -1,6 +1,8 @@
 //! Graph registration, role purpose and Blue readiness;
 //! ported from `assistantGraph.test.ts` and `rolePurpose.test.ts`.
 
+use std::rc::Rc;
+
 use decepticon_tui::commands::assistant_graph::assistant_graph_registered;
 use decepticon_tui::commands::blue::service::blue_monitor_ready;
 use decepticon_tui::commands::role_purpose::role_purpose;
@@ -8,6 +10,7 @@ use serde_json::json;
 
 use crate::common::{Server, reply_json};
 use crate::host;
+use crate::screen::{Screen, run};
 
 #[tokio::test]
 async fn finds_a_graph_only_in_a_successful_well_formed_listing() {
@@ -97,4 +100,20 @@ async fn blue_needs_both_the_monitor_and_the_sensor() {
         assert_eq!(blue_monitor_ready(&host).await, ready);
     }
     assert_eq!(up.requests()[0].url, "/metrics");
+}
+
+/// From `convenience.test.ts`.
+#[tokio::test]
+async fn shows_the_workspace_and_the_process_directory() {
+    let screen = Rc::new(Screen::new(host(&[(
+        "DECEPTICON_WORKSPACE_PATH",
+        "/workspace/example",
+    )])));
+    run(&screen, "/pwd").await;
+    let directory = std::env::current_dir().expect("directory");
+    let expected = format!(
+        "Target workspace: /workspace/example\nCLI process directory: {}",
+        directory.display()
+    );
+    assert_eq!(screen.last_event(), expected);
 }

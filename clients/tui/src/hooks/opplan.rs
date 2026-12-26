@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn lists_adds_and_updates_objectives() {
         let table = "# OPPLAN: demo\n\n| ID | Phase | Title | Status | Priority | Owner | Blocked |\n|---|\n\
-            | OBJ-001 | recon | Scan | pending | 2nd | - | OBJ-009, OBJ-010 |\n| bad | row |\n| OBJ-002 | x | Two | completed | z | me | - |\nend";
+            | OBJ-001 | recon | Scan | pending | 2nd | - | OBJ-009, OBJ-010 |\n| bad | row |\n| OBJ-002 | x | Two | completed | z | me |\nend";
         let mut events = vec![tool("list_objectives", json!({}), table)];
         let plan = derive_opplan(&events).expect("plan");
         assert_eq!(

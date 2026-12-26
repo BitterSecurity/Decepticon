@@ -1,0 +1,2761 @@
+[
+ {
+  "name": "simple commands",
+  "steps": [
+   "/tui",
+   "/tui inline",
+   "/mouse off",
+   "/answer",
+   "/clear",
+   "/new",
+   "/new keep",
+   "/quit",
+   "/exit",
+   "/resume",
+   "/resume thread-id",
+   "/r",
+   "/shortcuts",
+   "/plan",
+   "/plan keep",
+   "/help",
+   "/?"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/tui"
+    ],
+    [
+     "terminal",
+     "tui",
+     ""
+    ],
+    [
+     "step",
+     "/tui inline"
+    ],
+    [
+     "terminal",
+     "tui",
+     "inline"
+    ],
+    [
+     "step",
+     "/mouse off"
+    ],
+    [
+     "terminal",
+     "mouse",
+     "off"
+    ],
+    [
+     "step",
+     "/answer"
+    ],
+    [
+     "event",
+     "No pending question. Send a message to continue, or /resume to choose a saved session."
+    ],
+    [
+     "step",
+     "/clear"
+    ],
+    [
+     "clear"
+    ],
+    [
+     "step",
+     "/new"
+    ],
+    [
+     "clear"
+    ],
+    [
+     "step",
+     "/new keep"
+    ],
+    [
+     "event",
+     "Usage: /clear or /new (no arguments)"
+    ],
+    [
+     "step",
+     "/quit"
+    ],
+    [
+     "exit"
+    ],
+    [
+     "step",
+     "/exit"
+    ],
+    [
+     "exit"
+    ],
+    [
+     "step",
+     "/resume"
+    ],
+    [
+     "local",
+     "sessions",
+     "current"
+    ],
+    [
+     "step",
+     "/resume thread-id"
+    ],
+    [
+     "restore",
+     "thread-id"
+    ],
+    [
+     "step",
+     "/r"
+    ],
+    [
+     "local",
+     "sessions",
+     "current"
+    ],
+    [
+     "step",
+     "/shortcuts"
+    ],
+    [
+     "event",
+     "Keyboard shortcuts\nEnter send · Shift+Enter / Alt+Enter / Ctrl+J newline · \\ then Enter newline\n↑/↓ history or multiline movement · ←/→ move · Home/End line start/end\nCtrl+←/→ / Alt+B/F move by word · Backspace/Delete remove a character\nCtrl/Alt+Backspace delete previous word · Ctrl+Delete / Alt+D delete next word\nCtrl+A/E line start/end · Ctrl+K/U cut to line end/start · Ctrl+W cut previous token\nCtrl+Y paste last cut · Ctrl+_ undo · Ctrl+R search history · Ctrl+G external editor\nTab complete · Alt+P model picker · Ctrl+O transcript · ? show/hide this help\nEsc close menu/search first; otherwise pause active run · send a follow-up to continue · /resume sessions\nCtrl+C pause; twice cancel · idle Ctrl+C clear/exit · empty Ctrl+D twice exit"
+    ],
+    [
+     "step",
+     "/plan"
+    ],
+    [
+     "assistant",
+     "soundwave"
+    ],
+    [
+     "event",
+     "Mode: plan. The next message goes to soundwave."
+    ],
+    [
+     "step",
+     "/plan keep"
+    ],
+    [
+     "event",
+     "Usage: /plan (then send your planning message)"
+    ],
+    [
+     "step",
+     "/help"
+    ],
+    [
+     "event",
+     "Examples:\n  /mode      /mode red approve\n  /scope     /scope import <file> --confirm\n  /resume    /resume\n  /export    /export markdown ./findings.md\n  /blue      /blue up 127.0.0.1:3000\n\nCommands — Meta:\n  /help                                                                                                                   Show available commands and shortcuts (also /?)\n  /quit                                                                                                                   Exit Decepticon CLI (also /exit)\n\nCommands — Session:\n  /clear                                                                                                                  Start a fresh conversation; preserve saved sessions (also /new)\n  /file <path>                                                                                                            Load a prompt from a file and send it (also /f)\n  /resume [thread-id]                                                                                                     Choose a saved session and continue its conversation (also /r, /continue)\n  /sessions [all | legacy]                                                                                                Find conversations in this engagement\n  /queue [clear]                                                                                                          Edit or remove waiting messages\n  /export [markdown | json] [path]                                                                                        Export the current conversation without overwriting files\n\nCommands — Model & agents:\n  /model [<model-id> | clear]                                                                                             Show or change the LLM model for this session\n  /agent [<name> | clear]                                                                                                 Show or switch the active orchestrator for this session\n\nCommands — Stack & plugins:\n  /plugins [enable|disable <bundle>]                                                                                      List or toggle agent plugin bundles (also /plugin, /플러그인)\n\nCommands — Mode & scope:\n  /mode [intake | plan | red | blue]                                                                                      Switch Intake, Plan, Red, or Blue conversation\n  /scope import <file> --confirm                                                                                          Import an operator-provided engagement scope (create-only)\n\nCommands — Blue monitoring:\n  /blue <inbox|bookmarks|bookmark|unbookmark|status|verify|sources|events|incidents|metrics|up|engagement|analyze|stop>   Review Blue incidents and manage the local sensor\n  /status                                                                                                                 Show mode, session, connection and Blue monitoring state\n  /alerts [incident-id]                                                                                                   Open the grouped Blue incident inbox\n\nCommands — Diagnostics:\n  /doctor                                                                                                                 Inspect this session's scope, ROE, workflow pins, model and budget (read-only)\n\nCommands — Other:\n  /plan                                                                                                                   Enter optional Plan mode (same as /mode plan)\n  /shortcuts                                                                                                              Show keyboard shortcuts\n  /version                                                                                                                Show the running Decepticon version and CLI runtime (also /about)\n  /pwd                                                                                                                    Show the target workspace and CLI process directory (also /cwd)\n  /tui [fullscreen | inline]                                                                                              Choose fullscreen controls or native scrollback\n  /mouse [on | off]                                                                                                       Enable mouse controls or preserve native selection\n  /answer                                                                                                                 Return to the pending question\n\nShortcuts:\nEnter send · Shift+Enter / Alt+Enter / Ctrl+J newline · \\ then Enter newline\n↑/↓ history or multiline movement · ←/→ move · Home/End line start/end\nCtrl+←/→ / Alt+B/F move by word · Backspace/Delete remove a character\nCtrl/Alt+Backspace delete previous word · Ctrl+Delete / Alt+D delete next word\nCtrl+A/E line start/end · Ctrl+K/U cut to line end/start · Ctrl+W cut previous token\nCtrl+Y paste last cut · Ctrl+_ undo · Ctrl+R search history · Ctrl+G external editor\nTab complete · Alt+P model picker · Ctrl+O transcript · ? show/hide this help\nEsc close menu/search first; otherwise pause active run · send a follow-up to continue · /resume sessions\nCtrl+C pause; twice cancel · idle Ctrl+C clear/exit · empty Ctrl+D twice exit"
+    ],
+    [
+     "step",
+     "/?"
+    ],
+    [
+     "event",
+     "Examples:\n  /mode      /mode red approve\n  /scope     /scope import <file> --confirm\n  /resume    /resume\n  /export    /export markdown ./findings.md\n  /blue      /blue up 127.0.0.1:3000\n\nCommands — Meta:\n  /help                                                                                                                   Show available commands and shortcuts (also /?)\n  /quit                                                                                                                   Exit Decepticon CLI (also /exit)\n\nCommands — Session:\n  /clear                                                                                                                  Start a fresh conversation; preserve saved sessions (also /new)\n  /file <path>                                                                                                            Load a prompt from a file and send it (also /f)\n  /resume [thread-id]                                                                                                     Choose a saved session and continue its conversation (also /r, /continue)\n  /sessions [all | legacy]                                                                                                Find conversations in this engagement\n  /queue [clear]                                                                                                          Edit or remove waiting messages\n  /export [markdown | json] [path]                                                                                        Export the current conversation without overwriting files\n\nCommands — Model & agents:\n  /model [<model-id> | clear]                                                                                             Show or change the LLM model for this session\n  /agent [<name> | clear]                                                                                                 Show or switch the active orchestrator for this session\n\nCommands — Stack & plugins:\n  /plugins [enable|disable <bundle>]                                                                                      List or toggle agent plugin bundles (also /plugin, /플러그인)\n\nCommands — Mode & scope:\n  /mode [intake | plan | red | blue]                                                                                      Switch Intake, Plan, Red, or Blue conversation\n  /scope import <file> --confirm                                                                                          Import an operator-provided engagement scope (create-only)\n\nCommands — Blue monitoring:\n  /blue <inbox|bookmarks|bookmark|unbookmark|status|verify|sources|events|incidents|metrics|up|engagement|analyze|stop>   Review Blue incidents and manage the local sensor\n  /status                                                                                                                 Show mode, session, connection and Blue monitoring state\n  /alerts [incident-id]                                                                                                   Open the grouped Blue incident inbox\n\nCommands — Diagnostics:\n  /doctor                                                                                                                 Inspect this session's scope, ROE, workflow pins, model and budget (read-only)\n\nCommands — Other:\n  /plan                                                                                                                   Enter optional Plan mode (same as /mode plan)\n  /shortcuts                                                                                                              Show keyboard shortcuts\n  /version                                                                                                                Show the running Decepticon version and CLI runtime (also /about)\n  /pwd                                                                                                                    Show the target workspace and CLI process directory (also /cwd)\n  /tui [fullscreen | inline]                                                                                              Choose fullscreen controls or native scrollback\n  /mouse [on | off]                                                                                                       Enable mouse controls or preserve native selection\n  /answer                                                                                                                 Return to the pending question\n\nShortcuts:\nEnter send · Shift+Enter / Alt+Enter / Ctrl+J newline · \\ then Enter newline\n↑/↓ history or multiline movement · ←/→ move · Home/End line start/end\nCtrl+←/→ / Alt+B/F move by word · Backspace/Delete remove a character\nCtrl/Alt+Backspace delete previous word · Ctrl+Delete / Alt+D delete next word\nCtrl+A/E line start/end · Ctrl+K/U cut to line end/start · Ctrl+W cut previous token\nCtrl+Y paste last cut · Ctrl+_ undo · Ctrl+R search history · Ctrl+G external editor\nTab complete · Alt+P model picker · Ctrl+O transcript · ? show/hide this help\nEsc close menu/search first; otherwise pause active run · send a follow-up to continue · /resume sessions\nCtrl+C pause; twice cancel · idle Ctrl+C clear/exit · empty Ctrl+D twice exit"
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "soundwave",
+   "model": ""
+  }
+ },
+ {
+  "name": "local commands",
+  "steps": [
+   "/status",
+   "/doctor",
+   "/sessions all",
+   "/queue clear",
+   "/alerts incident-a",
+   "/export markdown a.md"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/status"
+    ],
+    [
+     "local",
+     "status",
+     ""
+    ],
+    [
+     "step",
+     "/doctor"
+    ],
+    [
+     "local",
+     "doctor",
+     ""
+    ],
+    [
+     "step",
+     "/sessions all"
+    ],
+    [
+     "local",
+     "sessions",
+     "all"
+    ],
+    [
+     "step",
+     "/queue clear"
+    ],
+    [
+     "local",
+     "queue",
+     "clear"
+    ],
+    [
+     "step",
+     "/alerts incident-a"
+    ],
+    [
+     "local",
+     "alerts",
+     "incident-a"
+    ],
+    [
+     "step",
+     "/export markdown a.md"
+    ],
+    [
+     "local",
+     "export",
+     "markdown a.md"
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "file",
+  "files": {
+   "a.md": "  hello é😀 \n",
+   "empty.txt": " \n"
+  },
+  "steps": [
+   "/file",
+   "/file $ROOT/a.md",
+   "/f $ROOT/empty.txt",
+   "/file $ROOT/missing",
+   "/file ~/a.md",
+   "/file $ROOT"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/file"
+    ],
+    [
+     "event",
+     "Usage: /file <path>  — reads the file and sends its contents as a message."
+    ],
+    [
+     "step",
+     "/file $ROOT/a.md"
+    ],
+    [
+     "event",
+     "Loaded 9 chars from $ROOT/a.md"
+    ],
+    [
+     "submit",
+     "hello é😀"
+    ],
+    [
+     "step",
+     "/f $ROOT/empty.txt"
+    ],
+    [
+     "event",
+     "File is empty: $ROOT/empty.txt"
+    ],
+    [
+     "step",
+     "/file $ROOT/missing"
+    ],
+    [
+     "event",
+     "Failed to read file: ENOENT: no such file or directory, open '$ROOT/missing'"
+    ],
+    [
+     "step",
+     "/file ~/a.md"
+    ],
+    [
+     "event",
+     "Loaded 9 chars from $ROOT/a.md"
+    ],
+    [
+     "submit",
+     "hello é😀"
+    ],
+    [
+     "step",
+     "/file $ROOT"
+    ],
+    [
+     "event",
+     "Failed to read file: EISDIR: illegal operation on a directory, read"
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "mode",
+  "steps": [
+   "/mode",
+   {
+    "pick": "red"
+   },
+   "/mode intake",
+   "/mode plan",
+   "/mode PLAN",
+   "/mode",
+   "/mode other",
+   "/mode blue 127.0.0.1:3000"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/mode"
+    ],
+    [
+     "picker",
+     "Mode (current: red)",
+     [
+      [
+       "Intake",
+       "intake",
+       "Draft scope with Decepticon; no approval or execution"
+      ],
+      [
+       "Plan",
+       "plan",
+       "Draft scope with Soundwave"
+      ],
+      [
+       "Red",
+       "red",
+       "Decepticon; enforces the engagement scope"
+      ],
+      [
+       "Blue",
+       "blue",
+       "Blue Cell; connect a local sensor for telemetry"
+      ]
+     ]
+    ],
+    [
+     "step",
+     "red"
+    ],
+    [
+     "assistant",
+     "decepticon"
+    ],
+    [
+     "event",
+     "Red enforces the engagement scope in plan/roe.json. Create the engagement with targets, or import a scope with /scope import <file> --confirm."
+    ],
+    [
+     "event",
+     "Mode: red. The next message goes to decepticon."
+    ],
+    [
+     "step",
+     "/mode intake"
+    ],
+    [
+     "assistant",
+     "decepticon_intake"
+    ],
+    [
+     "event",
+     "Intake collects a draft scope. A trusted operator action must approve RoE before execution."
+    ],
+    [
+     "event",
+     "Mode: intake. The next message goes to decepticon_intake."
+    ],
+    [
+     "step",
+     "/mode plan"
+    ],
+    [
+     "assistant",
+     "soundwave"
+    ],
+    [
+     "event",
+     "Mode: plan. The next message goes to soundwave."
+    ],
+    [
+     "step",
+     "/mode PLAN"
+    ],
+    [
+     "assistant",
+     "soundwave"
+    ],
+    [
+     "event",
+     "Mode: plan. The next message goes to soundwave."
+    ],
+    [
+     "step",
+     "/mode"
+    ],
+    [
+     "picker",
+     "Mode (current: plan)",
+     [
+      [
+       "Intake",
+       "intake",
+       "Draft scope with Decepticon; no approval or execution"
+      ],
+      [
+       "Plan",
+       "plan",
+       "Draft scope with Soundwave"
+      ],
+      [
+       "Red",
+       "red",
+       "Decepticon; enforces the engagement scope"
+      ],
+      [
+       "Blue",
+       "blue",
+       "Blue Cell; connect a local sensor for telemetry"
+      ]
+     ]
+    ],
+    [
+     "step",
+     "/mode other"
+    ],
+    [
+     "event",
+     "Usage: /mode intake | plan | red | blue"
+    ],
+    [
+     "step",
+     "/mode blue 127.0.0.1:3000"
+    ],
+    [
+     "event",
+     "Usage: /mode intake | plan | red | blue"
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "soundwave",
+   "model": ""
+  }
+ },
+ {
+  "name": "mode without a picker",
+  "noPicker": true,
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ASSISTANT_ID": "soundwave"
+  },
+  "steps": [
+   "/mode"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/mode"
+    ],
+    [
+     "event",
+     "Current mode: plan. Use /mode intake, /mode plan, /mode red, or /mode blue. Intake drafts do not approve RoE or start execution; Blue requires a connected local sensor."
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "mode refused by the screen",
+  "refuse": true,
+  "steps": [
+   "/mode red",
+   "/mode plan"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/mode red"
+    ],
+    [
+     "assistant",
+     "decepticon"
+    ],
+    [
+     "step",
+     "/mode plan"
+    ],
+    [
+     "assistant",
+     "soundwave"
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "mode blue without a sensor",
+  "steps": [
+   "/mode blue",
+   "/mode BLUE"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/mode blue"
+    ],
+    [
+     "event",
+     "Blue requires a running AutoBot sensor. Start one with /mode blue 127.0.0.1:3000, or configure the engagement first: /blue engagement create --label <label> --target 127.0.0.1:3000"
+    ],
+    [
+     "step",
+     "/mode BLUE"
+    ],
+    [
+     "event",
+     "Blue unavailable: Use a local HTTP service such as 127.0.0.1:3000 — staying in red mode."
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics",
+    "GET /sensor/metrics",
+    "GET /monitor/metrics",
+    "GET /sensor/metrics"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "mode blue with a running sensor",
+  "routes": {
+   "GET /sensor/metrics": {
+    "status": 200,
+    "body": "{\"latest_seq\":30,\"events_ingested_total\":31,\"events_evicted_total\":1,\"rejected_total\":0,\"proxy_events\":4,\"target_log_events\":5,\"collector_available\":true,\"collector_start_time_seconds\":1000,\"proxy_last_received_at\":\"1970-01-01T00:16:41.000Z\",\"target_log_last_received_at\":\"1970-01-01T00:16:42.000Z\",\"collector_sources\":{\"proxy\":{\"records_total\":1,\"files_opened_total\":1},\"target_logs\":{\"records_total\":1,\"files_opened_total\":1}}}"
+   },
+   "GET /monitor/metrics": {
+    "status": 200,
+    "body": "{\"watch_enabled\":true,\"watch_backlog\":2,\"watch_retrying_windows\":0,\"watch_failures_total\":3}"
+   }
+  },
+  "steps": [
+   "/mode blue"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/mode blue"
+    ],
+    [
+     "assistant",
+     "autobot"
+    ],
+    [
+     "event",
+     "Blue conversation selected — the AutoBot sensor stack is running. Send target traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ],
+    [
+     "event",
+     "Mode: blue. The next message goes to autobot."
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics",
+    "GET /sensor/metrics"
+   ],
+   "programs": [],
+   "assistant": "autobot",
+   "model": ""
+  }
+ },
+ {
+  "name": "mode blue starts the sensor",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ENGAGEMENT": "shop",
+   "DECEPTICON_BLUE_WORKSPACE": "$ROOT/blue",
+   "FAKE_CLI_OUTPUT": "{\"env\":{\"BLUE_TARGET_UPSTREAM\":\"http://127.0.0.1:3000\",\"BLUE_TARGET_ID\":\"web\"}}"
+  },
+  "files": {
+   "blue/blue.json": "{}"
+  },
+  "steps": [
+   "/mode blue"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/mode blue"
+    ],
+    [
+     "event",
+     "Starting Blue sensor for http://127.0.0.1:3000 (engagement shop)…"
+    ],
+    [
+     "event",
+     "Blue Cell is monitoring web (http://127.0.0.1:3000). Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ],
+    [
+     "assistant",
+     "autobot"
+    ],
+    [
+     "event",
+     "Blue conversation selected — the AutoBot sensor stack is running. Send target traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ],
+    [
+     "event",
+     "Mode: blue. The next message goes to autobot."
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics",
+    "GET /sensor/metrics"
+   ],
+   "programs": [
+    "decepticon-cli blue-engagement env",
+    "docker network inspect bridge --format {{(index .IPAM.Config 0).Gateway}}",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -f /app/blue-sensor/compose.engagement.yaml -p decepticon-blue-shop up -d --build --wait --wait-timeout 600",
+    "  BLUE_TARGET_ID=web",
+    "  BLUE_TARGET_UPSTREAM=http://127.0.0.1:3000",
+    "  BLUE_ENGAGEMENT_DIR=$ROOT/blue",
+    "  BLUE_HOST_GATEWAY_IP=172.17.0.1",
+    "  DECEPTICON_CORE_NETWORK=decepticon_decepticon-net"
+   ],
+   "assistant": "autobot",
+   "model": ""
+  }
+ },
+ {
+  "name": "mode blue start failure",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ENGAGEMENT": "shop",
+   "DECEPTICON_BLUE_WORKSPACE": "$ROOT/blue",
+   "FAKE_CLI_OUTPUT": "{\"env\":{\"BLUE_TARGET_UPSTREAM\":\"http://127.0.0.1:3000\"}}",
+   "FAKE_DOCKER_ERROR": "no daemon"
+  },
+  "files": {
+   "blue/blue.json": "{}"
+  },
+  "steps": [
+   "/mode blue"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/mode blue"
+    ],
+    [
+     "event",
+     "Blue unavailable: docker exited 17: no daemon\n — staying in red mode."
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics",
+    "GET /sensor/metrics"
+   ],
+   "programs": [
+    "decepticon-cli blue-engagement env",
+    "docker network inspect bridge --format {{(index .IPAM.Config 0).Gateway}}"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "agent",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ASSISTANT_ID": "launcher"
+  },
+  "routes": {
+   "POST /assistants/search": {
+    "status": 200,
+    "body": "[{\"graph_id\":\"decepticon\"},{\"graph_id\":\"soundwave\"},{\"graph_id\":\"decepticon\"}]"
+   }
+  },
+  "steps": [
+   "/agent",
+   "/agent soundwave",
+   "/agent",
+   "/agent missing",
+   "/agent clear",
+   "/agent off"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/agent"
+    ],
+    [
+     "event",
+     "No override active — using the launcher's default orchestrator selection.\n\nAvailable orchestrators:\n    decepticon\n    soundwave\n\nUsage:\n  /agent <name>     Switch (e.g. /agent vulnresearch)\n  /agent clear      Drop the override, resume default behaviour"
+    ],
+    [
+     "step",
+     "/agent soundwave"
+    ],
+    [
+     "assistant",
+     "soundwave"
+    ],
+    [
+     "event",
+     "Active orchestrator: soundwave\nNext message routes here. Type /agent clear to revert."
+    ],
+    [
+     "step",
+     "/agent"
+    ],
+    [
+     "event",
+     "Active orchestrator override: soundwave\n\nAvailable orchestrators:\n    decepticon\n  * soundwave\n\nUsage:\n  /agent <name>     Switch (e.g. /agent vulnresearch)\n  /agent clear      Drop the override, resume default behaviour"
+    ],
+    [
+     "step",
+     "/agent missing"
+    ],
+    [
+     "event",
+     "'missing' isn't currently registered with the agent runtime. Available: decepticon, soundwave."
+    ],
+    [
+     "step",
+     "/agent clear"
+    ],
+    [
+     "assistant",
+     "launcher"
+    ],
+    [
+     "event",
+     "Orchestrator override cleared (was 'soundwave'). Default behaviour resumes on next message."
+    ],
+    [
+     "step",
+     "/agent off"
+    ],
+    [
+     "assistant",
+     "launcher"
+    ],
+    [
+     "event",
+     "No override was set."
+    ]
+   ],
+   "requests": [
+    "POST /assistants/search {\"limit\":100,\"offset\":0}",
+    "POST /assistants/search {\"limit\":100,\"offset\":0}",
+    "POST /assistants/search {\"limit\":100,\"offset\":0}",
+    "POST /assistants/search {\"limit\":100,\"offset\":0}"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "agent errors",
+  "routes": {
+   "POST /assistants/search": {
+    "status": 503,
+    "body": "catalog unavailable"
+   }
+  },
+  "steps": [
+   "/agent",
+   "/agent soundwave"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/agent"
+    ],
+    [
+     "event",
+     "Could not list orchestrators: assistants/search HTTP 503: catalog unavailable"
+    ],
+    [
+     "step",
+     "/agent soundwave"
+    ],
+    [
+     "event",
+     "Failed to switch orchestrator: assistants/search HTTP 503: catalog unavailable"
+    ]
+   ],
+   "requests": [
+    "POST /assistants/search {\"limit\":100,\"offset\":0}",
+    "POST /assistants/search {\"limit\":100,\"offset\":0}"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "agent refused by the screen",
+  "refuse": true,
+  "routes": {
+   "POST /assistants/search": {
+    "status": 200,
+    "body": "[{\"graph_id\":\"decepticon\"},{\"graph_id\":\"soundwave\"},{\"graph_id\":\"decepticon\"}]"
+   }
+  },
+  "steps": [
+   "/agent soundwave",
+   "/agent clear"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/agent soundwave"
+    ],
+    [
+     "assistant",
+     "soundwave"
+    ],
+    [
+     "step",
+     "/agent clear"
+    ],
+    [
+     "assistant",
+     "decepticon"
+    ]
+   ],
+   "requests": [
+    "POST /assistants/search {\"limit\":100,\"offset\":0}"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "plugins",
+  "routes": {
+   "GET /_decepticon/bundles": {
+    "status": 200,
+    "body": "{\"bundles\":[{\"name\":\"standard\",\"enabled\":true,\"graphs\":[\"decepticon\",\"soundwave\"]},{\"name\":\"plugins\",\"enabled\":false,\"graphs\":[]}],\"toggle_supported\":true}"
+   },
+   "POST /_decepticon/bundles/plugins/enable": {
+    "status": 200,
+    "body": "{\"bundle\":\"plugins\",\"enabled\":true,\"graphs\":[\"vulnresearch\"],\"skipped\":[\"other\"]}"
+   },
+   "POST /_decepticon/bundles/standard/disable": {
+    "status": 200,
+    "body": "{\"bundle\":\"standard\",\"enabled\":false,\"graphs\":[\"decepticon\"],\"skipped\":[]}"
+   },
+   "POST /_decepticon/bundles/a%20b/enable": {
+    "status": 404,
+    "body": "{\"detail\":\"Unknown bundle\"}"
+   }
+  },
+  "steps": [
+   "/plugins",
+   "/plugins enable plugins",
+   "/plugins disable standard",
+   "/plugins enable a b",
+   "/plugins enable nope",
+   "/plugins enable",
+   "/plugins other",
+   "/plugins list"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/plugins"
+    ],
+    [
+     "event",
+     "Available plugin bundles:\n\n  [on]  standard  (2 graphs)\n         - decepticon\n         - soundwave\n  [off] plugins  (0 graphs)\n\nUsage:\n  /plugins enable <name>    Activate the bundle (runtime, no restart)\n  /plugins disable <name>   Drop the bundle\n  /agent <orchestrator>     Switch active orchestrator after enabling\n\nActivations are runtime-only. To persist across `decepticon restart`,\nset DECEPTICON_PLUGINS in ~/.decepticon/.env (e.g. standard,plugins)."
+    ],
+    [
+     "step",
+     "/plugins enable plugins"
+    ],
+    [
+     "event",
+     "Bundle 'plugins' enabled.\n  Registered: vulnresearch\n  Skipped (already active): other\n\nTip: switch to the new orchestrator with `/agent vulnresearch`."
+    ],
+    [
+     "step",
+     "/plugins disable standard"
+    ],
+    [
+     "event",
+     "Bundle 'standard' disabled.\n  Removed: decepticon"
+    ],
+    [
+     "step",
+     "/plugins enable a b"
+    ],
+    [
+     "event",
+     "Failed to enable bundle 'a': HTTP 404: {}"
+    ],
+    [
+     "step",
+     "/plugins enable nope"
+    ],
+    [
+     "event",
+     "Failed to enable bundle 'nope': HTTP 404: {}"
+    ],
+    [
+     "step",
+     "/plugins enable"
+    ],
+    [
+     "event",
+     "Missing bundle name. Try: /plugins enable plugins"
+    ],
+    [
+     "step",
+     "/plugins other"
+    ],
+    [
+     "event",
+     "Unknown subcommand 'other'. Use /plugins, /plugins enable <name>, or /plugins disable <name>."
+    ],
+    [
+     "step",
+     "/plugins list"
+    ],
+    [
+     "event",
+     "Unknown subcommand 'list'. Use /plugins, /plugins enable <name>, or /plugins disable <name>."
+    ]
+   ],
+   "requests": [
+    "GET /_decepticon/bundles",
+    "GET /_decepticon/bundles",
+    "POST /_decepticon/bundles/plugins/enable",
+    "GET /_decepticon/bundles",
+    "POST /_decepticon/bundles/standard/disable",
+    "GET /_decepticon/bundles",
+    "POST /_decepticon/bundles/a/enable",
+    "GET /_decepticon/bundles",
+    "POST /_decepticon/bundles/nope/enable"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "plugins without toggles",
+  "routes": {
+   "GET /_decepticon/bundles": {
+    "status": 200,
+    "body": "{\"bundles\":[{\"name\":\"standard\",\"enabled\":true,\"graphs\":[\"decepticon\",\"soundwave\"]},{\"name\":\"plugins\",\"enabled\":false,\"graphs\":[]}],\"toggle_supported\":false}"
+   },
+   "POST /_decepticon/bundles/plugins/enable": {
+    "status": 200,
+    "body": "{\"bundle\":\"plugins\",\"enabled\":true,\"graphs\":[\"vulnresearch\"],\"skipped\":[\"other\"]}"
+   },
+   "POST /_decepticon/bundles/standard/disable": {
+    "status": 200,
+    "body": "{\"bundle\":\"standard\",\"enabled\":false,\"graphs\":[\"decepticon\"],\"skipped\":[]}"
+   },
+   "POST /_decepticon/bundles/a%20b/enable": {
+    "status": 404,
+    "body": "{\"detail\":\"Unknown bundle\"}"
+   }
+  },
+  "steps": [
+   "/plugins",
+   "/plugins enable plugins",
+   "/plugins disable plugins"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/plugins"
+    ],
+    [
+     "event",
+     "Available plugin bundles:\n\n  [on]  standard  (2 graphs)\n         - decepticon\n         - soundwave\n  [off] plugins  (0 graphs)\n\nBundle changes are unavailable in this Rust runtime.\nPlugin graphs and runtime activation are not implemented yet."
+    ],
+    [
+     "step",
+     "/plugins enable plugins"
+    ],
+    [
+     "event",
+     "Bundle changes are unavailable in this Rust runtime. Plugin graphs and runtime activation are not implemented yet."
+    ],
+    [
+     "step",
+     "/plugins disable plugins"
+    ],
+    [
+     "event",
+     "Bundle changes are unavailable in this Rust runtime. Plugin graphs and runtime activation are not implemented yet."
+    ]
+   ],
+   "requests": [
+    "GET /_decepticon/bundles",
+    "GET /_decepticon/bundles",
+    "GET /_decepticon/bundles"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "plugins unavailable",
+  "steps": [
+   "/plugins",
+   "/plugins enable plugins"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/plugins"
+    ],
+    [
+     "event",
+     "Could not reach plugin bundles API at $URL: HTTP 404: {}\nIs the decepticon stack running?"
+    ],
+    [
+     "step",
+     "/plugins enable plugins"
+    ],
+    [
+     "event",
+     "Failed to enable bundle 'plugins': HTTP 404: {}"
+    ]
+   ],
+   "requests": [
+    "GET /_decepticon/bundles",
+    "GET /_decepticon/bundles"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "model",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "LITELLM_MASTER_KEY": "fixture-master-key",
+   "DECEPTICON_LITELLM_URL": "$URL/",
+   "DECEPTICON_COMPOSE_ENV_FILE": "$ROOT/none",
+   "DECEPTICON_AUTH_CHATGPT": "true",
+   "OLLAMA_MODEL": "qwen3-coder:30b"
+  },
+  "routes": {
+   "GET /v1/models": {
+    "status": 200,
+    "body": "{\"data\":[{\"id\":\"auth/gpt-6-astra\"},{\"id\":\"ollama_chat/qwen3-coder:30b\"},{\"id\":\"openai/gpt-5.5\"},{}]}"
+   }
+  },
+  "steps": [
+   "/model",
+   {
+    "pick": "auth/gpt-6-astra"
+   },
+   "/model",
+   "/model ollama_chat/qwen3-coder:30b",
+   "/model auth/gpt-6.1-sol",
+   "/model openai/gpt-5.5",
+   "/model clear",
+   "/model off"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/model"
+    ],
+    [
+     "picker",
+     "Registered LiteLLM routes · provider entitlement unverified (current: default)",
+     [
+      [
+       "Default credential chain",
+       "clear",
+       null
+      ],
+      [
+       "auth/gpt-6-astra",
+       "auth/gpt-6-astra",
+       null
+      ],
+      [
+       "ollama_chat/qwen3-coder:30b",
+       "ollama_chat/qwen3-coder:30b",
+       null
+      ]
+     ]
+    ],
+    [
+     "step",
+     "auth/gpt-6-astra"
+    ],
+    [
+     "event",
+     "Model override set: auth/gpt-6-astra\nTakes effect on the next message. Type /model clear to revert."
+    ],
+    [
+     "step",
+     "/model"
+    ],
+    [
+     "picker",
+     "Registered LiteLLM routes · provider entitlement unverified (current: auth/gpt-6-astra)",
+     [
+      [
+       "Default credential chain",
+       "clear",
+       null
+      ],
+      [
+       "auth/gpt-6-astra",
+       "auth/gpt-6-astra",
+       null
+      ],
+      [
+       "ollama_chat/qwen3-coder:30b",
+       "ollama_chat/qwen3-coder:30b",
+       null
+      ]
+     ]
+    ],
+    [
+     "step",
+     "/model ollama_chat/qwen3-coder:30b"
+    ],
+    [
+     "event",
+     "Model override set: ollama_chat/qwen3-coder:30b\nTakes effect on the next message. Type /model clear to revert."
+    ],
+    [
+     "step",
+     "/model auth/gpt-6.1-sol"
+    ],
+    [
+     "event",
+     "Model 'auth/gpt-6.1-sol' is not registered on the LiteLLM proxy. Use /model to list registered routes. Current model is unchanged."
+    ],
+    [
+     "step",
+     "/model openai/gpt-5.5"
+    ],
+    [
+     "event",
+     "Model 'openai/gpt-5.5' has no configured route for this installation. Use /model to list registered routes."
+    ],
+    [
+     "step",
+     "/model clear"
+    ],
+    [
+     "event",
+     "Model override cleared. Default chain resumes on next message."
+    ],
+    [
+     "step",
+     "/model off"
+    ],
+    [
+     "event",
+     "Model override cleared. Default chain resumes on next message."
+    ]
+   ],
+   "requests": [
+    "GET /v1/models",
+    "GET /v1/models",
+    "GET /v1/models",
+    "GET /v1/models",
+    "GET /v1/models"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "model without a picker",
+  "noPicker": true,
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "LITELLM_MASTER_KEY": "fixture-master-key",
+   "DECEPTICON_LITELLM_URL": "$URL/",
+   "DECEPTICON_COMPOSE_ENV_FILE": "$ROOT/none",
+   "DECEPTICON_AUTH_CHATGPT": "true",
+   "OLLAMA_MODEL": "qwen3-coder:30b"
+  },
+  "routes": {
+   "GET /v1/models": {
+    "status": 200,
+    "body": "{\"data\":[{\"id\":\"auth/gpt-6-astra\"},{\"id\":\"ollama_chat/qwen3-coder:30b\"},{\"id\":\"openai/gpt-5.5\"},{}]}"
+   }
+  },
+  "steps": [
+   "/model",
+   "/model auth/gpt-6-astra",
+   "/model"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/model"
+    ],
+    [
+     "event",
+     "No override active — using the credentials-priority chain from .env\n\nRegistered LiteLLM routes (provider entitlement is not verified):\n  ChatGPT OAuth:\n    auth/gpt-6-astra\n  Ollama (local):\n    ollama_chat/qwen3-coder:30b\n\nUsage:\n  /model <id>     Switch the primary model for the next message\n  /model clear    Drop the override, resume the default chain"
+    ],
+    [
+     "step",
+     "/model auth/gpt-6-astra"
+    ],
+    [
+     "event",
+     "Model override set: auth/gpt-6-astra\nTakes effect on the next message. Type /model clear to revert."
+    ],
+    [
+     "step",
+     "/model"
+    ],
+    [
+     "event",
+     "Active override: auth/gpt-6-astra\n\nRegistered LiteLLM routes (provider entitlement is not verified):\n  ChatGPT OAuth:\n    auth/gpt-6-astra\n  Ollama (local):\n    ollama_chat/qwen3-coder:30b\n\nUsage:\n  /model <id>     Switch the primary model for the next message\n  /model clear    Drop the override, resume the default chain"
+    ]
+   ],
+   "requests": [
+    "GET /v1/models",
+    "GET /v1/models",
+    "GET /v1/models"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": "auth/gpt-6-astra"
+  }
+ },
+ {
+  "name": "model without registered routes",
+  "noPicker": true,
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "LITELLM_MASTER_KEY": "fixture-master-key",
+   "DECEPTICON_LITELLM_URL": "$URL/",
+   "DECEPTICON_COMPOSE_ENV_FILE": "$ROOT/none",
+   "DECEPTICON_AUTH_CHATGPT": "true",
+   "OLLAMA_MODEL": "qwen3-coder:30b"
+  },
+  "routes": {
+   "GET /v1/models": {
+    "status": 200,
+    "body": "{\"data\":[]}"
+   }
+  },
+  "steps": [
+   "/model"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/model"
+    ],
+    [
+     "event",
+     "No override active — using the credentials-priority chain from .env\n\nRegistered LiteLLM routes (provider entitlement is not verified):\n  No locally configured routes are registered on LiteLLM. Check the proxy and local .env.\n\nUsage:\n  /model <id>     Switch the primary model for the next message\n  /model clear    Drop the override, resume the default chain"
+    ]
+   ],
+   "requests": [
+    "GET /v1/models"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "model lookup failures",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "LITELLM_MASTER_KEY": "fixture-master-key",
+   "DECEPTICON_LITELLM_URL": "$URL/",
+   "DECEPTICON_COMPOSE_ENV_FILE": "$ROOT/none",
+   "DECEPTICON_AUTH_CHATGPT": "true",
+   "OLLAMA_MODEL": "qwen3-coder:30b"
+  },
+  "routes": {
+   "GET /v1/models": {
+    "status": 200,
+    "body": "{\"models\":[]}"
+   }
+  },
+  "steps": [
+   "/model",
+   "/model auth/gpt-6-astra"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/model"
+    ],
+    [
+     "event",
+     "Unable to check registered LiteLLM routes: LiteLLM route lookup returned an invalid model list. Current model is unchanged."
+    ],
+    [
+     "step",
+     "/model auth/gpt-6-astra"
+    ],
+    [
+     "event",
+     "Unable to check registered LiteLLM routes: LiteLLM route lookup returned an invalid model list. Current model is unchanged."
+    ]
+   ],
+   "requests": [
+    "GET /v1/models",
+    "GET /v1/models"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "model lookup HTTP failure",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "LITELLM_MASTER_KEY": "fixture-master-key",
+   "DECEPTICON_LITELLM_URL": "$URL/",
+   "DECEPTICON_COMPOSE_ENV_FILE": "$ROOT/none",
+   "DECEPTICON_AUTH_CHATGPT": "true",
+   "OLLAMA_MODEL": "qwen3-coder:30b"
+  },
+  "steps": [
+   "/model auth/gpt-6-astra"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/model auth/gpt-6-astra"
+    ],
+    [
+     "event",
+     "Unable to check registered LiteLLM routes: LiteLLM route lookup returned HTTP 404. Current model is unchanged."
+    ]
+   ],
+   "requests": [
+    "GET /v1/models"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "model lookup network failure",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "LITELLM_MASTER_KEY": "fixture-master-key",
+   "DECEPTICON_LITELLM_URL": "http://127.0.0.1:1",
+   "DECEPTICON_COMPOSE_ENV_FILE": "$ROOT/none",
+   "DECEPTICON_AUTH_CHATGPT": "true",
+   "OLLAMA_MODEL": "qwen3-coder:30b"
+  },
+  "steps": [
+   "/model"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/model"
+    ],
+    [
+     "event",
+     "Unable to check registered LiteLLM routes: network or timeout error. Current model is unchanged."
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "scope",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ENGAGEMENT": "direct",
+   "DECEPTICON_WORKSPACE_PATH": "$ROOT"
+  },
+  "files": {
+   "candidate.json": "{}"
+  },
+  "steps": [
+   "/scope",
+   "/scope import candidate.json",
+   "/scope import missing.json --confirm",
+   "/scope import candidate.json --confirm",
+   "/scope import . --confirm"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/scope"
+    ],
+    [
+     "event",
+     "Usage: /scope import <file> --confirm"
+    ],
+    [
+     "step",
+     "/scope import candidate.json"
+    ],
+    [
+     "event",
+     "Usage: /scope import <file> --confirm"
+    ],
+    [
+     "step",
+     "/scope import missing.json --confirm"
+    ],
+    [
+     "event",
+     "ENOENT: no such file or directory, open '$ROOT/missing.json'"
+    ],
+    [
+     "step",
+     "/scope import candidate.json --confirm"
+    ],
+    [
+     "event",
+     "RoE validation failed (404). Check the scope document and server version."
+    ],
+    [
+     "step",
+     "/scope import . --confirm"
+    ],
+    [
+     "event",
+     "Scope must be a regular file no larger than 1 MiB."
+    ]
+   ],
+   "requests": [
+    "POST /_decepticon/roe/validate {}"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "scope outside an engagement",
+  "steps": [
+   "/scope import candidate.json --confirm"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/scope import candidate.json --confirm"
+    ],
+    [
+     "event",
+     "Scope import requires an engagement workspace."
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue usage",
+  "steps": [
+   "/blue",
+   "/blue nope",
+   "/blue up",
+   "/blue up example.com:80",
+   "/blue engagement",
+   "/blue engagement list",
+   "/blue inbox a",
+   "/blue bookmark incident-a",
+   "/blue bookmarks"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue"
+    ],
+    [
+     "event",
+     "Blue sensor: Usage: /blue inbox [incident-id] | bookmarks | bookmark <incident-id> | unbookmark <incident-id> | up 127.0.0.1:3000 [--logs /absolute/host/logs] | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop"
+    ],
+    [
+     "step",
+     "/blue nope"
+    ],
+    [
+     "event",
+     "Blue sensor: Usage: /blue inbox [incident-id] | bookmarks | bookmark <incident-id> | unbookmark <incident-id> | up 127.0.0.1:3000 [--logs /absolute/host/logs] | status | verify | sources [1-100] | events [1-100] | incidents [1-100] | metrics | analyze | stop"
+    ],
+    [
+     "step",
+     "/blue up"
+    ],
+    [
+     "event",
+     "Blue sensor: Usage: /blue up 127.0.0.1:3000 [--logs /absolute/host/logs] — or create the engagement Blue config first: /blue engagement create --label <label> --target 127.0.0.1:3000"
+    ],
+    [
+     "step",
+     "/blue up example.com:80"
+    ],
+    [
+     "event",
+     "Blue sensor: Use a local HTTP service such as 127.0.0.1:3000"
+    ],
+    [
+     "step",
+     "/blue engagement"
+    ],
+    [
+     "event",
+     "Blue sensor: Usage: /blue engagement create --label <label> --target 127.0.0.1:3000 [--logs /absolute/host/logs] [--rules file.jsonl] [--confirm]"
+    ],
+    [
+     "step",
+     "/blue engagement list"
+    ],
+    [
+     "event",
+     "Blue sensor: Usage: /blue engagement create --label <label> --target 127.0.0.1:3000 [--logs /absolute/host/logs] [--rules file.jsonl] [--confirm]"
+    ],
+    [
+     "step",
+     "/blue inbox a"
+    ],
+    [
+     "local",
+     "blue-inbox",
+     "inbox a"
+    ],
+    [
+     "step",
+     "/blue bookmark incident-a"
+    ],
+    [
+     "local",
+     "blue-inbox",
+     "bookmark incident-a"
+    ],
+    [
+     "step",
+     "/blue bookmarks"
+    ],
+    [
+     "local",
+     "blue-inbox",
+     "bookmarks"
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue up",
+  "steps": [
+   "/blue up 127.0.0.1:3000",
+   "/blue up localhost:3000 --logs \"/srv/my logs\""
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue up 127.0.0.1:3000"
+    ],
+    [
+     "event",
+     "Starting Blue sensor for http://127.0.0.1:3000…"
+    ],
+    [
+     "event",
+     "Blue Cell is monitoring http://127.0.0.1:3000. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ],
+    [
+     "step",
+     "/blue up localhost:3000 --logs \"/srv/my logs\""
+    ],
+    [
+     "event",
+     "Starting Blue sensor for http://localhost:3000…"
+    ],
+    [
+     "event",
+     "Blue Cell is monitoring http://localhost:3000 and logs in /srv/my logs. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "docker network inspect bridge --format {{(index .IPAM.Config 0).Gateway}}",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue up -d --build --wait --wait-timeout 600",
+    "  BLUE_TARGET_UPSTREAM=http://127.0.0.1:3000",
+    "  BLUE_HOST_GATEWAY_IP=172.17.0.1",
+    "  DECEPTICON_CORE_NETWORK=decepticon_decepticon-net",
+    "docker network inspect bridge --format {{(index .IPAM.Config 0).Gateway}}",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -f /app/blue-sensor/compose.logs.yaml -p decepticon-blue up -d --build --wait --wait-timeout 600",
+    "  BLUE_TARGET_UPSTREAM=http://localhost:3000",
+    "  BLUE_TARGET_LOG_DIR=/srv/my logs",
+    "  BLUE_HOST_GATEWAY_IP=172.17.0.1",
+    "  DECEPTICON_CORE_NETWORK=decepticon_decepticon-net"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue up with settings",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_COMPOSE_PROJECT": "custom",
+   "DECEPTICON_COMPOSE_ENV_FILE": "/x/.env",
+   "BLUE_HOST_GATEWAY_IP": "10.0.0.1",
+   "BLUE_SENSOR_COMPOSE_FILE": "/a.yaml",
+   "BLUE_SENSOR_LOGS_COMPOSE_FILE": "/b.yaml"
+  },
+  "steps": [
+   "/blue up 127.0.0.1:3000 --logs=/srv/logs"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue up 127.0.0.1:3000 --logs=/srv/logs"
+    ],
+    [
+     "event",
+     "Starting Blue sensor for http://127.0.0.1:3000…"
+    ],
+    [
+     "event",
+     "Blue Cell is monitoring http://127.0.0.1:3000 and logs in /srv/logs. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "docker compose -f /a.yaml -f /b.yaml -p custom-blue --env-file /x/.env up -d --build --wait --wait-timeout 600",
+    "  BLUE_TARGET_UPSTREAM=http://127.0.0.1:3000",
+    "  BLUE_TARGET_LOG_DIR=/srv/logs",
+    "  BLUE_HOST_GATEWAY_IP=10.0.0.1",
+    "  DECEPTICON_CORE_NETWORK=custom_decepticon-net"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue up without a gateway",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "FAKE_GATEWAY": "unknown"
+  },
+  "steps": [
+   "/blue up 127.0.0.1:3000"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue up 127.0.0.1:3000"
+    ],
+    [
+     "event",
+     "Blue sensor: Cannot determine the Docker host gateway IPv4 address"
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "docker network inspect bridge --format {{(index .IPAM.Config 0).Gateway}}"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue up from the engagement",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ENGAGEMENT": "shop",
+   "DECEPTICON_BLUE_WORKSPACE": "$ROOT/blue",
+   "FAKE_CLI_OUTPUT": "{\"env\":{\"BLUE_TARGET_UPSTREAM\":\"http://127.0.0.1:3000\",\"BLUE_TARGET_LOG_DIR\":\"/srv/logs\",\"BLUE_TARGET_ID\":\"web\",\"BLUE_EXTRA\":\"1\"}}"
+  },
+  "files": {
+   "blue/blue.json": "{}"
+  },
+  "steps": [
+   "/blue up",
+   "/blue up localhost:4000 --logs /other",
+   "/blue stop"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue up"
+    ],
+    [
+     "event",
+     "Starting Blue sensor for http://127.0.0.1:3000 (engagement shop)…"
+    ],
+    [
+     "event",
+     "Blue Cell is monitoring web (http://127.0.0.1:3000) and logs in /srv/logs. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ],
+    [
+     "step",
+     "/blue up localhost:4000 --logs /other"
+    ],
+    [
+     "event",
+     "Starting Blue sensor for http://localhost:4000 (engagement shop)…"
+    ],
+    [
+     "event",
+     "Blue Cell is monitoring web (http://localhost:4000) and logs in /other. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."
+    ],
+    [
+     "step",
+     "/blue stop"
+    ],
+    [
+     "event",
+     "Blue sensor stopped. Stored events and bodies remain in Docker volumes."
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "decepticon-cli blue-engagement env",
+    "docker network inspect bridge --format {{(index .IPAM.Config 0).Gateway}}",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -f /app/blue-sensor/compose.logs.yaml -f /app/blue-sensor/compose.engagement.yaml -p decepticon-blue-shop up -d --build --wait --wait-timeout 600",
+    "  BLUE_TARGET_ID=web",
+    "  BLUE_TARGET_UPSTREAM=http://127.0.0.1:3000",
+    "  BLUE_TARGET_LOG_DIR=/srv/logs",
+    "  BLUE_ENGAGEMENT_DIR=$ROOT/blue",
+    "  BLUE_HOST_GATEWAY_IP=172.17.0.1",
+    "  DECEPTICON_CORE_NETWORK=decepticon_decepticon-net",
+    "  BLUE_EXTRA=1",
+    "decepticon-cli blue-engagement env",
+    "docker network inspect bridge --format {{(index .IPAM.Config 0).Gateway}}",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -f /app/blue-sensor/compose.logs.yaml -f /app/blue-sensor/compose.engagement.yaml -p decepticon-blue-shop up -d --build --wait --wait-timeout 600",
+    "  BLUE_TARGET_ID=web",
+    "  BLUE_TARGET_UPSTREAM=http://localhost:4000",
+    "  BLUE_TARGET_LOG_DIR=/other",
+    "  BLUE_ENGAGEMENT_DIR=$ROOT/blue",
+    "  BLUE_HOST_GATEWAY_IP=172.17.0.1",
+    "  DECEPTICON_CORE_NETWORK=decepticon_decepticon-net",
+    "  BLUE_EXTRA=1",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -f /app/blue-sensor/compose.engagement.yaml -p decepticon-blue-shop down",
+    "  BLUE_ENGAGEMENT_DIR=$ROOT/blue"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue up with an unusable engagement",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ENGAGEMENT": "shop",
+   "DECEPTICON_BLUE_WORKSPACE": "$ROOT/blue",
+   "FAKE_CLI_OUTPUT": "{\"env\":{}}"
+  },
+  "files": {
+   "blue/blue.json": "{}"
+  },
+  "steps": [
+   "/blue up"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue up"
+    ],
+    [
+     "event",
+     "Blue sensor: No target upstream resolved from the engagement Blue config."
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "decepticon-cli blue-engagement env"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue up with invalid engagement output",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ENGAGEMENT": "shop",
+   "DECEPTICON_BLUE_WORKSPACE": "$ROOT/blue",
+   "FAKE_CLI_OUTPUT": "not json"
+  },
+  "files": {
+   "blue/blue.json": "{}"
+  },
+  "steps": [
+   "/blue up"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue up"
+    ],
+    [
+     "event",
+     "Blue sensor: blue-engagement env returned unexpected output: not json"
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "decepticon-cli blue-engagement env"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue up without an environment mapping",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_ENGAGEMENT": "shop",
+   "DECEPTICON_BLUE_WORKSPACE": "$ROOT/blue",
+   "FAKE_CLI_OUTPUT": "{}"
+  },
+  "files": {
+   "blue/blue.json": "{}"
+  },
+  "steps": [
+   "/blue up"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue up"
+    ],
+    [
+     "event",
+     "Blue sensor: blue-engagement env returned no environment mapping."
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "decepticon-cli blue-engagement env"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue engagement",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "FAKE_CLI_OUTPUT": " {\"version\": 1}\n"
+  },
+  "steps": [
+   "/blue engagement create --label shop --target 127.0.0.1:3000",
+   "/blue engagement create --confirm --label shop"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue engagement create --label shop --target 127.0.0.1:3000"
+    ],
+    [
+     "event",
+     "Resolved Blue configuration (not written yet):\n{\"version\": 1}\nRe-run with --confirm to write it."
+    ],
+    [
+     "step",
+     "/blue engagement create --confirm --label shop"
+    ],
+    [
+     "event",
+     "{\"version\": 1}"
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "decepticon-cli blue-engagement create --label shop --target 127.0.0.1:3000 --dry-run",
+    "decepticon-cli blue-engagement create --label shop"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue engagement failure",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "FAKE_CLI_ERROR": "label is invalid"
+  },
+  "steps": [
+   "/blue engagement create"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue engagement create"
+    ],
+    [
+     "event",
+     "Blue sensor: label is invalid"
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "decepticon-cli blue-engagement create --dry-run"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue engagement silent failure",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "FAKE_CLI_ERROR": "silent"
+  },
+  "steps": [
+   "/blue engagement create"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue engagement create"
+    ],
+    [
+     "event",
+     "Blue sensor: decepticon-cli blue-engagement create --dry-run exited with 3"
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "decepticon-cli blue-engagement create --dry-run"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue engagement without the program",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "DECEPTICON_CLI_BIN": "missing-cli"
+  },
+  "steps": [
+   "/blue engagement create"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue engagement create"
+    ],
+    [
+     "event",
+     "Blue sensor: spawn missing-cli ENOENT"
+    ]
+   ],
+   "requests": [],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue status",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "FAKE_COLLECTOR": "c0ffee",
+   "FAKE_MOUNTS": "[{\"Destination\":\"/other\"},{\"Destination\":\"/target-logs\",\"Type\":\"bind\",\"Source\":\"/srv/logs\"}]",
+   "FAKE_PS": "NAME STATUS\nblue running\n"
+  },
+  "routes": {
+   "GET /sensor/metrics": {
+    "status": 200,
+    "body": "{\"latest_seq\":30,\"events_ingested_total\":31,\"events_evicted_total\":1,\"rejected_total\":0,\"proxy_events\":4,\"target_log_events\":5,\"collector_available\":true,\"collector_start_time_seconds\":1000,\"proxy_last_received_at\":\"1970-01-01T00:16:41.000Z\",\"target_log_last_received_at\":\"1970-01-01T00:16:42.000Z\",\"collector_sources\":{\"proxy\":{\"records_total\":1,\"files_opened_total\":1},\"target_logs\":{\"records_total\":1,\"files_opened_total\":1}}}"
+   },
+   "GET /monitor/metrics": {
+    "status": 200,
+    "body": "{\"watch_enabled\":true,\"watch_backlog\":2,\"watch_retrying_windows\":0,\"watch_failures_total\":3}"
+   }
+  },
+  "steps": [
+   "/blue status",
+   "/blue verify",
+   "/blue metrics"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue status"
+    ],
+    [
+     "event",
+     "NAME STATUS\nblue running\nAI watch: running; backlog=2; retrying=0; failed_windows=3\nCoverage: logs=/srv/logs; collector=ready; log_files_opened=1; log_records_collected=1; target_log_events=5; last_target_log=1970-01-01T00:16:42.000Z; proxy_events=4; last_proxy_event=1970-01-01T00:16:41.000Z; events_ingested=31; events_evicted=1; long_lines_skipped=0; output_dropped=0; routing_dropped=0; retry_failures=0; rejected=0; paused_inputs=0"
+    ],
+    [
+     "step",
+     "/blue verify"
+    ],
+    [
+     "event",
+     "Proxy: an HTTP record reached the receiver during this collector run.\nTarget logs: a record reached the receiver during this collector run. Produce a new target log to confirm live emission."
+    ],
+    [
+     "step",
+     "/blue metrics"
+    ],
+    [
+     "event",
+     "{\n  \"sensor\": {\n    \"latest_seq\": 30,\n    \"events_ingested_total\": 31,\n    \"events_evicted_total\": 1,\n    \"rejected_total\": 0,\n    \"proxy_events\": 4,\n    \"target_log_events\": 5,\n    \"collector_available\": true,\n    \"collector_start_time_seconds\": 1000,\n    \"proxy_last_received_at\": \"1970-01-01T00:16:41.000Z\",\n    \"target_log_last_received_at\": \"1970-01-01T00:16:42.000Z\",\n    \"collector_sources\": {\n      \"proxy\": {\n        \"records_total\": 1,\n        \"files_opened_total\": 1\n      },\n      \"target_logs\": {\n        \"records_total\": 1,\n        \"files_opened_total\": 1\n      }\n    }\n  },\n  \"monitor\": {\n    \"watch_enabled\": true,\n    \"watch_backlog\": 2,\n    \"watch_retrying_windows\": 0,\n    \"watch_failures_total\": 3\n  }\n}"
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics",
+    "GET /sensor/metrics",
+    "GET /sensor/metrics",
+    "GET /sensor/metrics",
+    "GET /monitor/metrics"
+   ],
+   "programs": [
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps -q blue-collector",
+    "docker inspect --format {{json .Mounts}} c0ffee",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps -q blue-collector",
+    "docker inspect --format {{json .Mounts}} c0ffee"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue status proxy only",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "FAKE_COLLECTOR": "c0ffee",
+   "FAKE_MOUNTS": "[]"
+  },
+  "routes": {
+   "GET /sensor/metrics": {
+    "status": 200,
+    "body": "{\"latest_seq\":1}"
+   },
+   "GET /monitor/metrics": {
+    "status": 200,
+    "body": "{}"
+   }
+  },
+  "steps": [
+   "/blue status",
+   "/blue verify"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue status"
+    ],
+    [
+     "event",
+     "Blue sensor is not running. Use /blue up 127.0.0.1:3000.\nAI watch: disabled; backlog=undefined; retrying=undefined; failed_windows=undefined\nCoverage: logs=none (proxy only); collector=unavailable; log_files_opened=unknown; log_records_collected=unknown; target_log_events=0; last_target_log=never; proxy_events=0; last_proxy_event=never; events_ingested=unknown; events_evicted=undefined; long_lines_skipped=0; output_dropped=0; routing_dropped=0; retry_failures=0; rejected=undefined; paused_inputs=0"
+    ],
+    [
+     "step",
+     "/blue verify"
+    ],
+    [
+     "event",
+     "Collector is unavailable; source delivery cannot be verified."
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics",
+    "GET /sensor/metrics",
+    "GET /sensor/metrics"
+   ],
+   "programs": [
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps -q blue-collector",
+    "docker inspect --format {{json .Mounts}} c0ffee",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps -q blue-collector",
+    "docker inspect --format {{json .Mounts}} c0ffee"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue status without services",
+  "steps": [
+   "/blue status",
+   "/blue verify",
+   "/blue metrics",
+   "/blue sources",
+   "/blue incidents",
+   "/blue events",
+   "/blue analyze",
+   "/blue stop",
+   "/blue down"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue status"
+    ],
+    [
+     "event",
+     "Blue sensor is not running. Use /blue up 127.0.0.1:3000.\nAI watch: unavailable\nCoverage: sensor or source unavailable"
+    ],
+    [
+     "step",
+     "/blue verify"
+    ],
+    [
+     "event",
+     "Blue sensor: Blue receiver HTTP 404"
+    ],
+    [
+     "step",
+     "/blue metrics"
+    ],
+    [
+     "event",
+     "Blue sensor: Blue receiver HTTP 404"
+    ],
+    [
+     "step",
+     "/blue sources"
+    ],
+    [
+     "event",
+     "Blue sensor: Blue receiver HTTP 404"
+    ],
+    [
+     "step",
+     "/blue incidents"
+    ],
+    [
+     "event",
+     "Blue sensor: Blue monitor HTTP 404"
+    ],
+    [
+     "step",
+     "/blue events"
+    ],
+    [
+     "event",
+     "Blue sensor: Blue receiver HTTP 404"
+    ],
+    [
+     "step",
+     "/blue analyze"
+    ],
+    [
+     "event",
+     "Blue sensor: Blue monitor HTTP 404"
+    ],
+    [
+     "step",
+     "/blue stop"
+    ],
+    [
+     "event",
+     "Blue sensor stopped. Stored events and bodies remain in Docker volumes."
+    ],
+    [
+     "step",
+     "/blue down"
+    ],
+    [
+     "event",
+     "Blue sensor stopped. Stored events and bodies remain in Docker volumes."
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics",
+    "GET /sensor/metrics",
+    "GET /sensor/metrics",
+    "GET /sensor/metrics",
+    "GET /sensor/sources?limit=20",
+    "GET /monitor/incidents?limit=20",
+    "GET /sensor/metrics",
+    "GET /sensor/metrics",
+    "GET /monitor/metrics"
+   ],
+   "programs": [
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps -q blue-collector",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps -q blue-collector",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue down",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue down"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue docker failure",
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL",
+   "FAKE_DOCKER_ERROR": "no daemon"
+  },
+  "steps": [
+   "/blue status",
+   "/blue stop"
+  ],
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue status"
+    ],
+    [
+     "event",
+     "Blue sensor: docker exited 17: no daemon\n"
+    ],
+    [
+     "step",
+     "/blue stop"
+    ],
+    [
+     "event",
+     "Blue sensor: docker exited 17: no daemon\n"
+    ]
+   ],
+   "requests": [],
+   "programs": [
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue ps",
+    "docker compose -f /app/blue-sensor/compose.runtime.yaml -p decepticon-blue down"
+   ],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue queries",
+  "routes": {
+   "GET /sensor/metrics": {
+    "status": 200,
+    "body": "{\"latest_seq\":30,\"events_ingested_total\":31,\"events_evicted_total\":1,\"rejected_total\":0,\"proxy_events\":4,\"target_log_events\":5,\"collector_available\":true,\"collector_start_time_seconds\":1000,\"proxy_last_received_at\":\"1970-01-01T00:16:41.000Z\",\"target_log_last_received_at\":\"1970-01-01T00:16:42.000Z\",\"collector_sources\":{\"proxy\":{\"records_total\":1,\"files_opened_total\":1},\"target_logs\":{\"records_total\":1,\"files_opened_total\":1}}}"
+   },
+   "GET /monitor/metrics": {
+    "status": 200,
+    "body": "{\"watch_enabled\":true,\"watch_backlog\":2,\"watch_retrying_windows\":0,\"watch_failures_total\":3}"
+   },
+   "GET /sensor/events?after=10&limit=20": {
+    "status": 200,
+    "body": "{\"events\":[{\"seq\":29,\"occurred_at\":\"2026-10-01T00:00:00Z\",\"event_type\":\"http_access\",\"method\":\"GET\",\"path\":\"/a\",\"status\":200},{\"seq\":30,\"occurred_at\":\"2026-10-01T00:00:01Z\",\"event_type\":\"http_access\",\"method\":\"POST\",\"path\":\"/b\",\"status\":500,\"request_body_status\":\"stored\"},{\"seq\":31,\"occurred_at\":\"2026-10-01T00:00:02Z\",\"message\":\"login failed\"},{\"seq\":32,\"event_type\":\"syslog\",\"message\":null}]}"
+   },
+   "GET /sensor/events?after=0&limit=100": {
+    "status": 200,
+    "body": "{\"events\":[]}"
+   },
+   "GET /sensor/sources?limit=20": {
+    "status": 200,
+    "body": "{\"sources\":[{\"source\":\"target\",\"sensor_file\":\"/target-logs/a.log\",\"events_retained\":3,\"last_received_at\":\"2026-10-01T00:00:00Z\",\"latest_seq\":30}],\"has_more\":true}"
+   },
+   "GET /sensor/sources?limit=1": {
+    "status": 200,
+    "body": "{\"sources\":[],\"has_more\":false}"
+   },
+   "GET /monitor/incidents?limit=20": {
+    "status": 200,
+    "body": "{\"incidents\":[{\"id\":\"incident-a\",\"severity\":\"high\",\"rule_id\":\"policy-drift\",\"event_seq\":9,\"analysis_state\":\"pending\"},{\"id\":\"incident\\u001b[31m-b\",\"severity\":\"low\",\"rule_id\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"event_seq\":10,\"analysis_state\":\"done\"}]}"
+   },
+   "GET /monitor/incidents?limit=1": {
+    "status": 200,
+    "body": "{\"incidents\":[{\"id\":\"incident-a\",\"severity\":\"high\",\"rule_id\":\"policy-drift\",\"event_seq\":9,\"analysis_state\":\"pending\"},{\"id\":\"incident\\u001b[31m-b\",\"severity\":\"low\",\"rule_id\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"event_seq\":10,\"analysis_state\":\"done\"}]}"
+   },
+   "GET /monitor/incidents?limit=2": {
+    "status": 200,
+    "body": "{\"incidents\":[]}"
+   }
+  },
+  "steps": [
+   "/blue events",
+   "/blue events 100",
+   "/blue events 0",
+   "/blue events x",
+   "/blue sources",
+   "/blue sources 1",
+   "/blue sources 101",
+   "/blue incidents",
+   "/blue incidents 1",
+   "/blue incidents 2",
+   "/blue incidents 1.5",
+   "/blue analyze"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue events"
+    ],
+    [
+     "event",
+     "29 2026-10-01T00:00:00Z GET /a 200 body=none\n30 2026-10-01T00:00:01Z POST /b 500 body=stored\n31 2026-10-01T00:00:02Z log login failed\n32  syslog "
+    ],
+    [
+     "step",
+     "/blue events 100"
+    ],
+    [
+     "event",
+     "No Blue events yet."
+    ],
+    [
+     "step",
+     "/blue events 0"
+    ],
+    [
+     "event",
+     "Blue sensor: Event count must be between 1 and 100"
+    ],
+    [
+     "step",
+     "/blue events x"
+    ],
+    [
+     "event",
+     "Blue sensor: Event count must be between 1 and 100"
+    ],
+    [
+     "step",
+     "/blue sources"
+    ],
+    [
+     "event",
+     "target /target-logs/a.log events=3 last=2026-10-01T00:00:00Z seq=30\nMore sources exist; increase the limit."
+    ],
+    [
+     "step",
+     "/blue sources 1"
+    ],
+    [
+     "event",
+     "No target or proxy file has delivered an event yet. Produce a real target event, then check again."
+    ],
+    [
+     "step",
+     "/blue sources 101"
+    ],
+    [
+     "event",
+     "Blue sensor: Source count must be between 1 and 100"
+    ],
+    [
+     "step",
+     "/blue incidents"
+    ],
+    [
+     "event",
+     "Blue monitor: connected · Sensor: connected · Collector: ready\nincident-a high policy-drift event=9 analysis=pending\nincident-b low xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… event=10 analysis=done"
+    ],
+    [
+     "step",
+     "/blue incidents 1"
+    ],
+    [
+     "event",
+     "Blue monitor: connected · Sensor: connected · Collector: ready\nincident-a high policy-drift event=9 analysis=pending"
+    ],
+    [
+     "step",
+     "/blue incidents 2"
+    ],
+    [
+     "event",
+     "Blue monitor: connected · Sensor: connected · Collector: ready\nNo stored Blue incidents returned. This does not establish observation coverage."
+    ],
+    [
+     "step",
+     "/blue incidents 1.5"
+    ],
+    [
+     "event",
+     "Blue sensor: Incident count must be between 1 and 100"
+    ],
+    [
+     "step",
+     "/blue analyze"
+    ],
+    [
+     "assistant",
+     "autobot"
+    ],
+    [
+     "event",
+     "Blue Cell is investigating live target events. The automatic monitor continues independently; use /mode red to return."
+    ],
+    [
+     "submit",
+     "Inspect the latest local target telemetry with blue_sensor_scan, investigate noteworthy events with blue_sensor_body when useful, and report evidence, uncertainty, and immediate defensive actions."
+    ]
+   ],
+   "requests": [
+    "GET /sensor/metrics",
+    "GET /sensor/events?after=10&limit=20",
+    "GET /sensor/metrics",
+    "GET /sensor/events?after=0&limit=100",
+    "GET /sensor/sources?limit=20",
+    "GET /sensor/sources?limit=1",
+    "GET /monitor/incidents?limit=20",
+    "GET /sensor/metrics",
+    "GET /monitor/incidents?limit=1",
+    "GET /sensor/metrics",
+    "GET /monitor/incidents?limit=2",
+    "GET /sensor/metrics",
+    "GET /monitor/metrics"
+   ],
+   "programs": [],
+   "assistant": "autobot",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue never follows redirects",
+  "routes": {
+   "GET /sensor/metrics": {
+    "status": 302,
+    "body": "",
+    "location": "/sensor/elsewhere"
+   },
+   "GET /sensor/elsewhere": {
+    "status": 200,
+    "body": "{\"latest_seq\":30,\"events_ingested_total\":31,\"events_evicted_total\":1,\"rejected_total\":0,\"proxy_events\":4,\"target_log_events\":5,\"collector_available\":true,\"collector_start_time_seconds\":1000,\"proxy_last_received_at\":\"1970-01-01T00:16:41.000Z\",\"target_log_last_received_at\":\"1970-01-01T00:16:42.000Z\",\"collector_sources\":{\"proxy\":{\"records_total\":1,\"files_opened_total\":1},\"target_logs\":{\"records_total\":1,\"files_opened_total\":1}}}"
+   }
+  },
+  "steps": [
+   "/blue events"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue events"
+    ],
+    [
+     "event",
+     "Blue sensor: fetch failed"
+    ]
+   ],
+   "requests": [
+    "GET /sensor/metrics"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue rejects a malformed page",
+  "routes": {
+   "GET /sensor/metrics": {
+    "status": 200,
+    "body": "{\"latest_seq\":30,\"events_ingested_total\":31,\"events_evicted_total\":1,\"rejected_total\":0,\"proxy_events\":4,\"target_log_events\":5,\"collector_available\":true,\"collector_start_time_seconds\":1000,\"proxy_last_received_at\":\"1970-01-01T00:16:41.000Z\",\"target_log_last_received_at\":\"1970-01-01T00:16:42.000Z\",\"collector_sources\":{\"proxy\":{\"records_total\":1,\"files_opened_total\":1},\"target_logs\":{\"records_total\":1,\"files_opened_total\":1}}}"
+   },
+   "GET /monitor/metrics": {
+    "status": 200,
+    "body": "{\"watch_enabled\":true,\"watch_backlog\":2,\"watch_retrying_windows\":0,\"watch_failures_total\":3}"
+   },
+   "GET /sensor/sources?limit=20": {
+    "status": 200,
+    "body": "{}"
+   }
+  },
+  "steps": [
+   "/blue sources"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue sources"
+    ],
+    [
+     "event",
+     "Blue sensor: Cannot read properties of undefined (reading 'length')"
+    ]
+   ],
+   "requests": [
+    "GET /sensor/sources?limit=20"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ },
+ {
+  "name": "blue analyze refused by the screen",
+  "refuse": true,
+  "routes": {
+   "GET /sensor/metrics": {
+    "status": 200,
+    "body": "{\"latest_seq\":30,\"events_ingested_total\":31,\"events_evicted_total\":1,\"rejected_total\":0,\"proxy_events\":4,\"target_log_events\":5,\"collector_available\":true,\"collector_start_time_seconds\":1000,\"proxy_last_received_at\":\"1970-01-01T00:16:41.000Z\",\"target_log_last_received_at\":\"1970-01-01T00:16:42.000Z\",\"collector_sources\":{\"proxy\":{\"records_total\":1,\"files_opened_total\":1},\"target_logs\":{\"records_total\":1,\"files_opened_total\":1}}}"
+   },
+   "GET /monitor/metrics": {
+    "status": 200,
+    "body": "{\"watch_enabled\":true,\"watch_backlog\":2,\"watch_retrying_windows\":0,\"watch_failures_total\":3}"
+   }
+  },
+  "steps": [
+   "/blue analyze"
+  ],
+  "env": {
+   "BLUE_SENSOR_URL": "$URL/sensor",
+   "BLUE_MONITOR_URL": "$URL/monitor",
+   "DECEPTICON_API_URL": "$URL"
+  },
+  "result": {
+   "calls": [
+    [
+     "step",
+     "/blue analyze"
+    ],
+    [
+     "assistant",
+     "autobot"
+    ]
+   ],
+   "requests": [
+    "GET /monitor/metrics"
+   ],
+   "programs": [],
+   "assistant": "",
+   "model": ""
+  }
+ }
+]

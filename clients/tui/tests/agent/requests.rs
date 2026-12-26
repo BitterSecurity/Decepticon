@@ -442,3 +442,26 @@ async fn delivers_multiple_queued_messages_in_order_after_editing_and_removal() 
     })
     .await;
 }
+
+/// Not in the original suite.
+#[tokio::test(start_paused = true)]
+async fn retries_thread_creation_and_ignores_a_submit_during_a_run() {
+    local(async {
+        let fixture = Fixture::new();
+        let failures = (0..2).map(|_| ready(Err(Error::new("loading"))));
+        fixture.api.creates.borrow_mut().extend(failures);
+        let _stream = fixture.api.control();
+        fixture.submit("first").await;
+        fixture.submit("second").await;
+        assert_eq!(
+            (fixture.api.created.borrow().len(), fixture.api.run_count()),
+            (3, 1)
+        );
+        assert_eq!(
+            (fixture.error().as_str(), fixture.state()),
+            ("", "streaming")
+        );
+        assert_eq!(fixture.contents(), ["first"]);
+    })
+    .await;
+}

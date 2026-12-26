@@ -95,6 +95,36 @@ pub fn number(value: f64) -> String {
     }
 }
 
+/// `Number(text)`.
+pub fn to_number(text: &str) -> f64 {
+    let text = trim(text);
+    let radix = |prefix: [&str; 2], radix| {
+        let digits = prefix.iter().find_map(|prefix| text.strip_prefix(prefix))?;
+        let valid = !digits.is_empty() && digits.chars().all(|ch| ch.is_digit(radix));
+        Some(if valid {
+            u64::from_str_radix(digits, radix).map_or(f64::INFINITY, |value| value as f64)
+        } else {
+            f64::NAN
+        })
+    };
+    if text.is_empty() {
+        return 0.0;
+    }
+    if let Some(value) = radix(["0x", "0X"], 16)
+        .or_else(|| radix(["0o", "0O"], 8))
+        .or_else(|| radix(["0b", "0B"], 2))
+    {
+        return value;
+    }
+    match text.trim_start_matches(['+', '-']) {
+        "Infinity" => {}
+        // Rust also accepts these words in any case.
+        other if other.starts_with(|ch: char| ch.is_ascii_alphabetic()) => return f64::NAN,
+        _ => {}
+    }
+    text.parse().unwrap_or(f64::NAN)
+}
+
 /// `String(value)` for a parsed JSON value.
 pub fn string(value: &Value) -> String {
     match value {
@@ -311,6 +341,24 @@ mod tests {
             assert_eq!(number(value), text);
         }
         assert_eq!(string(&serde_json::json!([1, null, "a"])), "1,,a");
+    }
+
+    #[test]
+    fn text_converts_like_number() {
+        for (text, value) in [
+            ("", 0.0),
+            (" 12 ", 12.0),
+            ("1e2", 100.0),
+            ("0x10", 16.0),
+            ("0b11", 3.0),
+            (".5", 0.5),
+            ("+7", 7.0),
+        ] {
+            assert_eq!(to_number(text), value, "{text}");
+        }
+        for text in ["inf", "nan", "12a", "0x", "1 2", "infinity"] {
+            assert!(to_number(text).is_nan(), "{text}");
+        }
     }
 
     /// Messages recorded from Node 22 `JSON.parse`.

@@ -1,0 +1,7 @@
+#!/bin/sh
+echo "decepticon-cli $*" >> "$FAKE_LOG"
+if [ -n "${FAKE_CLI_ERROR-}" ]; then
+  [ "$FAKE_CLI_ERROR" = silent ] || echo "$FAKE_CLI_ERROR" >&2
+  exit 3
+fi
+echo "${FAKE_CLI_OUTPUT-}"
