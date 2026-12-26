@@ -6,6 +6,7 @@
 .desktop-chat-message-user, .desktop-chat-message-assistant {
   padding: 10px 16px;
   border-radius: 18px;
+  width: fit-content;
   max-width: 85%;
   background: var(--muted);
 }

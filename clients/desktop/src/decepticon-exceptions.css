@@ -186,10 +186,19 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   padding-inline: 16px;
 }
 /* Manul companion-chat: welcome is a left-aligned assistant message, not a centered banner card. */
-.transcript-content > .welcome-card.desktop-chat-message-assistant {
+.transcript-content > .welcome-card {
   margin-top: 8px;
 }
-.welcome-card p { margin: 0; }
+.welcome-card .desktop-chat-message-assistant {
+  width: fit-content;
+  max-width: 85%;
+}
+.welcome-card .desktop-chat-message-assistant p {
+  margin: 0;
+}
+.welcome-card .desktop-chat-message-assistant p + p {
+  margin-top: 0.65em;
+}
 
 .transcript-content { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; min-height: 100%; width: 100%; }
 .bubble-row { display: flex; flex-direction: column; gap: 5px; max-width: min(85%, 42rem); }
@@ -199,7 +208,7 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   padding: 10px 16px; border: 1px solid var(--shell-edge); border-radius: 18px;
   background: var(--scene-control); color: var(--scene-ink);
   font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap;
-  text-align: start;
+  text-align: start; width: fit-content; max-width: min(85%, 42rem);
 }
 .bubble-row.user .bubble { background: var(--secondary); }
 .pending-note { display: flex; align-items: center; gap: 8px; margin-top: 5px; color: var(--muted-foreground); font-size: 11px; }
