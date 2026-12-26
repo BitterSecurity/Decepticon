@@ -489,9 +489,8 @@ mod tests {
         },
         work_store::{
             ApprovalPreview, ExpectedTurn, PinnedSandboxImage, ProcessInstanceId, QuantumEventKind,
-            QuantumRunId, QuantumRunState, RunGraphPin, SandboxBindingInput,
-            SandboxReconciliationClaimOutcome, ScopeDraft, Sha256Digest, StartExecution,
-            StoredGraphPin, WorkId, WorkStore,
+            QuantumRunId, QuantumRunState, SandboxBindingInput, SandboxReconciliationClaimOutcome,
+            ScopeDraft, StartExecution, StoredGraphPin, WorkId, WorkStore,
         },
     };
 
@@ -1530,8 +1529,8 @@ mod tests {
             ),
         )
         .await;
-        assert_eq!(status, StatusCode::OK, "{started}");
-        assert_eq!(started["run_id"], run.id.to_string());
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{started}");
+        assert_eq!(started, json!({"code": "execution_unavailable"}));
         terminal(&fixture.store, &run.id).await;
         let rejected = fixture.store.quantum_run(&run.id).await.unwrap().unwrap();
         assert_eq!(rejected.state, QuantumRunState::Retryable);

@@ -2,7 +2,7 @@
   "groups": {
     "state_contract": [
       {"path":"src/quantum_invocation.rs","sha256":"f97ab80f80e10ec87b323b8cff12b336770fbcab770bfe9ae11bdf6b794b38c9"},
-      {"path":"src/work_quantum.rs","sha256":"55ba1a3be6592dec00176fa7f460fc884b159d04d78cd0e35ab9a8d1fcdc0829"},
+      {"path":"src/work_quantum.rs","sha256":"e4a3a8f361558d660a905845f282ae141b4279cfa2b5c971d2c45ebf0f5018e6"},
       {"path":"src/work_service.rs","sha256":"ab92a38db78b85c58de023a25ea28263a8b6c5b060544509cc0f8aea4fe3b06d"},
       {"path":"src/work_store/quantum_run.rs","sha256":"04b96d768458152e29b28d651453ef0b0668faf6c91827de2ac662182dd27d62"},
       {"path":"src/work_store/quantum_saver.rs","sha256":"e4b12b2bfbc4859655c859912d814e27c95d5e2659489037cc3c24680b82be54"}
@@ -45,7 +45,7 @@
       {"path":"assets/prompts/standard/wireless_operator.md","sha256":"2b28ce366e2a5b08e312f37c3726c49a0157afc803894800804f692acf72610b"}
     ],
     "tools": [
-      {"path":"src/work_quantum.rs","sha256":"55ba1a3be6592dec00176fa7f460fc884b159d04d78cd0e35ab9a8d1fcdc0829"},
+      {"path":"src/work_quantum.rs","sha256":"e4a3a8f361558d660a905845f282ae141b4279cfa2b5c971d2c45ebf0f5018e6"},
       {"path":"src/bash.rs","sha256":"280b7481ddf120a5c8cdc396a7cb98f81fd1024bd0a6f32e35a4abf91fe15ae0"},
       {"path":"src/browser.rs","sha256":"c20bf7dc41fd7d7200d972adafc7f00cf08e0325aac4e2e86dcc457e738f0855"},
       {"path":"src/verification.rs","sha256":"743bf740393d5661837d5787fdc3dca4d663edc022f0cb32cdcf051e92154eb7"},
@@ -147,7 +147,7 @@
     "observation_policy": [
       {"path":"src/agent.rs","sha256":"f5b4ba2ac81f34defd16ce6275ce90a456983554f0988cb88b98d210ca38be7f"},
       {"path":"src/execution_graph.rs","sha256":"21072c4c8d701b9f100b090419c9ad13c680a30fb9523ecb15e080a9221cc7e6"},
-      {"path":"src/work_quantum.rs","sha256":"55ba1a3be6592dec00176fa7f460fc884b159d04d78cd0e35ab9a8d1fcdc0829"}
+      {"path":"src/work_quantum.rs","sha256":"e4a3a8f361558d660a905845f282ae141b4279cfa2b5c971d2c45ebf0f5018e6"}
     ]
   }
 }
