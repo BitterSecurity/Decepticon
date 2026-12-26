@@ -107,7 +107,11 @@ func PIDFilePath() string {
 // Used by both the launcher (before spawning the daemon) and the
 // daemon itself (before binding the socket).
 func EnsureRunDir() error {
-	return os.MkdirAll(runDir(), 0o700)
+	dir := runDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return os.Chmod(dir, 0o700)
 }
 
 // ServiceUnitName returns the OS-native service identifier for the
