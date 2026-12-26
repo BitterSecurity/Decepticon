@@ -168,25 +168,40 @@ fn optional_string<'a>(
     }
 }
 
-fn parse_list_arg(args: &Map<String, Value>, name: &str) -> Vec<Value> {
+fn parse_json_arg(args: &Map<String, Value>, name: &str) -> Value {
     match args.get(name) {
-        None => Vec::new(),
-        Some(Value::String(raw)) => match serde_json::from_str::<Value>(raw) {
-            Ok(Value::Array(items)) => items,
-            Ok(Value::Object(object)) => object
-                .keys()
-                .map(|key| Value::String(key.clone()))
-                .collect(),
-            Ok(_) => Vec::new(),
-            Err(_) => Vec::new(),
-        },
-        Some(Value::Array(items)) => items.clone(),
-        Some(Value::Object(object)) => object
+        None => json!([]),
+        Some(Value::String(raw)) => serde_json::from_str(raw).unwrap_or_else(|_| json!([])),
+        Some(other) => other.clone(),
+    }
+}
+
+fn python_iterate(value: &Value) -> Vec<Value> {
+    match value {
+        Value::Array(items) => items.clone(),
+        Value::Object(object) => object
             .keys()
             .map(|key| Value::String(key.clone()))
             .collect(),
-        Some(_) => Vec::new(),
+        Value::String(text) => text
+            .chars()
+            .map(|character| Value::String(character.to_string()))
+            .collect(),
+        _ => Vec::new(),
     }
+}
+
+fn prop_or_default<'a>(
+    primary: &'a Map<String, Value>,
+    fallback: &'a Map<String, Value>,
+    key: &str,
+    default: Value,
+) -> Value {
+    primary
+        .get(key)
+        .cloned()
+        .or_else(|| fallback.get(key).cloned())
+        .unwrap_or(default)
 }
 
 fn domain_in_scope(target: &str, domains: &[Value]) -> bool {
@@ -420,12 +435,13 @@ async fn run_scope_check(
         Err(error) => return Ok(python_json(&error)),
     };
 
-    let exclusions: HashSet<String> = parse_list_arg(&args, "excluded_classes")
+    let exclusions: HashSet<String> = python_iterate(&parse_json_arg(&args, "excluded_classes"))
         .iter()
         .filter_map(Value::as_str)
         .map(normalize_class)
         .collect();
-    let domains = parse_list_arg(&args, "in_scope_domains");
+    let domains_value = parse_json_arg(&args, "in_scope_domains");
+    let domains = python_iterate(&domains_value);
     let normalized_class = normalize_class(&vuln_class);
 
     let mut warnings = Vec::new();
@@ -445,11 +461,11 @@ async fn run_scope_check(
              verify with the specific program's scope before submitting"
         ));
     }
-    if !domains.is_empty() && !domain_in_scope(&target, &domains) {
+    if python_truthy(&domains_value) && !domain_in_scope(&target, &domains) {
         in_scope = false;
         warnings.push(format!(
             "Target '{target}' does not match any in-scope domain: {}",
-            python_str(&Value::Array(domains.clone()))
+            python_str(&domains_value)
         ));
     }
     if LOW_IMPACT.contains(&normalized_class.as_str()) {
@@ -550,12 +566,7 @@ async fn run_format_report(
     let vuln = find_linked_vuln(&nodes, &edges, &finding_id);
     let empty = Map::new();
     let vuln_props = vuln.map(|node| &node.props).unwrap_or(&empty);
-    let cvss_vector = vuln_props
-        .get("cvss_vector")
-        .or_else(|| finding.props.get("cvss_vector"))
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_owned();
+    let cvss_vector = prop_or_default(vuln_props, &finding.props, "cvss_vector", json!(""));
     let cvss_score = vuln_props
         .get("cvss_score")
         .cloned()
@@ -574,11 +585,7 @@ async fn run_format_report(
         Some(other) => python_str(other),
         None => String::new(),
     };
-    let file_path = vuln_props
-        .get("file")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .to_owned();
+    let file_path = python_str(vuln_props.get("file").unwrap_or(&json!("")));
     let line = vuln_props.get("line").cloned().unwrap_or_else(|| json!(""));
     let stdout = finding
         .props
@@ -603,7 +610,7 @@ async fn run_format_report(
         &clean_label,
         &file_path,
         &line,
-        &cvss_vector,
+        &python_str(&cvss_vector),
         &cvss_score,
         severity,
         &cwe_str,

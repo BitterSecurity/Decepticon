@@ -132,8 +132,12 @@ fn finding_and_vuln(
     let vuln_id = legacy_id("Vulnerability", vuln_key);
     let finding_id = legacy_id("Finding", finding_key);
     let mut vuln_props = extra_vuln;
-    vuln_props.insert("cvss_score".into(), json!(cvss_score));
-    vuln_props.insert("cvss_vector".into(), json!(VECTOR));
+    if !vuln_props.contains_key("cvss_score") {
+        vuln_props.insert("cvss_score".into(), json!(cvss_score));
+    }
+    if !vuln_props.contains_key("cvss_vector") {
+        vuln_props.insert("cvss_vector".into(), json!(VECTOR));
+    }
     if !vuln_props.contains_key("cwe") {
         vuln_props.insert("cwe".into(), json!(["CWE-89"]));
     }
@@ -882,4 +886,52 @@ async fn preview_is_first_500_chars_of_report() {
     let path = result["report_path"].as_str().unwrap();
     let body = std::fs::read_to_string(path).expect("body");
     assert_eq!(preview, chars_prefix(&body, 500));
+}
+
+#[tokio::test]
+async fn json_string_domains_match_python_iteration() {
+    let result = parse_ok(
+        &scope(
+            Arc::new(MemoryGraph::default()),
+            json!({
+                "target":"sub.example.com",
+                "vuln_class":"ssrf",
+                "in_scope_domains":"\"*.example.com\""
+            }),
+        )
+        .await,
+    );
+    assert_eq!(result["in_scope"], false);
+    assert_eq!(
+        result["warnings"][0],
+        "Target 'sub.example.com' does not match any in-scope domain: *.example.com"
+    );
+}
+
+#[tokio::test]
+async fn null_cvss_vector_and_file_match_python_none() {
+    let store = Arc::new(MemoryGraph::default());
+    let (finding_id, _) = finding_and_vuln(
+        &store,
+        "VALIDATES",
+        9.1,
+        Map::from_iter([
+            ("cvss_vector".into(), Value::Null),
+            ("file".into(), Value::Null),
+        ]),
+    );
+    let workspace = tempfile::tempdir().expect("workspace");
+    let result = parse_ok(
+        &report(
+            store,
+            Arc::new(CaptureTelemetry::default()),
+            json!({"finding_id": finding_id, "component_name": "Login"}),
+            workspace.path().to_str().expect("utf8"),
+        )
+        .await,
+    );
+    assert_eq!(result["cvss_vector"], Value::Null);
+    let body = std::fs::read_to_string(result["report_path"].as_str().unwrap()).expect("body");
+    assert!(body.contains("Affected file: `None` (line 42)"));
+    assert!(body.contains("**CVSS 3.1**: `None` (9.1 Critical)"));
 }
