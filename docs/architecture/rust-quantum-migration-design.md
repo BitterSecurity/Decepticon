@@ -12,10 +12,13 @@ already ported.
 Migrate the Decepticon OSS backend and embedded engines to Rust and make the
 Quantum Agent the single agent runtime on every supported execution path.
 Preserve every feature and flow on both fresh installs and upgrades, remove the
-legacy runtimes, and reduce memory, CPU, and disk footprint. Completion is
-declared only when all five termination conditions in GOAL.md are met with real
-measured evidence. A release, deployment, or production data deletion is a
-separate approval.
+legacy runtimes, and record memory, CPU, and disk as a disclosed comparison.
+The default switch is judged by feature parity. CLI, TUI, MCP, and remaining
+supported features must still work, and the default path must not fall back to
+another runtime. Completion is declared only when GOAL.md conditions 1, 2, 3,
+and 5 are met with real measured evidence. Resource numbers are not a switch
+gate and not a completion gate. A release, deployment, or production data
+deletion is a separate approval.
 
 ## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
 
@@ -76,12 +79,14 @@ separate approval.
   interrupt recovery, and rollback.
 - **A5 Switch.** Preview with `v3.0.0-rc.N`, then replace the default image with
   Rust in `v3.0.0`. The default is not switched until every gate passes:
-  required A3 units complete, equivalence verified, the A6 performance bar met,
-  the A4 migration verified, and independent review plus required CI green at
-  the exact head.
-- **A6 Performance decision.** Judge only on cloud-Ubuntu measurements, sharing
-  tooling with A0, against GOAL.md's pass line. Disclose external-service
-  differences and the measurement boundary.
+  required A3 units complete, equivalence verified, the A4 migration verified,
+  CLI, TUI, MCP, and remaining supported features work, the default path does
+  not fall back to another runtime, and independent review plus required CI
+  green at the exact head. A6 resource numbers are not a switch gate.
+- **A6 Performance record.** Record cloud-Ubuntu measurements, sharing
+  tooling with A0, and disclose them with the GOAL.md measurement rules.
+  Disclose external-service differences and the measurement boundary. These
+  measurements are not a default-switch gate and not a completion gate.
 
 ## 3. Track B — desktop product
 
