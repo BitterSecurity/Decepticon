@@ -4,7 +4,7 @@ The desktop day habitat uses an original generated landscape (`habitat-overcast-
 
 # Companion art
 
-`companion-open.webp` and `companion-blink.webp` are original generated Decepticon companion illustrations: a sitting gray tabby with open or closed eyes.
+`companion-open.webp` and `companion-blink.webp` are original generated Decepticon companion illustrations: a cute red-eyed armored skink mascot with open or closed eyes.
 
 # Workspace lake photography
 
