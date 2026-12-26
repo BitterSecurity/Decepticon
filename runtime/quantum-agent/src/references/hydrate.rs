@@ -68,7 +68,7 @@ pub(super) fn invalidate_readers(root: &Path, slug: &str) {
     }
 }
 
-fn hydrate_with_git(
+pub(super) fn hydrate_with_git(
     root: Option<&Path>,
     slugs: &[&str],
     rebuild_poc_index: bool,

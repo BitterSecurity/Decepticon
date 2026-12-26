@@ -4,7 +4,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::SystemTime;
 
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde::{Deserialize, Serialize};
@@ -45,8 +44,7 @@ static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
 
 #[derive(Default)]
 struct PayloadCache {
-    epoch: u64,
-    entries: HashMap<PathBuf, (Option<SystemTime>, Arc<Vec<PayloadBundle>>)>,
+    entries: HashMap<PathBuf, (String, Arc<Vec<PayloadBundle>>)>,
 }
 
 static CACHE: LazyLock<Mutex<PayloadCache>> = LazyLock::new(|| Mutex::new(PayloadCache::default()));
@@ -194,60 +192,58 @@ fn ingested_payloads(repo: &Path) -> Vec<PayloadBundle> {
     rows
 }
 
+fn merge_payload_rows(repo: &Path) -> Arc<Vec<PayloadBundle>> {
+    let mut rows = Vec::new();
+    let mut seen = HashSet::new();
+    for row in CATALOG
+        .bundled
+        .iter()
+        .cloned()
+        .chain(ingested_payloads(repo))
+    {
+        if seen.insert((row.vuln_class.clone(), row.payload.clone())) {
+            rows.push(row);
+        }
+    }
+    Arc::new(rows)
+}
+
 pub fn merged_payloads(root: Option<&Path>) -> Arc<Vec<PayloadBundle>> {
-    let Some(repo) = confined_repo(root, REPO_SLUG) else {
+    if confined_repo(root, REPO_SLUG).is_none() {
         return Arc::new(CATALOG.bundled.clone());
-    };
-    let mut latest = Arc::new(CATALOG.bundled.clone());
-    for _ in 0..super::CACHE_LOAD_ATTEMPTS {
-        let modified = fs::metadata(&repo)
-            .and_then(|metadata| metadata.modified())
-            .ok();
-        let epoch = {
+    }
+    loop {
+        if let Some(repo) = confined_repo(root, REPO_SLUG) {
+            let generation = root
+                .map(|root| super::generation::current(root, REPO_SLUG))
+                .unwrap_or_default();
             let cache = CACHE.lock().expect("payload cache mutex");
             if let Some((_, rows)) = cache
                 .entries
                 .get(&repo)
-                .filter(|(cached_modified, _)| *cached_modified == modified)
+                .filter(|(cached_generation, _)| *cached_generation == generation)
             {
                 return rows.clone();
             }
-            cache.epoch
-        };
-        let mut rows = Vec::new();
-        let mut seen = HashSet::new();
-        for row in CATALOG
-            .bundled
-            .iter()
-            .cloned()
-            .chain(ingested_payloads(&repo))
-        {
-            if seen.insert((row.vuln_class.clone(), row.payload.clone())) {
-                rows.push(row);
-            }
         }
-        let rows = Arc::new(rows);
-        super::pause_reference_read(root);
-        let modified_after = fs::metadata(&repo)
-            .and_then(|metadata| metadata.modified())
-            .ok();
-        latest = Arc::clone(&rows);
-        let mut cache = CACHE.lock().expect("payload cache mutex");
-        if cache.epoch != epoch || modified_after != modified {
+        let Some((repo, generation, rows)) =
+            super::generation::stable_snapshot(root, REPO_SLUG, merge_payload_rows)
+        else {
+            return Arc::new(Vec::new());
+        };
+        if root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation) {
             continue;
         }
-        cache
-            .entries
-            .insert(repo.clone(), (modified, Arc::clone(&rows)));
+        let mut cache = CACHE.lock().expect("payload cache mutex");
+        cache.entries.insert(repo, (generation, Arc::clone(&rows)));
         return rows;
     }
-    latest
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
+    let _ = super::generation::publish(root, REPO_SLUG);
     if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
         let mut cache = CACHE.lock().expect("payload cache mutex");
-        cache.epoch = cache.epoch.wrapping_add(1);
         cache.entries.remove(&repo);
     }
 }
