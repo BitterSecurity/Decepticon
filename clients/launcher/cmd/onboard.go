@@ -242,8 +242,8 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			// Skip the wizard only when .env has a usable provider and
 			// that provider set can serve every tier the selected
 			// profile requires. A placeholder-only .env, or a usable
-			// MiniMax-only eco setup, must reopen the wizard.
-			// Cancelling (Ctrl+C) leaves .env untouched.
+			// setup whose methods leave a required tier empty, must
+			// reopen the wizard. Cancelling (Ctrl+C) leaves .env untouched.
 			if config.HasUsableProvider(existingEnv, "") {
 				if problem := config.ProfileCoverageProblem(existingEnv, ""); problem != "" {
 					ui.Warning("Existing .env at " + config.EnvPath() + " cannot serve the selected model profile.")

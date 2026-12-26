@@ -790,6 +790,7 @@ class TestLLMFactory:
         assert names == [
             "openai/gpt-5-nano",
             "gemini/gemini-3.5-flash-lite",
+            "minimax/MiniMax-M2.7-highspeed",
             "deepseek/deepseek-v4-flash",
             "openrouter/anthropic/claude-haiku-4-5",
             "nvidia_nim/meta/llama-3.2-3b-instruct",
@@ -838,10 +839,10 @@ class TestLLMFactoryEmptyChainValidation:
         self.proxy = ProxyConfig(url="http://localhost:4000", api_key="test-key")
 
     def test_empty_tier_raises_at_init_with_inventory_listed(self) -> None:
-        # MINIMAX_API has only HIGH+MID entries in METHOD_MODELS — no LOW.
+        # MISTRAL_API has only HIGH+MID entries in METHOD_MODELS — no LOW.
         # ECO routes ``recon`` (and other LOW roles) to Tier.LOW, so the
         # LOW chain resolves to []. The factory must refuse to construct.
-        creds = Credentials(methods=[AuthMethod.MINIMAX_API])
+        creds = Credentials(methods=[AuthMethod.MISTRAL_API])
         with pytest.raises(ValueError) as exc_info:
             LLMFactory(self.proxy, credentials=creds, profile=ModelProfile.ECO)
         msg = str(exc_info.value)
@@ -849,12 +850,12 @@ class TestLLMFactoryEmptyChainValidation:
         assert "low" in msg.lower()
         # Echoes the configured credentials so the operator can audit
         # what was actually detected (vs. what they think they set).
-        assert AuthMethod.MINIMAX_API.value in msg
+        assert AuthMethod.MISTRAL_API.value in msg
 
-    def test_test_profile_empty_high_chain_raises(self) -> None:
-        # MINIMAX_API covers HIGH+MID but not LOW; TEST profile forces every
+    def test_test_profile_empty_low_chain_raises(self) -> None:
+        # MISTRAL_API covers HIGH+MID but not LOW; TEST profile forces every
         # role to LOW → empty chain across the board.
-        creds = Credentials(methods=[AuthMethod.MINIMAX_API])
+        creds = Credentials(methods=[AuthMethod.MISTRAL_API])
         with pytest.raises(ValueError, match="(?i)low"):
             LLMFactory(self.proxy, credentials=creds, profile=ModelProfile.TEST)
 
@@ -864,6 +865,12 @@ class TestLLMFactoryEmptyChainValidation:
         factory = LLMFactory(self.proxy, credentials=creds, profile=ModelProfile.ECO)
         assert factory.get_model("recon").model_name == "openai/gpt-5-nano"
         assert factory.get_model("decepticon").model_name == "openai/gpt-5.5"
+
+    def test_minimax_only_eco_constructs_with_highspeed_low(self) -> None:
+        creds = Credentials(methods=[AuthMethod.MINIMAX_API])
+        factory = LLMFactory(self.proxy, credentials=creds, profile=ModelProfile.ECO)
+        assert factory.get_model("recon").model_name == "minimax/MiniMax-M2.7-highspeed"
+        assert factory.get_model("decepticon").model_name == "minimax/MiniMax-M3"
 
     def test_explicit_mapping_bypasses_validation(self) -> None:
         # When the caller supplies a mapping directly, they own its shape —

@@ -51,7 +51,7 @@ func TestEvaluateOnboardGate_OAuthBlankWithAPIKeyWarnsOnly(t *testing.T) {
 	}
 }
 
-func TestEvaluateOnboardGate_MiniMaxEcoBlocks(t *testing.T) {
+func TestEvaluateOnboardGate_MiniMaxEcoPasses(t *testing.T) {
 	env := map[string]string{
 		"MINIMAX_API_KEY":          "eyJ-shaped-or-not-just-long-enough",
 		"DECEPTICON_AUTH_PRIORITY": "minimax_api",
@@ -62,8 +62,8 @@ func TestEvaluateOnboardGate_MiniMaxEcoBlocks(t *testing.T) {
 		Env:     env,
 		HomeDir: t.TempDir(),
 	})
-	if !gateProblemsContain(res, "low") {
-		t.Errorf("minimax + eco must block on the missing low tier, got %+v", res.Problems)
+	if len(res.Problems) != 0 {
+		t.Errorf("minimax + eco must pass, got %+v", res.Problems)
 	}
 	env["DECEPTICON_MODEL_PROFILE"] = "max"
 	res = evaluateOnboardGate(onboardGateInput{
