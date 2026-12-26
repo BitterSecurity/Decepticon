@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import appMark from "./assets/app-mark.png";
 import { CompanionAvatar } from "./companion-avatar";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
@@ -401,7 +402,7 @@ export function App() {
       <nav className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
         <div className="desktop-brand-row">
           <button type="button" aria-label="Open Decepticon chat" aria-current={page === "chat" ? "page" : undefined} onClick={() => { showPage("chat"); conversation.current?.focus(); }}>
-            <span className="desktop-brand-compact" aria-hidden="true">D</span>
+            <img className="desktop-brand-compact" src={appMark} width={32} height={32} alt="" aria-hidden="true" />
             <span className="desktop-brand-reveal">Decepticon</span>
           </button>
         </div>

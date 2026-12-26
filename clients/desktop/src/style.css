@@ -89,8 +89,8 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   background-color: #10272a;
 }
 .desktop-companion[data-atmosphere=night] .desktop-habitat-layer::before {
-  opacity: .71;
-  filter: blur(1px) brightness(.29) saturate(0);
+  opacity: .78;
+  filter: blur(.6px) brightness(.42) saturate(.38);
 }
 .desktop-companion[data-atmosphere=dusk] .desktop-habitat-layer::after,
 .desktop-companion[data-atmosphere=night] .desktop-habitat-layer::after { display: none; }
@@ -252,21 +252,14 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 }
 .desktop-brand-compact, .desktop-brand-reveal { grid-area: 1 / 1; }
 .desktop-brand-compact {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 32px;
   height: 32px;
   margin-inline-start: 8px;
-  border: 1px solid #ffffffaa;
-  border-radius: 50%;
-  background: #ffffffd6;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 750;
+  border-radius: 8px;
+  object-fit: contain;
   box-shadow: 0 4px 12px -8px #20202055;
-  filter: none;
 }
-.desktop-companion[data-atmosphere=night] .desktop-brand-compact { color: #f3f3f3; background: #2a2a2ad6; border-color: #ffffff33; }
 .desktop-brand-reveal {
   align-self: center;
   margin-inline-start: 10px;
