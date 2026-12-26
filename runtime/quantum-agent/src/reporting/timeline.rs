@@ -68,8 +68,8 @@ fn prefix8(value: &str) -> String {
     value.chars().take(8).collect()
 }
 
-pub async fn report_timeline() -> Result<String, String> {
-    let graph = load_for_reporting().await?;
+pub async fn report_timeline(state: &Value) -> Result<String, String> {
+    let graph = load_for_reporting(state).await?;
     let events = extract_timeline(&graph);
     Ok(python_json(&json!({
         "count": events.len(),
@@ -85,8 +85,8 @@ pub fn tool() -> ToolRef {
             "type": "object",
             "properties": {}
         }),
-        |_args, _runtime: ToolRuntime| async move {
-            match report_timeline().await {
+        |_args, runtime: ToolRuntime| async move {
+            match report_timeline(&runtime.state).await {
                 Ok(payload) => Ok::<_, Fail>(Value::String(payload)),
                 Err(error) => Err(Fail::Py("ValueError", error)),
             }

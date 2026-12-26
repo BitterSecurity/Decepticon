@@ -414,8 +414,23 @@ pub fn valid_engagement(label: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
 }
 
-pub async fn load_for_reporting() -> Result<KnowledgeGraph, String> {
-    match active_engagement() {
+/// Run state wins over the process env, as with Python's engagement contextvar.
+pub fn run_engagement(state: &Value) -> Result<Option<String>, String> {
+    let in_state = ["engagement_name", "kg_engagement"].iter().any(|key| {
+        state
+            .get(*key)
+            .and_then(Value::as_str)
+            .is_some_and(|label| !label.is_empty())
+    });
+    if in_state {
+        crate::research::kg_candidate::engagement(state).map(|label| Some(label.to_owned()))
+    } else {
+        Ok(active_engagement())
+    }
+}
+
+pub async fn load_for_reporting(state: &Value) -> Result<KnowledgeGraph, String> {
+    match run_engagement(state)? {
         Some(engagement) => load_engagement_graph(&engagement).await,
         None => Ok(KnowledgeGraph::default()),
     }
@@ -655,6 +670,17 @@ pub(crate) mod tests {
         );
     }
 
+    #[test]
+    fn run_state_engagement_is_used_without_the_env_var() {
+        assert_eq!(
+            run_engagement(&json!({"engagement_name": "acme"})),
+            Ok(Some("acme".into()))
+        );
+        assert!(
+            run_engagement(&json!({"engagement_name": "acme", "kg_engagement": "other"})).is_err()
+        );
+    }
+
     #[tokio::test]
     async fn no_engagement_returns_empty_graph() {
         {
@@ -664,7 +690,7 @@ pub(crate) mod tests {
             unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
             unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
         }
-        let graph = load_for_reporting().await.expect("empty graph");
+        let graph = load_for_reporting(&Value::Null).await.expect("empty graph");
         assert!(graph.nodes.is_empty() && graph.edges.is_empty());
         let _guard = env_lock();
         clear_report_env();
@@ -677,7 +703,7 @@ pub(crate) mod tests {
             clear_report_env();
             unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
         }
-        let graph = load_for_reporting().await.expect("empty graph");
+        let graph = load_for_reporting(&Value::Null).await.expect("empty graph");
         assert!(graph.nodes.is_empty());
         let graph = load_engagement_graph("bad label")
             .await
@@ -714,7 +740,7 @@ pub(crate) mod tests {
             unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
             unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
         }
-        let error = load_for_reporting()
+        let error = load_for_reporting(&Value::Null)
             .await
             .expect_err("unreachable Neo4j must raise");
         assert!(!error.is_empty(), "{error}");
@@ -733,42 +759,43 @@ pub(crate) mod tests {
             unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
             unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "decepticon-graph") };
         }
-        let graph = load_for_reporting().await.expect("live graph");
+        let graph = load_for_reporting(&Value::Null).await.expect("live graph");
         assert_eq!(graph.nodes.len(), 3);
         assert!(graph.nodes.contains_key("legacyllegacy01"));
         assert!(!graph.nodes.contains_key("ce904eb0b11295b9"));
         let edge = graph.edges.values().next().expect("seeded edge");
         assert_eq!(edge.id, "311e61956dadd5c9");
         assert_eq!(edge.dst, "ce904eb0b11295b9");
-        let missing = crate::reporting::hackerone::report_hackerone("ce904eb0b11295b9")
-            .await
-            .expect("missing computed id");
+        let missing =
+            crate::reporting::hackerone::report_hackerone("ce904eb0b11295b9", &Value::Null)
+                .await
+                .expect("missing computed id");
         assert_eq!(
             missing,
             "{\n  \"error\": \"no node ce904eb0b11295b9 in graph\"\n}"
         );
-        let found = crate::reporting::hackerone::report_hackerone("legacyllegacy01")
+        let found = crate::reporting::hackerone::report_hackerone("legacyllegacy01", &Value::Null)
             .await
             .expect("legacy id");
         assert_eq!(
             found,
             "{\n  \"id\": \"legacyllegacy01\",\n  \"markdown\": \"# Props title\\n\\n**Severity:** HIGH\\n\\n## Summary\\n_(pending)_\\n\\n## Steps to Reproduce\\n1. Run the PoC: ``curl x``\\n2. Observe the response matches the success patterns described above.\\n\\n## Impact\\nSignificant unauthorised access or integrity impact.\\n\\n## Proof of Concept\\n```\\ncurl x\\n```\\n\\n## Remediation\\n_(pending)_\\n\"\n}"
         );
-        let csv = crate::reporting::bugcrowd::report_bugcrowd_csv("medium")
+        let csv = crate::reporting::bugcrowd::report_bugcrowd_csv("medium", &Value::Null)
             .await
             .expect("csv");
         assert_eq!(
             csv,
             "{\n  \"rows\": 2,\n  \"csv\": \"title,severity,cwe,url,description,recommendation,poc,cvss_vector,cvss_score\\r\\nSQL injection in login,high,,,,,curl x,,\\r\\nLabel title for csv,critical,,,,,,,\\r\\n\"\n}"
         );
-        let executive = crate::reporting::executive::report_executive("Acme")
+        let executive = crate::reporting::executive::report_executive("Acme", &Value::Null)
             .await
             .expect("executive");
         assert_eq!(
             executive,
             "{\n  \"markdown\": \"# Acme — Executive Summary\\n\\n## Headline\\n1 total findings across the engagement:\\n- **CRITICAL**: 1\\n\\n## Top Critical Chains\\n- `chain-a` — cost 1.32, 4 hops\\n\\n## Validated Findings (1)\\n- [CRITICAL] Label title for csv\\n\\n## Graph Stats\\n- edge.STEP: 1\\n- edges: 1\\n- node.AttackPath: 1\\n- node.Finding: 1\\n- node.Vulnerability: 1\\n- nodes: 3\\n\"\n}"
         );
-        let timeline = crate::reporting::timeline::report_timeline()
+        let timeline = crate::reporting::timeline::report_timeline(&Value::Null)
             .await
             .expect("timeline");
         assert_eq!(

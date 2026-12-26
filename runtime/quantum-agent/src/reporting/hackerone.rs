@@ -174,8 +174,8 @@ fn pending_or(value: &str) -> String {
     }
 }
 
-pub async fn report_hackerone(finding_id: &str) -> Result<String, String> {
-    let graph = load_for_reporting().await?;
+pub async fn report_hackerone(finding_id: &str, state: &Value) -> Result<String, String> {
+    let graph = load_for_reporting(state).await?;
     let Some(node) = graph.nodes.get(finding_id) else {
         return Ok(python_json(
             &json!({"error": format!("no node {finding_id} in graph")}),
@@ -198,9 +198,9 @@ pub fn tool() -> ToolRef {
             },
             "required": ["finding_id"]
         }),
-        |args, _runtime: ToolRuntime| async move {
+        |args, runtime: ToolRuntime| async move {
             let finding_id = args.get("finding_id").and_then(Value::as_str).unwrap_or("");
-            match report_hackerone(finding_id).await {
+            match report_hackerone(finding_id, &runtime.state).await {
                 Ok(payload) => Ok::<_, Fail>(Value::String(payload)),
                 Err(error) => Err(Fail::Py("ValueError", error)),
             }
@@ -316,7 +316,9 @@ mod tests {
             let _guard = env_lock();
             clear_report_env();
         }
-        let payload = report_hackerone("missing").await.expect("json");
+        let payload = report_hackerone("missing", &Value::Null)
+            .await
+            .expect("json");
         assert_eq!(payload, "{\n  \"error\": \"no node missing in graph\"\n}");
     }
 
@@ -358,7 +360,7 @@ mod tests {
             unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
             unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
         }
-        let error = report_hackerone("any")
+        let error = report_hackerone("any", &Value::Null)
             .await
             .expect_err("query failure must raise");
         assert!(!error.is_empty());

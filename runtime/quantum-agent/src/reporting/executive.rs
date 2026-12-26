@@ -113,8 +113,8 @@ fn python_float(value: Option<&serde_json::Value>, default: f64) -> f64 {
     }
 }
 
-pub async fn report_executive(engagement_name: &str) -> Result<String, String> {
-    let graph = load_for_reporting().await?;
+pub async fn report_executive(engagement_name: &str, state: &Value) -> Result<String, String> {
+    let graph = load_for_reporting(state).await?;
     Ok(json_markdown(render_executive_summary(
         &graph,
         engagement_name,
@@ -131,12 +131,12 @@ pub fn tool() -> ToolRef {
                 "engagement_name": {"type": "string", "default": "Engagement"}
             }
         }),
-        |args, _runtime: ToolRuntime| async move {
+        |args, runtime: ToolRuntime| async move {
             let engagement_name = args
                 .get("engagement_name")
                 .and_then(Value::as_str)
                 .unwrap_or("Engagement");
-            match report_executive(engagement_name).await {
+            match report_executive(engagement_name, &runtime.state).await {
                 Ok(payload) => Ok::<_, Fail>(Value::String(payload)),
                 Err(error) => Err(Fail::Py("ValueError", error)),
             }
@@ -215,7 +215,9 @@ mod tests {
             let _guard = env_lock();
             clear_report_env();
         }
-        let payload = report_executive("Engagement").await.expect("json");
+        let payload = report_executive("Engagement", &Value::Null)
+            .await
+            .expect("json");
         assert!(payload.contains("\"markdown\""));
         assert!(payload.contains("No findings recorded in the knowledge graph yet."));
     }

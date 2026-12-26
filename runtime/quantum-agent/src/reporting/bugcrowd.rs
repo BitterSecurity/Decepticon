@@ -111,8 +111,8 @@ fn csv_field(value: &str) -> String {
     }
 }
 
-pub async fn report_bugcrowd_csv(min_severity: &str) -> Result<String, String> {
-    let graph = load_for_reporting().await?;
+pub async fn report_bugcrowd_csv(min_severity: &str, state: &Value) -> Result<String, String> {
+    let graph = load_for_reporting(state).await?;
     let csv = render_bugcrowd_csv(&graph, min_severity);
     let rows = csv.matches('\n').count().saturating_sub(1);
     Ok(python_json(&json!({"rows": rows, "csv": csv})))
@@ -128,12 +128,12 @@ pub fn tool() -> ToolRef {
                 "min_severity": {"type": "string", "default": "medium"}
             }
         }),
-        |args, _runtime: ToolRuntime| async move {
+        |args, runtime: ToolRuntime| async move {
             let min_severity = args
                 .get("min_severity")
                 .and_then(Value::as_str)
                 .unwrap_or("medium");
-            match report_bugcrowd_csv(min_severity).await {
+            match report_bugcrowd_csv(min_severity, &runtime.state).await {
                 Ok(payload) => Ok::<_, Fail>(Value::String(payload)),
                 Err(error) => Err(Fail::Py("ValueError", error)),
             }
