@@ -107,6 +107,51 @@ This utility uses its own `workspace/` and `manifest.json` bundle. A plain
 workspace copy from `decepticon remove --preserve-workspace` is not such a
 bundle; use it as the input to `backup` first if you want a verified copy.
 
+### Offline Quantum checkpoint database recovery
+
+From a source checkout on Linux, build `quantum_checkpoint_backup` and name
+Postgres URIs yourself. Stop writers on the source database first. The
+command does not read a Compose project name or `$DECEPTICON_HOME`.
+`decepticon restore` is not a launcher command in this unit.
+
+```bash
+scripts/dev-rust.sh +1.100 build --locked --bin quantum_checkpoint_backup
+BIN="$(scripts/dev-rust.sh --print-target-dir)/debug/quantum_checkpoint_backup"
+"$BIN" backup "$SOURCE_URI" ./quantum-checkpoint-snapshot
+"$BIN" inspect ./quantum-checkpoint-snapshot
+"$BIN" validate "$SOURCE_URI" ./quantum-checkpoint-snapshot
+"$BIN" restore ./quantum-checkpoint-snapshot "$TARGET_URI"
+```
+
+The first store is the stopped Quantum database, typically
+`decepticon_quantum`. `backup` writes a new snapshot directory with
+`manifest.json` and a custom-format `decepticon_quantum.dump` of that one
+database. It refuses an existing destination and refuses a live writer when
+`pg_stat_activity` shows another client session.
+
+`inspect` checks the manifest and the stored dump digest. It prints no row
+values. `validate` recomputes a content digest of the stopped source tables
+and compares that digest with the manifest. Two `pg_dump -Fc` files of one
+unchanged database are not byte-equal, so `validate` does not compare dump
+file hashes.
+
+`restore` loads the dump into an empty database named by `TARGET_URI`. Create
+that database first. Restore refuses a target that already has tables, and
+refuses a target that has another client session. It never drops the source
+database and never runs `pg_restore --clean`. On success it prints the target
+database name and that session checkpoints were restored from the named
+snapshot. It also prints that LangGraph `langgraph_data`, WorkStore, leftover
+volumes, workspace files, and live runtime state were not restored.
+
+Rollback uses the same `restore` command. Snapshot the database you will
+replace, then restore an earlier snapshot into a new empty database. Point
+the stopped server at the rolled-back database. The replaced database stays
+until you delete it under a separate approval.
+
+`workspace_backup restore` copies workspace files. It does not restore
+Quantum checkpoints. `QUANTUM_AGENT_DEV_STATE` is a development JSON file for
+`quantum-agent dev`. It is not product restore of `decepticon_quantum`.
+
 ---
 
 ## Interactive Terminal UI
