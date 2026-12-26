@@ -327,30 +327,41 @@ fn load_corpus_with_cache(root: Option<&Path>, cache: &Mutex<CorpusCache>) -> Ar
     let Some(repo) = confined_repo(Some(&root), REPO_SLUG) else {
         return Arc::new(Vec::new());
     };
-    let modified = fs::metadata(&repo)
-        .and_then(|metadata| metadata.modified())
-        .ok();
-    let epoch = {
-        let state = cache.lock().expect("HackerOne cache mutex");
-        if let Some((_, reports)) = state
-            .entries
-            .get(&repo)
-            .filter(|(cached_modified, _)| *cached_modified == modified)
-        {
-            return Arc::clone(reports);
+    let mut latest = Arc::new(Vec::new());
+    for _ in 0..super::CACHE_LOAD_ATTEMPTS {
+        let modified = fs::metadata(&repo)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        let epoch = {
+            let state = cache.lock().expect("HackerOne cache mutex");
+            if let Some((_, reports)) = state
+                .entries
+                .get(&repo)
+                .filter(|(cached_modified, _)| *cached_modified == modified)
+            {
+                return Arc::clone(reports);
+            }
+            state.epoch
+        };
+        let reports = Arc::new(compute_corpus(&repo));
+        super::pause_reference_read(Some(root.as_path()));
+        let modified_after = fs::metadata(&repo)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        latest = Arc::clone(&reports);
+        let mut state = cache.lock().expect("HackerOne cache mutex");
+        if state.epoch != epoch || modified_after != modified {
+            continue;
         }
-        state.epoch
-    };
-    let reports = Arc::new(compute_corpus(&repo));
-    let mut state = cache.lock().expect("HackerOne cache mutex");
-    if state.epoch != epoch {
+        if state.entries.len() >= CACHE_LIMIT && !state.entries.contains_key(&repo) {
+            state.entries.clear();
+        }
+        state
+            .entries
+            .insert(repo.clone(), (modified, Arc::clone(&reports)));
         return reports;
     }
-    if state.entries.len() >= CACHE_LIMIT && !state.entries.contains_key(&repo) {
-        state.entries.clear();
-    }
-    state.entries.insert(repo, (modified, Arc::clone(&reports)));
-    reports
+    latest
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
@@ -615,6 +626,26 @@ mod tests {
         invalidate_cache_for(&cache);
         let refreshed = load_corpus_with_cache(Some(root.path()), &cache);
         assert_eq!(refreshed[0].title, "New");
+    }
+
+    #[test]
+    fn load_racing_hydration_retries_instead_of_returning_stale_reports() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = write_cache(root.path());
+        let _pause = crate::references::install_reference_read_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_corpus(Some(&loader_root)));
+        crate::references::wait_for_reference_read_pause();
+        fs::write(
+            repo.join("tops_by_bounty.md"),
+            "| Title | Bounty |\n|---|---|\n| [After](https://hackerone.com/reports/after) | $1 |\n",
+        )
+        .unwrap();
+        invalidate_cache_for_root(root.path());
+        crate::references::release_reference_read_pause();
+        let reports = loader.join().expect("racing HackerOne load");
+        assert_eq!(reports[0].title, "After");
+        assert_eq!(load_corpus(Some(root.path()))[0].title, "After");
     }
 
     #[cfg(unix)]
