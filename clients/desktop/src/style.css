@@ -180,9 +180,16 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   min-width: 0;
   height: 30px;
   padding: 0 8px;
+  border: 0;
   border-radius: 999px;
+  background: transparent;
   font-size: 12px;
   color: var(--scene-muted);
+}
+.desktop-toolbar-glass .desktop-menubar button[aria-haspopup]:hover,
+.desktop-toolbar-glass .desktop-menubar button[aria-haspopup][aria-expanded=true] {
+  background: color-mix(in srgb, var(--scene-ink) 10%, transparent);
+  color: var(--scene-ink);
 }
 .desktop-menubar-menu {
   position: absolute;
