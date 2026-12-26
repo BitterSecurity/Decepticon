@@ -421,7 +421,9 @@ export function App() {
             <header className="desktop-bar">
               <div className="desktop-identity desktop-companion-selector" data-glass-contact="decepticon">
                 {canGoBack && active ? <button type="button" className="identity-back" aria-label="Back" onClick={() => navigateHistory(-1)}>‹</button> : null}
-                <WelcomeSkink size={168} />
+                <div className="desktop-companion-slots">
+                  <WelcomeSkink size={168} />
+                </div>
                 <div className="desktop-identity-labels" data-paw-rest>
                   <WorkGlassUnderlay radius={22} surface="control" />
                   <span className="desktop-identity-name">Decepticon</span>

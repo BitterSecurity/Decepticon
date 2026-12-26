@@ -100,7 +100,18 @@ button:disabled { cursor: default; }
   top: 2px;
   margin-block-start: calc(-18px - var(--felt-portrait-size) * .22);
 }
-.desktop-companion-selector[data-glass-contact=decepticon] > .desktop-felt-motion-portrait {
+/* MS Choi: skink paints in front of the Decepticon glass pill; paws may overlap the rim. */
+.desktop-companion-selector[data-glass-contact=decepticon] > .desktop-companion-slots {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: end center;
+  width: var(--felt-portrait-size);
+  height: var(--felt-portrait-size);
+  margin-inline: auto;
+  pointer-events: none;
+}
+.desktop-companion-selector[data-glass-contact=decepticon] .desktop-felt-motion-portrait {
   position: relative;
   z-index: 2;
   display: block;
@@ -112,7 +123,15 @@ button:disabled { cursor: default; }
   filter: drop-shadow(0 10px 16px #0000002e);
 }
 .desktop-bar .desktop-identity.desktop-companion-selector > .desktop-identity-labels[data-paw-rest] {
-  z-index: 3;
+  position: relative;
+  z-index: 1;
+}
+.desktop-bar .desktop-identity.desktop-companion-selector > .desktop-identity-labels[data-paw-rest] .manul-saas-optical-underlay {
+  z-index: 0;
+}
+.desktop-bar .desktop-identity.desktop-companion-selector > .desktop-identity-labels[data-paw-rest] .desktop-identity-name {
+  position: relative;
+  z-index: 1;
 }
 .identity-back {
   position: absolute; z-index: 5; top: 58px; left: -28px; width: 26px; height: 26px;
