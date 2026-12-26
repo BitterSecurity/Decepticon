@@ -80,47 +80,59 @@ button:disabled { cursor: default; }
 .desktop-rail[data-expanded=false] .rail-heading { display: none; }
 
 .desktop-workspace[data-panel=true] .desktop-chat-pane { --desktop-chat-header-height: 67px; }
-.desktop-chat-pane { --felt-portrait-size: 168px; --desktop-chat-header-height: calc(var(--felt-portrait-size) + 53px); }
-.desktop-chat-pane:has(.welcome-card) { --desktop-chat-header-height: 300px; }
-.desktop-chat-pane:has(.preview-notice):has(.welcome-card) { --desktop-chat-header-height: 328px; }
-.desktop-bar:has(.welcome-skink) { padding-top: 6px; }
-.desktop-bar .desktop-identity:has(.welcome-skink) { top: -6px; }
-.desktop-identity:has(.welcome-card) { width: min(548px, calc(100% - 48px)); max-width: min(548px, calc(100% - 48px)); }
-
-.identity-mascot { position: relative; display: grid; justify-items: center; }
+/* MS Choi: larger felt skink; tuck/contact still uses Manul desktop-companion-selector rules. */
+.desktop-chat-pane { --felt-portrait-size: 168px; }
+.desktop-chat-pane:has(.welcome-card) {
+  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 168px);
+}
+.desktop-chat-pane:has(.preview-notice):has(.welcome-card) {
+  --desktop-chat-header-height: calc(var(--felt-portrait-size) + var(--felt-glass-tuck, 42px) + 188px);
+}
+.desktop-companion-selector[data-glass-contact=decepticon] {
+  width: min(548px, calc(100% - 48px));
+  max-width: min(548px, calc(100% - 48px));
+}
+/* MS Choi: tuck the skink against the workspace shell (168px portrait). */
+.desktop-chat-pane:has(.welcome-card) .desktop-bar {
+  padding-top: 4px;
+}
+.desktop-chat-pane:has(.welcome-card) .desktop-bar .desktop-identity.desktop-companion-selector[data-glass-contact=decepticon] {
+  top: 2px;
+  margin-block-start: calc(-18px - var(--felt-portrait-size) * .22);
+}
+.desktop-companion-selector[data-glass-contact=decepticon] > .desktop-felt-motion-portrait {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: var(--felt-portrait-size);
+  height: var(--felt-portrait-size);
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 16px #0000002e);
+}
+.desktop-bar .desktop-identity.desktop-companion-selector > .desktop-identity-labels[data-paw-rest] {
+  z-index: 3;
+}
 .identity-back {
-  position: absolute; z-index: 4; top: 58px; left: -28px; width: 26px; height: 26px;
+  position: absolute; z-index: 5; top: 58px; left: -28px; width: 26px; height: 26px;
   border: 1px solid #ffffff88; border-radius: 50%; background: #ffffffc4; color: var(--foreground);
   font-size: 16px; line-height: 1; pointer-events: auto;
 }
-.welcome-skink {
-  position: relative; z-index: 3; margin-bottom: calc(-1 * var(--felt-glass-tuck) - 6px);
-  object-fit: contain; object-position: center bottom; filter: drop-shadow(0 10px 16px #0000002e);
-}
-.desktop-identity:has(.welcome-skink) {
-  --felt-glass-tuck: calc(var(--felt-portrait-size) * .24375);
-  margin-block-start: calc(-12px - var(--felt-portrait-size) * .22);
-}
-.desktop-bar .desktop-identity-labels.desktop-identity-brand {
-  padding: 10px 14px 4px;
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: inset 0 1px var(--shell-glint), 0 5px 14px -8px var(--shell-shadow);
-}
-.desktop-identity-brand {
-  position: relative; isolation: isolate; z-index: 4;
-  margin-top: calc(-1 * var(--felt-glass-tuck));
-  border: 1px solid var(--shell-edge);
-}
-.desktop-identity-brand[data-paw-rest]::after {
-  content: ""; position: absolute; pointer-events: none; inset: 0 15% auto; height: 8px;
-  background: radial-gradient(ellipse at 50% 0%, var(--shell-shadow), transparent 69%); opacity: .28;
-}
-.welcome-card {
-  position: relative; z-index: 1; width: 100%; margin: 14px 0 0; padding: 22px 18px 26px;
-  border: 1px solid #ffffff88; border-radius: 20px; background: #ffffffd4;
-  box-shadow: 0 10px 28px -18px #20202055; color: var(--foreground);
-  font-size: 14px; line-height: 1.55; text-align: center;
+.desktop-companion-selector[data-glass-contact=decepticon] .welcome-card {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 22px 18px 26px;
+  border: 1px solid #ffffff88;
+  border-radius: 20px;
+  background: #ffffffd4;
+  box-shadow: 0 10px 28px -18px #20202055;
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: center;
 }
 .desktop-companion[data-backdrop] .welcome-card {
   background: color-mix(in srgb, #ffffffd4, #eaf4f128 var(--habitat-night-mix));

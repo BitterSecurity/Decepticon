@@ -1,13 +1,15 @@
 import still from "./assets/companion/decepticon-motion/still.png";
 
 /**
- * Welcome identity: single transparent felt skink (Manul decepticon-motion still).
- * MS Choi reference: /cursor/stores/.../media/desktop-welcome-skink.png — that file is a
- * screen capture with UI chrome baked in; runtime uses the motion still asset only.
+ * Welcome-only felt skink (MS Choi asset). Never motion sprites, carousel, or open-bot-avatar on this screen.
+ * Packaged file: `decepticon-motion/still.png` (verified in `scripts/verify-welcome-still.mjs`).
  */
 export function WelcomeSkink({ size }: { size: number }) {
   return <img
-    className="companion-avatar welcome-skink"
+    className="desktop-felt-motion-portrait"
+    data-felt-character="decepticon"
+    data-felt-motion="still"
+    data-welcome-skink=""
     src={still}
     alt=""
     width={size}

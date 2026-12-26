@@ -4,7 +4,7 @@ The desktop day habitat uses an original generated landscape (`habitat-overcast-
 
 # Companion art
 
-The welcome screen shows `decepticon-motion/still.png` (transparent felt skink). MS Choi’s `desktop-welcome-skink.png` store reference is a screen capture for appearance only. `decepticon-motion/*` motion sprites run after an engagement starts. None are in-app product logos.
+The welcome screen shows only `decepticon-motion/still.png` (transparent felt skink; SHA256 `4f0dd06c…8834c`, byte-identical to Manul `src/assets/brand/decepticon-motion/still.png`). No body text or in-app logo on the raster. MS Choi’s `desktop-welcome-skink.png` store reference is a screen capture for appearance only — do not bundle it. `decepticon-motion/*.webp` motion sprites are not used on the welcome screen. `npm run build` runs `scripts/verify-welcome-still.mjs` on the packaged still asset.
 
 # Workspace lake photography
 
