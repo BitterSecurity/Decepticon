@@ -12,7 +12,7 @@ use uuid::Uuid;
 use super::{inspection_enabled, inspection_registry};
 use crate::artifact::{Artifact, ArtifactKind, ArtifactRegistry, get_artifact};
 use crate::opplan::ObjectiveStatus;
-use crate::search::evidence::qualifying_findings;
+use crate::search::evidence::{qualifying_findings, verified_candidate};
 use crate::search::{
     Disposition, SearchEvents, SearchObjective, SearchReceipt, SearchSession, SearchStatus,
     TERMINAL_CANDIDATE_STATUS_TEXT, TERMINAL_CANDIDATE_STATUSES, current_events,
@@ -174,9 +174,6 @@ fn is_candidate(item: &Artifact) -> bool {
     )
 }
 
-/// Python `search_exhausted` candidate-status contract, including the
-/// independently_verified fail-closed because this runtime has no verifier
-/// attestation path.
 pub fn check_search_exhausted_candidates(
     registry: &ArtifactRegistry,
     has_reviewed_specialist_result: bool,
@@ -188,13 +185,10 @@ pub fn check_search_exhausted_candidates(
     if !has_reviewed_specialist_result || !has_hypothesis {
         return Err(MISSING_PREREQUISITES.into());
     }
-    let candidates: Vec<&Artifact> = registry
+    let unresolved: Vec<String> = registry
         .artifacts
         .values()
         .filter(|item| is_candidate(item))
-        .collect();
-    let unresolved: Vec<String> = candidates
-        .iter()
         .filter_map(|item| {
             candidate_status_problem(item)
                 .map(|problem| format!("{} ({problem})", item.document_uuid))
@@ -203,13 +197,43 @@ pub fn check_search_exhausted_candidates(
     if !unresolved.is_empty() {
         return Err(exhaustion_blocked_message(&unresolved));
     }
-    for item in candidates {
-        let status = item
-            .revisions
-            .last()
-            .and_then(|revision| revision.draft.metadata.get("status"))
-            .and_then(Value::as_str);
-        if status == Some("independently_verified") {
+    Ok(())
+}
+
+fn independently_verified_candidates(registry: &ArtifactRegistry) -> Vec<&Artifact> {
+    registry
+        .artifacts
+        .values()
+        .filter(|item| is_candidate(item))
+        .filter(|item| {
+            item.revisions
+                .last()
+                .and_then(|revision| revision.draft.metadata.get("status"))
+                .and_then(Value::as_str)
+                == Some("independently_verified")
+        })
+        .collect()
+}
+
+#[cfg(test)]
+fn reject_unattested_verified_candidates(registry: &ArtifactRegistry) -> Result<(), String> {
+    if let Some(item) = independently_verified_candidates(registry).first() {
+        return Err(independently_verified_requires_attestation(
+            item.document_uuid,
+        ));
+    }
+    Ok(())
+}
+
+async fn require_attested_verified_candidates(
+    registry: &ArtifactRegistry,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    run_id: &str,
+    scope_digest: Option<&str>,
+) -> Result<(), String> {
+    for item in independently_verified_candidates(registry) {
+        if !verified_candidate(registry, backend, cx, item, Some(run_id), scope_digest).await {
             return Err(independently_verified_requires_attestation(
                 item.document_uuid,
             ));
@@ -470,6 +494,10 @@ fn apply_finalize_search(
 ) -> Result<FinalizeClose, String> {
     let request = parse_finalize_args(args)?;
     let (session, registry, events, report, objectives) = shared_finalize_gates(state, &request)?;
+    if request.disposition == Disposition::SearchExhausted {
+        check_search_exhausted_candidates(&registry, !events.is_empty())?;
+        reject_unattested_verified_candidates(&registry)?;
+    }
     close_landed_disposition(
         &request,
         session,
@@ -499,17 +527,33 @@ async fn run_finalize_search(
     backend: &BackendRef,
     runtime: &ToolRuntime,
 ) -> Result<FinalizeClose, String> {
+    let mut cx = BackendCx::new(state, runtime.store(), runtime.ctx.context().cloned());
+    finalize_search_with_proof(state, args, backend, &mut cx, runtime.ctx.context()).await
+}
+
+async fn finalize_search_with_proof(
+    state: &Value,
+    args: &Map<String, Value>,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    context: Option<&Value>,
+) -> Result<FinalizeClose, String> {
     let request = parse_finalize_args(args)?;
     let (session, registry, events, report, objectives) = shared_finalize_gates(state, &request)?;
-    let mut cx = BackendCx::new(state, runtime.store(), runtime.ctx.context().cloned());
-    let goal_finding_uuids = qualifying_findings(
-        &registry,
-        backend,
-        &mut cx,
-        &session.run_id,
-        scope_digest(runtime.ctx.context()).as_deref(),
-    )
-    .await?;
+    let scope = scope_digest(context);
+    let goal_finding_uuids =
+        qualifying_findings(&registry, backend, cx, &session.run_id, scope.as_deref()).await?;
+    if request.disposition == Disposition::SearchExhausted {
+        check_search_exhausted_candidates(&registry, !events.is_empty())?;
+        require_attested_verified_candidates(
+            &registry,
+            backend,
+            cx,
+            &session.run_id,
+            scope.as_deref(),
+        )
+        .await?;
+    }
     close_landed_disposition(
         &request,
         session,
@@ -594,6 +638,10 @@ pub(crate) fn finalize_search_tool(backend: BackendRef) -> ToolRef {
     )
     .into_ref()
 }
+
+#[cfg(test)]
+#[path = "attestation.rs"]
+mod attestation;
 
 #[cfg(test)]
 mod tests {
@@ -1033,10 +1081,8 @@ mod tests {
             "verified",
             Some("independently_verified"),
         );
-        assert_eq!(
-            check_search_exhausted_candidates(&registry, true).unwrap_err(),
-            independently_verified_requires_attestation(verified)
-        );
+        check_search_exhausted_candidates(&registry, true)
+            .expect("independently_verified is a terminal status");
         let (registry, report) = closable_registry(registry);
         assert_eq!(
             apply_finalize_search(
