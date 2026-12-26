@@ -14,3 +14,4 @@ pub mod quality;
 pub mod retest;
 pub mod sarif;
 pub mod timeline;
+pub mod viewer;
