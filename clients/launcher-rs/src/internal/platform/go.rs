@@ -329,6 +329,17 @@ pub fn create_temp(dir: &Path, pattern: &str) -> Result<tempfile::NamedTempFile>
     }
 }
 
+/// For comparing as `strings.EqualFold` does.
+pub fn fold(text: &str) -> String {
+    // A mapping to several characters is no simple folding.
+    fn single(c: char, mut mapped: impl ExactSizeIterator<Item = char>) -> char {
+        let first = mapped.next().filter(|_| mapped.len() == 0);
+        first.unwrap_or(c)
+    }
+    let upper = text.chars().map(|c| single(c, c.to_uppercase()));
+    upper.map(|c| single(c, c.to_lowercase())).collect()
+}
+
 /// Random bytes from the operating system.
 pub fn random_bytes(buffer: &mut [u8]) -> Result<()> {
     getrandom::fill(buffer).map_err(|err| Error::new(err.to_string()))

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use crate::internal::platform::go::{Context, Error, quote};
+use crate::internal::platform::go::{Context, Error, fold, quote};
 use crate::internal::platform::gojson::{self, Node, RawMessage, go_struct};
 use crate::internal::platform::http::{HttpClient, Request};
 
@@ -106,17 +106,6 @@ pub fn resolve_thread_id(
     }
     let name = quote(engagement);
     Err(Error::new(format!("no thread found for engagement {name}")))
-}
-
-/// For comparing as `strings.EqualFold` does.
-fn fold(text: &str) -> String {
-    // A mapping to several characters is no simple folding.
-    fn single(c: char, mut mapped: impl ExactSizeIterator<Item = char>) -> char {
-        let first = mapped.next().filter(|_| mapped.len() == 0);
-        first.unwrap_or(c)
-    }
-    let upper = text.chars().map(|c| single(c, c.to_uppercase()));
-    upper.map(|c| single(c, c.to_lowercase())).collect()
 }
 
 /// The engagement name in the newest run's input, empty when it has none.
