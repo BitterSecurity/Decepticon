@@ -1,0 +1,862 @@
+[
+ {
+  "args": [
+   "--version"
+  ],
+  "code": 0,
+  "stdout": "Decepticon dev\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-v"
+  ],
+  "code": 0,
+  "stdout": "Decepticon dev\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--version",
+   "extra"
+  ],
+  "code": 0,
+  "stdout": "Decepticon dev\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-x"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: 'x' in -x\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--no-mouse=maybe"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"maybe\" for \"--no-mouse\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--model"
+  ],
+  "code": 1,
+  "stdout": "✗ flag needs an argument: --model\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "---x"
+  ],
+  "code": 1,
+  "stdout": "✗ bad flag syntax: ---x\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--=x"
+  ],
+  "code": 1,
+  "stdout": "✗ bad flag syntax: --=x\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-v=maybe"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"maybe\" for \"-v, --version\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-é"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: 'Ã' in -é\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-'"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: '\\'' in -'\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-\""
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: '\"' in -\"\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-\\"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: '\\\\' in -\\\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Help provides help for any command in the application.\nSimply type decepticon help [path to command] for full details.\n\nUsage:\n  decepticon help [command] [flags]\n\nFlags:\n  -h, --help   help for help\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "help"
+  ],
+  "code": 0,
+  "stdout": "Help provides help for any command in the application.\nSimply type decepticon help [path to command] for full details.\n\nUsage:\n  decepticon help [command] [flags]\n\nFlags:\n  -h, --help   help for help\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "help",
+   "--model"
+  ],
+  "code": 1,
+  "stdout": "✗ flag needs an argument: --model\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "completion"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for decepticon for the specified shell.\nSee each sub-command's help for details on how to use the generated script.\n\nUsage:\n  decepticon completion [command]\n\nAvailable Commands:\n  bash        Generate the autocompletion script for bash\n  fish        Generate the autocompletion script for fish\n  powershell  Generate the autocompletion script for powershell\n  zsh         Generate the autocompletion script for zsh\n\nFlags:\n  -h, --help   help for completion\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon completion [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for decepticon for the specified shell.\nSee each sub-command's help for details on how to use the generated script.\n\nUsage:\n  decepticon completion [command]\n\nAvailable Commands:\n  bash        Generate the autocompletion script for bash\n  fish        Generate the autocompletion script for fish\n  powershell  Generate the autocompletion script for powershell\n  zsh         Generate the autocompletion script for zsh\n\nFlags:\n  -h, --help   help for completion\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon completion [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for decepticon for the specified shell.\nSee each sub-command's help for details on how to use the generated script.\n\nUsage:\n  decepticon completion [command]\n\nAvailable Commands:\n  bash        Generate the autocompletion script for bash\n  fish        Generate the autocompletion script for fish\n  powershell  Generate the autocompletion script for powershell\n  zsh         Generate the autocompletion script for zsh\n\nFlags:\n  -h, --help   help for completion\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon completion [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bogus"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for decepticon for the specified shell.\nSee each sub-command's help for details on how to use the generated script.\n\nUsage:\n  decepticon completion [command]\n\nAvailable Commands:\n  bash        Generate the autocompletion script for bash\n  fish        Generate the autocompletion script for fish\n  powershell  Generate the autocompletion script for powershell\n  zsh         Generate the autocompletion script for zsh\n\nFlags:\n  -h, --help   help for completion\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon completion [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bash",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for the bash shell.\n\nThis script depends on the 'bash-completion' package.\nIf it is not installed already, you can install it via your OS's package manager.\n\nTo load completions in your current shell session:\n\n    source <(decepticon completion bash)\n\nTo load completions for every new session, execute once:\n\n#### Linux:\n\n    decepticon completion bash > /etc/bash_completion.d/decepticon\n\n#### macOS:\n\n    decepticon completion bash > $(brew --prefix)/etc/bash_completion.d/decepticon\n\nYou will need to start a new shell for this setup to take effect.\n\nUsage:\n  decepticon completion bash\n\nFlags:\n  -h, --help              help for bash\n      --no-descriptions   disable completion descriptions\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bash",
+   "extra"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"extra\" for \"decepticon completion bash\"\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bash"
+  ],
+  "code": 0,
+  "stdout": "# bash completion V2 for decepticon                           -*- shell-script -*-\n\n__decepticon_debug()\n{\n    if [[ -n ${BASH_COMP_DEBUG_FILE-} ]]; then\n        echo \"$*\" >> \"${BASH_COMP_DEBUG_FILE}\"\n    fi\n}\n\n# Macs have bash3 for which the bash-completion package doesn't include\n# _init_completion. This is a minimal version of that function.\n__decepticon_init_completion()\n{\n    COMPREPLY=()\n    _get_comp_words_by_ref \"$@\" cur prev words cword\n}\n\n# This function calls the decepticon program to obtain the completion\n# results and the directive.  It fills the 'out' and 'directive' vars.\n__decepticon_get_completion_results() {\n    local requestComp lastParam lastChar args\n\n    # Prepare the command to request completions for the program.\n    # Calling ${words[0]} instead of directly decepticon allows handling aliases\n    args=(\"${words[@]:1}\")\n    requestComp=\"${words[0]} __complete ${args[*]}\"\n\n    lastParam=${words[$((${#words[@]}-1))]}\n    lastChar=${lastParam:$((${#lastParam}-1)):1}\n    __decepticon_debug \"lastParam ${lastParam}, lastChar ${lastChar}\"\n\n    if [[ -z ${cur} && ${lastChar} != = ]]; then\n        # If the last parameter is complete (there is a space following it)\n        # We add an extra empty parameter so we can indicate this to the go method.\n        __decepticon_debug \"Adding extra empty parameter\"\n        requestComp=\"${requestComp} ''\"\n    fi\n\n    # When completing a flag with an = (e.g., decepticon -n=<TAB>)\n    # bash focuses on the part after the =, so we need to remove\n    # the flag part from $cur\n    if [[ ${cur} == -*=* ]]; then\n        cur=\"${cur#*=}\"\n    fi\n\n    __decepticon_debug \"Calling ${requestComp}\"\n    # Use eval to handle any environment variables and such\n    out=$(eval \"${requestComp}\" 2>/dev/null)\n\n    # Extract the directive integer at the very end of the output following a colon (:)\n    directive=${out##*:}\n    # Remove the directive\n    out=${out%:*}\n    if [[ ${directive} == \"${out}\" ]]; then\n        # There is not directive specified\n        directive=0\n    fi\n    __decepticon_debug \"The completion directive is: ${directive}\"\n    __decepticon_debug \"The completions are: ${out}\"\n}\n\n__decepticon_process_completion_results() {\n    local shellCompDirectiveError=1\n    local shellCompDirectiveNoSpace=2\n    local shellCompDirectiveNoFileComp=4\n    local shellCompDirectiveFilterFileExt=8\n    local shellCompDirectiveFilterDirs=16\n    local shellCompDirectiveKeepOrder=32\n\n    if (((directive & shellCompDirectiveError) != 0)); then\n        # Error code.  No completion.\n        __decepticon_debug \"Received error from custom completion go code\"\n        return\n    else\n        if (((directive & shellCompDirectiveNoSpace) != 0)); then\n            if [[ $(type -t compopt) == builtin ]]; then\n                __decepticon_debug \"Activating no space\"\n                compopt -o nospace\n            else\n                __decepticon_debug \"No space directive not supported in this version of bash\"\n            fi\n        fi\n        if (((directive & shellCompDirectiveKeepOrder) != 0)); then\n            if [[ $(type -t compopt) == builtin ]]; then\n                # no sort isn't supported for bash less than < 4.4\n                if [[ ${BASH_VERSINFO[0]} -lt 4 || ( ${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO[1]} -lt 4 ) ]]; then\n                    __decepticon_debug \"No sort directive not supported in this version of bash\"\n                else\n                    __decepticon_debug \"Activating keep order\"\n                    compopt -o nosort\n                fi\n            else\n                __decepticon_debug \"No sort directive not supported in this version of bash\"\n            fi\n        fi\n        if (((directive & shellCompDirectiveNoFileComp) != 0)); then\n            if [[ $(type -t compopt) == builtin ]]; then\n                __decepticon_debug \"Activating no file completion\"\n                compopt +o default\n            else\n                __decepticon_debug \"No file completion directive not supported in this version of bash\"\n            fi\n        fi\n    fi\n\n    # Separate activeHelp from normal completions\n    local completions=()\n    local activeHelp=()\n    __decepticon_extract_activeHelp\n\n    if (((directive & shellCompDirectiveFilterFileExt) != 0)); then\n        # File extension filtering\n        local fullFilter=\"\" filter filteringCmd\n\n        # Do not use quotes around the $completions variable or else newline\n        # characters will be kept.\n        for filter in ${completions[*]}; do\n            fullFilter+=\"$filter|\"\n        done\n\n        filteringCmd=\"_filedir $fullFilter\"\n        __decepticon_debug \"File filtering command: $filteringCmd\"\n        $filteringCmd\n    elif (((directive & shellCompDirectiveFilterDirs) != 0)); then\n        # File completion for directories only\n\n        local subdir\n        subdir=${completions[0]}\n        if [[ -n $subdir ]]; then\n            __decepticon_debug \"Listing directories in $subdir\"\n            pushd \"$subdir\" >/dev/null 2>&1 && _filedir -d && popd >/dev/null 2>&1 || return\n        else\n            __decepticon_debug \"Listing directories in .\"\n            _filedir -d\n        fi\n    else\n        __decepticon_handle_completion_types\n    fi\n\n    __decepticon_handle_special_char \"$cur\" :\n    __decepticon_handle_special_char \"$cur\" =\n\n    # Print the activeHelp statements before we finish\n    __decepticon_handle_activeHelp\n}\n\n__decepticon_handle_activeHelp() {\n    # Print the activeHelp statements\n    if ((${#activeHelp[*]} != 0)); then\n        if [ -z $COMP_TYPE ]; then\n            # Bash v3 does not set the COMP_TYPE variable.\n            printf \"\\n\";\n            printf \"%s\\n\" \"${activeHelp[@]}\"\n            printf \"\\n\"\n            __decepticon_reprint_commandLine\n            return\n        fi\n\n        # Only print ActiveHelp on the second TAB press\n        if [ $COMP_TYPE -eq 63 ]; then\n            printf \"\\n\"\n            printf \"%s\\n\" \"${activeHelp[@]}\"\n\n            if ((${#COMPREPLY[*]} == 0)); then\n                # When there are no completion choices from the program, file completion\n                # may kick in if the program has not disabled it; in such a case, we want\n                # to know if any files will match what the user typed, so that we know if\n                # there will be completions presented, so that we know how to handle ActiveHelp.\n                # To find out, we actually trigger the file completion ourselves;\n                # the call to _filedir will fill COMPREPLY if files match.\n                if (((directive & shellCompDirectiveNoFileComp) == 0)); then\n                    __decepticon_debug \"Listing files\"\n                    _filedir\n                fi\n            fi\n\n            if ((${#COMPREPLY[*]} != 0)); then\n                # If there are completion choices to be shown, print a delimiter.\n                # Re-printing the command-line will automatically be done\n                # by the shell when it prints the completion choices.\n                printf -- \"--\"\n            else\n                # When there are no completion choices at all, we need\n                # to re-print the command-line since the shell will\n                # not be doing it itself.\n                __decepticon_reprint_commandLine\n            fi\n        elif [ $COMP_TYPE -eq 37 ] || [ $COMP_TYPE -eq 42 ]; then\n            # For completion type: menu-complete/menu-complete-backward and insert-completions\n            # the completions are immediately inserted into the command-line, so we first\n            # print the activeHelp message and reprint the command-line since the shell won't.\n            printf \"\\n\"\n            printf \"%s\\n\" \"${activeHelp[@]}\"\n\n            __decepticon_reprint_commandLine\n        fi\n    fi\n}\n\n__decepticon_reprint_commandLine() {\n    # The prompt format is only available from bash 4.4.\n    # We test if it is available before using it.\n    if (x=${PS1@P}) 2> /dev/null; then\n        printf \"%s\" \"${PS1@P}${COMP_LINE[@]}\"\n    else\n        # Can't print the prompt.  Just print the\n        # text the user had typed, it is workable enough.\n        printf \"%s\" \"${COMP_LINE[@]}\"\n    fi\n}\n\n# Separate activeHelp lines from real completions.\n# Fills the $activeHelp and $completions arrays.\n__decepticon_extract_activeHelp() {\n    local activeHelpMarker=\"_activeHelp_ \"\n    local endIndex=${#activeHelpMarker}\n\n    while IFS='' read -r comp; do\n        [[ -z $comp ]] && continue\n\n        if [[ ${comp:0:endIndex} == $activeHelpMarker ]]; then\n            comp=${comp:endIndex}\n            __decepticon_debug \"ActiveHelp found: $comp\"\n            if [[ -n $comp ]]; then\n                activeHelp+=(\"$comp\")\n            fi\n        else\n            # Not an activeHelp line but a normal completion\n            completions+=(\"$comp\")\n        fi\n    done <<<\"${out}\"\n}\n\n__decepticon_handle_completion_types() {\n    __decepticon_debug \"__decepticon_handle_completion_types: COMP_TYPE is $COMP_TYPE\"\n\n    case $COMP_TYPE in\n    37|42)\n        # Type: menu-complete/menu-complete-backward and insert-completions\n        # If the user requested inserting one completion at a time, or all\n        # completions at once on the command-line we must remove the descriptions.\n        # https://github.com/spf13/cobra/issues/1508\n\n        # If there are no completions, we don't need to do anything\n        (( ${#completions[@]} == 0 )) && return 0\n\n        local tab=$'\\t'\n\n        # Strip any description and escape the completion to handled special characters\n        IFS=$'\\n' read -ra completions -d '' < <(printf \"%q\\n\" \"${completions[@]%%$tab*}\")\n\n        # Only consider the completions that match\n        IFS=$'\\n' read -ra COMPREPLY -d '' < <(IFS=$'\\n'; compgen -W \"${completions[*]}\" -- \"${cur}\")\n\n        # compgen looses the escaping so we need to escape all completions again since they will\n        # all be inserted on the command-line.\n        IFS=$'\\n' read -ra COMPREPLY -d '' < <(printf \"%q\\n\" \"${COMPREPLY[@]}\")\n        ;;\n\n    *)\n        # Type: complete (normal completion)\n        __decepticon_handle_standard_completion_case\n        ;;\n    esac\n}\n\n__decepticon_handle_standard_completion_case() {\n    local tab=$'\\t'\n\n    # If there are no completions, we don't need to do anything\n    (( ${#completions[@]} == 0 )) && return 0\n\n    # Short circuit to optimize if we don't have descriptions\n    if [[ \"${completions[*]}\" != *$tab* ]]; then\n        # First, escape the completions to handle special characters\n        IFS=$'\\n' read -ra completions -d '' < <(printf \"%q\\n\" \"${completions[@]}\")\n        # Only consider the completions that match what the user typed\n        IFS=$'\\n' read -ra COMPREPLY -d '' < <(IFS=$'\\n'; compgen -W \"${completions[*]}\" -- \"${cur}\")\n\n        # compgen looses the escaping so, if there is only a single completion, we need to\n        # escape it again because it will be inserted on the command-line.  If there are multiple\n        # completions, we don't want to escape them because they will be printed in a list\n        # and we don't want to show escape characters in that list.\n        if (( ${#COMPREPLY[@]} == 1 )); then\n            COMPREPLY[0]=$(printf \"%q\" \"${COMPREPLY[0]}\")\n        fi\n        return 0\n    fi\n\n    local longest=0\n    local compline\n    # Look for the longest completion so that we can format things nicely\n    while IFS='' read -r compline; do\n        [[ -z $compline ]] && continue\n\n        # Before checking if the completion matches what the user typed,\n        # we need to strip any description and escape the completion to handle special\n        # characters because those escape characters are part of what the user typed.\n        # Don't call \"printf\" in a sub-shell because it will be much slower\n        # since we are in a loop.\n        printf -v comp \"%q\" \"${compline%%$tab*}\" &>/dev/null || comp=$(printf \"%q\" \"${compline%%$tab*}\")\n\n        # Only consider the completions that match\n        [[ $comp == \"$cur\"* ]] || continue\n\n        # The completions matches.  Add it to the list of full completions including\n        # its description.  We don't escape the completion because it may get printed\n        # in a list if there are more than one and we don't want show escape characters\n        # in that list.\n        COMPREPLY+=(\"$compline\")\n\n        # Strip any description before checking the length, and again, don't escape\n        # the completion because this length is only used when printing the completions\n        # in a list and we don't want show escape characters in that list.\n        comp=${compline%%$tab*}\n        if ((${#comp}>longest)); then\n            longest=${#comp}\n        fi\n    done < <(printf \"%s\\n\" \"${completions[@]}\")\n\n    # If there is a single completion left, remove the description text and escape any special characters\n    if ((${#COMPREPLY[*]} == 1)); then\n        __decepticon_debug \"COMPREPLY[0]: ${COMPREPLY[0]}\"\n        COMPREPLY[0]=$(printf \"%q\" \"${COMPREPLY[0]%%$tab*}\")\n        __decepticon_debug \"Removed description from single completion, which is now: ${COMPREPLY[0]}\"\n    else\n        # Format the descriptions\n        __decepticon_format_comp_descriptions $longest\n    fi\n}\n\n__decepticon_handle_special_char()\n{\n    local comp=\"$1\"\n    local char=$2\n    if [[ \"$comp\" == *${char}* && \"$COMP_WORDBREAKS\" == *${char}* ]]; then\n        local word=${comp%\"${comp##*${char}}\"}\n        local idx=${#COMPREPLY[*]}\n        while ((--idx >= 0)); do\n            COMPREPLY[idx]=${COMPREPLY[idx]#\"$word\"}\n        done\n    fi\n}\n\n__decepticon_format_comp_descriptions()\n{\n    local tab=$'\\t'\n    local comp desc maxdesclength\n    local longest=$1\n\n    local i ci\n    for ci in ${!COMPREPLY[*]}; do\n        comp=${COMPREPLY[ci]}\n        # Properly format the description string which follows a tab character if there is one\n        if [[ \"$comp\" == *$tab* ]]; then\n            __decepticon_debug \"Original comp: $comp\"\n            desc=${comp#*$tab}\n            comp=${comp%%$tab*}\n\n            # $COLUMNS stores the current shell width.\n            # Remove an extra 4 because we add 2 spaces and 2 parentheses.\n            maxdesclength=$(( COLUMNS - longest - 4 ))\n\n            # Make sure we can fit a description of at least 8 characters\n            # if we are to align the descriptions.\n            if ((maxdesclength > 8)); then\n                # Add the proper number of spaces to align the descriptions\n                for ((i = ${#comp} ; i < longest ; i++)); do\n                    comp+=\" \"\n                done\n            else\n                # Don't pad the descriptions so we can fit more text after the completion\n                maxdesclength=$(( COLUMNS - ${#comp} - 4 ))\n            fi\n\n            # If there is enough space for any description text,\n            # truncate the descriptions that are too long for the shell width\n            if ((maxdesclength > 0)); then\n                if ((${#desc} > maxdesclength)); then\n                    desc=${desc:0:$(( maxdesclength - 1 ))}\n                    desc+=\"…\"\n                fi\n                comp+=\"  ($desc)\"\n            fi\n            COMPREPLY[ci]=$comp\n            __decepticon_debug \"Final comp: $comp\"\n        fi\n    done\n}\n\n__start_decepticon()\n{\n    local cur prev words cword split\n\n    COMPREPLY=()\n\n    # Call _init_completion from the bash-completion package\n    # to prepare the arguments properly\n    if declare -F _init_completion >/dev/null 2>&1; then\n        _init_completion -n =: || return\n    else\n        __decepticon_init_completion -n =: || return\n    fi\n\n    __decepticon_debug\n    __decepticon_debug \"========= starting completion logic ==========\"\n    __decepticon_debug \"cur is ${cur}, words[*] is ${words[*]}, #words[@] is ${#words[@]}, cword is $cword\"\n\n    # The user could have moved the cursor backwards on the command-line.\n    # We need to trigger completion from the $cword location, so we need\n    # to truncate the command-line ($words) up to the $cword location.\n    words=(\"${words[@]:0:$cword+1}\")\n    __decepticon_debug \"Truncated words[*]: ${words[*]},\"\n\n    local out directive\n    __decepticon_get_completion_results\n    __decepticon_process_completion_results\n}\n\nif [[ $(type -t compopt) = \"builtin\" ]]; then\n    complete -o default -F __start_decepticon decepticon\nelse\n    complete -o default -o nospace -F __start_decepticon decepticon\nfi\n\n# ex: ts=4 sw=4 et filetype=sh\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "zsh"
+  ],
+  "code": 0,
+  "stdout": "#compdef decepticon\ncompdef _decepticon decepticon\n\n# zsh completion for decepticon                           -*- shell-script -*-\n\n__decepticon_debug()\n{\n    local file=\"$BASH_COMP_DEBUG_FILE\"\n    if [[ -n ${file} ]]; then\n        echo \"$*\" >> \"${file}\"\n    fi\n}\n\n_decepticon()\n{\n    local shellCompDirectiveError=1\n    local shellCompDirectiveNoSpace=2\n    local shellCompDirectiveNoFileComp=4\n    local shellCompDirectiveFilterFileExt=8\n    local shellCompDirectiveFilterDirs=16\n    local shellCompDirectiveKeepOrder=32\n\n    local lastParam lastChar flagPrefix requestComp out directive comp lastComp noSpace keepOrder\n    local -a completions\n\n    __decepticon_debug \"\\n========= starting completion logic ==========\"\n    __decepticon_debug \"CURRENT: ${CURRENT}, words[*]: ${words[*]}\"\n\n    # The user could have moved the cursor backwards on the command-line.\n    # We need to trigger completion from the $CURRENT location, so we need\n    # to truncate the command-line ($words) up to the $CURRENT location.\n    # (We cannot use $CURSOR as its value does not work when a command is an alias.)\n    words=(\"${=words[1,CURRENT]}\")\n    __decepticon_debug \"Truncated words[*]: ${words[*]},\"\n\n    lastParam=${words[-1]}\n    lastChar=${lastParam[-1]}\n    __decepticon_debug \"lastParam: ${lastParam}, lastChar: ${lastChar}\"\n\n    # For zsh, when completing a flag with an = (e.g., decepticon -n=<TAB>)\n    # completions must be prefixed with the flag\n    setopt local_options BASH_REMATCH\n    if [[ \"${lastParam}\" =~ '-.*=' ]]; then\n        # We are dealing with a flag with an =\n        flagPrefix=\"-P ${BASH_REMATCH}\"\n    fi\n\n    # Prepare the command to obtain completions\n    requestComp=\"${words[1]} __complete ${words[2,-1]}\"\n    if [ \"${lastChar}\" = \"\" ]; then\n        # If the last parameter is complete (there is a space following it)\n        # We add an extra empty parameter so we can indicate this to the go completion code.\n        __decepticon_debug \"Adding extra empty parameter\"\n        requestComp=\"${requestComp} \\\"\\\"\"\n    fi\n\n    __decepticon_debug \"About to call: eval ${requestComp}\"\n\n    # Use eval to handle any environment variables and such\n    out=$(eval ${requestComp} 2>/dev/null)\n    __decepticon_debug \"completion output: ${out}\"\n\n    # Extract the directive integer following a : from the last line\n    local lastLine\n    while IFS='\\n' read -r line; do\n        lastLine=${line}\n    done < <(printf \"%s\\n\" \"${out[@]}\")\n    __decepticon_debug \"last line: ${lastLine}\"\n\n    if [ \"${lastLine[1]}\" = : ]; then\n        directive=${lastLine[2,-1]}\n        # Remove the directive including the : and the newline\n        local suffix\n        (( suffix=${#lastLine}+2))\n        out=${out[1,-$suffix]}\n    else\n        # There is no directive specified.  Leave $out as is.\n        __decepticon_debug \"No directive found.  Setting do default\"\n        directive=0\n    fi\n\n    __decepticon_debug \"directive: ${directive}\"\n    __decepticon_debug \"completions: ${out}\"\n    __decepticon_debug \"flagPrefix: ${flagPrefix}\"\n\n    if [ $((directive & shellCompDirectiveError)) -ne 0 ]; then\n        __decepticon_debug \"Completion received error. Ignoring completions.\"\n        return\n    fi\n\n    local activeHelpMarker=\"_activeHelp_ \"\n    local endIndex=${#activeHelpMarker}\n    local startIndex=$((${#activeHelpMarker}+1))\n    local hasActiveHelp=0\n    while IFS='\\n' read -r comp; do\n        # Check if this is an activeHelp statement (i.e., prefixed with $activeHelpMarker)\n        if [ \"${comp[1,$endIndex]}\" = \"$activeHelpMarker\" ];then\n            __decepticon_debug \"ActiveHelp found: $comp\"\n            comp=\"${comp[$startIndex,-1]}\"\n            if [ -n \"$comp\" ]; then\n                compadd -x \"${comp}\"\n                __decepticon_debug \"ActiveHelp will need delimiter\"\n                hasActiveHelp=1\n            fi\n\n            continue\n        fi\n\n        if [ -n \"$comp\" ]; then\n            # If requested, completions are returned with a description.\n            # The description is preceded by a TAB character.\n            # For zsh's _describe, we need to use a : instead of a TAB.\n            # We first need to escape any : as part of the completion itself.\n            comp=${comp//:/\\\\:}\n\n            local tab=\"$(printf '\\t')\"\n            comp=${comp//$tab/:}\n\n            __decepticon_debug \"Adding completion: ${comp}\"\n            completions+=${comp}\n            lastComp=$comp\n        fi\n    done < <(printf \"%s\\n\" \"${out[@]}\")\n\n    # Add a delimiter after the activeHelp statements, but only if:\n    # - there are completions following the activeHelp statements, or\n    # - file completion will be performed (so there will be choices after the activeHelp)\n    if [ $hasActiveHelp -eq 1 ]; then\n        if [ ${#completions} -ne 0 ] || [ $((directive & shellCompDirectiveNoFileComp)) -eq 0 ]; then\n            __decepticon_debug \"Adding activeHelp delimiter\"\n            compadd -x \"--\"\n            hasActiveHelp=0\n        fi\n    fi\n\n    if [ $((directive & shellCompDirectiveNoSpace)) -ne 0 ]; then\n        __decepticon_debug \"Activating nospace.\"\n        noSpace=\"-S ''\"\n    fi\n\n    if [ $((directive & shellCompDirectiveKeepOrder)) -ne 0 ]; then\n        __decepticon_debug \"Activating keep order.\"\n        keepOrder=\"-V\"\n    fi\n\n    if [ $((directive & shellCompDirectiveFilterFileExt)) -ne 0 ]; then\n        # File extension filtering\n        local filteringCmd\n        filteringCmd='_files'\n        for filter in ${completions[@]}; do\n            if [ ${filter[1]} != '*' ]; then\n                # zsh requires a glob pattern to do file filtering\n                filter=\"\\*.$filter\"\n            fi\n            filteringCmd+=\" -g $filter\"\n        done\n        filteringCmd+=\" ${flagPrefix}\"\n\n        __decepticon_debug \"File filtering command: $filteringCmd\"\n        _arguments '*:filename:'\"$filteringCmd\"\n    elif [ $((directive & shellCompDirectiveFilterDirs)) -ne 0 ]; then\n        # File completion for directories only\n        local subdir\n        subdir=\"${completions[1]}\"\n        if [ -n \"$subdir\" ]; then\n            __decepticon_debug \"Listing directories in $subdir\"\n            pushd \"${subdir}\" >/dev/null 2>&1\n        else\n            __decepticon_debug \"Listing directories in .\"\n        fi\n\n        local result\n        _arguments '*:dirname:_files -/'\" ${flagPrefix}\"\n        result=$?\n        if [ -n \"$subdir\" ]; then\n            popd >/dev/null 2>&1\n        fi\n        return $result\n    else\n        __decepticon_debug \"Calling _describe\"\n        if eval _describe $keepOrder \"completions\" completions $flagPrefix $noSpace; then\n            __decepticon_debug \"_describe found some completions\"\n\n            # Return the success of having called _describe\n            return 0\n        else\n            __decepticon_debug \"_describe did not find completions.\"\n            __decepticon_debug \"Checking if we should do file completion.\"\n            if [ $((directive & shellCompDirectiveNoFileComp)) -ne 0 ]; then\n                __decepticon_debug \"deactivating file completion\"\n\n                # We must return an error code here to let zsh know that there were no\n                # completions found by _describe; this is what will trigger other\n                # matching algorithms to attempt to find completions.\n                # For example zsh can match letters in the middle of words.\n                return 1\n            else\n                # Perform file completion\n                __decepticon_debug \"Activating file completion\"\n\n                # We must return the result of this command, so it must be the\n                # last command, or else we must store its result to return it.\n                _arguments '*:filename:_files'\" ${flagPrefix}\"\n            fi\n        fi\n    fi\n}\n\n# don't run the completion function when being source-ed or eval-ed\nif [ \"$funcstack[1]\" = \"_decepticon\" ]; then\n    _decepticon\nfi\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "fish"
+  ],
+  "code": 0,
+  "stdout": "# fish completion for decepticon                           -*- shell-script -*-\n\nfunction __decepticon_debug\n    set -l file \"$BASH_COMP_DEBUG_FILE\"\n    if test -n \"$file\"\n        echo \"$argv\" >> $file\n    end\nend\n\nfunction __decepticon_perform_completion\n    __decepticon_debug \"Starting __decepticon_perform_completion\"\n\n    # Extract all args except the last one\n    set -l args (commandline -opc)\n    # Extract the last arg and escape it in case it is a space\n    set -l lastArg (string escape -- (commandline -ct))\n\n    __decepticon_debug \"args: $args\"\n    __decepticon_debug \"last arg: $lastArg\"\n\n    # Disable ActiveHelp which is not supported for fish shell\n    set -l requestComp \"DECEPTICON_ACTIVE_HELP=0 $args[1] __complete $args[2..-1] $lastArg\"\n\n    __decepticon_debug \"Calling $requestComp\"\n    set -l results (eval $requestComp 2> /dev/null)\n\n    # Some programs may output extra empty lines after the directive.\n    # Let's ignore them or else it will break completion.\n    # Ref: https://github.com/spf13/cobra/issues/1279\n    for line in $results[-1..1]\n        if test (string trim -- $line) = \"\"\n            # Found an empty line, remove it\n            set results $results[1..-2]\n        else\n            # Found non-empty line, we have our proper output\n            break\n        end\n    end\n\n    set -l comps $results[1..-2]\n    set -l directiveLine $results[-1]\n\n    # For Fish, when completing a flag with an = (e.g., <program> -n=<TAB>)\n    # completions must be prefixed with the flag\n    set -l flagPrefix (string match -r -- '-.*=' \"$lastArg\")\n\n    __decepticon_debug \"Comps: $comps\"\n    __decepticon_debug \"DirectiveLine: $directiveLine\"\n    __decepticon_debug \"flagPrefix: $flagPrefix\"\n\n    for comp in $comps\n        printf \"%s%s\\n\" \"$flagPrefix\" \"$comp\"\n    end\n\n    printf \"%s\\n\" \"$directiveLine\"\nend\n\n# this function limits calls to __decepticon_perform_completion, by caching the result behind $__decepticon_perform_completion_once_result\nfunction __decepticon_perform_completion_once\n    __decepticon_debug \"Starting __decepticon_perform_completion_once\"\n\n    if test -n \"$__decepticon_perform_completion_once_result\"\n        __decepticon_debug \"Seems like a valid result already exists, skipping __decepticon_perform_completion\"\n        return 0\n    end\n\n    set --global __decepticon_perform_completion_once_result (__decepticon_perform_completion)\n    if test -z \"$__decepticon_perform_completion_once_result\"\n        __decepticon_debug \"No completions, probably due to a failure\"\n        return 1\n    end\n\n    __decepticon_debug \"Performed completions and set __decepticon_perform_completion_once_result\"\n    return 0\nend\n\n# this function is used to clear the $__decepticon_perform_completion_once_result variable after completions are run\nfunction __decepticon_clear_perform_completion_once_result\n    __decepticon_debug \"\"\n    __decepticon_debug \"========= clearing previously set __decepticon_perform_completion_once_result variable ==========\"\n    set --erase __decepticon_perform_completion_once_result\n    __decepticon_debug \"Successfully erased the variable __decepticon_perform_completion_once_result\"\nend\n\nfunction __decepticon_requires_order_preservation\n    __decepticon_debug \"\"\n    __decepticon_debug \"========= checking if order preservation is required ==========\"\n\n    __decepticon_perform_completion_once\n    if test -z \"$__decepticon_perform_completion_once_result\"\n        __decepticon_debug \"Error determining if order preservation is required\"\n        return 1\n    end\n\n    set -l directive (string sub --start 2 $__decepticon_perform_completion_once_result[-1])\n    __decepticon_debug \"Directive is: $directive\"\n\n    set -l shellCompDirectiveKeepOrder 32\n    set -l keeporder (math (math --scale 0 $directive / $shellCompDirectiveKeepOrder) % 2)\n    __decepticon_debug \"Keeporder is: $keeporder\"\n\n    if test $keeporder -ne 0\n        __decepticon_debug \"This does require order preservation\"\n        return 0\n    end\n\n    __decepticon_debug \"This doesn't require order preservation\"\n    return 1\nend\n\n\n# This function does two things:\n# - Obtain the completions and store them in the global __decepticon_comp_results\n# - Return false if file completion should be performed\nfunction __decepticon_prepare_completions\n    __decepticon_debug \"\"\n    __decepticon_debug \"========= starting completion logic ==========\"\n\n    # Start fresh\n    set --erase __decepticon_comp_results\n\n    __decepticon_perform_completion_once\n    __decepticon_debug \"Completion results: $__decepticon_perform_completion_once_result\"\n\n    if test -z \"$__decepticon_perform_completion_once_result\"\n        __decepticon_debug \"No completion, probably due to a failure\"\n        # Might as well do file completion, in case it helps\n        return 1\n    end\n\n    set -l directive (string sub --start 2 $__decepticon_perform_completion_once_result[-1])\n    set --global __decepticon_comp_results $__decepticon_perform_completion_once_result[1..-2]\n\n    __decepticon_debug \"Completions are: $__decepticon_comp_results\"\n    __decepticon_debug \"Directive is: $directive\"\n\n    set -l shellCompDirectiveError 1\n    set -l shellCompDirectiveNoSpace 2\n    set -l shellCompDirectiveNoFileComp 4\n    set -l shellCompDirectiveFilterFileExt 8\n    set -l shellCompDirectiveFilterDirs 16\n\n    if test -z \"$directive\"\n        set directive 0\n    end\n\n    set -l compErr (math (math --scale 0 $directive / $shellCompDirectiveError) % 2)\n    if test $compErr -eq 1\n        __decepticon_debug \"Received error directive: aborting.\"\n        # Might as well do file completion, in case it helps\n        return 1\n    end\n\n    set -l filefilter (math (math --scale 0 $directive / $shellCompDirectiveFilterFileExt) % 2)\n    set -l dirfilter (math (math --scale 0 $directive / $shellCompDirectiveFilterDirs) % 2)\n    if test $filefilter -eq 1; or test $dirfilter -eq 1\n        __decepticon_debug \"File extension filtering or directory filtering not supported\"\n        # Do full file completion instead\n        return 1\n    end\n\n    set -l nospace (math (math --scale 0 $directive / $shellCompDirectiveNoSpace) % 2)\n    set -l nofiles (math (math --scale 0 $directive / $shellCompDirectiveNoFileComp) % 2)\n\n    __decepticon_debug \"nospace: $nospace, nofiles: $nofiles\"\n\n    # If we want to prevent a space, or if file completion is NOT disabled,\n    # we need to count the number of valid completions.\n    # To do so, we will filter on prefix as the completions we have received\n    # may not already be filtered so as to allow fish to match on different\n    # criteria than the prefix.\n    if test $nospace -ne 0; or test $nofiles -eq 0\n        set -l prefix (commandline -t | string escape --style=regex)\n        __decepticon_debug \"prefix: $prefix\"\n\n        set -l completions (string match -r -- \"^$prefix.*\" $__decepticon_comp_results)\n        set --global __decepticon_comp_results $completions\n        __decepticon_debug \"Filtered completions are: $__decepticon_comp_results\"\n\n        # Important not to quote the variable for count to work\n        set -l numComps (count $__decepticon_comp_results)\n        __decepticon_debug \"numComps: $numComps\"\n\n        if test $numComps -eq 1; and test $nospace -ne 0\n            # We must first split on \\t to get rid of the descriptions to be\n            # able to check what the actual completion will be.\n            # We don't need descriptions anyway since there is only a single\n            # real completion which the shell will expand immediately.\n            set -l split (string split --max 1 \\t $__decepticon_comp_results[1])\n\n            # Fish won't add a space if the completion ends with any\n            # of the following characters: @=/:.,\n            set -l lastChar (string sub -s -1 -- $split)\n            if not string match -r -q \"[@=/:.,]\" -- \"$lastChar\"\n                # In other cases, to support the \"nospace\" directive we trick the shell\n                # by outputting an extra, longer completion.\n                __decepticon_debug \"Adding second completion to perform nospace directive\"\n                set --global __decepticon_comp_results $split[1] $split[1].\n                __decepticon_debug \"Completions are now: $__decepticon_comp_results\"\n            end\n        end\n\n        if test $numComps -eq 0; and test $nofiles -eq 0\n            # To be consistent with bash and zsh, we only trigger file\n            # completion when there are no other completions\n            __decepticon_debug \"Requesting file completion\"\n            return 1\n        end\n    end\n\n    return 0\nend\n\n# Since Fish completions are only loaded once the user triggers them, we trigger them ourselves\n# so we can properly delete any completions provided by another script.\n# Only do this if the program can be found, or else fish may print some errors; besides,\n# the existing completions will only be loaded if the program can be found.\nif type -q \"decepticon\"\n    # The space after the program name is essential to trigger completion for the program\n    # and not completion of the program name itself.\n    # Also, we use '> /dev/null 2>&1' since '&>' is not supported in older versions of fish.\n    complete --do-complete \"decepticon \" > /dev/null 2>&1\nend\n\n# Remove any pre-existing completions for the program since we will be handling all of them.\ncomplete -c decepticon -e\n\n# this will get called after the two calls below and clear the $__decepticon_perform_completion_once_result global\ncomplete -c decepticon -n '__decepticon_clear_perform_completion_once_result'\n# The call to __decepticon_prepare_completions will setup __decepticon_comp_results\n# which provides the program's completion choices.\n# If this doesn't require order preservation, we don't use the -k flag\ncomplete -c decepticon -n 'not __decepticon_requires_order_preservation && __decepticon_prepare_completions' -f -a '$__decepticon_comp_results'\n# otherwise we use the -k flag\ncomplete -k -c decepticon -n '__decepticon_requires_order_preservation && __decepticon_prepare_completions' -f -a '$__decepticon_comp_results'\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "powershell"
+  ],
+  "code": 0,
+  "stdout": "# powershell completion for decepticon                           -*- shell-script -*-\n\nfunction __decepticon_debug {\n    if ($env:BASH_COMP_DEBUG_FILE) {\n        \"$args\" | Out-File -Append -FilePath \"$env:BASH_COMP_DEBUG_FILE\"\n    }\n}\n\nfilter __decepticon_escapeStringWithSpecialChars {\n    $_ -replace '\\s|#|@|\\$|;|,|''|\\{|\\}|\\(|\\)|\"|`|\\||<|>|&','`$&'\n}\n\n[scriptblock]${__decepticonCompleterBlock} = {\n    param(\n            $WordToComplete,\n            $CommandAst,\n            $CursorPosition\n        )\n\n    # Get the current command line and convert into a string\n    $Command = $CommandAst.CommandElements\n    $Command = \"$Command\"\n\n    __decepticon_debug \"\"\n    __decepticon_debug \"========= starting completion logic ==========\"\n    __decepticon_debug \"WordToComplete: $WordToComplete Command: $Command CursorPosition: $CursorPosition\"\n\n    # The user could have moved the cursor backwards on the command-line.\n    # We need to trigger completion from the $CursorPosition location, so we need\n    # to truncate the command-line ($Command) up to the $CursorPosition location.\n    # Make sure the $Command is longer then the $CursorPosition before we truncate.\n    # This happens because the $Command does not include the last space.\n    if ($Command.Length -gt $CursorPosition) {\n        $Command=$Command.Substring(0,$CursorPosition)\n    }\n    __decepticon_debug \"Truncated command: $Command\"\n\n    $ShellCompDirectiveError=1\n    $ShellCompDirectiveNoSpace=2\n    $ShellCompDirectiveNoFileComp=4\n    $ShellCompDirectiveFilterFileExt=8\n    $ShellCompDirectiveFilterDirs=16\n    $ShellCompDirectiveKeepOrder=32\n\n    # Prepare the command to request completions for the program.\n    # Split the command at the first space to separate the program and arguments.\n    $Program,$Arguments = $Command.Split(\" \",2)\n\n    $RequestComp=\"$Program __complete $Arguments\"\n    __decepticon_debug \"RequestComp: $RequestComp\"\n\n    # we cannot use $WordToComplete because it\n    # has the wrong values if the cursor was moved\n    # so use the last argument\n    if ($WordToComplete -ne \"\" ) {\n        $WordToComplete = $Arguments.Split(\" \")[-1]\n    }\n    __decepticon_debug \"New WordToComplete: $WordToComplete\"\n\n\n    # Check for flag with equal sign\n    $IsEqualFlag = ($WordToComplete -Like \"--*=*\" )\n    if ( $IsEqualFlag ) {\n        __decepticon_debug \"Completing equal sign flag\"\n        # Remove the flag part\n        $Flag,$WordToComplete = $WordToComplete.Split(\"=\",2)\n    }\n\n    if ( $WordToComplete -eq \"\" -And ( -Not $IsEqualFlag )) {\n        # If the last parameter is complete (there is a space following it)\n        # We add an extra empty parameter so we can indicate this to the go method.\n        __decepticon_debug \"Adding extra empty parameter\"\n        # PowerShell 7.2+ changed the way how the arguments are passed to executables,\n        # so for pre-7.2 or when Legacy argument passing is enabled we need to use\n        # `\"`\" to pass an empty argument, a \"\" or '' does not work!!!\n        if ($PSVersionTable.PsVersion -lt [version]'7.2.0' -or\n            ($PSVersionTable.PsVersion -lt [version]'7.3.0' -and -not [ExperimentalFeature]::IsEnabled(\"PSNativeCommandArgumentPassing\")) -or\n            (($PSVersionTable.PsVersion -ge [version]'7.3.0' -or [ExperimentalFeature]::IsEnabled(\"PSNativeCommandArgumentPassing\")) -and\n              $PSNativeCommandArgumentPassing -eq 'Legacy')) {\n             $RequestComp=\"$RequestComp\" + ' `\"`\"'\n        } else {\n             $RequestComp=\"$RequestComp\" + ' \"\"'\n        }\n    }\n\n    __decepticon_debug \"Calling $RequestComp\"\n    # First disable ActiveHelp which is not supported for Powershell\n    ${env:DECEPTICON_ACTIVE_HELP}=0\n\n    #call the command store the output in $out and redirect stderr and stdout to null\n    # $Out is an array contains each line per element\n    Invoke-Expression -OutVariable out \"$RequestComp\" 2>&1 | Out-Null\n\n    # get directive from last line\n    [int]$Directive = $Out[-1].TrimStart(':')\n    if ($Directive -eq \"\") {\n        # There is no directive specified\n        $Directive = 0\n    }\n    __decepticon_debug \"The completion directive is: $Directive\"\n\n    # remove directive (last element) from out\n    $Out = $Out | Where-Object { $_ -ne $Out[-1] }\n    __decepticon_debug \"The completions are: $Out\"\n\n    if (($Directive -band $ShellCompDirectiveError) -ne 0 ) {\n        # Error code.  No completion.\n        __decepticon_debug \"Received error from custom completion go code\"\n        return\n    }\n\n    $Longest = 0\n    [Array]$Values = $Out | ForEach-Object {\n        #Split the output in name and description\n        $Name, $Description = $_.Split(\"`t\",2)\n        __decepticon_debug \"Name: $Name Description: $Description\"\n\n        # Look for the longest completion so that we can format things nicely\n        if ($Longest -lt $Name.Length) {\n            $Longest = $Name.Length\n        }\n\n        # Set the description to a one space string if there is none set.\n        # This is needed because the CompletionResult does not accept an empty string as argument\n        if (-Not $Description) {\n            $Description = \" \"\n        }\n        New-Object -TypeName PSCustomObject -Property @{\n            Name = \"$Name\"\n            Description = \"$Description\"\n        }\n    }\n\n\n    $Space = \" \"\n    if (($Directive -band $ShellCompDirectiveNoSpace) -ne 0 ) {\n        # remove the space here\n        __decepticon_debug \"ShellCompDirectiveNoSpace is called\"\n        $Space = \"\"\n    }\n\n    if ((($Directive -band $ShellCompDirectiveFilterFileExt) -ne 0 ) -or\n       (($Directive -band $ShellCompDirectiveFilterDirs) -ne 0 ))  {\n        __decepticon_debug \"ShellCompDirectiveFilterFileExt ShellCompDirectiveFilterDirs are not supported\"\n\n        # return here to prevent the completion of the extensions\n        return\n    }\n\n    $Values = $Values | Where-Object {\n        # filter the result\n        $_.Name -like \"$WordToComplete*\"\n\n        # Join the flag back if we have an equal sign flag\n        if ( $IsEqualFlag ) {\n            __decepticon_debug \"Join the equal sign flag back to the completion value\"\n            $_.Name = $Flag + \"=\" + $_.Name\n        }\n    }\n\n    # we sort the values in ascending order by name if keep order isn't passed\n    if (($Directive -band $ShellCompDirectiveKeepOrder) -eq 0 ) {\n        $Values = $Values | Sort-Object -Property Name\n    }\n\n    if (($Directive -band $ShellCompDirectiveNoFileComp) -ne 0 ) {\n        __decepticon_debug \"ShellCompDirectiveNoFileComp is called\"\n\n        if ($Values.Length -eq 0) {\n            # Just print an empty string here so the\n            # shell does not start to complete paths.\n            # We cannot use CompletionResult here because\n            # it does not accept an empty string as argument.\n            \"\"\n            return\n        }\n    }\n\n    # Get the current mode\n    $Mode = (Get-PSReadLineKeyHandler | Where-Object {$_.Key -eq \"Tab\" }).Function\n    __decepticon_debug \"Mode: $Mode\"\n\n    $Values | ForEach-Object {\n\n        # store temporary because switch will overwrite $_\n        $comp = $_\n\n        # PowerShell supports three different completion modes\n        # - TabCompleteNext (default windows style - on each key press the next option is displayed)\n        # - Complete (works like bash)\n        # - MenuComplete (works like zsh)\n        # You set the mode with Set-PSReadLineKeyHandler -Key Tab -Function <mode>\n\n        # CompletionResult Arguments:\n        # 1) CompletionText text to be used as the auto completion result\n        # 2) ListItemText   text to be displayed in the suggestion list\n        # 3) ResultType     type of completion result\n        # 4) ToolTip        text for the tooltip with details about the object\n\n        switch ($Mode) {\n\n            # bash like\n            \"Complete\" {\n\n                if ($Values.Length -eq 1) {\n                    __decepticon_debug \"Only one completion left\"\n\n                    # insert space after value\n                    $CompletionText = $($comp.Name | __decepticon_escapeStringWithSpecialChars) + $Space\n                    if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                        [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)\", 'ParameterValue', \"$($comp.Description)\")\n                    } else {\n                        $CompletionText\n                    }\n\n                } else {\n                    # Add the proper number of spaces to align the descriptions\n                    while($comp.Name.Length -lt $Longest) {\n                        $comp.Name = $comp.Name + \" \"\n                    }\n\n                    # Check for empty description and only add parentheses if needed\n                    if ($($comp.Description) -eq \" \" ) {\n                        $Description = \"\"\n                    } else {\n                        $Description = \"  ($($comp.Description))\"\n                    }\n\n                    $CompletionText = \"$($comp.Name)$Description\"\n                    if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                        [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)$Description\", 'ParameterValue', \"$($comp.Description)\")\n                    } else {\n                        $CompletionText\n                    }\n                }\n             }\n\n            # zsh like\n            \"MenuComplete\" {\n                # insert space after value\n                # MenuComplete will automatically show the ToolTip of\n                # the highlighted value at the bottom of the suggestions.\n\n                $CompletionText = $($comp.Name | __decepticon_escapeStringWithSpecialChars) + $Space\n                if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                    [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)\", 'ParameterValue', \"$($comp.Description)\")\n                } else {\n                    $CompletionText\n                }\n            }\n\n            # TabCompleteNext and in case we get something unknown\n            Default {\n                # Like MenuComplete but we don't want to add a space here because\n                # the user need to press space anyway to get the completion.\n                # Description will not be shown because that's not possible with TabCompleteNext\n\n                $CompletionText = $($comp.Name | __decepticon_escapeStringWithSpecialChars)\n                if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                    [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)\", 'ParameterValue', \"$($comp.Description)\")\n                } else {\n                    $CompletionText\n                }\n            }\n        }\n\n    }\n}\n\nRegister-ArgumentCompleter -CommandName 'decepticon' -ScriptBlock ${__decepticonCompleterBlock}\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bash",
+   "--no-descriptions"
+  ],
+  "code": 0,
+  "stdout": "# bash completion V2 for decepticon                           -*- shell-script -*-\n\n__decepticon_debug()\n{\n    if [[ -n ${BASH_COMP_DEBUG_FILE-} ]]; then\n        echo \"$*\" >> \"${BASH_COMP_DEBUG_FILE}\"\n    fi\n}\n\n# Macs have bash3 for which the bash-completion package doesn't include\n# _init_completion. This is a minimal version of that function.\n__decepticon_init_completion()\n{\n    COMPREPLY=()\n    _get_comp_words_by_ref \"$@\" cur prev words cword\n}\n\n# This function calls the decepticon program to obtain the completion\n# results and the directive.  It fills the 'out' and 'directive' vars.\n__decepticon_get_completion_results() {\n    local requestComp lastParam lastChar args\n\n    # Prepare the command to request completions for the program.\n    # Calling ${words[0]} instead of directly decepticon allows handling aliases\n    args=(\"${words[@]:1}\")\n    requestComp=\"${words[0]} __completeNoDesc ${args[*]}\"\n\n    lastParam=${words[$((${#words[@]}-1))]}\n    lastChar=${lastParam:$((${#lastParam}-1)):1}\n    __decepticon_debug \"lastParam ${lastParam}, lastChar ${lastChar}\"\n\n    if [[ -z ${cur} && ${lastChar} != = ]]; then\n        # If the last parameter is complete (there is a space following it)\n        # We add an extra empty parameter so we can indicate this to the go method.\n        __decepticon_debug \"Adding extra empty parameter\"\n        requestComp=\"${requestComp} ''\"\n    fi\n\n    # When completing a flag with an = (e.g., decepticon -n=<TAB>)\n    # bash focuses on the part after the =, so we need to remove\n    # the flag part from $cur\n    if [[ ${cur} == -*=* ]]; then\n        cur=\"${cur#*=}\"\n    fi\n\n    __decepticon_debug \"Calling ${requestComp}\"\n    # Use eval to handle any environment variables and such\n    out=$(eval \"${requestComp}\" 2>/dev/null)\n\n    # Extract the directive integer at the very end of the output following a colon (:)\n    directive=${out##*:}\n    # Remove the directive\n    out=${out%:*}\n    if [[ ${directive} == \"${out}\" ]]; then\n        # There is not directive specified\n        directive=0\n    fi\n    __decepticon_debug \"The completion directive is: ${directive}\"\n    __decepticon_debug \"The completions are: ${out}\"\n}\n\n__decepticon_process_completion_results() {\n    local shellCompDirectiveError=1\n    local shellCompDirectiveNoSpace=2\n    local shellCompDirectiveNoFileComp=4\n    local shellCompDirectiveFilterFileExt=8\n    local shellCompDirectiveFilterDirs=16\n    local shellCompDirectiveKeepOrder=32\n\n    if (((directive & shellCompDirectiveError) != 0)); then\n        # Error code.  No completion.\n        __decepticon_debug \"Received error from custom completion go code\"\n        return\n    else\n        if (((directive & shellCompDirectiveNoSpace) != 0)); then\n            if [[ $(type -t compopt) == builtin ]]; then\n                __decepticon_debug \"Activating no space\"\n                compopt -o nospace\n            else\n                __decepticon_debug \"No space directive not supported in this version of bash\"\n            fi\n        fi\n        if (((directive & shellCompDirectiveKeepOrder) != 0)); then\n            if [[ $(type -t compopt) == builtin ]]; then\n                # no sort isn't supported for bash less than < 4.4\n                if [[ ${BASH_VERSINFO[0]} -lt 4 || ( ${BASH_VERSINFO[0]} -eq 4 && ${BASH_VERSINFO[1]} -lt 4 ) ]]; then\n                    __decepticon_debug \"No sort directive not supported in this version of bash\"\n                else\n                    __decepticon_debug \"Activating keep order\"\n                    compopt -o nosort\n                fi\n            else\n                __decepticon_debug \"No sort directive not supported in this version of bash\"\n            fi\n        fi\n        if (((directive & shellCompDirectiveNoFileComp) != 0)); then\n            if [[ $(type -t compopt) == builtin ]]; then\n                __decepticon_debug \"Activating no file completion\"\n                compopt +o default\n            else\n                __decepticon_debug \"No file completion directive not supported in this version of bash\"\n            fi\n        fi\n    fi\n\n    # Separate activeHelp from normal completions\n    local completions=()\n    local activeHelp=()\n    __decepticon_extract_activeHelp\n\n    if (((directive & shellCompDirectiveFilterFileExt) != 0)); then\n        # File extension filtering\n        local fullFilter=\"\" filter filteringCmd\n\n        # Do not use quotes around the $completions variable or else newline\n        # characters will be kept.\n        for filter in ${completions[*]}; do\n            fullFilter+=\"$filter|\"\n        done\n\n        filteringCmd=\"_filedir $fullFilter\"\n        __decepticon_debug \"File filtering command: $filteringCmd\"\n        $filteringCmd\n    elif (((directive & shellCompDirectiveFilterDirs) != 0)); then\n        # File completion for directories only\n\n        local subdir\n        subdir=${completions[0]}\n        if [[ -n $subdir ]]; then\n            __decepticon_debug \"Listing directories in $subdir\"\n            pushd \"$subdir\" >/dev/null 2>&1 && _filedir -d && popd >/dev/null 2>&1 || return\n        else\n            __decepticon_debug \"Listing directories in .\"\n            _filedir -d\n        fi\n    else\n        __decepticon_handle_completion_types\n    fi\n\n    __decepticon_handle_special_char \"$cur\" :\n    __decepticon_handle_special_char \"$cur\" =\n\n    # Print the activeHelp statements before we finish\n    __decepticon_handle_activeHelp\n}\n\n__decepticon_handle_activeHelp() {\n    # Print the activeHelp statements\n    if ((${#activeHelp[*]} != 0)); then\n        if [ -z $COMP_TYPE ]; then\n            # Bash v3 does not set the COMP_TYPE variable.\n            printf \"\\n\";\n            printf \"%s\\n\" \"${activeHelp[@]}\"\n            printf \"\\n\"\n            __decepticon_reprint_commandLine\n            return\n        fi\n\n        # Only print ActiveHelp on the second TAB press\n        if [ $COMP_TYPE -eq 63 ]; then\n            printf \"\\n\"\n            printf \"%s\\n\" \"${activeHelp[@]}\"\n\n            if ((${#COMPREPLY[*]} == 0)); then\n                # When there are no completion choices from the program, file completion\n                # may kick in if the program has not disabled it; in such a case, we want\n                # to know if any files will match what the user typed, so that we know if\n                # there will be completions presented, so that we know how to handle ActiveHelp.\n                # To find out, we actually trigger the file completion ourselves;\n                # the call to _filedir will fill COMPREPLY if files match.\n                if (((directive & shellCompDirectiveNoFileComp) == 0)); then\n                    __decepticon_debug \"Listing files\"\n                    _filedir\n                fi\n            fi\n\n            if ((${#COMPREPLY[*]} != 0)); then\n                # If there are completion choices to be shown, print a delimiter.\n                # Re-printing the command-line will automatically be done\n                # by the shell when it prints the completion choices.\n                printf -- \"--\"\n            else\n                # When there are no completion choices at all, we need\n                # to re-print the command-line since the shell will\n                # not be doing it itself.\n                __decepticon_reprint_commandLine\n            fi\n        elif [ $COMP_TYPE -eq 37 ] || [ $COMP_TYPE -eq 42 ]; then\n            # For completion type: menu-complete/menu-complete-backward and insert-completions\n            # the completions are immediately inserted into the command-line, so we first\n            # print the activeHelp message and reprint the command-line since the shell won't.\n            printf \"\\n\"\n            printf \"%s\\n\" \"${activeHelp[@]}\"\n\n            __decepticon_reprint_commandLine\n        fi\n    fi\n}\n\n__decepticon_reprint_commandLine() {\n    # The prompt format is only available from bash 4.4.\n    # We test if it is available before using it.\n    if (x=${PS1@P}) 2> /dev/null; then\n        printf \"%s\" \"${PS1@P}${COMP_LINE[@]}\"\n    else\n        # Can't print the prompt.  Just print the\n        # text the user had typed, it is workable enough.\n        printf \"%s\" \"${COMP_LINE[@]}\"\n    fi\n}\n\n# Separate activeHelp lines from real completions.\n# Fills the $activeHelp and $completions arrays.\n__decepticon_extract_activeHelp() {\n    local activeHelpMarker=\"_activeHelp_ \"\n    local endIndex=${#activeHelpMarker}\n\n    while IFS='' read -r comp; do\n        [[ -z $comp ]] && continue\n\n        if [[ ${comp:0:endIndex} == $activeHelpMarker ]]; then\n            comp=${comp:endIndex}\n            __decepticon_debug \"ActiveHelp found: $comp\"\n            if [[ -n $comp ]]; then\n                activeHelp+=(\"$comp\")\n            fi\n        else\n            # Not an activeHelp line but a normal completion\n            completions+=(\"$comp\")\n        fi\n    done <<<\"${out}\"\n}\n\n__decepticon_handle_completion_types() {\n    __decepticon_debug \"__decepticon_handle_completion_types: COMP_TYPE is $COMP_TYPE\"\n\n    case $COMP_TYPE in\n    37|42)\n        # Type: menu-complete/menu-complete-backward and insert-completions\n        # If the user requested inserting one completion at a time, or all\n        # completions at once on the command-line we must remove the descriptions.\n        # https://github.com/spf13/cobra/issues/1508\n\n        # If there are no completions, we don't need to do anything\n        (( ${#completions[@]} == 0 )) && return 0\n\n        local tab=$'\\t'\n\n        # Strip any description and escape the completion to handled special characters\n        IFS=$'\\n' read -ra completions -d '' < <(printf \"%q\\n\" \"${completions[@]%%$tab*}\")\n\n        # Only consider the completions that match\n        IFS=$'\\n' read -ra COMPREPLY -d '' < <(IFS=$'\\n'; compgen -W \"${completions[*]}\" -- \"${cur}\")\n\n        # compgen looses the escaping so we need to escape all completions again since they will\n        # all be inserted on the command-line.\n        IFS=$'\\n' read -ra COMPREPLY -d '' < <(printf \"%q\\n\" \"${COMPREPLY[@]}\")\n        ;;\n\n    *)\n        # Type: complete (normal completion)\n        __decepticon_handle_standard_completion_case\n        ;;\n    esac\n}\n\n__decepticon_handle_standard_completion_case() {\n    local tab=$'\\t'\n\n    # If there are no completions, we don't need to do anything\n    (( ${#completions[@]} == 0 )) && return 0\n\n    # Short circuit to optimize if we don't have descriptions\n    if [[ \"${completions[*]}\" != *$tab* ]]; then\n        # First, escape the completions to handle special characters\n        IFS=$'\\n' read -ra completions -d '' < <(printf \"%q\\n\" \"${completions[@]}\")\n        # Only consider the completions that match what the user typed\n        IFS=$'\\n' read -ra COMPREPLY -d '' < <(IFS=$'\\n'; compgen -W \"${completions[*]}\" -- \"${cur}\")\n\n        # compgen looses the escaping so, if there is only a single completion, we need to\n        # escape it again because it will be inserted on the command-line.  If there are multiple\n        # completions, we don't want to escape them because they will be printed in a list\n        # and we don't want to show escape characters in that list.\n        if (( ${#COMPREPLY[@]} == 1 )); then\n            COMPREPLY[0]=$(printf \"%q\" \"${COMPREPLY[0]}\")\n        fi\n        return 0\n    fi\n\n    local longest=0\n    local compline\n    # Look for the longest completion so that we can format things nicely\n    while IFS='' read -r compline; do\n        [[ -z $compline ]] && continue\n\n        # Before checking if the completion matches what the user typed,\n        # we need to strip any description and escape the completion to handle special\n        # characters because those escape characters are part of what the user typed.\n        # Don't call \"printf\" in a sub-shell because it will be much slower\n        # since we are in a loop.\n        printf -v comp \"%q\" \"${compline%%$tab*}\" &>/dev/null || comp=$(printf \"%q\" \"${compline%%$tab*}\")\n\n        # Only consider the completions that match\n        [[ $comp == \"$cur\"* ]] || continue\n\n        # The completions matches.  Add it to the list of full completions including\n        # its description.  We don't escape the completion because it may get printed\n        # in a list if there are more than one and we don't want show escape characters\n        # in that list.\n        COMPREPLY+=(\"$compline\")\n\n        # Strip any description before checking the length, and again, don't escape\n        # the completion because this length is only used when printing the completions\n        # in a list and we don't want show escape characters in that list.\n        comp=${compline%%$tab*}\n        if ((${#comp}>longest)); then\n            longest=${#comp}\n        fi\n    done < <(printf \"%s\\n\" \"${completions[@]}\")\n\n    # If there is a single completion left, remove the description text and escape any special characters\n    if ((${#COMPREPLY[*]} == 1)); then\n        __decepticon_debug \"COMPREPLY[0]: ${COMPREPLY[0]}\"\n        COMPREPLY[0]=$(printf \"%q\" \"${COMPREPLY[0]%%$tab*}\")\n        __decepticon_debug \"Removed description from single completion, which is now: ${COMPREPLY[0]}\"\n    else\n        # Format the descriptions\n        __decepticon_format_comp_descriptions $longest\n    fi\n}\n\n__decepticon_handle_special_char()\n{\n    local comp=\"$1\"\n    local char=$2\n    if [[ \"$comp\" == *${char}* && \"$COMP_WORDBREAKS\" == *${char}* ]]; then\n        local word=${comp%\"${comp##*${char}}\"}\n        local idx=${#COMPREPLY[*]}\n        while ((--idx >= 0)); do\n            COMPREPLY[idx]=${COMPREPLY[idx]#\"$word\"}\n        done\n    fi\n}\n\n__decepticon_format_comp_descriptions()\n{\n    local tab=$'\\t'\n    local comp desc maxdesclength\n    local longest=$1\n\n    local i ci\n    for ci in ${!COMPREPLY[*]}; do\n        comp=${COMPREPLY[ci]}\n        # Properly format the description string which follows a tab character if there is one\n        if [[ \"$comp\" == *$tab* ]]; then\n            __decepticon_debug \"Original comp: $comp\"\n            desc=${comp#*$tab}\n            comp=${comp%%$tab*}\n\n            # $COLUMNS stores the current shell width.\n            # Remove an extra 4 because we add 2 spaces and 2 parentheses.\n            maxdesclength=$(( COLUMNS - longest - 4 ))\n\n            # Make sure we can fit a description of at least 8 characters\n            # if we are to align the descriptions.\n            if ((maxdesclength > 8)); then\n                # Add the proper number of spaces to align the descriptions\n                for ((i = ${#comp} ; i < longest ; i++)); do\n                    comp+=\" \"\n                done\n            else\n                # Don't pad the descriptions so we can fit more text after the completion\n                maxdesclength=$(( COLUMNS - ${#comp} - 4 ))\n            fi\n\n            # If there is enough space for any description text,\n            # truncate the descriptions that are too long for the shell width\n            if ((maxdesclength > 0)); then\n                if ((${#desc} > maxdesclength)); then\n                    desc=${desc:0:$(( maxdesclength - 1 ))}\n                    desc+=\"…\"\n                fi\n                comp+=\"  ($desc)\"\n            fi\n            COMPREPLY[ci]=$comp\n            __decepticon_debug \"Final comp: $comp\"\n        fi\n    done\n}\n\n__start_decepticon()\n{\n    local cur prev words cword split\n\n    COMPREPLY=()\n\n    # Call _init_completion from the bash-completion package\n    # to prepare the arguments properly\n    if declare -F _init_completion >/dev/null 2>&1; then\n        _init_completion -n =: || return\n    else\n        __decepticon_init_completion -n =: || return\n    fi\n\n    __decepticon_debug\n    __decepticon_debug \"========= starting completion logic ==========\"\n    __decepticon_debug \"cur is ${cur}, words[*] is ${words[*]}, #words[@] is ${#words[@]}, cword is $cword\"\n\n    # The user could have moved the cursor backwards on the command-line.\n    # We need to trigger completion from the $cword location, so we need\n    # to truncate the command-line ($words) up to the $cword location.\n    words=(\"${words[@]:0:$cword+1}\")\n    __decepticon_debug \"Truncated words[*]: ${words[*]},\"\n\n    local out directive\n    __decepticon_get_completion_results\n    __decepticon_process_completion_results\n}\n\nif [[ $(type -t compopt) = \"builtin\" ]]; then\n    complete -o default -F __start_decepticon decepticon\nelse\n    complete -o default -o nospace -F __start_decepticon decepticon\nfi\n\n# ex: ts=4 sw=4 et filetype=sh\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "powershell",
+   "--no-descriptions=true"
+  ],
+  "code": 0,
+  "stdout": "# powershell completion for decepticon                           -*- shell-script -*-\n\nfunction __decepticon_debug {\n    if ($env:BASH_COMP_DEBUG_FILE) {\n        \"$args\" | Out-File -Append -FilePath \"$env:BASH_COMP_DEBUG_FILE\"\n    }\n}\n\nfilter __decepticon_escapeStringWithSpecialChars {\n    $_ -replace '\\s|#|@|\\$|;|,|''|\\{|\\}|\\(|\\)|\"|`|\\||<|>|&','`$&'\n}\n\n[scriptblock]${__decepticonCompleterBlock} = {\n    param(\n            $WordToComplete,\n            $CommandAst,\n            $CursorPosition\n        )\n\n    # Get the current command line and convert into a string\n    $Command = $CommandAst.CommandElements\n    $Command = \"$Command\"\n\n    __decepticon_debug \"\"\n    __decepticon_debug \"========= starting completion logic ==========\"\n    __decepticon_debug \"WordToComplete: $WordToComplete Command: $Command CursorPosition: $CursorPosition\"\n\n    # The user could have moved the cursor backwards on the command-line.\n    # We need to trigger completion from the $CursorPosition location, so we need\n    # to truncate the command-line ($Command) up to the $CursorPosition location.\n    # Make sure the $Command is longer then the $CursorPosition before we truncate.\n    # This happens because the $Command does not include the last space.\n    if ($Command.Length -gt $CursorPosition) {\n        $Command=$Command.Substring(0,$CursorPosition)\n    }\n    __decepticon_debug \"Truncated command: $Command\"\n\n    $ShellCompDirectiveError=1\n    $ShellCompDirectiveNoSpace=2\n    $ShellCompDirectiveNoFileComp=4\n    $ShellCompDirectiveFilterFileExt=8\n    $ShellCompDirectiveFilterDirs=16\n    $ShellCompDirectiveKeepOrder=32\n\n    # Prepare the command to request completions for the program.\n    # Split the command at the first space to separate the program and arguments.\n    $Program,$Arguments = $Command.Split(\" \",2)\n\n    $RequestComp=\"$Program __completeNoDesc $Arguments\"\n    __decepticon_debug \"RequestComp: $RequestComp\"\n\n    # we cannot use $WordToComplete because it\n    # has the wrong values if the cursor was moved\n    # so use the last argument\n    if ($WordToComplete -ne \"\" ) {\n        $WordToComplete = $Arguments.Split(\" \")[-1]\n    }\n    __decepticon_debug \"New WordToComplete: $WordToComplete\"\n\n\n    # Check for flag with equal sign\n    $IsEqualFlag = ($WordToComplete -Like \"--*=*\" )\n    if ( $IsEqualFlag ) {\n        __decepticon_debug \"Completing equal sign flag\"\n        # Remove the flag part\n        $Flag,$WordToComplete = $WordToComplete.Split(\"=\",2)\n    }\n\n    if ( $WordToComplete -eq \"\" -And ( -Not $IsEqualFlag )) {\n        # If the last parameter is complete (there is a space following it)\n        # We add an extra empty parameter so we can indicate this to the go method.\n        __decepticon_debug \"Adding extra empty parameter\"\n        # PowerShell 7.2+ changed the way how the arguments are passed to executables,\n        # so for pre-7.2 or when Legacy argument passing is enabled we need to use\n        # `\"`\" to pass an empty argument, a \"\" or '' does not work!!!\n        if ($PSVersionTable.PsVersion -lt [version]'7.2.0' -or\n            ($PSVersionTable.PsVersion -lt [version]'7.3.0' -and -not [ExperimentalFeature]::IsEnabled(\"PSNativeCommandArgumentPassing\")) -or\n            (($PSVersionTable.PsVersion -ge [version]'7.3.0' -or [ExperimentalFeature]::IsEnabled(\"PSNativeCommandArgumentPassing\")) -and\n              $PSNativeCommandArgumentPassing -eq 'Legacy')) {\n             $RequestComp=\"$RequestComp\" + ' `\"`\"'\n        } else {\n             $RequestComp=\"$RequestComp\" + ' \"\"'\n        }\n    }\n\n    __decepticon_debug \"Calling $RequestComp\"\n    # First disable ActiveHelp which is not supported for Powershell\n    ${env:DECEPTICON_ACTIVE_HELP}=0\n\n    #call the command store the output in $out and redirect stderr and stdout to null\n    # $Out is an array contains each line per element\n    Invoke-Expression -OutVariable out \"$RequestComp\" 2>&1 | Out-Null\n\n    # get directive from last line\n    [int]$Directive = $Out[-1].TrimStart(':')\n    if ($Directive -eq \"\") {\n        # There is no directive specified\n        $Directive = 0\n    }\n    __decepticon_debug \"The completion directive is: $Directive\"\n\n    # remove directive (last element) from out\n    $Out = $Out | Where-Object { $_ -ne $Out[-1] }\n    __decepticon_debug \"The completions are: $Out\"\n\n    if (($Directive -band $ShellCompDirectiveError) -ne 0 ) {\n        # Error code.  No completion.\n        __decepticon_debug \"Received error from custom completion go code\"\n        return\n    }\n\n    $Longest = 0\n    [Array]$Values = $Out | ForEach-Object {\n        #Split the output in name and description\n        $Name, $Description = $_.Split(\"`t\",2)\n        __decepticon_debug \"Name: $Name Description: $Description\"\n\n        # Look for the longest completion so that we can format things nicely\n        if ($Longest -lt $Name.Length) {\n            $Longest = $Name.Length\n        }\n\n        # Set the description to a one space string if there is none set.\n        # This is needed because the CompletionResult does not accept an empty string as argument\n        if (-Not $Description) {\n            $Description = \" \"\n        }\n        New-Object -TypeName PSCustomObject -Property @{\n            Name = \"$Name\"\n            Description = \"$Description\"\n        }\n    }\n\n\n    $Space = \" \"\n    if (($Directive -band $ShellCompDirectiveNoSpace) -ne 0 ) {\n        # remove the space here\n        __decepticon_debug \"ShellCompDirectiveNoSpace is called\"\n        $Space = \"\"\n    }\n\n    if ((($Directive -band $ShellCompDirectiveFilterFileExt) -ne 0 ) -or\n       (($Directive -band $ShellCompDirectiveFilterDirs) -ne 0 ))  {\n        __decepticon_debug \"ShellCompDirectiveFilterFileExt ShellCompDirectiveFilterDirs are not supported\"\n\n        # return here to prevent the completion of the extensions\n        return\n    }\n\n    $Values = $Values | Where-Object {\n        # filter the result\n        $_.Name -like \"$WordToComplete*\"\n\n        # Join the flag back if we have an equal sign flag\n        if ( $IsEqualFlag ) {\n            __decepticon_debug \"Join the equal sign flag back to the completion value\"\n            $_.Name = $Flag + \"=\" + $_.Name\n        }\n    }\n\n    # we sort the values in ascending order by name if keep order isn't passed\n    if (($Directive -band $ShellCompDirectiveKeepOrder) -eq 0 ) {\n        $Values = $Values | Sort-Object -Property Name\n    }\n\n    if (($Directive -band $ShellCompDirectiveNoFileComp) -ne 0 ) {\n        __decepticon_debug \"ShellCompDirectiveNoFileComp is called\"\n\n        if ($Values.Length -eq 0) {\n            # Just print an empty string here so the\n            # shell does not start to complete paths.\n            # We cannot use CompletionResult here because\n            # it does not accept an empty string as argument.\n            \"\"\n            return\n        }\n    }\n\n    # Get the current mode\n    $Mode = (Get-PSReadLineKeyHandler | Where-Object {$_.Key -eq \"Tab\" }).Function\n    __decepticon_debug \"Mode: $Mode\"\n\n    $Values | ForEach-Object {\n\n        # store temporary because switch will overwrite $_\n        $comp = $_\n\n        # PowerShell supports three different completion modes\n        # - TabCompleteNext (default windows style - on each key press the next option is displayed)\n        # - Complete (works like bash)\n        # - MenuComplete (works like zsh)\n        # You set the mode with Set-PSReadLineKeyHandler -Key Tab -Function <mode>\n\n        # CompletionResult Arguments:\n        # 1) CompletionText text to be used as the auto completion result\n        # 2) ListItemText   text to be displayed in the suggestion list\n        # 3) ResultType     type of completion result\n        # 4) ToolTip        text for the tooltip with details about the object\n\n        switch ($Mode) {\n\n            # bash like\n            \"Complete\" {\n\n                if ($Values.Length -eq 1) {\n                    __decepticon_debug \"Only one completion left\"\n\n                    # insert space after value\n                    $CompletionText = $($comp.Name | __decepticon_escapeStringWithSpecialChars) + $Space\n                    if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                        [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)\", 'ParameterValue', \"$($comp.Description)\")\n                    } else {\n                        $CompletionText\n                    }\n\n                } else {\n                    # Add the proper number of spaces to align the descriptions\n                    while($comp.Name.Length -lt $Longest) {\n                        $comp.Name = $comp.Name + \" \"\n                    }\n\n                    # Check for empty description and only add parentheses if needed\n                    if ($($comp.Description) -eq \" \" ) {\n                        $Description = \"\"\n                    } else {\n                        $Description = \"  ($($comp.Description))\"\n                    }\n\n                    $CompletionText = \"$($comp.Name)$Description\"\n                    if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                        [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)$Description\", 'ParameterValue', \"$($comp.Description)\")\n                    } else {\n                        $CompletionText\n                    }\n                }\n             }\n\n            # zsh like\n            \"MenuComplete\" {\n                # insert space after value\n                # MenuComplete will automatically show the ToolTip of\n                # the highlighted value at the bottom of the suggestions.\n\n                $CompletionText = $($comp.Name | __decepticon_escapeStringWithSpecialChars) + $Space\n                if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                    [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)\", 'ParameterValue', \"$($comp.Description)\")\n                } else {\n                    $CompletionText\n                }\n            }\n\n            # TabCompleteNext and in case we get something unknown\n            Default {\n                # Like MenuComplete but we don't want to add a space here because\n                # the user need to press space anyway to get the completion.\n                # Description will not be shown because that's not possible with TabCompleteNext\n\n                $CompletionText = $($comp.Name | __decepticon_escapeStringWithSpecialChars)\n                if ($ExecutionContext.SessionState.LanguageMode -eq \"FullLanguage\"){\n                    [System.Management.Automation.CompletionResult]::new($CompletionText, \"$($comp.Name)\", 'ParameterValue', \"$($comp.Description)\")\n                } else {\n                    $CompletionText\n                }\n            }\n        }\n\n    }\n}\n\nRegister-ArgumentCompleter -CommandName 'decepticon' -ScriptBlock ${__decepticonCompleterBlock}\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "zsh",
+   "--no-descriptions=false"
+  ],
+  "code": 0,
+  "stdout": "#compdef decepticon\ncompdef _decepticon decepticon\n\n# zsh completion for decepticon                           -*- shell-script -*-\n\n__decepticon_debug()\n{\n    local file=\"$BASH_COMP_DEBUG_FILE\"\n    if [[ -n ${file} ]]; then\n        echo \"$*\" >> \"${file}\"\n    fi\n}\n\n_decepticon()\n{\n    local shellCompDirectiveError=1\n    local shellCompDirectiveNoSpace=2\n    local shellCompDirectiveNoFileComp=4\n    local shellCompDirectiveFilterFileExt=8\n    local shellCompDirectiveFilterDirs=16\n    local shellCompDirectiveKeepOrder=32\n\n    local lastParam lastChar flagPrefix requestComp out directive comp lastComp noSpace keepOrder\n    local -a completions\n\n    __decepticon_debug \"\\n========= starting completion logic ==========\"\n    __decepticon_debug \"CURRENT: ${CURRENT}, words[*]: ${words[*]}\"\n\n    # The user could have moved the cursor backwards on the command-line.\n    # We need to trigger completion from the $CURRENT location, so we need\n    # to truncate the command-line ($words) up to the $CURRENT location.\n    # (We cannot use $CURSOR as its value does not work when a command is an alias.)\n    words=(\"${=words[1,CURRENT]}\")\n    __decepticon_debug \"Truncated words[*]: ${words[*]},\"\n\n    lastParam=${words[-1]}\n    lastChar=${lastParam[-1]}\n    __decepticon_debug \"lastParam: ${lastParam}, lastChar: ${lastChar}\"\n\n    # For zsh, when completing a flag with an = (e.g., decepticon -n=<TAB>)\n    # completions must be prefixed with the flag\n    setopt local_options BASH_REMATCH\n    if [[ \"${lastParam}\" =~ '-.*=' ]]; then\n        # We are dealing with a flag with an =\n        flagPrefix=\"-P ${BASH_REMATCH}\"\n    fi\n\n    # Prepare the command to obtain completions\n    requestComp=\"${words[1]} __complete ${words[2,-1]}\"\n    if [ \"${lastChar}\" = \"\" ]; then\n        # If the last parameter is complete (there is a space following it)\n        # We add an extra empty parameter so we can indicate this to the go completion code.\n        __decepticon_debug \"Adding extra empty parameter\"\n        requestComp=\"${requestComp} \\\"\\\"\"\n    fi\n\n    __decepticon_debug \"About to call: eval ${requestComp}\"\n\n    # Use eval to handle any environment variables and such\n    out=$(eval ${requestComp} 2>/dev/null)\n    __decepticon_debug \"completion output: ${out}\"\n\n    # Extract the directive integer following a : from the last line\n    local lastLine\n    while IFS='\\n' read -r line; do\n        lastLine=${line}\n    done < <(printf \"%s\\n\" \"${out[@]}\")\n    __decepticon_debug \"last line: ${lastLine}\"\n\n    if [ \"${lastLine[1]}\" = : ]; then\n        directive=${lastLine[2,-1]}\n        # Remove the directive including the : and the newline\n        local suffix\n        (( suffix=${#lastLine}+2))\n        out=${out[1,-$suffix]}\n    else\n        # There is no directive specified.  Leave $out as is.\n        __decepticon_debug \"No directive found.  Setting do default\"\n        directive=0\n    fi\n\n    __decepticon_debug \"directive: ${directive}\"\n    __decepticon_debug \"completions: ${out}\"\n    __decepticon_debug \"flagPrefix: ${flagPrefix}\"\n\n    if [ $((directive & shellCompDirectiveError)) -ne 0 ]; then\n        __decepticon_debug \"Completion received error. Ignoring completions.\"\n        return\n    fi\n\n    local activeHelpMarker=\"_activeHelp_ \"\n    local endIndex=${#activeHelpMarker}\n    local startIndex=$((${#activeHelpMarker}+1))\n    local hasActiveHelp=0\n    while IFS='\\n' read -r comp; do\n        # Check if this is an activeHelp statement (i.e., prefixed with $activeHelpMarker)\n        if [ \"${comp[1,$endIndex]}\" = \"$activeHelpMarker\" ];then\n            __decepticon_debug \"ActiveHelp found: $comp\"\n            comp=\"${comp[$startIndex,-1]}\"\n            if [ -n \"$comp\" ]; then\n                compadd -x \"${comp}\"\n                __decepticon_debug \"ActiveHelp will need delimiter\"\n                hasActiveHelp=1\n            fi\n\n            continue\n        fi\n\n        if [ -n \"$comp\" ]; then\n            # If requested, completions are returned with a description.\n            # The description is preceded by a TAB character.\n            # For zsh's _describe, we need to use a : instead of a TAB.\n            # We first need to escape any : as part of the completion itself.\n            comp=${comp//:/\\\\:}\n\n            local tab=\"$(printf '\\t')\"\n            comp=${comp//$tab/:}\n\n            __decepticon_debug \"Adding completion: ${comp}\"\n            completions+=${comp}\n            lastComp=$comp\n        fi\n    done < <(printf \"%s\\n\" \"${out[@]}\")\n\n    # Add a delimiter after the activeHelp statements, but only if:\n    # - there are completions following the activeHelp statements, or\n    # - file completion will be performed (so there will be choices after the activeHelp)\n    if [ $hasActiveHelp -eq 1 ]; then\n        if [ ${#completions} -ne 0 ] || [ $((directive & shellCompDirectiveNoFileComp)) -eq 0 ]; then\n            __decepticon_debug \"Adding activeHelp delimiter\"\n            compadd -x \"--\"\n            hasActiveHelp=0\n        fi\n    fi\n\n    if [ $((directive & shellCompDirectiveNoSpace)) -ne 0 ]; then\n        __decepticon_debug \"Activating nospace.\"\n        noSpace=\"-S ''\"\n    fi\n\n    if [ $((directive & shellCompDirectiveKeepOrder)) -ne 0 ]; then\n        __decepticon_debug \"Activating keep order.\"\n        keepOrder=\"-V\"\n    fi\n\n    if [ $((directive & shellCompDirectiveFilterFileExt)) -ne 0 ]; then\n        # File extension filtering\n        local filteringCmd\n        filteringCmd='_files'\n        for filter in ${completions[@]}; do\n            if [ ${filter[1]} != '*' ]; then\n                # zsh requires a glob pattern to do file filtering\n                filter=\"\\*.$filter\"\n            fi\n            filteringCmd+=\" -g $filter\"\n        done\n        filteringCmd+=\" ${flagPrefix}\"\n\n        __decepticon_debug \"File filtering command: $filteringCmd\"\n        _arguments '*:filename:'\"$filteringCmd\"\n    elif [ $((directive & shellCompDirectiveFilterDirs)) -ne 0 ]; then\n        # File completion for directories only\n        local subdir\n        subdir=\"${completions[1]}\"\n        if [ -n \"$subdir\" ]; then\n            __decepticon_debug \"Listing directories in $subdir\"\n            pushd \"${subdir}\" >/dev/null 2>&1\n        else\n            __decepticon_debug \"Listing directories in .\"\n        fi\n\n        local result\n        _arguments '*:dirname:_files -/'\" ${flagPrefix}\"\n        result=$?\n        if [ -n \"$subdir\" ]; then\n            popd >/dev/null 2>&1\n        fi\n        return $result\n    else\n        __decepticon_debug \"Calling _describe\"\n        if eval _describe $keepOrder \"completions\" completions $flagPrefix $noSpace; then\n            __decepticon_debug \"_describe found some completions\"\n\n            # Return the success of having called _describe\n            return 0\n        else\n            __decepticon_debug \"_describe did not find completions.\"\n            __decepticon_debug \"Checking if we should do file completion.\"\n            if [ $((directive & shellCompDirectiveNoFileComp)) -ne 0 ]; then\n                __decepticon_debug \"deactivating file completion\"\n\n                # We must return an error code here to let zsh know that there were no\n                # completions found by _describe; this is what will trigger other\n                # matching algorithms to attempt to find completions.\n                # For example zsh can match letters in the middle of words.\n                return 1\n            else\n                # Perform file completion\n                __decepticon_debug \"Activating file completion\"\n\n                # We must return the result of this command, so it must be the\n                # last command, or else we must store its result to return it.\n                _arguments '*:filename:_files'\" ${flagPrefix}\"\n            fi\n        fi\n    fi\n}\n\n# don't run the completion function when being source-ed or eval-ed\nif [ \"$funcstack[1]\" = \"_decepticon\" ]; then\n    _decepticon\nfi\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bash",
+   "--no-descriptions=no"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"no\" for \"--no-descriptions\" flag: strconv.ParseBool: parsing \"no\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "zsh",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for the zsh shell.\n\nIf shell completion is not already enabled in your environment you will need\nto enable it.  You can execute the following once:\n\n    echo \"autoload -U compinit; compinit\" >> ~/.zshrc\n\nTo load completions in your current shell session:\n\n    source <(decepticon completion zsh)\n\nTo load completions for every new session, execute once:\n\n#### Linux:\n\n    decepticon completion zsh > \"${fpath[1]}/_decepticon\"\n\n#### macOS:\n\n    decepticon completion zsh > $(brew --prefix)/share/zsh/site-functions/_decepticon\n\nYou will need to start a new shell for this setup to take effect.\n\nUsage:\n  decepticon completion zsh [flags]\n\nFlags:\n  -h, --help              help for zsh\n      --no-descriptions   disable completion descriptions\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "fish",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for the fish shell.\n\nTo load completions in your current shell session:\n\n    decepticon completion fish | source\n\nTo load completions for every new session, execute once:\n\n    decepticon completion fish > ~/.config/fish/completions/decepticon.fish\n\nYou will need to start a new shell for this setup to take effect.\n\nUsage:\n  decepticon completion fish [flags]\n\nFlags:\n  -h, --help              help for fish\n      --no-descriptions   disable completion descriptions\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "powershell",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Generate the autocompletion script for powershell.\n\nTo load completions in your current shell session:\n\n    decepticon completion powershell | Out-String | Invoke-Expression\n\nTo load completions for every new session, add the output of the above command\nto your powershell profile.\n\nUsage:\n  decepticon completion powershell [flags]\n\nFlags:\n  -h, --help              help for powershell\n      --no-descriptions   disable completion descriptions\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "fish",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"a\" for \"decepticon completion fish\"\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bash",
+   "--resume=x",
+   "--continue"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [resume continue] are set none of the others can be; [continue resume] were all set\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "completion",
+   "bash",
+   "--continue",
+   "--resume"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [resume continue] are set none of the others can be; [continue resume] were all set\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete"
+  ],
+  "code": 1,
+  "stdout": "✗ requires at least 1 arg(s), only received 0\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__completeNoDesc"
+  ],
+  "code": 1,
+  "stdout": "✗ requires at least 1 arg(s), only received 0\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "--help\thelp for decepticon\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   ""
+  ],
+  "code": 0,
+  "stdout": "daemon\tRun the infracontrol daemon in the foreground\ninstall\tInstall infracontrol as a managed background service\nstatus\tReport infracontrol service + daemon health\nuninstall\tRemove the infracontrol managed service (reverts to launcher-spawn fallback)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__completeNoDesc",
+   "infracontrol",
+   ""
+  ],
+  "code": 0,
+  "stdout": "daemon\ninstall\nstatus\nuninstall\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "opscontrol",
+   "s"
+  ],
+  "code": 0,
+  "stdout": "status\tReport infracontrol service + daemon health\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "-"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for status\n-h\thelp for status\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for status\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--r"
+  ],
+  "code": 0,
+  "stdout": "--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--resume"
+  ],
+  "code": 0,
+  "stdout": "--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--continue",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for status\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--resume",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for status\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--model",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--model="
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--model=a"
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--model"
+  ],
+  "code": 0,
+  "stdout": "--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--bogus",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "[Debug] [Error] Error while parsing flags from args [--bogus]: unknown flag: --bogus\nCompletion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--bogus="
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "[Debug] [Error] Subcommand 'status' does not support flag 'bogus'\nCompletion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--bogus=x",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "[Debug] [Error] Error while parsing flags from args [--bogus=x]: unknown flag: --bogus\nCompletion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "--bogus",
+   "--x"
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "[Debug] [Error] Error while parsing flags from args [--bogus]: unknown flag: --bogus\nCompletion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "status",
+   "-x",
+   "a"
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "[Debug] [Error] Error while parsing flags from args [-x]: unknown shorthand flag: 'x' in -x\nCompletion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "--help",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "-h",
+   "s"
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "--",
+   ""
+  ],
+  "code": 0,
+  "stdout": "daemon\tRun the infracontrol daemon in the foreground\ninstall\tInstall infracontrol as a managed background service\nstatus\tReport infracontrol service + daemon health\nuninstall\tRemove the infracontrol managed service (reverts to launcher-spawn fallback)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "--",
+   "-"
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "--",
+   "--model",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "x",
+   "s"
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "--no-mouse",
+   ""
+  ],
+  "code": 0,
+  "stdout": "daemon\tRun the infracontrol daemon in the foreground\ninstall\tInstall infracontrol as a managed background service\nstatus\tReport infracontrol service + daemon health\nuninstall\tRemove the infracontrol managed service (reverts to launcher-spawn fallback)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "infracontrol",
+   "--no-mouse=maybe",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "[Debug] [Error] Error while parsing flags from args [--no-mouse=maybe]: invalid argument \"maybe\" for \"--no-mouse\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\nCompletion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "completion",
+   ""
+  ],
+  "code": 0,
+  "stdout": "bash\tGenerate the autocompletion script for bash\nfish\tGenerate the autocompletion script for fish\npowershell\tGenerate the autocompletion script for powershell\nzsh\tGenerate the autocompletion script for zsh\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "completion",
+   "bash",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "completion",
+   "bash",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for bash\n--no-descriptions\tdisable completion descriptions\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "completion",
+   "bash",
+   "--no-descriptions",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "completion",
+   "bash",
+   "--no-descriptions",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for bash\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "completion",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for completion\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "help",
+   "infracontrol",
+   ""
+  ],
+  "code": 0,
+  "stdout": "daemon\tRun the infracontrol daemon in the foreground\ninstall\tInstall infracontrol as a managed background service\nstatus\tReport infracontrol service + daemon health\nuninstall\tRemove the infracontrol managed service (reverts to launcher-spawn fallback)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "help",
+   "infracontrol",
+   "d"
+  ],
+  "code": 0,
+  "stdout": "daemon\tRun the infracontrol daemon in the foreground\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "help",
+   "completion",
+   ""
+  ],
+  "code": 0,
+  "stdout": "bash\tGenerate the autocompletion script for bash\nfish\tGenerate the autocompletion script for fish\npowershell\tGenerate the autocompletion script for powershell\nzsh\tGenerate the autocompletion script for zsh\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "help",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for help\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "-"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--help\thelp for decepticon\n-h\thelp for decepticon\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--version\tversion for decepticon\n-v\tversion for decepticon\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "--m"
+  ],
+  "code": 0,
+  "stdout": "--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "--version",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "--version",
+   "--"
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--help\thelp for decepticon\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--version\tversion for decepticon\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "--model",
+   "x",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--help\thelp for decepticon\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--version\tversion for decepticon\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "--no-mouse",
+   "__complete",
+   "infracontrol",
+   ""
+  ],
+  "code": 0,
+  "stdout": "daemon\tRun the infracontrol daemon in the foreground\ninstall\tInstall infracontrol as a managed background service\nstatus\tReport infracontrol service + daemon health\nuninstall\tRemove the infracontrol managed service (reverts to launcher-spawn fallback)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "--model",
+   "__complete",
+   "infracontrol",
+   ""
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ }
+]

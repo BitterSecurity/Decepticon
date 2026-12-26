@@ -18,52 +18,6 @@ fn golden(name: &str) -> String {
 }
 
 #[test]
-fn the_old_command_name_still_works() {
-    for name in ["infracontrol", "opscontrol"] {
-        let root = clap::Command::new("decepticon").subcommand(command());
-        let matches = root
-            .try_get_matches_from(["decepticon", name, "status", "ignored"])
-            .unwrap();
-        let (found, matches) = matches.subcommand().unwrap();
-        assert_eq!(
-            (found, matches.subcommand_name()),
-            ("infracontrol", Some("status"))
-        );
-    }
-}
-
-#[test]
-fn a_missing_or_unknown_subcommand_is_not_an_error() {
-    for args in [&["infracontrol"][..], &["infracontrol", "nope", "x"]] {
-        let matches = command().try_get_matches_from(args).unwrap();
-        super::run(&matches).unwrap();
-    }
-}
-
-#[test]
-fn descriptions_match_the_go_command() {
-    let command = command();
-    let children = ["daemon", "install", "uninstall", "status"].map(|name| {
-        command
-            .find_subcommand(name)
-            .unwrap_or_else(|| panic!("{name}"))
-    });
-    let described: String = std::iter::once(&command)
-        .chain(children)
-        .map(|command| {
-            format!(
-                "== {}: {}\n{}\n",
-                command.get_name(),
-                command.get_about().unwrap(),
-                command.get_long_about().unwrap()
-            )
-        })
-        .collect();
-    assert_eq!(described, golden("help.txt"));
-}
-
-/// Docker Desktop on macOS needs the short mount form (#972, #971).
-#[test]
 fn the_compose_overlay_matches_the_go_launcher() {
     let mut env = TestEnv::lock();
     let home = tempfile::tempdir().unwrap();

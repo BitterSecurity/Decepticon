@@ -4,10 +4,8 @@
 //! ADR-0006 §1' makes a host daemon the only process that touches the docker
 //! socket. It is part of the launcher binary, so there is one artifact to ship.
 
-use clap::{Arg, ArgMatches, Command};
-
+use crate::cobra::{Command, Run};
 use crate::internal::infracontrol::DockerComposeBackend;
-use crate::internal::platform::go::Error;
 
 mod daemon;
 mod install;
@@ -64,56 +62,41 @@ const STATUS_LONG: &str = "Shows three pieces of state operators usually need to
   2. Service install + active status, when a manager is available
   3. Daemon /v1/health envelope, when the socket is reachable";
 
-/// The command tree for the launcher's root command. Extra arguments of a
-/// subcommand are accepted and ignored.
+/// Without a subcommand this prints the help. Extra arguments of a subcommand
+/// are ignored.
 #[must_use]
 pub fn command() -> Command {
-    let subcommand = |name: &'static str, about: &'static str, long: &'static str| {
-        Command::new(name)
-            .about(about)
-            .long_about(long)
-            .arg(Arg::new("ignored").num_args(0..).hide(true))
+    let subcommand = |name: &'static str, short: &str, long: &str, run: Run| {
+        Command::new(name).short(short).long(long).run(run)
     };
     Command::new("infracontrol")
-        .alias("opscontrol")
-        .about("Manage the agent-driven workload lifecycle daemon (ADR-0006)")
-        .long_about(LONG)
-        .allow_external_subcommands(true)
+        .aliases(&["opscontrol"])
+        .short("Manage the agent-driven workload lifecycle daemon (ADR-0006)")
+        .long(LONG)
         .subcommand(subcommand(
             "daemon",
             "Run the infracontrol daemon in the foreground",
             DAEMON_LONG,
+            |_| Ok(daemon::run(DockerComposeBackend::new)?),
         ))
         .subcommand(subcommand(
             "install",
             "Install infracontrol as a managed background service",
             INSTALL_LONG,
+            |_| Ok(ensure_installed()?),
         ))
         .subcommand(subcommand(
             "uninstall",
             "Remove the infracontrol managed service (reverts to launcher-spawn fallback)",
             UNINSTALL_LONG,
+            |_| Ok(uninstall::run()?),
         ))
         .subcommand(subcommand(
             "status",
             "Report infracontrol service + daemon health",
             STATUS_LONG,
+            |_| Ok(status::run()?),
         ))
-}
-
-/// Runs the selected subcommand. Without a known one this prints the help and
-/// succeeds.
-pub fn run(matches: &ArgMatches) -> Result<(), Error> {
-    match matches.subcommand_name() {
-        Some("daemon") => daemon::run(DockerComposeBackend::new),
-        Some("install") => ensure_installed(),
-        Some("uninstall") => uninstall::run(),
-        Some("status") => status::run(),
-        _ => {
-            print!("{}", command().render_long_help());
-            Ok(())
-        }
-    }
 }
 
 #[cfg(test)]
