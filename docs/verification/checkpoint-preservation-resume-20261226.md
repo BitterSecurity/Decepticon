@@ -108,5 +108,5 @@ completed `search_state` originals remained readable.
 ## Limits
 
 No resume run was made. Restore, rollback, and new-data separation were
-not run. Hosted CI did not run. Stage 1 stays open after this table.
+not run. Stage 1 stays open after this table.
 This record does not satisfy the v3.0.0 checkpoint migration gate.
