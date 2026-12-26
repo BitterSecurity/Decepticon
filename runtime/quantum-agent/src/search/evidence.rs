@@ -6,11 +6,16 @@ use quantum_agent_harness::prelude::BackendRef;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use uuid::Uuid;
+
 use super::specialist_return::is_verifier_writer;
 use crate::artifact::{
-    Artifact, ArtifactDraft, ArtifactError, ArtifactKind, ArtifactRegistry, Severity,
+    Artifact, ArtifactDraft, ArtifactError, ArtifactKind, ArtifactRegistry, ArtifactRevision,
+    Severity, canonical_content, sha256_hex,
 };
 use crate::reporting::quality::{candidate_evidence_paths, check_finding_content};
+
+const ATTESTATION: &str = "__decepticon_candidate_attestation";
 
 const EVIDENCE_ROOTS: [&str; 4] = [
     "findings/evidence/",
@@ -245,4 +250,230 @@ pub(crate) async fn qualifying_findings(
         matches.push(artifact.document_uuid.to_string());
     }
     Ok(matches)
+}
+
+pub(crate) fn candidate_claim_hash(draft: &ArtifactDraft) -> Result<String, ArtifactError> {
+    let mut claim = draft.clone();
+    claim.metadata.shift_remove("status");
+    Ok(sha256_hex(&canonical_content(&claim)?))
+}
+
+struct CandidateReference {
+    document_uuid: Uuid,
+    revision: u64,
+    content_hash: String,
+}
+
+struct CandidateAttestation {
+    candidate: CandidateReference,
+    claim_sha256: String,
+}
+
+fn hex_digest(value: Option<&Value>) -> Option<String> {
+    let text = value.and_then(Value::as_str)?;
+    if text.len() == 64
+        && text
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        Some(text.to_string())
+    } else {
+        None
+    }
+}
+
+fn parse_candidate_reference(value: &Value) -> Option<CandidateReference> {
+    let object = value.as_object()?;
+    if object.len() != 3 {
+        return None;
+    }
+    let document_uuid = object
+        .get("document_uuid")
+        .and_then(Value::as_str)
+        .and_then(|raw| Uuid::parse_str(raw).ok())?;
+    let revision = object
+        .get("revision")
+        .and_then(Value::as_u64)
+        .filter(|revision| *revision >= 1)?;
+    let content_hash = hex_digest(object.get("content_hash"))?;
+    Some(CandidateReference {
+        document_uuid,
+        revision,
+        content_hash,
+    })
+}
+
+fn parse_candidate_attestation(value: Option<&Value>) -> Option<CandidateAttestation> {
+    let object = value?.as_object()?;
+    if object.len() != 3 || object.get("version") != Some(&Value::from(1)) {
+        return None;
+    }
+    Some(CandidateAttestation {
+        candidate: parse_candidate_reference(object.get("candidate")?)?,
+        claim_sha256: hex_digest(object.get("claim_sha256"))?,
+    })
+}
+
+fn reference_json(reference: &CandidateReference) -> Value {
+    serde_json::json!({
+        "document_uuid": reference.document_uuid,
+        "revision": reference.revision,
+        "content_hash": reference.content_hash,
+    })
+}
+
+fn last_verifier_revision(artifact: &Artifact) -> Option<&ArtifactRevision> {
+    artifact
+        .revisions
+        .iter()
+        .rev()
+        .find(|revision| is_verifier_writer(&revision.author.role))
+}
+
+fn scope_matches(stored: Option<&Value>, expected: &str) -> bool {
+    stored.and_then(Value::as_str) == Some(expected)
+}
+
+async fn verified_finding(
+    artifact: &Artifact,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    run_id: &str,
+    scope_digest: &str,
+) -> bool {
+    if artifact.draft.kind != ArtifactKind::Finding || artifact.revisions.is_empty() {
+        return false;
+    }
+    let latest = artifact.revisions.last().expect("checked revisions");
+    if artifact.draft != latest.draft {
+        return false;
+    }
+    let Some(verified) = last_verifier_revision(artifact) else {
+        return false;
+    };
+    if verified.draft.metadata.get("verification_status") != Some(&Value::from("verified")) {
+        return false;
+    }
+    if latest.draft.title != verified.draft.title
+        || latest.draft.slug != verified.draft.slug
+        || latest.draft.severity != verified.draft.severity
+        || latest.draft.body != verified.draft.body
+    {
+        return false;
+    }
+    if !verified.author.actor.starts_with(&format!("{run_id}:")) {
+        return false;
+    }
+    if !scope_matches(
+        verified.draft.metadata.get("verified_scope_digest"),
+        scope_digest,
+    ) {
+        return false;
+    }
+    let Ok(live) = evidence_hashes(&latest.draft, backend, cx).await else {
+        return false;
+    };
+    let stored_hashes = verified.draft.metadata.get("verified_evidence_hashes");
+    if !hashes_present(stored_hashes)
+        || !hashes_match(stored_hashes.expect("present hashes"), &live)
+    {
+        return false;
+    }
+    if latest.draft.metadata.get("verification_status") != Some(&Value::from("verified"))
+        || latest.draft.metadata.get("result_kind") != Some(&Value::from("vulnerability"))
+    {
+        return false;
+    }
+    if EVIDENCE_FIELDS
+        .iter()
+        .any(|key| !metadata_equal(&latest.draft, &verified.draft, key))
+    {
+        return false;
+    }
+    finding_content_clean(artifact, &latest.markdown, backend, cx)
+        .await
+        .unwrap_or(false)
+}
+
+pub(crate) async fn verified_candidate(
+    registry: &ArtifactRegistry,
+    backend: &BackendRef,
+    cx: &mut BackendCx,
+    candidate: &Artifact,
+    run_id: Option<&str>,
+    scope_digest: Option<&str>,
+) -> bool {
+    let (Some(run_id), Some(scope_digest)) = (
+        run_id.filter(|value| !value.is_empty()),
+        scope_digest.filter(|value| !value.is_empty()),
+    ) else {
+        return false;
+    };
+    if !matches!(
+        candidate.draft.kind,
+        ArtifactKind::Hypothesis | ArtifactKind::AttackPlan
+    ) || candidate.revisions.is_empty()
+    {
+        return false;
+    }
+    if candidate
+        .revisions
+        .last()
+        .is_none_or(|latest| candidate.draft != latest.draft)
+    {
+        return false;
+    }
+    let Ok(claim_hash) = candidate_claim_hash(&candidate.draft) else {
+        return false;
+    };
+    for finding in registry.artifacts.values() {
+        if finding.draft.kind != ArtifactKind::Finding || finding.revisions.is_empty() {
+            continue;
+        }
+        let Some(verified) = last_verifier_revision(finding) else {
+            continue;
+        };
+        let Some(attestation) =
+            parse_candidate_attestation(verified.draft.metadata.get(ATTESTATION))
+        else {
+            continue;
+        };
+        let reference = &attestation.candidate;
+        if reference.document_uuid != candidate.document_uuid
+            || attestation.claim_sha256 != claim_hash
+        {
+            continue;
+        }
+        if reference.revision > candidate.revision() {
+            continue;
+        }
+        let Some(source) = candidate
+            .revisions
+            .iter()
+            .find(|revision| revision.revision == reference.revision)
+        else {
+            continue;
+        };
+        if source.content_hash != reference.content_hash {
+            continue;
+        }
+        let Ok(source_claim) = candidate_claim_hash(&source.draft) else {
+            continue;
+        };
+        if source_claim != claim_hash {
+            continue;
+        }
+        if finding
+            .revisions
+            .last()
+            .and_then(|latest| latest.draft.metadata.get("candidate_verification"))
+            != Some(&reference_json(reference))
+        {
+            continue;
+        }
+        if verified_finding(finding, backend, cx, run_id, scope_digest).await {
+            return true;
+        }
+    }
+    false
 }
