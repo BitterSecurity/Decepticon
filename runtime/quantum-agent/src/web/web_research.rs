@@ -6,8 +6,8 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
 use crate::httpx::{Body, Client, Flavor, Header, Options, Response};
-use crate::python_json::{self, pretty};
 use crate::python_tool::{argument_schema, text_arg};
+use crate::python_value::codec::{self, pretty};
 use crate::python_value::{Py, dict, encode_ascii, error_text};
 
 const SEARCH_CONTEXT: &str = "You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.";
@@ -51,7 +51,7 @@ impl Providers {
         let client = self.client(30, false)?;
         let authorization: Result<Vec<Header>, Fail> = encode_ascii(&format!("Bearer {key}"))
             .map(|value| vec![(b"Authorization".to_vec(), value)]);
-        let body = Body::Json(python_json::request_body(body)?);
+        let body = Body::Json(codec::request_body(body)?);
         client.request("POST", url, authorization, body).await
     }
 }
@@ -114,7 +114,7 @@ async fn search_exa(
             ("body", shorten(&response.text(), 200).into()),
         ]));
     }
-    let results = python_json::loads_bytes(&response.content)?
+    let results = codec::loads_bytes(&response.content)?
         .get_or("results", Py::List(Vec::new()))?
         .items()?
         .iter()
@@ -138,7 +138,7 @@ async fn search_perplexity(providers: &Providers, key: &str, query: &str) -> Res
         let reason = format!("Perplexity API returned {}", response.status);
         return Ok(dict([("error", reason.into())]));
     }
-    let data = python_json::loads_bytes(&response.content)?;
+    let data = codec::loads_bytes(&response.content)?;
     let answer = data
         .get_or("choices", Py::List(vec![dict([])]))?
         .first()?
@@ -196,7 +196,7 @@ async fn exa_contents(providers: &Providers, key: &str, urls: &[Py]) -> Result<O
     if response.status != 200 {
         return Ok(None);
     }
-    let pages = python_json::loads_bytes(&response.content)?
+    let pages = codec::loads_bytes(&response.content)?
         .get_or("results", Py::List(Vec::new()))?
         .items()?
         .iter()
@@ -235,10 +235,10 @@ async fn fetch_page(client: &Client, url: &Py) -> Result<Py, Fail> {
 }
 
 async fn web_get_contents(providers: &Providers, urls_json: &str) -> Result<String, Fail> {
-    let urls = match python_json::loads(urls_json) {
+    let urls = match codec::loads(urls_json) {
         Ok(Py::List(urls)) => urls,
         Ok(url) => vec![url],
-        Err(error) if python_json::is_decode_error(&error) => {
+        Err(error) if codec::is_decode_error(&error) => {
             return Ok(pretty(&dict([("error", "invalid urls_json".into())])));
         }
         Err(error) => return Err(error),

@@ -9,8 +9,8 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
 use crate::httpx::{Body, Client, Flavor, Options};
-use crate::python_json::{self, decode_utf8, pretty};
 use crate::python_tool::{argument_schema, python_error, strip, text_arg};
+use crate::python_value::codec::{self, decode_utf8, pretty};
 use crate::python_value::{Dict, Py, dict, error_line};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -76,10 +76,10 @@ impl Registry {
             let Ok(data) = std::fs::read(path) else {
                 continue;
             };
-            match python_json::loads(decode_utf8(&data)?) {
+            match codec::loads(decode_utf8(&data)?) {
                 Ok(Py::List(servers)) => return Ok(servers),
                 Ok(_) => {}
-                Err(error) if python_json::is_decode_error(&error) => {}
+                Err(error) if codec::is_decode_error(&error) => {}
                 Err(error) => return Err(error),
             }
         }
@@ -242,15 +242,12 @@ async fn post_call(registry: &Registry, url: &Py, tool: &str, arguments: Py) -> 
     };
     let client = Client::with_env(options, registry.env.clone())?;
     let headers = vec![(b"Content-Type".to_vec(), b"application/json".to_vec())];
-    let body = Body::Json(python_json::request_body(&dict([(
-        "arguments",
-        arguments,
-    )]))?);
+    let body = Body::Json(codec::request_body(&dict([("arguments", arguments)]))?);
     let response = client
         .request("POST", &format!("{url}/tools/{tool}"), Ok(headers), body)
         .await?;
     let result = if response.status == 200 {
-        python_json::loads_bytes(&response.content)?
+        codec::loads_bytes(&response.content)?
     } else {
         response.text().into()
     };
@@ -271,9 +268,9 @@ async fn call_mcp(registry: &Registry, args: &Map<String, Value>) -> Result<Stri
     };
     let arguments = match text_arg(args, "arguments_json", "{}") {
         text if strip(text).is_empty() => Py::Dict(Dict::new()),
-        text => match python_json::loads(text) {
+        text => match codec::loads(text) {
             Ok(arguments) => arguments,
-            Err(failure) if python_json::is_decode_error(&failure) => {
+            Err(failure) if codec::is_decode_error(&failure) => {
                 return Ok(error("invalid arguments_json".into()));
             }
             Err(failure) => return Err(failure),

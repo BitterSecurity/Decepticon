@@ -1,5 +1,6 @@
-//! The web exploitation tools: JWT, GraphQL, OAuth and cookie analysers, and an
-//! HTTP client that remembers its requests. `web::jwt` holds `jwt_parse`.
+//! The web exploitation tools: JWT, GraphQL and cookie analysers, and an
+//! HTTP client that remembers its requests. `web::jwt` holds `jwt_parse`
+//! and `web::oauth` holds `oauth_audit`.
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -8,9 +9,9 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
 use super::http::{Call, SharedSession};
-use super::{cookie, graphql, jwt_token, oauth};
-use crate::python_json::{self, pretty};
+use super::{cookie, graphql, jwt_token};
 use crate::python_tool::{argument_schema, python_error, python_tool, text_arg};
+use crate::python_value::codec::{self, pretty};
 use crate::python_value::{Dict, Py, dict, error_line, error_text, split_lines};
 
 /// Characters of a response body that a reply shows.
@@ -29,7 +30,7 @@ fn optional_json(text: &str, default: Py) -> Result<Py, Fail> {
     if text.is_empty() {
         Ok(default)
     } else {
-        python_json::loads(text)
+        codec::loads(text)
     }
 }
 
@@ -42,7 +43,7 @@ fn jwt_forge(args: &Map<String, Value>) -> Result<String, Fail> {
     };
     match forge() {
         Ok(token) => Ok(pretty(&dict([("token", token.into())]))),
-        Err(failure) if python_json::is_value_error(&failure) => Ok(error(error_text(&failure))),
+        Err(failure) if codec::is_value_error(&failure) => Ok(error(error_text(&failure))),
         Err(failure) => Err(failure),
     }
 }
@@ -63,9 +64,9 @@ fn jwt_crack(token: &str, wordlist: &str) -> Result<String, Fail> {
 }
 
 fn graphql_plan(introspection: &str) -> Result<String, Fail> {
-    let data = match python_json::loads(introspection) {
+    let data = match codec::loads(introspection) {
         Ok(data) => data,
-        Err(failure) if python_json::is_decode_error(&failure) => {
+        Err(failure) if codec::is_decode_error(&failure) => {
             let reason = error_text(&failure);
             return Ok(error(format!("introspection must be JSON: {reason}")));
         }
@@ -95,16 +96,6 @@ fn graphql_plan(introspection: &str) -> Result<String, Fail> {
     ])))
 }
 
-fn oauth_audit(args: &Map<String, Value>) -> Result<String, Fail> {
-    let findings = oauth::analyze_oauth_callback(
-        text_arg(args, "callback_url", ""),
-        Some(text_arg(args, "initial_request_url", "")),
-        flag(args, "public_client"),
-    )?;
-    let findings = findings.iter().map(oauth::Finding::to_dict).collect();
-    Ok(pretty(&Py::List(findings)))
-}
-
 fn cookie_audit(args: &Map<String, Value>) -> Result<String, Fail> {
     let flags = cookie::Flags {
         secure: flag(args, "secure"),
@@ -121,7 +112,6 @@ fn call(name: &str, _workspace: Option<&Path>, args: &Map<String, Value>) -> Res
         "jwt_forge" => jwt_forge(args),
         "jwt_crack" => jwt_crack(text_arg(args, "token", ""), text_arg(args, "wordlist", "")),
         "graphql_plan" => graphql_plan(text_arg(args, "introspection_json", "")),
-        "oauth_audit" => oauth_audit(args),
         "cookie_audit" => cookie_audit(args),
         _ => Err(python_error("ValueError", format!("unknown tool: {name}"))),
     }
@@ -131,7 +121,7 @@ fn call(name: &str, _workspace: Option<&Path>, args: &Map<String, Value>) -> Res
 fn request_headers(text: &str) -> Result<Option<Py>, Fail> {
     match optional_json(text, Py::Dict(Dict::new())) {
         Ok(headers) => Ok(Some(headers)),
-        Err(failure) if python_json::is_decode_error(&failure) => Ok(None),
+        Err(failure) if codec::is_decode_error(&failure) => Ok(None),
         Err(failure) => Err(failure),
     }
 }
@@ -235,16 +225,6 @@ fn offline_tools() -> Vec<ToolRef> {
             "graphql_plan",
             "Parse a GraphQL introspection blob, list IDOR candidates, and\nauto-generate a baseline query for each.\n\n``introspection_json`` should be the full JSON body returned by the\nserver for the introspection query.",
             &[("introspection_json", None)],
-            call,
-        ),
-        python_tool(
-            "oauth_audit",
-            "Audit an OAuth / OIDC callback URL for canonical RFC issues.\n\nFlags missing/predictable state, missing nonce, implicit flow,\nPKCE absence, open redirect_uri, scope over-request, etc.",
-            &[
-                ("callback_url", None),
-                ("initial_request_url", Some(json!(""))),
-                ("public_client", Some(json!(false))),
-            ],
             call,
         ),
         python_tool(

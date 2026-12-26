@@ -2,7 +2,6 @@
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
-use indexmap::IndexMap;
 use quantum_agent_harness::prelude::Fail;
 
 use crate::evidence::python_repr_str;
@@ -76,7 +75,7 @@ pub(crate) fn urlsplit(url: &str) -> Result<UrlParts, Fail> {
     })
 }
 
-fn check_netloc(netloc: &str) -> Result<(), Fail> {
+pub(crate) fn check_netloc(netloc: &str) -> Result<(), Fail> {
     let invalid = || value_error("Invalid IPv6 URL");
     match (netloc.contains('['), netloc.contains(']')) {
         (false, false) => {}
@@ -231,17 +230,4 @@ fn resolve_path(base: &str, path: &str) -> String {
     let joined = resolved.join("/");
     let joined = if joined.is_empty() { "/" } else { &joined };
     format!("{joined}{params}")
-}
-
-/// Python `parse_qs(text, keep_blank_values=True)`.
-pub(crate) fn parse_qs(text: &str) -> IndexMap<String, Vec<String>> {
-    let mut params: IndexMap<String, Vec<String>> = IndexMap::new();
-    for pair in text.split('&').filter(|pair| !pair.is_empty()) {
-        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-        params
-            .entry(unquote(&name.replace('+', " ")))
-            .or_default()
-            .push(unquote(&value.replace('+', " ")));
-    }
-    params
 }

@@ -2,6 +2,8 @@
 //! on them. Unlike `serde_json::Value` this holds NaN and the infinities, and
 //! every failed operation carries Python's exception type and text.
 
+pub(crate) mod codec;
+
 use indexmap::IndexMap;
 use quantum_agent_harness::prelude::Fail;
 use serde_json::Value;
@@ -316,15 +318,6 @@ pub(crate) fn or_default(value: Option<&Py>, default: Py) -> Py {
 
 pub(crate) fn type_error(message: &str) -> Fail {
     python_error("TypeError", message)
-}
-
-fn is_space(ch: char) -> bool {
-    ch.is_whitespace() || matches!(ch, '\u{1c}'..='\u{1f}')
-}
-
-/// Python `text.split()`.
-pub(crate) fn split_words(text: &str) -> impl Iterator<Item = &str> {
-    text.split(is_space).filter(|word| !word.is_empty())
 }
 
 /// Python `text.splitlines()`.

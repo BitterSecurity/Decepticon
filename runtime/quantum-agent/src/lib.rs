@@ -40,7 +40,6 @@ pub mod prompt_injection_shield;
 pub mod proxy;
 pub(crate) mod proxy_key;
 pub(crate) mod python_call;
-pub(crate) mod python_json;
 pub(crate) mod python_tool;
 pub(crate) mod python_url;
 pub(crate) mod python_value;

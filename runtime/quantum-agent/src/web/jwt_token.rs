@@ -10,8 +10,8 @@ use hmac::{Hmac, Mac};
 use quantum_agent_harness::prelude::Fail;
 use sha2::{Sha256, Sha384, Sha512};
 
-use crate::python_json;
 use crate::python_tool::{now_seconds, python_error, strip};
+use crate::python_value::codec;
 use crate::python_value::{Dict, Py, encode_ascii, type_error};
 
 /// The weak secrets scanners try first.
@@ -103,9 +103,9 @@ fn segment(text: &str) -> Result<Option<Py>, Fail> {
     } else {
         b64url_decode(text)
     };
-    match raw.and_then(|raw| python_json::loads(&String::from_utf8_lossy(&raw))) {
+    match raw.and_then(|raw| codec::loads(&String::from_utf8_lossy(&raw))) {
         Ok(value) => Ok(Some(value)),
-        Err(error) if python_json::is_value_error(&error) => Ok(None),
+        Err(error) if codec::is_value_error(&error) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -338,21 +338,21 @@ fn sorted_json(mut entries: Vec<Entry>) -> Result<String, Fail> {
         let fields: Vec<_> = entries
             .iter()
             .map(|entry| {
-                let key = python_json::compact_sorted(&entry.key);
-                format!("\"{key}\":{}", python_json::compact_sorted(&entry.value))
+                let key = codec::compact_sorted(&entry.key);
+                format!("\"{key}\":{}", codec::compact_sorted(&entry.value))
             })
             .collect();
         return Ok(format!("{{{}}}", fields.join(",")));
     }
     let name = |key: Py| match key {
         Py::Str(text) => text,
-        other => python_json::compact_sorted(&other),
+        other => codec::compact_sorted(&other),
     };
     let map = entries
         .into_iter()
         .map(|entry| (name(entry.key), entry.value))
         .collect();
-    Ok(python_json::compact_sorted(&Py::Dict(map)))
+    Ok(codec::compact_sorted(&Py::Dict(map)))
 }
 
 /// Builds a token with any claims and extra header fields, signed with `none` or

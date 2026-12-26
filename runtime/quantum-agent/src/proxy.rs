@@ -10,8 +10,8 @@ use serde_json::{Map, Value, json};
 use tokio::process::Command;
 
 use crate::evidence::python_repr_str;
-use crate::python_json::{self, decode_utf8, pretty};
 use crate::python_tool::{argument_schema, os_error, python_error, strip, text_arg};
+use crate::python_value::codec::{self, decode_utf8, pretty};
 use crate::python_value::{Dict, Py, dict, python_int};
 
 const DEFAULT_CLI: &str = "caido";
@@ -139,9 +139,9 @@ fn parse_output(stdout: &str) -> Result<Py, Failure> {
     if stdout.is_empty() {
         return Ok(Py::Dict(Dict::new()));
     }
-    match python_json::loads(stdout) {
+    match codec::loads(stdout) {
         Ok(data) => Ok(data),
-        Err(error) if python_json::is_decode_error(&error) => Ok(dict([("raw", stdout.into())])),
+        Err(error) if codec::is_decode_error(&error) => Ok(dict([("raw", stdout.into())])),
         Err(error) => Err(Failure::Raised(error)),
     }
 }

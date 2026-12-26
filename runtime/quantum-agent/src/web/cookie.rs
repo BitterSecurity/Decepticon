@@ -8,8 +8,8 @@ use regex::Regex;
 use unicode_general_category::{GeneralCategory, get_general_category};
 
 use super::jwt_token::b64url_decode;
-use crate::python_json;
 use crate::python_tool::python_error;
+use crate::python_value::codec;
 use crate::python_value::{Py, dict};
 
 const FRAMEWORKS: [(&str, &str); 19] = [
@@ -152,7 +152,7 @@ fn classify(value: &str) -> [(&'static str, usize); 6] {
 fn decoded(result: Result<Py, Fail>) -> Result<Option<Py>, Fail> {
     match result {
         Ok(value) => Ok(Some(value)),
-        Err(error) if python_json::is_value_error(&error) => Ok(None),
+        Err(error) if codec::is_value_error(&error) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -161,8 +161,7 @@ fn base64_json(value: &str) -> Result<Option<Py>, Fail> {
     if !BASE64.is_match(value) {
         return Ok(None);
     }
-    let json =
-        b64url_decode(value).and_then(|raw| python_json::loads(&String::from_utf8_lossy(&raw)));
+    let json = b64url_decode(value).and_then(|raw| codec::loads(&String::from_utf8_lossy(&raw)));
     // JSON `null` decodes to None, which Python takes for "not JSON".
     Ok(decoded(json)?.filter(|json| *json != Py::None))
 }
@@ -176,7 +175,7 @@ fn jwt_parts(value: &str) -> Result<Option<Py>, Fail> {
         let raw = b64url_decode(text)?;
         let text = String::from_utf8(raw)
             .map_err(|error| python_error("UnicodeDecodeError", error.to_string()))?;
-        python_json::loads(&text)
+        codec::loads(&text)
     };
     decoded(part(header).and_then(|header| Ok(dict([("header", header), ("body", part(body)?)]))))
 }
