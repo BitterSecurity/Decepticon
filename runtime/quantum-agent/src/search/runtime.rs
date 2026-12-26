@@ -942,7 +942,19 @@ pub(crate) mod unfinished_close {
         opts: RunOpts,
     ) -> Value {
         match invoke_v2(graph, saver, thread, Input::Value(input), &with_limit(opts)).await {
-            Ok(result) => result.value,
+            Ok(result) => {
+                let receipt = result
+                    .value
+                    .get("search_receipt")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                assert!(
+                    !receipt.is_empty(),
+                    "unfinished search closed without a receipt: {}",
+                    result.value
+                );
+                result.value
+            }
             Err(error) if is_premature(&error) => get_state(graph, saver, thread, None, false)
                 .await
                 .expect("preserved checkpoint")

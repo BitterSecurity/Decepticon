@@ -131,10 +131,15 @@ async fn coordinator_search_guidance_is_capability_scoped_and_cannot_echo_run_id
             },
         )
         .await;
+        let explicit_search = expected
+            && context.as_ref().is_some_and(|value| {
+                value.pointer("/configurable/search_policy_version") == Some(&json!(2))
+            });
         match outcome {
-            Ok(_) => {}
-            Err(error) if expected && super::unfinished_close::is_premature(&error) => {}
+            Ok(_) if !explicit_search => {}
+            Err(error) if explicit_search && super::unfinished_close::is_premature(&error) => {}
             Err(error) => panic!("{error:?}"),
+            Ok(result) => panic!("explicit unfinished search closed: {}", result.value),
         }
         let seen = seen.lock().unwrap();
         let (system, tools) = &seen[0];
