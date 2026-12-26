@@ -143,7 +143,8 @@ def _call(filesystem, tools, runtime, name, **args):
 
 def _write_with_tools(filesystem, tools, runtime, store, bundle):
     root = runtime.state["workspace_path"]
-    assert store.write(root + "/plan/roe.json", json.dumps(bundle["roe.json"])).error is None
+    write = store.write(root + "/plan/roe.json", json.dumps(bundle["roe.json"]))
+    assert write.error is None
     for filename, document in bundle.items():
         if filename != "roe.json":
             result = _call(
@@ -384,7 +385,8 @@ def test_default_factory_revalidates_binding_during_publication_and_preserves_sk
 
     monkeypatch.setattr("decepticon.backends.build_sandbox_backend", resolve)
     skills = FilesystemBackend(root_dir=tmp_path / "skills", virtual_mode=True)
-    assert skills.write("/guide.txt", "Trusted planning reference.").error is None
+    write = skills.write("/guide.txt", "Trusted planning reference.")
+    assert write.error is None
     backend = CompositeBackend(
         default=HTTPTransportSandbox("http://127.0.0.1:1/unused-construction"),
         routes={"/skills/": skills},
@@ -405,7 +407,9 @@ def test_default_factory_revalidates_binding_during_publication_and_preserves_sk
     # A rebind must preserve actual skill retrieval, not send /skills to the
     # remote workspace or reconstruct the construction-time composite.
     rebound = filesystem._get_backend(runtime)._backend
-    assert rebound.read("/skills/guide.txt").file_data["content"] == ("Trusted planning reference.")
+    reference = rebound.read("/skills/guide.txt")
+    assert reference.file_data is not None
+    assert reference.file_data["content"] == "Trusted planning reference."
     assert rebound.routes["/skills/"] is skills
 
     def change_binding_after_initial_read(response, count):
@@ -486,7 +490,8 @@ def test_default_composition_smoke_writes_and_publishes_without_model_provider(
     soundwave = import_module("decepticon.agents.standard.soundwave")
     backend = FilesystemBackend(root_dir=tmp_path / "sandbox", virtual_mode=True)
     workspace = "/workspace/planning-storage"
-    assert backend.write(workspace + "/plan/roe.json", json.dumps(bundle["roe.json"])).error is None
+    write = backend.write(workspace + "/plan/roe.json", json.dumps(bundle["roe.json"]))
+    assert write.error is None
     writes = [
         {
             "name": "write_file",

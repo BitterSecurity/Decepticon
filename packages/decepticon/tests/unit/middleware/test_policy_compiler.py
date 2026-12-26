@@ -70,7 +70,6 @@ class TestCompilation:
 
     def test_hash_is_sha256_of_canonical_mapping(self) -> None:
         import hashlib
-        import json
 
         compiled = _compile({"in_scope": ["example.com"]})
         expected = hashlib.sha256(
@@ -280,7 +279,6 @@ def test_long_workspace_and_same_basename_never_drop_identity_or_policy(tmp_path
 
 def test_removed_public_web_exception_changes_engagement_binding(tmp_path):
     import hashlib
-    import json
 
     compiled = _compile({"in_scope": ["example.com"]})
     old_policy = {**compiled.policy, "network_policies": dict(compiled.policy["network_policies"])}

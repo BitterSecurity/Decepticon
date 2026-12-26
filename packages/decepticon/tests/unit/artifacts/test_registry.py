@@ -26,6 +26,7 @@ from decepticon.artifacts import (
     materialize,
     update_draft,
 )
+from decepticon.middleware.artifact_backend import ArtifactFilesystemBackend
 from decepticon.middleware.artifact_tools import publish_artifact
 
 ACTOR = ActorContext(actor="parent", role="orchestrator")
@@ -62,6 +63,33 @@ def committed(registry: ArtifactRegistry) -> ArtifactRegistry:
         ),
         ACTOR,
     )
+
+
+@pytest.mark.parametrize(
+    ("max_bytes", "content", "error"),
+    [(3, None, "file_too_large"), (4, b"safe", None), (5, b"safe", None)],
+)
+def test_artifact_download_enforces_byte_limit(
+    tmp_path: Path, max_bytes: int, content: bytes | None, error: str | None
+) -> None:
+    files = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    write = files.write("/workspace/artifact-bounds/findings/finding.md", "safe")
+    assert write.error is None
+    backend = ArtifactFilesystemBackend(files, "/workspace/artifact-bounds")
+
+    [response] = backend.download_files(["findings/finding.md"], max_bytes=max_bytes)
+
+    assert response.content == content
+    assert response.error == error
+
+
+@pytest.mark.parametrize("max_bytes", [0, -1])
+def test_artifact_download_rejects_nonpositive_byte_limit(tmp_path: Path, max_bytes: int) -> None:
+    backend = ArtifactFilesystemBackend(
+        FilesystemBackend(root_dir=tmp_path, virtual_mode=True), "/workspace/artifact-bounds"
+    )
+    with pytest.raises(ValueError, match="max_bytes must be positive"):
+        backend.download_files(["findings/finding.md"], max_bytes=max_bytes)
 
 
 def test_multiple_draft_edits_make_one_snapshot_when_committed(tmp_path: Path) -> None:

@@ -20,8 +20,8 @@ def protect_file(fd: int) -> None:
 
 def _protect_windows_file(fd: int) -> None:
     import ctypes
+    import ctypes.wintypes as wintypes
     import msvcrt
-    from ctypes import wintypes
 
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

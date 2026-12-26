@@ -260,7 +260,7 @@ export function App() {
         if (!cancelled && selection.current === generation) setExecutionError(message(cause));
         return;
       } finally {
-        if (executionRead.current === request) executionRead.current = null;
+        executionRead.current = null;
       }
       timer = setTimeout(() => { void refresh(); }, 1500);
     };

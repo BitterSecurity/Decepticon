@@ -15,5 +15,7 @@ class ArtifactFilesystemBackend(EngagementFilesystemBackend):
             for index, result in enumerate(responses)
         ]
 
-    def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:
-        return super().download_files(["/workspace/" + path for path in paths])
+    def download_files(
+        self, paths: list[str], *, max_bytes: int | None = None
+    ) -> list[FileDownloadResponse]:
+        return super().download_files(["/workspace/" + path for path in paths], max_bytes=max_bytes)
