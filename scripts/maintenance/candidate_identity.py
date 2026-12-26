@@ -39,22 +39,37 @@ def command_text(definition):
     )
 
 
+def expand_command_substitutions(text):
+    text = text.replace("\\\n", "")
+    previous = None
+    while previous != text:
+        previous = text
+        text = re.sub(r"`([^`]*)`", r" \1 ", text)
+        text = re.sub(r"\$\$?\(([^)]*)\)", r" \1 ", text)
+    return text
+
+
 def command_words(text):
     try:
-        return shlex.split(text.replace("\\\n", ""), posix=True)
+        return shlex.split(expand_command_substitutions(text), posix=True)
     except ValueError:
         return None
 
 
-def command_tokens(text, depth=0):
+def command_tokens(text, seen=None):
+    if seen is None:
+        seen = set()
+    if text in seen:
+        return []
+    seen.add(text)
     words = command_words(text)
     if words is None:
         return None
     tokens = []
     for word in words:
         tokens.append(word.rsplit("/", 1)[-1].lower())
-        if depth < 8 and any(char.isspace() for char in word):
-            nested = command_tokens(word, depth + 1)
+        if any(char.isspace() for char in word):
+            nested = command_tokens(word, seen)
             if nested is None:
                 return None
             tokens.extend(nested)
@@ -72,10 +87,12 @@ def uses_python_runtime(text):
 
 
 def has_langgraph_dev(text):
+    if "$" in text or "`" in text:
+        return True
     tokens = command_tokens(text)
     if tokens is None:
         return True
-    return any(left == "langgraph" and right == "dev" for left, right in zip(tokens, tokens[1:]))
+    return "langgraph" in tokens and "dev" in tokens
 
 
 def require_quantum_commands(services):

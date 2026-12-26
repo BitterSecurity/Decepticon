@@ -117,6 +117,12 @@ class CandidateIdentityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "image mismatch"):
             self.verify()
 
+    def nested_eval(self, depth):
+        command = "langgraph dev --host 0.0.0.0 --port 2024"
+        for _ in range(depth):
+            command = "eval " + shlex.quote(command)
+        return command
+
     def test_langgraph_dev_shell_fails_closed(self):
         self.services["langgraph"]["command"] = ["langgraph dev --host 0.0.0.0 --port 2024"]
         self.write_rendered()
@@ -159,6 +165,27 @@ class CandidateIdentityTest(unittest.TestCase):
             f"langgraph \\\ndev --host 0.0.0.0 --port 2024 &\n{server}",
             f"eval 'langgraph dev --host 0.0.0.0 --port 2024' &\n{server}",
             f"sh -c 'langgraph dev --host 0.0.0.0 --port 2024' &\n{server}",
+        ):
+            with self.subTest(command=command):
+                self.services["langgraph"]["command"] = [command]
+                self.write_rendered()
+                with self.assertRaisesRegex(ValueError, "command mismatch for langgraph"):
+                    self.verify()
+
+    def test_langgraph_dev_substitution_and_pipeline_fail_closed(self):
+        server = "exec decepticon-quantum-server --host 0.0.0.0 --port 2024"
+        for command in (
+            f"`echo langgraph` dev --host 0.0.0.0 --port 2024 &\n{server}",
+            f"$(echo langgraph) dev --host 0.0.0.0 --port 2024 &\n{server}",
+            f"printf 'dev --host 0.0.0.0 --port 2024\\n' | xargs langgraph &\n{server}",
+            f"langgraph `echo dev` --host 0.0.0.0 --port 2024 &\n{server}",
+            f"echo dev --host 0.0.0.0 --port 2024 | xargs langgraph &\n{server}",
+            f"langgraph${{IFS}}dev --host 0.0.0.0 --port 2024 &\n{server}",
+            f"langgraph$${{IFS}}dev --host 0.0.0.0 --port 2024 &\n{server}",
+            f"$$(echo langgraph) dev --host 0.0.0.0 --port 2024 &\n{server}",
+            f"l=langgraph; d=dev; $l $d --host 0.0.0.0 --port 2024 &\n{server}",
+            f"$$(printf '\\154anggraph') dev --host 0.0.0.0 --port 2024 &\n{server}",
+            self.nested_eval(9) + f" &\n{server}",
         ):
             with self.subTest(command=command):
                 self.services["langgraph"]["command"] = [command]
