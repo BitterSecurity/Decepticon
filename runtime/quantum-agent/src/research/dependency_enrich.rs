@@ -82,14 +82,14 @@ impl PackageLookup for BoundPackages {
 
 impl CveLookup for LiveCves {
     fn lookup_ids<'a>(&'a self, ids: &'a [String]) -> Fut<'a, Result<Vec<Exploitability>, String>> {
-        Box::pin(async move { Ok(self.0.lookup_ids(ids).await) })
+        Box::pin(async move { Ok(self.0.lookup_ids_without_kev(ids).await) })
     }
 }
 
 #[cfg(test)]
 impl CveLookup for BoundCves {
     fn lookup_ids<'a>(&'a self, ids: &'a [String]) -> Fut<'a, Result<Vec<Exploitability>, String>> {
-        Box::pin(async move { Ok(self.0.lookup_ids(ids).await) })
+        Box::pin(async move { Ok(self.0.lookup_ids_without_kev(ids).await) })
     }
 }
 
@@ -1413,24 +1413,43 @@ mod tests {
     }
 
     async fn serve_cves(count: usize) -> (String, tokio::task::JoinHandle<()>) {
+        serve_cve_intel(count, 9.8, "0.8", &[]).await
+    }
+
+    async fn serve_cve_intel(
+        count: usize,
+        cvss: f64,
+        epss: &str,
+        kev_ids: &[&str],
+    ) -> (String, tokio::task::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
+        let epss = epss.to_owned();
+        let kev_ids: Vec<String> = kev_ids.iter().map(|id| (*id).to_owned()).collect();
         let handle = tokio::spawn(async move {
             loop {
                 let Ok((mut stream, _)) = listener.accept().await else {
                     break;
                 };
+                let epss = epss.clone();
+                let kev_ids = kev_ids.clone();
                 tokio::spawn(async move {
                     let mut buffer = [0u8; 8192];
                     let size = stream.read(&mut buffer).await.unwrap_or(0);
                     let request = String::from_utf8_lossy(&buffer[..size]);
                     let body = if request.contains("/kev") {
-                        json!({"vulnerabilities":[]}).to_string()
+                        json!({
+                            "vulnerabilities": kev_ids
+                                .iter()
+                                .map(|id| json!({"cveID": id}))
+                                .collect::<Vec<_>>()
+                        })
+                        .to_string()
                     } else if request.contains("/epss") {
-                        json!({"data":[{"epss":"0.8","percentile":"0.9"}]}).to_string()
+                        json!({"data":[{"epss": epss, "percentile":"0.9"}]}).to_string()
                     } else {
                         json!({"vulnerabilities":[{"cve":{
-                            "metrics":{"cvssMetricV31":[{"cvssData":{"baseScore":9.8}}]}
+                            "metrics":{"cvssMetricV31":[{"cvssData":{"baseScore": cvss}}]}
                         }}]})
                         .to_string()
                     };
@@ -1481,6 +1500,63 @@ mod tests {
         assert_eq!(value["high_signal_records"], 9);
         let live = run_enrich(&path, 100, 0.0, &runtime).await.unwrap();
         assert_eq!(live["high_signal_records"], 1);
+    }
+
+    #[tokio::test]
+    async fn loopback_kev_cve_keeps_unboosted_score_and_drops_below_min_score() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("requirements.txt");
+        fs::write(&path, "flask==2.0.0\n").unwrap();
+        let (osv, _osv_task) = serve_osv().await;
+        let (base, _cve_task) = serve_cve_intel(1, 5.0, "0.01", &["CVE-2024-1111"]).await;
+        let runtime = Runtime {
+            packages: Arc::new(BoundPackages(package_service_at(osv.parse().unwrap()))),
+            cves: Arc::new(BoundCves(Arc::new(cve_service_at(
+                format!("{base}/nvd").parse().unwrap(),
+                format!("{base}/epss").parse().unwrap(),
+                format!("{base}/kev").parse().unwrap(),
+                Some(dir.path().join("cve.json")),
+            )))),
+            graph: Arc::new(FakeEnrichmentGraph::default()),
+            require_live_config: false,
+        };
+        let dropped = run_enrich(&path, 100, 7.0, &runtime).await.unwrap();
+        assert_eq!(dropped["high_signal_records"], 0);
+        assert!(dropped["results"].as_array().unwrap().is_empty());
+        let kept = run_enrich(&path, 100, 0.0, &runtime).await.unwrap();
+        assert_eq!(kept["high_signal_records"], 1);
+        assert_eq!(kept["results"][0]["cve"], "CVE-2024-1111");
+        assert_eq!(kept["results"][0]["kev"], false);
+        assert!(kept["results"][0]["score"].as_f64().unwrap() < 7.0);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires live NVD and EPSS"]
+    async fn live_cve_2002_0367_matches_python_enrich_without_kev() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("requirements.txt");
+        fs::write(&path, "flask==2.0.0\n").unwrap();
+        let runtime = Runtime {
+            packages: Arc::new(StubPackages {
+                ids: vec!["CVE-2002-0367".into()],
+                error: None,
+                seen: Mutex::new(Vec::new()),
+            }),
+            cves: Arc::new(LiveCves(host_cve_service())),
+            graph: Arc::new(FakeEnrichmentGraph::default()),
+            require_live_config: false,
+        };
+        let dropped = run_enrich(&path, 100, 7.0, &runtime).await.unwrap();
+        assert_eq!(dropped["high_signal_records"], 0);
+        assert!(dropped["results"].as_array().unwrap().is_empty());
+        let kept = run_enrich(&path, 100, 0.0, &runtime).await.unwrap();
+        assert_eq!(kept["high_signal_records"], 1);
+        assert_eq!(kept["results"][0]["cve"], "CVE-2002-0367");
+        assert_eq!(kept["results"][0]["kev"], false);
+        assert!(kept["results"][0]["score"].as_f64().unwrap() < 7.0);
+        let public = host_cve_service().lookup("CVE-2002-0367").await.unwrap();
+        assert!(public[0].kev);
+        assert!(public[0].score() >= 9.0);
     }
 
     #[tokio::test]

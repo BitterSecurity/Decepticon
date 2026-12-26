@@ -301,14 +301,30 @@ impl CveService {
         Ok(self.lookup_ids(&ids).await)
     }
 
-    /// Ranked CVE records with no 8-id cap. Enrichment uses this path.
+    /// Ranked CVE records with no 8-id cap. Public `cve_lookup` uses this path and reads KEV.
     pub(crate) async fn lookup_ids(&self, ids: &[String]) -> Vec<Exploitability> {
+        self.lookup_ranked(ids, true).await
+    }
+
+    /// Uncapped lookup for Python enrich parity. Does not read KEV, so `kev` stays false.
+    pub(crate) async fn lookup_ids_without_kev(&self, ids: &[String]) -> Vec<Exploitability> {
+        self.lookup_ranked(ids, false).await
+    }
+
+    async fn lookup_ranked(&self, ids: &[String], use_kev: bool) -> Vec<Exploitability> {
         let now = now_seconds();
-        let kev = self.kev_snapshot(now).await;
+        let kev = if use_kev {
+            self.kev_snapshot(now).await
+        } else {
+            None
+        };
         let mut records = Vec::with_capacity(ids.len());
         let mut inserted = false;
         for id in ids {
-            let (record, new_entry) = self.one(id, kev.as_ref(), now).await;
+            let (mut record, new_entry) = self.one(id, kev.as_ref(), now).await;
+            if !use_kev {
+                record.kev = false;
+            }
             inserted |= new_entry;
             records.push(record);
         }
@@ -693,5 +709,23 @@ mod tests {
         assert_eq!(records[0]["cve_id"], "CVE-2024-1111");
         assert_eq!(records[0]["kev"], true);
         assert!(records[0]["score"].as_f64().unwrap() >= 9.0);
+    }
+
+    #[tokio::test]
+    async fn enrich_lookup_ignores_kev_and_public_lookup_still_reads_it() {
+        let root = tempfile::tempdir().unwrap();
+        let (endpoints, _, _) = fake_sources().await;
+        let service = test_service(root.path(), endpoints);
+        let public = service.lookup("CVE-2024-1111").await.unwrap();
+        assert!(public[0].kev);
+        assert!(public[0].score() >= 9.0);
+        let enrich = service
+            .lookup_ids_without_kev(&["CVE-2024-1111".into()])
+            .await;
+        assert!(!enrich[0].kev);
+        assert!(enrich[0].score() < 7.0);
+        let public_again = service.lookup("CVE-2024-1111").await.unwrap();
+        assert!(public_again[0].kev);
+        assert!(public_again[0].score() >= 9.0);
     }
 }
