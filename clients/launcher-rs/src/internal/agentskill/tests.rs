@@ -10,6 +10,13 @@ fn source(prefix: &str) -> tempfile::TempDir {
     dir
 }
 
+/// Installs and returns the directories in the order they were reported.
+fn install(ctx: &Context, options: &Options) -> Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    super::install(ctx, options, |path| paths.push(path.to_path_buf()))?;
+    Ok(paths)
+}
+
 fn options(client: &str, source: &Path) -> Options {
     Options {
         client: client.to_string(),
@@ -182,4 +189,21 @@ fn fetch_verifies_the_release_manifest() {
     let endless = serve(|_| reply(200, vec![b'x'; MAX_MANIFEST + 1]));
     let want = "fetch skill checksums: response exceeds 16384 bytes";
     assert_eq!(failure(&endless, "1.2.3"), want);
+}
+
+#[test]
+fn a_directory_is_reported_even_if_the_next_one_fails() {
+    let mut env = TestEnv::lock();
+    let home = tempfile::tempdir().unwrap();
+    env.set_home(home.path())
+        .set("CODEX_HOME", home.path().join("codex"));
+    let source = source("original");
+    let options = options("both", source.path());
+    let ctx = Context::background();
+    let paths = install(&ctx, &options).unwrap();
+    std::fs::write(paths[1].join(FILES[0]), "changed").unwrap();
+    let mut reported = Vec::new();
+    let failed = super::install(&ctx, &options, |path| reported.push(path.to_path_buf()));
+    assert!(failed.is_err());
+    assert_eq!(reported, paths[..1]);
 }

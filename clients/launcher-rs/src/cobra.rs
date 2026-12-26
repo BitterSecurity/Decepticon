@@ -11,6 +11,8 @@ mod help;
 #[cfg(windows)]
 mod mousetrap;
 
+use std::io::Write as _;
+
 pub use execute::{Failure, execute};
 pub use flags::Flag;
 
@@ -295,6 +297,12 @@ impl<'a> Invocation<'a> {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         execute::parse(find::find(root, &args)).unwrap()
     }
+}
+
+/// Cobra's `cmd.Printf`, which writes to standard error in this launcher.
+pub fn print(text: &str) {
+    // A closed standard error must not stop the launcher, as in Go.
+    drop(std::io::stderr().write_all(text.as_bytes()));
 }
 
 /// Go's `%v` for a list of strings.

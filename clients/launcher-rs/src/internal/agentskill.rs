@@ -32,14 +32,15 @@ pub struct Options {
 /// The content of each of [`FILES`], in the same order.
 type Bundle = [Vec<u8>; FILES.len()];
 
-/// Returns the directories that hold the skill now.
-pub fn install(ctx: &Context, options: &Options) -> Result<Vec<PathBuf>> {
+/// Reports each directory that holds the skill now, also when a later one fails.
+pub fn install(ctx: &Context, options: &Options, mut installed: impl FnMut(&Path)) -> Result<()> {
     let destinations = destinations(&options.client)?;
     let bundle = load(ctx, options)?;
     for destination in &destinations {
         write(destination, &bundle, options.force)?;
+        installed(destination);
     }
-    Ok(destinations)
+    Ok(())
 }
 
 fn destinations(client: &str) -> Result<Vec<PathBuf>> {
