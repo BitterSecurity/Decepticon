@@ -357,7 +357,6 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
   padding: 10px 20px 0;
   pointer-events: none;
 }
-.desktop-bar .text-button { pointer-events: auto; }
 .desktop-identity {
   position: absolute;
   left: 50%;
@@ -475,8 +474,7 @@ button:focus-visible, textarea:focus-visible, .desktop-transcript:focus-visible,
 }
 .desktop-identity-name { font-weight: 550; font-size: 14px; line-height: 1.5; }
 .desktop-presence { font-size: 12px; line-height: 1.5; color: var(--muted); }
-.text-button { position: relative; z-index: 2; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--control-surface); color: var(--ink); font-size: 11px; }
-.text-button:hover, .detail-header button:hover { background: var(--hover-surface); }
+.detail-header button:hover { background: var(--hover-surface); }
 .desktop-conversation {
   display: flex;
   flex-direction: column;
