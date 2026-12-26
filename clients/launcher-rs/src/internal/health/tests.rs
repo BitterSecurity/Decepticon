@@ -114,7 +114,7 @@ fn check_retries_until_the_graph_is_registered() {
 }
 
 #[test]
-fn check_reports_the_phase_that_failed() {
+fn a_probe_reports_the_phase_that_failed() {
     let _env = clean_env();
     let big = "x".repeat(MAX_CATALOG_BYTES + 1);
     let missing = "LangGraph /ok responds but decepticon assistant is not registered (";
@@ -143,12 +143,21 @@ fn check_reports_the_phase_that_failed() {
         ),
     ] {
         let server = langgraph(health, status, catalog);
-        let err = wait(60, &server).unwrap_err().to_string();
-        let start = "LangGraph readiness timed out after 0s; last observation: ";
-        assert!(err.starts_with(&format!("{start}{want}")), "{err}");
-        let end = "; inspect the selected consumer route and `decepticon doctor --json`";
-        assert!(err.ends_with(end), "{err}");
+        let env = settings(&[("LANGGRAPH_PORT", port(&server))]);
+        let err = probe_langgraph(&Context::background(), &env).unwrap_err();
+        assert!(err.to_string().starts_with(want), "{err}");
     }
+}
+
+#[test]
+fn a_timeout_names_the_last_observation() {
+    let _env = clean_env();
+    let server = langgraph(503, 200, READY);
+    let err = wait(900, &server).unwrap_err().to_string();
+    let want = format!(
+        "LangGraph readiness timed out after 0s; last observation: LangGraph /ok returned HTTP 503 ({server}/ok); inspect the selected consumer route and `decepticon doctor --json`"
+    );
+    assert_eq!(err, want);
 }
 
 #[test]
