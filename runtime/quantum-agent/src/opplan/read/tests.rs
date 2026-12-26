@@ -145,11 +145,12 @@ async fn read_tools_run_in_the_quantum_graph() {
         run_controls: None,
     })
     .expect("graph");
-    let state = Arc::new(graph)
-        .invoke(json!({"messages":[{"role":"user","content":"inspect plan"}]}))
-        .await
-        .expect("run")
-        .value;
+    let state = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "read-tools",
+        json!({"messages":[{"role":"user","content":"inspect plan"}]}),
+    )
+    .await;
     let tool_messages: Vec<_> = state["messages"]
         .as_array()
         .unwrap()

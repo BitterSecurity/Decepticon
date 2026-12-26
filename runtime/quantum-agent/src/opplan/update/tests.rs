@@ -268,14 +268,15 @@ async fn graph_updates_status_and_persists_each_revision() {
         run_controls: None,
     })
     .unwrap();
-    let state = Arc::new(graph)
-        .invoke(json!({
+    let state = crate::search::runtime::unfinished_close::from_graph(
+        graph,
+        "update-objective",
+        json!({
             "messages":[{"role":"user","content":"update"}],
             "workspace_path":"/workspace/run-a"
-        }))
-        .await
-        .unwrap()
-        .value;
+        }),
+    )
+    .await;
     assert_eq!(state["plan_revision"], 3, "{}", state["messages"]);
     assert_eq!(state["objectives"][0]["status"], "completed");
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
