@@ -137,5 +137,7 @@ fn podman_socket(runtime: &Runtime) -> Option<String> {
     go::exists(&path).then(|| path.to_string_lossy().into_owned())
 }
 
+#[cfg(all(test, unix))]
+mod live;
 #[cfg(test)]
 mod tests;

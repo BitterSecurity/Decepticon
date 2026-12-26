@@ -173,7 +173,11 @@ fn make_executable(path: &Path) -> Result<()> {
 }
 
 /// Without permission bits, there is only the read-only flag to clear.
-#[cfg(not(unix))]
+#[cfg(windows)]
+#[expect(
+    clippy::permissions_set_readonly_false,
+    reason = "the lint is about Unix, where this would allow everyone to write"
+)]
 fn make_executable(path: &Path) -> Result<()> {
     let failed = |err: io::Error| Error::file("chmod", path, &err);
     let mut permissions = std::fs::metadata(path).map_err(failed)?.permissions();

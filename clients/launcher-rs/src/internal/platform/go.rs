@@ -171,17 +171,23 @@ pub fn mkdir_all(path: impl AsRef<Path>, mode: u32) -> Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         mkdir_all(parent, mode)?;
     }
-    let mut builder = std::fs::DirBuilder::new();
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, mode);
-    #[cfg(not(unix))]
-    let _ = mode;
-    match builder.create(path) {
+    match create_dir(path, mode) {
         Err(err) if !std::fs::symlink_metadata(path).is_ok_and(|info| info.is_dir()) => {
             Err(Error::file("mkdir", path, &err))
         }
         _ => Ok(()),
     }
+}
+
+#[cfg(unix)]
+fn create_dir(path: &Path, mode: u32) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().mode(mode).create(path)
+}
+
+#[cfg(not(unix))]
+fn create_dir(path: &Path, _mode: u32) -> io::Result<()> {
+    std::fs::create_dir(path)
 }
 
 pub fn exists(path: impl AsRef<Path>) -> bool {
