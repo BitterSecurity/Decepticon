@@ -4,6 +4,7 @@ pub(crate) mod binary;
 mod ghidra;
 mod ghidra_headless;
 pub(crate) mod packer;
+pub mod rea;
 mod rop;
 mod scripts;
 pub(crate) mod strings;
