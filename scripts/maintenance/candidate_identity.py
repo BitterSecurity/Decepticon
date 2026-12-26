@@ -4,6 +4,7 @@
 import hashlib
 import json
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -38,8 +39,18 @@ def command_text(definition):
     )
 
 
+def command_words(text):
+    try:
+        return shlex.split(text, posix=True)
+    except ValueError:
+        return None
+
+
 def uses_python_runtime(text):
-    for token in text.split():
+    words = command_words(text)
+    if words is None:
+        return True
+    for token in words:
         name = token.rsplit("/", 1)[-1].lower()
         if name == "python" or name == "python3" or name.startswith("python3."):
             return True
@@ -47,7 +58,10 @@ def uses_python_runtime(text):
 
 
 def has_langgraph_dev(text):
-    tokens = [token.rsplit("/", 1)[-1].lower() for token in text.split()]
+    words = command_words(text)
+    if words is None:
+        return True
+    tokens = [token.rsplit("/", 1)[-1].lower() for token in words]
     return any(left == "langgraph" and right == "dev" for left, right in zip(tokens, tokens[1:]))
 
 
