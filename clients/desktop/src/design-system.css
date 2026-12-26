@@ -1,0 +1,63 @@
+/* Manul product tokens. Source rationale: docs/product/design-system.md.
+   Semantic shadcn contract; existing cinematic iframe remains independent. */
+:root {
+ --ds-font-sans:"Geist Variable",sans-serif;
+ --ds-text-caption:12px;--ds-text-label:13px;--ds-text-body:14px;--ds-text-input:16px;--ds-text-title:24px;
+ --ds-leading-body:1.6;--ds-leading-title:1.25;
+ --ds-space-1:4px;--ds-space-2:8px;--ds-space-3:12px;--ds-space-4:16px;--ds-space-5:20px;--ds-space-6:24px;--ds-space-8:32px;
+ --ds-radius-control:8px;--ds-radius-field:12px;--ds-radius-message:16px;--ds-radius-composer:18px;--ds-radius-panel:24px;--ds-radius-pill:999px;
+ --ds-control-size:44px;--ds-content-width:740px;
+ --ds-rail-compact:64px;--ds-rail-expanded:218px;
+ --ds-motion-quick:120ms;--ds-motion-panel:220ms;--ds-motion-ease:cubic-bezier(.2,.7,.2,1);
+ --background:#f8f9fb;--canvas:#eef0f3;--foreground:#20242b;
+ --card:#ffffff;--card-foreground:var(--foreground);--popover:#ffffff;--popover-foreground:var(--foreground);
+ --secondary:#f0f2f5;--secondary-foreground:var(--foreground);--muted:#eef0f3;--muted-foreground:#596371;
+ --accent:#e6eaf0;--accent-foreground:var(--foreground);
+ --primary:#245bb4;--primary-foreground:#ffffff;--primary-hover:#1c4b98;
+ --link:#245bb4;--ring:#245bb4;--border:#dce1e8;--input:#7b8594;
+ --destructive:#b42332;--destructive-foreground:#ffffff;--danger-surface:#fff0f1;
+ --warning:#875b00;--warning-surface:#fff6db;--success:#176a45;--success-surface:#eaf7ee;
+ --info:#245bb4;--info-surface:#edf4ff;
+ --brand-tile:#f7f8fc;--brand-tile-border:#e2e6ed;
+ --shadow-overlay:0 6px 20px #00000014;--shadow-composer:0 2px 8px #0000000d;
+ --window-close-hover:#c42b1c;--window-close-foreground:#ffffff;
+}
+:root.dark {
+ --background:#181b21;--canvas:#12151a;--foreground:#eceef2;
+ --card:#22262e;--popover:#282d36;--secondary:#2a303a;--muted:#2a303a;--muted-foreground:#b2bac6;
+ --accent:#343d49;--primary:#a5c7ff;--primary-foreground:#142b4b;--primary-hover:#bfd7ff;
+ --link:#a5c7ff;--ring:#a5c7ff;--border:#3b4452;--input:#7d899b;
+ --destructive:#ffadb4;--destructive-foreground:#4d111b;--danger-surface:#391f28;
+ --warning:#f5cd75;--warning-surface:#352d1c;--success:#8edbb1;--success-surface:#18352a;
+ --info:#a5c7ff;--info-surface:#20314d;--shadow-overlay:0 6px 20px #00000035;
+}
+/* Compatibility aliases keep old layouts and official component contracts consistent. */
+:root,:root.dark {
+ --solid-surface:var(--background);--panel-glass:var(--card);--row-glass:var(--secondary);
+ --material-edge:var(--border);--panel-shadow:none;--glass-fill:var(--card);
+ --link-color:var(--link);--field-focus:var(--ring);--field-ring:color-mix(in srgb,var(--ring) 20%,transparent);
+ --sidebar:transparent;--radius:var(--ds-radius-control);
+}
+body{font-family:var(--ds-font-sans);font-size:var(--ds-text-body);line-height:var(--ds-leading-body)}
+.app-main-plain .page-heading h1{font-size:var(--ds-text-title);line-height:var(--ds-leading-title)}
+.companion-page{max-width:var(--ds-content-width)}
+.app-main-plain .error,.app-main-plain .severity.high{color:var(--destructive)}
+.app-main-plain .severity.medium{color:var(--warning)}
+.app-main-plain input::placeholder,.app-main-plain textarea::placeholder{color:var(--muted-foreground);opacity:1}
+.app-main-plain :where(button,a,input,textarea):focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+@media(max-width:600px){.app-main-plain input,.app-main-plain textarea{font-size:var(--ds-text-input)}}
+
+.manul-settings-group { display:grid; gap:var(--ds-space-2); min-width:0; }
+.manul-settings-group > h3 { font-size:var(--ds-text-label); font-weight:600; }
+.manul-settings-list { border:1px solid var(--border); border-radius:var(--ds-radius-field); }
+.manul-settings-row {
+ display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center;
+ gap:var(--ds-space-4); padding:var(--ds-space-3) var(--ds-space-4);
+}
+.manul-settings-row + .manul-settings-row { border-block-start:1px solid var(--border); }
+.manul-settings-label { font-weight:500; overflow-wrap:anywhere; }
+.manul-settings-row p { margin-block-start:2px; color:var(--muted-foreground); font-size:var(--ds-text-caption); overflow-wrap:anywhere; }
+.manul-settings-action { display:flex; align-items:center; gap:var(--ds-space-1); }
+@media (prefers-reduced-motion: reduce) {
+ :root { --ds-motion-quick:0ms; --ds-motion-panel:0ms; }
+}

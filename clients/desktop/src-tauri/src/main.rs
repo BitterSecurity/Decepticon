@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod chrome;
 mod work;
 
 use std::path::PathBuf;
@@ -100,6 +101,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            chrome::workspace_chrome,
             work::work_create,
             work::work_list,
             work::work_get,

@@ -30,7 +30,7 @@ export function useChatDock(enabled: boolean, transcript: RefObject<HTMLDivEleme
     const dock = dockRef.current;
     if (!enabled || !view || !content || !dock) return;
     const update = () => {
-      view.style.setProperty("--dock-height", `${dock.offsetHeight}px`);
+      view.style.setProperty("--desktop-chat-dock-height", `${dock.offsetHeight}px`);
       if (pinned.current) view.scrollTop = view.scrollHeight;
     };
     update();

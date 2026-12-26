@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAtmosphereChrome } from "./atmosphere-chrome";
 import { ComposerExecutionMode } from "./composer-execution-mode";
 import { ComposerModelPicker } from "./composer-model-picker";
 import { AtmosphereSwitch } from "./atmosphere-switch";
-import { CompanionAvatar } from "./companion-avatar";
 import { WelcomeSkink } from "./welcome-skink";
+import { workspaceChrome } from "./workspace-chrome";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
@@ -95,6 +96,7 @@ export function App() {
     setAtmosphere(value);
     try { localStorage.setItem(ATMOSPHERE_KEY, value); } catch { return; }
   }
+  useAtmosphereChrome(atmosphere);
   const transcript = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
@@ -109,6 +111,11 @@ export function App() {
   const draft = drafts[draftKey] ?? { text: "" };
   const canGoBack = history.index > 0;
   const canGoForward = history.index + 1 < history.entries.length;
+  useEffect(() => {
+    void workspaceChrome(true, atmosphere === "night", canGoBack, canGoForward).catch(cause => {
+      setError(message(cause));
+    });
+  }, [atmosphere, canGoBack, canGoForward]);
 
   function updateDraft(value: Draft) {
     setDrafts(previous => {
@@ -414,26 +421,20 @@ export function App() {
             <header className="desktop-bar">
               <div className="desktop-identity">
                 <div className="identity-mascot">
-                  {canGoBack ? <button type="button" className="identity-back" aria-label="Back" onClick={() => navigateHistory(-1)}>‹</button> : null}
-                  {!active ? <WelcomeSkink size={168} /> : <CompanionAvatar size={168} label="Security" />}
+                  {canGoBack && active ? <button type="button" className="identity-back" aria-label="Back" onClick={() => navigateHistory(-1)}>‹</button> : null}
+                  <WelcomeSkink size={168} />
                 </div>
-                {!active ? (
-                  <div className="desktop-identity-labels desktop-identity-brand" data-paw-rest>
-                    <WorkGlassUnderlay radius={22} surface="control" />
-                    <span className="desktop-identity-name">Decepticon</span>
-                    <span className="desktop-presence sr-only" role="status">{presence}</span>
-                  </div>
-                ) : (
-                  <div className="desktop-identity-labels">
-                    <span className="desktop-identity-name">Security</span>
-                    <span className="desktop-presence sr-only" role="status">{presence}</span>
-                  </div>
-                )}
+                <div className="desktop-identity-labels desktop-identity-brand" data-paw-rest>
+                  <WorkGlassUnderlay radius={22} surface="control" />
+                  <span className="desktop-identity-name">Decepticon</span>
+                  <span className="desktop-presence sr-only" role="status">{presence}</span>
+                </div>
                 {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
               </div>
             </header>
-            <section ref={conversation} className="desktop-conversation" tabIndex={-1} aria-label="Decepticon engagement conversation">
+            <section ref={conversation} className="desktop-conversation" data-workspace-page="chat" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
+              <div className="desktop-chat" data-dock="true">
               {browserPreview && <div className="preview-notice">Browser preview. Works here stay in this tab and are not sent to the native service.</div>}
               <div ref={transcript} className="desktop-transcript" role="log" tabIndex={0} aria-live="polite" onScroll={event => { const node = event.currentTarget; pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8; }}>
                 <div ref={content} className="transcript-content">
@@ -447,7 +448,7 @@ export function App() {
                   {active && !observationError && !historyError && <div className="pending-note"><span className="pending-dot" />{browserPreview ? "Browser preview saves messages in this tab. AI intake is unavailable here." : turns.some(turn => turn.state === "uncertain" || turn.state === "blocked") ? "Intake needs review before continuing." : status === null ? "Checking AI intake readiness…" : status.configured === false ? "AI intake is unavailable. Messages remain saved on this device." : turns.some(turn => turn.state === "pending" || turn.state === "running") ? "Decepticon is preparing a reply." : "AI intake is ready."}</div>}
                 </div>
               </div>
-              <div ref={dock} className="composer-dock">
+              <div ref={dock} className="desktop-chat-dock">
                 <ChatComposer desktop onSend={() => void send()} input={
                   <textarea ref={composer} data-slot="input-group-control" aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
                 }>
@@ -462,6 +463,7 @@ export function App() {
                   <button type="submit" className="desktop-composer-action" data-action="send" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}><IconArrowUp /></button>
                 </ChatComposer>
                 {error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}
+              </div>
               </div>
             </section>
           </div>

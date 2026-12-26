@@ -1,0 +1,42 @@
+.desktop-chat-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.desktop-chat-message-user, .desktop-chat-message-assistant {
+  padding: 10px 16px;
+  border-radius: 18px;
+  max-width: 85%;
+  background: var(--muted);
+}
+.desktop-chat-message-user { align-self: flex-end; }
+.desktop-chat-message-assistant { align-self: flex-start; }
+
+.desktop-workspace :is(.desktop-chat-message-user, .desktop-chat-message-assistant) {
+  color: var(--scene-ink);
+  border: 1px solid var(--shell-edge);
+  background: var(--scene-control);
+}
+
+.desktop-companion .desktop-composer-bar {
+  position: relative;
+  isolation: isolate;
+  border-color: var(--shell-edge);
+  background: transparent;
+  border-radius: 24px;
+  color: var(--scene-ink);
+  box-shadow: inset 0 1px 0 var(--shell-glint),
+    inset 0 4px 6px -5px var(--shell-glint), inset 0 -1px 0 var(--shell-low),
+    inset 0 -5px 8px -7px var(--shell-low), 0 2px 6px -2px var(--shell-contact),
+    0 8px 36px -12px var(--shell-shadow);
+}
+.desktop-composer-bar textarea {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.desktop-composer-bar textarea::-webkit-scrollbar { display: none; }
+
+.desktop-workspace .desktop-composer-bar:focus-within {
+  border-color: color-mix(in srgb, var(--scene-ink) 42%, transparent);
+}

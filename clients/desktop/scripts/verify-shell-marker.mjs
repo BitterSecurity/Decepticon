@@ -8,7 +8,7 @@ if (!js) {
   process.exit(1);
 }
 const bundle = readFileSync(join(dist, js), "utf8");
-const markers = ["desktop-composer-mode", "desktop-rail-home", "welcome-skink", "Decepticon execution mode", "Security"];
+const markers = ["desktop-composer-mode", "desktop-rail-home-button", "welcome-skink", "Decepticon execution mode", "manul-saas-optical-underlay"];
 const missing = markers.filter(m => !bundle.includes(m));
 if (missing.length) {
   console.error("verify-shell-marker: bundle missing", missing.join(", "));

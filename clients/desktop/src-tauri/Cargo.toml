@@ -6,7 +6,7 @@ rust-version = "1.100"
 publish = false
 
 [build-dependencies]
-tauri-build = "2.7"
+tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
 data-encoding = "2"
@@ -15,7 +15,7 @@ getrandom = "0.3.4"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauri = "2.12"
+tauri = { version = "2.12", features = [] }
 tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]
