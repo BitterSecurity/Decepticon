@@ -203,28 +203,73 @@ pub fn load_chapters(root: Option<&Path>) -> Vec<Chapter> {
                 return chapters.clone();
             }
         }
+        let stamp_before = root
+            .and_then(|root| confined_repo(Some(root), REPO_SLUG))
+            .map(|repo| chapter_stamp(&repo));
         let Some((repo, generation, chapters)) =
             super::generation::stable_snapshot(root, REPO_SLUG, read_chapters)
         else {
             return Vec::new();
         };
+        let read_stamp = chapter_stamp(&repo);
+        if stamp_before.as_ref() != Some(&read_stamp) {
+            continue;
+        }
         if root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation) {
             continue;
         }
-        let stamp = chapter_stamp(&repo);
+        super::pause_reference_insert(root);
         let mut cache = CACHE.lock().expect("methodology cache mutex");
+        if root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation) {
+            continue;
+        }
+        super::pause_reference_commit(root);
+        if root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation)
+            || chapter_stamp(&repo) != read_stamp
+        {
+            continue;
+        }
         if cache.entries.len() >= CACHE_LIMIT && !cache.entries.contains_key(&repo) {
             cache.entries.clear();
         }
-        cache.entries.insert(repo, (stamp, chapters.clone()));
-        return chapters;
+        cache
+            .entries
+            .insert(repo.clone(), (read_stamp.clone(), chapters.clone()));
+        if root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation)
+            || chapter_stamp(&repo) != read_stamp
+        {
+            cache.entries.remove(&repo);
+            continue;
+        }
+        let fresh = read_chapters(&repo);
+        if fresh != chapters
+            || chapter_stamp(&repo) != read_stamp
+            || root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation)
+        {
+            cache.entries.remove(&repo);
+            continue;
+        }
+        drop(cache);
+        super::pause_reference_return(root);
+        if chapter_stamp(&repo) != read_stamp
+            || root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation)
+        {
+            CACHE
+                .lock()
+                .expect("methodology cache mutex")
+                .entries
+                .remove(&repo);
+            continue;
+        }
+        return read_chapters(&repo);
     }
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
+    let mut cache = CACHE.lock().expect("methodology cache mutex");
     let _ = super::generation::publish(root, REPO_SLUG);
     if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
-        invalidate_cached_repo(&mut CACHE.lock().expect("methodology cache mutex"), &repo);
+        invalidate_cached_repo(&mut cache, &repo);
     }
 }
 
@@ -395,6 +440,81 @@ mod tests {
         fs::write(repo.join("SSRF.md"), "after").unwrap();
         invalidate_cache_for_root(root.path());
         crate::references::release_reference_read_pause();
+        let chapters = loader.join().expect("racing methodology load");
+        assert_eq!(chapters[0].body, "after");
+        assert_eq!(load_chapters(Some(root.path()))[0].body, "after");
+    }
+
+    #[test]
+    fn load_racing_hydration_after_generation_recheck_retries_stale_chapters() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join(REPO_SLUG);
+        fs::create_dir(&repo).unwrap();
+        fs::write(repo.join("SSRF.md"), "before").unwrap();
+        let _pause = crate::references::install_reference_insert_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_chapters(Some(&loader_root)));
+        crate::references::wait_for_reference_insert_pause();
+        fs::write(repo.join("SSRF.md"), "after").unwrap();
+        invalidate_cache_for_root(root.path());
+        crate::references::release_reference_insert_pause();
+        let chapters = loader.join().expect("racing methodology load");
+        assert_eq!(chapters[0].body, "after");
+        assert_eq!(load_chapters(Some(root.path()))[0].body, "after");
+    }
+
+    #[test]
+    fn load_racing_hydration_after_locked_match_retries_stale_chapters() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join(REPO_SLUG);
+        fs::create_dir(&repo).unwrap();
+        fs::write(repo.join("SSRF.md"), "before").unwrap();
+        let _pause = crate::references::install_reference_commit_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_chapters(Some(&loader_root)));
+        crate::references::wait_for_reference_commit_pause();
+        fs::write(repo.join("SSRF.md"), "after").unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_commit_pause();
+        let chapters = loader.join().expect("racing methodology load");
+        invalidator.join().expect("methodology invalidation");
+        assert_eq!(chapters[0].body, "after");
+        assert_eq!(load_chapters(Some(root.path()))[0].body, "after");
+    }
+
+    #[test]
+    fn load_racing_hydration_after_final_reread_retries_stale_chapters() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join(REPO_SLUG);
+        fs::create_dir(&repo).unwrap();
+        fs::write(repo.join("SSRF.md"), "before").unwrap();
+        let _pause = crate::references::install_reference_return_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_chapters(Some(&loader_root)));
+        crate::references::wait_for_reference_return_pause();
+        fs::write(repo.join("SSRF.md"), "after").unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_return_pause();
+        let chapters = loader.join().expect("racing methodology load");
+        invalidator.join().expect("methodology invalidation");
+        assert_eq!(chapters[0].body, "after");
+        assert_eq!(load_chapters(Some(root.path()))[0].body, "after");
+    }
+
+    #[test]
+    fn load_racing_rewrite_before_stamp_does_not_cache_stale_chapters() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join(REPO_SLUG);
+        fs::create_dir(&repo).unwrap();
+        fs::write(repo.join("SSRF.md"), "before").unwrap();
+        let _pause = crate::references::install_reference_commit_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_chapters(Some(&loader_root)));
+        crate::references::wait_for_reference_commit_pause();
+        fs::write(repo.join("SSRF.md"), "after").unwrap();
+        crate::references::release_reference_commit_pause();
         let chapters = loader.join().expect("racing methodology load");
         assert_eq!(chapters[0].body, "after");
         assert_eq!(load_chapters(Some(root.path()))[0].body, "after");

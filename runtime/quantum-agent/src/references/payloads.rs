@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::SystemTime;
 
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde::{Deserialize, Serialize};
@@ -208,6 +209,33 @@ fn merge_payload_rows(repo: &Path) -> Arc<Vec<PayloadBundle>> {
     Arc::new(rows)
 }
 
+fn payload_stamp(repo: &Path) -> Vec<(PathBuf, Option<SystemTime>, u64)> {
+    let mut files = Vec::new();
+    for class in sorted_entries(repo) {
+        let path = class.path();
+        if !regular_dir(&path) {
+            continue;
+        }
+        let intruder = path.join("Intruder");
+        if regular_dir(&intruder) {
+            for file in sorted_entries(&intruder) {
+                files.push(file.path());
+            }
+        }
+        files.push(path.join("README.md"));
+    }
+    files.sort();
+    files
+        .into_iter()
+        .map(|path| {
+            let metadata = fs::metadata(&path).ok();
+            let modified = metadata.as_ref().and_then(|item| item.modified().ok());
+            let len = metadata.map(|item| item.len()).unwrap_or(0);
+            (path, modified, len)
+        })
+        .collect()
+}
+
 pub fn merged_payloads(root: Option<&Path>) -> Arc<Vec<PayloadBundle>> {
     let root = root.map(Path::to_path_buf).or_else(default_cache_root);
     let Some(root) = root else {
@@ -225,24 +253,70 @@ pub fn merged_payloads(root: Option<&Path>) -> Arc<Vec<PayloadBundle>> {
                 return rows.clone();
             }
         }
+        let stamp_before = confined_repo(Some(&root), REPO_SLUG).map(|repo| payload_stamp(&repo));
         let Some((repo, generation, rows)) =
             super::generation::stable_snapshot(Some(&root), REPO_SLUG, merge_payload_rows)
         else {
             return Arc::new(CATALOG.bundled.clone());
         };
+        let read_stamp = payload_stamp(&repo);
+        if stamp_before.as_ref() != Some(&read_stamp) {
+            continue;
+        }
         if super::generation::current(&root, REPO_SLUG) != generation {
             continue;
         }
+        super::pause_reference_insert(Some(&root));
         let mut cache = CACHE.lock().expect("payload cache mutex");
-        cache.entries.insert(repo, (generation, Arc::clone(&rows)));
-        return rows;
+        if super::generation::current(&root, REPO_SLUG) != generation {
+            continue;
+        }
+        super::pause_reference_commit(Some(&root));
+        if super::generation::current(&root, REPO_SLUG) != generation
+            || payload_stamp(&repo) != read_stamp
+        {
+            continue;
+        }
+        cache
+            .entries
+            .insert(repo.clone(), (generation.clone(), Arc::clone(&rows)));
+        if super::generation::current(&root, REPO_SLUG) != generation
+            || payload_stamp(&repo) != read_stamp
+        {
+            cache.entries.remove(&repo);
+            continue;
+        }
+        let fresh = merge_payload_rows(&repo);
+        if fresh != rows
+            || payload_stamp(&repo) != read_stamp
+            || super::generation::current(&root, REPO_SLUG) != generation
+        {
+            cache.entries.remove(&repo);
+            continue;
+        }
+        cache
+            .entries
+            .insert(repo.clone(), (generation.clone(), Arc::clone(&fresh)));
+        drop(cache);
+        super::pause_reference_return(Some(&root));
+        if payload_stamp(&repo) != read_stamp
+            || super::generation::current(&root, REPO_SLUG) != generation
+        {
+            CACHE
+                .lock()
+                .expect("payload cache mutex")
+                .entries
+                .remove(&repo);
+            continue;
+        }
+        return merge_payload_rows(&repo);
     }
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
+    let mut cache = CACHE.lock().expect("payload cache mutex");
     let _ = super::generation::publish(root, REPO_SLUG);
     if let Some(repo) = confined_repo(Some(root), REPO_SLUG) {
-        let mut cache = CACHE.lock().expect("payload cache mutex");
         cache.entries.remove(&repo);
     }
 }
@@ -426,6 +500,76 @@ mod tests {
         invalidate_cache_for_root(root.path());
         crate::references::release_reference_read_pause();
         let rows = loader.join().expect("racing payloads load");
+        assert!(rows.iter().any(|row| row.payload == "payload-after"));
+        assert!(!rows.iter().any(|row| row.payload == "payload-xyz"));
+        let cached = merged_payloads(Some(root.path()));
+        assert!(cached.iter().any(|row| row.payload == "payload-after"));
+        assert!(!cached.iter().any(|row| row.payload == "payload-xyz"));
+    }
+
+    #[test]
+    fn load_racing_hydration_after_generation_recheck_retries_stale_payloads() {
+        let root = cached_fixture();
+        let payload_file = root
+            .path()
+            .join(REPO_SLUG)
+            .join("Novel Class/Intruder/a.txt");
+        let _pause = crate::references::install_reference_insert_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || merged_payloads(Some(&loader_root)));
+        crate::references::wait_for_reference_insert_pause();
+        fs::write(&payload_file, "payload-after\n").unwrap();
+        invalidate_cache_for_root(root.path());
+        crate::references::release_reference_insert_pause();
+        let rows = loader.join().expect("racing payloads load");
+        assert!(rows.iter().any(|row| row.payload == "payload-after"));
+        assert!(!rows.iter().any(|row| row.payload == "payload-xyz"));
+        let cached = merged_payloads(Some(root.path()));
+        assert!(cached.iter().any(|row| row.payload == "payload-after"));
+        assert!(!cached.iter().any(|row| row.payload == "payload-xyz"));
+    }
+
+    #[test]
+    fn load_racing_hydration_after_locked_match_retries_stale_payloads() {
+        let root = cached_fixture();
+        let payload_file = root
+            .path()
+            .join(REPO_SLUG)
+            .join("Novel Class/Intruder/a.txt");
+        let _pause = crate::references::install_reference_commit_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || merged_payloads(Some(&loader_root)));
+        crate::references::wait_for_reference_commit_pause();
+        fs::write(&payload_file, "payload-after\n").unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_commit_pause();
+        let rows = loader.join().expect("racing payloads load");
+        invalidator.join().expect("payloads invalidation");
+        assert!(rows.iter().any(|row| row.payload == "payload-after"));
+        assert!(!rows.iter().any(|row| row.payload == "payload-xyz"));
+        let cached = merged_payloads(Some(root.path()));
+        assert!(cached.iter().any(|row| row.payload == "payload-after"));
+        assert!(!cached.iter().any(|row| row.payload == "payload-xyz"));
+    }
+
+    #[test]
+    fn load_racing_hydration_after_final_reread_retries_stale_payloads() {
+        let root = cached_fixture();
+        let payload_file = root
+            .path()
+            .join(REPO_SLUG)
+            .join("Novel Class/Intruder/a.txt");
+        let _pause = crate::references::install_reference_return_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || merged_payloads(Some(&loader_root)));
+        crate::references::wait_for_reference_return_pause();
+        fs::write(&payload_file, "payload-after\n").unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_return_pause();
+        let rows = loader.join().expect("racing payloads load");
+        invalidator.join().expect("payloads invalidation");
         assert!(rows.iter().any(|row| row.payload == "payload-after"));
         assert!(!rows.iter().any(|row| row.payload == "payload-xyz"));
         let cached = merged_payloads(Some(root.path()));
