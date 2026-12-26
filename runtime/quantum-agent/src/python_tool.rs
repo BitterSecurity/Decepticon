@@ -9,6 +9,10 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Map, Value, json};
 
+/// Nesting that the hand-written JSON parsers accept. They recurse, and a stack
+/// overflow would end the whole process instead of failing one call.
+pub(crate) const MAX_JSON_DEPTH: usize = 500;
+
 pub(crate) const UNBOUND: &str = "no engagement workspace is bound to this tool call; the run state carries workspace_path and EngagementContextMiddleware binds it per call";
 
 /// One tool body: name, bound workspace, model arguments.
