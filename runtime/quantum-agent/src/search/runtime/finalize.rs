@@ -1,6 +1,7 @@
-use quantum_agent_harness::prelude::{CVal, Fail, ToolRef, tool_fn};
+use quantum_agent_harness::backends::BackendCx;
+use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent::types::Command;
-use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
+use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory, get_general_category};
@@ -9,6 +10,7 @@ use uuid::Uuid;
 use super::{inspection_enabled, inspection_registry};
 use crate::artifact::{Artifact, ArtifactKind, ArtifactRegistry, get_artifact};
 use crate::opplan::ObjectiveStatus;
+use crate::search::evidence::qualifying_findings;
 use crate::search::{
     Disposition, SearchEvents, SearchObjective, SearchReceipt, SearchSession, SearchStatus,
     TERMINAL_CANDIDATE_STATUS_TEXT, TERMINAL_CANDIDATE_STATUSES, current_events,
@@ -324,6 +326,7 @@ fn close_search(
     mut session: SearchSession,
     request: &FinalizeSearchRequest,
     report: &Artifact,
+    goal_finding_uuids: Vec<String>,
 ) -> Result<FinalizeClose, String> {
     let version = report
         .revisions
@@ -336,7 +339,7 @@ fn close_search(
         plan_revision: request.plan_revision,
         disposition: request.disposition,
         reason: request.reason.clone(),
-        goal_finding_uuids: Vec::new(),
+        goal_finding_uuids,
         report_document_uuid: report.document_uuid.to_string(),
         report_revision: i64::try_from(version.revision)
             .map_err(|_| "report revision exceeds the receipt range".to_string())?,
@@ -362,46 +365,123 @@ fn disposition_name(disposition: Disposition) -> &'static str {
     }
 }
 
-fn apply_finalize_search(
-    state: &Value,
-    args: &Map<String, Value>,
+fn parse_finalize_args(args: &Map<String, Value>) -> Result<FinalizeSearchRequest, String> {
+    serde_json::from_value::<FinalizeArgs>(Value::Object(args.clone()))
+        .map(|parsed| parsed.request)
+        .map_err(|error| format!("Invalid finalize_search arguments: {error}"))
+}
+
+fn unavailable_disposition(disposition: Disposition) -> Option<String> {
+    match disposition {
+        Disposition::GoalMet | Disposition::OperatorStopped => Some(format!(
+            "finalize_search disposition '{}' is not yet available",
+            disposition_name(disposition)
+        )),
+        _ => None,
+    }
+}
+
+fn close_landed_disposition(
+    request: &FinalizeSearchRequest,
+    session: SearchSession,
+    registry: ArtifactRegistry,
+    events: SearchEvents,
+    report: Artifact,
+    objectives: Vec<SearchObjective>,
+    goal_finding_uuids: Vec<String>,
 ) -> Result<FinalizeClose, String> {
-    let parsed: FinalizeArgs = serde_json::from_value(Value::Object(args.clone()))
-        .map_err(|error| format!("Invalid finalize_search arguments: {error}"))?;
-    match parsed.request.disposition {
+    match request.disposition {
         Disposition::SearchExhausted => {
-            let (session, registry, events, report, _objectives) =
-                shared_finalize_gates(state, &parsed.request)?;
             check_search_exhausted_candidates(&registry, !events.is_empty())?;
-            close_search(session, &parsed.request, &report)
+            close_search(session, request, &report, goal_finding_uuids)
         }
         Disposition::BudgetExhausted => {
-            let (session, _registry, events, report, _objectives) =
-                shared_finalize_gates(state, &parsed.request)?;
             if session
                 .max_dispatches
                 .is_none_or(|limit| (events.len() as u64) < limit.get())
             {
                 return Err("Runtime dispatch budget has not been exhausted".into());
             }
-            close_search(session, &parsed.request, &report)
+            close_search(session, request, &report, goal_finding_uuids)
         }
         Disposition::Blocked => {
-            let (session, _registry, _events, report, objectives) =
-                shared_finalize_gates(state, &parsed.request)?;
             if !objectives
                 .iter()
                 .any(|objective| objective.status == ObjectiveStatus::Blocked)
             {
                 return Err("A blocked exit requires an actual blocked OPPLAN objective".into());
             }
-            close_search(session, &parsed.request, &report)
+            close_search(session, request, &report, goal_finding_uuids)
         }
         other => Err(format!(
             "finalize_search disposition '{}' is not yet available",
             disposition_name(other)
         )),
     }
+}
+
+#[cfg(test)]
+fn apply_finalize_search(
+    state: &Value,
+    args: &Map<String, Value>,
+) -> Result<FinalizeClose, String> {
+    let request = parse_finalize_args(args)?;
+    if let Some(error) = unavailable_disposition(request.disposition) {
+        return Err(error);
+    }
+    let (session, registry, events, report, objectives) = shared_finalize_gates(state, &request)?;
+    close_landed_disposition(
+        &request,
+        session,
+        registry,
+        events,
+        report,
+        objectives,
+        Vec::new(),
+    )
+}
+
+fn scope_digest(context: Option<&Value>) -> Option<String> {
+    context
+        .and_then(|context| {
+            context
+                .pointer("/configurable/research_scope_digest")
+                .or_else(|| context.get("research_scope_digest"))
+        })
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+}
+
+async fn run_finalize_search(
+    state: &Value,
+    args: &Map<String, Value>,
+    backend: &BackendRef,
+    runtime: &ToolRuntime,
+) -> Result<FinalizeClose, String> {
+    let request = parse_finalize_args(args)?;
+    if let Some(error) = unavailable_disposition(request.disposition) {
+        return Err(error);
+    }
+    let (session, registry, events, report, objectives) = shared_finalize_gates(state, &request)?;
+    let mut cx = BackendCx::new(state, runtime.store(), runtime.ctx.context().cloned());
+    let goal_finding_uuids = qualifying_findings(
+        &registry,
+        backend,
+        &mut cx,
+        &session.run_id,
+        scope_digest(runtime.ctx.context()).as_deref(),
+    )
+    .await?;
+    close_landed_disposition(
+        &request,
+        session,
+        registry,
+        events,
+        report,
+        objectives,
+        goal_finding_uuids,
+    )
 }
 
 fn finalize_update(closed: FinalizeClose, id: &str) -> Result<ToolOutput, Fail> {
@@ -428,7 +508,7 @@ fn finalize_update(closed: FinalizeClose, id: &str) -> Result<ToolOutput, Fail> 
     )))
 }
 
-pub(crate) fn finalize_search_tool() -> ToolRef {
+pub(crate) fn finalize_search_tool(backend: BackendRef) -> ToolRef {
     tool_fn(
         "finalize_search",
         DESCRIPTION,
@@ -459,16 +539,19 @@ pub(crate) fn finalize_search_tool() -> ToolRef {
                 }
             }
         }),
-        |args, runtime| async move {
-            if !session_open(&runtime.state, runtime.ctx.context()) {
-                return Ok(tool_error(
-                    "finalize_search unavailable outside an eligible search session",
-                    &runtime.tool_call_id,
-                ));
-            }
-            match apply_finalize_search(&runtime.state, &args) {
-                Ok(closed) => finalize_update(closed, &runtime.tool_call_id),
-                Err(error) => Ok(tool_error(error, &runtime.tool_call_id)),
+        move |args, runtime| {
+            let backend = backend.clone();
+            async move {
+                if !session_open(&runtime.state, runtime.ctx.context()) {
+                    return Ok(tool_error(
+                        "finalize_search unavailable outside an eligible search session",
+                        &runtime.tool_call_id,
+                    ));
+                }
+                match run_finalize_search(&runtime.state, &args, &backend, &runtime).await {
+                    Ok(closed) => finalize_update(closed, &runtime.tool_call_id),
+                    Err(error) => Ok(tool_error(error, &runtime.tool_call_id)),
+                }
             }
         },
     )

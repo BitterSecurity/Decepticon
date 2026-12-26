@@ -3801,3 +3801,698 @@ async fn blocked_fail_closed_paths_write_no_receipt() {
         assert_no_receipt(&unavailable);
     }
 }
+
+fn qualifying_finding_markdown() -> String {
+    format!(
+        "---\n\
+\"cvss_score\": 7.5\n\
+\"cvss_vector\": \"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N\"\n\
+\"cvss_version\": \"3.1\"\n\
+\"verification_status\": \"verified\"\n\
+\"verification_rationale\": \"Positive and matched negative control reproduced\"\n\
+\"result_kind\": \"vulnerability\"\n\
+\"report_status\": \"complete\"\n\
+\"affected_target\": \"fixture.invalid\"\n\
+\"evidence_pointer\": \"{EVIDENCE_PATH}\"\n\
+\"schema_version\": 2\n\
+\"document_type\": \"finding\"\n\
+\"document_uuid\": \"{DOCUMENT_UUID}\"\n\
+\"id\": \"FIND-01\"\n\
+\"title\": \"Tenant Ω read\"\n\
+\"slug\": \"tenant-read\"\n\
+\"links\": []\n\
+\"severity\": \"high\"\n\
+---\n\n\
+## Summary\n\
+Cross-tenant read.\n\
+## Verification\n\
+Positive and matched negative control reproduced.\n\
+## Impact\n\
+Private document disclosed.\n\
+## Remediation\n\
+Enforce tenant scope.\n"
+    )
+}
+
+fn write_qualifying_evidence(root: &std::path::Path) {
+    let evidence = root.join("workspace/run-a").join(EVIDENCE_PATH);
+    std::fs::create_dir_all(evidence.parent().unwrap()).unwrap();
+    std::fs::write(&evidence, "HTTP/1.1 200 OK\nOther test tenant document").unwrap();
+}
+
+async fn invoke_scoped_turn(
+    saver: &Saver,
+    thread: &str,
+    backend: BackendRef,
+    specialist: CompiledSubAgent,
+    content: &str,
+    calls: Vec<quantum_agent_harness::quantum_agent_llm::messages::ToolCall>,
+    scope: Option<&str>,
+) -> Value {
+    let graph = Arc::new(coordinator_graph(
+        Arc::new(SequenceModel {
+            calls: AtomicUsize::new(0),
+            turns: vec![calls],
+        }),
+        backend,
+        specialist,
+    ));
+    invoke_v2(
+        &graph,
+        saver,
+        thread,
+        Input::Value(json!({
+            "messages":[{"role":"user","content": content}],
+            "workspace_path": WORKSPACE
+        })),
+        &search_opts_with_scope(scope),
+    )
+    .await
+    .unwrap()
+    .value
+}
+
+async fn prepare_verified_close(
+    saver: &Saver,
+    thread: &str,
+    backend: BackendRef,
+    root: &std::path::Path,
+    max_dispatches: Option<u64>,
+    refute_hypothesis: bool,
+) -> (Value, String) {
+    seed_search_with_opts(
+        saver,
+        thread,
+        &created_registry(),
+        "finding_verifier",
+        &search_opts_configured(Some(SCOPE), max_dispatches),
+    )
+    .await;
+    write_prerequisite_artifacts(root);
+    write_qualifying_evidence(root);
+    commit_finding(saver, thread, backend.clone()).await;
+    let returned = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        specialist_graph_for(
+            "finding_verifier",
+            crate::roles::graph_role("finding_verifier"),
+            Arc::new(WriteFindingModel {
+                calls: AtomicUsize::new(0),
+                path: format!("/workspace/{FINDING_PATH}"),
+                content: Mutex::new(qualifying_finding_markdown()),
+            }),
+            backend.clone(),
+        ),
+        "dispatch the verifier",
+        vec![task_call_for("task-verify-close", "finding_verifier")],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&returned, "task-verify-close")["status"],
+        "success"
+    );
+    set_objective_status(saver, thread, "VERIFY", "completed").await;
+    complete_report_objective(saver, thread).await;
+    let reviewed = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "review the verifier return",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "review_search",
+                json!({"request":{
+                    "plan_revision": 1,
+                    "rationale": "Imported the independent verification."
+                }}),
+                "review-verified-close",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&reviewed, "review-verified-close")["status"],
+        "success"
+    );
+    let status = if refute_hypothesis { "refuted" } else { "open" };
+    let created = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "record the hypothesis",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "create_artifact",
+                json!({
+                    "operation_key": "create-hyp-verified-close",
+                    "draft": {
+                        "kind": "hypothesis",
+                        "title": "Alternate path",
+                        "slug": "alternate-path",
+                        "body": "The reviewed experiment examined this path.",
+                        "metadata": {"status": status}
+                    }
+                }),
+                "create-hyp-verified-close",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&created, "create-hyp-verified-close")["status"],
+        "success"
+    );
+    let registry: Value =
+        serde_json::from_str(created["artifact_registry"].as_str().unwrap()).unwrap();
+    let hypothesis = artifact_by_kind(&registry, "hypothesis");
+    let hypothesis_uuid = hypothesis["document_uuid"].as_str().unwrap().to_string();
+    let committed = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "commit the hypothesis",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": hypothesis_uuid,
+                    "expected_revision": 0,
+                    "operation_key": "commit-hyp-verified-close",
+                    "reason": status
+                }),
+                "commit-hyp-verified-close",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&committed, "commit-hyp-verified-close")["status"],
+        "success"
+    );
+    let registry: Value =
+        serde_json::from_str(committed["artifact_registry"].as_str().unwrap()).unwrap();
+    let hypothesis = artifact_by_kind(&registry, "hypothesis");
+    let revision = hypothesis["revisions"].as_array().unwrap().len() as u64;
+    let content_hash = hypothesis["revisions"].as_array().unwrap().last().unwrap()["content_hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let created_report = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "write the assessment report",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "create_artifact",
+                json!({
+                    "operation_key": "create-report-verified-close",
+                    "draft": {
+                        "kind": "assessment_report",
+                        "title": "Assessment",
+                        "slug": "security-assessment-report",
+                        "body": "Independent High finding and remaining reviewed work.",
+                        "links": [{
+                            "relation": "reports",
+                            "document_uuid": hypothesis_uuid,
+                            "revision": revision,
+                            "content_hash": content_hash
+                        }]
+                    }
+                }),
+                "create-report-verified-close",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&created_report, "create-report-verified-close")["status"],
+        "success"
+    );
+    let registry: Value =
+        serde_json::from_str(created_report["artifact_registry"].as_str().unwrap()).unwrap();
+    let report = artifact_by_kind(&registry, "assessment_report");
+    let report_uuid = report["document_uuid"].as_str().unwrap().to_string();
+    let committed_report = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "commit the assessment report",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_revision": 0,
+                    "operation_key": "commit-report-verified-close",
+                    "reason": "verified assessment"
+                }),
+                "commit-report-verified-close",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&committed_report, "commit-report-verified-close")["status"],
+        "success"
+    );
+    let published = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "publish the registry",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "publish_artifacts",
+                json!({}),
+                "publish-verified-close",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&published, "publish-verified-close")["status"],
+        "success"
+    );
+    (published, report_uuid)
+}
+
+fn assert_qualifying_receipt(
+    closed: &Value,
+    call_id: &str,
+    disposition: &str,
+    reason: &str,
+    report_uuid: &str,
+) {
+    let response = tool_response(closed, call_id);
+    assert_eq!(response["status"], "success");
+    let receipt: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["schema_version"], 2);
+    assert_eq!(receipt["disposition"], disposition);
+    assert_eq!(receipt["reason"], reason);
+    assert_eq!(receipt["goal_finding_uuids"], json!([DOCUMENT_UUID]));
+    assert_eq!(receipt["report_document_uuid"], report_uuid);
+    assert_eq!(closed["search_receipt"], response["content"]);
+    let session: Value = serde_json::from_str(closed["search_state"].as_str().unwrap()).unwrap();
+    assert_eq!(session["status"], "terminal");
+    assert_eq!(session["disposition"], disposition);
+}
+
+#[tokio::test]
+async fn verified_finding_fills_search_exhausted_goal_uuids() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-exhausted";
+    let saver = Saver::memory();
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let files_before = prepared.get("files").cloned();
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "close the exhausted search",
+        vec![finalize_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_qualifying_receipt(
+        &closed,
+        "finalize-close",
+        "search_exhausted",
+        "The reviewed alternative was refuted",
+        &report_uuid,
+    );
+    assert_eq!(closed.get("files"), files_before.as_ref());
+    let later = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "dispatch after close",
+        vec![task_call("task-after-qualifying-close")],
+        Some(SCOPE),
+    )
+    .await;
+    assert!(
+        tool_response(&later, "task-after-qualifying-close")["content"]
+            .as_str()
+            .unwrap()
+            .contains("[SEARCH_GUARD:terminal]")
+    );
+}
+
+#[tokio::test]
+async fn verified_finding_fills_budget_exhausted_goal_uuids() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-budget";
+    let saver = Saver::memory();
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), Some(1), true).await;
+    let files_before = prepared.get("files").cloned();
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close the budget-exhausted search",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "budget_exhausted",
+            "finalize-qualifying-budget",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_qualifying_receipt(
+        &closed,
+        "finalize-qualifying-budget",
+        "budget_exhausted",
+        "Runtime dispatch limit reached without a High finding",
+        &report_uuid,
+    );
+    assert_eq!(closed.get("files"), files_before.as_ref());
+}
+
+#[tokio::test]
+async fn verified_finding_fills_blocked_goal_uuids() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-blocked";
+    let saver = Saver::memory();
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let files_before = prepared.get("files").cloned();
+    set_objective_status(&saver, thread, OBJECTIVE, "blocked").await;
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close the blocked search",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "blocked",
+            "finalize-qualifying-blocked",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_qualifying_receipt(
+        &closed,
+        "finalize-qualifying-blocked",
+        "blocked",
+        "The reviewed objective is blocked by missing infrastructure",
+        &report_uuid,
+    );
+    assert_eq!(closed.get("files"), files_before.as_ref());
+}
+
+#[tokio::test]
+async fn missing_verified_evidence_writes_no_receipt() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-missing-bytes";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    std::fs::remove_file(root.path().join("workspace/run-a").join(EVIDENCE_PATH)).unwrap();
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close after deleting evidence",
+        vec![finalize_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&closed, "finalize-close"),
+        format!("Missing exact evidence bytes: {EVIDENCE_PATH}")
+    );
+    assert_no_receipt(&closed);
+}
+
+#[tokio::test]
+async fn changed_evidence_omits_uuid_and_still_closes() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-changed-bytes";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    std::fs::write(
+        root.path().join("workspace/run-a").join(EVIDENCE_PATH),
+        "New response without proof",
+    )
+    .unwrap();
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close after evidence changed",
+        vec![finalize_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    let response = tool_response(&closed, "finalize-close");
+    assert_eq!(response["status"], "success");
+    let receipt: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["goal_finding_uuids"], json!([]));
+}
+
+#[tokio::test]
+async fn missing_scope_omits_uuid_and_still_closes() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-missing-scope";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let closed = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close without the research scope digest",
+        vec![finalize_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+        )],
+    )
+    .await;
+    let response = tool_response(&closed, "finalize-close");
+    assert_eq!(response["status"], "success");
+    let receipt: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["goal_finding_uuids"], json!([]));
+}
+
+#[tokio::test]
+async fn stale_revision_wins_over_qualifying_finding() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-stale-revision";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "finalize with a stale revision",
+        vec![finalize_call(
+            &report_uuid,
+            0,
+            "The reviewed alternative was refuted",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&closed, "finalize-close"),
+        "Review current OPPLAN before finalization"
+    );
+    assert_no_receipt(&closed);
+}
+
+#[tokio::test]
+async fn missing_evidence_wins_over_unresolved_candidate() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-scan-order";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, false).await;
+    std::fs::remove_file(root.path().join("workspace/run-a").join(EVIDENCE_PATH)).unwrap();
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close with missing evidence and an open hypothesis",
+        vec![finalize_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&closed, "finalize-close"),
+        format!("Missing exact evidence bytes: {EVIDENCE_PATH}")
+    );
+    assert_no_receipt(&closed);
+}
+
+#[tokio::test]
+async fn verified_search_exhausted_keeps_remaining_dispositions_unavailable() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-unavailable";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    for disposition in ["goal_met", "operator_stopped"] {
+        let id = format!("finalize-qualifying-{disposition}");
+        let unavailable = invoke_scoped_turn(
+            &saver,
+            thread,
+            backend.clone(),
+            idle_specialist(backend.clone()),
+            "finalize with a remaining unavailable disposition",
+            vec![finalize_disposition_call(
+                &report_uuid,
+                1,
+                "The reviewed alternative was refuted",
+                disposition,
+                &id,
+            )],
+            Some(SCOPE),
+        )
+        .await;
+        assert_eq!(
+            tool_body(&unavailable, &id),
+            format!("finalize_search disposition '{disposition}' is not yet available")
+        );
+        assert_no_receipt(&unavailable);
+    }
+}
+
+#[tokio::test]
+async fn other_run_verifier_omits_uuid_and_still_closes() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-qualifying-other-run";
+    let saver = Saver::memory();
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let mut registry: Value =
+        serde_json::from_str(prepared["artifact_registry"].as_str().unwrap()).unwrap();
+    let finding = registry["artifacts"]
+        .as_object_mut()
+        .unwrap()
+        .get_mut(DOCUMENT_UUID)
+        .unwrap();
+    let revisions = finding["revisions"].as_array_mut().unwrap();
+    revisions.last_mut().unwrap()["author"]["actor"] = json!("other-run:task-verify-close");
+    let seed = Arc::new(seed_graph());
+    update_state(
+        &seed,
+        &saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![(
+            "artifact_registry".into(),
+            CVal::json(json!(serde_json::to_string(&registry).unwrap())),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close after rewriting the verifier actor",
+        vec![finalize_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    let response = tool_response(&closed, "finalize-close");
+    assert_eq!(response["status"], "success");
+    let receipt: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
+    assert_eq!(receipt["goal_finding_uuids"], json!([]));
+}

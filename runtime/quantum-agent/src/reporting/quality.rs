@@ -147,7 +147,7 @@ fn evidence_values(metadata: &Mapping) -> (Vec<Option<&YamlValue>>, bool) {
     (paths, valid_manifest)
 }
 
-fn candidate_evidence_paths(content: &str) -> Vec<String> {
+pub(crate) fn candidate_evidence_paths(content: &str) -> Vec<String> {
     let Ok((metadata, _)) = frontmatter(content) else {
         return Vec::new();
     };
