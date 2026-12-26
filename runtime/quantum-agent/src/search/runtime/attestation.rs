@@ -4,8 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use indexmap::IndexMap;
 use quantum_agent_harness::backends::BackendCx;
 use quantum_agent_harness::prelude::{
-    BackendRef, CVal, ChatModel, FilesystemBackend, GenericFakeChatModel, Graph, ModelInfo,
-    RunOpts, Saver, invoke_v2,
+    BackendRef, CVal, ChatModel, FilesystemBackend, Graph, ModelInfo, RunOpts, Saver, invoke_v2,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
@@ -435,25 +434,45 @@ fn tool_body<'a>(result: &'a Value, id: &str) -> &'a str {
         .unwrap_or(content)
 }
 
-async fn graph_close(proof: &Proof, registry: &ArtifactRegistry, thread: &str) -> Value {
+struct RepeatingReady;
+
+impl ChatModel for RepeatingReady {
+    fn invoke(
+        &self,
+        _request: ModelRequest,
+    ) -> BoxFut<Result<Value, quantum_agent_harness::prelude::Fail>> {
+        Box::pin(async move { Ok(messages::ai("ready", None, &[])) })
+    }
+}
+
+enum CloseFinish {
+    Completed,
+    Unfinished,
+}
+
+async fn graph_close(
+    proof: &Proof,
+    registry: &ArtifactRegistry,
+    thread: &str,
+    finish: CloseFinish,
+) -> Value {
     let saver = Saver::memory();
     let seed = Arc::new(graph_with_model(
         proof.backend.clone(),
-        Arc::new(GenericFakeChatModel::new([json!("ready")])),
+        Arc::new(RepeatingReady),
     ));
     let opts = RunOpts {
         context: Some(proof_context(Some(SCOPE))),
         ..Default::default()
     };
-    invoke_v2(
+    crate::search::runtime::unfinished_close::checkpoint(
         &seed,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        &opts,
+        json!({"messages":[{"role":"user","content":"start search"}]}),
+        opts.clone(),
     )
-    .await
-    .unwrap();
+    .await;
     let mut session = SearchSession::new(String::new(), RUN_ID.into(), "now".into());
     session.reviewed_task_ids = vec![format!("{RUN_ID}:experiment")];
     update_state(
@@ -489,19 +508,28 @@ async fn graph_close(proof: &Proof, registry: &ArtifactRegistry, thread: &str) -
             report: proof.report,
         }),
     ));
-    invoke_v2(
-        &graph,
-        &saver,
-        thread,
-        Input::Value(json!({
-            "messages":[{"role":"user","content":"Close reviewed search"}],
-            "workspace_path": WORKSPACE
-        })),
-        &opts,
-    )
-    .await
-    .unwrap()
-    .value
+    let close_input = json!({
+        "messages":[{"role":"user","content":"Close reviewed search"}],
+        "workspace_path": WORKSPACE
+    });
+    match finish {
+        CloseFinish::Completed => {
+            invoke_v2(&graph, &saver, thread, Input::Value(close_input), &opts)
+                .await
+                .unwrap()
+                .value
+        }
+        CloseFinish::Unfinished => {
+            crate::search::runtime::unfinished_close::observe(
+                &graph,
+                &saver,
+                thread,
+                close_input,
+                opts,
+            )
+            .await
+        }
+    }
 }
 
 #[tokio::test]
@@ -690,7 +718,13 @@ async fn attested_independently_verified_candidate_closes_search_exhausted() {
     let session: SearchSession = serde_json::from_str(&closed.search_state).unwrap();
     assert_eq!(session.status, SearchStatus::Terminal);
 
-    let graph_result = graph_close(&proof, &proof.registry, "attested-close").await;
+    let graph_result = graph_close(
+        &proof,
+        &proof.registry,
+        "attested-close",
+        CloseFinish::Completed,
+    )
+    .await;
     let receipt = graph_result["search_receipt"]
         .as_str()
         .expect("graph close writes search_receipt");
@@ -734,7 +768,13 @@ async fn unattested_independently_verified_close_fails_closed_without_receipt() 
             .unwrap_err(),
         crate::search::independently_verified_requires_attestation(hypothesis)
     );
-    let graph_result = graph_close(&proof, &registry, "unattested-close").await;
+    let graph_result = graph_close(
+        &proof,
+        &registry,
+        "unattested-close",
+        CloseFinish::Unfinished,
+    )
+    .await;
     assert!(
         tool_body(&graph_result, "finalize-close")
             .contains("independently_verified requires a current verifier attestation")
