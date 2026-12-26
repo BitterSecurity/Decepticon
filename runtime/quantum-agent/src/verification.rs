@@ -411,6 +411,28 @@ async fn verify(
     }
 }
 
+fn emit_finding_telemetry(state: &Value, outcome: &VerificationOutcome) {
+    let sink = crate::event_log::telemetry::get_sink();
+    if !sink.enabled() {
+        return;
+    }
+    let session = crate::event_log::telemetry::session_for_state(state);
+    sink.record_finding(crate::event_log::telemetry::FindingSignal {
+        severity: Some(&outcome.severity),
+        cwe: None,
+        mitre: None,
+        phase: None,
+        confidence: Some(if outcome.validated {
+            "validated"
+        } else {
+            "rejected"
+        }),
+        detected: None,
+        agent: None,
+        session_id: Some(&session),
+    });
+}
+
 fn tool_with_resolver(client: ClientResolver, exact_work_root: bool) -> ToolRef {
     tool_fn(
         "validate_workspace_finding",
@@ -432,8 +454,12 @@ fn tool_with_resolver(client: ClientResolver, exact_work_root: bool) -> ToolRef 
                         Err(error) => json!({"error":error}),
                         Ok(workspace) => match client(workspace.clone()).await {
                             Err(error) => json!({"error":format!("sandbox unavailable: {error}")}),
-                            Ok(client) => serde_json::to_value(verify(client, &workspace, request).await)
-                                .map_err(|error| Fail::Py("RuntimeError", error.to_string()))?,
+                            Ok(client) => {
+                                let outcome = verify(client, &workspace, request).await;
+                                emit_finding_telemetry(&runtime.state, &outcome);
+                                serde_json::to_value(outcome)
+                                    .map_err(|error| Fail::Py("RuntimeError", error.to_string()))?
+                            }
                         },
                     },
                 };

@@ -48,7 +48,7 @@
       { "path": "src/work_quantum.rs", "sha256": "b077fcba09283b3fddc449f3c983b86cb538721dc917eb4cf5086e54a31a0d37" },
       { "path": "src/bash.rs", "sha256": "280b7481ddf120a5c8cdc396a7cb98f81fd1024bd0a6f32e35a4abf91fe15ae0" },
       { "path": "src/browser.rs", "sha256": "c20bf7dc41fd7d7200d972adafc7f00cf08e0325aac4e2e86dcc457e738f0855" },
-      { "path": "src/verification.rs", "sha256": "965d85ae466c74d5365acc50b32fa64cde3c1bfb4e4984c092e5064da4dba62e" },
+      { "path": "src/verification.rs", "sha256": "743bf740393d5661837d5787fdc3dca4d663edc022f0cb32cdcf051e92154eb7" },
       { "path": "src/sandbox/backend.rs", "sha256": "f6bff435f4e6be3b97b6732abd5defda7f17cc46cc70084c5a6c84d82af52bc5" },
       { "path": "src/sandbox/work_graph.rs", "sha256": "84d84824893fbac0250f7677c8004f53ed8ac45c0c8b41a10aad1662a8be7704" },
       { "path": "src/roles.rs", "sha256": "4f6cd367663b8c69bcb31ea9d05996a15604e4749a4129440c638c711b6877a2" },
