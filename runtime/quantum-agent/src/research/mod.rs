@@ -12,3 +12,4 @@ pub mod lookup;
 pub mod package;
 pub mod scanner;
 pub mod traces;
+pub mod validate_finding;

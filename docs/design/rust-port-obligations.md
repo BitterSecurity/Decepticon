@@ -25,8 +25,10 @@ the obligation list; the map and the contract do not close an obligation.
   masked trajectory steps. `research` maps to basic. Off ships nothing.
   Finding and OPPLAN ground-truth emitters now match the Python
   `record_finding` and `record_phase` payloads on
-  `validate_workspace_finding` and `update_objective`. Python KG
-  `validate_poc` and bounty finding emitters have no Rust tool yet.
+  `validate_workspace_finding` and `update_objective`. The unattached
+  Quantum `validate_finding` tool now emits the same finding payload
+  after a graph persist. Bounty finding emitters still have no Rust
+  tool.
 - Closed by: Rust emits the same event schema under the same consent states and
   Tier-C scanning, verified against the gateway schema.
 
