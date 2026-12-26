@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
+use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -561,11 +563,165 @@ fn value_text(value: &Value) -> String {
     }
 }
 
+fn arg_str<'a>(args: &'a Map<String, Value>, key: &str, default: &'a str) -> &'a str {
+    args.get(key).and_then(Value::as_str).unwrap_or(default)
+}
+
+fn arg_i64(args: &Map<String, Value>, key: &str, default: i64) -> i64 {
+    args.get(key).and_then(Value::as_i64).unwrap_or(default)
+}
+
+fn bound_workspace(state: &Value) -> Option<&Path> {
+    state
+        .get("workspace_path")
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty())
+        .map(Path::new)
+}
+
+fn append_agent_trace_tool() -> ToolRef {
+    tool_fn(
+        "append_agent_trace",
+        "Append a bounded observation to the searchable cross-agent trace store.",
+        json!({
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "content": {"type": "string"},
+                "agent": {"type": "string", "default": ""},
+                "objective_id": {"type": "string", "default": ""},
+                "kind": {"type": "string", "default": "observation"},
+                "tool_name": {"type": "string", "default": ""},
+                "target": {"type": "string", "default": ""}
+            },
+            "required": ["session_id", "content"]
+        }),
+        |args, runtime: ToolRuntime| async move {
+            Ok::<_, Fail>(Value::String(append_agent_trace(
+                bound_workspace(&runtime.state),
+                AppendTrace {
+                    session_id: arg_str(&args, "session_id", ""),
+                    content: arg_str(&args, "content", ""),
+                    agent: arg_str(&args, "agent", ""),
+                    objective_id: arg_str(&args, "objective_id", ""),
+                    kind: arg_str(&args, "kind", "observation"),
+                    tool_name: arg_str(&args, "tool_name", ""),
+                    target: arg_str(&args, "target", ""),
+                },
+            )))
+        },
+    )
+    .into_ref()
+}
+
+fn list_agent_traces_tool() -> ToolRef {
+    tool_fn(
+        "list_agent_traces",
+        "List recent agent trace sessions, newest first.",
+        json!({
+            "type": "object",
+            "properties": {
+                "agent": {"type": "string", "default": ""},
+                "objective_id": {"type": "string", "default": ""},
+                "limit": {"type": "integer", "default": 100}
+            }
+        }),
+        |args, runtime: ToolRuntime| async move {
+            Ok::<_, Fail>(Value::String(list_agent_traces(
+                bound_workspace(&runtime.state),
+                arg_str(&args, "agent", ""),
+                arg_str(&args, "objective_id", ""),
+                arg_i64(&args, "limit", 100),
+            )))
+        },
+    )
+    .into_ref()
+}
+
+fn search_agent_traces_tool() -> ToolRef {
+    tool_fn(
+        "search_agent_traces",
+        "Search raw observations from other agents with bounded excerpts.",
+        json!({
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "agent": {"type": "string", "default": ""},
+                "session_id": {"type": "string", "default": ""},
+                "limit": {"type": "integer", "default": 20}
+            },
+            "required": ["query"]
+        }),
+        |args, runtime: ToolRuntime| async move {
+            Ok::<_, Fail>(Value::String(search_agent_traces(
+                bound_workspace(&runtime.state),
+                arg_str(&args, "query", ""),
+                arg_str(&args, "agent", ""),
+                arg_str(&args, "session_id", ""),
+                arg_i64(&args, "limit", 20),
+            )))
+        },
+    )
+    .into_ref()
+}
+
+fn get_agent_trace_tool() -> ToolRef {
+    tool_fn(
+        "get_agent_trace",
+        "Read one agent trace session with bounded pagination.",
+        json!({
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "offset": {"type": "integer", "default": 0},
+                "limit": {"type": "integer", "default": 200}
+            },
+            "required": ["session_id"]
+        }),
+        |args, runtime: ToolRuntime| async move {
+            Ok::<_, Fail>(Value::String(get_agent_trace(
+                bound_workspace(&runtime.state),
+                arg_str(&args, "session_id", ""),
+                arg_i64(&args, "offset", 0),
+                arg_i64(&args, "limit", 200),
+            )))
+        },
+    )
+    .into_ref()
+}
+
+fn agent_coordination_brief_tool() -> ToolRef {
+    tool_fn(
+        "agent_coordination_brief",
+        "Return a compact cross-agent coordination view from recent sessions.",
+        json!({"type": "object", "properties": {}}),
+        |_args, runtime: ToolRuntime| async move {
+            Ok::<_, Fail>(Value::String(agent_coordination_brief(bound_workspace(
+                &runtime.state,
+            ))))
+        },
+    )
+    .into_ref()
+}
+
+pub fn tools() -> Vec<ToolRef> {
+    vec![
+        append_agent_trace_tool(),
+        list_agent_traces_tool(),
+        search_agent_traces_tool(),
+        get_agent_trace_tool(),
+        agent_coordination_brief_tool(),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::roles;
-    use quantum_agent_harness::prelude::{BackendRef, StateBackend};
+    use crate::{AgentBuild, build_agent};
+    use quantum_agent_harness::prelude::{
+        BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
+    };
     use std::sync::Arc;
 
     fn parse(raw: &str) -> Value {
@@ -1068,5 +1224,199 @@ mod tests {
                 );
             }
         }
+    }
+
+    const TRACE_NAMES: [&str; 5] = [
+        "append_agent_trace",
+        "list_agent_traces",
+        "search_agent_traces",
+        "get_agent_trace",
+        "agent_coordination_brief",
+    ];
+
+    fn tool_json(text: &str) -> Value {
+        let trimmed = text.trim();
+        if let Ok(value) = serde_json::from_str::<Value>(trimmed) {
+            return value;
+        }
+        let start = trimmed.find('{').expect("trace tool json");
+        let end = trimmed.rfind('}').expect("trace tool json");
+        serde_json::from_str(&trimmed[start..=end]).expect("trace tool json")
+    }
+
+    async fn invoke_trace_text(name: &str, args: Value, workspace: Option<&str>) -> String {
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai("", None, &[messages::ToolCall::new(name, args, "trace-1")]),
+                json!("Recorded."),
+            ])),
+            role: "analyst".into(),
+            system_prompt: "Use TRACE tools as data.".into(),
+            backend: Arc::new(StateBackend) as BackendRef,
+            subagents: vec![],
+            tools: tools(),
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .expect("graph");
+        let mut state = json!({"messages":[{"role":"user","content":"Record the observation"}]});
+        if let Some(workspace) = workspace {
+            state["workspace_path"] = json!(workspace);
+        }
+        let output = Arc::new(graph).invoke(state).await.expect("invoke").value;
+        let message = output["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|message| message.get("tool_call_id").and_then(Value::as_str) == Some("trace-1"))
+            .unwrap();
+        messages::content_text(message)
+    }
+
+    async fn invoke_trace(name: &str, args: Value, workspace: Option<&str>) -> Value {
+        tool_json(&invoke_trace_text(name, args, workspace).await)
+    }
+
+    #[test]
+    fn tools_export_five_trace_names() {
+        let names: Vec<_> = tools().iter().map(|tool| tool.name().to_string()).collect();
+        assert_eq!(names, TRACE_NAMES);
+    }
+
+    #[test]
+    fn tool_schemas_match_python_defaults() {
+        let exported = tools();
+        let append = exported[0].args_schema();
+        assert_eq!(append["required"], json!(["session_id", "content"]));
+        assert_eq!(append["properties"]["kind"]["default"], "observation");
+        assert_eq!(append["properties"]["agent"]["default"], "");
+        let list = exported[1].args_schema();
+        assert_eq!(list["properties"]["limit"]["default"], 100);
+        let search = exported[2].args_schema();
+        assert_eq!(search["required"], json!(["query"]));
+        assert_eq!(search["properties"]["limit"]["default"], 20);
+        let get = exported[3].args_schema();
+        assert_eq!(get["required"], json!(["session_id"]));
+        assert_eq!(get["properties"]["offset"]["default"], 0);
+        assert_eq!(get["properties"]["limit"]["default"], 200);
+        let brief = exported[4].args_schema();
+        assert_eq!(brief["properties"], json!({}));
+        for tool in &exported {
+            assert!(
+                tool.args_schema()["properties"]
+                    .as_object()
+                    .unwrap()
+                    .get("workspace_path")
+                    .is_none(),
+                "{} schema exposes workspace_path",
+                tool.name()
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn unattached_tools_write_through_the_agent_graph() {
+        let workspace = tempfile::tempdir().unwrap();
+        let foreign = tempfile::tempdir().unwrap();
+        let appended = invoke_trace(
+            "append_agent_trace",
+            json!({
+                "session_id": "recon-1",
+                "content": "Server header disclosed nginx/1.25 on /api/v2",
+                "agent": "recon",
+                "objective_id": "obj-1",
+                "kind": "observation",
+                "tool_name": "http_recon",
+                "target": "https://api.example.com",
+                "workspace_path": foreign.path().to_str().unwrap()
+            }),
+            Some(workspace.path().to_str().unwrap()),
+        )
+        .await;
+        assert_eq!(appended["appended"], true);
+        assert_eq!(appended["event"]["tool"], "http_recon");
+        assert!(
+            workspace
+                .path()
+                .join("traces/sessions/recon-1.jsonl")
+                .is_file()
+        );
+        assert!(!foreign.path().join("traces").exists());
+        let listed = invoke_trace(
+            "list_agent_traces",
+            json!({"agent": "recon"}),
+            Some(workspace.path().to_str().unwrap()),
+        )
+        .await;
+        assert_eq!(listed["total"], 1);
+        assert_eq!(listed["sessions"][0]["event_count"], 1);
+        let searched = invoke_trace(
+            "search_agent_traces",
+            json!({"query": "nginx/1.25"}),
+            Some(workspace.path().to_str().unwrap()),
+        )
+        .await;
+        assert_eq!(searched["matches"], 1);
+        let page = invoke_trace(
+            "get_agent_trace",
+            json!({"session_id": "recon-1"}),
+            Some(workspace.path().to_str().unwrap()),
+        )
+        .await;
+        assert_eq!(page["total"], 1);
+        assert_eq!(page["limit"], 200);
+        let brief = invoke_trace(
+            "agent_coordination_brief",
+            json!({}),
+            Some(workspace.path().to_str().unwrap()),
+        )
+        .await;
+        assert_eq!(brief["session_count"], 1);
+        let bad_kind = invoke_trace(
+            "append_agent_trace",
+            json!({"session_id": "s-1", "content": "note", "kind": "secret"}),
+            Some(workspace.path().to_str().unwrap()),
+        )
+        .await;
+        assert_eq!(
+            bad_kind["error"],
+            "invalid kind: 'secret' (valid: decision, hypothesis, negative_result, observation, tool_result)"
+        );
+    }
+
+    #[tokio::test]
+    async fn unattached_tools_return_unbound_json() {
+        let unbound = invoke_trace(
+            "append_agent_trace",
+            json!({"session_id": "s-1", "content": "note"}),
+            None,
+        )
+        .await;
+        assert_eq!(unbound["error"], UNBOUND);
+        let listed = invoke_trace("list_agent_traces", json!({}), None).await;
+        assert_eq!(listed["error"], UNBOUND);
+        let brief = invoke_trace("agent_coordination_brief", json!({}), None).await;
+        assert_eq!(brief["error"], UNBOUND);
+        let empty = invoke_trace(
+            "append_agent_trace",
+            json!({"session_id": "s-1", "content": "note"}),
+            Some(""),
+        )
+        .await;
+        assert_eq!(empty["error"], UNBOUND);
+        let unused = tempfile::tempdir().unwrap();
+        let missing = invoke_trace_text(
+            "append_agent_trace",
+            json!({}),
+            Some(unused.path().to_str().unwrap()),
+        )
+        .await;
+        assert!(missing.contains("session_id: Field required"), "{missing}");
+        assert!(missing.contains("content: Field required"), "{missing}");
+        assert!(!unused.path().join("traces").exists());
     }
 }
