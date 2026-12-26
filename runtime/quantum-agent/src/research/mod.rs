@@ -9,6 +9,7 @@ pub mod fuzz;
 pub mod kg_candidate;
 pub mod kg_chains;
 pub mod kg_compat;
+pub mod kg_dedupe;
 pub mod kg_fuzz;
 pub(crate) mod kg_graph;
 pub mod kg_ingest;
