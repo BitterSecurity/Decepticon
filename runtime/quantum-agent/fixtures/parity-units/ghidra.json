@@ -1,0 +1,1281 @@
+{
+ "specs": {
+  "ghidra_analyze": {
+   "description": "Run full Ghidra analysis on a binary — functions, imports, exports.\n\nAuto-selects backend: Ghidra MCP if a server is running, headless\n``analyzeHeadless`` otherwise.  Returns structured JSON with up to\n500 functions, 500 imports, and 200 exports.",
+   "properties": {
+    "binary": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "binary"
+   ]
+  },
+  "ghidra_decompile": {
+   "description": "Decompile a single function from a binary using Ghidra.\n\n``function`` can be a symbol name (e.g. ``main``) or a hex address\n(e.g. ``0x401000``).  Returns C pseudocode from the Ghidra\ndecompiler.",
+   "properties": {
+    "binary": {
+     "type": "string"
+    },
+    "function": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "binary",
+    "function"
+   ]
+  },
+  "ghidra_xrefs": {
+   "description": "Get cross-references to an address or symbol in a Ghidra-analyzed binary.\n\nRequires a running Ghidra MCP server.  Returns up to 200 xrefs\nwith source function context.",
+   "properties": {
+    "binary": {
+     "type": "string"
+    },
+    "address": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "binary",
+    "address"
+   ]
+  },
+  "ghidra_status": {
+   "description": "Check Ghidra availability — headless install and MCP server.",
+   "properties": {},
+   "required": null
+  },
+  "re_status": {
+   "description": "Report which reverse engineering backends are available.",
+   "properties": {},
+   "required": null
+  }
+ },
+ "cases": [
+  {
+   "tool": "ghidra_status",
+   "name": "nothing",
+   "args": {},
+   "routes": {},
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"headless\": false,\n  \"mcp\": false,\n  \"ghidra_install_dir\": \"<workspace>\",\n  \"ghidra_mcp_url\": \"<mcp>\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "re_status",
+   "name": "nothing",
+   "args": {},
+   "routes": {},
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"ghidra\": {\n    \"headless\": false,\n    \"mcp\": false,\n    \"ghidra_install_dir\": \"<workspace>\",\n    \"ghidra_mcp_url\": \"<mcp>\"\n  }\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_status",
+   "name": "both",
+   "args": {},
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    }
+   },
+   "headless": "#!/bin/sh\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"headless\": true,\n  \"mcp\": true,\n  \"ghidra_install_dir\": \"<workspace>\",\n  \"ghidra_mcp_url\": \"<mcp>\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "re_status",
+   "name": "both",
+   "args": {},
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    }
+   },
+   "headless": "#!/bin/sh\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"ghidra\": {\n    \"headless\": true,\n    \"mcp\": true,\n    \"ghidra_install_dir\": \"<workspace>\",\n    \"ghidra_mcp_url\": \"<mcp>\"\n  }\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_status",
+   "name": "health is not ok",
+   "args": {},
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\": \"no\"}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"headless\": false,\n  \"mcp\": false,\n  \"ghidra_install_dir\": \"<workspace>\",\n  \"ghidra_mcp_url\": \"<mcp>\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_status",
+   "name": "health without status",
+   "args": {},
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"headless\": false,\n  \"mcp\": false,\n  \"ghidra_install_dir\": \"<workspace>\",\n  \"ghidra_mcp_url\": \"<mcp>\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_status",
+   "name": "health fails",
+   "args": {},
+   "routes": {
+    "/mcp/health": {
+     "status": 500,
+     "body": "{\"status\": \"ok\"}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"headless\": false,\n  \"mcp\": false,\n  \"ghidra_install_dir\": \"<workspace>\",\n  \"ghidra_mcp_url\": \"<mcp>\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_status",
+   "name": "health is not json",
+   "args": {},
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "x"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"headless\": false,\n  \"mcp\": false,\n  \"ghidra_install_dir\": \"<workspace>\",\n  \"ghidra_mcp_url\": \"<mcp>\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_status",
+   "name": "health is a list",
+   "args": {},
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "[1]"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "raises": "AttributeError",
+   "message": "'list' object has no attribute 'get'",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "bridge",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{\"program_name\": \"a.out\", \"language\": \"x86:LE:64\", \"image_base\": \"0x400000\", \"function_count\": 2, \"functions\": [{\"name\": \"main\", \"address\": \"401000\", \"size\": 10, \"calling_convention\": \"\", \"signature\": \"int main()\", \"extra\": 1}, {\"address\": \"401100\", \"name\": \"f\", \"size\": 0}], \"imports\": [\"puts\"], \"exports\": [], \"extra\": 5}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"a.out\",\n  \"language\": \"x86:LE:64\",\n  \"image_base\": \"0x400000\",\n  \"function_count\": 2,\n  \"functions\": [\n    {\n      \"name\": \"main\",\n      \"address\": \"401000\",\n      \"size\": 10,\n      \"signature\": \"int main()\"\n    },\n    {\n      \"name\": \"f\",\n      \"address\": \"401100\"\n    }\n  ],\n  \"imports\": [\n    \"puts\"\n  ]\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "bridge without fields",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "bridge caps lists",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{\"functions\": [{\"name\": \"f0\", \"address\": \"1\"}, {\"name\": \"f1\", \"address\": \"1\"}, {\"name\": \"f2\", \"address\": \"1\"}, {\"name\": \"f3\", \"address\": \"1\"}, {\"name\": \"f4\", \"address\": \"1\"}, {\"name\": \"f5\", \"address\": \"1\"}, {\"name\": \"f6\", \"address\": \"1\"}, {\"name\": \"f7\", \"address\": \"1\"}, {\"name\": \"f8\", \"address\": \"1\"}, {\"name\": \"f9\", \"address\": \"1\"}, {\"name\": \"f10\", \"address\": \"1\"}, {\"name\": \"f11\", \"address\": \"1\"}, {\"name\": \"f12\", \"address\": \"1\"}, {\"name\": \"f13\", \"address\": \"1\"}, {\"name\": \"f14\", \"address\": \"1\"}, {\"name\": \"f15\", \"address\": \"1\"}, {\"name\": \"f16\", \"address\": \"1\"}, {\"name\": \"f17\", \"address\": \"1\"}, {\"name\": \"f18\", \"address\": \"1\"}, {\"name\": \"f19\", \"address\": \"1\"}, {\"name\": \"f20\", \"address\": \"1\"}, {\"name\": \"f21\", \"address\": \"1\"}, {\"name\": \"f22\", \"address\": \"1\"}, {\"name\": \"f23\", \"address\": \"1\"}, {\"name\": \"f24\", \"address\": \"1\"}, {\"name\": \"f25\", \"address\": \"1\"}, {\"name\": \"f26\", \"address\": \"1\"}, {\"name\": \"f27\", \"address\": \"1\"}, {\"name\": \"f28\", \"address\": \"1\"}, {\"name\": \"f29\", \"address\": \"1\"}, {\"name\": \"f30\", \"address\": \"1\"}, {\"name\": \"f31\", \"address\": \"1\"}, {\"name\": \"f32\", \"address\": \"1\"}, {\"name\": \"f33\", \"address\": \"1\"}, {\"name\": \"f34\", \"address\": \"1\"}, {\"name\": \"f35\", \"address\": \"1\"}, {\"name\": \"f36\", \"address\": \"1\"}, {\"name\": \"f37\", \"address\": \"1\"}, {\"name\": \"f38\", \"address\": \"1\"}, {\"name\": \"f39\", \"address\": \"1\"}, {\"name\": \"f40\", \"address\": \"1\"}, {\"name\": \"f41\", \"address\": \"1\"}, {\"name\": \"f42\", \"address\": \"1\"}, {\"name\": \"f43\", \"address\": \"1\"}, {\"name\": \"f44\", \"address\": \"1\"}, {\"name\": \"f45\", \"address\": \"1\"}, {\"name\": \"f46\", \"address\": \"1\"}, {\"name\": \"f47\", \"address\": \"1\"}, {\"name\": \"f48\", \"address\": \"1\"}, {\"name\": \"f49\", \"address\": \"1\"}, {\"name\": \"f50\", \"address\": \"1\"}, {\"name\": \"f51\", \"address\": \"1\"}, {\"name\": \"f52\", \"address\": \"1\"}, {\"name\": \"f53\", \"address\": \"1\"}, {\"name\": \"f54\", \"address\": \"1\"}, {\"name\": \"f55\", \"address\": \"1\"}, {\"name\": \"f56\", \"address\": \"1\"}, {\"name\": \"f57\", \"address\": \"1\"}, {\"name\": \"f58\", \"address\": \"1\"}, {\"name\": \"f59\", \"address\": \"1\"}, {\"name\": \"f60\", \"address\": \"1\"}, {\"name\": \"f61\", \"address\": \"1\"}, {\"name\": \"f62\", \"address\": \"1\"}, {\"name\": \"f63\", \"address\": \"1\"}, {\"name\": \"f64\", \"address\": \"1\"}, {\"name\": \"f65\", \"address\": \"1\"}, {\"name\": \"f66\", \"address\": \"1\"}, {\"name\": \"f67\", \"address\": \"1\"}, {\"name\": \"f68\", \"address\": \"1\"}, {\"name\": \"f69\", \"address\": \"1\"}, {\"name\": \"f70\", \"address\": \"1\"}, {\"name\": \"f71\", \"address\": \"1\"}, {\"name\": \"f72\", \"address\": \"1\"}, {\"name\": \"f73\", \"address\": \"1\"}, {\"name\": \"f74\", \"address\": \"1\"}, {\"name\": \"f75\", \"address\": \"1\"}, {\"name\": \"f76\", \"address\": \"1\"}, {\"name\": \"f77\", \"address\": \"1\"}, {\"name\": \"f78\", \"address\": \"1\"}, {\"name\": \"f79\", \"address\": \"1\"}, {\"name\": \"f80\", \"address\": \"1\"}, {\"name\": \"f81\", \"address\": \"1\"}, {\"name\": \"f82\", \"address\": \"1\"}, {\"name\": \"f83\", \"address\": \"1\"}, {\"name\": \"f84\", \"address\": \"1\"}, {\"name\": \"f85\", \"address\": \"1\"}, {\"name\": \"f86\", \"address\": \"1\"}, {\"name\": \"f87\", \"address\": \"1\"}, {\"name\": \"f88\", \"address\": \"1\"}, {\"name\": \"f89\", \"address\": \"1\"}, {\"name\": \"f90\", \"address\": \"1\"}, {\"name\": \"f91\", \"address\": \"1\"}, {\"name\": \"f92\", \"address\": \"1\"}, {\"name\": \"f93\", \"address\": \"1\"}, {\"name\": \"f94\", \"address\": \"1\"}, {\"name\": \"f95\", \"address\": \"1\"}, {\"name\": \"f96\", \"address\": \"1\"}, {\"name\": \"f97\", \"address\": \"1\"}, {\"name\": \"f98\", \"address\": \"1\"}, {\"name\": \"f99\", \"address\": \"1\"}, {\"name\": \"f100\", \"address\": \"1\"}, {\"name\": \"f101\", \"address\": \"1\"}, {\"name\": \"f102\", \"address\": \"1\"}, {\"name\": \"f103\", \"address\": \"1\"}, {\"name\": \"f104\", \"address\": \"1\"}, {\"name\": \"f105\", \"address\": \"1\"}, {\"name\": \"f106\", \"address\": \"1\"}, {\"name\": \"f107\", \"address\": \"1\"}, {\"name\": \"f108\", \"address\": \"1\"}, {\"name\": \"f109\", \"address\": \"1\"}, {\"name\": \"f110\", \"address\": \"1\"}, {\"name\": \"f111\", \"address\": \"1\"}, {\"name\": \"f112\", \"address\": \"1\"}, {\"name\": \"f113\", \"address\": \"1\"}, {\"name\": \"f114\", \"address\": \"1\"}, {\"name\": \"f115\", \"address\": \"1\"}, {\"name\": \"f116\", \"address\": \"1\"}, {\"name\": \"f117\", \"address\": \"1\"}, {\"name\": \"f118\", \"address\": \"1\"}, {\"name\": \"f119\", \"address\": \"1\"}, {\"name\": \"f120\", \"address\": \"1\"}, {\"name\": \"f121\", \"address\": \"1\"}, {\"name\": \"f122\", \"address\": \"1\"}, {\"name\": \"f123\", \"address\": \"1\"}, {\"name\": \"f124\", \"address\": \"1\"}, {\"name\": \"f125\", \"address\": \"1\"}, {\"name\": \"f126\", \"address\": \"1\"}, {\"name\": \"f127\", \"address\": \"1\"}, {\"name\": \"f128\", \"address\": \"1\"}, {\"name\": \"f129\", \"address\": \"1\"}, {\"name\": \"f130\", \"address\": \"1\"}, {\"name\": \"f131\", \"address\": \"1\"}, {\"name\": \"f132\", \"address\": \"1\"}, {\"name\": \"f133\", \"address\": \"1\"}, {\"name\": \"f134\", \"address\": \"1\"}, {\"name\": \"f135\", \"address\": \"1\"}, {\"name\": \"f136\", \"address\": \"1\"}, {\"name\": \"f137\", \"address\": \"1\"}, {\"name\": \"f138\", \"address\": \"1\"}, {\"name\": \"f139\", \"address\": \"1\"}, {\"name\": \"f140\", \"address\": \"1\"}, {\"name\": \"f141\", \"address\": \"1\"}, {\"name\": \"f142\", \"address\": \"1\"}, {\"name\": \"f143\", \"address\": \"1\"}, {\"name\": \"f144\", \"address\": \"1\"}, {\"name\": \"f145\", \"address\": \"1\"}, {\"name\": \"f146\", \"address\": \"1\"}, {\"name\": \"f147\", \"address\": \"1\"}, {\"name\": \"f148\", \"address\": \"1\"}, {\"name\": \"f149\", \"address\": \"1\"}, {\"name\": \"f150\", \"address\": \"1\"}, {\"name\": \"f151\", \"address\": \"1\"}, {\"name\": \"f152\", \"address\": \"1\"}, {\"name\": \"f153\", \"address\": \"1\"}, {\"name\": \"f154\", \"address\": \"1\"}, {\"name\": \"f155\", \"address\": \"1\"}, {\"name\": \"f156\", \"address\": \"1\"}, {\"name\": \"f157\", \"address\": \"1\"}, {\"name\": \"f158\", \"address\": \"1\"}, {\"name\": \"f159\", \"address\": \"1\"}, {\"name\": \"f160\", \"address\": \"1\"}, {\"name\": \"f161\", \"address\": \"1\"}, {\"name\": \"f162\", \"address\": \"1\"}, {\"name\": \"f163\", \"address\": \"1\"}, {\"name\": \"f164\", \"address\": \"1\"}, {\"name\": \"f165\", \"address\": \"1\"}, {\"name\": \"f166\", \"address\": \"1\"}, {\"name\": \"f167\", \"address\": \"1\"}, {\"name\": \"f168\", \"address\": \"1\"}, {\"name\": \"f169\", \"address\": \"1\"}, {\"name\": \"f170\", \"address\": \"1\"}, {\"name\": \"f171\", \"address\": \"1\"}, {\"name\": \"f172\", \"address\": \"1\"}, {\"name\": \"f173\", \"address\": \"1\"}, {\"name\": \"f174\", \"address\": \"1\"}, {\"name\": \"f175\", \"address\": \"1\"}, {\"name\": \"f176\", \"address\": \"1\"}, {\"name\": \"f177\", \"address\": \"1\"}, {\"name\": \"f178\", \"address\": \"1\"}, {\"name\": \"f179\", \"address\": \"1\"}, {\"name\": \"f180\", \"address\": \"1\"}, {\"name\": \"f181\", \"address\": \"1\"}, {\"name\": \"f182\", \"address\": \"1\"}, {\"name\": \"f183\", \"address\": \"1\"}, {\"name\": \"f184\", \"address\": \"1\"}, {\"name\": \"f185\", \"address\": \"1\"}, {\"name\": \"f186\", \"address\": \"1\"}, {\"name\": \"f187\", \"address\": \"1\"}, {\"name\": \"f188\", \"address\": \"1\"}, {\"name\": \"f189\", \"address\": \"1\"}, {\"name\": \"f190\", \"address\": \"1\"}, {\"name\": \"f191\", \"address\": \"1\"}, {\"name\": \"f192\", \"address\": \"1\"}, {\"name\": \"f193\", \"address\": \"1\"}, {\"name\": \"f194\", \"address\": \"1\"}, {\"name\": \"f195\", \"address\": \"1\"}, {\"name\": \"f196\", \"address\": \"1\"}, {\"name\": \"f197\", \"address\": \"1\"}, {\"name\": \"f198\", \"address\": \"1\"}, {\"name\": \"f199\", \"address\": \"1\"}, {\"name\": \"f200\", \"address\": \"1\"}, {\"name\": \"f201\", \"address\": \"1\"}, {\"name\": \"f202\", \"address\": \"1\"}, {\"name\": \"f203\", \"address\": \"1\"}, {\"name\": \"f204\", \"address\": \"1\"}, {\"name\": \"f205\", \"address\": \"1\"}, {\"name\": \"f206\", \"address\": \"1\"}, {\"name\": \"f207\", \"address\": \"1\"}, {\"name\": \"f208\", \"address\": \"1\"}, {\"name\": \"f209\", \"address\": \"1\"}, {\"name\": \"f210\", \"address\": \"1\"}, {\"name\": \"f211\", \"address\": \"1\"}, {\"name\": \"f212\", \"address\": \"1\"}, {\"name\": \"f213\", \"address\": \"1\"}, {\"name\": \"f214\", \"address\": \"1\"}, {\"name\": \"f215\", \"address\": \"1\"}, {\"name\": \"f216\", \"address\": \"1\"}, {\"name\": \"f217\", \"address\": \"1\"}, {\"name\": \"f218\", \"address\": \"1\"}, {\"name\": \"f219\", \"address\": \"1\"}, {\"name\": \"f220\", \"address\": \"1\"}, {\"name\": \"f221\", \"address\": \"1\"}, {\"name\": \"f222\", \"address\": \"1\"}, {\"name\": \"f223\", \"address\": \"1\"}, {\"name\": \"f224\", \"address\": \"1\"}, {\"name\": \"f225\", \"address\": \"1\"}, {\"name\": \"f226\", \"address\": \"1\"}, {\"name\": \"f227\", \"address\": \"1\"}, {\"name\": \"f228\", \"address\": \"1\"}, {\"name\": \"f229\", \"address\": \"1\"}, {\"name\": \"f230\", \"address\": \"1\"}, {\"name\": \"f231\", \"address\": \"1\"}, {\"name\": \"f232\", \"address\": \"1\"}, {\"name\": \"f233\", \"address\": \"1\"}, {\"name\": \"f234\", \"address\": \"1\"}, {\"name\": \"f235\", \"address\": \"1\"}, {\"name\": \"f236\", \"address\": \"1\"}, {\"name\": \"f237\", \"address\": \"1\"}, {\"name\": \"f238\", \"address\": \"1\"}, {\"name\": \"f239\", \"address\": \"1\"}, {\"name\": \"f240\", \"address\": \"1\"}, {\"name\": \"f241\", \"address\": \"1\"}, {\"name\": \"f242\", \"address\": \"1\"}, {\"name\": \"f243\", \"address\": \"1\"}, {\"name\": \"f244\", \"address\": \"1\"}, {\"name\": \"f245\", \"address\": \"1\"}, {\"name\": \"f246\", \"address\": \"1\"}, {\"name\": \"f247\", \"address\": \"1\"}, {\"name\": \"f248\", \"address\": \"1\"}, {\"name\": \"f249\", \"address\": \"1\"}, {\"name\": \"f250\", \"address\": \"1\"}, {\"name\": \"f251\", \"address\": \"1\"}, {\"name\": \"f252\", \"address\": \"1\"}, {\"name\": \"f253\", \"address\": \"1\"}, {\"name\": \"f254\", \"address\": \"1\"}, {\"name\": \"f255\", \"address\": \"1\"}, {\"name\": \"f256\", \"address\": \"1\"}, {\"name\": \"f257\", \"address\": \"1\"}, {\"name\": \"f258\", \"address\": \"1\"}, {\"name\": \"f259\", \"address\": \"1\"}, {\"name\": \"f260\", \"address\": \"1\"}, {\"name\": \"f261\", \"address\": \"1\"}, {\"name\": \"f262\", \"address\": \"1\"}, {\"name\": \"f263\", \"address\": \"1\"}, {\"name\": \"f264\", \"address\": \"1\"}, {\"name\": \"f265\", \"address\": \"1\"}, {\"name\": \"f266\", \"address\": \"1\"}, {\"name\": \"f267\", \"address\": \"1\"}, {\"name\": \"f268\", \"address\": \"1\"}, {\"name\": \"f269\", \"address\": \"1\"}, {\"name\": \"f270\", \"address\": \"1\"}, {\"name\": \"f271\", \"address\": \"1\"}, {\"name\": \"f272\", \"address\": \"1\"}, {\"name\": \"f273\", \"address\": \"1\"}, {\"name\": \"f274\", \"address\": \"1\"}, {\"name\": \"f275\", \"address\": \"1\"}, {\"name\": \"f276\", \"address\": \"1\"}, {\"name\": \"f277\", \"address\": \"1\"}, {\"name\": \"f278\", \"address\": \"1\"}, {\"name\": \"f279\", \"address\": \"1\"}, {\"name\": \"f280\", \"address\": \"1\"}, {\"name\": \"f281\", \"address\": \"1\"}, {\"name\": \"f282\", \"address\": \"1\"}, {\"name\": \"f283\", \"address\": \"1\"}, {\"name\": \"f284\", \"address\": \"1\"}, {\"name\": \"f285\", \"address\": \"1\"}, {\"name\": \"f286\", \"address\": \"1\"}, {\"name\": \"f287\", \"address\": \"1\"}, {\"name\": \"f288\", \"address\": \"1\"}, {\"name\": \"f289\", \"address\": \"1\"}, {\"name\": \"f290\", \"address\": \"1\"}, {\"name\": \"f291\", \"address\": \"1\"}, {\"name\": \"f292\", \"address\": \"1\"}, {\"name\": \"f293\", \"address\": \"1\"}, {\"name\": \"f294\", \"address\": \"1\"}, {\"name\": \"f295\", \"address\": \"1\"}, {\"name\": \"f296\", \"address\": \"1\"}, {\"name\": \"f297\", \"address\": \"1\"}, {\"name\": \"f298\", \"address\": \"1\"}, {\"name\": \"f299\", \"address\": \"1\"}, {\"name\": \"f300\", \"address\": \"1\"}, {\"name\": \"f301\", \"address\": \"1\"}, {\"name\": \"f302\", \"address\": \"1\"}, {\"name\": \"f303\", \"address\": \"1\"}, {\"name\": \"f304\", \"address\": \"1\"}, {\"name\": \"f305\", \"address\": \"1\"}, {\"name\": \"f306\", \"address\": \"1\"}, {\"name\": \"f307\", \"address\": \"1\"}, {\"name\": \"f308\", \"address\": \"1\"}, {\"name\": \"f309\", \"address\": \"1\"}, {\"name\": \"f310\", \"address\": \"1\"}, {\"name\": \"f311\", \"address\": \"1\"}, {\"name\": \"f312\", \"address\": \"1\"}, {\"name\": \"f313\", \"address\": \"1\"}, {\"name\": \"f314\", \"address\": \"1\"}, {\"name\": \"f315\", \"address\": \"1\"}, {\"name\": \"f316\", \"address\": \"1\"}, {\"name\": \"f317\", \"address\": \"1\"}, {\"name\": \"f318\", \"address\": \"1\"}, {\"name\": \"f319\", \"address\": \"1\"}, {\"name\": \"f320\", \"address\": \"1\"}, {\"name\": \"f321\", \"address\": \"1\"}, {\"name\": \"f322\", \"address\": \"1\"}, {\"name\": \"f323\", \"address\": \"1\"}, {\"name\": \"f324\", \"address\": \"1\"}, {\"name\": \"f325\", \"address\": \"1\"}, {\"name\": \"f326\", \"address\": \"1\"}, {\"name\": \"f327\", \"address\": \"1\"}, {\"name\": \"f328\", \"address\": \"1\"}, {\"name\": \"f329\", \"address\": \"1\"}, {\"name\": \"f330\", \"address\": \"1\"}, {\"name\": \"f331\", \"address\": \"1\"}, {\"name\": \"f332\", \"address\": \"1\"}, {\"name\": \"f333\", \"address\": \"1\"}, {\"name\": \"f334\", \"address\": \"1\"}, {\"name\": \"f335\", \"address\": \"1\"}, {\"name\": \"f336\", \"address\": \"1\"}, {\"name\": \"f337\", \"address\": \"1\"}, {\"name\": \"f338\", \"address\": \"1\"}, {\"name\": \"f339\", \"address\": \"1\"}, {\"name\": \"f340\", \"address\": \"1\"}, {\"name\": \"f341\", \"address\": \"1\"}, {\"name\": \"f342\", \"address\": \"1\"}, {\"name\": \"f343\", \"address\": \"1\"}, {\"name\": \"f344\", \"address\": \"1\"}, {\"name\": \"f345\", \"address\": \"1\"}, {\"name\": \"f346\", \"address\": \"1\"}, {\"name\": \"f347\", \"address\": \"1\"}, {\"name\": \"f348\", \"address\": \"1\"}, {\"name\": \"f349\", \"address\": \"1\"}, {\"name\": \"f350\", \"address\": \"1\"}, {\"name\": \"f351\", \"address\": \"1\"}, {\"name\": \"f352\", \"address\": \"1\"}, {\"name\": \"f353\", \"address\": \"1\"}, {\"name\": \"f354\", \"address\": \"1\"}, {\"name\": \"f355\", \"address\": \"1\"}, {\"name\": \"f356\", \"address\": \"1\"}, {\"name\": \"f357\", \"address\": \"1\"}, {\"name\": \"f358\", \"address\": \"1\"}, {\"name\": \"f359\", \"address\": \"1\"}, {\"name\": \"f360\", \"address\": \"1\"}, {\"name\": \"f361\", \"address\": \"1\"}, {\"name\": \"f362\", \"address\": \"1\"}, {\"name\": \"f363\", \"address\": \"1\"}, {\"name\": \"f364\", \"address\": \"1\"}, {\"name\": \"f365\", \"address\": \"1\"}, {\"name\": \"f366\", \"address\": \"1\"}, {\"name\": \"f367\", \"address\": \"1\"}, {\"name\": \"f368\", \"address\": \"1\"}, {\"name\": \"f369\", \"address\": \"1\"}, {\"name\": \"f370\", \"address\": \"1\"}, {\"name\": \"f371\", \"address\": \"1\"}, {\"name\": \"f372\", \"address\": \"1\"}, {\"name\": \"f373\", \"address\": \"1\"}, {\"name\": \"f374\", \"address\": \"1\"}, {\"name\": \"f375\", \"address\": \"1\"}, {\"name\": \"f376\", \"address\": \"1\"}, {\"name\": \"f377\", \"address\": \"1\"}, {\"name\": \"f378\", \"address\": \"1\"}, {\"name\": \"f379\", \"address\": \"1\"}, {\"name\": \"f380\", \"address\": \"1\"}, {\"name\": \"f381\", \"address\": \"1\"}, {\"name\": \"f382\", \"address\": \"1\"}, {\"name\": \"f383\", \"address\": \"1\"}, {\"name\": \"f384\", \"address\": \"1\"}, {\"name\": \"f385\", \"address\": \"1\"}, {\"name\": \"f386\", \"address\": \"1\"}, {\"name\": \"f387\", \"address\": \"1\"}, {\"name\": \"f388\", \"address\": \"1\"}, {\"name\": \"f389\", \"address\": \"1\"}, {\"name\": \"f390\", \"address\": \"1\"}, {\"name\": \"f391\", \"address\": \"1\"}, {\"name\": \"f392\", \"address\": \"1\"}, {\"name\": \"f393\", \"address\": \"1\"}, {\"name\": \"f394\", \"address\": \"1\"}, {\"name\": \"f395\", \"address\": \"1\"}, {\"name\": \"f396\", \"address\": \"1\"}, {\"name\": \"f397\", \"address\": \"1\"}, {\"name\": \"f398\", \"address\": \"1\"}, {\"name\": \"f399\", \"address\": \"1\"}, {\"name\": \"f400\", \"address\": \"1\"}, {\"name\": \"f401\", \"address\": \"1\"}, {\"name\": \"f402\", \"address\": \"1\"}, {\"name\": \"f403\", \"address\": \"1\"}, {\"name\": \"f404\", \"address\": \"1\"}, {\"name\": \"f405\", \"address\": \"1\"}, {\"name\": \"f406\", \"address\": \"1\"}, {\"name\": \"f407\", \"address\": \"1\"}, {\"name\": \"f408\", \"address\": \"1\"}, {\"name\": \"f409\", \"address\": \"1\"}, {\"name\": \"f410\", \"address\": \"1\"}, {\"name\": \"f411\", \"address\": \"1\"}, {\"name\": \"f412\", \"address\": \"1\"}, {\"name\": \"f413\", \"address\": \"1\"}, {\"name\": \"f414\", \"address\": \"1\"}, {\"name\": \"f415\", \"address\": \"1\"}, {\"name\": \"f416\", \"address\": \"1\"}, {\"name\": \"f417\", \"address\": \"1\"}, {\"name\": \"f418\", \"address\": \"1\"}, {\"name\": \"f419\", \"address\": \"1\"}, {\"name\": \"f420\", \"address\": \"1\"}, {\"name\": \"f421\", \"address\": \"1\"}, {\"name\": \"f422\", \"address\": \"1\"}, {\"name\": \"f423\", \"address\": \"1\"}, {\"name\": \"f424\", \"address\": \"1\"}, {\"name\": \"f425\", \"address\": \"1\"}, {\"name\": \"f426\", \"address\": \"1\"}, {\"name\": \"f427\", \"address\": \"1\"}, {\"name\": \"f428\", \"address\": \"1\"}, {\"name\": \"f429\", \"address\": \"1\"}, {\"name\": \"f430\", \"address\": \"1\"}, {\"name\": \"f431\", \"address\": \"1\"}, {\"name\": \"f432\", \"address\": \"1\"}, {\"name\": \"f433\", \"address\": \"1\"}, {\"name\": \"f434\", \"address\": \"1\"}, {\"name\": \"f435\", \"address\": \"1\"}, {\"name\": \"f436\", \"address\": \"1\"}, {\"name\": \"f437\", \"address\": \"1\"}, {\"name\": \"f438\", \"address\": \"1\"}, {\"name\": \"f439\", \"address\": \"1\"}, {\"name\": \"f440\", \"address\": \"1\"}, {\"name\": \"f441\", \"address\": \"1\"}, {\"name\": \"f442\", \"address\": \"1\"}, {\"name\": \"f443\", \"address\": \"1\"}, {\"name\": \"f444\", \"address\": \"1\"}, {\"name\": \"f445\", \"address\": \"1\"}, {\"name\": \"f446\", \"address\": \"1\"}, {\"name\": \"f447\", \"address\": \"1\"}, {\"name\": \"f448\", \"address\": \"1\"}, {\"name\": \"f449\", \"address\": \"1\"}, {\"name\": \"f450\", \"address\": \"1\"}, {\"name\": \"f451\", \"address\": \"1\"}, {\"name\": \"f452\", \"address\": \"1\"}, {\"name\": \"f453\", \"address\": \"1\"}, {\"name\": \"f454\", \"address\": \"1\"}, {\"name\": \"f455\", \"address\": \"1\"}, {\"name\": \"f456\", \"address\": \"1\"}, {\"name\": \"f457\", \"address\": \"1\"}, {\"name\": \"f458\", \"address\": \"1\"}, {\"name\": \"f459\", \"address\": \"1\"}, {\"name\": \"f460\", \"address\": \"1\"}, {\"name\": \"f461\", \"address\": \"1\"}, {\"name\": \"f462\", \"address\": \"1\"}, {\"name\": \"f463\", \"address\": \"1\"}, {\"name\": \"f464\", \"address\": \"1\"}, {\"name\": \"f465\", \"address\": \"1\"}, {\"name\": \"f466\", \"address\": \"1\"}, {\"name\": \"f467\", \"address\": \"1\"}, {\"name\": \"f468\", \"address\": \"1\"}, {\"name\": \"f469\", \"address\": \"1\"}, {\"name\": \"f470\", \"address\": \"1\"}, {\"name\": \"f471\", \"address\": \"1\"}, {\"name\": \"f472\", \"address\": \"1\"}, {\"name\": \"f473\", \"address\": \"1\"}, {\"name\": \"f474\", \"address\": \"1\"}, {\"name\": \"f475\", \"address\": \"1\"}, {\"name\": \"f476\", \"address\": \"1\"}, {\"name\": \"f477\", \"address\": \"1\"}, {\"name\": \"f478\", \"address\": \"1\"}, {\"name\": \"f479\", \"address\": \"1\"}, {\"name\": \"f480\", \"address\": \"1\"}, {\"name\": \"f481\", \"address\": \"1\"}, {\"name\": \"f482\", \"address\": \"1\"}, {\"name\": \"f483\", \"address\": \"1\"}, {\"name\": \"f484\", \"address\": \"1\"}, {\"name\": \"f485\", \"address\": \"1\"}, {\"name\": \"f486\", \"address\": \"1\"}, {\"name\": \"f487\", \"address\": \"1\"}, {\"name\": \"f488\", \"address\": \"1\"}, {\"name\": \"f489\", \"address\": \"1\"}, {\"name\": \"f490\", \"address\": \"1\"}, {\"name\": \"f491\", \"address\": \"1\"}, {\"name\": \"f492\", \"address\": \"1\"}, {\"name\": \"f493\", \"address\": \"1\"}, {\"name\": \"f494\", \"address\": \"1\"}, {\"name\": \"f495\", \"address\": \"1\"}, {\"name\": \"f496\", \"address\": \"1\"}, {\"name\": \"f497\", \"address\": \"1\"}, {\"name\": \"f498\", \"address\": \"1\"}, {\"name\": \"f499\", \"address\": \"1\"}, {\"name\": \"f500\", \"address\": \"1\"}], \"imports\": [\"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\", \"i\"], \"exports\": [\"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\", \"e\"]}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"functions\": [\n    {\n      \"name\": \"f0\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f1\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f2\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f3\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f4\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f5\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f6\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f7\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f8\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f9\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f10\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f11\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f12\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f13\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f14\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f15\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f16\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f17\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f18\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f19\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f20\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f21\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f22\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f23\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f24\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f25\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f26\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f27\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f28\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f29\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f30\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f31\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f32\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f33\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f34\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f35\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f36\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f37\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f38\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f39\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f40\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f41\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f42\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f43\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f44\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f45\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f46\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f47\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f48\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f49\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f50\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f51\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f52\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f53\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f54\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f55\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f56\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f57\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f58\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f59\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f60\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f61\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f62\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f63\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f64\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f65\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f66\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f67\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f68\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f69\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f70\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f71\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f72\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f73\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f74\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f75\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f76\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f77\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f78\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f79\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f80\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f81\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f82\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f83\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f84\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f85\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f86\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f87\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f88\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f89\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f90\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f91\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f92\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f93\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f94\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f95\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f96\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f97\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f98\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f99\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f100\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f101\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f102\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f103\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f104\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f105\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f106\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f107\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f108\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f109\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f110\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f111\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f112\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f113\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f114\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f115\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f116\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f117\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f118\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f119\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f120\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f121\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f122\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f123\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f124\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f125\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f126\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f127\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f128\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f129\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f130\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f131\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f132\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f133\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f134\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f135\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f136\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f137\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f138\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f139\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f140\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f141\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f142\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f143\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f144\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f145\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f146\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f147\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f148\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f149\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f150\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f151\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f152\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f153\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f154\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f155\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f156\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f157\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f158\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f159\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f160\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f161\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f162\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f163\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f164\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f165\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f166\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f167\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f168\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f169\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f170\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f171\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f172\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f173\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f174\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f175\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f176\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f177\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f178\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f179\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f180\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f181\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f182\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f183\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f184\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f185\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f186\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f187\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f188\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f189\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f190\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f191\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f192\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f193\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f194\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f195\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f196\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f197\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f198\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f199\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f200\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f201\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f202\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f203\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f204\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f205\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f206\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f207\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f208\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f209\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f210\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f211\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f212\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f213\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f214\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f215\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f216\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f217\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f218\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f219\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f220\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f221\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f222\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f223\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f224\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f225\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f226\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f227\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f228\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f229\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f230\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f231\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f232\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f233\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f234\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f235\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f236\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f237\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f238\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f239\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f240\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f241\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f242\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f243\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f244\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f245\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f246\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f247\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f248\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f249\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f250\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f251\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f252\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f253\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f254\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f255\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f256\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f257\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f258\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f259\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f260\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f261\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f262\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f263\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f264\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f265\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f266\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f267\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f268\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f269\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f270\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f271\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f272\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f273\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f274\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f275\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f276\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f277\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f278\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f279\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f280\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f281\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f282\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f283\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f284\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f285\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f286\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f287\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f288\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f289\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f290\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f291\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f292\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f293\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f294\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f295\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f296\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f297\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f298\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f299\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f300\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f301\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f302\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f303\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f304\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f305\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f306\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f307\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f308\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f309\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f310\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f311\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f312\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f313\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f314\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f315\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f316\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f317\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f318\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f319\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f320\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f321\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f322\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f323\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f324\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f325\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f326\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f327\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f328\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f329\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f330\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f331\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f332\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f333\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f334\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f335\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f336\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f337\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f338\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f339\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f340\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f341\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f342\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f343\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f344\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f345\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f346\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f347\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f348\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f349\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f350\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f351\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f352\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f353\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f354\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f355\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f356\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f357\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f358\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f359\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f360\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f361\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f362\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f363\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f364\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f365\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f366\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f367\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f368\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f369\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f370\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f371\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f372\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f373\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f374\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f375\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f376\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f377\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f378\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f379\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f380\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f381\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f382\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f383\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f384\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f385\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f386\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f387\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f388\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f389\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f390\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f391\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f392\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f393\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f394\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f395\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f396\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f397\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f398\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f399\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f400\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f401\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f402\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f403\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f404\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f405\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f406\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f407\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f408\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f409\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f410\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f411\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f412\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f413\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f414\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f415\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f416\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f417\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f418\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f419\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f420\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f421\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f422\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f423\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f424\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f425\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f426\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f427\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f428\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f429\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f430\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f431\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f432\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f433\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f434\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f435\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f436\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f437\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f438\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f439\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f440\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f441\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f442\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f443\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f444\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f445\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f446\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f447\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f448\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f449\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f450\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f451\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f452\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f453\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f454\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f455\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f456\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f457\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f458\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f459\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f460\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f461\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f462\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f463\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f464\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f465\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f466\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f467\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f468\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f469\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f470\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f471\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f472\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f473\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f474\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f475\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f476\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f477\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f478\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f479\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f480\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f481\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f482\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f483\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f484\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f485\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f486\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f487\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f488\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f489\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f490\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f491\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f492\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f493\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f494\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f495\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f496\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f497\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f498\",\n      \"address\": \"1\"\n    },\n    {\n      \"name\": \"f499\",\n      \"address\": \"1\"\n    }\n  ],\n  \"imports\": [\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\",\n    \"i\"\n  ],\n  \"exports\": [\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\",\n    \"e\"\n  ]\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "falls back: one required function field missing",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{\"functions\": [{\"name\": \"a\"}]}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "falls back: function is not a map",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{\"functions\": [\"x\"]}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "falls back: functions is null",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{\"functions\": null}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "falls back: bridge error status",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 500,
+     "body": "{}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "falls back: bridge reply is a list",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "[1]"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "falls back: bridge reply is not json",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "x"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "falls back: imports is a number",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{\"imports\": 5}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "odd bridge values",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/analyze": {
+     "status": 200,
+     "body": "{\"function_count\": null, \"language\": 1.5, \"imports\": \"abc\", \"functions\": \"\"}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": 1.5,\n  \"image_base\": \"\",\n  \"function_count\": null,\n  \"imports\": \"abc\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/analyze",
+     "body": {
+      "binary_path": "/w/a.out"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless arguments and script",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"project|dcp_tmp|-import|/w/a.out|-postScript|dcp_script.py\",\n  \"language\": \"b272c32479c4be960b1050d6cc64744b4f5c6ee31b2c2b0e45225c52825cf6f5\",\n  \"image_base\": \"-deleteProject  6\",\n  \"function_count\": 0\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "headless arguments and script",
+   "args": {
+    "binary": "/w/a b",
+    "function": "-x; $(id)"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"-x; $(id)\",\n  \"address\": \"-deleteProject\",\n  \"source\": \"c9741fdc1d7c01f6f8d676af1a1bca1b0b97312532d75be317234e05e181e1ae\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless reports an error",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho '{\"error\":\"no\"}' > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"no\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless reports an empty error",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho '{\"error\":\"\"}' > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless list with error",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho '[\"error\"]' > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "raises": "TypeError",
+   "message": "list indices must be integers or slices, not str",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless list",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho '[1]' > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "raises": "AttributeError",
+   "message": "'list' object has no attribute 'get'",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless number",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho 5 > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "raises": "TypeError",
+   "message": "argument of type 'int' is not iterable",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless wrong function",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho '{\"functions\":[{\"size\":1}]}' > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "raises": "TypeError",
+   "message": "GhidraFunction.__init__() missing 2 required positional arguments: 'name' and 'address'",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless writes nothing",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho out; echo err >&2; exit 3\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"Ghidra headless produced no output file (exit code 3)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless killed by a signal",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nkill -9 $$\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"Ghidra headless produced no output file (exit code -9)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless writes bad json",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nprintf '{\"a\":\\n1,}' > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"JSON parse error in Ghidra output: Illegal trailing comma before end of object: line 2 column 2 (char 7)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless prints bad utf-8",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nprintf '\\377'\n",
+   "timeout": 30,
+   "mode": 493,
+   "raises": "UnicodeDecodeError",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless times out",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nexec sleep 20\n",
+   "timeout": 1,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"Ghidra headless timed out after 1s\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless interpreter is missing",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": "#!/no/such/shell\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not executable: <workspace>/support/analyzeHeadless\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "binary holds a nul",
+   "args": {
+    "binary": "a\u0000b"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\n",
+   "timeout": 30,
+   "mode": 493,
+   "raises": "ValueError",
+   "message": "embedded null byte",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_analyze",
+   "name": "headless is missing",
+   "args": {
+    "binary": "/w/a.out"
+   },
+   "routes": {},
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"program_name\": \"\",\n  \"language\": \"\",\n  \"image_base\": \"\",\n  \"function_count\": 0,\n  \"error\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "headless is missing",
+   "args": {
+    "binary": "/w/a.out",
+    "function": "main"
+   },
+   "routes": {},
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"main\",\n  \"source\": \"analyzeHeadless not found. Set GHIDRA_INSTALL_DIR (tried <workspace>)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "bridge",
+   "args": {
+    "binary": "/w/a.out",
+    "function": "main"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/decompile": {
+     "status": 200,
+     "body": "{\"function_name\": \"main\", \"address\": \"401000\", \"source\": \"int main(){}\", \"return_type\": \"int\"}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"main\",\n  \"address\": \"401000\",\n  \"source\": \"int main(){}\",\n  \"return_type\": \"int\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/decompile",
+     "body": {
+      "binary_path": "/w/a.out",
+      "function": "main"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "bridge error is dropped",
+   "args": {
+    "binary": "/w/a.out",
+    "function": "main"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/decompile": {
+     "status": 200,
+     "body": "{\"error\": \"none\"}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"main\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/decompile",
+     "body": {
+      "binary_path": "/w/a.out",
+      "function": "main"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "falls back",
+   "args": {
+    "binary": "/w/a.out",
+    "function": "main"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/decompile": {
+     "status": 200,
+     "body": "[1]"
+    }
+   },
+   "headless": "#!/bin/sh\necho '{\"error\":\"function not found: main\"}' > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"main\",\n  \"source\": \"function not found: main\"\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/decompile",
+     "body": {
+      "binary_path": "/w/a.out",
+      "function": "main"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "headless without fields",
+   "args": {
+    "binary": "/w/a.out",
+    "function": "main"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\necho {} > \"$DCP_GHIDRA_OUT\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"main\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "bad name: empty",
+   "args": {
+    "binary": "b",
+    "function": ""
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"source\": \"invalid function name: contains NUL/newline or exceeds 256 chars (len=0)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "bad name: newline",
+   "args": {
+    "binary": "b",
+    "function": "a\nb"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"a\\nb\",\n  \"source\": \"invalid function name: contains NUL/newline or exceeds 256 chars (len=3)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "bad name: return",
+   "args": {
+    "binary": "b",
+    "function": "a\rb"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"a\\rb\",\n  \"source\": \"invalid function name: contains NUL/newline or exceeds 256 chars (len=3)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "bad name: nul",
+   "args": {
+    "binary": "b",
+    "function": "a\u0000b"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"a\\u0000b\",\n  \"source\": \"invalid function name: contains NUL/newline or exceeds 256 chars (len=3)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "bad name: long",
+   "args": {
+    "binary": "b",
+    "function": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\n  \"source\": \"invalid function name: contains NUL/newline or exceeds 256 chars (len=257)\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_decompile",
+   "name": "longest name",
+   "args": {
+    "binary": "b",
+    "function": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+   },
+   "routes": {},
+   "headless": "#!/bin/sh\nout=\"$DCP_GHIDRA_OUT\"\nproject=$(basename \"$1\"); script=$(basename \"$6\"); sum=$(sha256sum < \"$6\" | cut -c1-64)\nshift 1\nprintf '{\"program_name\":\"%s|%s|%s|%s|%s|%s\",\"language\":\"%s\",\"image_base\":\"%s\",\"function_name\":\"%s\",\"address\":\"%s\",\"source\":\"%s\"}' \"$project\" \"$1\" \"$2\" \"$3\" \"$4\" \"$script\" \"$sum\" \"$6 $7 $#\" \"$6\" \"$7\" \"$sum\" > \"$out\"\n",
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"function_name\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\n  \"address\": \"-deleteProject\",\n  \"source\": \"c9741fdc1d7c01f6f8d676af1a1bca1b0b97312532d75be317234e05e181e1ae\"\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_xrefs",
+   "name": "bridge",
+   "args": {
+    "binary": "/w/a.out",
+    "address": "0x1"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/xrefs": {
+     "status": 200,
+     "body": "{\"xrefs\": [{\"from_address\": \"a\", \"to_address\": \"b\", \"ref_type\": \"CALL\", \"from_function\": \"f\"}, {}, {\"to_address\": \"\"}]}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"count\": 3,\n  \"xrefs\": [\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"b\",\n      \"ref_type\": \"CALL\",\n      \"from_function\": \"f\"\n    },\n    {\n      \"to_address\": \"0x1\"\n    },\n    {}\n  ]\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/xrefs",
+     "body": {
+      "binary_path": "/w/a.out",
+      "address": "0x1"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_xrefs",
+   "name": "cap",
+   "args": {
+    "binary": "/w/a.out",
+    "address": "0x1"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/xrefs": {
+     "status": 200,
+     "body": "{\"xrefs\": [{\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}, {\"from_address\": \"a\"}]}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"count\": 200,\n  \"xrefs\": [\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    },\n    {\n      \"from_address\": \"a\",\n      \"to_address\": \"0x1\"\n    }\n  ]\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/xrefs",
+     "body": {
+      "binary_path": "/w/a.out",
+      "address": "0x1"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_xrefs",
+   "name": "no bridge",
+   "args": {
+    "binary": "/w/a.out",
+    "address": "0x1"
+   },
+   "routes": {},
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"count\": 0,\n  \"xrefs\": []\n}",
+   "requests": []
+  },
+  {
+   "tool": "ghidra_xrefs",
+   "name": "bridge fails",
+   "args": {
+    "binary": "/w/a.out",
+    "address": "0x1"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/xrefs": {
+     "status": 500,
+     "body": "{}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"count\": 0,\n  \"xrefs\": []\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/xrefs",
+     "body": {
+      "binary_path": "/w/a.out",
+      "address": "0x1"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_xrefs",
+   "name": "entry is not a map",
+   "args": {
+    "binary": "/w/a.out",
+    "address": "0x1"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/xrefs": {
+     "status": 200,
+     "body": "{\"xrefs\": [{\"from_address\": \"a\"}, 5]}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"count\": 0,\n  \"xrefs\": []\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/xrefs",
+     "body": {
+      "binary_path": "/w/a.out",
+      "address": "0x1"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_xrefs",
+   "name": "no field",
+   "args": {
+    "binary": "/w/a.out",
+    "address": "0x1"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "{\"status\":\"ok\"}"
+    },
+    "/mcp/xrefs": {
+     "status": 200,
+     "body": "{}"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "reply": "{\n  \"count\": 0,\n  \"xrefs\": []\n}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    },
+    {
+     "method": "POST",
+     "path": "/mcp/xrefs",
+     "body": {
+      "binary_path": "/w/a.out",
+      "address": "0x1"
+     }
+    }
+   ]
+  },
+  {
+   "tool": "ghidra_xrefs",
+   "name": "health is a list",
+   "args": {
+    "binary": "/w/a.out",
+    "address": "0x1"
+   },
+   "routes": {
+    "/mcp/health": {
+     "status": 200,
+     "body": "[1]"
+    }
+   },
+   "headless": null,
+   "timeout": 30,
+   "mode": 493,
+   "raises": "AttributeError",
+   "message": "'list' object has no attribute 'get'",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/mcp/health",
+     "body": null
+    }
+   ]
+  }
+ ]
+}

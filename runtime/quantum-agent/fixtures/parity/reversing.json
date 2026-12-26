@@ -1,0 +1,298 @@
+{
+ "python": [
+  "decepticon.tools.reversing.tools:REVERSING_TOOLS"
+ ],
+ "specs": {
+  "bin_identify": {
+   "description": "Parse a binary's header and return format, arch, bitness, NX/PIE, entry point.",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "bin_strings": {
+   "description": "Extract and classify strings from a binary.\n\nCategories: url, ip, email, path, crypto, version, format, secret,\nimport, text. Pass ``category_filter`` to narrow output.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "min_length": {
+     "type": "integer",
+     "default": 5
+    },
+    "category_filter": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "bin_packer": {
+   "description": "Compute entropy and match packer signatures against a binary.",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "bin_rop": {
+   "description": "Scan for ROP gadgets (bytes ending in a RET opcode).\n\nNot a disassembler — returns raw byte sequences for the agent to\nfeed into Ropper / ROPgadget. ``pattern_hex`` filters to gadgets\ncontaining the given hex substring.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "max_length": {
+     "type": "integer",
+     "default": 10
+    },
+    "limit": {
+     "type": "integer",
+     "default": 200
+    },
+    "pattern_hex": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "bin_symbols_report": {
+   "description": "Classify a newline-separated list of symbol names into risk buckets.\n\nAccepts output from ``nm``, ``objdump -T``, ``readelf -Ws``, etc.",
+   "properties": {
+    "symbols": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "symbols"
+   ]
+  },
+  "bin_ghidra_script": {
+   "description": "Emit a Ghidra headless recon script body the agent can write to disk.",
+   "properties": {
+    "binary": {
+     "type": "string"
+    },
+    "script_name": {
+     "type": "string",
+     "default": "decepticon_recon.py"
+    }
+   },
+   "required": [
+    "binary"
+   ]
+  },
+  "bin_r2_script": {
+   "description": "Emit a radare2 recon script body the agent can feed via ``r2 -i``.",
+   "properties": {
+    "binary": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "binary"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "bin_identify",
+   "name": "missing",
+   "args": {
+    "path": "/nonexistent/decepticon//a"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "path": "/nonexistent/decepticon/a",
+     "format": "unknown",
+     "architecture": null,
+     "bitness": null,
+     "endianness": null,
+     "entry_point": null,
+     "nx": null,
+     "pie": null,
+     "relro": null,
+     "canary": null,
+     "size": 0,
+     "notes": [
+      "read error: [Errno 2] No such file or directory: '/nonexistent/decepticon/a'"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_strings",
+   "name": "missing",
+   "args": {
+    "path": "/nonexistent/decepticon//a"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "[Errno 2] No such file or directory: '/nonexistent/decepticon/a'"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_packer",
+   "name": "missing",
+   "args": {
+    "path": "/nonexistent/decepticon//a"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "[Errno 2] No such file or directory: '/nonexistent/decepticon/a'"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_rop",
+   "name": "missing",
+   "args": {
+    "path": "/nonexistent/decepticon//a"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "[Errno 2] No such file or directory: '/nonexistent/decepticon/a'"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_symbols_report",
+   "name": "mixed",
+   "args": {
+    "symbols": "system\nstrcpy\nsocket\n__asan_init\n"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "dangerous_c": [
+      "strcpy"
+     ],
+     "command_exec": [
+      "system"
+     ],
+     "network": [
+      "socket"
+     ],
+     "crypto": [],
+     "dynamic_code": [],
+     "anti_debug": [],
+     "sanitizers": [
+      "__asan_init"
+     ],
+     "risk_score": 7
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_symbols_report",
+   "name": "lower bound",
+   "args": {
+    "symbols": "__asan_init\n__msan_init_x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "dangerous_c": [],
+     "command_exec": [],
+     "network": [],
+     "crypto": [],
+     "dynamic_code": [],
+     "anti_debug": [],
+     "sanitizers": [
+      "__asan_init",
+      "__msan_init_x"
+     ],
+     "risk_score": 0
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_symbols_report",
+   "name": "empty",
+   "args": {
+    "symbols": ""
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "dangerous_c": [],
+     "command_exec": [],
+     "network": [],
+     "crypto": [],
+     "dynamic_code": [],
+     "anti_debug": [],
+     "sanitizers": [],
+     "risk_score": 0
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_ghidra_script",
+   "name": "default name",
+   "args": {
+    "binary": "/workspace/a"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "path": "decepticon_recon.py",
+     "source": "# Ghidra headless recon script — dumps symbols, xrefs, strings, calls\n# Usage:\n#   analyzeHeadless /tmp/ghidra_proj proj -import /workspace/a -postScript decepticon_recon.py\n#   (requires Ghidra installed; the wrapper can `apt install ghidra` or download)\n# @category Decepticon\n# @keybinding\n# @menupath\n# @toolbar\n\nfrom __future__ import print_function\nfrom ghidra.program.model.symbol import SourceType\nfrom ghidra.program.model.listing import Function\n\nprogram = currentProgram\nprint(\"[+] Program: {{}}\".format(program.getName()))\nprint(\"[+] Language: {{}}\".format(program.getLanguageID()))\nprint(\"[+] Image base: 0x{{:x}}\".format(program.getImageBase().getOffset()))\n\n# Dump every exported function + call graph neighbors\nfm = program.getFunctionManager()\nprint(\"[+] Functions: {{}}\".format(fm.getFunctionCount()))\nfor f in fm.getFunctions(True):\n    name = f.getName()\n    if not f.isThunk() and f.isExternal() is False:\n        print(\"fn {{}} @ {{}}\".format(name, f.getEntryPoint()))\n\n# Dump external imports (likely interesting APIs)\nst = program.getSymbolTable()\nfor sym in st.getExternalSymbols():\n    print(\"extern {{}} <- {{}}\".format(sym.getName(), sym.getAddress()))\n\nprint(\"[+] Done.\")\n"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_ghidra_script",
+   "name": "name",
+   "args": {
+    "binary": "/workspace/a",
+    "script_name": "x.py"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "path": "x.py",
+     "source": "# Ghidra headless recon script — dumps symbols, xrefs, strings, calls\n# Usage:\n#   analyzeHeadless /tmp/ghidra_proj proj -import /workspace/a -postScript x.py\n#   (requires Ghidra installed; the wrapper can `apt install ghidra` or download)\n# @category Decepticon\n# @keybinding\n# @menupath\n# @toolbar\n\nfrom __future__ import print_function\nfrom ghidra.program.model.symbol import SourceType\nfrom ghidra.program.model.listing import Function\n\nprogram = currentProgram\nprint(\"[+] Program: {{}}\".format(program.getName()))\nprint(\"[+] Language: {{}}\".format(program.getLanguageID()))\nprint(\"[+] Image base: 0x{{:x}}\".format(program.getImageBase().getOffset()))\n\n# Dump every exported function + call graph neighbors\nfm = program.getFunctionManager()\nprint(\"[+] Functions: {{}}\".format(fm.getFunctionCount()))\nfor f in fm.getFunctions(True):\n    name = f.getName()\n    if not f.isThunk() and f.isExternal() is False:\n        print(\"fn {{}} @ {{}}\".format(name, f.getEntryPoint()))\n\n# Dump external imports (likely interesting APIs)\nst = program.getSymbolTable()\nfor sym in st.getExternalSymbols():\n    print(\"extern {{}} <- {{}}\".format(sym.getName(), sym.getAddress()))\n\nprint(\"[+] Done.\")\n"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "bin_r2_script",
+   "name": "binary",
+   "args": {
+    "binary": "/workspace/a"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "source": "# radare2 recon script — paste into `r2 -i`\n# Usage: r2 -q -i r2_recon.r2 /workspace/a\naaa\n?e === info\ni\n?e === sections\niS\n?e === strings (filtered)\niz~http|sk_|AKIA|api_key|password|secret|BEGIN|eyJ|JWT\n?e === imports\nii\n?e === exports\niE\n?e === symbols (top 50)\nis~FUNC[:50]\n?e === functions (head)\nafl[:50]\n?e === xrefs to system/execve\naxt sym.imp.system\naxt sym.imp.execve\naxt sym.imp.popen\n?e === hashed entry\npvj\n"
+    },
+    "files_after": {}
+   }
+  }
+ ]
+}

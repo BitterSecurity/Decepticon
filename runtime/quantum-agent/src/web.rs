@@ -358,6 +358,7 @@ pub fn public_web_tools(sandbox: PublicWebSandboxRef) -> Vec<ToolRef> {
 }
 
 pub mod jwt;
+pub mod oauth;
 
 #[cfg(test)]
 mod tests;

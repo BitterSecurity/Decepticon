@@ -1,0 +1,6917 @@
+{
+ "units": {
+  "json_loads": [
+   {
+    "args": [
+     ""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "  "
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "\n x"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 2 column 2 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "{"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "{ "
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting property name enclosed in double quotes: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "{x"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "{'a':1}"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting ':' delimiter: line 1 column 5 (char 4)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\" 1"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting ':' delimiter: line 1 column 6 (char 5)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 6 (char 5)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\": ]"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 7 (char 6)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":1"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting ',' delimiter: line 1 column 7 (char 6)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":1 x"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting ',' delimiter: line 1 column 8 (char 7)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":1,"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting property name enclosed in double quotes: line 1 column 8 (char 7)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":1 , }"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Illegal trailing comma before end of object: line 1 column 8 (char 7)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":1,\n x}"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting property name enclosed in double quotes: line 2 column 2 (char 9)"
+    }
+   },
+   {
+    "args": [
+     "["
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "[ "
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "[1"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting ',' delimiter: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "[1 2]"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting ',' delimiter: line 1 column 4 (char 3)"
+    }
+   },
+   {
+    "args": [
+     "[1,"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 4 (char 3)"
+    }
+   },
+   {
+    "args": [
+     "[1, ]"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Illegal trailing comma before end of array: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "[,1]"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "[]]"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "\"a"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "\"a\\"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "\"\\x\""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Invalid \\escape: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "\"é\\u12\""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Invalid \\uXXXX escape: line 1 column 4 (char 3)"
+    }
+   },
+   {
+    "args": [
+     "\"\\u12g4\""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "\"\\u\""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "\"a\nb\""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Invalid control character at: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "\"a\tb\""
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Invalid control character at: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "01"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "-"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "-a"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "1."
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "1.e5"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "1e"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "1e+"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 2 (char 1)"
+    }
+   },
+   {
+    "args": [
+     "1.5E3"
+    ],
+    "expected": 1500.0
+   },
+   {
+    "args": [
+     "-0"
+    ],
+    "expected": 0
+   },
+   {
+    "args": [
+     "1.50"
+    ],
+    "expected": 1.5
+   },
+   {
+    "args": [
+     "tru"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "truex"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 5 (char 4)"
+    }
+   },
+   {
+    "args": [
+     "nul"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "+1"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     ".5"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "1 2"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 3 (char 2)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":[1,{\"b\":\"c}"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Unterminated string starting at: line 1 column 14 (char 13)"
+    }
+   },
+   {
+    "args": [
+     "﻿{}"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "é\n\né"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "[1]\n\n x"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 3 column 2 (char 6)"
+    }
+   },
+   {
+    "args": [
+     "{\"a\":1}{\"b\":2}"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Extra data: line 1 column 8 (char 7)"
+    }
+   },
+   {
+    "args": [
+     "'a'"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)"
+    }
+   },
+   {
+    "args": [
+     "[\"a\" \"b\"]"
+    ],
+    "expected": {
+     "raises": "JSONDecodeError",
+     "message": "Expecting ',' delimiter: line 1 column 6 (char 5)"
+    }
+   },
+   {
+    "args": [
+     "[true,false,null]"
+    ],
+    "expected": [
+     true,
+     false,
+     null
+    ]
+   },
+   {
+    "args": [
+     "{\"é\":\"\\u00e9\\n\"}"
+    ],
+    "expected": {
+     "é": "é\n"
+    }
+   }
+  ],
+  "evaluate_target": [
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "example.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'example.com' matches in-scope entry 'example.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "EXAMPLE.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'EXAMPLE.com' matches in-scope entry 'example.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "example.com."
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'example.com.' matches in-scope entry 'example.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "a.b.example.com"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'a.b.example.com' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "notexample.com"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'notexample.com' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "10.0.0.1"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.0.0.1' matches in-scope entry '10.0.0.0/24'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "10.0.1.1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.1.1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "10.0.0.7"
+    ],
+    "expected": [
+     false,
+     "OUT_OF_SCOPE",
+     "'10.0.0.7' matches out-of-scope entry '10.0.0.7'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "10.0.0.200"
+    ],
+    "expected": [
+     false,
+     "OUT_OF_SCOPE",
+     "'10.0.0.200' matches out-of-scope entry '10.0.0.128/255.255.255.128'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "10.0.0.9"
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'10.0.0.9' matches forbidden destination '10.0.0.9'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "x.bad.example.com"
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'x.bad.example.com' matches forbidden destination '*.bad.example.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "admin.example.com"
+    ],
+    "expected": [
+     false,
+     "OUT_OF_SCOPE",
+     "'admin.example.com' matches out-of-scope entry 'admin.example.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "admin.example.com."
+    ],
+    "expected": [
+     false,
+     "OUT_OF_SCOPE",
+     "'admin.example.com.' matches out-of-scope entry 'admin.example.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "deny.example.com"
+    ],
+    "expected": [
+     false,
+     "OUT_OF_SCOPE",
+     "'deny.example.com' matches out-of-scope entry 'https://deny.example.com/any/path?q'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'2001:db8::1' matches in-scope entry '2001:db8::/32'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "2001:db9::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db9::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "app.test"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'app.test' matches in-scope entry 'https://app.test/'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "web.test"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'web.test' matches in-scope entry 'http://web.test:80'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "p.test"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'p.test' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "INVALID_TARGET",
+     "empty target host; refusing egress (fail-closed)"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     " "
+    ],
+    "expected": [
+     false,
+     "INVALID_TARGET",
+     "empty target host; refusing egress (fail-closed)"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "169.254.169.254"
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'169.254.169.254' matches forbidden destination '169.254.169.254'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "fd00:ec2::254"
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'fd00:ec2::254' matches forbidden destination 'fd00:ec2::254'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "metadata.google.internal"
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'metadata.google.internal' matches forbidden destination 'metadata.google.internal'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "evil.gov"
+    ],
+    "expected": [
+     false,
+     "SENSITIVE_TLD",
+     "'evil.gov' is on the high-collateral '.gov' TLD; set allow_sensitive_tlds to scope it deliberately"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "it's.example.org"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "\"it's.example.org\" matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "example.com",
+        "*.example.com",
+        "10.0.0.0/24",
+        "2001:db8::/32",
+        "https://app.test/",
+        "https://app.test:8443/",
+        "http://web.test:80",
+        "https://p.test/path"
+       ],
+       "out_of_scope": [
+        "admin.example.com",
+        "https://deny.example.com/any/path?q",
+        "10.0.0.7",
+        "10.0.0.128/255.255.255.128"
+       ],
+       "forbidden_destinations": [
+        "*.bad.example.com",
+        "",
+        "10.0.0.9",
+        7
+       ]
+      }
+     },
+     "q\"'.org"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'q\"\\'.org' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "x.gov"
+    ],
+    "expected": [
+     false,
+     "SENSITIVE_TLD",
+     "'x.gov' is on the high-collateral '.gov' TLD; set allow_sensitive_tlds to scope it deliberately"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "x.gov:443"
+    ],
+    "expected": [
+     false,
+     "SENSITIVE_TLD",
+     "'x.gov:443' is on the high-collateral '.gov' TLD; set allow_sensitive_tlds to scope it deliberately"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "x.MIL"
+    ],
+    "expected": [
+     false,
+     "SENSITIVE_TLD",
+     "'x.MIL' is on the high-collateral '.mil' TLD; set allow_sensitive_tlds to scope it deliberately"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "x.int."
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'x.int.' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "1.2.3.4"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'1.2.3.4' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "169.254.169.254"
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'169.254.169.254' matches forbidden destination '169.254.169.254'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "metadata.google.internal."
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'metadata.google.internal.' matches forbidden destination 'metadata.google.internal'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "100.100.100.200"
+    ],
+    "expected": [
+     false,
+     "FORBIDDEN_DESTINATION",
+     "'100.100.100.200' matches forbidden destination '100.100.100.200'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'a.com' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_cloud_metadata": true,
+       "allow_sensitive_tlds": true
+      }
+     },
+     "x.gov"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'x.gov' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_cloud_metadata": true,
+       "allow_sensitive_tlds": true
+      }
+     },
+     "169.254.169.254"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'169.254.169.254' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_cloud_metadata": "false"
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_cloud_metadata": 1
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_cloud_metadata": null
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_sensitive_tlds": "false"
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_sensitive_tlds": 1
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "*"
+       ],
+       "allow_sensitive_tlds": null
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {},
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {},
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     [],
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     [],
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     "{bad",
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     "{bad",
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": []
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": []
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {}
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {}
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": []
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": []
+      }
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "out_of_scope": [
+        "x.com"
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE has an empty in_scope allowlist; refusing target egress (fail-closed). Add at least one authorized in_scope target to plan/roe.json."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "out_of_scope": [
+        "x.com"
+       ]
+      }
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "INVALID_TARGET",
+     "empty target host; refusing egress (fail-closed)"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "forbidden_command_patterns": [
+        "rm"
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE has an empty in_scope allowlist; refusing target egress (fail-closed). Add at least one authorized in_scope target to plan/roe.json."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "forbidden_command_patterns": [
+        "rm"
+       ]
+      }
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "INVALID_TARGET",
+     "empty target host; refusing egress (fail-closed)"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": "a.com"
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": "a.com"
+      }
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "  ",
+        3,
+        null
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "  ",
+        3,
+        null
+       ]
+      }
+     },
+     ""
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'a.com' matches in-scope entry 'a.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "10.9.9.9"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.9.9.9' matches in-scope entry '10.0.0.0/8'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "x.g.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'x.g.com' matches in-scope entry '*.g.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "b.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'b.com' matches in-scope entry 'b.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "x.h.com"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'x.h.com' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "*.h.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'*.h.com' matches in-scope entry '*.h.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "c.com"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'c.com' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "d.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'d.com' matches in-scope entry 'https://d.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "5"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'5' matches in-scope entry '5'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "bad"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'bad' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "e.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'e.com' matches in-scope entry 'e.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        {
+         "target": "a.com"
+        },
+        {
+         "target": "10.0.0.0/8",
+         "type": "cidr"
+        },
+        {
+         "target": "*.g.com",
+         "type": "domain-glob"
+        },
+        {
+         "target": "b.com",
+         "type": "host"
+        },
+        {
+         "target": "*.h.com",
+         "type": "host"
+        },
+        {
+         "target": "https://c.com",
+         "type": "cidr"
+        },
+        {
+         "target": "https://d.com",
+         "type": "host"
+        },
+        {
+         "type": "host"
+        },
+        {
+         "target": 5
+        },
+        {
+         "target": "bad",
+         "type": "cidr"
+        },
+        {
+         "target": "e.com",
+         "type": null
+        },
+        {
+         "target": "https://u:p@f.com/"
+        }
+       ]
+      }
+     },
+     "f.com"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'f.com' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.5/24"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.0.0.77' matches in-scope entry '10.0.0.5/24'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.5/24"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.5/24"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.5/24"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.5/24"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.255.255.0"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.0.0.77' matches in-scope entry '10.0.0.0/255.255.255.0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.255.255.0"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.255.255.0"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.255.255.0"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.255.255.0"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.255"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.0.0.77' matches in-scope entry '10.0.0.0/0.0.0.255'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.255"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.255"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.255"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.255"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.0"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.0.0.77' matches in-scope entry '10.0.0.0/0.0.0.0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.0"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.1.2.3' matches in-scope entry '10.0.0.0/0.0.0.0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.0"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.0"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/0.0.0.0"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.0.255.0"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.0.255.0"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.0.255.0"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.0.255.0"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/255.0.255.0"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/33"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/33"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/33"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/33"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/33"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "0.0.0.0/0"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.0.0.77' matches in-scope entry '0.0.0.0/0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "0.0.0.0/0"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.1.2.3' matches in-scope entry '0.0.0.0/0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "0.0.0.0/0"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "0.0.0.0/0"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "0.0.0.0/0"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "::/0"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "::/0"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "::/0"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'fe80::1' matches in-scope entry '::/0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "::/0"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'fe80::1%eth0' matches in-scope entry '::/0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "::/0"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'2001:db8::1' matches in-scope entry '::/0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%eth0"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%eth0"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%eth0"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'fe80::1' matches in-scope entry 'fe80::1%eth0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%eth0"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'fe80::1%eth0' matches in-scope entry 'fe80::1%eth0'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%eth0"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%25eth0/64"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%25eth0/64"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%25eth0/64"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'fe80::1' matches in-scope entry 'fe80::1%25eth0/64'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%25eth0/64"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'fe80::1%eth0' matches in-scope entry 'fe80::1%25eth0/64'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "fe80::1%25eth0/64"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/08"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.0.0.77' matches in-scope entry '10.0.0.0/08'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/08"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'10.1.2.3' matches in-scope entry '10.0.0.0/08'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/08"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/08"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/08"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "010.0.0.1"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "010.0.0.1"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "010.0.0.1"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "010.0.0.1"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "010.0.0.1"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/24/1"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/24/1"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/24/1"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/24/1"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "10.0.0.0/24/1"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "2001:db8::/ffff::"
+       ]
+      }
+     },
+     "10.0.0.77"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.0.0.77' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "2001:db8::/ffff::"
+       ]
+      }
+     },
+     "10.1.2.3"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'10.1.2.3' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "2001:db8::/ffff::"
+       ]
+      }
+     },
+     "fe80::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "2001:db8::/ffff::"
+       ]
+      }
+     },
+     "fe80::1%eth0"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'fe80::1%eth0' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "2001:db8::/ffff::"
+       ]
+      }
+     },
+     "2001:db8::1"
+    ],
+    "expected": [
+     false,
+     "NOT_IN_SCOPE",
+     "'2001:db8::1' matches no in-scope entry"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "2026-01-02T00:00:00+02:00"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'a.com' matches in-scope entry 'a.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "2026-01-02 00:00+00:00"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'a.com' matches in-scope entry 'a.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "2026-01-01T00:00:00Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-02T00:00:00Z",
+         "end": "2026-01-01T00:00:00Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00",
+         "end": "2026-01-02T00:00:00"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "soon"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": 3
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": null,
+         "end": "2026-01-01T00:00:00Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "2026-1-2T00:00:00Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "2026-01-02T00:00:60Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "2026-13-02T00:00:00Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": "2026-01-02T00:00:00.123Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'a.com' matches in-scope entry 'a.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "authorized_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z",
+         "end": " 2026-01-02T00:00:00Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": null
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": {}
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": "x"
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": [
+        [
+         "2026-01-01T00:00:00Z",
+         "2026-01-02T00:00:00Z"
+        ]
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'a.com' matches in-scope entry 'a.com'"
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": [
+        [
+         "2026-01-01T00:00:00Z"
+        ]
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": [
+        3
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": [
+        {
+         "start": "2026-01-01T00:00:00Z"
+        }
+       ]
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     false,
+     "ROE_CONFIG_MISSING",
+     "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target."
+    ]
+   },
+   {
+    "args": [
+     {
+      "machine_enforcement": {
+       "in_scope": [
+        "a.com"
+       ],
+       "blackout_windows": []
+      }
+     },
+     "a.com"
+    ],
+    "expected": [
+     true,
+     "IN_SCOPE",
+     "'a.com' matches in-scope entry 'a.com'"
+    ]
+   }
+  ],
+  "hostname": [
+   {
+    "args": [
+     "https://A.b:8/x"
+    ],
+    "expected": "a.b"
+   },
+   {
+    "args": [
+     "//h/p"
+    ],
+    "expected": "h"
+   },
+   {
+    "args": [
+     "h"
+    ],
+    "expected": ""
+   },
+   {
+    "args": [
+     "http://u:p@H:1/"
+    ],
+    "expected": "h"
+   },
+   {
+    "args": [
+     "http://[2001:DB8::1]:9/"
+    ],
+    "expected": "2001:db8::1"
+   },
+   {
+    "args": [
+     "http://[fe80::1%Eth0]/"
+    ],
+    "expected": "fe80::1%Eth0"
+   },
+   {
+    "args": [
+     "http://[bad"
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "Invalid IPv6 URL"
+    }
+   },
+   {
+    "args": [
+     "http://a@b@c/"
+    ],
+    "expected": "c"
+   },
+   {
+    "args": [
+     "  http://x\n.com/"
+    ],
+    "expected": "x.com"
+   },
+   {
+    "args": [
+     "http://x\\@good/"
+    ],
+    "expected": "good"
+   },
+   {
+    "args": [
+     "http://good\\.evil/"
+    ],
+    "expected": "good\\.evil"
+   },
+   {
+    "args": [
+     "http://ａ.com/"
+    ],
+    "expected": "ａ.com"
+   },
+   {
+    "args": [
+     "http://a℀b/"
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "netloc 'a℀b' contains invalid characters under NFKC normalization"
+    }
+   },
+   {
+    "args": [
+     "http:///x"
+    ],
+    "expected": ""
+   },
+   {
+    "args": [
+     "1http://x/"
+    ],
+    "expected": ""
+   },
+   {
+    "args": [
+     "http://x:y:z/"
+    ],
+    "expected": "x"
+   },
+   {
+    "args": [
+     "http://h?x@y"
+    ],
+    "expected": "h"
+   },
+   {
+    "args": [
+     "http://h#x@y"
+    ],
+    "expected": "h"
+   },
+   {
+    "args": [
+     "HTTP://É.com/"
+    ],
+    "expected": "é.com"
+   },
+   {
+    "args": [
+     "http://[1.2.3.4]/"
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "An IPv4 address cannot be in brackets"
+    }
+   },
+   {
+    "args": [
+     "http://a[::1]/"
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "Invalid IPv6 URL"
+    }
+   },
+   {
+    "args": [
+     "http://[v1.a]/"
+    ],
+    "expected": "v1.a"
+   },
+   {
+    "args": [
+     "http://:80/"
+    ],
+    "expected": ""
+   }
+  ],
+  "url_join": [
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     ""
+    ],
+    "expected": "http://a.test/b/c?q=1#f"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "d"
+    ],
+    "expected": "http://a.test/b/d"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "/d"
+    ],
+    "expected": "http://a.test/d"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "//h2/x"
+    ],
+    "expected": "http://h2/x"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "?y=2"
+    ],
+    "expected": "http://a.test/b/c?y=2"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "#g"
+    ],
+    "expected": "http://a.test/b/c?q=1#g"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "../d"
+    ],
+    "expected": "http://a.test/d"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "../../../d"
+    ],
+    "expected": "http://a.test/d"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "./"
+    ],
+    "expected": "http://a.test/b/"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     ".."
+    ],
+    "expected": "http://a.test/"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "."
+    ],
+    "expected": "http://a.test/b/"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "d/"
+    ],
+    "expected": "http://a.test/b/d/"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "d//e"
+    ],
+    "expected": "http://a.test/b/d/e"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "/a//b"
+    ],
+    "expected": "http://a.test/a//b"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "https://o.test"
+    ],
+    "expected": "https://o.test"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "HTTP://o.test/x"
+    ],
+    "expected": "http://o.test/x"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "http:d"
+    ],
+    "expected": "http://a.test/b/d"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "mailto:x"
+    ],
+    "expected": "mailto:x"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "d;p"
+    ],
+    "expected": "http://a.test/b/d;p"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "d;p?q"
+    ],
+    "expected": "http://a.test/b/d;p?q"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     ";p"
+    ],
+    "expected": "http://a.test/b/;p"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "/x/../y"
+    ],
+    "expected": "http://a.test/y"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "/./z"
+    ],
+    "expected": "http://a.test/z"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "a/./b/../c"
+    ],
+    "expected": "http://a.test/b/a/c"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "?"
+    ],
+    "expected": "http://a.test/b/c?q=1"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "http://[bad"
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "Invalid IPv6 URL"
+    }
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "x:y"
+    ],
+    "expected": "x:y"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "http://o.test/a;"
+    ],
+    "expected": "http://o.test/a"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "//"
+    ],
+    "expected": "http://a.test/b/c?q=1"
+   },
+   {
+    "args": [
+     "http://a.test/b/c?q=1#f",
+     "/a b"
+    ],
+    "expected": "http://a.test/a b"
+   },
+   {
+    "args": [
+     "http://a.test",
+     "x"
+    ],
+    "expected": "http://a.test/x"
+   },
+   {
+    "args": [
+     "http://a.test/",
+     "x"
+    ],
+    "expected": "http://a.test/x"
+   },
+   {
+    "args": [
+     "http://a.test/b/",
+     "x"
+    ],
+    "expected": "http://a.test/b/x"
+   },
+   {
+    "args": [
+     "http://a.test/b;p",
+     "?q=1"
+    ],
+    "expected": "http://a.test/b;p?q=1"
+   },
+   {
+    "args": [
+     "http://a.test/b;p",
+     ""
+    ],
+    "expected": "http://a.test/b;p"
+   },
+   {
+    "args": [
+     "http://a.test/b//c",
+     "x"
+    ],
+    "expected": "http://a.test/b/x"
+   },
+   {
+    "args": [
+     "https://a.test/x",
+     "//b.test:9/?q"
+    ],
+    "expected": "https://b.test:9/?q"
+   },
+   {
+    "args": [
+     "http://a.test/b;p/d",
+     "?q"
+    ],
+    "expected": "http://a.test/b;p/d?q"
+   },
+   {
+    "args": [
+     "http://a.test/b;p/d;r",
+     "#g"
+    ],
+    "expected": "http://a.test/b;p/d;r#g"
+   },
+   {
+    "args": [
+     "http://a.test/x",
+     "e;f/g;h"
+    ],
+    "expected": "http://a.test/e;f/g;h"
+   },
+   {
+    "args": [
+     "http://a.test/x",
+     "//h2/e;f/g;"
+    ],
+    "expected": "http://h2/e;f/g"
+   }
+  ],
+  "httpx_url": [
+   {
+    "args": [
+     "http://A.test"
+    ],
+    "expected": "http://a.test"
+   },
+   {
+    "args": [
+     "http://a.test/"
+    ],
+    "expected": "http://a.test/"
+   },
+   {
+    "args": [
+     "HTTP://a.test:80/x"
+    ],
+    "expected": "http://a.test:80/x"
+   },
+   {
+    "args": [
+     "https://a.test:443"
+    ],
+    "expected": "https://a.test"
+   },
+   {
+    "args": [
+     "https://a.test:8443/"
+    ],
+    "expected": "https://a.test:8443/"
+   },
+   {
+    "args": [
+     "http://a.test:443/"
+    ],
+    "expected": "http://a.test:443/"
+   },
+   {
+    "args": [
+     "http://a.test/a b"
+    ],
+    "expected": "http://a.test/a%20b"
+   },
+   {
+    "args": [
+     "http://a.test/é?é=ü#é"
+    ],
+    "expected": "http://a.test/%C3%A9?%C3%A9=%C3%BC#%C3%A9"
+   },
+   {
+    "args": [
+     "http://a.test/%zz%41"
+    ],
+    "expected": "http://a.test/%zz%41"
+   },
+   {
+    "args": [
+     "http://a.test/a/../b/./c"
+    ],
+    "expected": "http://a.test/b/c"
+   },
+   {
+    "args": [
+     "http://a.test/../.."
+    ],
+    "expected": "http://a.test"
+   },
+   {
+    "args": [
+     "http://a.test?x=1 2&y='"
+    ],
+    "expected": "http://a.test?x=1%202&y='"
+   },
+   {
+    "args": [
+     "http://a.test/\"<>`{}|\\^"
+    ],
+    "expected": "http://a.test/%22%3C%3E%60%7B%7D|\\^"
+   },
+   {
+    "args": [
+     "http://u:p@a.test/"
+    ],
+    "expected": "http://u:p@a.test/"
+   },
+   {
+    "args": [
+     "http://u:p w@a.test/"
+    ],
+    "expected": "http://u:p%20w@a.test/"
+   },
+   {
+    "args": [
+     "http://é.test/"
+    ],
+    "expected": "http://xn--9ca.test/"
+   },
+   {
+    "args": [
+     "http://1.2.3.4/"
+    ],
+    "expected": "http://1.2.3.4/"
+   },
+   {
+    "args": [
+     "http://1.2.3.400/"
+    ],
+    "expected": {
+     "raises": "InvalidURL",
+     "message": "Invalid IPv4 address: '1.2.3.400'"
+    }
+   },
+   {
+    "args": [
+     "http://1.2.3/"
+    ],
+    "expected": "http://1.2.3/"
+   },
+   {
+    "args": [
+     "http://[::1]:80/x"
+    ],
+    "expected": "http://[::1]/x"
+   },
+   {
+    "args": [
+     "http://[::zz]/"
+    ],
+    "expected": {
+     "raises": "InvalidURL",
+     "message": "Invalid IPv6 address: '[::zz]'"
+    }
+   },
+   {
+    "args": [
+     "http://a.test:99999/"
+    ],
+    "expected": "http://a.test:99999/"
+   },
+   {
+    "args": [
+     "http://a.test:abc/"
+    ],
+    "expected": {
+     "raises": "InvalidURL",
+     "message": "Invalid port: 'abc'"
+    }
+   },
+   {
+    "args": [
+     "http://a.test:/"
+    ],
+    "expected": "http://a.test/"
+   },
+   {
+    "args": [
+     "http://a\n.test/"
+    ],
+    "expected": {
+     "raises": "InvalidURL",
+     "message": "Invalid non-printable ASCII character in URL, '\\n' at position 8."
+    }
+   },
+   {
+    "args": [
+     "http://a b.test/"
+    ],
+    "expected": "http://a%20b.test/"
+   },
+   {
+    "args": [
+     "a.test"
+    ],
+    "expected": "a.test"
+   },
+   {
+    "args": [
+     "a.test/x"
+    ],
+    "expected": "a.test/x"
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": ""
+   },
+   {
+    "args": [
+     "//a.test/x"
+    ],
+    "expected": "//a.test/x"
+   },
+   {
+    "args": [
+     "/x/../y"
+    ],
+    "expected": "/x/../y"
+   },
+   {
+    "args": [
+     "ftp://a.test:21/"
+    ],
+    "expected": "ftp://a.test/"
+   },
+   {
+    "args": [
+     "mailto:x"
+    ],
+    "expected": "mailto:x"
+   },
+   {
+    "args": [
+     "http:"
+    ],
+    "expected": "http:"
+   },
+   {
+    "args": [
+     "http:///x"
+    ],
+    "expected": "http:/x"
+   },
+   {
+    "args": [
+     "http://a_b.test/"
+    ],
+    "expected": "http://a_b.test/"
+   },
+   {
+    "args": [
+     "http://a.test/?"
+    ],
+    "expected": "http://a.test/?"
+   },
+   {
+    "args": [
+     "http://a.test/#"
+    ],
+    "expected": "http://a.test/#"
+   },
+   {
+    "args": [
+     "1x:y"
+    ],
+    "expected": "1x:y"
+   },
+   {
+    "args": [
+     ":x"
+    ],
+    "expected": "x"
+   },
+   {
+    "args": [
+     "////x"
+    ],
+    "expected": {
+     "raises": "InvalidURL",
+     "message": "Relative URLs cannot have a path starting with '//'"
+    }
+   },
+   {
+    "args": [
+     "//"
+    ],
+    "expected": ""
+   },
+   {
+    "args": [
+     "///x"
+    ],
+    "expected": "/x"
+   },
+   {
+    "args": [
+     "http://xn--a.test/"
+    ],
+    "expected": "http://xn--a.test/"
+   },
+   {
+    "args": [
+     "http://a.test\\@b.test/"
+    ],
+    "expected": "http://a.test%5C@b.test/"
+   },
+   {
+    "args": [
+     "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "expected": {
+     "raises": "InvalidURL",
+     "message": "URL too long"
+    }
+   }
+  ],
+  "search": [
+   {
+    "args": [
+     "\\bkey\\b",
+     "key"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "a key."
+    ],
+    "expected": [
+     2,
+     5
+    ]
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "ékey key"
+    ],
+    "expected": [
+     5,
+     8
+    ]
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "ékey"
+    ],
+    "expected": [
+     2,
+     5
+    ]
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "api_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "APİ_KEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "apı_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "xKEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "\u001cx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "  x"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "x\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "x\n\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "İ"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "ſx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "K"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "²"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "‍key"
+    ],
+    "expected": [
+     1,
+     4
+    ]
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "ISſ is"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\bkey\\b",
+     "ıs"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\w+",
+     "key"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "a key."
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "ékey key"
+    ],
+    "expected": [
+     0,
+     4
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "ékey"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "api_key"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "APİ_KEY"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "apı_key"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "xKEY"
+    ],
+    "expected": [
+     0,
+     4
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "\u001cx"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "  x"
+    ],
+    "expected": [
+     2,
+     3
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "x\n"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "x\n\n"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "İ"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "ſx"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "K"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "²"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "‍key"
+    ],
+    "expected": [
+     1,
+     4
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "ISſ is"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "\\w+",
+     "ıs"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "key"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "a key."
+    ],
+    "expected": [
+     2,
+     6
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "ékey key"
+    ],
+    "expected": [
+     5,
+     8
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "ékey"
+    ],
+    "expected": [
+     2,
+     5
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "api_key"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "APİ_KEY"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "apı_key"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "xKEY"
+    ],
+    "expected": [
+     0,
+     4
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "\u001cx"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "  x"
+    ],
+    "expected": [
+     2,
+     3
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "x\n"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "x\n\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "İ"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "ſx"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "K"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "²"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "‍key"
+    ],
+    "expected": [
+     1,
+     4
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "ISſ is"
+    ],
+    "expected": [
+     4,
+     6
+    ]
+   },
+   {
+    "args": [
+     "[\\w.-]+$",
+     "ıs"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "a key."
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "ékey key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "ékey"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "api_key"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "APİ_KEY"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "apı_key"
+    ],
+    "expected": [
+     0,
+     7
+    ]
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "xKEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "\u001cx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "  x"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "x\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "x\n\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "İ"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "ſx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "K"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "²"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "‍key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "ISſ is"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bapi_key\\b",
+     "ıs"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "key"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "a key."
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "ékey key"
+    ],
+    "expected": [
+     1,
+     4
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "ékey"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "api_key"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "APİ_KEY"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "apı_key"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "xKEY"
+    ],
+    "expected": [
+     0,
+     4
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "\u001cx"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "  x"
+    ],
+    "expected": [
+     2,
+     3
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "x\n"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "x\n\n"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "İ"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "ſx"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "K"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "²"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "‍key"
+    ],
+    "expected": [
+     1,
+     4
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "ISſ is"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "(?i)[a-z]+",
+     "ıs"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "\\s+x",
+     "key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "a key."
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "ékey key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "ékey"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "api_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "APİ_KEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "apı_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "xKEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "\u001cx"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "\\s+x",
+     "  x"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "\\s+x",
+     "x\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "x\n\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "İ"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "ſx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "K"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "²"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "‍key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "ISſ is"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "\\s+x",
+     "ıs"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "a key."
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "ékey key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "ékey"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "api_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "APİ_KEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "apı_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "xKEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "\u001cx"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "  x"
+    ],
+    "expected": [
+     0,
+     3
+    ]
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "x\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "x\n\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "İ"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "ſx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "K"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "²"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "‍key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "ISſ is"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[\\s,]+x",
+     "ıs"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "a key."
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "ékey key"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "ékey"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "api_key"
+    ],
+    "expected": [
+     3,
+     4
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "APİ_KEY"
+    ],
+    "expected": [
+     3,
+     4
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "apı_key"
+    ],
+    "expected": [
+     3,
+     4
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "xKEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "\u001cx"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "  x"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "x\n"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "x\n\n"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "İ"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "ſx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "K"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "²"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "‍key"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "ISſ is"
+    ],
+    "expected": [
+     3,
+     4
+    ]
+   },
+   {
+    "args": [
+     "(?i)[^a-z]",
+     "ıs"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "a key."
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "ékey key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "ékey"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "api_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "APİ_KEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "apı_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "xKEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "\u001cx"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "x$",
+     "  x"
+    ],
+    "expected": [
+     2,
+     3
+    ]
+   },
+   {
+    "args": [
+     "x$",
+     "x\n"
+    ],
+    "expected": [
+     0,
+     1
+    ]
+   },
+   {
+    "args": [
+     "x$",
+     "x\n\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "İ"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "ſx"
+    ],
+    "expected": [
+     1,
+     2
+    ]
+   },
+   {
+    "args": [
+     "x$",
+     "K"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "²"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "‍key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "ISſ is"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "x$",
+     "ıs"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "a key."
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "ékey key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "ékey"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "api_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "APİ_KEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "apı_key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "xKEY"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "\u001cx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "  x"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "x\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "x\n\n"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "İ"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "ſx"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "K"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "²"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "‍key"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "ISſ is"
+    ],
+    "expected": [
+     4,
+     6
+    ]
+   },
+   {
+    "args": [
+     "(?i)\\bis\\b",
+     "ıs"
+    ],
+    "expected": [
+     0,
+     2
+    ]
+   }
+  ],
+  "split_lines": [
+   {
+    "args": [
+     ""
+    ],
+    "expected": []
+   },
+   {
+    "args": [
+     "a"
+    ],
+    "expected": [
+     "a"
+    ]
+   },
+   {
+    "args": [
+     "a\n"
+    ],
+    "expected": [
+     "a"
+    ]
+   },
+   {
+    "args": [
+     "\n"
+    ],
+    "expected": [
+     ""
+    ]
+   },
+   {
+    "args": [
+     "a\r\nb\rc\u000bd\fe\u001cf\u001dg\u001ehi j k"
+    ],
+    "expected": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "f",
+     "g",
+     "h",
+     "i",
+     "j",
+     "k"
+    ]
+   },
+   {
+    "args": [
+     "\n\n"
+    ],
+    "expected": [
+     "",
+     ""
+    ]
+   },
+   {
+    "args": [
+     "a\u001fb"
+    ],
+    "expected": [
+     "a\u001fb"
+    ]
+   }
+  ]
+ }
+}

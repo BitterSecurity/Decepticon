@@ -375,7 +375,7 @@ trait ObservationStore: Send + Sync {
 
 /// Internal bridge for parser results. The Neo4j store still owns batch
 /// validation and the single transaction; callers cannot supply provenance.
-pub(super) trait IngestWriter: Send + Sync {
+pub(crate) trait IngestWriter: Send + Sync {
     fn record_parsed<'a>(
         &'a self,
         observations: &'a [Value],
@@ -405,6 +405,55 @@ impl IngestWriter for Neo4jObservationStore {
             episode,
         ))
     }
+}
+
+/// Start of the error for an unset Neo4j connection, as `KGStoreConfigError`
+/// words it.
+pub(crate) const MISSING_ENV: &str = "KGStore missing required env vars: ";
+
+/// Connects on the first write, so tools can be built before Neo4j is up.
+#[derive(Default)]
+pub(crate) struct LazyObservationStore {
+    inner: tokio::sync::OnceCell<Neo4jObservationStore>,
+}
+
+impl IngestWriter for LazyObservationStore {
+    fn record_parsed<'a>(
+        &'a self,
+        observations: &'a [Value],
+        engagement: &'a str,
+        created_by: &'a str,
+        episode: &'a str,
+    ) -> Fut<'a, Result<Value, String>> {
+        Box::pin(async move {
+            let missing: Vec<_> = [
+                "DECEPTICON_NEO4J_URI",
+                "DECEPTICON_NEO4J_USER",
+                "DECEPTICON_NEO4J_PASSWORD",
+            ]
+            .into_iter()
+            .filter(|key| std::env::var(key).map_or(true, |value| value.trim().is_empty()))
+            .collect();
+            if !missing.is_empty() {
+                return Err(format!("{MISSING_ENV}{}", missing.join(", ")));
+            }
+            let store = self
+                .inner
+                .get_or_try_init(Neo4jObservationStore::from_env)
+                .await?;
+            store
+                .record_parsed(observations, engagement, created_by, episode)
+                .await
+        })
+    }
+}
+
+/// The node and edge rows the store would write for `observations`.
+#[cfg(test)]
+pub(crate) fn rows_for_test(observations: &[Value]) -> Value {
+    let batch = ObservationBatch::from_items(observations).expect("valid batch");
+    Neo4jObservationStore::check_kinds(&batch).expect("canonical kinds");
+    json!({"nodes": batch.nodes, "edges": batch.edges})
 }
 
 async fn record_parsed_with_store(

@@ -1,0 +1,487 @@
+{
+ "specs": {
+  "rea_status": {
+   "description": "Check whether the local REA/Ghidra reversing workload is running. Start the reversing workload before opening a binary when it is unavailable.",
+   "properties": {},
+   "required": null
+  },
+  "rea_find_tools": {
+   "description": "Open a binary found in /workspace with REA and search Ghidra-session-available tools. Use a specific query, then cursor to page through all matches. Each tool's complete schema is returned as JSON text; this call preserves the session and pins the binary bytes.",
+   "properties": {
+    "binary_path": {
+     "type": "string"
+    },
+    "query": {
+     "type": "string",
+     "default": ""
+    },
+    "cursor": {
+     "type": "integer",
+     "default": 0
+    },
+    "limit": {
+     "type": "integer",
+     "default": 5
+    }
+   },
+   "required": [
+    "binary_path"
+   ]
+  },
+  "rea_call_tool": {
+   "description": "Call a REA tool discovered by rea_find_tools for a binary in /workspace. Pass the tool's exact name and JSON object arguments. REA Evidence is saved before the result is delivered; the response includes the original structured Evidence or other result and bundle manifest.",
+   "properties": {
+    "binary_path": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "arguments_json": {
+     "type": "string",
+     "default": "{}"
+    }
+   },
+   "required": [
+    "binary_path",
+    "name"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "rea_status",
+   "name": "healthy",
+   "args": {},
+   "response": {
+    "status": 200,
+    "body": "{\"ok\": true, \"n\": 1.50, \"e\": \"é\"}"
+   },
+   "url": "<service>",
+   "reply": "{\"ok\": true, \"n\": 1.5, \"e\": \"é\"}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "rea_status",
+   "name": "prefix and slash",
+   "args": {},
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "url": "<service>/pre//",
+   "reply": "{}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/pre/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "rea_status",
+   "name": "unset",
+   "args": {},
+   "response": null,
+   "url": "unset",
+   "reply": "{\"error\": \"REA reversing workload is not configured\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_status",
+   "name": "empty",
+   "args": {},
+   "response": null,
+   "url": "",
+   "reply": "{\"error\": \"REA reversing workload is not configured\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_status",
+   "name": "error status",
+   "args": {},
+   "response": {
+    "status": 503,
+    "body": "{\"diagnostic\": [\"x\"], \"statusCode\": 1}"
+   },
+   "url": "<service>",
+   "reply": "{\"diagnostic\": [\"x\"], \"statusCode\": 503}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "rea_status",
+   "name": "error list",
+   "args": {},
+   "response": {
+    "status": 500,
+    "body": "[1]"
+   },
+   "url": "<service>",
+   "reply": "[1]",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "rea_status",
+   "name": "redirect",
+   "args": {},
+   "response": {
+    "status": 302,
+    "body": "{}"
+   },
+   "url": "<service>",
+   "reply": "{}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "rea_status",
+   "name": "not json",
+   "args": {},
+   "response": {
+    "status": 502,
+    "body": "<html>"
+   },
+   "url": "<service>",
+   "reply": "{\"error\": \"REA workload unavailable: JSONDecodeError\"}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "rea_status",
+   "name": "dropped",
+   "args": {},
+   "response": {
+    "drop": true
+   },
+   "url": "<service>",
+   "reply": "{\"error\": \"REA workload unavailable: RemoteProtocolError\"}",
+   "requests": [
+    {
+     "method": "GET",
+     "path": "/health",
+     "body": null
+    }
+   ]
+  },
+  {
+   "tool": "rea_status",
+   "name": "refused",
+   "args": {},
+   "response": null,
+   "url": "http://127.0.0.1:9",
+   "reply": "{\"error\": \"REA workload unavailable: ConnectError\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_status",
+   "name": "no scheme",
+   "args": {},
+   "response": null,
+   "url": "rea",
+   "reply": "{\"error\": \"REA workload unavailable: UnsupportedProtocol\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_status",
+   "name": "other scheme",
+   "args": {},
+   "response": null,
+   "url": "ftp://rea",
+   "reply": "{\"error\": \"REA workload unavailable: UnsupportedProtocol\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_find_tools",
+   "name": "defaults",
+   "args": {
+    "binary_path": "/workspace/é"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"total\": 0, \"tools\": []}"
+   },
+   "url": "<service>",
+   "reply": "{\"total\": 0, \"tools\": []}",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/find",
+     "body": {
+      "binary_path": "/workspace/é",
+      "query": "",
+      "cursor": 0,
+      "limit": 5
+     }
+    }
+   ]
+  },
+  {
+   "tool": "rea_find_tools",
+   "name": "schemas become text",
+   "args": {
+    "binary_path": "/workspace/é",
+    "query": "q",
+    "cursor": 20,
+    "limit": 10
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"tools\":[{\"name\":\"a\",\"description\":\"é\",\"inputSchema\":{\"$defs\":{\"x\":[1, 2.0]}}},5,{\"description\":null}],\"nextCursor\":30}"
+   },
+   "url": "<service>",
+   "reply": "{\"tools\": [{\"name\": \"a\", \"description\": \"é\", \"toolSchemaJson\": \"{\\\"name\\\":\\\"a\\\",\\\"description\\\":\\\"é\\\",\\\"inputSchema\\\":{\\\"$defs\\\":{\\\"x\\\":[1,2.0]}}}\"}, {\"name\": null, \"description\": null, \"toolSchemaJson\": \"{\\\"description\\\":null}\"}], \"nextCursor\": 30}",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/find",
+     "body": {
+      "binary_path": "/workspace/é",
+      "query": "q",
+      "cursor": 20,
+      "limit": 10
+     }
+    }
+   ]
+  },
+  {
+   "tool": "rea_find_tools",
+   "name": "tools is not a list",
+   "args": {
+    "binary_path": "/workspace/é"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"tools\": {}}"
+   },
+   "url": "<service>",
+   "reply": "{\"tools\": {}}",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/find",
+     "body": {
+      "binary_path": "/workspace/é",
+      "query": "",
+      "cursor": 0,
+      "limit": 5
+     }
+    }
+   ]
+  },
+  {
+   "tool": "rea_find_tools",
+   "name": "reply is a list",
+   "args": {
+    "binary_path": "/workspace/é"
+   },
+   "response": {
+    "status": 200,
+    "body": "[{\"tools\": []}]"
+   },
+   "url": "<service>",
+   "reply": "[{\"tools\": []}]",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/find",
+     "body": {
+      "binary_path": "/workspace/é",
+      "query": "",
+      "cursor": 0,
+      "limit": 5
+     }
+    }
+   ]
+  },
+  {
+   "tool": "rea_find_tools",
+   "name": "unset",
+   "args": {
+    "binary_path": "/workspace/é"
+   },
+   "response": null,
+   "url": "unset",
+   "reply": "{\"error\": \"REA reversing workload is not configured\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "arguments",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t",
+    "arguments_json": "{\"b\": 1, \"a\": [1.50, \"é\"]}"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"evidence\": {\"id\": \"e\"}}"
+   },
+   "url": "<service>",
+   "reply": "{\"evidence\": {\"id\": \"e\"}}",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/call",
+     "body": {
+      "binary_path": "/workspace/é",
+      "name": "t",
+      "arguments": {
+       "b": 1,
+       "a": [
+        1.5,
+        "é"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "defaults",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t"
+   },
+   "response": {
+    "status": 422,
+    "body": "{\"isError\": true}"
+   },
+   "url": "<service>",
+   "reply": "{\"isError\": true, \"statusCode\": 422}",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/call",
+     "body": {
+      "binary_path": "/workspace/é",
+      "name": "t",
+      "arguments": {}
+     }
+    }
+   ]
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "not json",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t",
+    "arguments_json": "{"
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "url": "<service>",
+   "reply": "{\"error\": \"arguments_json must be valid JSON\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "empty",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t",
+    "arguments_json": ""
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "url": "<service>",
+   "reply": "{\"error\": \"arguments_json must be valid JSON\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "list",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t",
+    "arguments_json": "[]"
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "url": "<service>",
+   "reply": "{\"error\": \"arguments_json must be a JSON object\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "number",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t",
+    "arguments_json": "5"
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "url": "<service>",
+   "reply": "{\"error\": \"arguments_json must be a JSON object\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "nan",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t",
+    "arguments_json": "{\"a\":NaN}"
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "url": "<service>",
+   "reply": "{\"error\": \"REA workload unavailable: ValueError\"}",
+   "requests": []
+  },
+  {
+   "tool": "rea_call_tool",
+   "name": "nan while unset",
+   "args": {
+    "binary_path": "/workspace/é",
+    "name": "t",
+    "arguments_json": "{\"a\":NaN}"
+   },
+   "response": null,
+   "url": "unset",
+   "reply": "{\"error\": \"REA reversing workload is not configured\"}",
+   "requests": []
+  }
+ ]
+}

@@ -1,0 +1,6401 @@
+{
+ "python": [
+  "decepticon.tools.research.osint:OSINT_TOOLS"
+ ],
+ "specs": {
+  "osint_enrich": {
+   "description": "Enrich a domain/host with passive OSINT (ports, certs, DNS, banners).\n\nWHEN TO USE: During passive reconnaissance, before any active scanning,\nto learn what third-party indexes (Shodan / Censys / ZoomEye) already\nknow about a target — open ports, TLS certificates, DNS records, and\nservice banners. The lookup is passive: it never touches the target.\n\nLive sources are queried only when their credentials are present\n(``SHODAN_API_KEY``, ``CENSYS_API_ID`` + ``CENSYS_API_SECRET``,\n``ZOOMEYE_API_KEY``). With no credentials configured the tool returns a\ndeterministic local mock catalog so it stays usable offline.\n\nThe target is checked against the engagement target-scope rules\n(``DECEPTICON_OSINT_SCOPE``); an out-of-scope target is refused before\nany network egress. Every call is logged.\n\nArgs:\n    domain: The target domain or host (scheme/path/port are stripped),\n        e.g. ``\"example.com\"`` or ``\"https://api.example.com:443/\"``.\n\nReturns:\n    JSON object with ``domain``, ``in_scope``, ``sources`` (the sources\n    consulted, ``[\"mock\"]`` offline), ``open_ports``, ``certificates``,\n    ``dns_records``, ``banners``, and an ``errors`` list when a live\n    source fails.",
+   "properties": {
+    "domain": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "domain"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "osint_enrich",
+   "name": "empty",
+   "args": {
+    "domain": ""
+   },
+   "expected": {
+    "output": {
+     "error": "no domain provided"
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "only separators",
+   "args": {
+    "domain": " /x"
+   },
+   "expected": {
+    "output": {
+     "error": "no domain provided"
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "mock",
+   "args": {
+    "domain": "a.test"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain ' HTTPS://API.a.test:443/x?y '",
+   "args": {
+    "domain": " HTTPS://API.a.test:443/x?y "
+   },
+   "expected": {
+    "output": {
+     "domain": "api.a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "api.a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "723aab6e9adcb9b77c779c7b2512c6f070f52b287c64e84cbd158b44dbc1f6f1"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "api.a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "api.a.test",
+       "value": "mail.api.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'a.test.'",
+   "args": {
+    "domain": "a.test."
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'a.test:80'",
+   "args": {
+    "domain": "a.test:80"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain '[::1]:80'",
+   "args": {
+    "domain": "[::1]:80"
+   },
+   "expected": {
+    "output": {
+     "domain": "[::1]:80",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "[::1]:80",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "09f2278056206e7b0911473423b3fd5a0d5a41e080965ccf3efd57222314dc68"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "[::1]:80",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "[::1]:80",
+       "value": "mail.[::1]:80"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain '::1'",
+   "args": {
+    "domain": "::1"
+   },
+   "expected": {
+    "output": {
+     "domain": "::1",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "::1",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "::1",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "::1",
+       "value": "mail.::1"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'ftp://u@a.test/'",
+   "args": {
+    "domain": "ftp://u@a.test/"
+   },
+   "expected": {
+    "output": {
+     "domain": "u@a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "u@a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "97044d33d5ff542101c9d682075b169f8d22192ba5c474a1250ae1a46f55132d"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "u@a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "u@a.test",
+       "value": "mail.u@a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'a b'",
+   "args": {
+    "domain": "a b"
+   },
+   "expected": {
+    "output": {
+     "domain": "a b",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a b",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "c8687a08aa5d6ed2044328fa6a697ab8e96dc34291e8c2034ae8c38e6fcc6d65"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a b",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a b",
+       "value": "mail.a b"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'ÀÉ.test'",
+   "args": {
+    "domain": "ÀÉ.test"
+   },
+   "expected": {
+    "output": {
+     "domain": "àé.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "àé.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "6f6fbf7aef161ceed06e6dbc27fa0a21e2e80d4387ecf55bcfc123cb327ff28b"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "àé.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "àé.test",
+       "value": "mail.àé.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'x://y://z'",
+   "args": {
+    "domain": "x://y://z"
+   },
+   "expected": {
+    "output": {
+     "domain": "y",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "y",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "y",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "y",
+       "value": "mail.y"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'a.test?q#f'",
+   "args": {
+    "domain": "a.test?q#f"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test?q#f",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test?q#f",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "1e7b868312e470ff577f1e1a5063e42999f9f514381939e1737b862a1b58a162"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test?q#f",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test?q#f",
+       "value": "mail.a.test?q#f"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "domain 'İ.test'",
+   "args": {
+    "domain": "İ.test"
+   },
+   "expected": {
+    "output": {
+     "domain": "i̇.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "i̇.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "3796937237947ed7d78146e1b3dfb9aa4823310fe1e0b6fd2e689290fc4c3fca"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "i̇.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "i̇.test",
+       "value": "mail.i̇.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "in scope",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_SCOPE": " , *.B.test , A.test"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "out of scope",
+   "args": {
+    "domain": "it's.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_SCOPE": "b.test,*.a.test,"
+   },
+   "expected": {
+    "output": {
+     "domain": "it's.test",
+     "in_scope": false,
+     "error": "target \"it's.test\" is out of scope",
+     "scope_patterns": [
+      "b.test",
+      "*.a.test"
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "blank scope",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_SCOPE": " , "
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "half of the censys credentials",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "CENSYS_API_ID": "id",
+    "SHODAN_API_KEY": ""
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog entry",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "{\"a.test\": {\"open_ports\": [{\"port\": 1, \"t\": 1.5}, {\"t\": 1.5, \"port\": 1}, {\"port\": 1.0}, true, 1, \"\\u00e9\"], \"banners\": \"aab\", \"dns_records\": {\"k\": 1}, \"other\": [1], \"certificates\": []}}"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 1,
+       "t": 1.5
+      },
+      {
+       "port": 1.0
+      },
+      true,
+      1,
+      "é"
+     ],
+     "certificates": [],
+     "dns_records": [
+      "k"
+     ],
+     "banners": [
+      "a",
+      "b"
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog wildcard",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "{\"*\": {\"banners\": [\"b\"]}}"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [],
+     "certificates": [],
+     "dns_records": [],
+     "banners": [
+      "b"
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog no match",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "{\"b\": 1}"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog empty entry",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "{\"a.test\": {}, \"*\": {\"banners\": [\"w\"]}}"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [],
+     "certificates": [],
+     "dns_records": [],
+     "banners": [
+      "w"
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog list entry",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "{\"a.test\": [1]}"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog number in entry",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "{\"a.test\": {\"open_ports\": 5}}"
+   },
+   "expected": {
+    "raises": "TypeError"
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog list",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "[1]"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog broken",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": " <workspace>/catalog.json "
+   },
+   "files": {
+    "catalog.json": "{"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "catalog missing",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "DECEPTICON_OSINT_CATALOG": "<workspace>/catalog.json"
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan full",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "port": 443,
+        "ip_str": "192.0.2.1",
+        "_shodan": {
+         "module": "https"
+        },
+        "data": " hi\r\n",
+        "transport": "udp",
+        "ssl": {
+         "cert": {
+          "subject": {
+           "CN": "a"
+          },
+          "issuer": {
+           "CN": "b"
+          },
+          "expires": "e",
+          "fingerprint": {
+           "sha256": "f"
+          }
+         }
+        }
+       },
+       {
+        "port": 0,
+        "ip": 3221225985,
+        "product": "p",
+        "data": "x"
+       },
+       {
+        "port": null,
+        "ssl": {
+         "cert": {
+          "x": 1
+         }
+        }
+       },
+       {
+        "port": 443,
+        "transport": "udp"
+       },
+       {}
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {
+      "domain": "a.test",
+      "data": [
+       {
+        "type": "A",
+        "subdomain": "www",
+        "value": "1"
+       },
+       {
+        "type": "NS",
+        "subdomain": "",
+        "value": 1.0
+       },
+       {}
+      ]
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "shodan"
+     ],
+     "open_ports": [
+      {
+       "port": 443,
+       "transport": "udp"
+      },
+      {
+       "port": 0,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a",
+       "issuer_cn": "b",
+       "expires": "e",
+       "fingerprint_sha256": "f"
+      },
+      {
+       "subject_cn": null,
+       "issuer_cn": null,
+       "expires": null,
+       "fingerprint_sha256": null
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "www",
+       "value": "1"
+      },
+      {
+       "type": "NS",
+       "name": "a.test",
+       "value": 1.0
+      },
+      {
+       "type": null,
+       "name": "a.test",
+       "value": null
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 443,
+       "service": "https",
+       "banner": "hi"
+      },
+      {
+       "ip": 3221225985,
+       "port": 0,
+       "service": "p",
+       "banner": "x"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan list",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": []
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'list' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan null",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "null"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'NoneType' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan matches null",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": null
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'NoneType' object is not iterable"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan matches number",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": 3
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'int' object is not iterable"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan matches of text",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": "x"
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'str' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan match number",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       4
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'int' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan banner number",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "data": 5
+       }
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'int' object has no attribute 'strip'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan module holder text",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "_shodan": "x"
+       }
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'str' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan ssl list",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "ssl": [
+         1
+        ]
+       }
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'list' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan cert text",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "ssl": {
+         "cert": "x"
+        }
+       }
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'str' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan subject text",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "ssl": {
+         "cert": {
+          "subject": "x"
+         }
+        }
+       }
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'str' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan empty body",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": ""
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Expecting value: line 1 column 1 (char 0)"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan not json",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "<html>"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Expecting value: line 1 column 1 (char 0)"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan half",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "{\"matches\": ["
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Expecting value: line 1 column 14 (char 13)"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan trailing",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "{} x"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Extra data: line 1 column 4 (char 3)"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan quote",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "{\"a\": \"b"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Unterminated string starting at: line 1 column 7 (char 6)"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan single quotes",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "{'a':1}"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan byte order mark",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "﻿{}"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "shodan"
+     ],
+     "open_ports": [],
+     "certificates": [],
+     "dns_records": [],
+     "banners": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan big number",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": "{\"matches\":[{\"port\":123456789012345678901,\"product\":1e2}]}"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "shodan"
+     ],
+     "open_ports": [
+      {
+       "port": 123456789012345678901,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [],
+     "dns_records": [],
+     "banners": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan dns list",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {}
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": [
+      1
+     ]
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'list' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan dns data text",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {}
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {
+      "data": "x"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'str' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status 401",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 401
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Client error '401 Unauthorized' for url 'https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status redirect",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 302,
+     "headers": {
+      "Location": "https://x.test/"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Redirect response '302 Found' for url 'https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test'\nRedirect location: 'https://x.test/'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/302"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status redirect without host",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 302,
+     "headers": {
+      "Location": "mailto:x"
+     }
+    }
+   },
+   "expected": {
+    "raises": "InvalidURL"
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status redirect to an invalid url",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 302,
+     "headers": {
+      "Location": "http://1.2.3.999"
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Invalid URL in location header: Invalid IPv4 address: '1.2.3.999'."
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status 300",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 300
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Redirect response '300 Multiple Choices' for url 'https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/300"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status 299",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 299,
+     "body": "{}"
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: All connection attempts failed"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status 304",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 304
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Redirect response '304 Not Modified' for url 'https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/304"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status 413",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 413
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Client error '413 Request Entity Too Large' for url 'https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/413"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status 500",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 500
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Server error '500 Internal Server Error' for url 'https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status 599",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "status": 599
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Server error '599 ' for url 'https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/599"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan status timeout",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "error": "ReadTimeout",
+     "message": ""
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: "
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan dns fails",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "port": 443,
+        "ip_str": "192.0.2.1",
+        "_shodan": {
+         "module": "https"
+        },
+        "data": " hi\r\n",
+        "transport": "udp",
+        "ssl": {
+         "cert": {
+          "subject": {
+           "CN": "a"
+          },
+          "issuer": {
+           "CN": "b"
+          },
+          "expires": "e",
+          "fingerprint": {
+           "sha256": "f"
+          }
+         }
+        }
+       },
+       {
+        "port": 0,
+        "ip": 3221225985,
+        "product": "p",
+        "data": "x"
+       },
+       {
+        "port": null,
+        "ssl": {
+         "cert": {
+          "x": 1
+         }
+        }
+       },
+       {
+        "port": 443,
+        "transport": "udp"
+       },
+       {}
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "status": 404
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: Client error '404 Not Found' for url 'https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan invalid utf-8 one",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body_latin1": "ÿ"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan invalid utf-8 truncated",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body_latin1": "{â"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'utf-8' codec can't decode bytes in position 1-2: unexpected end of data"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan invalid utf-8 continuation",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body_latin1": "âx"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'utf-8' codec can't decode byte 0xe2 in position 0: invalid continuation byte"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "shodan invalid utf-8 two",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body_latin1": "ðx"
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: 'utf-8' codec can't decode bytes in position 0-2: invalid continuation byte"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "censys full",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic"
+   },
+   "http": {
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": {
+      "result": {
+       "hits": [
+        {
+         "ip": "192.0.2.2",
+         "services": [
+          {
+           "port": 22,
+           "transport_protocol": "TCP",
+           "service_name": "SSH",
+           "banner": "b\n",
+           "tls": {
+            "certificates": {
+             "leaf_data": {
+              "subject": {
+               "common_name": [
+                "c",
+                "d"
+               ]
+              },
+              "issuer": {
+               "common_name": "i"
+              },
+              "fingerprint_sha256": "f"
+             }
+            }
+           }
+          },
+          {
+           "port": 1,
+           "tls": {
+            "certificates": {
+             "leaf_data": {
+              "subject": {
+               "common_name": []
+              }
+             }
+            }
+           }
+          },
+          {}
+         ],
+         "dns": {
+          "names": [
+           "n1",
+           2
+          ]
+         }
+        },
+        {}
+       ]
+      }
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "censys"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 1,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "c",
+       "issuer_cn": "i",
+       "fingerprint_sha256": "f"
+      },
+      {
+       "subject_cn": null,
+       "issuer_cn": null,
+       "fingerprint_sha256": null
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "n1",
+       "value": "192.0.2.2"
+      },
+      {
+       "type": "A",
+       "name": 2,
+       "value": "192.0.2.2"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.2",
+       "port": 22,
+       "service": "SSH",
+       "banner": "b"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "censys no result",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic"
+   },
+   "http": {
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "censys"
+     ],
+     "open_ports": [],
+     "certificates": [],
+     "dns_records": [],
+     "banners": []
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "censys hits null",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic"
+   },
+   "http": {
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": {
+      "result": {
+       "hits": null
+      }
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "censys: 'NoneType' object is not iterable"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "censys services null",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic"
+   },
+   "http": {
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": {
+      "result": {
+       "hits": [
+        {
+         "services": null
+        }
+       ]
+      }
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "censys: 'NoneType' object is not iterable"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "censys transport null",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic"
+   },
+   "http": {
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": {
+      "result": {
+       "hits": [
+        {
+         "services": [
+          {
+           "port": 1,
+           "transport_protocol": null
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "censys: 'NoneType' object has no attribute 'lower'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "censys list",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic"
+   },
+   "http": {
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": []
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "censys: 'list' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "zoomeye full",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "ZOOMEYE_API_KEY": "synthetic"
+   },
+   "http": {
+    "GET https://api.zoomeye.org/host/search?query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "ip": "192.0.2.3",
+        "portinfo": {
+         "port": 8,
+         "banner": "z ",
+         "service": "s"
+        },
+        "rdns": [
+         "r",
+         null
+        ]
+       },
+       {
+        "rdns": "text"
+       },
+       {
+        "portinfo": null
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "zoomeye"
+     ],
+     "open_ports": [
+      {
+       "port": 8,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [],
+     "dns_records": [
+      {
+       "type": "PTR",
+       "name": "r",
+       "value": "192.0.2.3"
+      },
+      {
+       "type": "PTR",
+       "name": null,
+       "value": "192.0.2.3"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.3",
+       "port": 8,
+       "service": "s",
+       "banner": "z"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.zoomeye.org/host/search?query=hostname%3Aa.test",
+     "headers": {
+      "api-key": "synthetic"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "zoomeye portinfo text",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "ZOOMEYE_API_KEY": "synthetic"
+   },
+   "http": {
+    "GET https://api.zoomeye.org/host/search?query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "portinfo": "x"
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "zoomeye: 'str' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.zoomeye.org/host/search?query=hostname%3Aa.test",
+     "headers": {
+      "api-key": "synthetic"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "zoomeye banner list",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "ZOOMEYE_API_KEY": "synthetic"
+   },
+   "http": {
+    "GET https://api.zoomeye.org/host/search?query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "portinfo": {
+         "banner": [
+          1
+         ]
+        }
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "52dcf5eeb77a59de2eb7221158d2316a1fce8c55c61ee02f63f378d048feed6c"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test",
+       "value": "mail.a.test"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "zoomeye: 'list' object has no attribute 'strip'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.zoomeye.org/host/search?query=hostname%3Aa.test",
+     "headers": {
+      "api-key": "synthetic"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "all sources",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1",
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic",
+    "ZOOMEYE_API_KEY": "synthetic"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "port": 443,
+        "ip_str": "192.0.2.1",
+        "_shodan": {
+         "module": "https"
+        },
+        "data": " hi\r\n",
+        "transport": "udp",
+        "ssl": {
+         "cert": {
+          "subject": {
+           "CN": "a"
+          },
+          "issuer": {
+           "CN": "b"
+          },
+          "expires": "e",
+          "fingerprint": {
+           "sha256": "f"
+          }
+         }
+        }
+       },
+       {
+        "port": 0,
+        "ip": 3221225985,
+        "product": "p",
+        "data": "x"
+       },
+       {
+        "port": null,
+        "ssl": {
+         "cert": {
+          "x": 1
+         }
+        }
+       },
+       {
+        "port": 443,
+        "transport": "udp"
+       },
+       {}
+      ]
+     }
+    },
+    "GET https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1": {
+     "body": {}
+    },
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": {
+      "result": {
+       "hits": [
+        {
+         "ip": "192.0.2.2",
+         "services": [
+          {
+           "port": 22,
+           "transport_protocol": "TCP",
+           "service_name": "SSH",
+           "banner": "b\n",
+           "tls": {
+            "certificates": {
+             "leaf_data": {
+              "subject": {
+               "common_name": [
+                "c",
+                "d"
+               ]
+              },
+              "issuer": {
+               "common_name": "i"
+              },
+              "fingerprint_sha256": "f"
+             }
+            }
+           }
+          },
+          {
+           "port": 1,
+           "tls": {
+            "certificates": {
+             "leaf_data": {
+              "subject": {
+               "common_name": []
+              }
+             }
+            }
+           }
+          },
+          {}
+         ],
+         "dns": {
+          "names": [
+           "n1",
+           2
+          ]
+         }
+        },
+        {}
+       ]
+      }
+     }
+    },
+    "GET https://api.zoomeye.org/host/search?query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "ip": "192.0.2.3",
+        "portinfo": {
+         "port": 8,
+         "banner": "z ",
+         "service": "s"
+        },
+        "rdns": [
+         "r",
+         null
+        ]
+       },
+       {
+        "rdns": "text"
+       },
+       {
+        "portinfo": null
+       }
+      ]
+     }
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "shodan",
+      "censys",
+      "zoomeye"
+     ],
+     "open_ports": [
+      {
+       "port": 443,
+       "transport": "udp"
+      },
+      {
+       "port": 0,
+       "transport": "tcp"
+      },
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 1,
+       "transport": "tcp"
+      },
+      {
+       "port": 8,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a",
+       "issuer_cn": "b",
+       "expires": "e",
+       "fingerprint_sha256": "f"
+      },
+      {
+       "subject_cn": null,
+       "issuer_cn": null,
+       "expires": null,
+       "fingerprint_sha256": null
+      },
+      {
+       "subject_cn": "c",
+       "issuer_cn": "i",
+       "fingerprint_sha256": "f"
+      },
+      {
+       "subject_cn": null,
+       "issuer_cn": null,
+       "fingerprint_sha256": null
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "n1",
+       "value": "192.0.2.2"
+      },
+      {
+       "type": "A",
+       "name": 2,
+       "value": "192.0.2.2"
+      },
+      {
+       "type": "PTR",
+       "name": "r",
+       "value": "192.0.2.3"
+      },
+      {
+       "type": "PTR",
+       "name": null,
+       "value": "192.0.2.3"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 443,
+       "service": "https",
+       "banner": "hi"
+      },
+      {
+       "ip": 3221225985,
+       "port": 0,
+       "service": "p",
+       "banner": "x"
+      },
+      {
+       "ip": "192.0.2.2",
+       "port": 22,
+       "service": "SSH",
+       "banner": "b"
+      },
+      {
+       "ip": "192.0.2.3",
+       "port": 8,
+       "service": "s",
+       "banner": "z"
+      }
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.zoomeye.org/host/search?query=hostname%3Aa.test",
+     "headers": {
+      "api-key": "synthetic"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "one source of three",
+   "args": {
+    "domain": "a.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1",
+    "CENSYS_API_ID": "id",
+    "CENSYS_API_SECRET": "synthetic",
+    "ZOOMEYE_API_KEY": "synthetic"
+   },
+   "http": {
+    "GET https://api.zoomeye.org/host/search?query=hostname%3Aa.test": {
+     "body": {
+      "matches": [
+       {
+        "ip": "192.0.2.3",
+        "portinfo": {
+         "port": 8,
+         "banner": "z ",
+         "service": "s"
+        },
+        "rdns": [
+         "r",
+         null
+        ]
+       },
+       {
+        "rdns": "text"
+       },
+       {
+        "portinfo": null
+       }
+      ]
+     }
+    },
+    "GET https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25": {
+     "body": []
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test",
+     "in_scope": true,
+     "sources": [
+      "zoomeye"
+     ],
+     "open_ports": [
+      {
+       "port": 8,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [],
+     "dns_records": [
+      {
+       "type": "PTR",
+       "name": "r",
+       "value": "192.0.2.3"
+      },
+      {
+       "type": "PTR",
+       "name": null,
+       "value": "192.0.2.3"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.3",
+       "port": 8,
+       "service": "s",
+       "banner": "z"
+      }
+     ],
+     "errors": [
+      "shodan: All connection attempts failed",
+      "censys: 'list' object has no attribute 'get'"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.zoomeye.org/host/search?query=hostname%3Aa.test",
+     "headers": {
+      "api-key": "synthetic"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://search.censys.io/api/v2/hosts/search?q=a.test&per_page=25",
+     "headers": {
+      "authorization": "Basic aWQ6c3ludGhldGlj"
+     },
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "control character with a source",
+   "args": {
+    "domain": "a\u0001.test"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa%01.test": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "raises": "InvalidURL"
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa%01.test",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  },
+  {
+   "tool": "osint_enrich",
+   "name": "query in the domain",
+   "args": {
+    "domain": "a.test?x=1#f"
+   },
+   "env": {
+    "SHODAN_API_KEY": "synthetic key+1"
+   },
+   "http": {
+    "GET https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test%3Fx%3D1%23f": {
+     "body": {}
+    }
+   },
+   "expected": {
+    "output": {
+     "domain": "a.test?x=1#f",
+     "in_scope": true,
+     "sources": [
+      "mock"
+     ],
+     "open_ports": [
+      {
+       "port": 22,
+       "transport": "tcp"
+      },
+      {
+       "port": 80,
+       "transport": "tcp"
+      },
+      {
+       "port": 443,
+       "transport": "tcp"
+      }
+     ],
+     "certificates": [
+      {
+       "subject_cn": "a.test?x=1#f",
+       "issuer_cn": "Mock CA",
+       "expires": "2030-01-01T00:00:00",
+       "fingerprint_sha256": "9c247d5a3c47a65aaa8cdda8f6c5d6eba40fa2d23fa51fedc563ec9864278ee4"
+      }
+     ],
+     "dns_records": [
+      {
+       "type": "A",
+       "name": "a.test?x=1#f",
+       "value": "192.0.2.1"
+      },
+      {
+       "type": "MX",
+       "name": "a.test?x=1#f",
+       "value": "mail.a.test?x=1#f"
+      }
+     ],
+     "banners": [
+      {
+       "ip": "192.0.2.1",
+       "port": 22,
+       "service": "ssh",
+       "banner": "SSH-2.0-OpenSSH_8.9"
+      },
+      {
+       "ip": "192.0.2.1",
+       "port": 80,
+       "service": "http",
+       "banner": "HTTP/1.1 200 OK\r\nServer: nginx"
+      }
+     ],
+     "errors": [
+      "shodan: All connection attempts failed"
+     ]
+    }
+   },
+   "requests": [
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/dns/domain/a.test?key=synthetic+key%2B1#f",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    },
+    {
+     "method": "GET",
+     "url": "https://api.shodan.io/shodan/host/search?key=synthetic+key%2B1&query=hostname%3Aa.test%3Fx%3D1%23f",
+     "headers": {},
+     "follow_redirects": false,
+     "connect_timeout": 5.0,
+     "read_timeout": 15.0
+    }
+   ]
+  }
+ ]
+}
