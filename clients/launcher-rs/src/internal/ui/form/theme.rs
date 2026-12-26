@@ -70,12 +70,9 @@ pub fn theme_base() -> Styles {
         blurred_button: button.foreground("7").background("0"),
         note_title: Style::new(),
     };
-    let blurred_base = focused.base.clone().border_style(Border::HIDDEN);
     let blurred = FieldStyles {
-        card: blurred_base.clone(),
-        base: blurred_base,
         multi_select_selector: text("  "),
-        ..focused.clone()
+        ..without_border(&focused)
     };
     Styles {
         form_base: Style::new(),
@@ -84,6 +81,15 @@ pub fn theme_base() -> Styles {
         group_description: Style::new(),
         focused,
         blurred,
+    }
+}
+
+fn without_border(focused: &FieldStyles) -> FieldStyles {
+    let base = focused.base.clone().border_style(Border::HIDDEN);
+    FieldStyles {
+        card: base.clone(),
+        base,
+        ..focused.clone()
     }
 }
 
@@ -98,8 +104,6 @@ pub fn theme_charm(is_dark: bool) -> Styles {
 
     let mut styles = theme_base();
     let base = styles.focused;
-    let title = base.title.foreground(indigo).bold(true);
-    let description = base.description.foreground(pick("", "243"));
     let focused_base = base.base.border_foreground("238");
     let focused = FieldStyles {
         card: focused_base.clone(),
@@ -133,18 +137,13 @@ pub fn theme_charm(is_dark: bool) -> Styles {
             placeholder: base.input.placeholder.foreground(pick("248", "238")),
         },
         input_cursor: base.input_cursor.foreground(green),
-        title: title.clone(),
-        description: description.clone(),
+        title: base.title.foreground(indigo).bold(true),
+        description: base.description.foreground(pick("", "243")),
     };
-    let blurred_base = focused.base.clone().border_style(Border::HIDDEN);
-    styles.blurred = FieldStyles {
-        card: blurred_base.clone(),
-        base: blurred_base,
-        ..focused.clone()
-    };
+    styles.blurred = without_border(&focused);
+    styles.group_title = focused.title.clone();
+    styles.group_description = focused.description.clone();
     styles.focused = focused;
-    styles.group_title = title;
-    styles.group_description = description;
     styles
 }
 

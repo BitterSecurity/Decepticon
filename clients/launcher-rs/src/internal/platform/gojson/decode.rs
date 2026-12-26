@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::Node;
 use crate::internal::platform::go::Error;
 
@@ -28,7 +30,7 @@ pub fn mismatch<T: GoValue>(node: &Node, path: &str) -> Error {
 
 fn mismatched_value<T: GoValue>(value: &str, path: &str) -> Error {
     let last = path.rsplit('.').next().unwrap_or_default();
-    let target = if path.is_empty() {
+    let target = if !path.contains('.') {
         "Go value".to_owned()
     } else if last.bytes().all(|c| c.is_ascii_digit()) {
         path.to_owned()
@@ -121,6 +123,28 @@ impl<T: GoValue> GoValue for Vec<T> {
     }
 }
 
+/// A map: a repeated key replaces the first value, unlike in a struct.
+impl<T: GoValue> GoValue for BTreeMap<String, T> {
+    fn go_type() -> String {
+        format!("map[string]{}", T::go_type())
+    }
+
+    fn merge(&mut self, node: &Node, path: &str) -> Result<(), Error> {
+        match node {
+            Node::Null => self.clear(),
+            Node::Object(members) => {
+                for (key, item) in members {
+                    let mut value = T::default();
+                    value.merge(item, &format!("{path}.{key}"))?;
+                    self.insert(key.clone(), value);
+                }
+            }
+            _ => return Err(mismatch::<Self>(node, path)),
+        }
+        Ok(())
+    }
+}
+
 /// A pointer: `null` clears it.
 impl<T: GoValue> GoValue for Option<T> {
     fn go_type() -> String {
@@ -143,19 +167,19 @@ pub fn same_key(key: &str, name: &str) -> bool {
         '\u{212a}' => 'k',
         c => c.to_ascii_lowercase(),
     };
-    key.chars().map(fold).eq(name.chars())
+    key.chars().map(fold).eq(name.chars().map(fold))
 }
 
 /// Declares a struct with a Go field name and JSON key for each field. Without a
 /// Go type name it prints as an anonymous struct.
 macro_rules! go_struct {
-    ($(#[$meta:meta])* struct $name:ident $(= $go:literal)? {
-        $($field:ident: $type:ty = $go_field:literal, $key:literal;)*
+    ($(#[$meta:meta])* $vis:vis struct $name:ident $(= $go:literal)? {
+        $($field_vis:vis $field:ident: $type:ty = $go_field:literal, $key:literal;)*
     }) => {
         $(#[$meta])*
         #[derive(Debug, Default)]
-        struct $name {
-            $($field: $type,)*
+        $vis struct $name {
+            $($field_vis $field: $type,)*
         }
 
         impl $crate::internal::platform::gojson::GoValue for $name {
@@ -177,7 +201,7 @@ macro_rules! go_struct {
                 &mut self,
                 node: &$crate::internal::platform::gojson::Node,
                 path: &str,
-            ) -> Result<(), $crate::internal::platform::go::Error> {
+            ) -> ::std::result::Result<(), $crate::internal::platform::go::Error> {
                 use $crate::internal::platform::gojson::{Node, mismatch, same_key};
                 let members = match node {
                     Node::Null => return Ok(()),

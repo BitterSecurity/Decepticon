@@ -1,6 +1,6 @@
 //! The forms' colours: recessed graphite fields with a raised silver focus.
 
-use super::form::{Error, Field, FieldStyles, Form, Group, Styles, theme_base};
+use super::form::{Confirm, Error, Field, FieldStyles, Form, Group, Styles, Value, theme_base};
 use super::style::Style;
 use super::{
     COLOR_BORDER, COLOR_FOCUS, COLOR_GROUND, COLOR_MUTED, COLOR_RAISED, COLOR_SURFACE, COLOR_TEXT,
@@ -108,4 +108,28 @@ pub fn run_field(field: impl Field + 'static) -> Result<(), Error> {
     Form::new(vec![Group::new(vec![Box::new(field)])])
         .with_theme(decepticon_theme)
         .run()
+}
+
+/// What a yes-or-no prompt shows.
+#[derive(Debug, Clone, Copy)]
+pub struct Question<'a> {
+    pub title: &'a str,
+    pub description: &'a str,
+    pub affirmative: &'a str,
+    pub negative: &'a str,
+}
+
+impl Question<'_> {
+    /// Asks with "no" selected. A prompt that fails or is aborted is a "no",
+    /// because the user agreed to nothing.
+    pub fn ask(&self) -> bool {
+        let answer = Value::new(false);
+        let field = Confirm::new()
+            .title(self.title)
+            .description(self.description)
+            .affirmative(self.affirmative)
+            .negative(self.negative)
+            .value(&answer);
+        run_field(field).is_ok() && answer.get()
+    }
 }

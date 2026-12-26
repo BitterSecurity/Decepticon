@@ -5,7 +5,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ExitStatus, Stdio};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::{Context, Error, ErrorKind, Result, errno_text};
 
@@ -46,6 +46,24 @@ pub struct Output {
     pub result: Result<()>,
 }
 
+impl Output {
+    /// `ExitError.Stderr`: the start and the end of a long error output.
+    pub fn exit_stderr(&self) -> String {
+        const KEPT: usize = 32 << 10;
+        let text = &self.stderr;
+        if text.len() <= 2 * KEPT {
+            return String::from_utf8_lossy(text).into_owned();
+        }
+        let (start, end) = (&text[..KEPT], &text[text.len() - KEPT..]);
+        format!(
+            "{}\n... omitting {} bytes ...\n{}",
+            String::from_utf8_lossy(start),
+            text.len() - 2 * KEPT,
+            String::from_utf8_lossy(end)
+        )
+    }
+}
+
 pub struct Command {
     name: String,
     args: Vec<String>,
@@ -54,6 +72,7 @@ pub struct Command {
     stdin: Input,
     stdout: Stream,
     stderr: Stream,
+    wait_delay: Option<Duration>,
 }
 
 impl Command {
@@ -66,6 +85,7 @@ impl Command {
             stdin: Input::default(),
             stdout: Stream::default(),
             stderr: Stream::default(),
+            wait_delay: None,
         }
     }
 
@@ -100,6 +120,13 @@ impl Command {
         self
     }
 
+    /// `WaitDelay`: how long to wait for output after the child ended, because
+    /// a process that the child started can keep its pipes open.
+    pub fn wait_delay(mut self, delay: Duration) -> Self {
+        self.wait_delay = Some(delay);
+        self
+    }
+
     /// The child reads and writes the launcher's own terminal.
     pub fn inherit(self) -> Self {
         self.stdin_inherit()
@@ -122,9 +149,26 @@ impl Command {
         copies.extend(copy(child.stdout.take(), stdout));
         copies.extend(copy(child.stderr.take(), stderr));
         let status = wait(&mut child, ctx);
-        let copied = join(copies);
+        let copied = match self.wait_delay {
+            Some(delay) => join_within(copies, delay),
+            None => join(copies),
+        };
         exit_result(&status?)?;
         copied
+    }
+
+    /// `cmd.Start()` without a later wait: the child outlives the launcher.
+    pub fn start(self) -> Result<()> {
+        let path = resolve(&self.name)?;
+        let mut command = self.prepare(&path);
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        command
+            .spawn()
+            .map(drop)
+            .map_err(|err| start_error(&path, &err))
     }
 
     /// `cmd.Output()`, keeping what the child printed before it failed.
@@ -255,6 +299,19 @@ fn join(copies: Vec<Copy>) -> Result<()> {
         first = first.and(done);
     }
     first
+}
+
+/// Leaves copies that are still blocked to end when their pipe closes.
+fn join_within(copies: Vec<Copy>, delay: Duration) -> Result<()> {
+    let deadline = Instant::now() + delay;
+    while copies.iter().any(|copy| !copy.is_finished()) {
+        if Instant::now() >= deadline {
+            let message = "exec: WaitDelay expired before I/O complete";
+            return Err(Error::new(message));
+        }
+        std::thread::sleep(POLL);
+    }
+    join(copies)
 }
 
 fn wait(child: &mut Child, ctx: &Context) -> Result<ExitStatus> {

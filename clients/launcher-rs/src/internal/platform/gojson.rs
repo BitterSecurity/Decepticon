@@ -39,6 +39,16 @@ pub(crate) fn decode_first<T: GoValue>(data: &[u8]) -> Result<T, Error> {
 /// Decodes an already parsed part of a document.
 pub(crate) fn decode<T: GoValue>(node: &Node) -> Result<T, Error> {
     let mut value = T::default();
-    value.merge(node, "")?;
+    value.merge(node, &root_name(&T::go_type()))?;
     Ok(value)
+}
+
+/// Errors start with the name of the type that is decoded into, if it has one:
+/// `Release.assets.0.name`.
+fn root_name(go_type: &str) -> String {
+    let named = |c: char| c.is_ascii_alphanumeric() || c == '.' || c == '_';
+    match go_type.split_once('.') {
+        Some((_, name)) if go_type.chars().all(named) => name.to_owned(),
+        _ => String::new(),
+    }
 }

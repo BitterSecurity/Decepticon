@@ -18,14 +18,8 @@ pub fn write_private_file(path: &Path, data: &[u8]) -> Result<()> {
     let temporary = file.path().to_path_buf();
     file.write_all(data)
         .map_err(|err| Error::file("write", &temporary, &err).wrap("write temporary env"))?;
-    file.persist(path).map_err(|err| {
-        let cause = go::errno_text(&err.error);
-        Error::new(format!(
-            "replace env: rename {} {}: {cause}",
-            temporary.display(),
-            path.display()
-        ))
-    })?;
+    file.persist(path)
+        .map_err(|err| Error::link("rename", &temporary, path, &err.error).wrap("replace env"))?;
     Ok(())
 }
 

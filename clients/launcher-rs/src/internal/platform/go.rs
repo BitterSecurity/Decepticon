@@ -77,6 +77,11 @@ impl Error {
             format!("{op} {}: {}", path.display(), errno_text(err)),
         )
     }
+
+    /// The text for an operation on two paths: `rename /a /b: permission denied`.
+    pub fn link(op: &str, from: &Path, to: &Path, err: &io::Error) -> Self {
+        Self::file(&format!("{op} {}", from.display()), to, err)
+    }
 }
 
 impl fmt::Display for Error {
@@ -125,6 +130,12 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<Vec<u8>> {
     Ok(data)
 }
 
+/// `os.Rename`.
+pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<()> {
+    let (from, to) = (from.as_ref(), to.as_ref());
+    std::fs::rename(from, to).map_err(|err| Error::link("rename", from, to, &err))
+}
+
 /// `os.WriteFile`: truncates an existing file and keeps its mode.
 pub fn write_file(path: impl AsRef<Path>, data: &[u8], mode: u32) -> Result<()> {
     let path = path.as_ref();
@@ -160,17 +171,23 @@ pub fn mkdir_all(path: impl AsRef<Path>, mode: u32) -> Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         mkdir_all(parent, mode)?;
     }
-    let mut builder = std::fs::DirBuilder::new();
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, mode);
-    #[cfg(not(unix))]
-    let _ = mode;
-    match builder.create(path) {
+    match create_dir(path, mode) {
         Err(err) if !std::fs::symlink_metadata(path).is_ok_and(|info| info.is_dir()) => {
             Err(Error::file("mkdir", path, &err))
         }
         _ => Ok(()),
     }
+}
+
+#[cfg(unix)]
+fn create_dir(path: &Path, mode: u32) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+    std::fs::DirBuilder::new().mode(mode).create(path)
+}
+
+#[cfg(not(unix))]
+fn create_dir(path: &Path, _mode: u32) -> io::Result<()> {
+    std::fs::create_dir(path)
 }
 
 pub fn exists(path: impl AsRef<Path>) -> bool {
@@ -187,6 +204,19 @@ pub fn user_home_dir() -> Result<PathBuf> {
     match std::env::var_os(name) {
         Some(home) if !home.is_empty() => Ok(PathBuf::from(home)),
         _ => Err(Error::new(format!("{shown} is not defined"))),
+    }
+}
+
+/// `os.Executable`: also after an update replaced the running file, which
+/// Linux then reports as deleted.
+pub fn executable() -> Result<PathBuf> {
+    let path = std::env::current_exe().map_err(|err| Error::new(errno_text(&err)))?;
+    let original = path
+        .to_str()
+        .and_then(|path| path.strip_suffix(" (deleted)"));
+    match original {
+        Some(original) if cfg!(target_os = "linux") => Ok(PathBuf::from(original)),
+        _ => Ok(path),
     }
 }
 
