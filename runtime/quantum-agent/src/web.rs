@@ -1,3 +1,11 @@
+//! Web tools: the public-web sandbox engine, and the ported offline analysers.
+
+pub(crate) mod cookie;
+pub(crate) mod graphql;
+pub(crate) mod jwt;
+pub(crate) mod oauth;
+pub mod tools;
+
 use std::sync::Arc;
 
 use quantum_agent_harness::backends::Fut;
