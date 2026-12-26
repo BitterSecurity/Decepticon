@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import appMark from "./assets/app-mark.png";
+import { AtmosphereSwitch } from "./atmosphere-switch";
 import { CompanionAvatar } from "./companion-avatar";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
@@ -371,13 +371,14 @@ export function App() {
   return <div className="desktop-companion" data-atmosphere={atmosphere} data-backdrop="habitat" data-native-mac={nativeMac || undefined}>
     <div className="desktop-habitat-layer" aria-hidden="true" />
     <header className="desktop-toolbar" data-custom-caption={nativeWindows} data-overlay-titlebar={nativeMac} aria-label="Workspace navigation">
-      <div className="desktop-toolbar-leading" role="group" aria-label="Workspace controls">
+      <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
+        <WorkGlassUnderlay radius={17} surface="control" />
         <button type="button" aria-label="Back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>←</button>
         <button type="button" aria-label="Forward" disabled={!canGoForward} onClick={() => navigateHistory(1)}>→</button>
         <button type="button" className="sidebar-toggle" aria-label={rail ? "Collapse sidebar" : "Expand sidebar"} aria-expanded={rail} aria-controls="desktop-navigation" onClick={() => setRail(!rail)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.2" /><path d="M9 5v14" /></svg>
         </button>
-        <DesktopMenubar
+        {nativeWindows ? <DesktopMenubar
           onNewEngagement={() => { selectWork(null); showPage("chat"); setError(""); }}
           onSettings={() => showPage("settings")}
           onToggleRail={() => setRail(value => !value)}
@@ -387,25 +388,20 @@ export function App() {
           onForward={() => navigateHistory(1)}
           canGoBack={canGoBack}
           canGoForward={canGoForward}
-        />
+        /> : null}
       </div>
       <div className="desktop-titlebar-drag" data-tauri-drag-region={nativeWindows || nativeMac ? true : undefined} aria-hidden="true" />
-      <div className="desktop-alerts" ref={alertsRoot}>
-        <button type="button" aria-label="Alerts" aria-expanded={alertsOpen} aria-haspopup="dialog" onClick={() => setAlertsOpen(value => !value)}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9Z" /><path d="M10 18.5a2 2 0 0 0 4 0" /></svg>
-        </button>
-        {alertsOpen && <div className="desktop-alerts-menu" role="dialog" aria-label="Alerts">No alerts on this device.</div>}
-      </div>
-      {nativeWindows ? <WindowCaption onError={setError} /> : null}
+      {nativeWindows ? <WindowCaption notificationRef={alertsRoot} onError={setError}>
+        <div className="desktop-alerts">
+          <button type="button" aria-label="Alerts" aria-expanded={alertsOpen} aria-haspopup="dialog" onClick={() => setAlertsOpen(value => !value)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9Z" /><path d="M10 18.5a2 2 0 0 0 4 0" /></svg>
+          </button>
+          {alertsOpen ? <div className="desktop-alerts-menu" role="dialog" aria-label="Alerts">No alerts on this device.</div> : null}
+        </div>
+      </WindowCaption> : <div className="desktop-toolbar-glass desktop-caption-notifications" ref={alertsRoot} />}
     </header>
     <div className="desktop-layout">
       <nav className="desktop-rail" data-expanded={rail} aria-label="Engagement navigation">
-        <div className="desktop-brand-row">
-          <button type="button" aria-label="Open Decepticon chat" aria-current={page === "chat" ? "page" : undefined} onClick={() => { showPage("chat"); conversation.current?.focus(); }}>
-            <img className="desktop-brand-compact" src={appMark} width={32} height={32} alt="" aria-hidden="true" />
-            <span className="desktop-brand-reveal">Decepticon</span>
-          </button>
-        </div>
         <GlassNavigation className="desktop-navigation" id="desktop-navigation" current={page === "settings" ? "settings" : selected ?? "new"}>
           <button type="button" aria-current={chatCurrent} aria-label="New engagement" title="New engagement" onClick={() => { selectWork(null); setError(""); }}><span className="rail-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 5v14M5 12h14" /></svg></span><span>New engagement</span></button>
           <button type="button" aria-current={page === "settings" ? "page" : undefined} aria-label="Settings" title="Settings" onClick={() => showPage("settings")}><span className="rail-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></svg></span><span>Settings</span></button>
@@ -413,8 +409,8 @@ export function App() {
         <div className="rail-rule" />
         {rail && <span className="rail-heading">Engagements</span>}
         <nav className="rail-works" aria-label="Engagements">{works.map(work => <button key={work.id} type="button" className="rail-work" data-state={work.state} aria-current={page === "chat" && selected === work.id ? "page" : undefined} title={work.title} onClick={() => { selectWork(work.id); setError(""); }}><span className="rail-dot" /><span>{work.title}</span></button>)}</nav>
-        <div className="desktop-rail-atmosphere" role="radiogroup" aria-label="Atmosphere">
-          {(["day", "dusk", "night"] as const).map(value => <button key={value} type="button" role="radio" aria-checked={atmosphere === value} aria-label={`${value} atmosphere`} title={value} onClick={() => chooseAtmosphere(value)}><span className={`atmosphere-icon ${value}`} aria-hidden="true">{value === "day" ? "☀" : value === "dusk" ? "☁" : "☾"}</span></button>)}
+        <div className="desktop-rail-atmosphere">
+          <AtmosphereSwitch phase={atmosphere} onChange={chooseAtmosphere} />
         </div>
       </nav>
       <WorkspaceSurface panel={panel && page === "chat"}>
@@ -458,7 +454,7 @@ export function App() {
               </div>
               <div ref={dock} className="composer-dock">
                 <form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}>
-                  <WorkGlassUnderlay />
+                  <WorkGlassUnderlay radius={24} surface="panel" />
                   <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
                   <div className="composer-bottom">
                     <button type="button" className="composer-plus" aria-label="Focus message" onClick={() => composer.current?.focus()}>+</button>

@@ -7,7 +7,7 @@ export function WorkspaceSurface({ panel, children }: {
   children: ReactNode;
 }) {
   return <div className="desktop-workspace" data-panel={panel}>
-    <WorkGlassUnderlay />
+    <WorkGlassUnderlay radius={28} surface="panel" />
     {children}
   </div>;
 }

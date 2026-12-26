@@ -4,7 +4,7 @@ The desktop day habitat uses an original generated landscape (`habitat-overcast-
 
 # Companion art
 
-`companion-open.webp` and `companion-blink.webp` are original generated Decepticon companion illustrations: a cute red-eyed armored skink mascot with open or closed eyes.
+`assets/companion/manul/idle.webp`, `rest.webp`, and `still.png` are the Manul Decepticon skink motion sprites copied from the Manul reference at `5cc6b036564f9258a6c3c4dc5b134bff67ca9c9a` (`src/assets/brand/decepticon-motion/`). They are used on the welcome identity only, not as an in-app product logo.
 
 # Workspace lake photography
 

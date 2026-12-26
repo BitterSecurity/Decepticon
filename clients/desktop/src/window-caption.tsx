@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { WorkGlassUnderlay } from "./glass/underlay";
@@ -6,7 +6,15 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 export const nativeWindows = isTauri() && navigator.userAgent.includes("Windows");
 export const nativeMac = isTauri() && navigator.userAgent.includes("Mac");
 
-export function WindowCaption({ onError }: { onError: (message: string) => void }) {
+export function WindowCaption({
+  notificationRef,
+  children,
+  onError,
+}: {
+  notificationRef?: Ref<HTMLDivElement>;
+  children?: ReactNode;
+  onError: (message: string) => void;
+}) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -29,7 +37,8 @@ export function WindowCaption({ onError }: { onError: (message: string) => void 
   }
 
   return <div className="desktop-toolbar-glass desktop-caption" role="group" aria-label="Window controls">
-    <WorkGlassUnderlay />
+    <WorkGlassUnderlay radius={17} surface="control" />
+    {(notificationRef || children) ? <div className="desktop-caption-notifications" ref={notificationRef}>{children}</div> : null}
     <button type="button" aria-label="Minimize" title="Minimize" onClick={() => run("minimize")}>−</button>
     <button type="button" aria-label={maximized ? "Restore" : "Maximize"} title={maximized ? "Restore" : "Maximize"} onClick={() => run("toggleMaximize")}>{maximized ? "❐" : "□"}</button>
     <button type="button" className="desktop-caption-close" aria-label="Close window" title="Close window" onClick={() => run("close")}>×</button>
