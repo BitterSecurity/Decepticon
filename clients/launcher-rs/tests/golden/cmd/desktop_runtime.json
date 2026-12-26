@@ -1,0 +1,802 @@
+[
+ {
+  "env": {},
+  "error": "",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "PROVIDER": "openai"
+  },
+  "error": "select a valid Desktop model before starting the service",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "openai/x y",
+   "PROVIDER": "openai"
+  },
+  "error": "select a valid Desktop model before starting the service",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "a/",
+   "PROVIDER": "openai"
+  },
+  "error": "select a valid Desktop model before starting the service",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "openai/mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "PROVIDER": "openai"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "OPENAI_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "openai/mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "PROVIDER": "openai"
+  },
+  "error": "select a valid Desktop model before starting the service",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "short",
+   "MODEL": "openai/gpt",
+   "PROVIDER": "openai"
+  },
+  "error": "Desktop model or credential is invalid for provider \"openai\"",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+   "MODEL": "openai/gpt",
+   "PROVIDER": "openai"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "OPENAI_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+   "MODEL": "openai/gpt",
+   "PROVIDER": "openai"
+  },
+  "error": "Desktop model or credential is invalid for provider \"openai\"",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "key with spaces in the middle",
+   "MODEL": "openai/gpt",
+   "PROVIDER": "openai"
+  },
+  "error": "Desktop model or credential is invalid for provider \"openai\"",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "openaix/gpt",
+   "PROVIDER": "openai"
+  },
+  "error": "Desktop model or credential is invalid for provider \"openai\"",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "AUTH_FILE": "/etc/hostname",
+   "MODEL": "openai/gpt",
+   "PROVIDER": "openai"
+  },
+  "error": "a native account file requires the selected subscription provider",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "nope/x",
+   "PROVIDER": "no\"pe"
+  },
+  "error": "Desktop provider \"no\\\"pe\" is not yet supported by the OSS model router",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "auth/gpt-5",
+   "PROVIDER": "chatgpt"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_AUTH_CHATGPT: 'true'\n      DECEPTICON_AUTH_PRIORITY: openai_oauth\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_AUTH_CHATGPT: 'true'\n      DECEPTICON_AUTH_PRIORITY: openai_oauth\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "auth/claude-5",
+   "PROVIDER": "chatgpt"
+  },
+  "error": "Desktop subscription requires a matching auth model and no API key",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "auth/claude-5",
+   "PROVIDER": "claude_code"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_AUTH_CLAUDE_CODE: 'true'\n      DECEPTICON_AUTH_PRIORITY: anthropic_oauth\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_AUTH_CLAUDE_CODE: 'true'\n      DECEPTICON_AUTH_PRIORITY: anthropic_oauth\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "grok-sub/4",
+   "PROVIDER": "grok"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_AUTH_GROK: 'true'\n      DECEPTICON_AUTH_PRIORITY: grok_oauth\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_AUTH_GROK: 'true'\n      DECEPTICON_AUTH_PRIORITY: grok_oauth\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "grok-sub/4",
+   "PROVIDER": "grok"
+  },
+  "error": "Desktop subscription requires a matching auth model and no API key",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "AUTH_FILE": "relative",
+   "MODEL": "grok-sub/4",
+   "PROVIDER": "grok"
+  },
+  "error": "the selected native account file is unavailable or invalid",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "AGENT_IMAGE": "decepticon-desktop-agent:sha-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "MODEL": "ollama_chat/qwen3:8b",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://host.docker.internal:11434\n      OLLAMA_MODEL: qwen3:8b\n  langgraph:\n    image: decepticon-desktop-agent:sha-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://host.docker.internal:11434\n      OLLAMA_MODEL: qwen3:8b\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama/qwen3:8b",
+   "PROVIDER": "ollama"
+  },
+  "error": "Desktop Ollama requires an ollama_chat model and no API key",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "ollama_chat/qwen3:8b",
+   "PROVIDER": "ollama"
+  },
+  "error": "Desktop Ollama requires an ollama_chat model and no API key",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "AGENT_IMAGE": "other:latest",
+   "MODEL": "ollama_chat/qwen3:8b",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Desktop agent image",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://172.17.0.1:43123",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://172.17.0.1:43123\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://172.17.0.1:43123\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://172.32.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://10.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:1\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:1\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://192.168.1.1:65535",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://192.168.1.1:65535\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://192.168.1.1:65535\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://192.168.1.1:65536",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://192.168.1.1:0",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://192.168.1.1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://127.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://[fd00::1]:80",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://[fd00::1]:80\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://[fd00::1]:80\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://[fe80::1]:80",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://[::ffff:10.0.0.1]:80",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://[::ffff:10.0.0.1]:80\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://[::ffff:10.0.0.1]:80\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://[fd00::1%25eth0]:80",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://10.0.0.1:1/",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://10.0.0.1:1#f",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://10.0.0.1:1#",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:1#\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:1#\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://10.0.0.1:1?",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:1?\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:1?\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "HTTP://10.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: HTTP://10.0.0.1:1\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: HTTP://10.0.0.1:1\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http:10.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://host:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://@10.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://10.0.0.1:080",
+   "PROVIDER": "ollama"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:080\n      OLLAMA_MODEL: m\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_API_BASE: http://10.0.0.1:080\n      OLLAMA_MODEL: m\n      DECEPTICON_LLM__TIMEOUT: '600'\n",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "https://10.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "ftp://10.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://[fd00::1%25eth0]:80",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "MODEL": "ollama_chat/m",
+   "OLLAMA_BASE": "http://u:p@10.0.0.1:1",
+   "PROVIDER": "ollama"
+  },
+  "error": "invalid native Local model relay",
+  "overlay": "",
+  "key": ""
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "dashscope/m",
+   "PROVIDER": "alibaba"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DASHSCOPE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DASHSCOPE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "DASHSCOPE_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "anthropic/m",
+   "PROVIDER": "anthropic"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      ANTHROPIC_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      ANTHROPIC_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "ANTHROPIC_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "cerebras/m",
+   "PROVIDER": "cerebras"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      CEREBRAS_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      CEREBRAS_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "CEREBRAS_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "chutes/m",
+   "PROVIDER": "chutes"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      CHUTES_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      CHUTES_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "CHUTES_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "cohere/m",
+   "PROVIDER": "cohere"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      COHERE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      COHERE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "COHERE_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "deepinfra/m",
+   "PROVIDER": "deepinfra"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DEEPINFRA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DEEPINFRA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "DEEPINFRA_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "deepseek/m",
+   "PROVIDER": "deepseek"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DEEPSEEK_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DEEPSEEK_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "DEEPSEEK_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "fireworks_ai/m",
+   "PROVIDER": "fireworks"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      FIREWORKS_AI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      FIREWORKS_AI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "FIREWORKS_AI_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "gemini/m",
+   "PROVIDER": "google"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      GOOGLE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n      GEMINI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      GOOGLE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n      GEMINI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "GOOGLE_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "groq/m",
+   "PROVIDER": "groq"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      GROQ_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      GROQ_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "GROQ_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "huggingface/m",
+   "PROVIDER": "huggingface"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      HUGGINGFACE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      HUGGINGFACE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "HUGGINGFACE_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "kilo/m",
+   "PROVIDER": "kilo"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      KILO_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      KILO_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "KILO_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "kimi_code/m",
+   "PROVIDER": "kimi_code"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      KIMI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      KIMI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "KIMI_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "minimax/m",
+   "PROVIDER": "minimax"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MINIMAX_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MINIMAX_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "MINIMAX_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "minimax_plan/m",
+   "PROVIDER": "minimax_plan"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MINIMAX_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MINIMAX_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "MINIMAX_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "mistral/m",
+   "PROVIDER": "mistral"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MISTRAL_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MISTRAL_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "MISTRAL_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "moonshot/m",
+   "PROVIDER": "moonshot"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MOONSHOT_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      MOONSHOT_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "MOONSHOT_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "nebius/m",
+   "PROVIDER": "nebius"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      NEBIUS_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      NEBIUS_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "NEBIUS_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "novita/m",
+   "PROVIDER": "novita"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      NOVITA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      NOVITA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "NOVITA_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "nvidia_nim/m",
+   "PROVIDER": "nvidia"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      NVIDIA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      NVIDIA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "NVIDIA_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "ollama_cloud/m",
+   "PROVIDER": "ollama_cloud"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_CLOUD_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OLLAMA_CLOUD_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "OLLAMA_CLOUD_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "openai/m",
+   "PROVIDER": "openai"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "OPENAI_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "opencode_zen/m",
+   "PROVIDER": "opencode_zen"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENCODE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENCODE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "OPENCODE_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "openrouter/m",
+   "PROVIDER": "openrouter"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENROUTER_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      OPENROUTER_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "OPENROUTER_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "requesty/m",
+   "PROVIDER": "requesty"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      REQUESTY_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      REQUESTY_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "REQUESTY_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "sambanova/m",
+   "PROVIDER": "sambanova"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      SAMBANOVA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      SAMBANOVA_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "SAMBANOVA_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "siliconflow/m",
+   "PROVIDER": "siliconflow"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      SILICONFLOW_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      SILICONFLOW_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "SILICONFLOW_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "synthetic/m",
+   "PROVIDER": "synthetic"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      SYNTHETIC_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      SYNTHETIC_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "SYNTHETIC_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "together_ai/m",
+   "PROVIDER": "together"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      TOGETHERAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      TOGETHERAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "TOGETHERAI_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "upstage/m",
+   "PROVIDER": "upstage"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      UPSTAGE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      UPSTAGE_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "UPSTAGE_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "vercel/m",
+   "PROVIDER": "vercel"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      VERCEL_AI_GATEWAY_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      VERCEL_AI_GATEWAY_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "VERCEL_AI_GATEWAY_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "xai/m",
+   "PROVIDER": "xai"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      XAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      XAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "XAI_API_KEY"
+ },
+ {
+  "env": {
+   "API_KEY": "test-key-with-enough-characters",
+   "MODEL": "zai/m",
+   "PROVIDER": "zai"
+  },
+  "error": "",
+  "overlay": "services:\n  litellm:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      ZAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n  langgraph:\n    environment:\n      DECEPTICON_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:?Desktop model missing}\n      ZAI_API_KEY: ${DECEPTICON_DESKTOP_API_KEY:?Desktop credential missing}\n",
+  "key": "ZAI_API_KEY"
+ }
+]
