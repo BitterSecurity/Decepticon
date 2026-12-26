@@ -14,7 +14,8 @@ pub(crate) const UNBOUND: &str = "no engagement workspace is bound to this tool 
 /// One tool body: name, bound workspace, model arguments.
 pub(crate) type ToolBody = fn(&str, Option<&Path>, &Map<String, Value>) -> Result<String, Fail>;
 
-/// Builds a tool whose parameters are `(name, default)`; no default means required.
+/// Builds a tool whose parameters are `(name, default)`. The default decides the
+/// JSON type; no default means a required string.
 pub(crate) fn python_tool(
     name: &'static str,
     description: &str,
@@ -24,10 +25,11 @@ pub(crate) fn python_tool(
     let mut properties = Map::new();
     let mut required = Vec::new();
     for (parameter, default) in parameters {
-        let kind = if matches!(default, Some(Value::Bool(_))) {
-            "boolean"
-        } else {
-            "string"
+        let kind = match default {
+            Some(Value::Bool(_)) => "boolean",
+            Some(Value::Number(number)) if number.is_f64() => "number",
+            Some(Value::Number(_)) => "integer",
+            _ => "string",
         };
         let mut property = json!({"type": kind});
         match default {
@@ -40,6 +42,16 @@ pub(crate) fn python_tool(
     if !required.is_empty() {
         schema["required"] = json!(required);
     }
+    tool_with_schema(name, description, schema, body)
+}
+
+/// Builds a tool from a full argument schema.
+pub(crate) fn tool_with_schema(
+    name: &'static str,
+    description: &str,
+    schema: Value,
+    body: ToolBody,
+) -> ToolRef {
     tool_fn(
         name,
         description,
@@ -160,17 +172,16 @@ pub(crate) mod parity {
         BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
     };
     use std::collections::BTreeMap;
-    use std::sync::{Arc, LazyLock};
+    use std::sync::Arc;
 
-    static CASES: LazyLock<Value> = LazyLock::new(|| {
-        serde_json::from_str(include_str!("../fixtures/workspace_tool_cases.json")).unwrap()
-    });
-
-    const TIME_KEYS: [&str; 4] = [
+    const TIME_KEYS: [&str; 7] = [
+        "acknowledged_at",
+        "added_at",
         "completed_at",
         "completed_at_iso",
+        "created_at",
         "timestamp",
-        "acknowledged_at",
+        "updated_at",
     ];
 
     /// Hides generated ids, times and the workspace path, as the recorder does.
@@ -200,10 +211,10 @@ pub(crate) mod parity {
                 {
                     *text = format!("{head}(id=<id>{}", &tail[12..]);
                 } else {
-                    *text = text.replace(workspace, "<workspace>");
-                    if text.starts_with("<workspace>") {
+                    if text.starts_with(workspace) {
                         *text = text.replace('\\', "/");
                     }
+                    *text = text.replace(workspace, "<workspace>");
                 }
             }
             _ => {}
@@ -232,13 +243,16 @@ pub(crate) mod parity {
         }
     }
 
-    pub(crate) fn replay(tools: &[&str], body: ToolBody) {
-        for tool in tools {
-            let cases: Vec<_> = CASES["cases"]
+    /// Checks the specs and replays every case that `fixture` has for `tools`.
+    pub(crate) fn assert_matches(fixture: &str, tools: &[ToolRef], body: ToolBody) {
+        let recorded: Value = serde_json::from_str(fixture).unwrap();
+        assert_specs_match(&recorded, tools);
+        for tool in tools.iter().map(|tool| tool.name()) {
+            let cases: Vec<_> = recorded["cases"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|case| case["tool"] == *tool)
+                .filter(|case| case["tool"] == tool)
                 .collect();
             assert!(!cases.is_empty(), "no recorded case for {tool}");
             for case in cases {
@@ -269,9 +283,9 @@ pub(crate) mod parity {
         }
     }
 
-    pub(crate) fn assert_specs_match(tools: &[ToolRef]) {
+    pub(crate) fn assert_specs_match(recorded: &Value, tools: &[ToolRef]) {
         for tool in tools {
-            let expected = &CASES["specs"][tool.name()];
+            let expected = &recorded["specs"][tool.name()];
             assert_eq!(
                 tool.description(),
                 expected["description"],

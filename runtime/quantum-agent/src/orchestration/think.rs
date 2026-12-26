@@ -31,7 +31,10 @@ mod tests {
 
     #[test]
     fn think_matches_the_recorded_python_call() {
-        parity::assert_specs_match(&tools());
-        parity::replay(&["think"], call);
+        parity::assert_matches(
+            include_str!("../../fixtures/parity/orchestration.json"),
+            &tools(),
+            call,
+        );
     }
 }

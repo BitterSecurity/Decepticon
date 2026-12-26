@@ -1,0 +1,1104 @@
+{
+ "python": [
+  "decepticon.tools.research.threat_model:THREAT_MODEL_TOOLS"
+ ],
+ "specs": {
+  "get_threat_model": {
+   "description": "Retrieve the shared threat model for a target.\n\nWHEN TO USE: Before starting any testing on a target. Read the shared\nthreat model to understand trust boundaries, attack surface, and\nseverity calibration agreed by the team.",
+   "properties": {
+    "target": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "target"
+   ]
+  },
+  "save_threat_model": {
+   "description": "Save or replace the shared threat model for a target.\n\nWHEN TO USE: After initial reconnaissance, create the canonical threat\nmodel that all agents will reference. Must include 4 sections:\nOverview, Trust Boundaries, Attack Surface, Severity Calibration.\n\nArgs:\n    target: The target identifier\n    content: The threat model text (min 400 chars, must contain all 4 required sections)",
+   "properties": {
+    "target": {
+     "type": "string"
+    },
+    "content": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "target",
+    "content"
+   ]
+  },
+  "amend_threat_model": {
+   "description": "Append an amendment to the existing threat model.\n\nWHEN TO USE: When new information surfaces during testing that changes\nthe threat model (new trust boundary, attack surface expansion, etc.).\nAmendments are append-only and attributed.",
+   "properties": {
+    "target": {
+     "type": "string"
+    },
+    "addendum": {
+     "type": "string"
+    },
+    "agent_name": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "target",
+    "addendum"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "get_threat_model",
+   "name": "target https://User:pw@Example.com:8443/App/",
+   "args": {
+    "target": "https://User:pw@Example.com:8443/App/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "https://User:pw@Example.com:8443/App/",
+     "normalized": "example.com:8443/App"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://example.com:80/a//",
+   "args": {
+    "target": "http://example.com:80/a//"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://example.com:80/a//",
+     "normalized": "example.com/a"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target https://example.com:443",
+   "args": {
+    "target": "https://example.com:443"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "https://example.com:443",
+     "normalized": "example.com"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target git@github.com:Org/Repo.git",
+   "args": {
+    "target": "git@github.com:Org/Repo.git"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "git@github.com:Org/Repo.git",
+     "normalized": "github.com/Org/Repo"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target ssh://git@github.com:22/Org/Repo.git",
+   "args": {
+    "target": "ssh://git@github.com:22/Org/Repo.git"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "ssh://git@github.com:22/Org/Repo.git",
+     "normalized": "github.com:22/Org/Repo"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target https://h/a;p/b;q?x=1#f",
+   "args": {
+    "target": "https://h/a;p/b;q?x=1#f"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "https://h/a;p/b;q?x=1#f",
+     "normalized": "h/a;p/b"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target weird+x://H/a;b",
+   "args": {
+    "target": "weird+x://H/a;b"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "weird+x://H/a;b",
+     "normalized": "h/a;b"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target   Example.COM/  ",
+   "args": {
+    "target": "  Example.COM/  "
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "  Example.COM/  ",
+     "normalized": "example.com"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target /no/such/PATH/",
+   "args": {
+    "target": "/no/such/PATH/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "/no/such/PATH/",
+     "normalized": "no/such/path"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target //Host/x",
+   "args": {
+    "target": "//Host/x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "//Host/x",
+     "normalized": "host/x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target 1http://h/x",
+   "args": {
+    "target": "1http://h/x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "1http://h/x",
+     "normalized": "1http://h/x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target https://h:0/x",
+   "args": {
+    "target": "https://h:0/x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "https://h:0/x",
+     "normalized": "h/x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target https://h:99999/",
+   "args": {
+    "target": "https://h:99999/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target https://h:8x/",
+   "args": {
+    "target": "https://h:8x/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target https://h:/x",
+   "args": {
+    "target": "https://h:/x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "https://h:/x",
+     "normalized": "h/x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://[::1%Eth0]:81/x",
+   "args": {
+    "target": "http://[::1%Eth0]:81/x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://[::1%Eth0]:81/x",
+     "normalized": "::1%eth0:81/x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://[FE80::1]/",
+   "args": {
+    "target": "http://[FE80::1]/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://[FE80::1]/",
+     "normalized": "fe80::1"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://[1.2.3.4]/",
+   "args": {
+    "target": "http://[1.2.3.4]/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://[::1/",
+   "args": {
+    "target": "http://[::1/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://a[::1]/",
+   "args": {
+    "target": "http://a[::1]/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://[v1.Ab]/",
+   "args": {
+    "target": "http://[v1.Ab]/"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://[v1.Ab]/",
+     "normalized": "v1.ab"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://[::1]x/",
+   "args": {
+    "target": "http://[::1]x/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://ho℀st/",
+   "args": {
+    "target": "http://ho℀st/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://ÜBER.example/Ä",
+   "args": {
+    "target": "http://ÜBER.example/Ä"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://ÜBER.example/Ä",
+     "normalized": "über.example/Ä"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http:///only/path",
+   "args": {
+    "target": "http:///only/path"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http:///only/path",
+     "normalized": "http:///only/path"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target C:\\Users\\x",
+   "args": {
+    "target": "C:\\Users\\x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "C:\\Users\\x",
+     "normalized": "c:\\users\\x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target ht\ttp://h/a\nb",
+   "args": {
+    "target": "ht\ttp://h/a\nb"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "ht\ttp://h/a\nb",
+     "normalized": "h/ab"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://@h@H2/x",
+   "args": {
+    "target": "http://@h@H2/x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://@h@H2/x",
+     "normalized": "h2/x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://u:p@/x",
+   "args": {
+    "target": "http://u:p@/x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://u:p@/x",
+     "normalized": "http:///x"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target long path",
+   "args": {
+    "target": "https://h/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "https://h/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "normalized": "h/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target mailto:Bob@X.org",
+   "args": {
+    "target": "mailto:Bob@X.org"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "mailto:Bob@X.org",
+     "normalized": "mailto:bob@x.org"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target http://a?b@c/d",
+   "args": {
+    "target": "http://a?b@c/d"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "http://a?b@c/d",
+     "normalized": "c/d"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "target İstanbul",
+   "args": {
+    "target": "İstanbul"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "İstanbul",
+     "normalized": "i̇stanbul"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "existing model",
+   "args": {
+    "target": "https://EXAMPLE.com/"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": []}"
+   },
+   "expected": {
+    "output": {
+     "exists": true,
+     "target": "example.com",
+     "normalized_key": "example.com",
+     "content": "c",
+     "created_at": "<time>",
+     "amendments": []
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": []
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "stored exists flag wins",
+   "args": {
+    "target": "https://EXAMPLE.com/"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"exists\": false}"
+   },
+   "expected": {
+    "output": {
+     "exists": false,
+     "target": "example.com",
+     "normalized_key": "example.com",
+     "content": "c",
+     "created_at": "<time>"
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "exists": false
+     }
+    }
+   }
+  },
+  {
+   "tool": "get_threat_model",
+   "name": "model that is a list",
+   "args": {
+    "target": "https://EXAMPLE.com/"
+   },
+   "files": {
+    "threat_models/example.com.json": "[1]"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "threat_models/example.com.json": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "tool": "save_threat_model",
+   "name": "too short",
+   "args": {
+    "target": "example.com",
+    "content": "Overview é\nTRUST boundaries\nattack surface\nSeverity Calibration\n"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "content too short (64 chars, min 400)"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "save_threat_model",
+   "name": "exactly the minimum",
+   "args": {
+    "target": "example.com",
+    "content": "Overview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "saved": true,
+     "target": "example.com",
+     "size": 400
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "Overview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "created_at": "<time>",
+      "amendments": []
+     }
+    }
+   }
+  },
+  {
+   "tool": "save_threat_model",
+   "name": "one under the minimum",
+   "args": {
+    "target": "example.com",
+    "content": "Overview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "content too short (399 chars, min 400)"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "save_threat_model",
+   "name": "missing sections",
+   "args": {
+    "target": "example.com",
+    "content": "overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview overview "
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "missing required sections: ['Trust Boundaries', 'Attack Surface', 'Severity Calibration']",
+     "required": [
+      "Overview",
+      "Trust Boundaries",
+      "Attack Surface",
+      "Severity Calibration"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "save_threat_model",
+   "name": "replaces and drops amendments",
+   "args": {
+    "target": "example.com",
+    "content": "Overview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\n"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": [{\"text\": \"t\"}]}"
+   },
+   "expected": {
+    "output": {
+     "saved": true,
+     "target": "example.com",
+     "size": 512
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "Overview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\n",
+      "created_at": "<time>",
+      "amendments": []
+     }
+    }
+   }
+  },
+  {
+   "tool": "save_threat_model",
+   "name": "bad port",
+   "args": {
+    "target": "http://h:x/",
+    "content": "Overview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\nOverview é\nTRUST boundaries\nattack surface\nSeverity Calibration\n"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "save_threat_model",
+   "name": "missing sections come before the target check",
+   "args": {
+    "target": "http://h:x/",
+    "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "missing required sections: ['Overview', 'Trust Boundaries', 'Attack Surface', 'Severity Calibration']",
+     "required": [
+      "Overview",
+      "Trust Boundaries",
+      "Attack Surface",
+      "Severity Calibration"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "blank addendum",
+   "args": {
+    "target": "example.com",
+    "addendum": " \n\u001c"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "empty addendum"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "no model",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "no threat model exists for this target; use save_threat_model first"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "appends",
+   "args": {
+    "target": "example.com",
+    "addendum": "new é",
+    "agent_name": "recon"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": [{\"text\": \"old\"}]}"
+   },
+   "expected": {
+    "output": {
+     "amended": true,
+     "total_amendments": 2
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": [
+       {
+        "text": "old"
+       },
+       {
+        "text": "new é",
+        "agent": "recon",
+        "added_at": "<time>"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "adds the list when absent",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1}"
+   },
+   "expected": {
+    "output": {
+     "amended": true,
+     "total_amendments": 1
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": [
+       {
+        "text": "x",
+        "agent": "",
+        "added_at": "<time>"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "limit reached",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+   },
+   "expected": {
+    "output": {
+     "error": "max amendments (40) reached; re-save the full model"
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": [
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {}
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "last allowed",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+   },
+   "expected": {
+    "output": {
+     "amended": true,
+     "total_amendments": 40
+    },
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": [
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {},
+       {
+        "text": "x",
+        "agent": "",
+        "added_at": "<time>"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "null amendments",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": null}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": null
+     }
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "object amendments",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": {}}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": {}
+     }
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "text amendments",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "{\"target\": \"example.com\", \"normalized_key\": \"example.com\", \"content\": \"c\", \"created_at\": 1, \"amendments\": \"ab\"}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "threat_models/example.com.json": {
+      "target": "example.com",
+      "normalized_key": "example.com",
+      "content": "c",
+      "created_at": "<time>",
+      "amendments": "ab"
+     }
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "list model",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "[]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {
+     "threat_models/example.com.json": []
+    }
+   }
+  },
+  {
+   "tool": "amend_threat_model",
+   "name": "corrupt model",
+   "args": {
+    "target": "example.com",
+    "addendum": "x"
+   },
+   "files": {
+    "threat_models/example.com.json": "{"
+   },
+   "expected": {
+    "raises": "JSONDecodeError",
+    "files_after": {
+     "threat_models/example.com.json": "{"
+    }
+   }
+  }
+ ]
+}

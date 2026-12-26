@@ -221,8 +221,11 @@ mod tests {
 
     #[test]
     fn finish_engagement_matches_recorded_python_calls() {
-        parity::assert_specs_match(&tools());
-        parity::replay(&["finish_engagement"], call);
+        parity::assert_matches(
+            include_str!("../../fixtures/parity/orchestration.json"),
+            &tools(),
+            call,
+        );
     }
 
     #[tokio::test]

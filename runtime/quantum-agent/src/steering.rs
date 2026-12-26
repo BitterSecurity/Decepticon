@@ -171,10 +171,11 @@ mod tests {
 
     #[test]
     fn guidance_tools_match_recorded_python_calls() {
-        let tools = tools();
-        parity::assert_specs_match(&tools);
-        let names: Vec<_> = tools.iter().map(|tool| tool.name()).collect();
-        parity::replay(&names, call);
+        parity::assert_matches(
+            include_str!("../fixtures/parity/orchestration.json"),
+            &tools(),
+            call,
+        );
     }
 
     #[tokio::test]

@@ -16,5 +16,6 @@ pub mod noise;
 pub mod package;
 pub mod scanner;
 pub mod shared_notes;
+pub mod threat_model;
 pub mod traces;
 pub mod validate_finding;
