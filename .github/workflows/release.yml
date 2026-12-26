@@ -158,14 +158,14 @@ jobs:
           - image: decepticon-litellm
             dockerfile: containers/litellm.Dockerfile
             platforms: linux/amd64,linux/arm64
-          - image: decepticon-langgraph
-            dockerfile: containers/langgraph.Dockerfile
+          - image: decepticon-quantum-agent
+            dockerfile: containers/quantum-agent.Dockerfile
             platforms: linux/amd64,linux/arm64
           - image: decepticon-cli
             dockerfile: containers/cli.Dockerfile
             platforms: linux/amd64,linux/arm64
           # Skillogy server: lean python:3.13-slim (no Kali/heavy apt layers),
-          # so multi-arch under QEMU is cheap like cli/langgraph. The compose
+          # so multi-arch under QEMU is cheap like cli. The compose
           # `skillogy` service has no `profiles:`, so it is ALWAYS started by
           # `decepticon start` — it MUST be published or every start fails to
           # pull ghcr.io/bittersecurity/decepticon-skillogy:<version>.
@@ -209,9 +209,9 @@ jobs:
           push: true
           provenance: mode=max
           sbom: true
-          # Stamp the package version into images at build time. langgraph +
-          # cli Dockerfiles read this ARG to sed-patch pyproject.toml /
-          # package.json from the "0.0.0" sentinel; litellm ignores it
+          # Stamp the package version into images at build time. The cli
+          # Dockerfile reads this ARG to sed-patch package.json from the
+          # "0.0.0" sentinel; quantum-agent and litellm ignore it
           # (no ARG declared) which is harmless.
           build-args: |
             VERSION=${{ steps.version.outputs.version }}

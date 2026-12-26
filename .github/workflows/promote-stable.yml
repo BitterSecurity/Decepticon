@@ -126,7 +126,7 @@ jobs:
           set -euo pipefail
           images=(
             decepticon-litellm
-            decepticon-langgraph
+            decepticon-quantum-agent
             decepticon-sandbox
             decepticon-cli
             decepticon-skillogy
