@@ -1,0 +1,447 @@
+{
+ "splitlines": [
+  {
+   "input": "a\nb",
+   "lines": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "input": "a\r\nb\r",
+   "lines": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "input": "\n",
+   "lines": [
+    ""
+   ]
+  },
+  {
+   "input": "",
+   "lines": []
+  },
+  {
+   "input": "a\n\nb",
+   "lines": [
+    "a",
+    "",
+    "b"
+   ]
+  },
+  {
+   "input": "a\u000bb\fc\u001cd\u001de\u001efg h i",
+   "lines": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i"
+   ]
+  },
+  {
+   "input": "a\r\r\nb",
+   "lines": [
+    "a",
+    "",
+    "b"
+   ]
+  },
+  {
+   "input": "é\nü\n",
+   "lines": [
+    "é",
+    "ü"
+   ]
+  },
+  {
+   "input": "\u001f",
+   "lines": [
+    "\u001f"
+   ]
+  }
+ ],
+ "paths": [
+  {
+   "input": "",
+   "path": "."
+  },
+  {
+   "input": "/",
+   "path": "/"
+  },
+  {
+   "input": "//",
+   "path": "//"
+  },
+  {
+   "input": "///",
+   "path": "/"
+  },
+  {
+   "input": "//a",
+   "path": "//a"
+  },
+  {
+   "input": "///a",
+   "path": "/a"
+  },
+  {
+   "input": "a//b/./c/",
+   "path": "a/b/c"
+  },
+  {
+   "input": "./a",
+   "path": "a"
+  },
+  {
+   "input": "a/..",
+   "path": "a/.."
+  },
+  {
+   "input": "/.",
+   "path": "/"
+  },
+  {
+   "input": "../x",
+   "path": "../x"
+  },
+  {
+   "input": "/a/ b",
+   "path": "/a/ b"
+  },
+  {
+   "input": ".",
+   "path": "."
+  }
+ ],
+ "patterns": [
+  {
+   "pattern": "\\b\\w+\\b",
+   "input": "a b\u001cc d\n",
+   "found": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "pattern": "\\b\\w+\\b",
+   "input": "é́x now nowé noẃ",
+   "found": [
+    "é",
+    "x",
+    "now",
+    "nowé",
+    "now"
+   ]
+  },
+  {
+   "pattern": "\\b\\w+\\b",
+   "input": "a\n",
+   "found": [
+    "a"
+   ]
+  },
+  {
+   "pattern": "\\b\\w+\\b",
+   "input": "a\na",
+   "found": [
+    "a",
+    "a"
+   ]
+  },
+  {
+   "pattern": "\\b\\w+\\b",
+   "input": "x²½ⅷ٣_ ok",
+   "found": [
+    "x²½ⅷ٣_",
+    "ok"
+   ]
+  },
+  {
+   "pattern": "\\b\\w+\\b",
+   "input": "",
+   "found": []
+  },
+  {
+   "pattern": "\\s+",
+   "input": "a b\u001cc d\n",
+   "found": [
+    " ",
+    "\u001c",
+    " ",
+    "\n"
+   ]
+  },
+  {
+   "pattern": "\\s+",
+   "input": "é́x now nowé noẃ",
+   "found": [
+    " ",
+    " ",
+    " "
+   ]
+  },
+  {
+   "pattern": "\\s+",
+   "input": "a\n",
+   "found": [
+    "\n"
+   ]
+  },
+  {
+   "pattern": "\\s+",
+   "input": "a\na",
+   "found": [
+    "\n"
+   ]
+  },
+  {
+   "pattern": "\\s+",
+   "input": "x²½ⅷ٣_ ok",
+   "found": [
+    " "
+   ]
+  },
+  {
+   "pattern": "\\s+",
+   "input": "",
+   "found": []
+  },
+  {
+   "pattern": "a$",
+   "input": "a b\u001cc d\n",
+   "found": []
+  },
+  {
+   "pattern": "a$",
+   "input": "é́x now nowé noẃ",
+   "found": []
+  },
+  {
+   "pattern": "a$",
+   "input": "a\n",
+   "found": [
+    "a"
+   ]
+  },
+  {
+   "pattern": "a$",
+   "input": "a\na",
+   "found": [
+    "a"
+   ]
+  },
+  {
+   "pattern": "a$",
+   "input": "x²½ⅷ٣_ ok",
+   "found": []
+  },
+  {
+   "pattern": "a$",
+   "input": "",
+   "found": []
+  },
+  {
+   "pattern": "[^\\s]+",
+   "input": "a b\u001cc d\n",
+   "found": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "pattern": "[^\\s]+",
+   "input": "é́x now nowé noẃ",
+   "found": [
+    "é́x",
+    "now",
+    "nowé",
+    "noẃ"
+   ]
+  },
+  {
+   "pattern": "[^\\s]+",
+   "input": "a\n",
+   "found": [
+    "a"
+   ]
+  },
+  {
+   "pattern": "[^\\s]+",
+   "input": "a\na",
+   "found": [
+    "a",
+    "a"
+   ]
+  },
+  {
+   "pattern": "[^\\s]+",
+   "input": "x²½ⅷ٣_ ok",
+   "found": [
+    "x²½ⅷ٣_",
+    "ok"
+   ]
+  },
+  {
+   "pattern": "[^\\s]+",
+   "input": "",
+   "found": []
+  },
+  {
+   "pattern": "\\bnow\\b",
+   "input": "a b\u001cc d\n",
+   "found": []
+  },
+  {
+   "pattern": "\\bnow\\b",
+   "input": "é́x now nowé noẃ",
+   "found": [
+    "now",
+    "now"
+   ]
+  },
+  {
+   "pattern": "\\bnow\\b",
+   "input": "a\n",
+   "found": []
+  },
+  {
+   "pattern": "\\bnow\\b",
+   "input": "a\na",
+   "found": []
+  },
+  {
+   "pattern": "\\bnow\\b",
+   "input": "x²½ⅷ٣_ ok",
+   "found": []
+  },
+  {
+   "pattern": "\\bnow\\b",
+   "input": "",
+   "found": []
+  },
+  {
+   "pattern": "\\w",
+   "input": "a b\u001cc d\n",
+   "found": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "pattern": "\\w",
+   "input": "é́x now nowé noẃ",
+   "found": [
+    "é",
+    "x",
+    "n",
+    "o",
+    "w",
+    "n",
+    "o",
+    "w",
+    "é",
+    "n",
+    "o",
+    "w"
+   ]
+  },
+  {
+   "pattern": "\\w",
+   "input": "a\n",
+   "found": [
+    "a"
+   ]
+  },
+  {
+   "pattern": "\\w",
+   "input": "a\na",
+   "found": [
+    "a",
+    "a"
+   ]
+  },
+  {
+   "pattern": "\\w",
+   "input": "x²½ⅷ٣_ ok",
+   "found": [
+    "x",
+    "²",
+    "½",
+    "ⅷ",
+    "٣",
+    "_",
+    "o",
+    "k"
+   ]
+  },
+  {
+   "pattern": "\\w",
+   "input": "",
+   "found": []
+  },
+  {
+   "pattern": "[\\w.]+",
+   "input": "a b\u001cc d\n",
+   "found": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "pattern": "[\\w.]+",
+   "input": "é́x now nowé noẃ",
+   "found": [
+    "é",
+    "x",
+    "now",
+    "nowé",
+    "now"
+   ]
+  },
+  {
+   "pattern": "[\\w.]+",
+   "input": "a\n",
+   "found": [
+    "a"
+   ]
+  },
+  {
+   "pattern": "[\\w.]+",
+   "input": "a\na",
+   "found": [
+    "a",
+    "a"
+   ]
+  },
+  {
+   "pattern": "[\\w.]+",
+   "input": "x²½ⅷ٣_ ok",
+   "found": [
+    "x²½ⅷ٣_",
+    "ok"
+   ]
+  },
+  {
+   "pattern": "[\\w.]+",
+   "input": "",
+   "found": []
+  }
+ ]
+}

@@ -1,0 +1,1985 @@
+[
+ {
+  "tool": "slither_ingest",
+  "name": "finding with nested parents",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW3sidHlwZSI6ICJmdW5jdGlvbiIsICJuYW1lIjogInciLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMTAsICJsZW5ndGgiOiA1LCAiZmlsZW5hbWVfcmVsYXRpdmUiOiAic3JjL0Euc29sIiwgImZpbGVuYW1lX2Fic29sdXRlIjogIi9ob3N0L3NyYy9BLnNvbCIsICJsaW5lcyI6IFszLCA0LCA5XX0sICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHsic2lnbmF0dXJlIjogIncodWludDI1NikiLCAicGFyZW50IjogeyJ0eXBlIjogImNvbnRyYWN0IiwgIm5hbWUiOiAiQSIsICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHt9fX19LCB7InR5cGUiOiAibm9kZSIsICJuYW1lIjogInggPSAxIiwgInNvdXJjZV9tYXBwaW5nIjogeyJzdGFydCI6IDEyLCAibGVuZ3RoIjogMiwgImZpbGVuYW1lX3JlbGF0aXZlIjogInNyYy9BLnNvbCIsICJsaW5lcyI6IFs0XX0sICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHsicGFyZW50IjogeyJ0eXBlIjogImZ1bmN0aW9uIiwgIm5hbWUiOiAidyIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxMCwgImxlbmd0aCI6IDUsICJmaWxlbmFtZV9yZWxhdGl2ZSI6ICJzcmMvQS5zb2wiLCAiZmlsZW5hbWVfYWJzb2x1dGUiOiAiL2hvc3Qvc3JjL0Euc29sIiwgImxpbmVzIjogWzMsIDQsIDldfSwgInR5cGVfc3BlY2lmaWNfZmllbGRzIjogeyJzaWduYXR1cmUiOiAidyh1aW50MjU2KSIsICJwYXJlbnQiOiB7InR5cGUiOiAiY29udHJhY3QiLCAibmFtZSI6ICJBIiwgInR5cGVfc3BlY2lmaWNfZmllbGRzIjoge319fX19fV19XX19"
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ],
+    "Function": [
+     {
+      "key": "slither::el::function::src/A.sol::w::10",
+      "label": "w(uint256)",
+      "props": {
+       "element_type": "function",
+       "name": "w",
+       "signature": "w(uint256)",
+       "filename": "src/A.sol",
+       "parent_contract": "A",
+       "lines": [
+        3,
+        4,
+        9
+       ],
+       "first_line": 3,
+       "src_start": 10,
+       "src_length": 5
+      }
+     }
+    ],
+    "SourceFile": [
+     {
+      "key": "slither::file::src/A.sol",
+      "label": "src/A.sol",
+      "props": {
+       "path": "src/A.sol",
+       "element_type": "file"
+      }
+     }
+    ],
+    "Contract": [
+     {
+      "key": "slither::el::contract::src/A.sol::A::None",
+      "label": "A",
+      "props": {
+       "element_type": "contract",
+       "name": "A",
+       "filename": "src/A.sol"
+      }
+     }
+    ],
+    "CodeLocation": [
+     {
+      "key": "slither::el::node::src/A.sol::x = 1::12",
+      "label": "node:x = 1",
+      "props": {
+       "element_type": "node",
+       "name": "x = 1",
+       "filename": "src/A.sol",
+       "parent_contract": "A",
+       "lines": [
+        4
+       ],
+       "first_line": 4,
+       "src_start": 12,
+       "src_length": 2
+      }
+     }
+    ]
+   },
+   "edges": {
+    "AFFECTS": [
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::function::src/A.sol::w::10",
+      "weight": 1.0,
+      "props": {
+       "element_type": "function"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::src/A.sol::x = 1::12",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     }
+    ],
+    "DEFINED_IN": [
+     {
+      "src_key": "slither::el::function::src/A.sol::w::10",
+      "dst_key": "slither::file::src/A.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::function::src/A.sol::w::10",
+      "dst_key": "slither::el::contract::src/A.sol::A::None",
+      "weight": 1.0,
+      "props": {
+       "reason": "owning_contract"
+      }
+     },
+     {
+      "src_key": "slither::el::node::src/A.sol::x = 1::12",
+      "dst_key": "slither::file::src/A.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::node::src/A.sol::x = 1::12",
+      "dst_key": "slither::el::contract::src/A.sol::A::None",
+      "weight": 1.0,
+      "props": {
+       "reason": "owning_contract"
+      }
+     }
+    ]
+   },
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "every element type",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW3sidHlwZSI6ICJjb250cmFjdCIsICJuYW1lIjogIm4iLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMSwgImxlbmd0aCI6IDIsICJmaWxlbmFtZV9zaG9ydCI6ICJCLnNvbCIsICJsaW5lcyI6IFsxXX19LCB7InR5cGUiOiAiZnVuY3Rpb24iLCAibmFtZSI6ICJuIiwgInNvdXJjZV9tYXBwaW5nIjogeyJzdGFydCI6IDEsICJsZW5ndGgiOiAyLCAiZmlsZW5hbWVfc2hvcnQiOiAiQi5zb2wiLCAibGluZXMiOiBbMV19fSwgeyJ0eXBlIjogIm1vZGlmaWVyIiwgIm5hbWUiOiAibiIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxLCAibGVuZ3RoIjogMiwgImZpbGVuYW1lX3Nob3J0IjogIkIuc29sIiwgImxpbmVzIjogWzFdfX0sIHsidHlwZSI6ICJ2YXJpYWJsZSIsICJuYW1lIjogIm4iLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMSwgImxlbmd0aCI6IDIsICJmaWxlbmFtZV9zaG9ydCI6ICJCLnNvbCIsICJsaW5lcyI6IFsxXX19LCB7InR5cGUiOiAibm9kZSIsICJuYW1lIjogIm4iLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMSwgImxlbmd0aCI6IDIsICJmaWxlbmFtZV9zaG9ydCI6ICJCLnNvbCIsICJsaW5lcyI6IFsxXX19LCB7InR5cGUiOiAicHJhZ21hIiwgIm5hbWUiOiAibiIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxLCAibGVuZ3RoIjogMiwgImZpbGVuYW1lX3Nob3J0IjogIkIuc29sIiwgImxpbmVzIjogWzFdfX0sIHsidHlwZSI6ICJldmVudCIsICJuYW1lIjogIm4iLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMSwgImxlbmd0aCI6IDIsICJmaWxlbmFtZV9zaG9ydCI6ICJCLnNvbCIsICJsaW5lcyI6IFsxXX19LCB7InR5cGUiOiAiY3VzdG9tX2Vycm9yIiwgIm5hbWUiOiAibiIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxLCAibGVuZ3RoIjogMiwgImZpbGVuYW1lX3Nob3J0IjogIkIuc29sIiwgImxpbmVzIjogWzFdfX0sIHsidHlwZSI6ICJlbnVtIiwgIm5hbWUiOiAibiIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxLCAibGVuZ3RoIjogMiwgImZpbGVuYW1lX3Nob3J0IjogIkIuc29sIiwgImxpbmVzIjogWzFdfX0sIHsidHlwZSI6ICJzdHJ1Y3QiLCAibmFtZSI6ICJuIiwgInNvdXJjZV9tYXBwaW5nIjogeyJzdGFydCI6IDEsICJsZW5ndGgiOiAyLCAiZmlsZW5hbWVfc2hvcnQiOiAiQi5zb2wiLCAibGluZXMiOiBbMV19fSwgeyJ0eXBlIjogImZpbGUiLCAibmFtZSI6ICJuIiwgInNvdXJjZV9tYXBwaW5nIjogeyJzdGFydCI6IDEsICJsZW5ndGgiOiAyLCAiZmlsZW5hbWVfc2hvcnQiOiAiQi5zb2wiLCAibGluZXMiOiBbMV19fSwgeyJ0eXBlIjogIm90aGVyIiwgIm5hbWUiOiAibiIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxLCAibGVuZ3RoIjogMiwgImZpbGVuYW1lX3Nob3J0IjogIkIuc29sIiwgImxpbmVzIjogWzFdfX1dfV19fQ=="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ],
+    "Contract": [
+     {
+      "key": "slither::el::contract::B.sol::n::1",
+      "label": "contract:n",
+      "props": {
+       "element_type": "contract",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "SourceFile": [
+     {
+      "key": "slither::file::B.sol",
+      "label": "B.sol",
+      "props": {
+       "path": "B.sol",
+       "element_type": "file"
+      }
+     }
+    ],
+    "Function": [
+     {
+      "key": "slither::el::function::B.sol::n::1",
+      "label": "function:n",
+      "props": {
+       "element_type": "function",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     },
+     {
+      "key": "slither::el::modifier::B.sol::n::1",
+      "label": "modifier:n",
+      "props": {
+       "element_type": "modifier",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "StateVar": [
+     {
+      "key": "slither::el::variable::B.sol::n::1",
+      "label": "variable:n",
+      "props": {
+       "element_type": "variable",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "CodeLocation": [
+     {
+      "key": "slither::el::node::B.sol::n::1",
+      "label": "node:n",
+      "props": {
+       "element_type": "node",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     },
+     {
+      "key": "slither::el::other::B.sol::n::1",
+      "label": "other:n",
+      "props": {
+       "element_type": "other",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "Pragma": [
+     {
+      "key": "slither::el::pragma::B.sol::n::1",
+      "label": "pragma:n",
+      "props": {
+       "element_type": "pragma",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "Event": [
+     {
+      "key": "slither::el::event::B.sol::n::1",
+      "label": "event:n",
+      "props": {
+       "element_type": "event",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "CustomError": [
+     {
+      "key": "slither::el::custom_error::B.sol::n::1",
+      "label": "custom_error:n",
+      "props": {
+       "element_type": "custom_error",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "Enum": [
+     {
+      "key": "slither::el::enum::B.sol::n::1",
+      "label": "enum:n",
+      "props": {
+       "element_type": "enum",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ],
+    "Struct": [
+     {
+      "key": "slither::el::struct::B.sol::n::1",
+      "label": "struct:n",
+      "props": {
+       "element_type": "struct",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2
+      }
+     }
+    ]
+   },
+   "edges": {
+    "AFFECTS": [
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::contract::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "contract"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::function::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "function"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::modifier::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "modifier"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::variable::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "variable"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::pragma::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "pragma"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::event::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "event"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::custom_error::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "custom_error"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::enum::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "enum"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::struct::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "struct"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "element_type": "file"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::other::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "other"
+      }
+     }
+    ],
+    "DEFINED_IN": [
+     {
+      "src_key": "slither::el::contract::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::function::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::modifier::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::variable::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::node::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::pragma::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::event::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::custom_error::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::enum::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::struct::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::other::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     }
+    ]
+   },
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "elements that are skipped or bare",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogWzEsIHsidHlwZSI6IDN9LCB7InR5cGUiOiAiZmlsZSJ9LCB7InR5cGUiOiAibm9kZSJ9LCB7InR5cGUiOiAiZXZlbnQiLCAibmFtZSI6ICIiLCAic291cmNlX21hcHBpbmciOiA1LCAidHlwZV9zcGVjaWZpY19maWVsZHMiOiA3fSwgeyJ0eXBlIjogInByYWdtYSIsICJuYW1lIjogInAiLCAic291cmNlX21hcHBpbmciOiB7ImZpbGVuYW1lX3VzZWQiOiAidS5zb2wiLCAic3RhcnQiOiBudWxsLCAibGluZXMiOiBbXX0sICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHsiZGlyZWN0aXZlIjogWyJzb2xpZGl0eSJdLCAic2lnbmF0dXJlIjogIiJ9fSwgeyJ0eXBlIjogInByYWdtYSIsICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHsiZGlyZWN0aXZlIjogInNvbGlkaXR5IF4wLjgifX0sIHsidHlwZSI6ICJ2YXJpYWJsZSIsICJuYW1lIjogInYiLCAic291cmNlX21hcHBpbmciOiB7ImZpbGVuYW1lX3JlbGF0aXZlIjogWyJvZGQiXSwgImZpbGVuYW1lX3Nob3J0IjogInMuc29sIn19XX1dfX0="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ],
+    "CodeLocation": [
+     {
+      "key": "slither::el::node::::::None",
+      "label": "node",
+      "props": {
+       "element_type": "node"
+      }
+     }
+    ],
+    "Event": [
+     {
+      "key": "slither::el::event::::::None",
+      "label": "event",
+      "props": {
+       "element_type": "event"
+      }
+     }
+    ],
+    "Pragma": [
+     {
+      "key": "slither::el::pragma::u.sol::p::None",
+      "label": "pragma:p",
+      "props": {
+       "element_type": "pragma",
+       "name": "p",
+       "signature": "",
+       "filename": "u.sol"
+      }
+     },
+     {
+      "key": "slither::el::pragma::::::None",
+      "label": "pragma",
+      "props": {
+       "element_type": "pragma",
+       "directive": "solidity ^0.8"
+      }
+     }
+    ],
+    "SourceFile": [
+     {
+      "key": "slither::file::u.sol",
+      "label": "u.sol",
+      "props": {
+       "path": "u.sol",
+       "element_type": "file"
+      }
+     }
+    ],
+    "StateVar": [
+     {
+      "key": "slither::el::variable::::v::None",
+      "label": "variable:v",
+      "props": {
+       "element_type": "variable",
+       "name": "v"
+      }
+     }
+    ]
+   },
+   "edges": {
+    "AFFECTS": [
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::::::None",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::event::::::None",
+      "weight": 1.0,
+      "props": {
+       "element_type": "event"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::pragma::u.sol::p::None",
+      "weight": 1.0,
+      "props": {
+       "element_type": "pragma"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::pragma::::::None",
+      "weight": 1.0,
+      "props": {
+       "element_type": "pragma"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::variable::::v::None",
+      "weight": 1.0,
+      "props": {
+       "element_type": "variable"
+      }
+     }
+    ],
+    "DEFINED_IN": [
+     {
+      "src_key": "slither::el::pragma::u.sol::p::None",
+      "dst_key": "slither::file::u.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     }
+    ]
+   },
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "parent chains that end early",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW3sidHlwZSI6ICJub2RlIiwgIm5hbWUiOiAibiIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxLCAibGVuZ3RoIjogMiwgImZpbGVuYW1lX3Nob3J0IjogIkIuc29sIiwgImxpbmVzIjogWzFdfSwgInR5cGVfc3BlY2lmaWNfZmllbGRzIjogeyJwYXJlbnQiOiB7InR5cGUiOiAiZnVuY3Rpb24ifX19LCB7InR5cGUiOiAibm9kZSIsICJuYW1lIjogIm4iLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMSwgImxlbmd0aCI6IDIsICJmaWxlbmFtZV9zaG9ydCI6ICJCLnNvbCIsICJsaW5lcyI6IFsxXX0sICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHsicGFyZW50IjogeyJ0eXBlIjogImZ1bmN0aW9uIiwgInR5cGVfc3BlY2lmaWNfZmllbGRzIjogeyJwYXJlbnQiOiBudWxsfX19fSwgeyJ0eXBlIjogIm5vZGUiLCAibmFtZSI6ICJuIiwgInNvdXJjZV9tYXBwaW5nIjogeyJzdGFydCI6IDEsICJsZW5ndGgiOiAyLCAiZmlsZW5hbWVfc2hvcnQiOiAiQi5zb2wiLCAibGluZXMiOiBbMV19LCAidHlwZV9zcGVjaWZpY19maWVsZHMiOiB7InBhcmVudCI6IHsidHlwZSI6ICJjb250cmFjdCIsICJuYW1lIjogNX19fSwgeyJ0eXBlIjogIm5vZGUiLCAibmFtZSI6ICJuIiwgInNvdXJjZV9tYXBwaW5nIjogeyJzdGFydCI6IDEsICJsZW5ndGgiOiAyLCAiZmlsZW5hbWVfc2hvcnQiOiAiQi5zb2wiLCAibGluZXMiOiBbMV19LCAidHlwZV9zcGVjaWZpY19maWVsZHMiOiB7InBhcmVudCI6IHsidHlwZSI6ICJjb250cmFjdCIsICJuYW1lIjogIiJ9fX1dfV19fQ=="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ],
+    "CodeLocation": [
+     {
+      "key": "slither::el::node::B.sol::n::1",
+      "label": "node:n",
+      "props": {
+       "element_type": "node",
+       "name": "n",
+       "filename": "B.sol",
+       "lines": [
+        1
+       ],
+       "first_line": 1,
+       "src_start": 1,
+       "src_length": 2,
+       "parent_contract": ""
+      }
+     }
+    ],
+    "SourceFile": [
+     {
+      "key": "slither::file::B.sol",
+      "label": "B.sol",
+      "props": {
+       "path": "B.sol",
+       "element_type": "file"
+      }
+     }
+    ]
+   },
+   "edges": {
+    "AFFECTS": [
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::B.sol::n::1",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     }
+    ],
+    "DEFINED_IN": [
+     {
+      "src_key": "slither::el::node::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::node::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::node::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::node::B.sol::n::1",
+      "dst_key": "slither::file::B.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     }
+    ]
+   },
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "contract parent without a file",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW3sidHlwZSI6ICJmdW5jdGlvbiIsICJuYW1lIjogImYiLCAidHlwZV9zcGVjaWZpY19maWVsZHMiOiB7InBhcmVudCI6IHsidHlwZSI6ICJjb250cmFjdCIsICJuYW1lIjogIkEifX19XX1dfX0="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ],
+    "Function": [
+     {
+      "key": "slither::el::function::::f::None",
+      "label": "function:f",
+      "props": {
+       "element_type": "function",
+       "name": "f",
+       "parent_contract": "A"
+      }
+     }
+    ],
+    "Contract": [
+     {
+      "key": "slither::el::contract::::A::None",
+      "label": "A",
+      "props": {
+       "element_type": "contract",
+       "name": "A"
+      }
+     }
+    ]
+   },
+   "edges": {
+    "AFFECTS": [
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::function::::f::None",
+      "weight": 1.0,
+      "props": {
+       "element_type": "function"
+      }
+     }
+    ],
+    "DEFINED_IN": [
+     {
+      "src_key": "slither::el::function::::f::None",
+      "dst_key": "slither::el::contract::::A::None",
+      "weight": 1.0,
+      "props": {
+       "reason": "owning_contract"
+      }
+     }
+    ]
+   },
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "same finding id twice merges",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW3sidHlwZSI6ICJmdW5jdGlvbiIsICJuYW1lIjogInciLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMTAsICJsZW5ndGgiOiA1LCAiZmlsZW5hbWVfcmVsYXRpdmUiOiAic3JjL0Euc29sIiwgImZpbGVuYW1lX2Fic29sdXRlIjogIi9ob3N0L3NyYy9BLnNvbCIsICJsaW5lcyI6IFszLCA0LCA5XX0sICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHsic2lnbmF0dXJlIjogIncodWludDI1NikiLCAicGFyZW50IjogeyJ0eXBlIjogImNvbnRyYWN0IiwgIm5hbWUiOiAiQSIsICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHt9fX19XX0sIHsiY2hlY2siOiAicmVlbnRyYW5jeS1ldGgiLCAiaWQiOiAiaGFzaDEiLCAiaW1wYWN0IjogIkxvdyIsICJjb25maWRlbmNlIjogIk1lZGl1bSIsICJkZXNjcmlwdGlvbiI6ICJvdGhlciIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbeyJ0eXBlIjogIm5vZGUiLCAibmFtZSI6ICJ4ID0gMSIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxMiwgImxlbmd0aCI6IDIsICJmaWxlbmFtZV9yZWxhdGl2ZSI6ICJzcmMvQS5zb2wiLCAibGluZXMiOiBbNF19LCAidHlwZV9zcGVjaWZpY19maWVsZHMiOiB7InBhcmVudCI6IHsidHlwZSI6ICJmdW5jdGlvbiIsICJuYW1lIjogInciLCAic291cmNlX21hcHBpbmciOiB7InN0YXJ0IjogMTAsICJsZW5ndGgiOiA1LCAiZmlsZW5hbWVfcmVsYXRpdmUiOiAic3JjL0Euc29sIiwgImZpbGVuYW1lX2Fic29sdXRlIjogIi9ob3N0L3NyYy9BLnNvbCIsICJsaW5lcyI6IFszLCA0LCA5XX0sICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHsic2lnbmF0dXJlIjogIncodWludDI1NikiLCAicGFyZW50IjogeyJ0eXBlIjogImNvbnRyYWN0IiwgIm5hbWUiOiAiQSIsICJ0eXBlX3NwZWNpZmljX2ZpZWxkcyI6IHt9fX19fX1dfV19fQ=="
+  },
+  "reply": "{\n  \"ingested\": 2\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "low",
+       "impact": "Low",
+       "confidence": "Medium",
+       "description": "other",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ],
+    "Function": [
+     {
+      "key": "slither::el::function::src/A.sol::w::10",
+      "label": "w(uint256)",
+      "props": {
+       "element_type": "function",
+       "name": "w",
+       "signature": "w(uint256)",
+       "filename": "src/A.sol",
+       "parent_contract": "A",
+       "lines": [
+        3,
+        4,
+        9
+       ],
+       "first_line": 3,
+       "src_start": 10,
+       "src_length": 5
+      }
+     }
+    ],
+    "SourceFile": [
+     {
+      "key": "slither::file::src/A.sol",
+      "label": "src/A.sol",
+      "props": {
+       "path": "src/A.sol",
+       "element_type": "file"
+      }
+     }
+    ],
+    "Contract": [
+     {
+      "key": "slither::el::contract::src/A.sol::A::None",
+      "label": "A",
+      "props": {
+       "element_type": "contract",
+       "name": "A",
+       "filename": "src/A.sol"
+      }
+     }
+    ],
+    "CodeLocation": [
+     {
+      "key": "slither::el::node::src/A.sol::x = 1::12",
+      "label": "node:x = 1",
+      "props": {
+       "element_type": "node",
+       "name": "x = 1",
+       "filename": "src/A.sol",
+       "parent_contract": "A",
+       "lines": [
+        4
+       ],
+       "first_line": 4,
+       "src_start": 12,
+       "src_length": 2
+      }
+     }
+    ]
+   },
+   "edges": {
+    "AFFECTS": [
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::function::src/A.sol::w::10",
+      "weight": 1.0,
+      "props": {
+       "element_type": "function"
+      }
+     },
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::src/A.sol::x = 1::12",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     }
+    ],
+    "DEFINED_IN": [
+     {
+      "src_key": "slither::el::function::src/A.sol::w::10",
+      "dst_key": "slither::file::src/A.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::function::src/A.sol::w::10",
+      "dst_key": "slither::el::contract::src/A.sol::A::None",
+      "weight": 1.0,
+      "props": {
+       "reason": "owning_contract"
+      }
+     },
+     {
+      "src_key": "slither::el::node::src/A.sol::x = 1::12",
+      "dst_key": "slither::file::src/A.sol",
+      "weight": 1.0,
+      "props": {
+       "reason": "source_file"
+      }
+     },
+     {
+      "src_key": "slither::el::node::src/A.sol::x = 1::12",
+      "dst_key": "slither::el::contract::src/A.sol::A::None",
+      "weight": 1.0,
+      "props": {
+       "reason": "owning_contract"
+      }
+     }
+    ]
+   },
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "lists and nested values become json text",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiB7IsOpIjogWzEsIDIuNV19LCAiZGVzY3JpcHRpb24iOiAiUmVlbnRyYW5jeSBpbiBBLncoKVxubW9yZSIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiBbMSwgbnVsbF0sICJlbGVtZW50cyI6IFt7InR5cGUiOiAibm9kZSIsICJzb3VyY2VfbWFwcGluZyI6IHsic3RhcnQiOiAxLjUsICJsZW5ndGgiOiB7ImEiOiAxfSwgImxpbmVzIjogW1sxXSwgMl19fV0sICJhZGRpdGlvbmFsX2ZpZWxkcyI6IHsiayI6ICLDqX8iLCAibiI6IFsxLjBdfX1dfX0="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "{\"\\u00e9\": [1, 2.5]}",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "[1, null]",
+       "additional_fields": "{\"k\": \"\\u00e9\\u007f\", \"n\": [1.0]}"
+      }
+     }
+    ],
+    "CodeLocation": [
+     {
+      "key": "slither::el::node::::::1.5",
+      "label": "node",
+      "props": {
+       "element_type": "node",
+       "lines": "[[1], 2]",
+       "first_line": [
+        1
+       ],
+       "src_start": 1.5,
+       "src_length": "{\"a\": 1}"
+      }
+     }
+    ]
+   },
+   "edges": {
+    "AFFECTS": [
+     {
+      "src_key": "slither::vuln::reentrancy-eth::hash1",
+      "dst_key": "slither::el::node::::::1.5",
+      "weight": 1.0,
+      "props": {
+       "element_type": "node"
+      }
+     }
+    ]
+   },
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "impact names",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImgwIiwgImltcGFjdCI6ICJvcHRpbWl6YXRpb24iLCAiY29uZmlkZW5jZSI6ICJNZWRpdW0iLCAiZGVzY3JpcHRpb24iOiAiUmVlbnRyYW5jeSBpbiBBLncoKVxubW9yZSIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX0sIHsiY2hlY2siOiAicmVlbnRyYW5jeS1ldGgiLCAiaWQiOiAiaDEiLCAiaW1wYWN0IjogIklORk9STUFUSU9OQUwiLCAiY29uZmlkZW5jZSI6ICJNZWRpdW0iLCAiZGVzY3JpcHRpb24iOiAiUmVlbnRyYW5jeSBpbiBBLncoKVxubW9yZSIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX0sIHsiY2hlY2siOiAicmVlbnRyYW5jeS1ldGgiLCAiaWQiOiAiaDIiLCAiaW1wYWN0IjogImxvdyIsICJjb25maWRlbmNlIjogIk1lZGl1bSIsICJkZXNjcmlwdGlvbiI6ICJSZWVudHJhbmN5IGluIEEudygpXG5tb3JlIiwgIm1hcmtkb3duIjogIm0iLCAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsICJlbGVtZW50cyI6IFtdfSwgeyJjaGVjayI6ICJyZWVudHJhbmN5LWV0aCIsICJpZCI6ICJoMyIsICJpbXBhY3QiOiAiTWVkaXVtIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119LCB7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImg0IiwgImltcGFjdCI6ICJ3ZWlyZCB0aGluZyIsICJjb25maWRlbmNlIjogIk1lZGl1bSIsICJkZXNjcmlwdGlvbiI6ICJSZWVudHJhbmN5IGluIEEudygpXG5tb3JlIiwgIm1hcmtkb3duIjogIm0iLCAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsICJlbGVtZW50cyI6IFtdfSwgeyJjaGVjayI6ICJyZWVudHJhbmN5LWV0aCIsICJpZCI6ICJoNSIsICJpbXBhY3QiOiAiIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119LCB7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImg2IiwgImltcGFjdCI6IG51bGwsICJjb25maWRlbmNlIjogIk1lZGl1bSIsICJkZXNjcmlwdGlvbiI6ICJSZWVudHJhbmN5IGluIEEudygpXG5tb3JlIiwgIm1hcmtkb3duIjogIm0iLCAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsICJlbGVtZW50cyI6IFtdfSwgeyJjaGVjayI6ICJyZWVudHJhbmN5LWV0aCIsICJpZCI6ICJoNyIsICJpbXBhY3QiOiA1LCAiY29uZmlkZW5jZSI6ICJNZWRpdW0iLCAiZGVzY3JpcHRpb24iOiAiUmVlbnRyYW5jeSBpbiBBLncoKVxubW9yZSIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX0sIHsiY2hlY2siOiAicmVlbnRyYW5jeS1ldGgiLCAiaWQiOiAiaDgiLCAiaW1wYWN0IjogIsOfLXgiLCAiY29uZmlkZW5jZSI6ICJNZWRpdW0iLCAiZGVzY3JpcHRpb24iOiAiUmVlbnRyYW5jeSBpbiBBLncoKVxubW9yZSIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX0sIHsiY2hlY2siOiAicmVlbnRyYW5jeS1ldGgiLCAiaWQiOiAiaDkiLCAiaW1wYWN0IjogIml0J3MgSElHSCIsICJjb25maWRlbmNlIjogIk1lZGl1bSIsICJkZXNjcmlwdGlvbiI6ICJSZWVudHJhbmN5IGluIEEudygpXG5tb3JlIiwgIm1hcmtkb3duIjogIm0iLCAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsICJlbGVtZW50cyI6IFtdfSwgeyJjaGVjayI6ICJyZWVudHJhbmN5LWV0aCIsICJpZCI6ICJoMTAiLCAiaW1wYWN0IjogIjNoaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119XX19"
+  },
+  "reply": "{\n  \"ingested\": 11\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::h0",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h0",
+       "severity": "info",
+       "impact": "Optimization",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h1",
+       "severity": "info",
+       "impact": "Informational",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h2",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h2",
+       "severity": "low",
+       "impact": "Low",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h3",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h3",
+       "severity": "medium",
+       "impact": "Medium",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h4",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h4",
+       "severity": "medium",
+       "impact": "Weird Thing",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h5",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h5",
+       "severity": "medium",
+       "impact": "Medium",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h6",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h6",
+       "severity": "medium",
+       "impact": "Medium",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h7",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h7",
+       "severity": "medium",
+       "impact": "Medium",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h8",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h8",
+       "severity": "medium",
+       "impact": "Ss-X",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h9",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h9",
+       "severity": "medium",
+       "impact": "It'S High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     },
+     {
+      "key": "slither::vuln::reentrancy-eth::h10",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h10",
+       "severity": "medium",
+       "impact": "3High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "defaults",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImlkIjogIm9ubHktaWQifV19fQ=="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::unknown::only-id",
+      "label": "[slither:unknown] unknown",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "unknown",
+       "slither_id": "only-id",
+       "severity": "medium",
+       "impact": "Medium",
+       "confidence": "Medium",
+       "description": "",
+       "markdown": "",
+       "first_markdown_element": ""
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "check is not text",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogNSwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119LCB7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImgyIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119XX19"
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::h2",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "h2",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "long markdown and description",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIiAgZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRcdTAwMGJuZXh0IiwgIm1hcmtkb3duIjogIsOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX1dfX0="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "  dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\u000bnext",
+       "markdown": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "markdown list",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiBbMSwgMl0sICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119XX19"
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": [
+        1,
+        2
+       ],
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "markdown map",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiB7ImEiOiAxfSwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX1dfX0="
+  },
+  "raises": "KeyError",
+  "message": "slice(None, 2000, None)"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "markdown number",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiA1LCAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsICJlbGVtZW50cyI6IFtdfV19fQ=="
+  },
+  "raises": "TypeError",
+  "message": "'int' object is not subscriptable"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "description number",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogNSwgIm1hcmtkb3duIjogIm0iLCAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsICJlbGVtZW50cyI6IFtdfV19fQ=="
+  },
+  "raises": "AttributeError",
+  "message": "'int' object has no attribute 'strip'"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "blank description",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIiBcbiIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX1dfX0="
+  },
+  "raises": "IndexError",
+  "message": "list index out of range"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "missing id",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogIiIsICJpbXBhY3QiOiAiSGlnaCIsICJjb25maWRlbmNlIjogIk1lZGl1bSIsICJkZXNjcmlwdGlvbiI6ICJSZWVudHJhbmN5IGluIEEudygpXG5tb3JlIiwgIm1hcmtkb3duIjogIm0iLCAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsICJlbGVtZW50cyI6IFtdfV19fQ=="
+  },
+  "reply": "{\n  \"error\": \"slither finding for check='reentrancy-eth' is missing the stable 'id' field; upgrade slither to a version that emits per-finding sha3-256 ids (any release since 2020).\"\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "missing id with quote in check",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogIml0J3MiLCAiaWQiOiBudWxsLCAiaW1wYWN0IjogIkhpZ2giLCAiY29uZmlkZW5jZSI6ICJNZWRpdW0iLCAiZGVzY3JpcHRpb24iOiAiUmVlbnRyYW5jeSBpbiBBLncoKVxubW9yZSIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX1dfX0="
+  },
+  "reply": "{\n  \"error\": \"slither finding for check=\\\"it's\\\" is missing the stable 'id' field; upgrade slither to a version that emits per-finding sha3-256 ids (any release since 2020).\"\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "elements is a map",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogeyJhIjogMX19XX19"
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "failed run",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogZmFsc2UsICJlcnJvciI6ICJib29tIiwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119XX19"
+  },
+  "reply": "{\n  \"ingested\": 0\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "success is zero",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogMCwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119XX19"
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "no detectors",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFtdfX0="
+  },
+  "reply": "{\n  \"ingested\": 0\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "results is a list",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgInJlc3VsdHMiOiBbXX0="
+  },
+  "reply": "{\n  \"ingested\": 0\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "detectors with junk",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFsxLCAieCIsIHsiY2hlY2siOiAicmVlbnRyYW5jeS1ldGgiLCAiaWQiOiAiaGFzaDEiLCAiaW1wYWN0IjogIkhpZ2giLCAiY29uZmlkZW5jZSI6ICJNZWRpdW0iLCAiZGVzY3JpcHRpb24iOiAiUmVlbnRyYW5jeSBpbiBBLncoKVxubW9yZSIsICJtYXJrZG93biI6ICJtIiwgImZpcnN0X21hcmtkb3duX2VsZW1lbnQiOiAiYS5zb2wjTDEiLCAiZWxlbWVudHMiOiBbXX1dfX0="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "payload is a list",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "WzFd"
+  },
+  "reply": "{\n  \"ingested\": 0\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "not json",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "ew=="
+  },
+  "reply": "{\n  \"ingested\": 0\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "empty file",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": ""
+  },
+  "reply": "{\n  \"ingested\": 0\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "not utf-8",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "/w=="
+  },
+  "raises": "UnicodeDecodeError"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "crlf",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "ew0KICJzdWNjZXNzIjogdHJ1ZSwNCiAiZXJyb3IiOiBudWxsLA0KICJyZXN1bHRzIjogew0KICAiZGV0ZWN0b3JzIjogWw0KICAgew0KICAgICJjaGVjayI6ICJyZWVudHJhbmN5LWV0aCIsDQogICAgImlkIjogImhhc2gxIiwNCiAgICAiaW1wYWN0IjogIkhpZ2giLA0KICAgICJjb25maWRlbmNlIjogIk1lZGl1bSIsDQogICAgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLA0KICAgICJtYXJrZG93biI6ICJtIiwNCiAgICAiZmlyc3RfbWFya2Rvd25fZWxlbWVudCI6ICJhLnNvbCNMMSIsDQogICAgImVsZW1lbnRzIjogW10NCiAgIH0NCiAgXQ0KIH0NCn0="
+  },
+  "reply": "{\n  \"ingested\": 1\n}",
+  "written": {
+   "nodes": {
+    "Vulnerability": [
+     {
+      "key": "slither::vuln::reentrancy-eth::hash1",
+      "label": "[slither:reentrancy-eth] Reentrancy in A.w()",
+      "props": {
+       "scanner": "slither",
+       "rule_id": "reentrancy-eth",
+       "slither_id": "hash1",
+       "severity": "high",
+       "impact": "High",
+       "confidence": "Medium",
+       "description": "Reentrancy in A.w()\nmore",
+       "markdown": "m",
+       "first_markdown_element": "a.sol#L1"
+      }
+     }
+    ]
+   },
+   "edges": {},
+   "provenance": [
+    [
+     "legacy",
+     "slither_ingest",
+     "slither_ingest"
+    ]
+   ]
+  }
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "byte order mark",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "files": {
+   "out.json": "77u/e30="
+  },
+  "reply": "{\n  \"ingested\": 0\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "no such file",
+  "args": {
+   "path": "<workspace>/none.json"
+  },
+  "files": {},
+  "reply": "{\n  \"error\": \"[Errno 2] No such file or directory: '<workspace>/none.json'\"\n}"
+ },
+ {
+  "tool": "slither_ingest",
+  "name": "neo4j is not configured",
+  "args": {
+   "path": "<workspace>/out.json"
+  },
+  "unconfigured": true,
+  "files": {
+   "out.json": "eyJzdWNjZXNzIjogdHJ1ZSwgImVycm9yIjogbnVsbCwgInJlc3VsdHMiOiB7ImRldGVjdG9ycyI6IFt7ImNoZWNrIjogInJlZW50cmFuY3ktZXRoIiwgImlkIjogImhhc2gxIiwgImltcGFjdCI6ICJIaWdoIiwgImNvbmZpZGVuY2UiOiAiTWVkaXVtIiwgImRlc2NyaXB0aW9uIjogIlJlZW50cmFuY3kgaW4gQS53KClcbm1vcmUiLCAibWFya2Rvd24iOiAibSIsICJmaXJzdF9tYXJrZG93bl9lbGVtZW50IjogImEuc29sI0wxIiwgImVsZW1lbnRzIjogW119XX19"
+  },
+  "raises": "KGStoreConfigError",
+  "message": "KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+ },
+ {
+  "tool": "solidity_scan_file",
+  "name": "mixed newlines",
+  "args": {
+   "path": "<workspace>/A.sol"
+  },
+  "files": {
+   "A.sol": "cHJhZ21hIHNvbGlkaXR5IF4wLjguMDsKY29udHJhY3QgViB7CiAgZnVuY3Rpb24gaW5pdGlhbGl6ZShhZGRyZXNzIG8pIHB1YmxpYyB7IG93bmVyID0gbzsgfQogIGZ1bmN0aW9uIHcoKSBleHRlcm5hbCB7CiAgICAoYm9vbCBvaywpID0gbXNnLnNlbmRlci5jYWxse3ZhbHVlOiAxIGV0aGVyfSgiIik7CiAgICByZXF1aXJlKHR4Lm9yaWdpbiA9PSBvd25lcik7CiAgfQ0KICBmdW5jdGlvbiBleGVjdXRlT3BlcmF0aW9uKHVpbnQgYSkgZXh0ZXJuYWwgcmV0dXJucyAoYm9vbCkgeyByZXR1cm4gdHJ1ZTsgfQ0KICBmdW5jdGlvbiB4KCkgcHVibGljIG9ubHlPd25lciB7IHRhcmdldC5kZWxlZ2F0ZWNhbGwoZGF0YSk7IH0KICB1aW50MTI4IGMgPSB1aW50MTI4KGJpZyk7IGFkZHJlc3MgcyA9IGVjcmVjb3ZlcihoLCB2LCByLCB6KTsKICB1aW50IHAgPSBwb29sLmdldFJlc2VydmVzKCk7IHVpbnQgdCA9IG5vdyArIGJsb2NrLnRpbWVzdGFtcDsKfQo="
+  },
+  "reply": "{\n  \"file\": \"<workspace>/A.sol\",\n  \"count\": 14,\n  \"findings\": [\n    {\n      \"id\": \"sol-0008\",\n      \"rule\": \"access.missing-modifier\",\n      \"severity\": \"medium\",\n      \"line\": 3,\n      \"snippet\": \"function initialize(address o) public { owner = o; }\",\n      \"description\": \"Public/external function without an access modifier. Confirm it is intentionally callable by anyone.\",\n      \"cwe\": \"CWE-284\",\n      \"recommendation\": \"Add an access modifier, or comment why it is intentionally permissionless.\"\n    },\n    {\n      \"id\": \"sol-0007\",\n      \"rule\": \"proxy.uninitialized-impl\",\n      \"severity\": \"high\",\n      \"line\": 3,\n      \"snippet\": \"function initialize(address o) public { owner = o; }\",\n      \"description\": \"initialize() is public/external. Upgradeable proxies must invoke initialize() in the same transaction as deployment OR guard it with the Initializable modifier.\",\n      \"cwe\": \"CWE-665\",\n      \"recommendation\": \"Add `initializer` modifier from OZ Initializable and call _disableInitializers() in the implementation constructor.\"\n    },\n    {\n      \"id\": \"sol-0009\",\n      \"rule\": \"access.missing-modifier\",\n      \"severity\": \"medium\",\n      \"line\": 4,\n      \"snippet\": \"function w() external {\",\n      \"description\": \"Public/external function without an access modifier. Confirm it is intentionally callable by anyone.\",\n      \"cwe\": \"CWE-284\",\n      \"recommendation\": \"Add an access modifier, or comment why it is intentionally permissionless.\"\n    },\n    {\n      \"id\": \"sol-0014\",\n      \"rule\": \"call.return-ignored\",\n      \"severity\": \"low\",\n      \"line\": 5,\n      \"snippet\": \"(bool ok,) = msg.sender.call{value: 1 ether}(\\\"\\\");\",\n      \"description\": \"Low-level call result not explicitly required to be true. Failing external calls may be silently ignored.\",\n      \"cwe\": \"CWE-252\",\n      \"recommendation\": \"require(success) after every .call().\"\n    },\n    {\n      \"id\": \"sol-0001\",\n      \"rule\": \"reentrancy.external-call-before-write\",\n      \"severity\": \"high\",\n      \"line\": 5,\n      \"snippet\": \"(bool ok,) = msg.sender.call{value: 1 ether}(\\\"\\\");\",\n      \"description\": \"Low-level .call{value:...} is used. Ensure state updates happen BEFORE the external call (checks-effects-interactions) and add ReentrancyGuard.\",\n      \"cwe\": \"CWE-841\",\n      \"recommendation\": \"Move state updates above the external call; add nonReentrant modifier.\"\n    },\n    {\n      \"id\": \"sol-0002\",\n      \"rule\": \"auth.tx-origin\",\n      \"severity\": \"high\",\n      \"line\": 6,\n      \"snippet\": \"require(tx.origin == owner);\",\n      \"description\": \"tx.origin used for authorization. Phishing contracts can impersonate users via relayed calls.\",\n      \"cwe\": \"CWE-290\",\n      \"recommendation\": \"Use msg.sender with access-controlled roles.\"\n    },\n    {\n      \"id\": \"sol-0010\",\n      \"rule\": \"access.missing-modifier\",\n      \"severity\": \"medium\",\n      \"line\": 8,\n      \"snippet\": \"function executeOperation(uint a) external returns (bool) { return true; }\",\n      \"description\": \"Public/external function without an access modifier. Confirm it is intentionally callable by anyone.\",\n      \"cwe\": \"CWE-284\",\n      \"recommendation\": \"Add an access modifier, or comment why it is intentionally permissionless.\"\n    },\n    {\n      \"id\": \"sol-0012\",\n      \"rule\": \"flashloan.callback-no-auth\",\n      \"severity\": \"high\",\n      \"line\": 8,\n      \"snippet\": \"function executeOperation(uint a) external returns (bool) { return true; }\",\n      \"description\": \"Flash loan callback without an initiator check. Attackers can directly call it to impersonate an in-progress flash loan.\",\n      \"cwe\": \"CWE-306\",\n      \"recommendation\": \"require(msg.sender == address(LENDING_POOL)) and require(initiator == address(this)).\"\n    },\n    {\n      \"id\": \"sol-0003\",\n      \"rule\": \"delegatecall.unchecked-target\",\n      \"severity\": \"critical\",\n      \"line\": 9,\n      \"snippet\": \"function x() public onlyOwner { target.delegatecall(data); }\",\n      \"description\": \"delegatecall to a non-constant address lets the callee read/write this contract's storage — often catastrophic (parity multisig class).\",\n      \"cwe\": \"CWE-829\",\n      \"recommendation\": \"Only delegatecall to an immutable, audited implementation.\"\n    },\n    {\n      \"id\": \"sol-0011\",\n      \"rule\": \"math.unchecked-cast\",\n      \"severity\": \"medium\",\n      \"line\": 10,\n      \"snippet\": \"uint128 c = uint128(big); address s = ecrecover(h, v, r, z);\",\n      \"description\": \"Narrowing uint → smaller uint without SafeCast. Values above the target range wrap silently and can bypass checks.\",\n      \"cwe\": \"CWE-197\",\n      \"recommendation\": \"Use OZ SafeCast.toUintNN or explicit range check.\"\n    },\n    {\n      \"id\": \"sol-0006\",\n      \"rule\": \"signature.ecrecover-unchecked\",\n      \"severity\": \"medium\",\n      \"line\": 10,\n      \"snippet\": \"uint128 c = uint128(big); address s = ecrecover(h, v, r, z);\",\n      \"description\": \"ecrecover can return address(0) on malformed input. Unchecked callers accept zero-address signatures as valid.\",\n      \"cwe\": \"CWE-347\",\n      \"recommendation\": \"require(recovered != address(0), \\\"bad sig\\\") immediately after ecrecover.\"\n    },\n    {\n      \"id\": \"sol-0013\",\n      \"rule\": \"oracle.single-source-price\",\n      \"severity\": \"medium\",\n      \"line\": 11,\n      \"snippet\": \"uint p = pool.getReserves(); uint t = now + block.timestamp;\",\n      \"description\": \"Reads from a single on-chain price source without TWAP or secondary oracle. Manipulable via large swaps / flash loans.\",\n      \"cwe\": \"CWE-345\",\n      \"recommendation\": \"Use Chainlink with heartbeat check + a TWAP fallback.\"\n    },\n    {\n      \"id\": \"sol-0004\",\n      \"rule\": \"randomness.block-timestamp\",\n      \"severity\": \"medium\",\n      \"line\": 11,\n      \"snippet\": \"uint p = pool.getReserves(); uint t = now + block.timestamp;\",\n      \"description\": \"block.timestamp / now used as entropy. Miners can influence timestamps within a ~15s window.\",\n      \"cwe\": \"CWE-338\",\n      \"recommendation\": \"Use Chainlink VRF or commit-reveal for randomness.\"\n    },\n    {\n      \"id\": \"sol-0005\",\n      \"rule\": \"randomness.block-timestamp\",\n      \"severity\": \"medium\",\n      \"line\": 11,\n      \"snippet\": \"uint p = pool.getReserves(); uint t = now + block.timestamp;\",\n      \"description\": \"block.timestamp / now used as entropy. Miners can influence timestamps within a ~15s window.\",\n      \"cwe\": \"CWE-338\",\n      \"recommendation\": \"Use Chainlink VRF or commit-reveal for randomness.\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "solidity_scan_file",
+  "name": "empty",
+  "args": {
+   "path": "<workspace>/A.sol"
+  },
+  "files": {
+   "A.sol": ""
+  },
+  "reply": "{\n  \"file\": \"<workspace>/A.sol\",\n  \"count\": 0,\n  \"findings\": []\n}"
+ },
+ {
+  "tool": "solidity_scan_file",
+  "name": "not utf-8",
+  "args": {
+   "path": "<workspace>/A.sol"
+  },
+  "files": {
+   "A.sol": "dHgub3JpZ2luIP8="
+  },
+  "raises": "UnicodeDecodeError"
+ },
+ {
+  "tool": "solidity_scan_file",
+  "name": "path is kept as given",
+  "args": {
+   "path": "<workspace>/./A.sol"
+  },
+  "files": {
+   "A.sol": "dHgub3JpZ2lu"
+  },
+  "reply": "{\n  \"file\": \"<workspace>/./A.sol\",\n  \"count\": 1,\n  \"findings\": [\n    {\n      \"id\": \"sol-0001\",\n      \"rule\": \"auth.tx-origin\",\n      \"severity\": \"high\",\n      \"line\": 1,\n      \"snippet\": \"tx.origin\",\n      \"description\": \"tx.origin used for authorization. Phishing contracts can impersonate users via relayed calls.\",\n      \"cwe\": \"CWE-290\",\n      \"recommendation\": \"Use msg.sender with access-controlled roles.\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "solidity_scan_file",
+  "name": "missing",
+  "args": {
+   "path": "<workspace>//none.sol"
+  },
+  "files": {
+   "A.sol": ""
+  },
+  "reply": "{\n  \"error\": \"[Errno 2] No such file or directory: '<workspace>/none.sol'\"\n}"
+ },
+ {
+  "tool": "solidity_scan_file",
+  "name": "directory",
+  "args": {
+   "path": "<workspace>"
+  },
+  "files": {
+   "A.sol": ""
+  },
+  "reply": "{\n  \"error\": \"[Errno 21] Is a directory: '<workspace>'\"\n}"
+ },
+ {
+  "tool": "solidity_scan_file",
+  "name": "quote in path",
+  "args": {
+   "path": "<workspace>/it's.sol"
+  },
+  "files": {
+   "A.sol": ""
+  },
+  "reply": "{\n  \"error\": \"[Errno 2] No such file or directory: \\\"<workspace>/it's.sol\\\"\"\n}"
+ },
+ {
+  "tool": "solidity_scan",
+  "name": "source",
+  "args": {
+   "source": "pragma solidity ^0.8.0;\ncontract V {\n  function initialize(address o) public { owner = o; }\n  function w() external {\n    (bool ok,) = msg.sender.call{value: 1 ether}(\"\");\n    require(tx.origin == owner);\n  }\r\n  function executeOperation(uint a) external returns (bool) { return true; }\r\n  function x() public onlyOwner { target.delegatecall(data); }\n  uint128 c = uint128(big); address s = ecrecover(h, v, r, z);\n  uint p = pool.getReserves(); uint t = now + block.timestamp;\n}\n"
+  },
+  "files": {},
+  "reply": "[\n  {\n    \"id\": \"sol-0008\",\n    \"rule\": \"access.missing-modifier\",\n    \"severity\": \"medium\",\n    \"line\": 3,\n    \"snippet\": \"function initialize(address o) public { owner = o; }\",\n    \"description\": \"Public/external function without an access modifier. Confirm it is intentionally callable by anyone.\",\n    \"cwe\": \"CWE-284\",\n    \"recommendation\": \"Add an access modifier, or comment why it is intentionally permissionless.\"\n  },\n  {\n    \"id\": \"sol-0007\",\n    \"rule\": \"proxy.uninitialized-impl\",\n    \"severity\": \"high\",\n    \"line\": 3,\n    \"snippet\": \"function initialize(address o) public { owner = o; }\",\n    \"description\": \"initialize() is public/external. Upgradeable proxies must invoke initialize() in the same transaction as deployment OR guard it with the Initializable modifier.\",\n    \"cwe\": \"CWE-665\",\n    \"recommendation\": \"Add `initializer` modifier from OZ Initializable and call _disableInitializers() in the implementation constructor.\"\n  },\n  {\n    \"id\": \"sol-0009\",\n    \"rule\": \"access.missing-modifier\",\n    \"severity\": \"medium\",\n    \"line\": 4,\n    \"snippet\": \"function w() external {\",\n    \"description\": \"Public/external function without an access modifier. Confirm it is intentionally callable by anyone.\",\n    \"cwe\": \"CWE-284\",\n    \"recommendation\": \"Add an access modifier, or comment why it is intentionally permissionless.\"\n  },\n  {\n    \"id\": \"sol-0014\",\n    \"rule\": \"call.return-ignored\",\n    \"severity\": \"low\",\n    \"line\": 5,\n    \"snippet\": \"(bool ok,) = msg.sender.call{value: 1 ether}(\\\"\\\");\",\n    \"description\": \"Low-level call result not explicitly required to be true. Failing external calls may be silently ignored.\",\n    \"cwe\": \"CWE-252\",\n    \"recommendation\": \"require(success) after every .call().\"\n  },\n  {\n    \"id\": \"sol-0001\",\n    \"rule\": \"reentrancy.external-call-before-write\",\n    \"severity\": \"high\",\n    \"line\": 5,\n    \"snippet\": \"(bool ok,) = msg.sender.call{value: 1 ether}(\\\"\\\");\",\n    \"description\": \"Low-level .call{value:...} is used. Ensure state updates happen BEFORE the external call (checks-effects-interactions) and add ReentrancyGuard.\",\n    \"cwe\": \"CWE-841\",\n    \"recommendation\": \"Move state updates above the external call; add nonReentrant modifier.\"\n  },\n  {\n    \"id\": \"sol-0002\",\n    \"rule\": \"auth.tx-origin\",\n    \"severity\": \"high\",\n    \"line\": 6,\n    \"snippet\": \"require(tx.origin == owner);\",\n    \"description\": \"tx.origin used for authorization. Phishing contracts can impersonate users via relayed calls.\",\n    \"cwe\": \"CWE-290\",\n    \"recommendation\": \"Use msg.sender with access-controlled roles.\"\n  },\n  {\n    \"id\": \"sol-0010\",\n    \"rule\": \"access.missing-modifier\",\n    \"severity\": \"medium\",\n    \"line\": 8,\n    \"snippet\": \"function executeOperation(uint a) external returns (bool) { return true; }\",\n    \"description\": \"Public/external function without an access modifier. Confirm it is intentionally callable by anyone.\",\n    \"cwe\": \"CWE-284\",\n    \"recommendation\": \"Add an access modifier, or comment why it is intentionally permissionless.\"\n  },\n  {\n    \"id\": \"sol-0012\",\n    \"rule\": \"flashloan.callback-no-auth\",\n    \"severity\": \"high\",\n    \"line\": 8,\n    \"snippet\": \"function executeOperation(uint a) external returns (bool) { return true; }\",\n    \"description\": \"Flash loan callback without an initiator check. Attackers can directly call it to impersonate an in-progress flash loan.\",\n    \"cwe\": \"CWE-306\",\n    \"recommendation\": \"require(msg.sender == address(LENDING_POOL)) and require(initiator == address(this)).\"\n  },\n  {\n    \"id\": \"sol-0003\",\n    \"rule\": \"delegatecall.unchecked-target\",\n    \"severity\": \"critical\",\n    \"line\": 9,\n    \"snippet\": \"function x() public onlyOwner { target.delegatecall(data); }\",\n    \"description\": \"delegatecall to a non-constant address lets the callee read/write this contract's storage — often catastrophic (parity multisig class).\",\n    \"cwe\": \"CWE-829\",\n    \"recommendation\": \"Only delegatecall to an immutable, audited implementation.\"\n  },\n  {\n    \"id\": \"sol-0011\",\n    \"rule\": \"math.unchecked-cast\",\n    \"severity\": \"medium\",\n    \"line\": 10,\n    \"snippet\": \"uint128 c = uint128(big); address s = ecrecover(h, v, r, z);\",\n    \"description\": \"Narrowing uint → smaller uint without SafeCast. Values above the target range wrap silently and can bypass checks.\",\n    \"cwe\": \"CWE-197\",\n    \"recommendation\": \"Use OZ SafeCast.toUintNN or explicit range check.\"\n  },\n  {\n    \"id\": \"sol-0006\",\n    \"rule\": \"signature.ecrecover-unchecked\",\n    \"severity\": \"medium\",\n    \"line\": 10,\n    \"snippet\": \"uint128 c = uint128(big); address s = ecrecover(h, v, r, z);\",\n    \"description\": \"ecrecover can return address(0) on malformed input. Unchecked callers accept zero-address signatures as valid.\",\n    \"cwe\": \"CWE-347\",\n    \"recommendation\": \"require(recovered != address(0), \\\"bad sig\\\") immediately after ecrecover.\"\n  },\n  {\n    \"id\": \"sol-0013\",\n    \"rule\": \"oracle.single-source-price\",\n    \"severity\": \"medium\",\n    \"line\": 11,\n    \"snippet\": \"uint p = pool.getReserves(); uint t = now + block.timestamp;\",\n    \"description\": \"Reads from a single on-chain price source without TWAP or secondary oracle. Manipulable via large swaps / flash loans.\",\n    \"cwe\": \"CWE-345\",\n    \"recommendation\": \"Use Chainlink with heartbeat check + a TWAP fallback.\"\n  },\n  {\n    \"id\": \"sol-0004\",\n    \"rule\": \"randomness.block-timestamp\",\n    \"severity\": \"medium\",\n    \"line\": 11,\n    \"snippet\": \"uint p = pool.getReserves(); uint t = now + block.timestamp;\",\n    \"description\": \"block.timestamp / now used as entropy. Miners can influence timestamps within a ~15s window.\",\n    \"cwe\": \"CWE-338\",\n    \"recommendation\": \"Use Chainlink VRF or commit-reveal for randomness.\"\n  },\n  {\n    \"id\": \"sol-0005\",\n    \"rule\": \"randomness.block-timestamp\",\n    \"severity\": \"medium\",\n    \"line\": 11,\n    \"snippet\": \"uint p = pool.getReserves(); uint t = now + block.timestamp;\",\n    \"description\": \"block.timestamp / now used as entropy. Miners can influence timestamps within a ~15s window.\",\n    \"cwe\": \"CWE-338\",\n    \"recommendation\": \"Use Chainlink VRF or commit-reveal for randomness.\"\n  }\n]"
+ },
+ {
+  "tool": "solidity_scan",
+  "name": "long and odd lines",
+  "args": {
+   "source": "\u000b tx.origin éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\n \n  now \u001f"
+  },
+  "files": {},
+  "reply": "[\n  {\n    \"id\": \"sol-0001\",\n    \"rule\": \"auth.tx-origin\",\n    \"severity\": \"high\",\n    \"line\": 1,\n    \"snippet\": \"\",\n    \"description\": \"tx.origin used for authorization. Phishing contracts can impersonate users via relayed calls.\",\n    \"cwe\": \"CWE-290\",\n    \"recommendation\": \"Use msg.sender with access-controlled roles.\"\n  },\n  {\n    \"id\": \"sol-0002\",\n    \"rule\": \"randomness.block-timestamp\",\n    \"severity\": \"medium\",\n    \"line\": 3,\n    \"snippet\": \"\",\n    \"description\": \"block.timestamp / now used as entropy. Miners can influence timestamps within a ~15s window.\",\n    \"cwe\": \"CWE-338\",\n    \"recommendation\": \"Use Chainlink VRF or commit-reveal for randomness.\"\n  }\n]"
+ },
+ {
+  "tool": "foundry_reentrancy_test",
+  "name": "names with braces",
+  "args": {
+   "target": "{function}",
+   "function": "{x}}"
+  },
+  "files": {},
+  "reply": "{\n  \"path\": \"test/{function}_Reentrancy.t.sol\",\n  \"source\": \"// SPDX-License-Identifier: UNLICENSED\\n// Foundry PoC — reentrancy on {function}.{x}}\\npragma solidity ^0.8.20;\\n\\nimport \\\"forge-std/Test.sol\\\";\\nimport \\\"src/Target.sol\\\";\\n\\ncontract ReentrancyAttacker {\\n    {function} public target;\\n    uint256 public count;\\n\\n    constructor(address _t) payable {\\n        target = {function}(_t);\\n    }\\n\\n    function attack() external payable {\\n        target.{x}}{value: msg.value}();\\n    }\\n\\n    receive() external payable {\\n        if (count < 3) {\\n            count++;\\n            // Re-enter while target's state is not yet updated\\n            target.{x}}();\\n        }\\n    }\\n}\\n\\ncontract Test_{x}} is Test {\\n    {function} target;\\n    ReentrancyAttacker attacker;\\n\\n    function setUp() public {\\n        target = new {function}();\\n        attacker = new ReentrancyAttacker(address(target));\\n        vm.deal(address(attacker), 10 ether);\\n    }\\n\\n    function test_reentrancy_drains_target() public {\\n        // Prime target with 50 ether\\n        vm.deal(address(target), 50 ether);\\n        uint256 beforeAttack = address(target).balance;\\n\\n        attacker.attack{value: 1 ether}();\\n\\n        // If the bug is real, target is drained to well below its initial balance\\n        assertLt(address(target).balance, beforeAttack - 3 ether, \\\"no reentrancy drain\\\");\\n    }\\n}\\n\"\n}"
+ },
+ {
+  "tool": "foundry_access_test",
+  "name": "names with braces",
+  "args": {
+   "target": "{function}",
+   "function": "{x}}"
+  },
+  "files": {},
+  "reply": "{\n  \"path\": \"test/{function}_Access.t.sol\",\n  \"source\": \"// SPDX-License-Identifier: UNLICENSED\\n// Foundry PoC — unauthorised call of {function}.{x}}\\npragma solidity ^0.8.20;\\n\\nimport \\\"forge-std/Test.sol\\\";\\nimport \\\"src/Target.sol\\\";\\n\\ncontract Test_AccessControl is Test {\\n    {function} target;\\n    address constant ATTACKER = address(0xBADC0DE);\\n\\n    function setUp() public {\\n        target = new {function}();\\n    }\\n\\n    function test_unauthorised_call_reverts() public {\\n        vm.startPrank(ATTACKER);\\n        // EXPECTATION: call should revert with access-control error.\\n        // Fail if the unauthorised call succeeds.\\n        vm.expectRevert();\\n        target.{x}}();\\n        vm.stopPrank();\\n    }\\n}\\n\"\n}"
+ },
+ {
+  "tool": "foundry_flashloan_test",
+  "name": "path",
+  "args": {
+   "target": "V",
+   "target_path": "src/{target}.sol"
+  },
+  "files": {},
+  "reply": "{\n  \"path\": \"test/V_FlashLoan.t.sol\",\n  \"source\": \"// SPDX-License-Identifier: UNLICENSED\\n// Foundry PoC — flash loan callback auth on V\\npragma solidity ^0.8.20;\\n\\nimport \\\"forge-std/Test.sol\\\";\\nimport \\\"src/{target}.sol\\\";\\n\\ncontract Test_FlashLoanCallback is Test {\\n    V target;\\n    address constant FAKE_POOL = address(0xCAFE);\\n\\n    function setUp() public {\\n        target = new V();\\n    }\\n\\n    function test_callback_requires_pool_initiator() public {\\n        address[] memory assets = new address[](1);\\n        uint256[] memory amounts = new uint256[](1);\\n        uint256[] memory premiums = new uint256[](1);\\n\\n        // Call the callback directly from a non-pool account with\\n        // initiator = attacker. Vulnerable contracts accept and execute.\\n        vm.prank(FAKE_POOL);\\n        bool ok = target.executeOperation(assets, amounts, premiums, msg.sender, bytes(\\\"\\\"));\\n        assertTrue(ok, \\\"callback accepted from non-pool context\\\");\\n    }\\n}\\n\"\n}"
+ }
+]

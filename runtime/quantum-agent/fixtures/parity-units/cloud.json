@@ -1,0 +1,117 @@
+[
+ {
+  "tool": "iam_policy_audit",
+  "name": "wildcards and primitives",
+  "args": {
+   "policy_json": "{\"Statement\":[{\"Action\":[\"*\",\"iam:*\",\"iam:PassRole*\"],\"Resource\":[\"*\",\"arn:x\"]}]}"
+  },
+  "files": {},
+  "reply": "[\n  {\n    \"id\": \"iam-0001\",\n    \"severity\": \"critical\",\n    \"title\": \"Wildcard Action on Wildcard Resource\",\n    \"detail\": \"Effect=Allow, Action=*, Resource=* — account takeover.\",\n    \"action\": \"*\",\n    \"resource\": \"*\"\n  },\n  {\n    \"id\": \"iam-0002\",\n    \"severity\": \"high\",\n    \"title\": \"Wildcard iam:* on all resources\",\n    \"detail\": \"All iam actions allowed account-wide.\",\n    \"action\": \"iam:*\",\n    \"resource\": \"*\"\n  },\n  {\n    \"id\": \"iam-0003\",\n    \"severity\": \"high\",\n    \"title\": \"iam:PassRole primitive\",\n    \"detail\": \"Dangerous when combined with compute services (lambda/ec2/ecs) to assume any role.\",\n    \"action\": \"iam:passrole*\",\n    \"resource\": \"*\"\n  },\n  {\n    \"id\": \"iam-0004\",\n    \"severity\": \"high\",\n    \"title\": \"iam:PassRole primitive\",\n    \"detail\": \"Dangerous when combined with compute services (lambda/ec2/ecs) to assume any role.\",\n    \"action\": \"iam:passrole*\",\n    \"resource\": \"arn:x\"\n  }\n]"
+ },
+ {
+  "tool": "iam_policy_audit",
+  "name": "values that are not text",
+  "args": {
+   "policy_json": "{\"Statement\":[{\"Action\":[1.50,null,{\"a\":[true]}],\"Resource\":[\"*\",1e20]},{\"NotAction\":[\"s3:Get\",2.0,{\"k\":\"v\"}]}]}"
+  },
+  "files": {},
+  "reply": "[\n  {\n    \"id\": \"iam-0001\",\n    \"severity\": \"high\",\n    \"title\": \"Allow NotAction on all resources (near-wildcard)\",\n    \"detail\": \"Effect=Allow with NotAction on Resource=* grants every action except: s3:Get, 2.0, {'k': 'v'} — effectively a near-wildcard privilege over the account.\",\n    \"action\": \"*\",\n    \"resource\": \"*\"\n  }\n]"
+ },
+ {
+  "tool": "iam_policy_audit",
+  "name": "not json",
+  "args": {
+   "policy_json": "{"
+  },
+  "files": {},
+  "reply": "[\n  {\n    \"id\": \"iam.parse-error\",\n    \"severity\": \"info\",\n    \"title\": \"Not valid JSON\",\n    \"detail\": \"\",\n    \"action\": null,\n    \"resource\": null\n  }\n]"
+ },
+ {
+  "tool": "k8s_audit",
+  "name": "namespace and number forms",
+  "args": {
+   "manifest_json": "{\"kind\":\"Pod\",\"metadata\":{\"name\":1.0,\"namespace\":{\"b\":1,\"a\":[]}},\"spec\":{\"hostPID\":true,\"containers\":[{\"name\":2.50,\"securityContext\":{\"privileged\":true}}]}}"
+  },
+  "files": {},
+  "reply": "[\n  {\n    \"id\": \"k8s-0001\",\n    \"severity\": \"high\",\n    \"kind\": \"Pod\",\n    \"name\": 1.0,\n    \"namespace\": {\n      \"b\": 1,\n      \"a\": []\n    },\n    \"title\": \"hostPID enabled\",\n    \"detail\": \"Pod shares the host's pid namespace — escape surface.\"\n  },\n  {\n    \"id\": \"k8s-0002\",\n    \"severity\": \"critical\",\n    \"kind\": \"Pod\",\n    \"name\": 1.0,\n    \"namespace\": {\n      \"b\": 1,\n      \"a\": []\n    },\n    \"title\": \"Container 2.5 privileged\",\n    \"detail\": \"privileged: true — full host device access and kernel caps.\"\n  }\n]"
+ },
+ {
+  "tool": "k8s_audit",
+  "name": "not json",
+  "args": {
+   "manifest_json": "a: b"
+  },
+  "files": {},
+  "reply": "[\n  {\n    \"id\": \"k8s.parse-error\",\n    \"severity\": \"info\",\n    \"kind\": \"?\",\n    \"name\": \"?\",\n    \"namespace\": null,\n    \"title\": \"Not valid JSON (YAML not parsed here)\",\n    \"detail\": \"\"\n  }\n]"
+ },
+ {
+  "tool": "tfstate_audit",
+  "name": "report",
+  "args": {
+   "tfstate_json": "{\"version\":4,\"terraform_version\":\"1.5é\",\"backend\":{\"type\":\"s3\"},\"outputs\":{\"z\":{\"value\":1,\"sensitive\":true},\"a\":{}},\"resources\":[{\"provider\":\"b\",\"mode\":\"managed\",\"type\":\"t\",\"name\":\"n\",\"instances\":[{\"attributes\":{\"Password\":\"synthetic\",\"list\":[{\"token\":\"synthetic\"}]}}]},{\"provider\":\"a\"}]}"
+  },
+  "files": {},
+  "reply": "{\n  \"version\": 4,\n  \"terraform_version\": \"1.5é\",\n  \"backend\": \"s3\",\n  \"resources\": 2,\n  \"providers\": [\n    \"a\",\n    \"b\"\n  ],\n  \"outputs\": [\n    \"z\",\n    \"a\"\n  ],\n  \"sensitive_outputs\": [\n    \"z\"\n  ],\n  \"secrets_found\": 2,\n  \"findings\": [\n    {\n      \"kind\": \"sensitive_output\",\n      \"resource\": \"output.z\",\n      \"detail\": \"Output marked sensitive — value stored in cleartext in state.\",\n      \"severity\": \"high\"\n    },\n    {\n      \"kind\": \"plaintext_secret\",\n      \"resource\": \"managed.t.n\",\n      \"detail\": \"Password contains a plaintext value\",\n      \"severity\": \"high\"\n    },\n    {\n      \"kind\": \"plaintext_secret\",\n      \"resource\": \"managed.t.n\",\n      \"detail\": \"list[0].token contains a plaintext value\",\n      \"severity\": \"high\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "tfstate_audit",
+  "name": "not json",
+  "args": {
+   "tfstate_json": ""
+  },
+  "files": {},
+  "reply": "{\n  \"version\": null,\n  \"terraform_version\": null,\n  \"backend\": null,\n  \"resources\": 0,\n  \"providers\": [],\n  \"outputs\": [],\n  \"sensitive_outputs\": [],\n  \"secrets_found\": 0,\n  \"findings\": [\n    {\n      \"kind\": \"parse-error\",\n      \"resource\": \"-\",\n      \"detail\": \"Invalid JSON\",\n      \"severity\": \"medium\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "s3_buckets_from_text",
+  "name": "buckets",
+  "args": {
+   "text": "s3://logs-1 https://assets.s3.amazonaws.com/x"
+  },
+  "files": {},
+  "reply": "{\n  \"count\": 1,\n  \"buckets\": [\n    \"assets\"\n  ]\n}"
+ },
+ {
+  "tool": "user_data_secrets",
+  "name": "secret",
+  "args": {
+   "text": "password = synthetic-value\n"
+  },
+  "files": {},
+  "reply": "{\n  \"count\": 1,\n  \"hits\": [\n    {\n      \"kind\": \"password_literal\",\n      \"snippet\": \"password = synthetic-value\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "metadata_endpoints",
+  "name": "all",
+  "args": {},
+  "files": {},
+  "reply": "{\n  \"count\": 11,\n  \"endpoints\": [\n    {\n      \"provider\": \"aws\",\n      \"url\": \"http://169.254.169.254/latest/meta-data/iam/security-credentials/\",\n      \"method\": \"GET\",\n      \"headers\": {},\n      \"yields\": \"IAM role name (v1)\",\n      \"notes\": \"IMDSv1 — often blocked. Redirect chains sometimes bypass IMDSv2.\"\n    },\n    {\n      \"provider\": \"aws\",\n      \"url\": \"http://169.254.169.254/latest/api/token\",\n      \"method\": \"PUT\",\n      \"headers\": {\n        \"X-aws-ec2-metadata-token-ttl-seconds\": \"21600\"\n      },\n      \"yields\": \"IMDSv2 session token\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"aws\",\n      \"url\": \"http://169.254.169.254/latest/user-data\",\n      \"method\": \"GET\",\n      \"headers\": {},\n      \"yields\": \"EC2 user-data (often contains boot secrets)\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"gcp\",\n      \"url\": \"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token\",\n      \"method\": \"GET\",\n      \"headers\": {\n        \"Metadata-Flavor\": \"Google\"\n      },\n      \"yields\": \"Service account OAuth2 token\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"gcp\",\n      \"url\": \"http://metadata.google.internal/computeMetadata/v1/instance/attributes/?recursive=true\",\n      \"method\": \"GET\",\n      \"headers\": {\n        \"Metadata-Flavor\": \"Google\"\n      },\n      \"yields\": \"Instance attributes (startup scripts, env)\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"azure\",\n      \"url\": \"http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/\",\n      \"method\": \"GET\",\n      \"headers\": {\n        \"Metadata\": \"true\"\n      },\n      \"yields\": \"Managed identity token (ARM)\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"azure\",\n      \"url\": \"http://169.254.169.254/metadata/instance?api-version=2021-02-01\",\n      \"method\": \"GET\",\n      \"headers\": {\n        \"Metadata\": \"true\"\n      },\n      \"yields\": \"Instance compute metadata\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"digitalocean\",\n      \"url\": \"http://169.254.169.254/metadata/v1/\",\n      \"method\": \"GET\",\n      \"headers\": {},\n      \"yields\": \"Droplet metadata root\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"alibaba\",\n      \"url\": \"http://100.100.100.200/latest/meta-data/\",\n      \"method\": \"GET\",\n      \"headers\": {},\n      \"yields\": \"Alibaba ECS metadata\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"oracle\",\n      \"url\": \"http://169.254.169.254/opc/v1/instance/\",\n      \"method\": \"GET\",\n      \"headers\": {\n        \"Authorization\": \"Bearer Oracle\"\n      },\n      \"yields\": \"OCI instance metadata\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"kubernetes\",\n      \"url\": \"https://kubernetes.default.svc/api/v1/namespaces/default/secrets\",\n      \"method\": \"GET\",\n      \"headers\": {},\n      \"yields\": \"Namespace secret list (if SA token is mounted)\",\n      \"notes\": \"\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "metadata_endpoints",
+  "name": "aws",
+  "args": {
+   "provider": "aws"
+  },
+  "files": {},
+  "reply": "{\n  \"count\": 3,\n  \"endpoints\": [\n    {\n      \"provider\": \"aws\",\n      \"url\": \"http://169.254.169.254/latest/meta-data/iam/security-credentials/\",\n      \"method\": \"GET\",\n      \"headers\": {},\n      \"yields\": \"IAM role name (v1)\",\n      \"notes\": \"IMDSv1 — often blocked. Redirect chains sometimes bypass IMDSv2.\"\n    },\n    {\n      \"provider\": \"aws\",\n      \"url\": \"http://169.254.169.254/latest/api/token\",\n      \"method\": \"PUT\",\n      \"headers\": {\n        \"X-aws-ec2-metadata-token-ttl-seconds\": \"21600\"\n      },\n      \"yields\": \"IMDSv2 session token\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"aws\",\n      \"url\": \"http://169.254.169.254/latest/user-data\",\n      \"method\": \"GET\",\n      \"headers\": {},\n      \"yields\": \"EC2 user-data (often contains boot secrets)\",\n      \"notes\": \"\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "metadata_endpoints",
+  "name": "gcp",
+  "args": {
+   "provider": "gcp"
+  },
+  "files": {},
+  "reply": "{\n  \"count\": 2,\n  \"endpoints\": [\n    {\n      \"provider\": \"gcp\",\n      \"url\": \"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token\",\n      \"method\": \"GET\",\n      \"headers\": {\n        \"Metadata-Flavor\": \"Google\"\n      },\n      \"yields\": \"Service account OAuth2 token\",\n      \"notes\": \"\"\n    },\n    {\n      \"provider\": \"gcp\",\n      \"url\": \"http://metadata.google.internal/computeMetadata/v1/instance/attributes/?recursive=true\",\n      \"method\": \"GET\",\n      \"headers\": {\n        \"Metadata-Flavor\": \"Google\"\n      },\n      \"yields\": \"Instance attributes (startup scripts, env)\",\n      \"notes\": \"\"\n    }\n  ]\n}"
+ },
+ {
+  "tool": "metadata_endpoints",
+  "name": "nope",
+  "args": {
+   "provider": "nope"
+  },
+  "files": {},
+  "reply": "{\n  \"count\": 0,\n  \"endpoints\": []\n}"
+ }
+]
