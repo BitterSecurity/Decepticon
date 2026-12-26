@@ -33,6 +33,7 @@ def test_upload_writes_file(download_workspace: Path) -> None:
 
     assert resp.error is None
     assert target.read_bytes() == b"hello"
+    assert target.stat().st_mode & 0o777 == 0o600
 
 
 def test_upload_creates_missing_parent_directories(download_workspace: Path) -> None:
@@ -238,7 +239,7 @@ def _replace_with_file(path: Path, content: bytes) -> None:
     tmp = path.with_name(path.name + ".swap-tmp")
     if tmp.exists() or tmp.is_symlink():
         tmp.unlink()
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
         os.write(fd, content)
     finally:

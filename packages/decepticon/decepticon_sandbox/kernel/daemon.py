@@ -217,7 +217,7 @@ class DaemonSandbox(SandboxKernel):
                     fd = os.open(
                         name,
                         os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW,
-                        0o644,
+                        0o600,
                         dir_fd=parent_fd,
                     )
                 except FileExistsError:
