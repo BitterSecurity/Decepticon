@@ -2,14 +2,19 @@
 //! HTTP client that remembers its requests.
 
 use std::path::Path;
+use std::sync::LazyLock;
 
-use quantum_agent_harness::prelude::{Fail, ToolRef};
+use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
+use super::http::{Call, SharedSession};
 use super::{cookie, graphql, jwt, oauth};
 use crate::python_json::{self, pretty};
-use crate::python_tool::{python_error, python_tool, text_arg};
-use crate::python_value::{Dict, Py, dict, error_text, split_lines};
+use crate::python_tool::{argument_schema, python_error, python_tool, text_arg};
+use crate::python_value::{Dict, Py, dict, error_line, error_text, split_lines};
+
+/// Characters of a response body that a reply shows.
+const MAX_BODY: usize = 4000;
 
 fn flag(args: &Map<String, Value>, name: &str) -> bool {
     args.get(name).and_then(Value::as_bool).unwrap_or(false)
@@ -133,6 +138,90 @@ fn call(name: &str, _workspace: Option<&Path>, args: &Map<String, Value>) -> Res
     }
 }
 
+/// Python `json.loads(text) if text else {}`, where only a syntax error is caught.
+fn request_headers(text: &str) -> Result<Option<Py>, Fail> {
+    match optional_json(text, Py::Dict(Dict::new())) {
+        Ok(headers) => Ok(Some(headers)),
+        Err(failure) if python_json::is_decode_error(&failure) => Ok(None),
+        Err(failure) => Err(failure),
+    }
+}
+
+/// `response.text()`: the first 4000 characters.
+fn shown_body(body: &[u8]) -> String {
+    let text = String::from_utf8_lossy(body);
+    let extra = text.chars().count().saturating_sub(MAX_BODY);
+    if extra == 0 {
+        return text.into_owned();
+    }
+    let shown: String = text.chars().take(MAX_BODY).collect();
+    format!("{shown}\n[...{extra} truncated]")
+}
+
+async fn http_request(session: &SharedSession, args: &Map<String, Value>) -> Result<String, Fail> {
+    let Some(headers) = request_headers(text_arg(args, "headers_json", "{}"))? else {
+        return Ok(error("Invalid headers JSON"));
+    };
+    let method = text_arg(args, "method", "").to_uppercase();
+    let call = Call {
+        method: &method,
+        url: text_arg(args, "url", ""),
+        headers: &headers,
+        body: text_arg(args, "body", ""),
+        tag: text_arg(args, "tag", ""),
+    };
+    let sent = match session.get() {
+        Ok(session) => session.request(call).await,
+        Err(failure) => Err(failure),
+    };
+    let reply = match sent {
+        Ok(reply) => reply,
+        Err(failure) => return Ok(error(error_line(&failure))),
+    };
+    Ok(pretty(&dict([
+        ("status", reply.entry.status.into()),
+        ("headers", reply.headers),
+        ("body", shown_body(&reply.body).into()),
+        ("elapsed_ms", reply.entry.elapsed_ms.into()),
+        ("request_id", reply.entry.id.into()),
+    ])))
+}
+
+/// Python `items[-count:]`, so 0 keeps everything and -n drops the first n.
+fn last<T>(mut items: Vec<T>, count: i64) -> Vec<T> {
+    let distance = usize::try_from(count.unsigned_abs()).unwrap_or(usize::MAX);
+    let start = if count > 0 {
+        items.len().saturating_sub(distance)
+    } else {
+        distance.min(items.len())
+    };
+    items.split_off(start)
+}
+
+fn http_history(session: &SharedSession, args: &Map<String, Value>) -> Result<String, Fail> {
+    let session = session.get()?;
+    let query = text_arg(args, "query", "");
+    let last_n = args.get("last_n").and_then(Value::as_i64).unwrap_or(10);
+    let mut entries = session.search(query);
+    if query.is_empty() {
+        entries = last(entries, last_n);
+    }
+    let entries: Vec<Py> = last(entries, last_n)
+        .into_iter()
+        .map(|entry| {
+            dict([
+                ("id", entry.id.into()),
+                ("method", entry.method.into()),
+                ("url", entry.url.into()),
+                ("tag", entry.tag.into()),
+                ("status", entry.status.into()),
+                ("elapsed_ms", entry.elapsed_ms.into()),
+            ])
+        })
+        .collect();
+    Ok(pretty(&Py::List(entries)))
+}
+
 /// The analysers that read only their arguments.
 fn offline_tools() -> Vec<ToolRef> {
     vec![
@@ -190,8 +279,45 @@ fn offline_tools() -> Vec<ToolRef> {
     ]
 }
 
+fn http_tools(session: &SharedSession) -> Vec<ToolRef> {
+    let (sender, history) = (session.clone(), session.clone());
+    vec![
+        tool_fn(
+            "http_request",
+            "Send an HTTP request and return the response.\n\nArgs:\n    method: HTTP method (GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS)\n    url: Target URL\n    headers_json: JSON string of headers dict\n    body: Request body (for POST/PUT/PATCH)\n    tag: Optional tag for organizing requests in history\n\nReturns:\n    JSON with status, headers, body (truncated), elapsed_ms, request_id",
+            argument_schema(&[
+                ("method", None),
+                ("url", None),
+                ("headers_json", Some(json!("{}"))),
+                ("body", Some(json!(""))),
+                ("tag", Some(json!(""))),
+            ]),
+            move |args, _runtime| {
+                let session = sender.clone();
+                async move { http_request(&session, &args).await.map(Value::String) }
+            },
+        )
+        .into_ref(),
+        tool_fn(
+            "http_history",
+            "Search or list recent HTTP request/response history.\n\nArgs:\n    query: Search term (matches URL, method, status, tag). Empty = list recent.\n    last_n: Number of recent entries to return (default 10)\n\nReturns:\n    JSON list of {id, method, url, status, tag, elapsed_ms}",
+            argument_schema(&[("query", Some(json!(""))), ("last_n", Some(json!(10)))]),
+            move |args, _runtime| {
+                let session = history.clone();
+                async move { http_history(&session, &args).map(Value::String) }
+            },
+        )
+        .into_ref(),
+    ]
+}
+
+/// The cookies and history that every agent of this process shares.
+static SESSION: LazyLock<SharedSession> = LazyLock::new(SharedSession::default);
+
 pub fn tools() -> Vec<ToolRef> {
-    offline_tools()
+    let mut tools = offline_tools();
+    tools.extend(http_tools(&SESSION));
+    tools
 }
 
 #[cfg(test)]

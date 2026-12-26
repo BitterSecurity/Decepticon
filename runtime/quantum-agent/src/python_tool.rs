@@ -22,6 +22,11 @@ pub(crate) fn python_tool(
     parameters: &[(&str, Option<Value>)],
     body: ToolBody,
 ) -> ToolRef {
+    tool_with_schema(name, description, argument_schema(parameters), body)
+}
+
+/// The argument schema `python_tool` gives these parameters.
+pub(crate) fn argument_schema(parameters: &[(&str, Option<Value>)]) -> Value {
     let mut properties = Map::new();
     let mut required = Vec::new();
     for (parameter, default) in parameters {
@@ -42,7 +47,7 @@ pub(crate) fn python_tool(
     if !required.is_empty() {
         schema["required"] = json!(required);
     }
-    tool_with_schema(name, description, schema, body)
+    schema
 }
 
 /// Builds a tool from a full argument schema.

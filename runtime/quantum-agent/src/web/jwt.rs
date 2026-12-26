@@ -257,6 +257,11 @@ struct Entry {
     value: Py,
 }
 
+/// Fails where Python `dict(value)` does.
+pub(crate) fn python_dict(value: &Py) -> Result<(), Fail> {
+    dict_entries(value).map(drop)
+}
+
 /// Python `dict(value)`.
 fn dict_entries(value: &Py) -> Result<Vec<Entry>, Fail> {
     if let Py::Dict(map) = value {

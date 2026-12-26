@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::python_tool::parity;
+use crate::web::http::Session;
 
 #[test]
 fn offline_web_tools_match_recorded_python_calls() {
@@ -37,6 +38,42 @@ fn offline_web_tools_print_the_recorded_text() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[tokio::test]
+async fn http_tools_match_the_recorded_exchanges() {
+    let fixture = include_str!("../../../fixtures/parity-units/web_http.json");
+    crate::httpx::tests::replay(fixture, |case| async move {
+        let session = match Session::with_env(case.env()) {
+            Ok(session) => SharedSession::with(session),
+            Err(failure) => {
+                let reply = Ok(error(error_line(&failure)));
+                return vec![case.reply(reply)];
+            }
+        };
+        let mut replies = Vec::new();
+        for (tool, args) in case.steps() {
+            replies.push(case.reply(match tool.as_str() {
+                "http_request" => http_request(&session, &args).await,
+                _ => http_history(&session, &args),
+            }));
+        }
+        replies
+    })
+    .await;
+}
+
+#[test]
+fn http_tool_specs_match_python() {
+    let recorded: Value =
+        serde_json::from_str(include_str!("../../../fixtures/parity-units/web_http.json")).unwrap();
+    let names = ["http_request", "http_history"];
+    let http: Vec<_> = tools()
+        .into_iter()
+        .filter(|tool| names.contains(&tool.name()))
+        .collect();
+    assert_eq!(http.len(), 2);
+    parity::assert_specs_match(&recorded, &http);
 }
 
 #[tokio::test]

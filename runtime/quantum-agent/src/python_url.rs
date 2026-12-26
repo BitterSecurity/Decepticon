@@ -20,6 +20,25 @@ pub(crate) struct UrlParts {
     pub(crate) fragment: String,
 }
 
+impl UrlParts {
+    /// Python `urlunsplit(parts)`, for a URL with a host.
+    fn unsplit(&self) -> String {
+        let slash = if self.path.is_empty() || self.path.starts_with('/') {
+            ""
+        } else {
+            "/"
+        };
+        let mut url = format!("{}://{}{slash}{}", self.scheme, self.netloc, self.path);
+        for (mark, part) in [('?', &self.query), ('#', &self.fragment)] {
+            if !part.is_empty() {
+                url.push(mark);
+                url.push_str(part);
+            }
+        }
+        url
+    }
+}
+
 fn value_error(message: &str) -> Fail {
     python_error("ValueError", message)
 }
@@ -142,6 +161,76 @@ pub(crate) fn unquote(text: &str) -> String {
         }
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Python `urljoin(base, url)`, for a base that has a host.
+pub(crate) fn urljoin(base: &str, url: &str) -> Result<String, Fail> {
+    if url.is_empty() {
+        return Ok(base.into());
+    }
+    let from = urlsplit(base)?;
+    let mut to = urlsplit(url)?;
+    if !to.scheme.is_empty() && to.scheme != from.scheme {
+        return Ok(url.into());
+    }
+    to.scheme.clone_from(&from.scheme);
+    if to.netloc.is_empty() {
+        to.netloc.clone_from(&from.netloc);
+        if to.path.is_empty() {
+            to.path.clone_from(&from.path);
+            if to.query.is_empty() {
+                to.query.clone_from(&from.query);
+            }
+        } else {
+            to.path = resolve_path(&from.path, &to.path);
+        }
+    }
+    Ok(to.unsplit())
+}
+
+/// The path-parameter part of a last segment: `..;x` is `..` with parameters `x`.
+fn split_params(path: &str) -> (&str, &str) {
+    let last = path.rfind('/').map_or(0, |slash| slash + 1);
+    match path[last..].find(';') {
+        Some(at) => path.split_at(last + at),
+        None => (path, ""),
+    }
+}
+
+fn resolve_path(base: &str, path: &str) -> String {
+    let (path, params) = split_params(path);
+    let mut segments: Vec<&str> = Vec::new();
+    if !path.starts_with('/') {
+        segments.extend(split_params(base).0.split('/'));
+        if segments.last().is_some_and(|last| !last.is_empty()) {
+            segments.pop();
+        }
+    }
+    segments.extend(path.split('/'));
+    let last = segments.len() - 1;
+    if !path.starts_with('/') {
+        let mut index = 0..=last;
+        segments.retain(|segment| {
+            let index = index.next().unwrap_or_default();
+            index == 0 || index == last || !segment.is_empty()
+        });
+    }
+    let mut resolved: Vec<&str> = Vec::new();
+    for segment in &segments {
+        match *segment {
+            ".." => {
+                resolved.pop();
+            }
+            "." => {}
+            segment => resolved.push(segment),
+        }
+    }
+    if matches!(segments.last(), Some(&("." | ".."))) {
+        resolved.push("");
+    }
+    let joined = resolved.join("/");
+    let joined = if joined.is_empty() { "/" } else { &joined };
+    format!("{joined}{params}")
 }
 
 /// Python `parse_qs(text, keep_blank_values=True)`.

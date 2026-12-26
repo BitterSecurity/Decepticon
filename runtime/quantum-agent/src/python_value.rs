@@ -381,6 +381,29 @@ pub(crate) fn encode_ascii(text: &str) -> Result<Vec<u8>, Fail> {
     ))
 }
 
+/// Python `repr(data)` for bytes.
+pub(crate) fn bytes_repr(data: &[u8]) -> String {
+    let quote = if data.contains(&b'\'') && !data.contains(&b'"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = format!("b{quote}");
+    for &byte in data {
+        match byte {
+            b'\\' => out.push_str("\\\\"),
+            b'\t' => out.push_str("\\t"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\'' if quote == '\'' => out.push_str("\\'"),
+            0x20..=0x7e => out.push(char::from(byte)),
+            _ => out.push_str(&format!("\\x{byte:02x}")),
+        }
+    }
+    out.push(quote);
+    out
+}
+
 /// Python `f"{type(error).__name__}: {error}"`.
 pub(crate) fn error_line(error: &Fail) -> String {
     match error {
