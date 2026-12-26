@@ -281,8 +281,10 @@ mod tests {
 
     #[tokio::test]
     async fn missing_node_returns_error_json() {
-        let _guard = env_lock();
-        clear_report_env();
+        {
+            let _guard = env_lock();
+            clear_report_env();
+        }
         let payload = report_hackerone("missing").await.expect("json");
         assert_eq!(payload, "{\n  \"error\": \"no node missing in graph\"\n}");
     }
@@ -317,16 +319,19 @@ mod tests {
 
     #[tokio::test]
     async fn configured_unreachable_store_raises() {
-        let _guard = env_lock();
-        clear_report_env();
-        unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
-        unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
-        unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
-        unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
+        {
+            let _guard = env_lock();
+            clear_report_env();
+            unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
+            unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
+            unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
+            unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
+        }
         let error = report_hackerone("any")
             .await
             .expect_err("query failure must raise");
         assert!(!error.is_empty());
+        let _guard = env_lock();
         clear_report_env();
     }
 }

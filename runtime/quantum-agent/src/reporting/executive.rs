@@ -176,8 +176,10 @@ mod tests {
 
     #[tokio::test]
     async fn wrapper_returns_markdown_json() {
-        let _guard = env_lock();
-        clear_report_env();
+        {
+            let _guard = env_lock();
+            clear_report_env();
+        }
         let payload = report_executive("Engagement").await.expect("json");
         assert!(payload.contains("\"markdown\""));
         assert!(payload.contains("No findings recorded in the knowledge graph yet."));
