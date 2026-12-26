@@ -7,19 +7,22 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use reqwest::{Client, Url};
 use serde_json::{Value, json};
 
+#[path = "dependency_enrich.rs"]
+mod dependency_enrich;
+
 static DEFAULT_SERVICE: LazyLock<Arc<PackageService>> = LazyLock::new(|| {
     Arc::new(PackageService::new(
         Url::parse("https://api.osv.dev/v1/query").expect("OSV endpoint URL"),
     ))
 });
 
-struct PackageService {
+pub(crate) struct PackageService {
     client: Client,
     endpoint: Url,
 }
 
 impl PackageService {
-    fn new(endpoint: Url) -> Self {
+    pub(crate) fn new(endpoint: Url) -> Self {
         Self {
             client: Client::builder()
                 .connect_timeout(Duration::from_secs(5))
@@ -30,7 +33,12 @@ impl PackageService {
         }
     }
 
-    async fn lookup(&self, package: &str, version: &str, ecosystem: &str) -> Vec<String> {
+    pub(crate) async fn lookup(
+        &self,
+        package: &str,
+        version: &str,
+        ecosystem: &str,
+    ) -> Vec<String> {
         let response = self
             .client
             .post(self.endpoint.clone())
@@ -106,6 +114,20 @@ fn tool_with_service(service: Arc<PackageService>) -> ToolRef {
 
 pub fn tool() -> ToolRef {
     tool_with_service(Arc::clone(&DEFAULT_SERVICE))
+}
+
+pub(crate) async fn lookup_package(package: &str, version: &str, ecosystem: &str) -> Vec<String> {
+    DEFAULT_SERVICE.lookup(package, version, ecosystem).await
+}
+
+#[cfg(test)]
+pub(crate) fn package_service_at(endpoint: Url) -> PackageService {
+    PackageService::new(endpoint)
+}
+
+/// Unattached enrichment ToolRef. Live roles keep calling `tool()`.
+pub fn enrich_tool() -> ToolRef {
+    dependency_enrich::tool()
 }
 
 #[cfg(test)]

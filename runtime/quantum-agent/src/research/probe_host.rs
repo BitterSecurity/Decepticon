@@ -17,7 +17,7 @@ use tokio::net::{TcpStream, lookup_host};
 use tokio::process::Command;
 use tokio::time::timeout;
 
-use super::lookup::default_service;
+use super::lookup::host_cve_service;
 use super::python_url::redirect_error;
 use crate::python_tool::{os_error, python_error, strip};
 use crate::references::poc::lookup_poc;
@@ -472,7 +472,7 @@ impl ProbeHost for LocalHost {
     }
 
     fn fetch_cve<'a>(&'a self, cve_id: &'a str) -> Fut<'a, Result<(), String>> {
-        Box::pin(async move { default_service().lookup(cve_id).await.map(|_| ()) })
+        Box::pin(async move { host_cve_service().lookup(cve_id).await.map(|_| ()) })
     }
 
     fn exploit_urls(&self, cve_id: &str) -> Vec<String> {
