@@ -58,22 +58,6 @@ fn digits(chars: &mut std::str::Chars<'_>, count: usize, radix: u32, start: u32)
     Some(value)
 }
 
-/// Go's `encoding/json` also escapes `<`, `>`, `&` and the two JavaScript line
-/// separators. They can only occur inside strings, so the rewrite is safe on a
-/// whole document.
-pub fn json_html_escape(json: &str) -> String {
-    let mut out = String::with_capacity(json.len());
-    for c in json.chars() {
-        match c {
-            '<' | '>' | '&' | '\u{2028}' | '\u{2029}' => {
-                out.push_str(&format!("\\u{:04x}", u32::from(c)));
-            }
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 /// Go's `filepath.Join`, for a base and further parts of another type.
 pub fn join<P: AsRef<Path>>(base: impl AsRef<Path>, parts: impl IntoIterator<Item = P>) -> PathBuf {
     let mut path = base.as_ref().to_path_buf();

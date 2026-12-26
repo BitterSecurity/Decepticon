@@ -35,7 +35,6 @@ pub use compose_env::{
     COMPOSE_PROJECT_ENV, compose_command_env, compose_project_name, litellm_runtime_user_for,
 };
 pub use docker_compose_backend::{DockerComposeBackend, user_compose_override_file};
-pub(crate) use gostd::json_html_escape;
 pub use launchd::LaunchdManager;
 pub use logger::Logger;
 pub use paths::{

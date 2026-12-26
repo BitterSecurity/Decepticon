@@ -84,24 +84,30 @@ impl GoValue for bool {
     }
 }
 
-impl GoValue for i64 {
-    fn go_type() -> String {
-        "int".to_owned()
-    }
-
-    fn merge(&mut self, node: &Node, path: &str) -> Result<(), Error> {
-        match node {
-            Node::Null => {}
-            Node::Number(text) => {
-                *self = text
-                    .parse()
-                    .map_err(|_| mismatched_value::<Self>(&format!("number {text}"), path))?;
+macro_rules! go_integer {
+    ($($rust:ty = $go:literal),*) => {
+        $(impl GoValue for $rust {
+            fn go_type() -> String {
+                $go.to_owned()
             }
-            _ => return Err(mismatch::<Self>(node, path)),
-        }
-        Ok(())
-    }
+
+            fn merge(&mut self, node: &Node, path: &str) -> Result<(), Error> {
+                match node {
+                    Node::Null => {}
+                    Node::Number(text) => {
+                        *self = text
+                            .parse()
+                            .map_err(|_| mismatched_value::<Self>(&format!("number {text}"), path))?;
+                    }
+                    _ => return Err(mismatch::<Self>(node, path)),
+                }
+                Ok(())
+            }
+        })*
+    };
 }
+
+go_integer!(i64 = "int", u32 = "uint32", u64 = "uint64");
 
 impl<T: GoValue> GoValue for Vec<T> {
     fn go_type() -> String {

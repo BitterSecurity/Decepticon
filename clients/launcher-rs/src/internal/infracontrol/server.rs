@@ -11,10 +11,10 @@ use axum::routing::{get, post};
 use serde::{Deserialize, Serialize};
 use tokio::sync::OwnedMutexGuard;
 
-use super::gostd::json_html_escape;
 use super::registry::{Registry, RegistryEntry};
 use super::{Allowlist, Backend, Context, Error, Handle, Logger, WorkloadState};
 use crate::internal::platform::go::CancelFlag;
+use crate::internal::platform::gojson::json_html_escape;
 
 const NOT_ALLOWED: &str = "workload not in allowlist or contains illegal characters";
 

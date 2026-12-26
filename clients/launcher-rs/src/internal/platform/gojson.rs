@@ -1,13 +1,15 @@
-//! Go's `encoding/json` decoding: case-insensitive keys, duplicate keys that
+//! Go's `encoding/json`. Decoding has case-insensitive keys, duplicate keys that
 //! merge, replaced broken text, and Go's error messages. Serde differs in each,
 //! and these documents decide what an engagement is authorized to touch.
 
 mod decode;
+mod encode;
 mod parse;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use decode::{GoValue, RawMessage, go_struct, mismatch, same_key};
+pub(crate) use encode::{json_html_escape, marshal};
 pub(crate) use parse::Node;
 
 use crate::internal::platform::go::Error;
