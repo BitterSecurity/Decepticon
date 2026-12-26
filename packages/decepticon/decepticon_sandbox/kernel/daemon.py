@@ -18,8 +18,8 @@ Trust model — read this before editing!
 ---------------------------------------
 ``download_files`` confines reads to the sandbox workspace. It resolves
 the caller path, rejects anything whose real path is outside that
-workspace, then opens the mapped file from the workspace directory
-without following a swapped symlink and refuses a multiply-linked inode.
+workspace, then opens the mapped path after the same workspace prefix
+check and refuses a swapped symlink or a multiply-linked inode.
 A workspace hardlink therefore cannot return bytes that still live under
 another name outside the workspace.
 
@@ -169,12 +169,12 @@ class DaemonSandbox(SandboxKernel):
         responses: list[FileDownloadResponse] = []
         try:
             workspace_root = os.path.realpath(self._workspace_path)
-            mapped_root = os.path.realpath(os.fspath(Path(self._workspace_path)))
+            mapped_workspace = os.path.realpath(os.fspath(Path(self._workspace_path)))
         except (OSError, ValueError, AssertionError):
             workspace_root = None
-            mapped_root = None
+            mapped_workspace = None
         for path in paths:
-            if workspace_root is None or mapped_root is None or not path.startswith("/"):
+            if workspace_root is None or mapped_workspace is None or not path.startswith("/"):
                 responses.append(
                     FileDownloadResponse(path=path, content=None, error="invalid_path")
                 )
@@ -192,76 +192,77 @@ class DaemonSandbox(SandboxKernel):
                 )
                 continue
             try:
-                mapped_path = os.fspath(Path(fullpath))
+                mapped_path = os.path.realpath(os.fspath(Path(fullpath)))
             except (OSError, ValueError, AssertionError):
                 responses.append(
                     FileDownloadResponse(path=path, content=None, error="invalid_path")
                 )
                 continue
-            responses.append(
-                self._read_confined_download(path, mapped_root, mapped_path, max_bytes)
-            )
+            if mapped_path != mapped_workspace and not mapped_path.startswith(
+                mapped_workspace + os.sep
+            ):
+                responses.append(
+                    FileDownloadResponse(path=path, content=None, error="invalid_path")
+                )
+                continue
+            fd: int | None = None
+            try:
+                fd = os.open(
+                    mapped_path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
+                )
+                info = os.fstat(fd)
+                if stat.S_ISDIR(info.st_mode):
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="is_directory")
+                    )
+                    continue
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="invalid_path")
+                    )
+                    continue
+                opened = os.readlink(f"/proc/self/fd/{fd}")
+                if opened.endswith(" (deleted)"):
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="invalid_path")
+                    )
+                    continue
+                opened_real = os.path.realpath(opened)
+                if opened_real != mapped_workspace and not opened_real.startswith(
+                    mapped_workspace + os.sep
+                ):
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="invalid_path")
+                    )
+                    continue
+                content = self._read_download_bytes(fd, max_bytes)
+                if max_bytes is not None and len(content) > max_bytes:
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="file_too_large")
+                    )
+                    continue
+                responses.append(FileDownloadResponse(path=path, content=content, error=None))
+            except FileNotFoundError:
+                responses.append(
+                    FileDownloadResponse(path=path, content=None, error="file_not_found")
+                )
+            except PermissionError:
+                responses.append(
+                    FileDownloadResponse(path=path, content=None, error="permission_denied")
+                )
+            except OSError as error:
+                if error.errno in {errno.ELOOP, errno.EPERM, errno.EXDEV, errno.ENOTDIR}:
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="invalid_path")
+                    )
+                else:
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="file_not_found")
+                    )
+            finally:
+                if fd is not None:
+                    os.close(fd)
         return responses
-
-    def _read_confined_download(
-        self,
-        path: str,
-        mapped_root: str,
-        mapped_path: str,
-        max_bytes: int | None,
-    ) -> FileDownloadResponse:
-        fd: int | None = None
-        try:
-            fd = self._open_confined_download(mapped_root, mapped_path)
-            info = os.fstat(fd)
-            if stat.S_ISDIR(info.st_mode):
-                return FileDownloadResponse(path=path, content=None, error="is_directory")
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                return FileDownloadResponse(path=path, content=None, error="invalid_path")
-            opened = os.readlink(f"/proc/self/fd/{fd}")
-            if opened.endswith(" (deleted)"):
-                return FileDownloadResponse(path=path, content=None, error="invalid_path")
-            opened_real = os.path.realpath(opened)
-            if opened_real != mapped_root and not opened_real.startswith(mapped_root + os.sep):
-                return FileDownloadResponse(path=path, content=None, error="invalid_path")
-            content = self._read_download_bytes(fd, max_bytes)
-            if max_bytes is not None and len(content) > max_bytes:
-                return FileDownloadResponse(path=path, content=None, error="file_too_large")
-            return FileDownloadResponse(path=path, content=content, error=None)
-        except FileNotFoundError:
-            return FileDownloadResponse(path=path, content=None, error="file_not_found")
-        except PermissionError:
-            return FileDownloadResponse(path=path, content=None, error="permission_denied")
-        except OSError as error:
-            if error.errno in {errno.ELOOP, errno.EPERM, errno.EXDEV, errno.ENOTDIR}:
-                return FileDownloadResponse(path=path, content=None, error="invalid_path")
-            return FileDownloadResponse(path=path, content=None, error="file_not_found")
-        finally:
-            if fd is not None:
-                os.close(fd)
-
-    def _open_confined_download(self, mapped_root: str, mapped_path: str) -> int:
-        relative = os.path.relpath(mapped_path, mapped_root)
-        if relative == os.pardir or relative.startswith(os.pardir + os.sep):
-            raise OSError(errno.EPERM, "download path is outside the workspace")
-        parts = [] if relative == os.curdir else relative.split(os.sep)
-        if any(part in {"", os.curdir, os.pardir} for part in parts):
-            raise OSError(errno.EPERM, "download path is outside the workspace")
-        fd = os.open(mapped_root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-        try:
-            for index, part in enumerate(parts):
-                flags = os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
-                if index < len(parts) - 1:
-                    flags |= os.O_DIRECTORY
-                next_fd = os.open(part, flags, dir_fd=fd)
-                os.close(fd)
-                fd = next_fd
-            owned = fd
-            fd = None
-            return owned
-        finally:
-            if fd is not None:
-                os.close(fd)
 
     def _read_download_bytes(self, fd: int, max_bytes: int | None) -> bytes:
         chunks: list[bytes] = []
