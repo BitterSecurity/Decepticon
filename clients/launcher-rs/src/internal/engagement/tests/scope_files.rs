@@ -8,7 +8,7 @@ use super::super::lifecycle::mark_started;
 use super::super::scope_preview::render_scope_preview;
 use super::super::scope_read::{read_scope_options, read_scope_summary, read_scope_targets};
 use super::super::scope_targets::{ScopeLists, build_scope_lists};
-use super::{golden, latin, rows, shared_testdata, strings, write_roe};
+use super::{latin, rows, shared_testdata, strings, write_roe};
 
 fn day(year: i32, month: u32, day: u32) -> DateTime<Utc> {
     Utc.with_ymd_and_hms(year, month, day, 0, 0, 0).unwrap()
@@ -275,7 +275,7 @@ fn refused_drafts_read_as_in_go() {
         let written = write_draft_scope(home, slug, lists, &options, Utc::now());
         written.unwrap_err().to_string()
     };
-    let expected = &golden("resolve.json")["drafts"];
+    let expected = &super::golden("resolve.json")["drafts"];
     for (name, error) in [
         ("no_scope", create("new-one", &none)),
         ("over_file", create("file-one", &one)),

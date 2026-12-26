@@ -1,10 +1,8 @@
-use std::path::Path;
-
 use super::super::workspace::{resolve_existing, resolve_existing_at};
 use super::write_roe;
 
 #[cfg(unix)]
-fn golden_home(home: &Path) {
+fn golden_home(home: &std::path::Path) {
     use std::os::unix::fs::symlink;
     for dir in ["workspace/ok-one/plan", "docs/id-1", "docs/id-2"] {
         std::fs::create_dir_all(home.join(dir)).unwrap();

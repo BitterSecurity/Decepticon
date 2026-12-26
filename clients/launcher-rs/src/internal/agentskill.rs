@@ -171,8 +171,11 @@ fn write(destination: &Path, bundle: &Bundle, force: bool) -> Result<()> {
     }
     let parent = destination.parent().unwrap_or(destination);
     go::mkdir_all(parent, 0o755)?;
-    let stage = tempfile::Builder::new()
-        .prefix(".decepticon-skill-")
+    let mut stage = tempfile::Builder::new();
+    stage.prefix(".decepticon-skill-");
+    #[cfg(unix)]
+    stage.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let stage = stage
         .tempdir_in(parent)
         .map_err(|err| Error::file("mkdir", &parent.join(".decepticon-skill-*"), &err))?;
     for (name, content) in FILES.into_iter().zip(bundle) {

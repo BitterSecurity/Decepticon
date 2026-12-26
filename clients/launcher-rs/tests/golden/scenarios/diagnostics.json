@@ -1,0 +1,773 @@
+[
+ {
+  "setup": {
+   "name": "logs of the default service",
+   "args": [
+    "logs"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" logs \"*) echo \"a line\"; echo \"an error\" >&2 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "a line\n",
+   "stderr": "an error\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env logs -f langgraph\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "logs of a failing engine",
+   "args": [
+    "logs",
+    "litellm"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" logs \"*) exit 7 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ docker compose logs -f litellm: exit status 7\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env logs -f litellm\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "logs of a further service",
+   "args": [
+    "logs",
+    "c2-sliver"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\n  *\" logs \"*) echo \"a line\"; echo \"an error\" >&2 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "a line\n",
+   "stderr": "an error\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell config --services\ndocker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env logs -f c2-sliver\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "logs of an unknown service",
+   "args": [
+    "logs",
+    "nope"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ unknown service \"nope\"; documented services: langgraph, litellm, postgres, neo4j, sandbox\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell config --services\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "logs with a broken configuration",
+   "args": [
+    "logs",
+    "nope"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo broken >&2; exit 3 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ validate service \"nope\": docker compose --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell config --services: exit status 3: broken\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell config --services\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "completion of services",
+   "args": [
+    "__complete",
+    "logs",
+    ""
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "cli\nlanggraph\nc2-sliver\n:4\n",
+   "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell config --services\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "replay by name",
+   "args": [
+    "logs",
+    "--engagement",
+    "alpha"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /a/metrics",
+     200,
+     "x"
+    ],
+    [
+     "GET /b/metrics",
+     503,
+     ""
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /v1/health",
+     200,
+     "{}"
+    ],
+    [
+     "POST /threads/search",
+     200,
+     "[{\"thread_id\": \"01a16679-e6af-4d09-a238-57ae6af4e79c\", \"metadata\": {\"engagement_name\": \"alpha\"}, \"status\": \"idle\"}]"
+    ],
+    [
+     "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+     200,
+     "{\"values\": {\"engagement_name\": \"alpha\", \"plan_revision\": 3, \"messages\": [{\"type\": \"human\", \"content\": \"hello\\nthere\"}, {\"type\": \"ai\", \"content\": [{\"type\": \"text\", \"text\": \"part <1>\"}]}, {\"type\": \"tool\", \"content\": \"out\"}]}}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 0,
+   "stdout": "",
+   "stderr": "engagement alpha (thread 01a16679-e6af-4d09-a238-57ae6af4e79c) — 3 message(s), plan revision 3\n\n[human] hello\n  there\n[ai] part <1>\n[tool] out\n",
+   "changes": {},
+   "requests": [
+    "POST /threads/search",
+    "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+    "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/runs?limit=1",
+    "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "replay of the last message",
+   "args": [
+    "logs",
+    "--engagement",
+    "01a16679-e6af-4d09-a238-57ae6af4e79c",
+    "--limit",
+    "1"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /a/metrics",
+     200,
+     "x"
+    ],
+    [
+     "GET /b/metrics",
+     503,
+     ""
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /v1/health",
+     200,
+     "{}"
+    ],
+    [
+     "POST /threads/search",
+     200,
+     "[{\"thread_id\": \"01a16679-e6af-4d09-a238-57ae6af4e79c\", \"metadata\": {\"engagement_name\": \"alpha\"}, \"status\": \"idle\"}]"
+    ],
+    [
+     "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+     200,
+     "{\"values\": {\"engagement_name\": \"alpha\", \"plan_revision\": 3, \"messages\": [{\"type\": \"human\", \"content\": \"hello\\nthere\"}, {\"type\": \"ai\", \"content\": [{\"type\": \"text\", \"text\": \"part <1>\"}]}, {\"type\": \"tool\", \"content\": \"out\"}]}}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 0,
+   "stdout": "",
+   "stderr": "engagement alpha (thread 01a16679-e6af-4d09-a238-57ae6af4e79c) — 3 message(s), plan revision 3\n\n[tool] out\n",
+   "changes": {},
+   "requests": [
+    "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+    "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "replay of an unknown engagement",
+   "args": [
+    "logs",
+    "--engagement",
+    "beta"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /a/metrics",
+     200,
+     "x"
+    ],
+    [
+     "GET /b/metrics",
+     503,
+     ""
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /v1/health",
+     200,
+     "{}"
+    ],
+    [
+     "POST /threads/search",
+     200,
+     "[{\"thread_id\": \"01a16679-e6af-4d09-a238-57ae6af4e79c\", \"metadata\": {\"engagement_name\": \"alpha\"}, \"status\": \"idle\"}]"
+    ],
+    [
+     "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+     200,
+     "{\"values\": {\"engagement_name\": \"alpha\", \"plan_revision\": 3, \"messages\": [{\"type\": \"human\", \"content\": \"hello\\nthere\"}, {\"type\": \"ai\", \"content\": [{\"type\": \"text\", \"text\": \"part <1>\"}]}, {\"type\": \"tool\", \"content\": \"out\"}]}}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ no thread found for engagement \"beta\"\n",
+   "stderr": "",
+   "changes": {},
+   "requests": [
+    "POST /threads/search",
+    "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+    "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/runs?limit=1"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "mcp serve before the installation",
+   "args": [
+    "mcp",
+    "serve"
+   ],
+   "files": {}
+  },
+  "result": {
+   "code": 1,
+   "stdout": "",
+   "stderr": "Decepticon is not installed at $ROOT/home/.decepticon; run decepticon onboard first: stat $ROOT/home/.decepticon/docker-compose.yml: no such file or directory\n",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "mcp serve",
+   "args": [
+    "mcp",
+    "serve"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" exec \"*) read -r line; echo \"answer to $line\"; echo notice >&2 ;;\nesac\nexit 0\n"
+   },
+   "stdin": "request\n"
+  },
+  "result": {
+   "code": 0,
+   "stdout": "answer to request\n",
+   "stderr": "notice\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env exec -T -e DECEPTICON_SKIP_BOOT=1 langgraph decepticon-mcp --transport stdio\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "mcp serve that fails",
+   "args": [
+    "mcp",
+    "serve"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" exec \"*) exit 9 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "",
+   "stderr": "docker compose exec -T -e DECEPTICON_SKIP_BOOT=1 langgraph decepticon-mcp --transport stdio: exit status 9\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env exec -T -e DECEPTICON_SKIP_BOOT=1 langgraph decepticon-mcp --transport stdio\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "skill install",
+   "args": [
+    "skill",
+    "install",
+    "--from",
+    "$ROOT/skill"
+   ],
+   "files": {
+    "skill/SKILL.md": "SKILL",
+    "skill/reference.md": "reference",
+    "skill/examples.md": "examples"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "Installed Decepticon Skill at $ROOT/home/.agents/skills/decepticon\nInstalled Decepticon Skill at $ROOT/home/.claude/skills/decepticon\n",
+   "stderr": "",
+   "changes": {
+    "home/.agents": "755 dir",
+    "home/.agents/skills": "755 dir",
+    "home/.agents/skills/decepticon": "700 dir",
+    "home/.agents/skills/decepticon/SKILL.md": "644 SKILL",
+    "home/.agents/skills/decepticon/examples.md": "644 examples",
+    "home/.agents/skills/decepticon/reference.md": "644 reference",
+    "home/.claude": "755 dir",
+    "home/.claude/skills": "755 dir",
+    "home/.claude/skills/decepticon": "700 dir",
+    "home/.claude/skills/decepticon/SKILL.md": "644 SKILL",
+    "home/.claude/skills/decepticon/examples.md": "644 examples",
+    "home/.claude/skills/decepticon/reference.md": "644 reference"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "skill install over a changed skill",
+   "args": [
+    "skill",
+    "install",
+    "--from",
+    "$ROOT/skill"
+   ],
+   "files": {
+    "skill/SKILL.md": "SKILL",
+    "skill/reference.md": "reference",
+    "skill/examples.md": "examples",
+    "home/.claude/skills/decepticon/SKILL.md": "other"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "Installed Decepticon Skill at $ROOT/home/.agents/skills/decepticon\n✗ $ROOT/home/.claude/skills/decepticon already differs; use --force to back it up and replace it\n",
+   "stderr": "",
+   "changes": {
+    "home/.agents": "755 dir",
+    "home/.agents/skills": "755 dir",
+    "home/.agents/skills/decepticon": "700 dir",
+    "home/.agents/skills/decepticon/SKILL.md": "644 SKILL",
+    "home/.agents/skills/decepticon/examples.md": "644 examples",
+    "home/.agents/skills/decepticon/reference.md": "644 reference"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "doctor with a healthy stack",
+   "args": [
+    "doctor"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\nOPENAI_API_KEY=sk-test-synthetic-0123456789\nDECEPTICON_AUTH_PRIORITY=openai_api\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\nesac\nexit 0\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /a/metrics",
+     200,
+     "x"
+    ],
+    [
+     "GET /b/metrics",
+     503,
+     ""
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /v1/health",
+     200,
+     "{}"
+    ],
+    [
+     "POST /threads/search",
+     200,
+     "[{\"thread_id\": \"01a16679-e6af-4d09-a238-57ae6af4e79c\", \"metadata\": {\"engagement_name\": \"alpha\"}, \"status\": \"idle\"}]"
+    ],
+    [
+     "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+     200,
+     "{\"values\": {\"engagement_name\": \"alpha\", \"plan_revision\": 3, \"messages\": [{\"type\": \"human\", \"content\": \"hello\\nthere\"}, {\"type\": \"ai\", \"content\": [{\"type\": \"text\", \"text\": \"part <1>\"}]}, {\"type\": \"tool\", \"content\": \"out\"}]}}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 0,
+   "stdout": "",
+   "stderr": "runtime: ok — docker container runtime responds\ncompose: ok — Selected runtime Compose response (3s timeout)\nconfig: ok — Readable configuration and Compose file presence\nauth: ok — Configured authentication method (presence only; provider login validity is not tested)\nlanggraph: ok — Host LangGraph HTTP and decepticon assistant ready\nopscontrol_socket: optional — Opscontrol Unix socket presence\n  Recovery: Run `decepticon infracontrol status`; start with `decepticon start --no-update`\nopscontrol: optional — Opscontrol daemon health response\n  Recovery: Run `decepticon infracontrol status`; inspect `decepticon logs`\nblue_sensor: ok — Configured host endpoint health response\nblue_monitor: optional — Configured host endpoint health response\n  Recovery: Run `decepticon logs`; configure a host-reachable BLUE_MONITOR_URL and retry `decepticon doctor`\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose version\n"
+   },
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search",
+    "GET /a/metrics",
+    "GET /b/metrics"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "doctor report",
+   "args": [
+    "doctor",
+    "--json"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"compose version\") exit 1 ;;\nesac\nexit 0\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /a/metrics",
+     200,
+     "x"
+    ],
+    [
+     "GET /b/metrics",
+     503,
+     ""
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /v1/health",
+     200,
+     "{}"
+    ],
+    [
+     "POST /threads/search",
+     200,
+     "[{\"thread_id\": \"01a16679-e6af-4d09-a238-57ae6af4e79c\", \"metadata\": {\"engagement_name\": \"alpha\"}, \"status\": \"idle\"}]"
+    ],
+    [
+     "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+     200,
+     "{\"values\": {\"engagement_name\": \"alpha\", \"plan_revision\": 3, \"messages\": [{\"type\": \"human\", \"content\": \"hello\\nthere\"}, {\"type\": \"ai\", \"content\": [{\"type\": \"text\", \"text\": \"part <1>\"}]}, {\"type\": \"tool\", \"content\": \"out\"}]}}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 1,
+   "stdout": "{\"ok\":false,\"checks\":[{\"name\":\"runtime\",\"required\":true,\"ok\":true,\"detail\":\"docker container runtime responds\"},{\"name\":\"compose\",\"required\":true,\"ok\":false,\"detail\":\"Selected runtime Compose response (3s timeout)\",\"recovery\":\"Install or enable Compose for the selected container runtime\"},{\"name\":\"config\",\"required\":true,\"ok\":true,\"detail\":\"Readable configuration and Compose file presence\"},{\"name\":\"auth\",\"required\":true,\"ok\":false,\"detail\":\"Configured authentication method (presence only; provider login validity is not tested)\",\"recovery\":\"Run `decepticon onboard` to configure an authentication method\"},{\"name\":\"langgraph\",\"required\":true,\"ok\":true,\"detail\":\"Host LangGraph HTTP and decepticon assistant ready\"},{\"name\":\"opscontrol_socket\",\"required\":false,\"ok\":false,\"detail\":\"Opscontrol Unix socket presence\",\"recovery\":\"Run `decepticon infracontrol status`; start with `decepticon start --no-update`\"},{\"name\":\"opscontrol\",\"required\":false,\"ok\":false,\"detail\":\"Opscontrol daemon health response\",\"recovery\":\"Run `decepticon infracontrol status`; inspect `decepticon logs`\"},{\"name\":\"blue_sensor\",\"required\":false,\"ok\":true,\"detail\":\"Configured host endpoint health response\"},{\"name\":\"blue_monitor\",\"required\":false,\"ok\":false,\"detail\":\"Configured host endpoint health response\",\"recovery\":\"Run `decepticon logs`; configure a host-reachable BLUE_MONITOR_URL and retry `decepticon doctor`\"}]}\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose version\n"
+   },
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search",
+    "GET /a/metrics",
+    "GET /b/metrics"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "doctor with service diagnostics",
+   "args": [
+    "doctor",
+    "--deep",
+    "--engagement",
+    "my-engagement"
+   ],
+   "files": {
+    "home/.decepticon/.env": "BHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nBLUE_SENSOR_URL=http://127.0.0.1:$PORT/a\nBLUE_MONITOR_URL=http://127.0.0.1:$PORT/b\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=synthetic\nSKILLOGY_REST_PORT=$PORT\nDECEPTICON_USE_SKILLOGY=1\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\nesac\nexit 0\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /a/metrics",
+     200,
+     "x"
+    ],
+    [
+     "GET /b/metrics",
+     503,
+     ""
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /v1/health",
+     200,
+     "{}"
+    ],
+    [
+     "POST /threads/search",
+     200,
+     "[{\"thread_id\": \"01a16679-e6af-4d09-a238-57ae6af4e79c\", \"metadata\": {\"engagement_name\": \"alpha\"}, \"status\": \"idle\"}]"
+    ],
+    [
+     "GET /threads/01a16679-e6af-4d09-a238-57ae6af4e79c/state",
+     200,
+     "{\"values\": {\"engagement_name\": \"alpha\", \"plan_revision\": 3, \"messages\": [{\"type\": \"human\", \"content\": \"hello\\nthere\"}, {\"type\": \"ai\", \"content\": [{\"type\": \"text\", \"text\": \"part <1>\"}]}, {\"type\": \"tool\", \"content\": \"out\"}]}}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 1,
+   "stdout": "",
+   "stderr": "runtime: ok — docker container runtime responds\ncompose: ok — Selected runtime Compose response (3s timeout)\nconfig: ok — Readable configuration and Compose file presence\nauth: failed — Configured authentication method (presence only; provider login validity is not tested)\n  Recovery: Run `decepticon onboard` to configure an authentication method\nlanggraph: ok — Host LangGraph HTTP and decepticon assistant ready\nopscontrol_socket: optional — Opscontrol Unix socket presence\n  Recovery: Run `decepticon infracontrol status`; start with `decepticon start --no-update`\nopscontrol: optional — Opscontrol daemon health response\n  Recovery: Run `decepticon infracontrol status`; inspect `decepticon logs`\nblue_sensor: ok — Configured host endpoint health response\nblue_monitor: optional — Configured host endpoint health response\n  Recovery: Run `decepticon logs`; configure a host-reachable BLUE_MONITOR_URL and retry `decepticon doctor`\nruntime_quantum: ok — Quantum runtime quantum-rust schemaVersion 1 and decepticon assistant ready\nruntime_kg: ok — Neo4j HTTP reachable at http://127.0.0.1:$PORT and authenticated RETURN 1 succeeded\nruntime_skillogy: ok — Skillogy healthy at http://127.0.0.1:$PORT/v1/health\nruntime_engagement: ok — engagement my-engagement accepted; scoped KG revision and node counts are unavailable until the Quantum diagnostics port\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose version\n"
+   },
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search",
+    "GET /a/metrics",
+    "GET /b/metrics",
+    "GET /ok",
+    "POST /assistants/search",
+    "GET /_decepticon/local/protocol",
+    "GET /",
+    "POST /db/neo4j/tx/commit",
+    "GET /v1/health"
+   ]
+  }
+ }
+]

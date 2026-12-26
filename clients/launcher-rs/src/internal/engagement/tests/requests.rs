@@ -4,9 +4,7 @@ use std::time::Duration;
 
 use super::super::discovery::{DiscoveryConfig, fetch_ct_subdomains, fetch_passive_dns};
 use super::super::transcript::latest_run_engagement_name;
-use super::super::{
-    cancel_run, fetch_thread_state, find_active_run, find_busy_thread, resolve_thread_id,
-};
+use super::super::{cancel_run, find_active_run, find_busy_thread, resolve_thread_id};
 use super::{golden, strings};
 use crate::internal::platform::go::{Context, ErrorKind};
 use crate::internal::platform::http::HttpClient;
@@ -75,7 +73,7 @@ fn failed_requests_read_as_in_go() {
         ("cancel", cancel_run(&ctx, &client, &base, THREAD, "r")),
         (
             "state",
-            fetch_thread_state(&ctx, &client, &base, THREAD).map(drop),
+            crate::internal::engagement::fetch_thread_state(&ctx, &client, &base, THREAD).map(drop),
         ),
         ("search", search(&base)),
         (
