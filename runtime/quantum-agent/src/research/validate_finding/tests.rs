@@ -683,22 +683,61 @@ async fn sandbox_crash_matches_python_sandboxerror_string() {
     assert!(!stderr.contains("sandbox daemon protocol conflict"));
 }
 
-fn live_python_refused_connect_message() -> String {
-    let error = std::net::TcpStream::connect("127.0.0.1:1").expect_err("refused connect");
-    let code = error.raw_os_error().expect("os error");
-    let display = error.to_string();
-    let detail = display
-        .strip_suffix(&format!(" (os error {code})"))
-        .unwrap_or(display.as_str())
-        .trim_end_matches('.');
+fn python_openshell_refused_gatewayerror() -> String {
     #[cfg(windows)]
-    {
-        format!("[WinError {code}] {detail}")
-    }
+    let details = "failed to connect to all addresses; last error: UNAVAILABLE: ipv4:127.0.0.1:1: WSAGetOverlappedResult: Connection refused (No connection could be made because the target machine actively refused it.\r\n -- 10061)";
     #[cfg(not(windows))]
-    {
-        format!("[Errno {code}] {detail}")
+    let details = "failed to connect to all addresses; last error: UNKNOWN: ipv4:127.0.0.1:1: Failed to connect to remote host: Connection refused";
+    format!(
+        "[SANDBOX_ERROR] GatewayError: <_MultiThreadedRendezvous of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"{details}\"\n\tdebug_error_string = \"UNAVAILABLE:{details}\"\n>"
+    )
+}
+
+fn live_python_production_openshell_refused() -> Option<String> {
+    let script = r#"
+import asyncio, os, sys, time
+os.environ["DECEPTICON_SKIP_BOOT"] = "1"
+from openshell import SandboxClient, SandboxRef, SandboxSession, SandboxStatusRef
+from decepticon.backends.openshell_sandbox import OpenShellAdmission, OpenShellSandbox
+from decepticon.tools.research.poc import sandbox_runner
+client = SandboxClient("127.0.0.1:1", timeout=5.0)
+status = SandboxStatusRef(phase=3, current_policy_version=1)
+ref = SandboxRef(id="sandbox", name="sandbox", workspace="workspace", status=status)
+session = SandboxSession(client, ref)
+receipt = OpenShellAdmission(
+    binding_id="binding", sandbox_id="sandbox", workspace="workspace",
+    runtime_generation="generation", approval_hash="approved",
+    effective_policy_hash="effective", expires_at=time.time()+600, ready=True,
+)
+backend = OpenShellSandbox(session, admission=receipt, current_admission=lambda: receipt)
+_out, err, _code = asyncio.run(sandbox_runner(backend)("id"))
+sys.stdout.write(err)
+"#;
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|path| path.parent())?;
+    let pythonpath = format!(
+        "{}:{}",
+        repo.join("packages/decepticon").display(),
+        repo.join("packages/decepticon-core").display()
+    );
+    for python in ["python3", "python"] {
+        let output = std::process::Command::new(python)
+            .env("PYTHONPATH", &pythonpath)
+            .env("DECEPTICON_SKIP_BOOT", "1")
+            .args(["-c", script])
+            .output();
+        let Ok(output) = output else {
+            continue;
+        };
+        if output.status.success() {
+            let stderr = String::from_utf8(output.stdout).ok()?;
+            if stderr.starts_with("[SANDBOX_ERROR] GatewayError:") {
+                return Some(stderr);
+            }
+        }
     }
+    None
 }
 
 async fn refused_openshell_transport() -> crate::sandbox::transport::OpenShellTransport {
@@ -734,15 +773,25 @@ async fn refused_openshell_transport() -> crate::sandbox::transport::OpenShellTr
 }
 
 #[tokio::test]
-async fn sandbox_crash_matches_python_openshell_connecterror_string() {
-    let expected = format!(
-        "[SANDBOX_ERROR] ConnectError: {}",
-        live_python_refused_connect_message()
+async fn sandbox_crash_matches_python_openshell_gatewayerror_string() {
+    let expected = live_python_production_openshell_refused()
+        .unwrap_or_else(python_openshell_refused_gatewayerror);
+    assert_eq!(expected, python_openshell_refused_gatewayerror());
+    let client = Arc::new(SandboxDaemonClient::new(Arc::new(
+        refused_openshell_transport().await,
+    )));
+    let session_error = client
+        .execute_tmux_session("id", "poc", Some(60), false, Some("/workspace/eng"))
+        .await
+        .expect_err("refused OpenShell exec");
+    let full = format!(
+        "[SANDBOX_ERROR] {}: {}",
+        session_error.python_type(),
+        session_error.message()
     );
+    assert_eq!(full, expected);
     let raw = invoke(
-        Some(Arc::new(SandboxDaemonClient::new(Arc::new(
-            refused_openshell_transport().await,
-        )))),
+        Some(client),
         Arc::new(MemoryGraph::default()),
         Arc::new(CaptureTelemetry::default()),
         args("vuln1", "id", "uid=0"),
@@ -751,10 +800,12 @@ async fn sandbox_crash_matches_python_openshell_connecterror_string() {
     .expect("tool");
     let result = parse_ok(&raw);
     let stderr = result["stderr_excerpt"].as_str().unwrap();
+    let excerpt: String = expected.chars().take(400).collect();
     assert_eq!(result["validated"], false);
     assert_eq!(result["exit_code"], -1);
-    assert_eq!(stderr, expected);
-    assert!(stderr.contains("ConnectError"));
+    assert_eq!(stderr, excerpt);
+    assert!(stderr.contains("GatewayError"));
+    assert!(!stderr.contains("ConnectError"));
     assert!(!stderr.contains("SandboxError"));
     assert!(!stderr.contains("sandbox execution outcome is unknown"));
 }
