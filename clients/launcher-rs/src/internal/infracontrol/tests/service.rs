@@ -1,7 +1,8 @@
+use super::super::compose_env::COMPOSE_PROJECT_ENV;
 use super::super::logger::format_line;
 use super::super::{
-    COMPOSE_PROJECT_ENV, InstallSpec, LaunchdManager, ServiceManager, SystemdManager,
-    compose_command_env, compose_project_name, detect_service_manager, managed_run_dir_matches,
+    InstallSpec, LaunchdManager, ServiceManager, SystemdManager, compose_command_env,
+    compose_project_name, detect_service_manager, managed_run_dir_matches,
 };
 use super::golden;
 use crate::internal::platform::goos;
@@ -17,7 +18,6 @@ fn a_host_without_a_manager_reports_nothing_installed() {
     assert!(manager.uninstall().is_ok());
     let error = manager.start().unwrap_err().to_string();
     assert!(error.contains("service is not installed"), "{error}");
-    manager.stop();
 }
 
 #[test]

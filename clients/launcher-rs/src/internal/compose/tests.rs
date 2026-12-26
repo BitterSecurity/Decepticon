@@ -160,10 +160,6 @@ fn commands_pass_their_arguments() {
     assert_eq!(sent(&|| compose.logs("")), "logs -f");
     assert_eq!(sent(&|| compose.logs("litellm")), "logs -f litellm");
     assert_eq!(
-        sent(&|| compose.exec("neo4j", &["ls", "-l"])),
-        "exec -T neo4j ls -l"
-    );
-    assert_eq!(
         sent(&|| compose.run_mcp_stdio()),
         "exec -T -e DECEPTICON_SKIP_BOOT=1 langgraph decepticon-mcp --transport stdio"
     );
@@ -201,9 +197,6 @@ fn errors_name_the_command() {
     );
     let run = compose.run_interactive(&["cli"], "cli", &Env::new(), &["x"]);
     assert_eq!(failure(run), "podman compose run cli: exit status 3");
-    let (output, result) = compose.exec_capture(&Context::background(), "cli", &["x"]);
-    assert_eq!(output, b"report\n");
-    assert_eq!(failure(result), "podman compose exec cli: exit status 3");
 }
 
 #[test]

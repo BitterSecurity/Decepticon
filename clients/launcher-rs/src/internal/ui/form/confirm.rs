@@ -4,8 +4,7 @@ use std::io::{self, Write};
 
 use super::keymap::ConfirmKeys;
 use super::{
-    Answers, Appearance, Field, FieldPosition, KeyMap, Theme, Validator, Value, accessible,
-    wrap_words,
+    Answers, Appearance, Field, FieldPosition, KeyMap, Theme, Value, accessible, wrap_words,
 };
 use crate::internal::ui::style::{Position, Style, join_horizontal, width};
 use crate::internal::ui::tea::{Cmd, Msg};
@@ -17,8 +16,6 @@ pub struct Confirm {
     description: String,
     affirmative: String,
     negative: String,
-    validate: Validator<bool>,
-    error: Option<String>,
     width: i64,
     height: i64,
     look: Appearance,
@@ -39,8 +36,6 @@ impl Confirm {
             description: String::new(),
             affirmative: "Yes".to_string(),
             negative: "No".to_string(),
-            validate: Box::new(|_| Ok(())),
-            error: None,
             width: 0,
             height: 0,
             look: Appearance::default(),
@@ -74,13 +69,7 @@ impl Confirm {
         self
     }
 
-    /// Runs when the focus leaves the field.
-    pub fn validate(mut self, check: impl Fn(&bool) -> Result<(), String> + 'static) -> Self {
-        self.validate = Box::new(check);
-        self
-    }
-
-    /// Title, error mark and description above the buttons.
+    /// Title and description above the buttons.
     fn header(&self) -> String {
         let styles = self.look.styles();
         let width = self.width - styles.base.horizontal_frame_size();
@@ -88,15 +77,12 @@ impl Confirm {
         if !self.title.is_empty() {
             text.push_str(&styles.title.render(&wrap_words(&self.title, width)));
         }
-        if self.error.is_some() {
-            text.push_str(&styles.error_indicator.to_string());
-        }
         if !self.description.is_empty() {
             let description = wrap_words(&self.description, width);
             text.push('\n');
             text.push_str(&styles.description.render(&description));
         }
-        let empty = self.title.is_empty() && self.error.is_none() && self.description.is_empty();
+        let empty = self.title.is_empty() && self.description.is_empty();
         if !empty {
             text.push_str("\n\n");
         }
@@ -130,7 +116,6 @@ impl Field for Confirm {
         let Msg::Key(key) = msg else {
             return Cmd::None;
         };
-        self.error = None;
         let keys = &self.keys;
         if keys.toggle.matches(key) {
             if !self.negative.is_empty() {
@@ -167,11 +152,6 @@ impl Field for Confirm {
 
     fn blur(&mut self) {
         self.look.focused = false;
-        self.error = (self.validate)(&self.value.get()).err();
-    }
-
-    fn error(&self) -> Option<&str> {
-        self.error.as_deref()
     }
 
     fn key_binds(&mut self) -> Vec<Binding> {

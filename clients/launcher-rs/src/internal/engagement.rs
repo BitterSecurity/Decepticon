@@ -21,20 +21,15 @@ use std::path::{Path, PathBuf};
 
 use crate::internal::platform::go::join;
 
-pub use cancel::{RunHandle, cancel_run, find_active_run};
-pub use lifecycle::{is_started, mark_started};
+pub use cancel::{cancel_run, find_active_run};
+pub use lifecycle::mark_started;
 pub use scope_read::ScopeSummary;
 pub use select::select;
 pub use transcript::{
-    ThreadState, TranscriptMessage, default_logs_client, fetch_thread_state, find_busy_thread,
-    replay_limit, resolve_thread_id,
+    default_logs_client, fetch_thread_state, find_busy_thread, replay_limit, resolve_thread_id,
 };
-pub use workspace::{EngagementEntry, resolve_existing, resolve_existing_at, scan_engagements};
-
-pub const ASSISTANT_SOUNDWAVE: &str = "soundwave";
+pub use workspace::{EngagementEntry, resolve_existing_at, scan_engagements};
 pub const ASSISTANT_DECEPTICON: &str = "decepticon";
-pub const ASSISTANT_BLUE_CELL: &str = "blue_cell";
-
 /// What the launcher starts.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Choice {

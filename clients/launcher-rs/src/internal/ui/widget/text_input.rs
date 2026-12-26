@@ -16,7 +16,6 @@ pub enum EchoMode {
     #[default]
     Normal,
     Password,
-    None,
 }
 
 #[derive(Clone, Debug)]
@@ -177,7 +176,6 @@ impl TextInput {
         match self.echo {
             EchoMode::Normal => text,
             EchoMode::Password => ECHO_CHARACTER.repeat(string_width(&text)),
-            EchoMode::None => String::new(),
         }
     }
 

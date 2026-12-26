@@ -17,12 +17,11 @@ pub fn is_gzip(request: &Request, answer: &HeaderMap) -> bool {
         && coding.is_some_and(|coding| coding.as_bytes().eq_ignore_ascii_case(b"gzip"))
 }
 
-/// Where the content goes, and how much of it there was.
+/// Where the content goes.
 struct Target<'a> {
     out: Option<&'a mut dyn Write>,
     kept: Vec<u8>,
     limit: usize,
-    written: u64,
 }
 
 impl Write for Target<'_> {
@@ -33,7 +32,6 @@ impl Write for Target<'_> {
             let room = self.limit - self.kept.len();
             self.kept.extend_from_slice(&data[..data.len().min(room)]);
         }
-        self.written += data.len() as u64;
         Ok(data.len())
     }
 
@@ -64,7 +62,6 @@ impl<'a> Sink<'a> {
             out,
             kept: Vec::new(),
             limit,
-            written: 0,
         };
         Self(if gzip {
             Coding::Gzip(Box::new(MultiGzDecoder::new(target)))
@@ -78,10 +75,6 @@ impl<'a> Sink<'a> {
             Coding::Plain(target) => target,
             Coding::Gzip(decoder) => decoder.get_ref(),
         }
-    }
-
-    pub fn written(&self) -> u64 {
-        self.target().written
     }
 
     fn is_full(&self) -> bool {

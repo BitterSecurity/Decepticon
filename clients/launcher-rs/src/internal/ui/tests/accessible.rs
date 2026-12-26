@@ -2,7 +2,7 @@ use std::io::Read;
 
 use serde::Deserialize;
 
-use super::forms::{Answered, choices, confirm, refuse, required};
+use super::forms::{Answered, choices, confirm, required};
 use super::golden;
 use crate::internal::platform::testenv::TestEnv;
 use crate::internal::ui::decepticon_theme;
@@ -39,8 +39,7 @@ fn field(number: usize, a: &Answered) -> Box<dyn Field> {
             Select::new()
                 .title("Letter")
                 .options(letters())
-                .value(&a.choice)
-                .validate(|letter: &String| refuse(letter == "beta", "not beta")),
+                .value(&a.choice),
         ),
         3 => return Box::new(Select::new().options(choices("Alpha"))),
         4 => Box::new(
@@ -65,7 +64,7 @@ fn questions_on_a_dumb_terminal_match_the_original() {
         let mut output = Vec::new();
         let mut input = run.input.as_bytes();
         let result = field(run.field, &answers)
-            .run_accessible(&mut output, &mut Answers::Reader(&mut input));
+            .run_accessible(&mut output, &mut Answers::reader(&mut input));
         let error = result.err().map(|err| err.to_string()).unwrap_or_default();
         let place = format!("field {} with {:?}", run.field, run.input);
         assert_eq!(String::from_utf8(output).unwrap(), run.output, "{place}");
@@ -79,7 +78,7 @@ fn questions_on_a_dumb_terminal_match_the_original() {
     let mut output = Vec::new();
     let mut input: &[u8] = b"y\n";
     confirm(&answers)
-        .run_accessible(&mut output, &mut Answers::Reader(&mut input))
+        .run_accessible(&mut output, &mut Answers::reader(&mut input))
         .unwrap();
     assert_eq!(String::from_utf8(output).unwrap(), golden.form);
     assert_eq!(answers.dump(), golden.form_values);
@@ -90,7 +89,7 @@ fn input_that_ends_after_a_wrong_number_keeps_the_answer() {
     let answers = Answered::new();
     let mut output = Vec::new();
     let mut input: Box<dyn Read> = Box::new(&b"99\n"[..]);
-    let result = field(2, &answers).run_accessible(&mut output, &mut Answers::Reader(&mut input));
+    let result = field(2, &answers).run_accessible(&mut output, &mut Answers::reader(&mut input));
     assert!(result.is_err());
     assert_eq!(answers.choice.get(), "gamma");
 }

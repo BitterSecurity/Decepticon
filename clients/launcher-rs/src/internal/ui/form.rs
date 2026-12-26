@@ -61,9 +61,6 @@ impl<T: Clone> Value<T> {
     }
 }
 
-/// Checks an answer; the error text is shown below the form.
-pub type Validator<T> = Box<dyn Fn(&T) -> Result<(), String>>;
-
 /// One entry of a select field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Choice<T> {
@@ -216,16 +213,6 @@ impl Form {
         self
     }
 
-    pub fn with_accessible(mut self, accessible: bool) -> Self {
-        self.accessible = accessible;
-        self
-    }
-
-    pub fn with_width(mut self, width: i64) -> Self {
-        self.set_width(width);
-        self
-    }
-
     fn set_width(&mut self, width: i64) {
         self.width = width;
         for group in &mut self.groups {
@@ -332,7 +319,7 @@ impl Form {
         }
         if self.accessible {
             return self
-                .run_accessible(&mut io::stdout(), &mut Answers::Terminal)
+                .run_accessible(&mut io::stdout(), &mut Answers::terminal())
                 .map_err(|err| Error::Failed(err.to_string()));
         }
         let result = Program::new(&mut *self, tea::Output::Stderr).run();

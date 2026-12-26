@@ -45,14 +45,12 @@ pub struct Response {
     pub body: Vec<u8>,
     /// Why the body is incomplete.
     pub body_error: Option<Error>,
-    headers: HeaderMap,
 }
 
 /// The outcome of [`HttpClient::download`].
 #[derive(Debug)]
 pub struct Download {
     pub status: u16,
-    pub written: u64,
     /// Why the body is incomplete: reading or writing it failed.
     pub error: Option<Error>,
 }
@@ -144,12 +142,6 @@ impl Response {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 
-    /// The value of a header, or an empty text.
-    pub fn header(&self, name: &str) -> String {
-        let value = self.headers.get(name).map(HeaderValue::as_bytes);
-        String::from_utf8_lossy(value.unwrap_or_default()).into_owned()
-    }
-
     /// The body, unless reading it failed: `io.ReadAll(resp.Body)`.
     pub fn read_all(&self) -> Result<&[u8], Error> {
         match &self.body_error {
@@ -196,14 +188,12 @@ impl HttpClient {
         limit: usize,
     ) -> Result<Response, Failure> {
         self.run(ctx, request, async |mut answer| {
-            let headers = answer.headers().clone();
-            let mut sink = Sink::memory(limit, is_gzip(request, &headers));
+            let mut sink = Sink::memory(limit, is_gzip(request, answer.headers()));
             let error = read_body(ctx, &mut answer, &mut sink).await;
             Response {
                 status: answer.status().as_u16(),
                 body: sink.into_bytes(),
                 body_error: error,
-                headers,
             }
         })
     }
@@ -222,11 +212,7 @@ impl HttpClient {
                 200 => read_body(ctx, &mut answer, &mut sink).await,
                 _ => None,
             };
-            Download {
-                status,
-                written: sink.written(),
-                error,
-            }
+            Download { status, error }
         })
     }
 

@@ -9,7 +9,6 @@ use super::*;
 struct Golden {
     env: Env,
     auth: String,
-    keys: String,
     coverage: String,
     usable: Vec<String>,
     problems: BTreeMap<String, String>,
@@ -26,7 +25,6 @@ fn judgments_match_the_go_launcher() {
     for case in &cases {
         let config = &case.env;
         assert_eq!(text(validate_auth(config)), case.auth, "{config:?}");
-        assert_eq!(text(validate_api_keys(config)), case.keys, "{config:?}");
         let coverage = profile_coverage_problem(config, "").unwrap_or_default();
         assert_eq!(coverage, case.coverage, "{config:?}");
         assert_eq!(usable_providers(config, ""), case.usable, "{config:?}");

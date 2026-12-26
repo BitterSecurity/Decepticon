@@ -1,4 +1,5 @@
 use super::*;
+use crate::internal::health::quantum::{ProbeResult, probe_kg, probe_quantum_protocol};
 
 const PROTOCOL: &str = r#"{"schemaVersion": 1, "runtime": "quantum-rust"}"#;
 

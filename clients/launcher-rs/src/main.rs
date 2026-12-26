@@ -1,3 +1,3 @@
 fn main() {
-    decepticon_launcher::cmd::execute();
+    decepticon_launcher::execute();
 }

@@ -108,12 +108,12 @@
   {
    "field": 2,
    "input": "2\n 1\nx\n9\n0\n+1\n",
-   "output": "\u001b[1;38;2;52;52;52mLetter\u001b[m \n1. Alpha\n2. Beta\n3. Gamma\nEnter a number between 1 and 3: not beta\n\nEnter a number between 1 and 3: \n",
+   "output": "\u001b[1;38;2;52;52;52mLetter\u001b[m \n1. Alpha\n2. Beta\n3. Gamma\nEnter a number between 1 and 3: ",
    "error": "",
    "values": [
     "start",
     "",
-    "gamma",
+    "beta",
     "b.example|h.example",
     "",
     "false",

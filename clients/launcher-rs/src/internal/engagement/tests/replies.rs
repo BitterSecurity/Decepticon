@@ -3,10 +3,8 @@
 use serde_json::{Value, json};
 
 use super::super::discovery::{DiscoveryConfig, fetch_ct_subdomains, fetch_passive_dns};
-use super::super::transcript::{latest_run_engagement_name, search_thread_ids};
-use super::super::{
-    ThreadState, cancel_run, fetch_thread_state, find_active_run, find_busy_thread,
-};
+use super::super::transcript::{ThreadState, latest_run_engagement_name, search_thread_ids};
+use super::super::{cancel_run, fetch_thread_state, find_active_run, find_busy_thread};
 use super::{latin, rows};
 use crate::internal::platform::go::{Context, Error};
 use crate::internal::platform::http::HttpClient;

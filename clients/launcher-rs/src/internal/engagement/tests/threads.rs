@@ -1,9 +1,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::super::{
-    TranscriptMessage, cancel_run, find_active_run, replay_limit, resolve_thread_id,
-};
+use super::super::transcript::TranscriptMessage;
+use super::super::{cancel_run, find_active_run, replay_limit, resolve_thread_id};
 use crate::internal::platform::go::Context;
 use crate::internal::platform::http::HttpClient;
 use crate::internal::platform::testserver::{reply, serve};

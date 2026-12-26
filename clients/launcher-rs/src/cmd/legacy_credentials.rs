@@ -13,9 +13,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 
-pub use bhce::{
-    BhceUpdates, bhce_credential_updates, ensure_bhce_credentials, ensure_bhce_for_command,
-};
+pub use bhce::{bhce_credential_updates, ensure_bhce_credentials, ensure_bhce_for_command};
 use database::{ComposeDatabases, Databases};
 
 /// Set while the published LiteLLM salt must stay, because stored provider

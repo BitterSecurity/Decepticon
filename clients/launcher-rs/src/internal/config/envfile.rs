@@ -13,13 +13,7 @@ pub fn write_env_from_embed(output: impl AsRef<Path>, values: &Env) -> Result<()
     write_env_from_template(ENV_TEMPLATE.as_bytes(), output.as_ref(), values)
 }
 
-/// Writes `values` into a template file.
-pub fn write_env(template: impl AsRef<Path>, output: impl AsRef<Path>, values: &Env) -> Result<()> {
-    let template = go::read_file(template).map_err(|err| err.wrap("read template"))?;
-    write_env_from_template(&template, output.as_ref(), values)
-}
-
-fn write_env_from_template(template: &[u8], output: &Path, values: &Env) -> Result<()> {
+pub(super) fn write_env_from_template(template: &[u8], output: &Path, values: &Env) -> Result<()> {
     let data = replace_settings(template, values, |line| {
         // `# KEY=value` offers a setting that a value switches on.
         let line = line.trim();

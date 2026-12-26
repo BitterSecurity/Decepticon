@@ -56,9 +56,6 @@ pub trait Backend: Send + Sync {
     /// Tears down the workload.
     fn stop(&self, ctx: &Context, workload: &str) -> Result<(), Error>;
 
-    /// Workload states known to the substrate. Empty means "use the registry".
-    fn list(&self, ctx: &Context) -> Result<Vec<WorkloadStatus>, Error>;
-
     /// Identifies the backend in `/v1/health`.
     fn name(&self) -> &str;
 }

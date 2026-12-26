@@ -1,3 +1,4 @@
+use super::super::envfile::write_env_from_template;
 use super::*;
 
 macro_rules! golden {
@@ -106,7 +107,7 @@ fn write_env_fills_a_template_file() {
         ("ANTHROPIC_API_KEY", "sk-real-key"),
         ("DECEPTICON_MODEL_PROFILE", "max"),
     ]);
-    write_env(template, &out, &values).unwrap();
+    write_env_from_template(&std::fs::read(template).unwrap(), &out, &values).unwrap();
     let got = load_env(&out).unwrap();
     assert_eq!(got["ANTHROPIC_API_KEY"], "sk-real-key");
     assert_eq!(got["OPENAI_API_KEY"], "your-openai-key-here");
@@ -204,7 +205,7 @@ fn write_env_uncomments_template_lines() {
         ("AWS_REGION", "us-west-2"),
         ("AWS_REGION_NAME", "us-west-2"),
     ]);
-    write_env(template, &out, &values).unwrap();
+    write_env_from_template(&std::fs::read(template).unwrap(), &out, &values).unwrap();
     let got = load_env(&out).unwrap();
     for (key, want) in &values {
         assert_eq!(&got[key], want, "{key}");

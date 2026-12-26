@@ -1,32 +1,32 @@
 {
  "styles": {
   "all": {
-   "String": "\u001b[1;3;2;91;48;5;236m\u001b[m",
-   "a": "\u001b[1;3;2;91;48;5;236m\u001b[m",
-   "b": "\u001b[1;3;2;91;48;5;236mplain text\u001b[m",
-   "crlf": "\u001b[1;3;2;91;48;5;236mx\u001b[m\n\u001b[1;3;2;91;48;5;236my\u001b[m",
-   "d": "\u001b[1;3;2;91;48;5;236m  leading and trailing  \u001b[m",
-   "e": "\u001b[1;3;2;91;48;5;236ma\u001b[m\u001b[48;5;236m  \u001b[m\n\u001b[1;3;2;91;48;5;236mbb\u001b[m\u001b[48;5;236m \u001b[m\n\u001b[1;3;2;91;48;5;236m\u001b[m\u001b[48;5;236m   \u001b[m\n\u001b[1;3;2;91;48;5;236mccc\u001b[m",
-   "f": "\u001b[1;3;2;91;48;5;236mtab    here\u001b[m",
-   "g": "\u001b[1;3;2;91;48;5;236m\u001b[1;31mred bold text that wraps\u001b[0m plain\u001b[m",
-   "h": "\u001b[1;3;2;91;48;5;236m\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\u001b[48;5;236m  \u001b[m\n\u001b[1;3;2;91;48;5;236mnext line\u001b[m\u001b[m",
-   "i": "\u001b[1;3;2;91;48;5;236m日本語のテキスト and latin\u001b[m",
-   "j": "\u001b[1;3;2;91;48;5;236m👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\u001b[m",
-   "p": "\u001b[1;3;2;91;48;5;236m한국어 😀😀😀 mixed\u001b[m"
+   "String": "\u001b[1;91;48;5;236m\u001b[m",
+   "a": "\u001b[1;91;48;5;236m\u001b[m",
+   "b": "\u001b[1;91;48;5;236mplain text\u001b[m",
+   "crlf": "\u001b[1;91;48;5;236mx\u001b[m\n\u001b[1;91;48;5;236my\u001b[m",
+   "d": "\u001b[1;91;48;5;236m  leading and trailing  \u001b[m",
+   "e": "\u001b[1;91;48;5;236ma\u001b[m\u001b[48;5;236m  \u001b[m\n\u001b[1;91;48;5;236mbb\u001b[m\u001b[48;5;236m \u001b[m\n\u001b[1;91;48;5;236m\u001b[m\u001b[48;5;236m   \u001b[m\n\u001b[1;91;48;5;236mccc\u001b[m",
+   "f": "\u001b[1;91;48;5;236mtab    here\u001b[m",
+   "g": "\u001b[1;91;48;5;236m\u001b[1;31mred bold text that wraps\u001b[0m plain\u001b[m",
+   "h": "\u001b[1;91;48;5;236m\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\u001b[48;5;236m  \u001b[m\n\u001b[1;91;48;5;236mnext line\u001b[m\u001b[m",
+   "i": "\u001b[1;91;48;5;236m日本語のテキスト and latin\u001b[m",
+   "j": "\u001b[1;91;48;5;236m👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\u001b[m",
+   "p": "\u001b[1;91;48;5;236m한국어 😀😀😀 mixed\u001b[m"
   },
   "center": {
    "String": "                        \n                        \n                        \n                        ",
    "a": "                        \n                        \n                        \n                        ",
-   "b": "                        \n       plain text       \n                        \n                        ",
-   "crlf": "                        \n           x            \n           y            \n                        ",
-   "d": "                        \n  leading and trailing  \n                        \n                        ",
+   "b": "       plain text       \n                        \n                        \n                        ",
+   "crlf": "           x            \n           y            \n                        \n                        ",
+   "d": "  leading and trailing  \n                        \n                        \n                        ",
    "e": "           a            \n           bb           \n                        \n          ccc           ",
-   "f": "                        \n      tab    here       \n                        \n                        ",
-   "g": "                        \n\u001b[1;31mred bold text that wraps\u001b[0m\n         plain          \n                        ",
-   "h": "                        \n        \u001b[38;2;10;20;30;48;5;200mcolours\u001b[m         \n       \u001b[38;2;10;20;30;48;5;200mnext line\u001b[m        \n                        ",
-   "i": "                        \n  日本語のテキスト and  \n         latin          \n                        ",
-   "j": "                        \n  👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️  \n     heart ✓ ⚠ ● 1️⃣     \n                        ",
-   "p": "                        \n  한국어 😀😀😀 mixed   \n                        \n                        "
+   "f": "      tab    here       \n                        \n                        \n                        ",
+   "g": "\u001b[1;31mred bold text that wraps\u001b[0m\n         plain          \n                        \n                        ",
+   "h": "        \u001b[38;2;10;20;30;48;5;200mcolours\u001b[m         \n       \u001b[38;2;10;20;30;48;5;200mnext line\u001b[m        \n                        \n                        ",
+   "i": "  日本語のテキスト and  \n         latin          \n                        \n                        ",
+   "j": "  👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️  \n     heart ✓ ⚠ ● 1️⃣     \n                        \n                        ",
+   "p": "  한국어 😀😀😀 mixed   \n                        \n                        \n                        "
   },
   "fg": {
    "String": "\u001b[38;2;212;212;212m\u001b[m",
@@ -70,20 +70,6 @@
    "j": " 👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣",
    "p": " 한국어 😀😀😀 mixed"
   },
-  "inherit": {
-   "String": "\u001b[45m \u001b[m\u001b[1;33;45m\u001b[m",
-   "a": "\u001b[45m \u001b[m\u001b[1;33;45m\u001b[m",
-   "b": "\u001b[45m \u001b[m\u001b[1;33;45mplain text\u001b[m",
-   "crlf": "\u001b[45m \u001b[m\u001b[1;33;45mx\u001b[m\n\u001b[45m \u001b[m\u001b[1;33;45my\u001b[m",
-   "d": "\u001b[45m \u001b[m\u001b[1;33;45m  leading and trailing  \u001b[m",
-   "e": "\u001b[45m \u001b[m\u001b[1;33;45ma\u001b[m\u001b[45m  \u001b[m\n\u001b[45m \u001b[m\u001b[1;33;45mbb\u001b[m\u001b[45m \u001b[m\n\u001b[45m \u001b[m\u001b[1;33;45m\u001b[m\u001b[45m   \u001b[m\n\u001b[45m \u001b[m\u001b[1;33;45mccc\u001b[m",
-   "f": "\u001b[45m \u001b[m\u001b[1;33;45mtab    here\u001b[m",
-   "g": "\u001b[45m \u001b[m\u001b[1;33;45m\u001b[1;31mred bold text that wraps\u001b[0m plain\u001b[m",
-   "h": "\u001b[45m \u001b[m\u001b[1;33;45m\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\u001b[45m  \u001b[m\n\u001b[45m \u001b[m\u001b[1;33;45mnext line\u001b[m\u001b[m",
-   "i": "\u001b[45m \u001b[m\u001b[1;33;45m日本語のテキスト and latin\u001b[m",
-   "j": "\u001b[45m \u001b[m\u001b[1;33;45m👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\u001b[m",
-   "p": "\u001b[45m \u001b[m\u001b[1;33;45m한국어 😀😀😀 mixed\u001b[m"
-  },
   "inline": {
    "String": "\u001b[38;2;170;187;204m\u001b[m",
    "a": "\u001b[38;2;170;187;204m\u001b[m",
@@ -113,32 +99,18 @@
    "p": "\u001b[38;2;238;238;238m┃\u001b[m 한국어 😀😀😀 \n\u001b[38;2;238;238;238m┃\u001b[m mixed         "
   },
   "margin": {
-   "String": "   \n   \n   \n   ",
-   "a": "   \n   \n   \n   ",
-   "b": "             \n  plain text \n             \n             ",
-   "crlf": "    \n  x \n  y \n    \n    ",
-   "d": "                           \n    leading and trailing   \n                           \n                           ",
-   "e": "      \n  a   \n  bb  \n      \n  ccc \n      \n      ",
-   "f": "              \n  tab    here \n              \n              ",
-   "g": "                                 \n  \u001b[1;31mred bold text that wraps\u001b[0m plain \n                                 \n                                 ",
-   "h": "            \n  \u001b[38;2;10;20;30;48;5;200mcolours   \n  next line\u001b[m \n            \n            ",
-   "i": "                             \n  日本語のテキスト and latin \n                             \n                             ",
-   "j": "                                      \n  👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣ \n                                      \n                                      ",
-   "p": "                      \n  한국어 😀😀😀 mixed \n                      \n                      "
-  },
-  "maxwidth": {
-   "String": "",
-   "a": "",
-   "b": "plain ",
-   "crlf": "x\ny",
-   "d": "  lead",
-   "e": "a  \nbb \n   \nccc",
-   "f": "tab   ",
-   "g": "\u001b[1;31mred bo\u001b[0m",
-   "h": "\u001b[38;2;10;20;30;48;5;200mcolour\nnext l\u001b[m",
-   "i": "日本語",
-   "j": "👩‍👩‍👧‍👦 fam",
-   "p": "한국어"
+   "String": " \n \n ",
+   "a": " \n \n ",
+   "b": "plain text \n           \n           ",
+   "crlf": "x \ny \n  \n  ",
+   "d": "  leading and trailing   \n                         \n                         ",
+   "e": "a   \nbb  \n    \nccc \n    \n    ",
+   "f": "tab    here \n            \n            ",
+   "g": "\u001b[1;31mred bold text that wraps\u001b[0m plain \n                               \n                               ",
+   "h": "\u001b[38;2;10;20;30;48;5;200mcolours   \nnext line\u001b[m \n          \n          ",
+   "i": "日本語のテキスト and latin \n                           \n                           ",
+   "j": "👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣ \n                                    \n                                    ",
+   "p": "한국어 😀😀😀 mixed \n                    \n                    "
   },
   "narrow": {
    "String": "     ",
@@ -238,20 +210,6 @@
    "j": "\u001b[7;31;42m👩‍👩‍👧‍👦 family 🇩🇪\u001b[m\n\u001b[7;31;42mflag ❤️\u001b[m\u001b[7;31;42m     \u001b[m\n\u001b[7;31;42mheart ✓ ⚠ ●\u001b[m\u001b[7;31;42m \u001b[m\n\u001b[7;31;42m1️⃣\u001b[m\u001b[7;31;42m          \u001b[m",
    "p": "\u001b[7;31;42m한국어\u001b[m\u001b[7;31;42m      \u001b[m\n\u001b[7;31;42m😀😀😀 mixed\u001b[m"
   },
-  "right": {
-   "String": "                        \n                        \n                        ",
-   "a": "                        \n                        \n                        ",
-   "b": "                        \n                        \n              plain text",
-   "crlf": "                        \n                       x\n                       y",
-   "d": "                        \n                        \n  leading and trailing  ",
-   "e": "                       a\n                      bb\n                        \n                     ccc",
-   "f": "                        \n                        \n             tab    here",
-   "g": "                        \n\u001b[1;31mred bold text that wraps\u001b[0m\n                   plain",
-   "h": "                        \n                 \u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n               \u001b[38;2;10;20;30;48;5;200mnext line\u001b[m",
-   "i": "                        \n    日本語のテキスト and\n                   latin",
-   "j": "                        \n    👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️\n          heart ✓ ⚠ ● 1️⃣",
-   "p": "                        \n                        \n     한국어 😀😀😀 mixed"
-  },
   "rounded": {
    "String": "\u001b[90m╭──╮\u001b[m\n\u001b[90m│\u001b[m  \u001b[90m│\u001b[m\n\u001b[90m╰──╯\u001b[m",
    "a": "\u001b[90m╭──╮\u001b[m\n\u001b[90m│\u001b[m  \u001b[90m│\u001b[m\n\u001b[90m╰──╯\u001b[m",
@@ -265,20 +223,6 @@
    "i": "\u001b[90m╭────────────────────────────╮\u001b[m\n\u001b[90m│\u001b[m 日本語のテキスト and latin \u001b[90m│\u001b[m\n\u001b[90m╰────────────────────────────╯\u001b[m",
    "j": "\u001b[90m╭─────────────────────────────────────╮\u001b[m\n\u001b[90m│\u001b[m 👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣ \u001b[90m│\u001b[m\n\u001b[90m╰─────────────────────────────────────╯\u001b[m",
    "p": "\u001b[90m╭─────────────────────╮\u001b[m\n\u001b[90m│\u001b[m 한국어 😀😀😀 mixed \u001b[90m│\u001b[m\n\u001b[90m╰─────────────────────╯\u001b[m"
-  },
-  "underline": {
-   "String": "",
-   "a": "",
-   "b": "\u001b[4;94;4mp\u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4mn\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mt\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4mx\u001b[m\u001b[4;94;4mt\u001b[m",
-   "crlf": "\u001b[4;94;4mx\u001b[m\n\u001b[4;94;4my\u001b[m",
-   "d": "\u001b[94;4m \u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4md\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4mn\u001b[m\u001b[4;94;4mg\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mn\u001b[m\u001b[4;94;4md\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mt\u001b[m\u001b[4;94;4mr\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4mn\u001b[m\u001b[4;94;4mg\u001b[m\u001b[94;4m \u001b[m\u001b[94;4m \u001b[m",
-   "e": "\u001b[4;94;4ma\u001b[m  \n\u001b[4;94;4mb\u001b[m\u001b[4;94;4mb\u001b[m \n   \n\u001b[4;94;4mc\u001b[m\u001b[4;94;4mc\u001b[m\u001b[4;94;4mc\u001b[m",
-   "f": "\u001b[4;94;4mt\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mb\u001b[m\u001b[94;4m \u001b[m\u001b[94;4m \u001b[m\u001b[94;4m \u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mh\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4mr\u001b[m\u001b[4;94;4me\u001b[m",
-   "g": "\u001b[4;94;4m\u001b\u001b[m\u001b[4;94;4m[\u001b[m\u001b[4;94;4m1\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m3\u001b[m\u001b[4;94;4m1\u001b[m\u001b[4;94;4mm\u001b[m\u001b[4;94;4mr\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4md\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mb\u001b[m\u001b[4;94;4mo\u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4md\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mt\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4mx\u001b[m\u001b[4;94;4mt\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mt\u001b[m\u001b[4;94;4mh\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mt\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mw\u001b[m\u001b[4;94;4mr\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mp\u001b[m\u001b[4;94;4ms\u001b[m\u001b[4;94;4m\u001b\u001b[m\u001b[4;94;4m[\u001b[m\u001b[4;94;4m0\u001b[m\u001b[4;94;4mm\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mp\u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4mn\u001b[m",
-   "h": "\u001b[4;94;4m\u001b\u001b[m\u001b[4;94;4m[\u001b[m\u001b[4;94;4m3\u001b[m\u001b[4;94;4m8\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m2\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m1\u001b[m\u001b[4;94;4m0\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m2\u001b[m\u001b[4;94;4m0\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m3\u001b[m\u001b[4;94;4m0\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m4\u001b[m\u001b[4;94;4m8\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m5\u001b[m\u001b[4;94;4m;\u001b[m\u001b[4;94;4m2\u001b[m\u001b[4;94;4m0\u001b[m\u001b[4;94;4m0\u001b[m\u001b[4;94;4mm\u001b[m\u001b[4;94;4mc\u001b[m\u001b[4;94;4mo\u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4mo\u001b[m\u001b[4;94;4mu\u001b[m\u001b[4;94;4mr\u001b[m\u001b[4;94;4ms\u001b[m\n\u001b[4;94;4mn\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4mx\u001b[m\u001b[4;94;4mt\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4mn\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4m\u001b\u001b[m\u001b[4;94;4m[\u001b[m\u001b[4;94;4mm\u001b[m                    ",
-   "i": "\u001b[4;94;4m日\u001b[m\u001b[4;94;4m本\u001b[m\u001b[4;94;4m語\u001b[m\u001b[4;94;4mの\u001b[m\u001b[4;94;4mテ\u001b[m\u001b[4;94;4mキ\u001b[m\u001b[4;94;4mス\u001b[m\u001b[4;94;4mト\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mn\u001b[m\u001b[4;94;4md\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mt\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4mn\u001b[m",
-   "j": "\u001b[4;94;4m👩\u001b[m\u001b[4;94;4m‍\u001b[m\u001b[4;94;4m👩\u001b[m\u001b[4;94;4m‍\u001b[m\u001b[4;94;4m👧\u001b[m\u001b[4;94;4m‍\u001b[m\u001b[4;94;4m👦\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mf\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mm\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4my\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4m🇩\u001b[m\u001b[4;94;4m🇪\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mf\u001b[m\u001b[4;94;4ml\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mg\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4m❤\u001b[m\u001b[4;94;4m️\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mh\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4ma\u001b[m\u001b[4;94;4mr\u001b[m\u001b[4;94;4mt\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4m✓\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4m⚠\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4m●\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4m1\u001b[m\u001b[4;94;4m️\u001b[m\u001b[4;94;4m⃣\u001b[m",
-   "p": "\u001b[4;94;4m한\u001b[m\u001b[4;94;4m국\u001b[m\u001b[4;94;4m어\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4m😀\u001b[m\u001b[4;94;4m😀\u001b[m\u001b[4;94;4m😀\u001b[m\u001b[94;4m \u001b[m\u001b[4;94;4mm\u001b[m\u001b[4;94;4mi\u001b[m\u001b[4;94;4mx\u001b[m\u001b[4;94;4me\u001b[m\u001b[4;94;4md\u001b[m"
   },
   "value": {
    "String": "\u001b[38;2;238;238;238m[•] \u001b[m",

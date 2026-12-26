@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use super::bhce::{VolumePresence, ensure, ensure_quietly};
+use super::bhce::{BhceUpdates, VolumePresence, ensure, ensure_quietly};
 use super::database::{neo4j_statement, rotate_neo4j_password};
 use super::state::{back_up, completion_path, load_or_create};
 use super::*;

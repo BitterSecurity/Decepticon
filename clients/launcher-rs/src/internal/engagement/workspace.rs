@@ -107,10 +107,6 @@ pub(super) fn validate_slug(home: &Path, slug: &str) -> Result<(), Error> {
     Ok(())
 }
 
-pub fn resolve_existing(home: impl AsRef<Path>, slug: &str) -> Result<Choice, Error> {
-    resolve_existing_at(home, slug, "")
-}
-
 /// The choice for an engagement that exists. `document_root`, when not empty, is
 /// the desktop's document directory and must lie two levels below `home`, with
 /// neither level a symbolic link.

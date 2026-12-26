@@ -4,7 +4,7 @@ use std::io::{self, Write};
 
 use super::keymap::{BrowseAction, SelectKeys};
 use super::options::{Marks, Options};
-use super::{Answers, Choice, Field, FieldPosition, KeyMap, Theme, Validator, Value, accessible};
+use super::{Answers, Choice, Field, FieldPosition, KeyMap, Theme, Value, accessible};
 use crate::internal::ui::style::{height, width};
 use crate::internal::ui::tea::{Cmd, Key, Msg};
 use crate::internal::ui::widget::binding::Binding;
@@ -14,7 +14,6 @@ pub struct Select<T> {
     /// Whether the caller gave the value, which then is the default answer.
     has_default: bool,
     list: Options<T>,
-    validate: Validator<T>,
     keys: SelectKeys,
 }
 
@@ -30,7 +29,6 @@ impl<T: Clone + Default + PartialEq> Select<T> {
             value: Value::default(),
             has_default: false,
             list: Options::new(Marks::Cursor),
-            validate: Box::new(|_| Ok(())),
             keys: SelectKeys::default(),
         }
     }
@@ -65,18 +63,6 @@ impl<T: Clone + Default + PartialEq> Select<T> {
         self.move_to_default();
         self.resize();
         self.store();
-        self
-    }
-
-    /// Lines of the field, title and description included. Longer lists
-    /// scroll.
-    pub fn height(mut self, height: i64) -> Self {
-        self.set_height(height);
-        self
-    }
-
-    pub fn validate(mut self, check: impl Fn(&T) -> Result<(), String> + 'static) -> Self {
-        self.validate = Box::new(check);
         self
     }
 
@@ -162,11 +148,7 @@ impl<T: Clone + Default + PartialEq> Select<T> {
             self.list.set_filtering(false, &mut self.keys.browse);
         }
         self.store();
-        self.list.error = (self.validate)(&self.value.get()).err();
-        Some(match self.list.error {
-            Some(_) => Cmd::None,
-            None => Cmd::Send(msg),
-        })
+        Some(Cmd::Send(msg))
     }
 
     /// Returns a command when the key is dealt with completely.
@@ -193,7 +175,6 @@ impl<T: Clone + Default + PartialEq> Field for Select<T> {
             false => Cmd::None,
         };
         if let Msg::Key(key) = msg {
-            self.list.error = None;
             if let Some(command) = self.press(key) {
                 return command;
             }
@@ -216,11 +197,6 @@ impl<T: Clone + Default + PartialEq> Field for Select<T> {
 
     fn blur(&mut self) {
         self.list.look.focused = false;
-        self.list.error = (self.validate)(&self.value.get()).err();
-    }
-
-    fn error(&self) -> Option<&str> {
-        self.list.error.as_deref()
     }
 
     fn key_binds(&mut self) -> Vec<Binding> {
@@ -257,21 +233,14 @@ impl<T: Clone + Default + PartialEq> Field for Select<T> {
             1 => "There is only one option available; enter the number 1:".to_string(),
             _ => format!("Enter a number between 1 and {count}: "),
         };
-        loop {
-            let number = accessible::prompt_int(out, answers, &prompt, (1, count), default)?;
-            // Input that ends after an invalid answer leaves no valid number.
-            let choice = usize::try_from(number - 1)
-                .ok()
-                .and_then(|index| self.list.choices.get(index))
-                .ok_or(io::ErrorKind::UnexpectedEof)?;
-            match (self.validate)(&choice.value) {
-                Ok(()) => {
-                    self.value.set(choice.value.clone());
-                    return Ok(());
-                }
-                Err(message) => writeln!(out, "{message}\n")?,
-            }
-        }
+        let number = accessible::prompt_int(out, answers, &prompt, (1, count), default)?;
+        // Input that ends after an invalid answer leaves no valid number.
+        let choice = usize::try_from(number - 1)
+            .ok()
+            .and_then(|index| self.list.choices.get(index))
+            .ok_or(io::ErrorKind::UnexpectedEof)?;
+        self.value.set(choice.value.clone());
+        Ok(())
     }
 
     fn set_theme(&mut self, theme: &Theme) {

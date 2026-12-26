@@ -5,10 +5,6 @@ use super::{Error, gofs};
 use crate::internal::config;
 use crate::internal::platform::go::{getenv, mkdir_all};
 
-/// The path of the socket inside the langgraph container (ADR-0006 §1'). Each
-/// stack has its own langgraph container, so this path carries no stack name.
-pub const CONTAINER_SOCKET_PATH: &str = "/var/run/decepticon-ops.sock";
-
 const STACK_NAME_LIMIT: usize = 32;
 
 /// `DECEPTICON_STACK_NAME` reduced to `[a-z0-9-]{1,32}`, or empty without a

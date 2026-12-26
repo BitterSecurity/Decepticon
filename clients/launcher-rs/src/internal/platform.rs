@@ -15,7 +15,7 @@ pub mod testenv;
 #[cfg(test)]
 pub mod testserver;
 
-pub use system::{SystemInfo, detect, linux_distro};
+pub use system::{SystemInfo, detect};
 
 /// The kernel version file, which every WSL release marks with its name.
 const PROC_VERSION_PATH: &str = "/proc/version";

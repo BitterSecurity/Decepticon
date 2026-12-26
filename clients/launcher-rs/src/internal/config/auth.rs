@@ -154,27 +154,6 @@ pub(super) fn key_format_problem(name: &str, key: &str) -> Option<String> {
         .map(|rule| rule.hint.to_string())
 }
 
-/// Requires at least one well-formed API key, and lists the malformed ones.
-pub fn validate_api_keys(env: &Env) -> Result<()> {
-    let mut problems = String::new();
-    for name in API_KEY_NAMES {
-        let key = value(env, name);
-        if is_placeholder(key) {
-            continue;
-        }
-        match key_format_problem(name, key) {
-            None => return Ok(()),
-            Some(reason) => problems.push_str(&format!("\n  {name}: {reason}")),
-        }
-    }
-    if !problems.is_empty() {
-        problems.insert_str(0, " Detected malformed key(s):");
-    }
-    Err(Error::new(format!(
-        "no valid API key found.{problems}\nRun 'decepticon onboard --reset' to reconfigure credentials."
-    )))
-}
-
 /// Requires at least one usable authentication method, by the same rules as
 /// the onboarding wizard, that serves every model tier of the selected profile.
 /// When nothing is usable, the error is about the method the user chose.

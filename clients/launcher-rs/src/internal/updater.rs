@@ -14,9 +14,9 @@ mod tests;
 mod version;
 
 pub use config_files::sync_config_files;
-pub use prompt::{notify_if_update_available, prompt_if_update_available};
+pub use prompt::prompt_if_update_available;
 pub use recover::recover_release_config;
-pub use release::{Asset, Channel, Release, fetch_release, resolve_channel};
+pub use release::{Channel, Release, fetch_release, resolve_channel};
 pub use self_update::{cleanup_old_binary, self_update};
 pub use version::compare_versions;
 

@@ -108,10 +108,6 @@ impl LaunchdManager {
         self.run("kickstart", &["kickstart", &self.target()])
     }
 
-    pub fn stop(&self) {
-        self.succeeds(&["kill", "TERM", &self.target()]);
-    }
-
     /// The plist. `KeepAlive` without successful exit is systemd's
     /// `Restart=on-failure`.
     pub(super) fn render_plist(&self, spec: &InstallSpec) -> String {

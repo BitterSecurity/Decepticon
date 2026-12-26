@@ -2,6 +2,7 @@ mod quantum;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
 
 use super::*;
 use crate::internal::platform::testenv::TestEnv;
@@ -188,14 +189,6 @@ fn a_cut_off_probe_does_not_hide_the_last_observation() {
 }
 
 #[test]
-fn check_langgraph_accepts_a_ready_stack() {
-    let _env = clean_env();
-    let server = langgraph(200, 200, READY);
-    let env = settings(&[("LANGGRAPH_PORT", port(&server))]);
-    check_langgraph(&env).unwrap();
-}
-
-#[test]
 fn startup_timeout_comes_from_the_environment() {
     let mut env = clean_env();
     for (value, want) in [
@@ -210,25 +203,6 @@ fn startup_timeout_comes_from_the_environment() {
         env.set("DECEPTICON_STARTUP_TIMEOUT_SECONDS", value);
         assert_eq!(duration_text(LANGGRAPH.adjusted().timeout), want, "{value}");
     }
-}
-
-#[test]
-fn litellm_needs_its_readiness_route() {
-    let server = serve(|request| match request.line.as_str() {
-        "GET /health/readiness HTTP/1.1" => reply(200, ""),
-        _ => reply(404, ""),
-    });
-    check_litellm(&settings(&[("LITELLM_PORT", port(&server))])).unwrap();
-}
-
-#[test]
-fn neo4j_needs_any_answer_below_500() {
-    let server = serve(|_| reply(401, ""));
-    check_neo4j(&settings(&[("NEO4J_HTTP_PORT", port(&server))])).unwrap();
-    let server = serve(|_| reply(503, ""));
-    let below = |status| (200..500).contains(&status);
-    let err = poll("Neo4j", "1", shrunk(20), &server, below).unwrap_err();
-    assert_eq!(err.to_string(), "Neo4j not ready after 0s (port 1)");
 }
 
 #[test]

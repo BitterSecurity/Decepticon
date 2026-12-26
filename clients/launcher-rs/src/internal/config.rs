@@ -14,10 +14,10 @@ mod role_coverage;
 mod secrets;
 mod startup;
 
-pub use auth::{API_KEY_NAMES, is_placeholder, validate_api_keys, validate_auth};
+pub use auth::{is_placeholder, validate_auth};
 pub use envfile::{
     append_env_line, backfill_env_from_embed, migrate_active_compose_profiles, set_env_key,
-    set_env_keys, write_env, write_env_from_embed,
+    set_env_keys, write_env_from_embed,
 };
 pub use private::{protect_private_file, write_private_file};
 pub use providers::{has_usable_provider, provider_problem, usable_providers};

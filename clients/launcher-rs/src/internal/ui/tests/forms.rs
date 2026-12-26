@@ -113,9 +113,7 @@ fn select(a: &Answered) -> Form {
                 .title("Pick a letter")
                 .description("Greek only.")
                 .options(choices(letters))
-                .value(&a.choice)
-                .height(6)
-                .validate(|letter: &String| refuse(letter == "beta", "not beta")),
+                .value(&a.choice),
         ),
         Box::new(
             Select::new()
@@ -161,8 +159,7 @@ pub fn confirm(a: &Answered) -> Form {
                     .description("This cannot be undone, so think about it for a while before you answer this question.")
                     .affirmative("Delete")
                     .negative("Keep")
-                    .value(&a.yes)
-                    .validate(|&yes| refuse(yes, "better not")),
+                    .value(&a.yes),
             ),
             Box::new(
                 Confirm::new()

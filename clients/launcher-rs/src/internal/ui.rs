@@ -137,6 +137,7 @@ pub struct NeutralWriter<W> {
 
 impl<W: Write> NeutralWriter<W> {
     /// For a writer that is not a terminal.
+    #[cfg(test)]
     pub fn new(writer: W) -> Self {
         NeutralWriter {
             writer,

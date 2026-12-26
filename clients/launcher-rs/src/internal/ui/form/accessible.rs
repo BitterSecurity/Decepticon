@@ -8,17 +8,25 @@ const READ_SIZE: usize = 4096;
 const LINE_LIMIT: usize = 64 * 1024;
 
 /// Where answers come from.
-pub enum Answers<'a> {
-    /// Standard input, which can also read a password without showing it.
-    Terminal,
-    Reader(&'a mut dyn Read),
+pub struct Answers<'a> {
+    reader: Box<dyn Read + 'a>,
+    /// Whether a password can be read without showing it.
+    terminal: bool,
 }
 
-impl Read for Answers<'_> {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        match self {
-            Answers::Terminal => io::stdin().read(buffer),
-            Answers::Reader(reader) => reader.read(buffer),
+impl<'a> Answers<'a> {
+    pub fn terminal() -> Self {
+        Answers {
+            reader: Box::new(io::stdin()),
+            terminal: true,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn reader(reader: impl Read + 'a) -> Self {
+        Answers {
+            reader: Box::new(reader),
+            terminal: false,
         }
     }
 }
@@ -43,7 +51,7 @@ impl Lines<'_, '_> {
                 return (self.ended && !line.is_empty()).then(|| line_text(&line));
             }
             let mut chunk = [0; READ_SIZE];
-            match self.answers.read(&mut chunk) {
+            match self.answers.reader.read(&mut chunk) {
                 Ok(0) => self.ended = true,
                 Ok(count) => self.buffer.extend_from_slice(&chunk[..count]),
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
@@ -158,7 +166,7 @@ pub fn prompt_password(
     prompt: &str,
     validate: Check,
 ) -> io::Result<String> {
-    if matches!(answers, Answers::Reader(_)) {
+    if !answers.terminal {
         return Err(io::Error::other("password asking needs a tty"));
     }
     loop {

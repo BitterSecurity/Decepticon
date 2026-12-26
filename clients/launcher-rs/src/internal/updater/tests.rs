@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use super::checksums::{parse_checksum_manifest, sha256_file, verify_against_manifest};
 use super::prompt::{apply_and_reexec, resolve_update_ref};
 use super::recover::path_escape;
-use super::release::{fetch_release_from, pick_soaked_stable, stable_soak};
+use super::release::{Asset, fetch_release_from, pick_soaked_stable, stable_soak};
 use super::version::{compare_semver, display_version};
 use super::*;
 use crate::internal::platform::go::Error;

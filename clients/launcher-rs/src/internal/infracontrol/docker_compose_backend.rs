@@ -8,8 +8,7 @@ use super::gostd::{abs, join};
 use super::labels::labeled_compose_override;
 use super::workspace::engagement_workspace;
 use super::{
-    Backend, Context, Error, Handle, WorkloadState, WorkloadStatus, compose_command_env,
-    compose_project_name,
+    Backend, Context, Error, Handle, WorkloadState, compose_command_env, compose_project_name,
 };
 use crate::internal::config;
 use crate::internal::platform::go::{Command, clean, quote};
@@ -335,11 +334,5 @@ impl Backend for DockerComposeBackend {
         }
         self.runs().remove(workload);
         Ok(())
-    }
-
-    /// The daemon owns every state change, so its registry is the source of
-    /// truth and no `compose ps` round trip is made.
-    fn list(&self, _ctx: &Context) -> Result<Vec<WorkloadStatus>, Error> {
-        Ok(Vec::new())
     }
 }

@@ -66,7 +66,7 @@ impl LineConsole {
 
 impl Console for LineConsole {
     fn ask(&mut self, mut form: Form) -> Result<(), form::Error> {
-        form.run_accessible(&mut self.output, &mut Answers::Reader(&mut self.input))
+        form.run_accessible(&mut self.output, &mut Answers::reader(&mut self.input))
             .map_err(|error| form::Error::Failed(error.to_string()))
     }
 

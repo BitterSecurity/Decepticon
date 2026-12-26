@@ -53,6 +53,7 @@ impl<'a> Iterator for Tokens<'a> {
 }
 
 /// Removes escape sequences and keeps text and control characters.
+#[cfg(test)]
 pub fn strip(text: &str) -> String {
     String::from_utf8_lossy(&strip_bytes(text.as_bytes())).into_owned()
 }

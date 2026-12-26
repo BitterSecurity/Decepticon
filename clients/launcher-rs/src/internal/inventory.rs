@@ -113,11 +113,6 @@ impl Connection {
 }
 
 impl Store {
-    /// Ends the connection. The store does nothing afterwards.
-    pub fn close(&mut self) {
-        self.connection = None;
-    }
-
     /// Adds the hosts to the zone, or refreshes when they were last seen.
     pub fn record<S: AsRef<str>>(
         &self,
@@ -176,8 +171,7 @@ mod tests {
     #[test]
     fn default_store_does_nothing() {
         let ctx = Context::background();
-        let mut store = Store::default();
-        store.close();
+        let store = Store::default();
         store.record(&ctx, "z", "passive", &["a"]).unwrap();
         assert!(store.lookup(&ctx, "z").unwrap().is_empty());
     }

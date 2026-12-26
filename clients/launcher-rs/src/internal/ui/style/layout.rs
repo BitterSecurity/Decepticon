@@ -10,8 +10,6 @@ pub enum Position {
     #[default]
     Start,
     Center,
-    /// Right or bottom.
-    End,
 }
 
 /// Splits into lines and gives the width of the widest one.
@@ -70,7 +68,6 @@ pub(super) fn align_horizontal(
             let spaces = |count: usize| styled(codes, &" ".repeat(count));
             match position {
                 Position::Start => format!("{line}{}", spaces(short)),
-                Position::End => format!("{}{line}", spaces(short)),
                 Position::Center => {
                     let left = short / 2;
                     format!("{}{line}{}", spaces(left), spaces(left + short % 2))
@@ -79,24 +76,6 @@ pub(super) fn align_horizontal(
         })
         .collect();
     aligned.join("\n")
-}
-
-pub(super) fn align_vertical(text: String, position: Position, target: i64) -> String {
-    let missing = target - height(&text) as i64;
-    if missing <= 0 {
-        return text;
-    }
-    let missing = missing as usize;
-    let above = match position {
-        Position::Start => 0,
-        Position::Center => missing / 2,
-        Position::End => missing,
-    };
-    format!(
-        "{}{text}{}",
-        "\n".repeat(above),
-        "\n".repeat(missing - above)
-    )
 }
 
 /// Puts blocks next to each other; `position` places the shorter ones.
@@ -115,7 +94,6 @@ pub fn join_horizontal(position: Position, blocks: &[&str]) -> String {
                     Position::Start => 0,
                     // Go rounds the lower half up and then swaps the halves.
                     Position::Center => missing.div_ceil(2),
-                    Position::End => missing,
                 };
                 let line = row.checked_sub(above).and_then(|index| lines.get(index));
                 let line = line.map_or("", String::as_str);
@@ -138,7 +116,6 @@ pub fn join_vertical(position: Position, blocks: &[&str]) -> String {
         let left = match position {
             Position::Start => 0,
             Position::Center => missing.div_ceil(2),
-            Position::End => missing,
         };
         format!("{}{line}{}", " ".repeat(left), " ".repeat(missing - left))
     });

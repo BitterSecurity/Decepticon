@@ -110,15 +110,6 @@ impl ServiceManager {
         }
     }
 
-    /// Stops the service if it runs. Best effort, as in both init systems.
-    pub fn stop(&self) {
-        match self {
-            Self::Systemd(manager) => manager.stop(),
-            Self::Launchd(manager) => manager.stop(),
-            Self::None => {}
-        }
-    }
-
     fn unit_path(&self) -> Result<Option<PathBuf>, Error> {
         match self {
             Self::Systemd(manager) => manager.unit_path().map(Some),

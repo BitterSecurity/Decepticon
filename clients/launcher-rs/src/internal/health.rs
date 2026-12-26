@@ -4,12 +4,9 @@ mod quantum;
 #[cfg(test)]
 mod tests;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-pub use quantum::{
-    DEFAULT_SKILLOGY_PORT, ProbeResult, RuntimeReport, diagnose_quantum_and_kg, probe_host_sandbox,
-    probe_kg, probe_quantum_protocol, probe_skillogy,
-};
+pub use quantum::{diagnose_quantum_and_kg, probe_host_sandbox, probe_skillogy};
 
 use super::config::{self, Env};
 use super::platform::go::{Context, Error, Result, getenv, quote};
@@ -18,7 +15,6 @@ use super::platform::http::{HttpClient, Request, Response};
 use super::ui;
 
 pub const DEFAULT_LANGGRAPH_PORT: &str = "2024";
-pub const DEFAULT_LITELLM_PORT: &str = "4000";
 pub const DEFAULT_NEO4J_HTTP_PORT: &str = "7474";
 pub const MAX_CATALOG_BYTES: usize = 1 << 20;
 
@@ -32,9 +28,6 @@ struct Patience {
 }
 
 const LANGGRAPH: Patience = Patience::seconds(60);
-const LITELLM: Patience = Patience::seconds(90);
-const NEO4J: Patience = Patience::seconds(90);
-
 impl Patience {
     const fn seconds(timeout: u64) -> Self {
         Self {
@@ -66,13 +59,6 @@ fn duration_text(duration: Duration) -> String {
         (0, _) => format!("{minutes}m{seconds}s"),
         _ => format!("{hours}h{minutes}m{seconds}s"),
     }
-}
-
-/// Waits until LangGraph lists the decepticon assistant. The health check of
-/// Compose only sees `/ok`, which answers while the graph still compiles.
-pub fn check_langgraph(env: &Env) -> Result<()> {
-    let probe = |ctx: &Context| probe_langgraph(ctx, env);
-    wait_for_readiness(&Context::background(), probe)
 }
 
 /// Repeats the probe until it succeeds or the startup timeout is over.
@@ -205,46 +191,6 @@ pub fn validate_assistant_catalog(body: &[u8]) -> Result<()> {
     Err(Error::new(
         "/ok responds but decepticon assistant is not registered",
     ))
-}
-
-/// Waits for LiteLLM's readiness route.
-pub fn check_litellm(env: &Env) -> Result<()> {
-    let port = config::get(env, "LITELLM_PORT", DEFAULT_LITELLM_PORT);
-    let url = format!("http://localhost:{port}/health/readiness");
-    poll("LiteLLM proxy", &port, LITELLM, &url, |status| {
-        status == 200
-    })
-}
-
-/// Waits until Neo4j answers over HTTP, also when it asks for a login.
-pub fn check_neo4j(env: &Env) -> Result<()> {
-    let port = config::get(env, "NEO4J_HTTP_PORT", DEFAULT_NEO4J_HTTP_PORT);
-    let url = format!("http://localhost:{port}");
-    let answers = |status| (200..500).contains(&status);
-    poll("Neo4j", &port, NEO4J, &url, answers)
-}
-
-fn poll(
-    what: &str,
-    port: &str,
-    patience: Patience,
-    url: &str,
-    ready: impl Fn(u16) -> bool,
-) -> Result<()> {
-    let ctx = Context::background();
-    let deadline = Instant::now() + patience.timeout;
-    let client = HttpClient::new(REQUEST_TIMEOUT);
-    while Instant::now() < deadline {
-        let response = client.send(&ctx, &Request::get(url), 0);
-        if response.is_ok_and(|response| ready(response.status)) {
-            return Ok(());
-        }
-        ctx.sleep(patience.poll)?;
-    }
-    let timeout = duration_text(patience.timeout);
-    Err(Error::new(format!(
-        "{what} not ready after {timeout} (port {port})"
-    )))
 }
 
 /// Tells the user about the wait for the agent. Compose already waited for the

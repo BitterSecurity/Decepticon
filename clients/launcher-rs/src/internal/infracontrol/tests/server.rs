@@ -8,10 +8,10 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
 
+use super::super::allowlist::ALLOWLIST_EXTRA_ENV;
 use super::super::server::{CleanupResponse, HealthResponse};
 use super::super::{
-    ALLOWLIST_EXTRA_ENV, Backend, Handle, Logger, Server, WorkloadState, WorkloadStatus,
-    connect_unix, load_allowlist,
+    Backend, Handle, Logger, Server, WorkloadState, WorkloadStatus, connect_unix, load_allowlist,
 };
 use super::golden;
 use crate::internal::platform::go::{Context, Error, ErrorKind};
@@ -37,10 +37,6 @@ impl Backend for FakeBackend {
         self.stops.fetch_add(1, Ordering::SeqCst);
         self.running.lock().unwrap().remove(workload);
         Ok(())
-    }
-
-    fn list(&self, _: &Context) -> Result<Vec<WorkloadStatus>, Error> {
-        Ok(Vec::new())
     }
 
     fn name(&self) -> &str {
@@ -72,10 +68,6 @@ impl Backend for Scripted {
             return Err(Error::new("stop <failed> & \"quoted\""));
         }
         Ok(())
-    }
-
-    fn list(&self, _: &Context) -> Result<Vec<WorkloadStatus>, Error> {
-        Ok(Vec::new())
     }
 
     fn name(&self) -> &str {

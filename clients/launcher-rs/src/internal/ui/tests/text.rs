@@ -4,9 +4,7 @@ use serde::Deserialize;
 
 use super::golden;
 use crate::internal::ui::ansi;
-use crate::internal::ui::style::{
-    Border, Position, Style, join_horizontal, join_vertical, style_runes, wrap,
-};
+use crate::internal::ui::style::{Border, Position, Style, join_horizontal, join_vertical, wrap};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -48,44 +46,20 @@ fn style(name: &str) -> Style {
         "plain" => new(),
         "fg" => new().foreground("#d4d4d4"),
         "none" => new().foreground(""),
-        "all" => new()
-            .bold(true)
-            .italic(true)
-            .faint(true)
-            .foreground("9")
-            .background("236"),
+        "all" => new().bold(true).foreground("9").background("236"),
         "off" => new().bold(false),
         "width" => new().width(14).background("#1c1c1c"),
         "narrow" => new().width(5).padding(0, 1),
         "padding" => new().padding(1, 2).background("4"),
         "height" => new().height(4).foreground("2"),
-        "center" => new()
-            .width(24)
-            .align(Position::Center)
-            .height(4)
-            .align_vertical(Position::Center),
-        "right" => new()
-            .width(24)
-            .align(Position::End)
-            .align_vertical(Position::End)
-            .height(3),
+        "center" => new().width(24).align(Position::Center).height(4),
         "inline" => new().inline(true).padding(1, 1).foreground("#abc"),
         "reverse" => new()
             .reverse(true)
             .foreground("1")
             .background("2")
             .width(12),
-        "underline" => new().underline(true).foreground("12"),
-        "maxwidth" => new().max_width(6),
-        "margin" => new()
-            .margin_left(2)
-            .margin_right(1)
-            .margin_top(1)
-            .margin_bottom(2),
-        "inherit" => new()
-            .margin_left(1)
-            .bold(true)
-            .inherit(&new().foreground("3").background("5").padding(2, 2)),
+        "margin" => new().margin_right(1).margin_bottom(2),
         "leftborder" => new()
             .padding_left(1)
             .border_style(Border::THICK)
@@ -132,11 +106,7 @@ fn styles_render_as_go() {
 fn blocks_join_as_go() {
     let want: BTreeMap<String, String> = golden("join.json");
     let blocks = ["a\nbb\nccc\ndd", "日本", "x\ny\nzz"];
-    let positions = [
-        ("start", Position::Start),
-        ("center", Position::Center),
-        ("end", Position::End),
-    ];
+    let positions = [("start", Position::Start), ("center", Position::Center)];
     for (name, position) in positions {
         assert_eq!(
             join_horizontal(position, &blocks),
@@ -144,10 +114,4 @@ fn blocks_join_as_go() {
         );
         assert_eq!(join_vertical(position, &blocks), want[&format!("v-{name}")]);
     }
-    let matched = Style::new().underline(true);
-    let unmatched = Style::new().bold(true);
-    assert_eq!(
-        style_runes("matching", &[0, 1, 4, 7], &matched, &unmatched),
-        want["runes"]
-    );
 }

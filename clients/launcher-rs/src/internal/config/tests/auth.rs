@@ -50,54 +50,6 @@ fn placeholders_are_recognized() {
 }
 
 #[test]
-fn api_keys_need_one_real_value() {
-    let mut keys = env(&[
-        ("ANTHROPIC_API_KEY", "your-anthropic-key-here"),
-        ("OPENAI_API_KEY", "your-openai-key-here"),
-    ]);
-    assert!(validate_api_keys(&keys).is_err());
-    keys.insert(
-        "ANTHROPIC_API_KEY".into(),
-        "sk-ant-api03-realkeythatislongenough".into(),
-    );
-    validate_api_keys(&keys).unwrap();
-    assert!(validate_api_keys(&Env::new()).is_err());
-}
-
-#[test]
-fn api_keys_with_a_bad_format_are_rejected() {
-    const WRONG: &str = "sk-wrongprefix-key-long-enough-here";
-    for (name, key) in [
-        ("ANTHROPIC_API_KEY", "no-prefix-key-of-decent-length"),
-        ("OPENAI_API_KEY", "sk-short"),
-        ("GEMINI_API_KEY", WRONG),
-        ("OPENROUTER_API_KEY", WRONG),
-        ("NVIDIA_API_KEY", WRONG),
-    ] {
-        assert!(validate_api_keys(&env(&[(name, key)])).is_err(), "{name}");
-    }
-}
-
-#[test]
-fn api_keys_of_every_provider_are_accepted() {
-    for (name, key) in [
-        ("OPENROUTER_API_KEY", "sk-or-realkeythatislongenough"),
-        ("NVIDIA_API_KEY", "nvapi-realkeythatislongenough"),
-        ("GEMINI_API_KEY", "AIzaSyrealkeythatislongenough"),
-        (
-            "GEMINI_API_KEY",
-            "AQ.abcdefghijklmnopqrstuvwxyz0123456789abcd",
-        ),
-        ("DEEPSEEK_API_KEY", "sk-realkeythatislongenough"),
-        ("XAI_API_KEY", "xai-realkeythatislongenough"),
-        ("MISTRAL_API_KEY", "any-shape-key-of-sufficient-length"),
-        ("MINIMAX_API_KEY", "eyJ-shaped-or-not-just-long-enough"),
-    ] {
-        validate_api_keys(&env(&[(name, key)])).unwrap();
-    }
-}
-
-#[test]
 fn oauth_subscriptions_accept_a_token_or_a_file() {
     for (toggle, token, dir, max) in [
         (

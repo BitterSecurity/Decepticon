@@ -239,12 +239,6 @@ impl Compose {
         self.run(&args)
     }
 
-    pub fn exec(&self, service: &str, command: &[&str]) -> Result<()> {
-        let mut args = strings(&["exec", "-T", service]);
-        args.extend(strings(command));
-        self.run(&args)
-    }
-
     /// Serves MCP over the launcher's own standard input and output.
     pub fn run_mcp_stdio(&self) -> Result<()> {
         let args = strings(&[
@@ -324,28 +318,6 @@ impl Compose {
         for id in String::from_utf8_lossy(&listed.stdout).split_whitespace() {
             let _ = engine(&["rm", "-f", id]);
         }
-    }
-
-    /// What a command in a running service prints, and how it ended: a
-    /// diagnostic that exits 1 still printed its report.
-    pub fn exec_capture(
-        &self,
-        ctx: &Context,
-        service: &str,
-        command: &[&str],
-    ) -> (Vec<u8>, Result<()>) {
-        let env = match self.compose_env() {
-            Ok(env) => env,
-            Err(err) => return (Vec::new(), Err(err)),
-        };
-        let mut args = strings(&["exec", "-T", service]);
-        args.extend(strings(command));
-        let output = Command::new(&self.runtime.bin, &self.with_base(&args))
-            .env(env)
-            .output(ctx);
-        let result = output.result;
-        let label = self.label(&format!("exec {service}"));
-        (output.stdout, result.map_err(|err| err.wrap(label)))
     }
 }
 

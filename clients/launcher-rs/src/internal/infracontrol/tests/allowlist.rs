@@ -1,4 +1,5 @@
-use super::super::{ALLOWLIST_EXTRA_ENV, Allowlist, DEFAULT_ALLOWLIST, load_allowlist};
+use super::super::allowlist::{ALLOWLIST_EXTRA_ENV, DEFAULT_ALLOWLIST};
+use super::super::{Allowlist, load_allowlist};
 use crate::internal::platform::go::Error;
 use crate::internal::platform::testenv::TestEnv;
 

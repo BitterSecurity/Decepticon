@@ -149,10 +149,6 @@ impl SystemdManager {
         self.run(&["start", &self.service()], "infracontrol: systemctl start")
     }
 
-    pub fn stop(&self) {
-        self.succeeds(&["stop", &self.service()]);
-    }
-
     /// The unit file.
     ///
     /// - `WorkingDirectory` must be `$DECEPTICON_HOME`: compose mixes the working

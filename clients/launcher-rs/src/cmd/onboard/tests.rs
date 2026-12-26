@@ -205,7 +205,7 @@ fn telemetry_starts_with_the_consent_so_far() {
     ] {
         let choice = stored(before);
         let mut input = input.as_bytes();
-        let mut answers = form::Answers::Reader(&mut input);
+        let mut answers = form::Answers::reader(&mut input);
         telemetry(&choice)
             .run_accessible(&mut Vec::new(), &mut answers)
             .unwrap();

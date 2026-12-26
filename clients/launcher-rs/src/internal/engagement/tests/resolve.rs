@@ -1,4 +1,4 @@
-use super::super::workspace::{resolve_existing, resolve_existing_at};
+use super::super::workspace::resolve_existing_at;
 use super::write_roe;
 
 #[cfg(unix)]
@@ -84,9 +84,9 @@ fn the_terminal_client_keeps_its_workspace_directory() {
     let home = tempfile::tempdir().unwrap();
     let workspace = home.path().join("workspace").join("target-name");
     std::fs::create_dir_all(&workspace).unwrap();
-    let choice = resolve_existing(home.path(), "target-name").unwrap();
+    let choice = resolve_existing_at(home.path(), "target-name", "").unwrap();
     assert_eq!(choice.workspace_path, workspace);
-    assert!(resolve_existing(home.path(), "missing-target").is_err());
+    assert!(resolve_existing_at(home.path(), "missing-target", "").is_err());
 }
 
 #[test]
