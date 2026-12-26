@@ -4,12 +4,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use indexmap::IndexMap;
 use quantum_agent_harness::backends::BackendCx;
 use quantum_agent_harness::prelude::{
-    BackendRef, CVal, ChatModel, FilesystemBackend, GenericFakeChatModel, Graph, ModelInfo,
-    RunOpts, Saver, invoke_v2,
+    BackendRef, CVal, ChatModel, FilesystemBackend, Graph, ModelInfo, RunOpts, Saver,
 };
 use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
 use quantum_agent_harness::quantum_agent::graph::NodeOut;
-use quantum_agent_harness::quantum_agent::pregel::{Input, update_state};
+use quantum_agent_harness::quantum_agent::pregel::update_state;
 use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
 use quantum_agent_harness::quantum_agent_llm::messages;
 use serde_json::{Map, Value, json};
@@ -39,6 +38,17 @@ struct Proof {
     hypothesis: Uuid,
     finding: Uuid,
     report: Uuid,
+}
+
+struct RepeatingReady;
+
+impl ChatModel for RepeatingReady {
+    fn invoke(
+        &self,
+        _request: ModelRequest,
+    ) -> BoxFut<Result<Value, quantum_agent_harness::prelude::Fail>> {
+        Box::pin(async move { Ok(messages::ai("ready", None, &[])) })
+    }
 }
 
 struct FinalizeModel {
@@ -439,21 +449,20 @@ async fn graph_close(proof: &Proof, registry: &ArtifactRegistry, thread: &str) -
     let saver = Saver::memory();
     let seed = Arc::new(graph_with_model(
         proof.backend.clone(),
-        Arc::new(GenericFakeChatModel::new([json!("ready")])),
+        Arc::new(RepeatingReady),
     ));
     let opts = RunOpts {
         context: Some(proof_context(Some(SCOPE))),
         ..Default::default()
     };
-    invoke_v2(
+    crate::search::runtime::unfinished_close::checkpoint(
         &seed,
         &saver,
         thread,
-        Input::Value(json!({"messages":[{"role":"user","content":"start search"}]})),
-        &opts,
+        json!({"messages":[{"role":"user","content":"start search"}]}),
+        opts.clone(),
     )
-    .await
-    .unwrap();
+    .await;
     let mut session = SearchSession::new(String::new(), RUN_ID.into(), "now".into());
     session.reviewed_task_ids = vec![format!("{RUN_ID}:experiment")];
     update_state(
@@ -489,19 +498,17 @@ async fn graph_close(proof: &Proof, registry: &ArtifactRegistry, thread: &str) -
             report: proof.report,
         }),
     ));
-    invoke_v2(
+    crate::search::runtime::unfinished_close::observe(
         &graph,
         &saver,
         thread,
-        Input::Value(json!({
+        json!({
             "messages":[{"role":"user","content":"Close reviewed search"}],
             "workspace_path": WORKSPACE
-        })),
-        &opts,
+        }),
+        opts,
     )
     .await
-    .unwrap()
-    .value
 }
 
 #[tokio::test]
