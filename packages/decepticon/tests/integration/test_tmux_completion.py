@@ -129,6 +129,9 @@ def test_background_consumer_waits_for_native_generation(
     from decepticon_sandbox.kernel.daemon import DaemonSandbox
 
     sandbox = DaemonSandbox()
+    # Constructor normalization rewrites pytest tmp paths back to /workspace.
+    # Bind after construction so download_files may read the fixture log.
+    sandbox._workspace_path = manager._workspace_path
     session = manager.session
     sandbox._managers[session] = manager
     # Map the sandbox's virtual log path to the real host fixture workspace.
