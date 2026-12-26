@@ -1,0 +1,356 @@
+{
+ "python": [
+  "decepticon.tools.ad.tools:AD_TOOLS"
+ ],
+ "specs": {
+  "kerberos_classify": {
+   "description": "Classify a Kerberos hash or .kirbi ticket and recommend a hashcat mode.\n\nAccepts ``$krb5tgs$...``, ``$krb5asrep$...``, and base64 .kirbi blobs.",
+   "properties": {
+    "hash_or_ticket": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "hash_or_ticket"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "kerberos_classify",
+   "name": "tgs_rc4_with_principal",
+   "args": {
+    "hash_or_ticket": "$krb5tgs$23$*svc_sql$CORP.LOCAL$MSSQLSvc/db01.corp.local:1433*$abc123$ffeeddcc"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "tgs",
+     "etype": "rc4",
+     "principal": "svc_sql",
+     "realm": "CORP.LOCAL",
+     "hashcat_mode": 13100,
+     "notes": [
+      "RC4 encryption — attempt hashcat with rockyou.txt + common AD rule sets. Weak passwords crack in seconds."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "tgs_aes128",
+   "args": {
+    "hash_or_ticket": "$krb5tgs$17$*svc$CORP.LOCAL$spn*$ck$ci"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "tgs",
+     "etype": "aes128",
+     "principal": "svc",
+     "realm": "CORP.LOCAL",
+     "hashcat_mode": 19600,
+     "notes": [
+      "AES128 — crack only if a constrained wordlist + username heuristics are available. Slow without GPU."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "tgs_aes256",
+   "args": {
+    "hash_or_ticket": "$krb5tgs$18$*svc$CORP.LOCAL$spn*$ck$ci"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "tgs",
+     "etype": "aes256",
+     "principal": "svc",
+     "realm": "CORP.LOCAL",
+     "hashcat_mode": 19700,
+     "notes": [
+      "AES256 — crack only if a constrained wordlist + username heuristics are available. Slow without GPU."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "asrep_rc4",
+   "args": {
+    "hash_or_ticket": "$krb5asrep$23$user@CORP.LOCAL$deadbeef$cafebabe"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "asrep",
+     "etype": "rc4",
+     "principal": "user@CORP.LOCAL",
+     "realm": "deadbeef",
+     "hashcat_mode": 18200,
+     "notes": [
+      "RC4 encryption — attempt hashcat with rockyou.txt + common AD rule sets. Weak passwords crack in seconds."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "asrep_aes128",
+   "args": {
+    "hash_or_ticket": "$krb5asrep$17$user@CORP.LOCAL$deadbeef$cafebabe"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "asrep",
+     "etype": "aes128",
+     "principal": "user@CORP.LOCAL",
+     "realm": "deadbeef",
+     "hashcat_mode": 29700,
+     "notes": [
+      "AES128 — crack only if a constrained wordlist + username heuristics are available. Slow without GPU."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "asrep_aes256",
+   "args": {
+    "hash_or_ticket": "$krb5asrep$18$user@CORP.LOCAL$deadbeef$cafebabe"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "asrep",
+     "etype": "aes256",
+     "principal": "user@CORP.LOCAL",
+     "realm": "deadbeef",
+     "hashcat_mode": 29800,
+     "notes": [
+      "AES256 — crack only if a constrained wordlist + username heuristics are available. Slow without GPU."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "preauth_rc4",
+   "args": {
+    "hash_or_ticket": "$krb5pa$23$alice$CORP.LOCAL$blob"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "preauth",
+     "etype": "rc4",
+     "principal": "alice",
+     "realm": "CORP.LOCAL",
+     "hashcat_mode": 7500,
+     "notes": [
+      "RC4 encryption — attempt hashcat with rockyou.txt + common AD rule sets. Weak passwords crack in seconds."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "preauth_aes128",
+   "args": {
+    "hash_or_ticket": "$krb5pa$17$alice$CORP.LOCAL$blob"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "preauth",
+     "etype": "aes128",
+     "principal": "alice",
+     "realm": "CORP.LOCAL",
+     "hashcat_mode": 19900,
+     "notes": [
+      "AES128 — crack only if a constrained wordlist + username heuristics are available. Slow without GPU."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "preauth_aes256",
+   "args": {
+    "hash_or_ticket": "$krb5pa$18$alice$CORP.LOCAL$blob"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "preauth",
+     "etype": "aes256",
+     "principal": "alice",
+     "realm": "CORP.LOCAL",
+     "hashcat_mode": 19800,
+     "notes": [
+      "AES256 — crack only if a constrained wordlist + username heuristics are available. Slow without GPU."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "matched_pattern_no_principal",
+   "args": {
+    "hash_or_ticket": "$krb5tgs$23$"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "tgs",
+     "etype": "rc4",
+     "principal": null,
+     "realm": null,
+     "hashcat_mode": 13100,
+     "notes": [
+      "RC4 encryption — attempt hashcat with rockyou.txt + common AD rule sets. Weak passwords crack in seconds."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "krb5_unknown_subtype",
+   "args": {
+    "hash_or_ticket": "$krb5foo$1$x"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "unknown",
+     "etype": "unknown",
+     "principal": null,
+     "realm": null,
+     "hashcat_mode": null,
+     "notes": [
+      "hash format not recognised"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "leading_space_krb5_via_parse",
+   "args": {
+    "hash_or_ticket": "  $krb5tgs$23$*svc$CORP.LOCAL$spn*$ck$ci"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "tgs",
+     "etype": "rc4",
+     "principal": "svc",
+     "realm": "CORP.LOCAL",
+     "hashcat_mode": 13100,
+     "notes": [
+      "RC4 encryption — attempt hashcat with rockyou.txt + common AD rule sets. Weak passwords crack in seconds."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "base64_kirbi",
+   "args": {
+    "hash_or_ticket": "doIFujCCBbagAwIBBaEDAgEWooIEzzCCBMthggTHMIIEw6ADAgEFoQ0bC0NPUlAuTE9DQUyiIDAeoAMCAQKhFzAVGwZrcmJ0Z3QbC2NvcnAubG9jYWw="
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "kirbi",
+     "etype": "unknown",
+     "principal": null,
+     "realm": null,
+     "hashcat_mode": null,
+     "notes": [
+      "looks like a base64 .kirbi — use `rubeus describe /ticket:<b64>` or `impacket-ticketConverter` to inspect encryption type and principal."
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "unrecognised_short",
+   "args": {
+    "hash_or_ticket": "not-a-ticket"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "unknown",
+     "etype": "unknown",
+     "principal": null,
+     "realm": null,
+     "hashcat_mode": null,
+     "notes": [
+      "unrecognised ticket format"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "empty",
+   "args": {
+    "hash_or_ticket": ""
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "unknown",
+     "etype": "unknown",
+     "principal": null,
+     "realm": null,
+     "hashcat_mode": null,
+     "notes": [
+      "unrecognised ticket format"
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "kerberos_classify",
+   "name": "base64_too_short",
+   "args": {
+    "hash_or_ticket": "QUJDREVG"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "kind": "unknown",
+     "etype": "unknown",
+     "principal": null,
+     "realm": null,
+     "hashcat_mode": null,
+     "notes": [
+      "unrecognised ticket format"
+     ]
+    },
+    "files_after": {}
+   }
+  }
+ ]
+}

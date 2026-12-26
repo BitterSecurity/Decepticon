@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
+use std::time::SystemTime;
 
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use regex::Regex;
@@ -133,6 +134,21 @@ fn read_recipes(repo: &Path, limit: usize) -> Vec<Recipe> {
     recipes
 }
 
+fn recipe_stamp(repo: &Path) -> Vec<(PathBuf, Option<SystemTime>, u64)> {
+    let mut files = Vec::new();
+    markdown_files(repo, &mut files);
+    files.sort();
+    files
+        .into_iter()
+        .map(|path| {
+            let metadata = std::fs::metadata(&path).ok();
+            let modified = metadata.as_ref().and_then(|item| item.modified().ok());
+            let len = metadata.map(|item| item.len()).unwrap_or(0);
+            (path, modified, len)
+        })
+        .collect()
+}
+
 pub fn load_recipes(root: Option<&Path>, limit: usize) -> Vec<Recipe> {
     loop {
         if let Some(repo) = confined_repo(root, "book-of-secret-knowledge") {
@@ -148,6 +164,9 @@ pub fn load_recipes(root: Option<&Path>, limit: usize) -> Vec<Recipe> {
                 return cached.clone();
             }
         }
+        let stamp_before = root
+            .and_then(|root| confined_repo(Some(root), "book-of-secret-knowledge"))
+            .map(|repo| recipe_stamp(&repo));
         let Some((repo, generation, recipes)) =
             super::generation::stable_snapshot(root, "book-of-secret-knowledge", |repo| {
                 read_recipes(repo, limit)
@@ -155,23 +174,74 @@ pub fn load_recipes(root: Option<&Path>, limit: usize) -> Vec<Recipe> {
         else {
             return Vec::new();
         };
+        let read_stamp = recipe_stamp(&repo);
+        if stamp_before.as_ref() != Some(&read_stamp) {
+            continue;
+        }
         if root.is_some_and(|root| {
             super::generation::current(root, "book-of-secret-knowledge") != generation
         }) {
             continue;
         }
+        super::pause_reference_insert(root);
         let mut cache = CACHE.lock().expect("recipe cache mutex");
+        if root.is_some_and(|root| {
+            super::generation::current(root, "book-of-secret-knowledge") != generation
+        }) {
+            continue;
+        }
+        super::pause_reference_commit(root);
+        if root.is_some_and(|root| {
+            super::generation::current(root, "book-of-secret-knowledge") != generation
+        }) || recipe_stamp(&repo) != read_stamp
+        {
+            continue;
+        }
         cache
             .entries
-            .insert((repo, limit), (generation, recipes.clone()));
-        return recipes;
+            .insert((repo.clone(), limit), (generation.clone(), recipes.clone()));
+        if root.is_some_and(|root| {
+            super::generation::current(root, "book-of-secret-knowledge") != generation
+        }) || recipe_stamp(&repo) != read_stamp
+        {
+            cache.entries.remove(&(repo, limit));
+            continue;
+        }
+        let fresh = read_recipes(&repo, limit);
+        if fresh != recipes
+            || recipe_stamp(&repo) != read_stamp
+            || root.is_some_and(|root| {
+                super::generation::current(root, "book-of-secret-knowledge") != generation
+            })
+        {
+            cache.entries.remove(&(repo, limit));
+            continue;
+        }
+        cache
+            .entries
+            .insert((repo.clone(), limit), (generation.clone(), fresh.clone()));
+        drop(cache);
+        super::pause_reference_return(root);
+        if recipe_stamp(&repo) != read_stamp
+            || root.is_some_and(|root| {
+                super::generation::current(root, "book-of-secret-knowledge") != generation
+            })
+        {
+            CACHE
+                .lock()
+                .expect("recipe cache mutex")
+                .entries
+                .remove(&(repo, limit));
+            continue;
+        }
+        return read_recipes(&repo, limit);
     }
 }
 
 pub(super) fn invalidate_cache_for_root(root: &Path) {
+    let mut cache = CACHE.lock().expect("recipe cache mutex");
     let _ = super::generation::publish(root, "book-of-secret-knowledge");
     if let Some(repo) = confined_repo(Some(root), "book-of-secret-knowledge") {
-        let mut cache = CACHE.lock().expect("recipe cache mutex");
         cache.entries.retain(|(path, _), _| path != &repo);
     }
 }
@@ -353,6 +423,145 @@ mod tests {
         invalidate_cache_for_root(root.path());
         crate::references::release_reference_read_pause();
         let recipes = loader.join().expect("racing oneliners load");
+        assert!(
+            recipes
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 5353")
+        );
+        assert!(
+            !recipes
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 53")
+        );
+        let cached = load_recipes(Some(root.path()), 4000);
+        assert!(
+            cached
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 5353")
+        );
+        assert!(
+            !cached
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 53")
+        );
+    }
+
+    #[test]
+    fn load_racing_hydration_after_generation_recheck_retries_stale_recipes() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join("book-of-secret-knowledge");
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(
+            repo.join("README.md"),
+            "# Networking\n## tcpdump filter\nCapture DNS:\n```\ntcpdump -i eth0 port 53\n```\n",
+        )
+        .unwrap();
+        let _pause = crate::references::install_reference_insert_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_recipes(Some(&loader_root), 4000));
+        crate::references::wait_for_reference_insert_pause();
+        std::fs::write(
+            repo.join("README.md"),
+            "# Networking\n## tcpdump filter\nCapture DNS:\n```\ntcpdump -i eth0 port 5353\n```\n",
+        )
+        .unwrap();
+        invalidate_cache_for_root(root.path());
+        crate::references::release_reference_insert_pause();
+        let recipes = loader.join().expect("racing oneliners load");
+        assert!(
+            recipes
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 5353")
+        );
+        assert!(
+            !recipes
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 53")
+        );
+        let cached = load_recipes(Some(root.path()), 4000);
+        assert!(
+            cached
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 5353")
+        );
+        assert!(
+            !cached
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 53")
+        );
+    }
+
+    #[test]
+    fn load_racing_hydration_after_locked_match_retries_stale_recipes() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join("book-of-secret-knowledge");
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(
+            repo.join("README.md"),
+            "# Networking\n## tcpdump filter\nCapture DNS:\n```\ntcpdump -i eth0 port 53\n```\n",
+        )
+        .unwrap();
+        let _pause = crate::references::install_reference_commit_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_recipes(Some(&loader_root), 4000));
+        crate::references::wait_for_reference_commit_pause();
+        std::fs::write(
+            repo.join("README.md"),
+            "# Networking\n## tcpdump filter\nCapture DNS:\n```\ntcpdump -i eth0 port 5353\n```\n",
+        )
+        .unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_commit_pause();
+        let recipes = loader.join().expect("racing oneliners load");
+        invalidator.join().expect("oneliners invalidation");
+        assert!(
+            recipes
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 5353")
+        );
+        assert!(
+            !recipes
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 53")
+        );
+        let cached = load_recipes(Some(root.path()), 4000);
+        assert!(
+            cached
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 5353")
+        );
+        assert!(
+            !cached
+                .iter()
+                .any(|recipe| recipe.command == "tcpdump -i eth0 port 53")
+        );
+    }
+
+    #[test]
+    fn load_racing_hydration_after_final_reread_retries_stale_recipes() {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join("book-of-secret-knowledge");
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(
+            repo.join("README.md"),
+            "# Networking\n## tcpdump filter\nCapture DNS:\n```\ntcpdump -i eth0 port 53\n```\n",
+        )
+        .unwrap();
+        let _pause = crate::references::install_reference_return_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || load_recipes(Some(&loader_root), 4000));
+        crate::references::wait_for_reference_return_pause();
+        std::fs::write(
+            repo.join("README.md"),
+            "# Networking\n## tcpdump filter\nCapture DNS:\n```\ntcpdump -i eth0 port 5353\n```\n",
+        )
+        .unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_return_pause();
+        let recipes = loader.join().expect("racing oneliners load");
+        invalidator.join().expect("oneliners invalidation");
         assert!(
             recipes
                 .iter()

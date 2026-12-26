@@ -348,5 +348,7 @@ pub fn public_web_tools(sandbox: PublicWebSandboxRef) -> Vec<ToolRef> {
     web_tools_with_executor(executor)
 }
 
+pub mod jwt;
+
 #[cfg(test)]
 mod tests;

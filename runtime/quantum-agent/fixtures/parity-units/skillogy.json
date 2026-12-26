@@ -1,0 +1,1006 @@
+{
+ "specs": {
+  "find_skill": {
+   "description": "Relationship-aware skill discovery in the skillogy graph.\n\nFilters AND-combine. Pass at least one.\n\n``query`` is a TERM search over name / description / when_to_use /\ntags. Every skill carries a curated ``when_to_use`` trigger list, and\nyour query is split into terms matched independently against it and\nranked by how many distinct terms hit.\n\nSo expand your intent into domain vocabulary — tools, technique names,\nprotocols, artefacts — instead of writing a prose sentence. Extra\nrelevant terms only help; function words are ignored, and terms are\nstemmed so \"kerberoast\" finds \"kerberoasting\"::\n\n    good: \"kerberoast kerberos TGS service ticket SPN\"\n    good: \"lsass dump credential memory minidump comsvcs\"\n    bad:  \"how do I steal credentials from the machine\"\n\nEnglish only — the corpus is English, so a query with no English words\nmatches nothing and is rejected. Do NOT put an ATT&CK ID in ``query``:\nthe ids live on Technique nodes, not in the indexed text, so\n'T1558.003' as free text matches nothing. Pass it as ``mitre_id``.\n\nTHE RESULT IS A CANDIDATE LIST, NOT AN ANSWER. Read each hit's\n``description`` and choose the one that fits your situation — do not\nload hit #1 reflexively. The more prose-like the query, the worse the\nranking (measured on this corpus: rank 12-14 of 20 for a described\nobjective, rank 1 for the same intent as domain terms). If nothing\nfits, re-query with different terms or ``traverse`` from the closest\nhit instead of settling.\n\n``subdomain`` follows IN_PHASE. ``mitre_id`` follows IMPLEMENTS to a\nTechnique. ``tag`` follows TAGGED. ``tactic_id`` (e.g. 'TA0001' for\nInitial Access) ladders via IMPLEMENTS → HAS_TECHNIQUE. Combining a\nterm ``query`` with a structured filter is the strongest form.\n\nReturns each hit's name, path, subdomain, description, matched_mitre,\nmatched_tags, and matched_by — which legs matched ([\"lexical\"],\n[\"semantic\"], or both). Found by both = strongest match.",
+   "properties": {
+    "query": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "subdomain": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "mitre_id": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tag": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tactic_id": {
+     "default": null,
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "limit": {
+     "type": "integer",
+     "default": 20
+    }
+   },
+   "required": null
+  },
+  "traverse": {
+   "description": "Variable-length BFS from a Skill seed along the relationship whitelist.\n\n``from_path`` is the canonical /skills/.../SKILL.md path of the\nstarting Skill. ``edge_types`` defaults to the spec-§5.7.2\nwhitelist (IN_PHASE, IMPLEMENTS, TAGGED, BELONGS_TO, RELATED_TO,\nHAS_TECHNIQUE, HAS_SUBTECHNIQUE). ``depth`` ≤ 5. Returns each\nneighbour's label, key, depth, and the edge-type chain that\nconnected it.",
+   "properties": {
+    "from_path": {
+     "type": "string"
+    },
+    "edge_types": {
+     "default": null,
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "depth": {
+     "type": "integer",
+     "default": 2
+    }
+   },
+   "required": [
+    "from_path"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "tool": "find_skill",
+   "name": "find_skill: all filters",
+   "args": {
+    "query": "q é",
+    "subdomain": "ad",
+    "mitre_id": "T1558",
+    "tag": "t",
+    "tactic_id": "TA1",
+    "limit": 5
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"count\": 1, \"hits\": [{\"name\": \"kerbé\", \"path\": \"/skills/x/SKILL.md\", \"score\": 1.5, \"tags\": [], \"n\": null}]}"
+   },
+   "api_key": "synthetic-key",
+   "expected": {
+    "output": "{\"count\": 1, \"hits\": [{\"name\": \"kerbé\", \"path\": \"/skills/x/SKILL.md\", \"score\": 1.5, \"tags\": [], \"n\": null}]}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": "Bearer synthetic-key",
+      "body": {
+       "limit": 5,
+       "query": "q é",
+       "subdomain": "ad",
+       "mitre_id": "T1558",
+       "tag": "t",
+       "tactic_id": "TA1",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: no filters",
+   "args": {},
+   "response": {
+    "status": 400,
+    "body": "{\"detail\": \"requires at least one of: query\"}"
+   },
+   "expected": {
+    "output": "{\"error\": \"POST /v1/skills:find returned HTTP 400: {\\\"detail\\\": \\\"requires at least one of: query\\\"}\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: null filter",
+   "args": {
+    "query": null,
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": []}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"hits\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: null hits",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": null}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"hits\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: no hits key",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"hits\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: text hits",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": \"ab\"}"
+   },
+   "expected": {
+    "output": "{\"count\": 2, \"hits\": [\"a\", \"b\"]}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: object hits",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": {\"a\": 1}}"
+   },
+   "expected": {
+    "output": "{\"count\": 1, \"hits\": [\"a\"]}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: numeric hits",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": 5}"
+   },
+   "expected": {
+    "output": "{\"error\": \"find_skill failed: TypeError(\\\"'int' object is not iterable\\\")\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: list reply",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "[]"
+   },
+   "expected": {
+    "output": "{\"error\": \"find_skill failed: AttributeError(\\\"'list' object has no attribute 'get'\\\")\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: reply that is not JSON",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": "<html>"
+   },
+   "expected": {
+    "output": "{\"error\": \"Expecting value: line 1 column 1 (char 0)\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: empty reply",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 200,
+    "body": ""
+   },
+   "expected": {
+    "output": "{\"error\": \"Expecting value: line 1 column 1 (char 0)\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: redirect",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 302,
+    "body": "moved"
+   },
+   "expected": {
+    "output": "{\"error\": \"Expecting value: line 1 column 1 (char 0)\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: not found",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 404,
+    "body": "{\"detail\": \"no\"}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"hits\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: not found without JSON",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 404,
+    "body": "no"
+   },
+   "expected": {
+    "output": "{\"error\": \"Expecting value: line 1 column 1 (char 0)\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: not found list",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 404,
+    "body": "[]"
+   },
+   "expected": {
+    "output": "{\"error\": \"find_skill failed: AttributeError(\\\"'list' object has no attribute 'get'\\\")\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: unauthorized",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 401,
+    "body": "{\"detail\": \"it's bad\"}"
+   },
+   "expected": {
+    "output": "{\"error\": \"find_skill failed: SkillogyClientError('POST /v1/skills:find returned HTTP 401: {\\\"detail\\\": \\\"it\\\\'s bad\\\"}')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: long server error",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 500,
+    "body": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "expected": {
+    "output": "{\"error\": \"find_skill failed: SkillogyClientError('POST /v1/skills:find returned HTTP 500: \\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: server error that names HTTP 400",
+   "args": {
+    "tag": "x"
+   },
+   "response": {
+    "status": 502,
+    "body": "upstream HTTP 400"
+   },
+   "expected": {
+    "output": "{\"error\": \"POST /v1/skills:find returned HTTP 502: upstream HTTP 400\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 20,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: service down",
+   "args": {
+    "tag": "x"
+   },
+   "response": null,
+   "expected": {
+    "output": "{\"error\": \"find_skill failed: ConnectError('[Errno 111] Connection refused')\"}",
+    "requests": []
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: text limit",
+   "args": {
+    "tag": "x",
+    "limit": "7"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": []}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"hits\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "authorization": null,
+      "body": {
+       "limit": 7,
+       "tag": "x",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: fraction limit",
+   "args": {
+    "tag": "x",
+    "limit": 1.5
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": []}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "requests": []
+   }
+  },
+  {
+   "tool": "find_skill",
+   "name": "find_skill: numeric query",
+   "args": {
+    "query": 5
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"hits\": []}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "requests": []
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: defaults",
+   "args": {
+    "from_path": "/skills/a/SKILL.md"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"rows\": [{\"label\": \"Tag\", \"depth\": 1}]}"
+   },
+   "expected": {
+    "output": "{\"count\": 1, \"rows\": [{\"label\": \"Tag\", \"depth\": 1}]}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 2,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: edges and depth",
+   "args": {
+    "from_path": "/skills/a/SKILL.md",
+    "edge_types": [
+     "TAGGED"
+    ],
+    "depth": 5
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"rows\": []}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"rows\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 5,
+       "edge_types": [
+        "TAGGED"
+       ],
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: empty edges",
+   "args": {
+    "from_path": "/skills/a/SKILL.md",
+    "edge_types": []
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"rows\": []}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"rows\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 2,
+       "edge_types": [],
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: missing path",
+   "args": {},
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "requests": []
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: text edges",
+   "args": {
+    "from_path": "/skills/a/SKILL.md",
+    "edge_types": "TAGGED"
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "requests": []
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: mixed edges",
+   "args": {
+    "from_path": "/skills/a/SKILL.md",
+    "edge_types": [
+     "A",
+     1
+    ]
+   },
+   "response": {
+    "status": 200,
+    "body": "{}"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "requests": []
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: bad request",
+   "args": {
+    "from_path": "/skills/a/SKILL.md"
+   },
+   "response": {
+    "status": 400,
+    "body": "{\"detail\": \"x\"}"
+   },
+   "expected": {
+    "output": "{\"error\": \"traverse failed: SkillogyClientError('POST /v1/skills:traverse returned HTTP 400: {\\\"detail\\\": \\\"x\\\"}')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 2,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: validation error",
+   "args": {
+    "from_path": "/skills/a/SKILL.md"
+   },
+   "response": {
+    "status": 422,
+    "body": "{\"detail\":\"depth\\n'x'\"}"
+   },
+   "expected": {
+    "output": "{\"error\": \"traverse failed: SkillogyClientError('POST /v1/skills:traverse returned HTTP 422: {\\\"detail\\\":\\\"depth\\\\\\\\n\\\\'x\\\\'\\\"}')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 2,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: reply that is not JSON",
+   "args": {
+    "from_path": "/skills/a/SKILL.md"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"a\":}"
+   },
+   "expected": {
+    "output": "{\"error\": \"traverse failed: JSONDecodeError('Expecting value: line 1 column 6 (char 5)')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 2,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: numeric rows",
+   "args": {
+    "from_path": "/skills/a/SKILL.md"
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"rows\": 5}"
+   },
+   "expected": {
+    "output": "{\"error\": \"traverse failed: TypeError(\\\"'int' object is not iterable\\\")\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 2,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: not found",
+   "args": {
+    "from_path": "/skills/a/SKILL.md"
+   },
+   "response": {
+    "status": 404,
+    "body": "{}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"rows\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 2,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: service down",
+   "args": {
+    "from_path": "/skills/a/SKILL.md"
+   },
+   "response": null,
+   "expected": {
+    "output": "{\"error\": \"traverse failed: ConnectError('[Errno 111] Connection refused')\"}",
+    "requests": []
+   }
+  },
+  {
+   "tool": "traverse",
+   "name": "traverse: true depth",
+   "args": {
+    "from_path": "/skills/a/SKILL.md",
+    "depth": true
+   },
+   "response": {
+    "status": 200,
+    "body": "{\"rows\": []}"
+   },
+   "expected": {
+    "output": "{\"count\": 0, \"rows\": []}",
+    "requests": [
+     {
+      "path": "/v1/skills:traverse",
+      "authorization": null,
+      "body": {
+       "from_path": "/skills/a/SKILL.md",
+       "depth": 1,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
