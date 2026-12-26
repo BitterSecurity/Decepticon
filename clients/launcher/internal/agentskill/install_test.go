@@ -100,3 +100,50 @@ func TestFetchVerifiesReleaseManifest(t *testing.T) {
 		t.Fatalf("tampered skill should be rejected, got %v", err)
 	}
 }
+
+func TestInstallOpenCodeDestination(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+
+	source := t.TempDir()
+	for _, name := range files {
+		if err := os.WriteFile(filepath.Join(source, name), []byte("opencode "+name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	paths, err := Install(context.Background(), Options{Client: "opencode", Source: source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDefault := filepath.Join(home, ".config", "opencode", "skills", "decepticon")
+	if len(paths) != 1 || paths[0] != wantDefault {
+		t.Fatalf("default opencode paths = %v, want [%s]", paths, wantDefault)
+	}
+	for _, name := range files {
+		data, err := os.ReadFile(filepath.Join(wantDefault, name))
+		if err != nil || string(data) != "opencode "+name {
+			t.Fatalf("%s/%s = %q, %v", wantDefault, name, data, err)
+		}
+	}
+
+	customConfig := filepath.Join(home, "custom-config")
+	t.Setenv("XDG_CONFIG_HOME", customConfig)
+	paths, err = Install(context.Background(), Options{Client: "opencode", Source: source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCustom := filepath.Join(customConfig, "opencode", "skills", "decepticon")
+	if len(paths) != 1 || paths[0] != wantCustom {
+		t.Fatalf("XDG opencode paths = %v, want [%s]", paths, wantCustom)
+	}
+}
+
+func TestInstallRejectsUnknownClient(t *testing.T) {
+	_, err := Install(context.Background(), Options{Client: "unknown"})
+	if err == nil || !strings.Contains(err.Error(), "client must be codex, claude, opencode, or both") {
+		t.Fatalf("expected unknown client error, got %v", err)
+	}
+}
