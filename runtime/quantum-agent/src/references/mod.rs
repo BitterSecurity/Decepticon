@@ -19,13 +19,71 @@ use std::sync::Mutex;
 
 use quantum_agent_harness::prelude::ToolRef;
 
-fn default_cache_root() -> Option<PathBuf> {
+#[cfg(test)]
+static REFERENCES_ROOT_ENV: Mutex<()> = Mutex::new(());
+
+#[cfg(test)]
+thread_local! {
+    static REFERENCES_ROOT_ENV_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn read_default_cache_root() -> Option<PathBuf> {
     std::env::var_os("DECEPTICON_REFERENCES_ROOT")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .or_else(|| {
             std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".decepticon/references"))
         })
+}
+
+fn default_cache_root() -> Option<PathBuf> {
+    #[cfg(test)]
+    {
+        if !REFERENCES_ROOT_ENV_HELD.with(std::cell::Cell::get) {
+            let _lock = REFERENCES_ROOT_ENV
+                .lock()
+                .expect("references root env mutex");
+            return read_default_cache_root();
+        }
+    }
+    read_default_cache_root()
+}
+
+#[cfg(test)]
+pub(super) struct ReferencesRootGuard {
+    previous: Option<std::ffi::OsString>,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+impl Drop for ReferencesRootGuard {
+    fn drop(&mut self) {
+        match &self.previous {
+            Some(value) => unsafe {
+                std::env::set_var("DECEPTICON_REFERENCES_ROOT", value);
+            },
+            None => unsafe {
+                std::env::remove_var("DECEPTICON_REFERENCES_ROOT");
+            },
+        }
+        REFERENCES_ROOT_ENV_HELD.with(|held| held.set(false));
+    }
+}
+
+#[cfg(test)]
+pub(super) fn set_references_root(root: &Path) -> ReferencesRootGuard {
+    let lock = REFERENCES_ROOT_ENV
+        .lock()
+        .expect("references root env mutex");
+    REFERENCES_ROOT_ENV_HELD.with(|held| held.set(true));
+    let previous = std::env::var_os("DECEPTICON_REFERENCES_ROOT");
+    unsafe {
+        std::env::set_var("DECEPTICON_REFERENCES_ROOT", root);
+    }
+    ReferencesRootGuard {
+        previous,
+        _lock: lock,
+    }
 }
 
 pub(super) fn confined_repo(root: Option<&Path>, slug: &str) -> Option<PathBuf> {

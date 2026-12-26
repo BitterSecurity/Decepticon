@@ -460,31 +460,6 @@ mod tests {
         root
     }
 
-    struct ReferencesRootGuard {
-        previous: Option<std::ffi::OsString>,
-    }
-
-    impl Drop for ReferencesRootGuard {
-        fn drop(&mut self) {
-            match &self.previous {
-                Some(value) => unsafe {
-                    std::env::set_var("DECEPTICON_REFERENCES_ROOT", value);
-                },
-                None => unsafe {
-                    std::env::remove_var("DECEPTICON_REFERENCES_ROOT");
-                },
-            }
-        }
-    }
-
-    fn set_references_root(root: &Path) -> ReferencesRootGuard {
-        let previous = std::env::var_os("DECEPTICON_REFERENCES_ROOT");
-        unsafe {
-            std::env::set_var("DECEPTICON_REFERENCES_ROOT", root);
-        }
-        ReferencesRootGuard { previous }
-    }
-
     #[test]
     fn publish_window_does_not_return_fallback_only_killchain() {
         let root = overlay_fixture();
@@ -535,7 +510,7 @@ mod tests {
     #[test]
     fn production_none_root_reads_hydrated_killchain_cache() {
         let root = overlay_fixture();
-        let _guard = set_references_root(root.path());
+        let _guard = crate::references::set_references_root(root.path());
         let entries = load_entries(None);
         assert!(entries.iter().any(|entry| entry.name == "customreconthing"));
         assert!(
