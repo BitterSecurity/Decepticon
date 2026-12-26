@@ -362,7 +362,7 @@ fn regex_hits(pattern: &str, blob: &str) -> Result<bool, ()> {
     regex.is_match(blob).map_err(|_| ())
 }
 
-fn pattern_matches(blob: &str, pattern: &str) -> bool {
+pub(crate) fn pattern_matches(blob: &str, pattern: &str) -> bool {
     if python_regex_unsupported(pattern) {
         return blob.to_lowercase().contains(&pattern.to_lowercase());
     }
@@ -1044,6 +1044,9 @@ impl GraphStore for Neo4jGraphStore {
         })
     }
 }
+
+#[path = "patch.rs"]
+pub mod patch;
 
 #[cfg(test)]
 mod tests;
