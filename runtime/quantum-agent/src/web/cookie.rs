@@ -181,6 +181,21 @@ fn jwt_parts(value: &str) -> Result<Option<Py>, Fail> {
     decoded(part(header).and_then(|header| Ok(dict([("header", header), ("body", part(body)?)]))))
 }
 
+fn check_flags(flags: &Flags, is_session: bool, findings: &mut Vec<String>) {
+    if !flags.secure {
+        findings.push("Secure flag not set — cookie can be sent over plain HTTP".into());
+    }
+    if !flags.http_only && is_session {
+        findings.push("HttpOnly not set on a session cookie — XSS can steal it".into());
+    }
+    if flags.same_site.is_empty() || flags.same_site.to_lowercase() == "none" {
+        findings.push(
+            "SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)"
+                .into(),
+        );
+    }
+}
+
 pub(crate) fn analyze_cookie(name: &str, value: &str, flags: &Flags) -> Result<Analysis, Fail> {
     let lowered = name.to_lowercase();
     let framework = FRAMEWORKS
@@ -209,18 +224,7 @@ pub(crate) fn analyze_cookie(name: &str, value: &str, flags: &Flags) -> Result<A
     if length < 12 {
         findings.push(format!("cookie value too short ({length} chars)"));
     }
-    if !flags.secure {
-        findings.push("Secure flag not set — cookie can be sent over plain HTTP".into());
-    }
-    if !flags.http_only && framework.is_some() {
-        findings.push("HttpOnly not set on a session cookie — XSS can steal it".into());
-    }
-    if flags.same_site.is_empty() || flags.same_site.to_lowercase() == "none" {
-        findings.push(
-            "SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)"
-                .into(),
-        );
-    }
+    check_flags(flags, framework.is_some(), &mut findings);
     Ok(Analysis {
         name: name.into(),
         value: value.into(),

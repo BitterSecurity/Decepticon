@@ -230,6 +230,12 @@ pub fn tools() -> Vec<ToolRef> {
 }
 
 fn tools_with(setting: Setting) -> Vec<ToolRef> {
+    let mut tools = request_tools(setting);
+    tools.extend(project_tools(setting));
+    tools
+}
+
+fn request_tools(setting: Setting) -> Vec<ToolRef> {
     vec![
         proxy_tool(
             setting,
@@ -264,6 +270,11 @@ fn tools_with(setting: Setting) -> Vec<ToolRef> {
             "Replay an existing captured request, optionally mutating fields.\n\nArgs:\n    request_id: Id of the captured request to replay.\n    mutations_json: Optional JSON object describing mutations\n        (e.g. ``{\"headers\": {\"X-User\": \"admin\"}, \"path\": \"/admin\"}``).",
             &[("request_id", None), ("mutations_json", Some(json!("")))],
         ),
+    ]
+}
+
+fn project_tools(setting: Setting) -> Vec<ToolRef> {
+    vec![
         proxy_tool(
             setting,
             "proxy_scope_rules",

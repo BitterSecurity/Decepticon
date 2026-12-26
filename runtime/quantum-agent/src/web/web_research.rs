@@ -26,7 +26,7 @@ impl Providers {
         Self {
             exa: "https://api.exa.ai".into(),
             perplexity: "https://api.perplexity.ai".into(),
-            env: std::env::vars().collect(),
+            env: crate::httpx::environment(),
         }
     }
 

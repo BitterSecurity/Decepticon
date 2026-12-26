@@ -53,7 +53,7 @@ impl SharedSession {
         if let Some(session) = slot.as_ref() {
             return Ok(session.clone());
         }
-        let session = Arc::new(Session::with_env(std::env::vars().collect())?);
+        let session = Arc::new(Session::with_env(crate::httpx::environment())?);
         *slot = Some(session.clone());
         Ok(session)
     }
@@ -136,5 +136,20 @@ impl Session {
             .filter(|entry| entry.url.contains(query))
             .cloned()
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::verify_tls;
+
+    #[test]
+    fn tls_is_verified_only_on_request() {
+        for on in ["1", " TRUE ", "yes", "On"] {
+            assert!(verify_tls(Some(on)), "{on}");
+        }
+        for off in [None, Some(""), Some("0"), Some("false"), Some("2")] {
+            assert!(!verify_tls(off), "{off:?}");
+        }
     }
 }

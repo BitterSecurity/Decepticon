@@ -95,6 +95,14 @@ fn set(headers: &mut Vec<Header>, name: &str, value: Vec<u8>) {
     }
 }
 
+/// This process's environment. Bytes that are not UTF-8 become U+FFFD.
+pub(crate) fn environment() -> Vec<(String, String)> {
+    let text = |value: std::ffi::OsString| value.to_string_lossy().into_owned();
+    std::env::vars_os()
+        .map(|(name, value)| (text(name), text(value)))
+        .collect()
+}
+
 /// `httpx.Headers(headers)` for JSON input: an object, or a list of pairs.
 pub(crate) fn header_list(headers: &Py) -> Result<Vec<Header>, Fail> {
     let pairs = match headers {
@@ -202,15 +210,7 @@ impl Client {
             headers.push(("Content-Type".into(), content_type.into()));
         }
         prepend_automatic_headers(method, &url, &mut headers);
-        if let Some((user, password)) = url.credentials() {
-            let token = base64::engine::general_purpose::STANDARD
-                .encode(format!("{user}:{password}").as_bytes());
-            set(
-                &mut headers,
-                "Authorization",
-                format!("Basic {token}").into(),
-            );
-        }
+        add_credentials(&url, &mut headers);
         if !method.is_ascii() {
             return Err(type_error(
                 "method strings may not include unicode characters.",
@@ -288,6 +288,14 @@ impl Client {
             headers,
             body,
         })
+    }
+}
+
+fn add_credentials(url: &Url, headers: &mut Vec<Header>) {
+    if let Some((user, password)) = url.credentials() {
+        let token = base64::engine::general_purpose::STANDARD
+            .encode(format!("{user}:{password}").as_bytes());
+        set(headers, "Authorization", format!("Basic {token}").into());
     }
 }
 

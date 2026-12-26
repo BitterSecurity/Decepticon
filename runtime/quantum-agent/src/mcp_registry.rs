@@ -65,7 +65,7 @@ impl Registry {
                 .into_iter()
                 .chain([PathBuf::from("/etc/decepticon/mcp-servers.json")])
                 .collect(),
-            env: std::env::vars().collect(),
+            env: crate::httpx::environment(),
             loaded: Mutex::default(),
         }
     }

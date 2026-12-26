@@ -78,15 +78,7 @@ pub(crate) fn analyze_oauth_callback(
     }
     check_state(callback.get("state"), initial.get("state"), &mut findings);
     let scope = either("scope");
-    if split_words(&scope).any(|word| word == "openid") && initial.get("nonce").is_empty() {
-        findings.push(Finding {
-            id: "oidc.nonce-missing",
-            severity: "high",
-            title: "OIDC flow without nonce",
-            detail: "nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).".into(),
-            recommendation: "Generate a per-request nonce and verify it in the ID token.",
-        });
-    }
+    check_openid_nonce(&scope, initial.get("nonce"), &mut findings);
     if !callback.get("code").is_empty() && urlsplit(callback_url)?.fragment.contains("code=") {
         findings.push(Finding {
             id: "oauth.code-in-fragment",
@@ -100,19 +92,35 @@ pub(crate) fn analyze_oauth_callback(
         findings.extend(pkce_finding(&initial));
     }
     check_redirect_uri(initial.get("redirect_uri"), &mut findings);
-    if split_words(&scope).any(|word| matches!(word, "*" | "all" | "admin")) {
+    check_scope_breadth(&scope, &mut findings);
+    Ok(findings)
+}
+
+fn check_openid_nonce(scope: &str, nonce: &str, findings: &mut Vec<Finding>) {
+    if split_words(scope).any(|word| word == "openid") && nonce.is_empty() {
+        findings.push(Finding {
+            id: "oidc.nonce-missing",
+            severity: "high",
+            title: "OIDC flow without nonce",
+            detail: "nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).".into(),
+            recommendation: "Generate a per-request nonce and verify it in the ID token.",
+        });
+    }
+}
+
+fn check_scope_breadth(scope: &str, findings: &mut Vec<Finding>) {
+    if split_words(scope).any(|word| matches!(word, "*" | "all" | "admin")) {
         findings.push(Finding {
             id: "oauth.scope-wildcard",
             severity: "medium",
             title: "Scope contains wildcard / admin token",
             detail: format!(
                 "scope={} — least-privilege violation.",
-                python_repr_str(&scope)
+                python_repr_str(scope)
             ),
             recommendation: "",
         });
     }
-    Ok(findings)
 }
 
 fn check_state(state: &str, sent: &str, findings: &mut Vec<Finding>) {
