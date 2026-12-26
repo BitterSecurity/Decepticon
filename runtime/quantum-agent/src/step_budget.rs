@@ -54,19 +54,29 @@ impl StepBudgetMiddleware {
                 true,
             ));
         }
-        // Keep the production 50-step runway, but scale it for explicit
-        // small graph limits so a bounded run can still use its tools.
         if let Some((step, stop, recursion_limit)) = graph_position
             && stop > 0
-            && stop.saturating_sub(step) <= (recursion_limit / 4).clamp(4, RECURSION_MARGIN as i64)
         {
             let remaining = stop.saturating_sub(step);
-            return Some((
-                format!(
-                    "[step budget] Graph recursion limit is {remaining} supersteps away. Do not call any more tools. Return your final answer now with the findings and uncertainty collected so far."
-                ),
-                true,
-            ));
+            let runway = (recursion_limit / 4).clamp(4, RECURSION_MARGIN as i64);
+            if remaining <= runway {
+                return Some((
+                    format!(
+                        "[step budget] Graph recursion limit is {remaining} supersteps away. Do not call any more tools. Return your final answer now with the findings and uncertainty collected so far."
+                    ),
+                    true,
+                ));
+            }
+            let usable = (recursion_limit - runway).max(1);
+            let warn_at = runway as f64 + usable as f64 * (1.0 - self.warn_at);
+            if remaining as f64 <= warn_at {
+                return Some((
+                    format!(
+                        "[step budget] {remaining} graph supersteps remain of {recursion_limit} — approaching the hard stop. Conclude the current line of work and move to delivering your result."
+                    ),
+                    false,
+                ));
+            }
         }
         if (steps as f64) >= (self.total as f64 * self.warn_at) {
             return Some((
@@ -136,6 +146,7 @@ mod tests {
         tools: usize,
         tool_choice: Option<Value>,
         graph_note: bool,
+        remain_warn: bool,
     }
 
     struct HeadroomModel(Arc<Mutex<Vec<CapturedCall>>>);
@@ -150,6 +161,9 @@ mod tests {
                 tool_choice: request.bind_kwargs.get("tool_choice").cloned(),
                 graph_note: request.messages.iter().any(|message| {
                     messages::content_text(message).contains("Graph recursion limit")
+                }),
+                remain_warn: request.messages.iter().any(|message| {
+                    messages::content_text(message).contains("graph supersteps remain")
                 }),
             });
             Box::pin(async move {
@@ -211,15 +225,41 @@ mod tests {
     }
 
     #[test]
+    fn remaining_supersteps_warn_before_hard_stop() {
+        let budget = StepBudgetMiddleware::new(1000, 0.8).unwrap();
+        let messages = vec![messages::ai("round", None, &[]); 5];
+        assert!(
+            budget
+                .budget_state(&messages, Some((119, 200, 200)))
+                .is_none()
+        );
+        let (note, stop) = budget
+            .budget_state(&messages, Some((121, 200, 200)))
+            .unwrap();
+        assert!(!stop);
+        assert!(note.contains("79 graph supersteps remain of 200"));
+        let (note, stop) = budget
+            .budget_state(&messages, Some((150, 200, 200)))
+            .unwrap();
+        assert!(stop);
+        assert!(note.contains("50 supersteps"));
+    }
+
+    #[test]
     fn graph_headroom_forces_final_answer_before_message_budget() {
         let budget = StepBudgetMiddleware::new(1000, 0.8).unwrap();
         let messages = vec![messages::ai("round", None, &[]); 250];
 
         assert!(
             budget
-                .budget_state(&messages, Some((1000, 1051, 1050)))
+                .budget_state(&messages, Some((800, 1051, 1050)))
                 .is_none()
         );
+        let (warn, stop) = budget
+            .budget_state(&messages, Some((1000, 1051, 1050)))
+            .unwrap();
+        assert!(!stop);
+        assert!(warn.contains("51 graph supersteps remain of 1050"));
         let (note, stop) = budget
             .budget_state(&messages, Some((1001, 1051, 1050)))
             .unwrap();
@@ -295,6 +335,11 @@ mod tests {
         let prior_calls = {
             let recorded = calls.lock().expect("calls");
             assert!(recorded.iter().any(|call| call.tools > 0));
+            assert!(
+                recorded
+                    .iter()
+                    .any(|call| call.remain_warn && call.tools > 0 && !call.graph_note)
+            );
             let final_call = recorded.last().expect("final call");
             assert_eq!(final_call.tools, 0);
             assert_eq!(final_call.tool_choice, None);
