@@ -92,6 +92,57 @@ def test_error_and_fail_are_not_a_pass() -> None:
     )
 
 
+def test_langgraph_dev_stays_python_when_quantum_server_text_is_present() -> None:
+    kind = goal_self_check.execution_kind(
+        "ghcr.io/bittersecurity/decepticon-agent:latest",
+        ["sh", "-c", "echo decepticon-quantum-server; exec langgraph dev --port 2024"],
+    )
+    assert kind == "python-langgraph"
+    services = {
+        "cli": {"environment": {"DECEPTICON_API_URL": "http://langgraph:2024"}},
+        "langgraph": {
+            "image": "ghcr.io/bittersecurity/decepticon-agent:latest",
+            "command": [
+                "sh",
+                "-c",
+                "echo decepticon-quantum-server; exec langgraph dev --port 2024",
+            ],
+        },
+    }
+    host = goal_self_check.api_host("http://langgraph:2024")
+    target = services[host]
+    client_kind = goal_self_check.execution_kind(target.get("image"), target.get("command"))
+    assert client_kind != "quantum"
+
+
+def test_langgraph_resumer_image_still_fails_after_command_rename() -> None:
+    assert goal_self_check.resumer_is_legacy(
+        "ghcr.io/bittersecurity/decepticon-langgraph:latest",
+        ["python3", "-m", "decepticon.cli", "resume-windows"],
+    )
+
+
+def test_install_compose_comment_does_not_classify_as_quantum() -> None:
+    comment_only = "# opt-in preview uses quantum-agent"
+    assert goal_self_check.execution_kind("", comment_only) != "quantum"
+    services = {
+        "cli": {"environment": {"DECEPTICON_API_URL": "http://langgraph:2024"}},
+        "langgraph": {
+            "image": "ghcr.io/bittersecurity/decepticon-langgraph:2.2.2",
+            "command": ["sh", "-c", "exec langgraph dev --host 0.0.0.0 --port 2024"],
+        },
+    }
+    assert goal_self_check.default_runtime_kind(services) == "python-langgraph"
+
+
+def test_github_api_token_host_is_exact() -> None:
+    assert goal_self_check.is_github_api_url(
+        "https://api.github.com/repos/BitterSecurity/Decepticon/releases/latest"
+    )
+    assert not goal_self_check.is_github_api_url("https://evil.example/api.github.com/repos")
+    assert not goal_self_check.is_github_api_url("https://api.github.com.evil.example/repos")
+
+
 def test_script_refuses_local_model_commands(tmp_path: Path) -> None:
     runner = goal_self_check.Runner(ROOT, tmp_path)
     try:

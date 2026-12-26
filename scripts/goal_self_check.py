@@ -56,18 +56,67 @@ def text_of(value: object) -> str:
     return str(value)
 
 
+def command_tokens(command: object) -> list[str]:
+    if isinstance(command, list):
+        tokens: list[str] = []
+        for item in command:
+            tokens.extend(command_tokens(item))
+        return tokens
+    text = text_of(command).strip()
+    if not text:
+        return []
+    return text.replace(";", " ").replace("|", " ").split()
+
+
 def execution_kind(image: object, command: object) -> str:
-    blob = f"{text_of(image)}\n{text_of(command)}".lower()
-    if "decepticon-quantum-server" in blob or "quantum-agent" in blob:
-        return "quantum"
-    if "langgraph dev" in blob or "decepticon-langgraph" in blob:
+    image_text = text_of(image).lower()
+    command_text = text_of(command).lower()
+    if "langgraph dev" in command_text or "decepticon-langgraph" in image_text:
         return "python-langgraph"
+    if "decepticon-quantum-server" in command_text:
+        return "quantum"
     return "unknown"
+
+
+def resumer_is_legacy(image: object, command: object, entrypoint: object = None) -> bool:
+    image_text = text_of(image).lower()
+    if "decepticon-langgraph" in image_text:
+        return True
+    tokens = [token.lower() for token in command_tokens(entrypoint) + command_tokens(command)]
+    if not tokens:
+        return False
+    interpreter = tokens[0].rsplit("/", 1)[-1]
+    if interpreter in {"python", "python3"}:
+        return True
+    if "-m" in tokens:
+        module_index = tokens.index("-m") + 1
+        if module_index < len(tokens) and tokens[module_index].startswith("decepticon"):
+            return True
+    return "langgraph" in " ".join(tokens)
+
+
+def default_runtime_kind(services: dict[str, Any]) -> str:
+    python_services = [
+        name
+        for name, spec in services.items()
+        if execution_kind(spec.get("image"), spec.get("command")) == "python-langgraph"
+    ]
+    if python_services:
+        return "python-langgraph"
+    cli_env = (services.get("cli") or {}).get("environment") or {}
+    api = text_of(cli_env.get("DECEPTICON_API_URL")) if isinstance(cli_env, dict) else ""
+    host = api_host(api)
+    agent = services.get(host) or {}
+    return execution_kind(agent.get("image"), agent.get("command"))
 
 
 def api_host(url: str) -> str:
     parsed = urlparse(url)
     return (parsed.hostname or "").strip()
+
+
+def is_github_api_url(url: str) -> bool:
+    return urlparse(url).hostname == "api.github.com"
 
 
 def postgres_servers(services: dict[str, Any]) -> list[str]:
@@ -153,7 +202,7 @@ class Runner:
             },
         )
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-        if token and "api.github.com" in url:
+        if token and is_github_api_url(url):
             request.add_unredirected_header("Authorization", f"Bearer {token}")
         with urllib.request.urlopen(request, timeout=60) as response:
             dest.write_bytes(response.read())
@@ -186,7 +235,10 @@ class Runner:
 
 
 def render_compose(
-    runner: Runner, files: list[str], extra_env: dict[str, str] | None = None
+    runner: Runner,
+    files: list[str],
+    extra_env: dict[str, str] | None = None,
+    cwd: Path | None = None,
 ) -> dict[str, Any]:
     env = runner.env.copy()
     if extra_env:
@@ -195,7 +247,7 @@ def render_compose(
     for name in files:
         command.extend(["-f", name])
     command.extend(["--profile", "cli", "--profile", "openshell", "config", "--format", "json"])
-    completed = runner.run(command, env=env)
+    completed = runner.run(command, env=env, cwd=cwd)
     if completed.returncode != 0:
         raise RuntimeError(completed.stderr or completed.stdout or "compose render failed")
     return json.loads(completed.stdout)
@@ -245,10 +297,8 @@ def check_default_runtime(runner: Runner) -> str:
     cli_env = (services.get("cli") or {}).get("environment") or {}
     api = text_of(cli_env.get("DECEPTICON_API_URL")) if isinstance(cli_env, dict) else ""
     host = api_host(api)
-    agent = services.get(host) or services.get("langgraph") or {}
-    kind = execution_kind(agent.get("image"), agent.get("command"))
-    if python_services:
-        kind = "python-langgraph"
+    agent = services.get(host) or {}
+    kind = default_runtime_kind(services)
     runner.add(
         "default-agent-process",
         "1",
@@ -267,16 +317,25 @@ def check_default_runtime(runner: Runner) -> str:
         stdout=text_of(agent.get("image")),
     )
     resumer = services.get("time-window-resumer") or {}
-    resumer_blob = f"{text_of(resumer.get('image'))} {text_of(resumer.get('command'))}".lower()
-    python_resume = "python" in resumer_blob and "time-window-resume" in resumer_blob
+    python_resume = bool(resumer) and resumer_is_legacy(
+        resumer.get("image"),
+        resumer.get("command"),
+        resumer.get("entrypoint"),
+    )
     runner.add(
         "python-resumer-removed",
         "2",
         "fail" if python_resume else "pass",
-        "time-window-resumer still runs the Python module"
+        "time-window-resumer still uses a LangGraph image or Python interpreter"
         if python_resume
-        else "no Python time-window-resumer process is rendered",
-        stdout=resumer_blob,
+        else "no LangGraph or Python resumer process is rendered",
+        stdout=json.dumps(
+            {
+                "image": resumer.get("image"),
+                "entrypoint": resumer.get("entrypoint"),
+                "command": resumer.get("command"),
+            }
+        ),
     )
     servers = postgres_servers(services)
     runner.add(
@@ -345,8 +404,19 @@ def check_public_install(runner: Runner) -> None:
     )
     first = runner.run(["bash", str(installer)], env=env, timeout=180)
     compose = product / "docker-compose.yml"
-    installed = compose.read_text(encoding="utf-8") if compose.is_file() else ""
-    kind = execution_kind(installed, installed)
+    kind = "unknown"
+    render_error = ""
+    if compose.is_file():
+        try:
+            rendered = render_compose(
+                runner,
+                [str(compose)],
+                cwd=product,
+            )
+            kind = default_runtime_kind(rendered.get("services") or {})
+        except (RuntimeError, json.JSONDecodeError) as exc:
+            render_error = str(exc)
+            kind = "unknown"
     runner.add(
         "public-fresh-install",
         "1",
@@ -356,7 +426,7 @@ def check_public_install(runner: Runner) -> None:
         else "public installer produced a Quantum default stack",
         command=["bash", str(installer)],
         exit_code=first.returncode,
-        stdout=first.stdout[-2000:],
+        stdout=(render_error or first.stdout)[-2000:],
     )
     desktop_present = any(product.rglob("*desktop*")) or any(home.rglob("*Desktop*"))
     runner.add(
