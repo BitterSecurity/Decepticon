@@ -72,6 +72,10 @@ impl Terminal {
         std::thread::spawn(move || {
             let mut buffer = [0; 65536];
             while let Ok(count @ 1..) = reader.read(&mut buffer) {
+                if buffer[..count].windows(4).any(|part| part == b"\x1b[?u") {
+                    // Supports the kitty keyboard protocol.
+                    reader.write_all(b"\x1b[?0u").expect("reply");
+                }
                 let mut shown = target.lock().expect("screen");
                 shown.raw.extend_from_slice(&buffer[..count]);
                 shown.emulator.feed(&buffer[..count]);

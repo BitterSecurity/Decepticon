@@ -1,9 +1,11 @@
 //! The sessions.
 
+use regex::Regex;
 use rustix::process::Signal;
+use serde_json::json;
 
 use crate::play::Step::{Busy, Command, Exit, Gone, Keys, Line, Resize, Screen, See, Terminate};
-use crate::play::{Script, check};
+use crate::play::{Script, check, play};
 
 const INLINE: (&str, &str) = ("DECEPTICON_TUI", "inline");
 const DOWN: &str = "\x1b[B";
@@ -189,6 +191,81 @@ fn opens_the_session_list() {
             Keys("\x04"),
             See("again within 800ms"),
             Keys("\x04"),
+            Exit(0),
+        ],
+    });
+}
+
+/// The editor gets the terminal, and the full screen comes back after it.
+#[test]
+fn edits_the_draft_in_an_editor() {
+    const EDITOR: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/bin/editor --wait"
+    );
+    check(&Script {
+        name: "editor",
+        size: (80, 24),
+        args: &[],
+        env: &[("EDITOR", EDITOR)],
+        steps: &[
+            See("shortcuts"),
+            Keys("draft"),
+            See("› draft"),
+            Keys("\x07"),
+            See("from the editor"),
+            Screen("edited"),
+            Terminate(Signal::TERM),
+            Exit(143),
+        ],
+    });
+}
+
+/// Not recorded: the original asks before its first frame, and on this machine
+/// that frame took longer than the 200 ms it waits for the reply.
+#[test]
+fn uses_the_kitty_keyboard_protocol_once_the_terminal_replies() {
+    if std::env::var("RECORD").is_ok() {
+        return;
+    }
+    let shown = play(&Script {
+        name: "kitty",
+        size: (80, 24),
+        args: &["--no-mouse"],
+        env: &[("KITTY_WINDOW_ID", "1")],
+        steps: &[
+            See("shortcuts"),
+            Keys("a"),
+            // Shift+Enter
+            Keys("\x1b[13;2u"),
+            Keys("b"),
+            Screen("typed"),
+            // Ctrl+C twice
+            Keys("\x1b[99;5u"),
+            Screen("cleared"),
+            Keys("\x1b[99;5u"),
+            Exit(0),
+        ],
+    });
+    let typed = shown["typed"]["rows"].to_string();
+    let draft = Regex::new(r#""› ","[^"]*","a".*"   ","[^"]*","b""#).expect("pattern");
+    assert!(draft.is_match(&typed), "{typed}");
+    assert!(!typed.contains("?0u"), "{typed}");
+    assert_eq!(shown["typed"]["commands"], json!(["?u", ">1u"]));
+    assert_eq!(shown["end"]["commands"], json!(["?u", ">1u", "<u"]));
+}
+
+#[test]
+fn prints_only_finished_lines_in_ci() {
+    check(&Script {
+        name: "ci",
+        size: (80, 30),
+        args: &["--no-alt-screen"],
+        env: &[("CI", "true"), ("DECEPTICON_INITIAL_MESSAGE", "hello")],
+        steps: &[
+            See("You said: hello"),
+            Screen("replied"),
+            Keys("\x03"),
             Exit(0),
         ],
     });

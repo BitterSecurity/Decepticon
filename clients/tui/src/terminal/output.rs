@@ -185,7 +185,7 @@ impl<W: Write> Output<W> {
     pub fn finish(&mut self) -> io::Result<()> {
         if self.ci {
             let last = format!("{}\n", self.last);
-            return self.raw(&last);
+            self.raw(&last)?;
         }
         self.log = Log::default();
         self.cursor_hidden = false;
@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(output.show(&["one"], "done\n", false), "done\n");
         assert_eq!(output.show(&["two"], "", false), "");
         output.finish().expect("write");
-        assert_eq!(output.take(), "two\n");
+        assert_eq!(output.take(), "two\n\x1b[?25h");
         let env = Env::from_pairs([("CI", "false"), ("CONTINUOUS_INTEGRATION", "")]);
         assert!(is_in_ci(&env));
         assert!(!is_in_ci(&Env::from_pairs([("CI", "false")])));

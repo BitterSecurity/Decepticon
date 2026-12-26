@@ -11,9 +11,12 @@ use decepticon_tui::host::Host;
 use decepticon_tui::pickers::{CommandPicker, PickerAction, QuestionAction, QuestionPicker};
 use decepticon_tui::terminal::keypress::parse_keypress;
 use decepticon_tui::terminal::{Input, InputReader, Key, MouseEvent};
-use decepticon_tui::ui::{BoxNode, Level, column, draw};
+use decepticon_tui::ui::ansi::strip;
+use decepticon_tui::ui::{BoxNode, Frame, Level, column, draw};
 use decepticon_tui::utils::markdown;
 use decepticon_tui::viewport::{Screen, Viewport};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
 use serde_json::{Value, json};
 
 use crate::records::{events, question, text};
@@ -162,12 +165,39 @@ impl Stage {
         {
             frame = draw(self.node(), columns, Level::TrueColor);
         }
-        frame.lines().join("\n")
+        let lines = frame.lines();
+        // The recording is compared with `lines`, so ratatui must show the same.
+        let plain: Vec<String> = lines
+            .iter()
+            .map(|line| strip(line).trim_end().to_owned())
+            .collect();
+        assert_eq!(on_test_terminal(&frame), plain.join("\n"));
+        lines.join("\n")
     }
 
     fn is_modal(&self) -> bool {
         matches!(&self.widget, Widget::Prompt(prompt) if prompt.is_modal())
     }
+}
+
+/// The text that ratatui puts on a terminal of the frame's size.
+fn on_test_terminal(frame: &Frame) -> String {
+    let size = |value: usize| u16::try_from(value).expect("size");
+    let backend = TestBackend::new(size(frame.width), size(frame.rows.len()));
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    let shown = terminal
+        .draw(|target| target.render_widget(frame, target.area()))
+        .expect("frame");
+    let cells = shown.buffer.content().chunks(frame.width.max(1));
+    let rows = cells.map(|row| {
+        let text: String = row
+            .iter()
+            .filter(|cell| !cell.skip)
+            .map(ratatui::buffer::Cell::symbol)
+            .collect();
+        text.trim_end().to_owned()
+    });
+    rows.collect::<Vec<_>>().join("\n")
 }
 
 fn look(columns: usize, now: i64) -> Look {

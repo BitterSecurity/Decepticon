@@ -1,0 +1,18 @@
+{
+  "no terminal": [
+    1,
+    "\nDecepticon CLI error: Raw mode is not supported on the current process.stdin, which Ink uses as input stream by default.\nRead about how to prevent this error on https://github.com/vadimdemedes/ink/#israwmodesupported\n"
+  ],
+  "no terminal inline": [
+    1,
+    "\nDecepticon CLI error: Raw mode is not supported on the current process.stdin, which Ink uses as input stream by default.\nRead about how to prevent this error on https://github.com/vadimdemedes/ink/#israwmodesupported\n"
+  ],
+  "effort": [
+    1,
+    "Invalid runtime controls: use up to 8 unique fallback model IDs, effort auto/low/medium/high/max, and autocompact auto or 1024–10000000 tokens.\n"
+  ],
+  "compaction": [
+    1,
+    "Invalid runtime controls: use up to 8 unique fallback model IDs, effort auto/low/medium/high/max, and autocompact auto or 1024–10000000 tokens.\n"
+  ]
+}

@@ -8,6 +8,7 @@ mod backend;
 #[path = "../common/mod.rs"]
 mod common;
 mod emulator;
+mod exits;
 mod play;
 mod pty;
 mod scripts;

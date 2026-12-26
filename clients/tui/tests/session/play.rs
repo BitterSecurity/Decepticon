@@ -39,12 +39,13 @@ pub struct Script {
     pub steps: &'static [Step],
 }
 
-fn golden(name: &str) -> PathBuf {
+pub fn golden(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/golden/session/{name}.json"))
 }
 
-fn command(script: &Script, url: &str, home: &Path) -> Command {
-    let mut command = match std::env::var("RECORD") {
+/// The client, or the original while recording.
+pub fn client() -> Command {
+    match std::env::var("RECORD") {
         Ok(line) => {
             let mut words = line.split(' ');
             let mut command = Command::new(words.next().expect("program"));
@@ -52,7 +53,11 @@ fn command(script: &Script, url: &str, home: &Path) -> Command {
             command
         }
         Err(_) => Command::new(env!("CARGO_BIN_EXE_decepticon-tui")),
-    };
+    }
+}
+
+fn command(script: &Script, url: &str, home: &Path) -> Command {
+    let mut command = client();
     let path = std::env::var_os("PATH").unwrap_or_default();
     command.args(script.args).current_dir(home).env_clear();
     command
@@ -92,7 +97,7 @@ fn mask(text: &str) -> String {
         .into_owned()
 }
 
-fn play(script: &Script) -> Value {
+pub fn play(script: &Script) -> Value {
     let home = tempfile::tempdir().expect("home");
     let backend = Backend::start();
     let (columns, rows) = script.size;

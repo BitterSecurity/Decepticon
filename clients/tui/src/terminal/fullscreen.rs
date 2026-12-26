@@ -144,6 +144,13 @@ impl Widget for FrameWidget<'_> {
     }
 }
 
+impl Widget for &Frame {
+    fn render(self, area: Rect, buffer: &mut Buffer) {
+        let links = &mut Links::default();
+        FrameWidget { frame: self, links }.render(area, buffer);
+    }
+}
+
 /// Collects what must be written.
 struct Changes {
     size: Size,
@@ -369,14 +376,7 @@ mod tests {
         let node = column().child(text("one")).child(text("한 two"));
         let frame = draw(node, 8, Level::None);
         let mut terminal = Terminal::new(TestBackend::new(8, 2)).expect("terminal");
-        let mut links = Links::default();
-        let draw = |target: &mut ratatui::Frame<'_>| {
-            let widget = FrameWidget {
-                frame: &frame,
-                links: &mut links,
-            };
-            target.render_widget(widget, target.area());
-        };
+        let draw = |target: &mut ratatui::Frame<'_>| target.render_widget(&frame, target.area());
         terminal.draw(draw).expect("frame");
         terminal
             .backend()
