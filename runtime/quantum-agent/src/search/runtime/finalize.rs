@@ -2,6 +2,8 @@ use quantum_agent_harness::backends::BackendCx;
 use quantum_agent_harness::prelude::{BackendRef, CVal, Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent::types::Command;
 use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
+use std::collections::HashSet;
+
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory, get_general_category};
@@ -373,11 +375,68 @@ fn parse_finalize_args(args: &Map<String, Value>) -> Result<FinalizeSearchReques
 
 fn unavailable_disposition(disposition: Disposition) -> Option<String> {
     match disposition {
-        Disposition::GoalMet | Disposition::OperatorStopped => Some(format!(
+        Disposition::OperatorStopped => Some(format!(
             "finalize_search disposition '{}' is not yet available",
             disposition_name(disposition)
         )),
         _ => None,
+    }
+}
+
+fn reported_latest_revisions(registry: &ArtifactRegistry, report: &Artifact) -> HashSet<String> {
+    let latest = report
+        .revisions
+        .last()
+        .expect("shared gates require a committed report");
+    latest
+        .draft
+        .links
+        .iter()
+        .filter_map(|link| {
+            let artifact = registry.artifacts.get(&link.document_uuid.to_string())?;
+            (link.revision == Some(artifact.revision())).then(|| link.document_uuid.to_string())
+        })
+        .collect()
+}
+
+fn check_goal_met(
+    objectives: &[SearchObjective],
+    goals: &[String],
+    reported: &HashSet<String>,
+) -> Result<(), String> {
+    let mut reasons = Vec::new();
+    if objectives.is_empty() {
+        reasons.push("OPPLAN has no objectives".to_string());
+    }
+    if goals.is_empty() {
+        reasons.push("no qualifying verified High/Critical finding".to_string());
+    } else {
+        let mut missing: Vec<String> = goals
+            .iter()
+            .filter(|uuid| !reported.contains(*uuid))
+            .cloned()
+            .collect();
+        if !missing.is_empty() {
+            missing.sort();
+            reasons.push(format!(
+                "assessment report does not pin latest revision of qualifying finding(s): {}",
+                missing.join(", ")
+            ));
+        }
+    }
+    if objectives
+        .iter()
+        .any(|objective| objective.status == ObjectiveStatus::Blocked)
+    {
+        reasons.push("OPPLAN still has blocked objective(s)".to_string());
+    }
+    if reasons.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success ({})",
+            reasons.join("; ")
+        ))
     }
 }
 
@@ -411,6 +470,11 @@ fn close_landed_disposition(
             {
                 return Err("A blocked exit requires an actual blocked OPPLAN objective".into());
             }
+            close_search(session, request, &report, goal_finding_uuids)
+        }
+        Disposition::GoalMet => {
+            let reported = reported_latest_revisions(&registry, &report);
+            check_goal_met(&objectives, &goal_finding_uuids, &reported)?;
             close_search(session, request, &report, goal_finding_uuids)
         }
         other => Err(format!(
@@ -1021,16 +1085,62 @@ mod tests {
             "refuted",
             Some("refuted"),
         );
-        for disposition in ["goal_met", "operator_stopped"] {
-            assert_eq!(
-                apply_finalize_search(
-                    &state_json(&registry, true),
-                    &request(disposition, Uuid::nil())
-                )
+        assert_eq!(
+            apply_finalize_search(
+                &state_json(&registry, true),
+                &request("operator_stopped", Uuid::nil())
+            )
+            .unwrap_err(),
+            "finalize_search disposition 'operator_stopped' is not yet available"
+        );
+    }
+
+    #[test]
+    fn goal_met_reports_python_failed_conditions() {
+        let (registry, report) = exhausted_close_fixture();
+        assert_eq!(
+            apply_finalize_search(&state_json(&registry, true), &request("goal_met", report))
                 .unwrap_err(),
-                format!("finalize_search disposition '{disposition}' is not yet available")
-            );
-        }
+            "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (OPPLAN has no objectives; no qualifying verified High/Critical finding)"
+        );
+
+        let completed = with_objectives(
+            state_json(&registry, true),
+            json!([{"id": "OBJ-01", "status": "completed"}]),
+        );
+        assert_eq!(
+            apply_finalize_search(&completed, &request("goal_met", report)).unwrap_err(),
+            "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (no qualifying verified High/Critical finding)"
+        );
+
+        let blocked = with_objectives(
+            state_json(&registry, true),
+            json!([{"id": "OBJ-01", "status": "blocked"}]),
+        );
+        assert_eq!(
+            apply_finalize_search(&blocked, &request("goal_met", report)).unwrap_err(),
+            "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (no qualifying verified High/Critical finding; OPPLAN still has blocked objective(s))"
+        );
+    }
+
+    #[test]
+    fn goal_met_requires_latest_report_pins() {
+        let goals = vec!["finding-a".to_string(), "finding-b".to_string()];
+        let reported = HashSet::from(["finding-a".to_string()]);
+        let objectives = vec![SearchObjective {
+            id: "OBJ-01".into(),
+            status: ObjectiveStatus::Completed,
+            parent_id: None,
+            blocked_by: Vec::new(),
+            any_of: Vec::new(),
+            required_fact_ids: Vec::new(),
+        }];
+        assert_eq!(
+            check_goal_met(&objectives, &goals, &reported).unwrap_err(),
+            "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (assessment report does not pin latest revision of qualifying finding(s): finding-b)"
+        );
+        let reported = HashSet::from(["finding-a".to_string(), "finding-b".to_string()]);
+        check_goal_met(&objectives, &goals, &reported).expect("pinned qualifying findings close");
     }
 
     #[test]
