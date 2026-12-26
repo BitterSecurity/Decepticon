@@ -851,6 +851,7 @@ dependencies = [
  "indexmap",
  "ipnet",
  "jsonschema",
+ "jsonwebtoken",
  "neo4rs",
  "openshell-sdk",
  "prost-types",

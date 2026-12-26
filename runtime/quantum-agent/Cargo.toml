@@ -25,6 +25,7 @@ indexmap = { version = "2.14.2", features = ["serde"] }
 jsonschema = { version = "0.58.6", default-features = false }
 neo4rs = { version = "=0.8.0", features = ["json"] }
 ipnet = "2"
+jsonwebtoken = "10"
 sha1 = "0.10"
 chrono = "0.4"
 serde = { version = "1", features = ["derive"] }
@@ -36,7 +37,7 @@ sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio
 rusqlite = { version = "=0.37.0", features = ["bundled"] }
 sha2 = "0.10"
 subtle = "2"
-tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tonic = "0.14.9"
 uuid = { version = "1", features = ["v4", "serde"] }
 unicode-general-category = "1.1.0"
