@@ -194,8 +194,10 @@ stay on the obligation list until a merged PR verifies the Rust path.
   Open PR 1836 claims that field set; this contract does not close it.
 - Quantum bundle toggle is unsupported. Default TUI and MCP still call
   enable and disable on the Python path.
-- Plugin graphs and AutoBot registration remain incomplete on the
-  preview server relative to the default Python catalog.
+- Plugin graphs remain incomplete on the preview server relative to
+  the default Python catalog. The preview registers AutoBot graph
+  `autobot` only when `DECEPTICON_ENABLE_BLUE=1`. That registration
+  does not claim a Blue model turn.
 - Desktop Work identity is still separate from CLI thread identity.
 - Default path `/dc/v1` is not implemented. The Quantum preview
   `/dc/v1` server stages are [dc-v1-server.md](dc-v1-server.md).

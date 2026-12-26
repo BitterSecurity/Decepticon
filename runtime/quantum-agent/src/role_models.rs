@@ -1097,6 +1097,31 @@ mod tests {
         let result = RoleModelCatalog::builtin().resolve(&forced).unwrap();
         assert_eq!(result["decepticon"].primary, "openai/gpt-5.5");
         assert_eq!(result["recon"].primary, "openai/gpt-5-nano");
+        assert_eq!(result["autobot"].temperature, 0.2);
+    }
+
+    #[test]
+    fn autobot_role_has_a_mid_tier_catalog_assignment() {
+        let forced = fixture(&[("DECEPTICON_FORCED_MODEL", "test-only-model")]);
+        let assignments = RoleModelCatalog::builtin().resolve(&forced).unwrap();
+        assert_eq!(assignments["autobot"].primary, "test-only-model");
+        assert_eq!(assignments["autobot"].temperature, 0.2);
+        let overridden = fixture(&[
+            ("DECEPTICON_FORCED_MODEL", "test-only-model"),
+            ("DECEPTICON_MODEL_AUTOBOT", "autobot-override"),
+        ]);
+        // Forced model wins over per-role overrides, matching the other roles.
+        assert_eq!(
+            RoleModelCatalog::builtin().resolve(&overridden).unwrap()["autobot"].primary,
+            "test-only-model"
+        );
+        let catalog = RoleModelCatalog::builtin();
+        assert!(
+            catalog
+                .selector_env_names()
+                .iter()
+                .any(|name| name == "DECEPTICON_MODEL_AUTOBOT")
+        );
     }
 
     #[test]

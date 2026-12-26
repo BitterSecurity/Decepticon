@@ -184,7 +184,9 @@ mod tests {
 
     #[test]
     fn recorded_tool_list_includes_file_and_browser_sources() {
-        assert_eq!(tool_names().len(), 57);
+        assert_eq!(tool_names().len(), 62);
+        assert!(tool_names().contains("blue_sensor_scan"));
+        assert!(tool_names().contains("blue_sensor_body"));
         assert!(tool_names().contains("read_file"));
         assert!(tool_names().contains("browser_snapshot"));
         assert!(tool_names().contains("kg_add_candidate"));

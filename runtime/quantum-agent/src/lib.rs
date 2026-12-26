@@ -5,6 +5,7 @@ pub mod artifact;
 pub mod assistant_limits;
 pub mod attack_lookup;
 pub mod bash;
+pub mod blue;
 pub mod browser;
 pub mod budget;
 pub mod dc_v1;

@@ -78,6 +78,7 @@
       "prompt-caching",
       "patch-tool-calls"
     ],
+    "autobot": [],
     "recon": [
       "engagement-context",
       "time-window",

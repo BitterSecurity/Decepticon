@@ -713,6 +713,10 @@
       "tier": "mid",
       "temperature": 0.2
     },
+    "autobot": {
+      "tier": "mid",
+      "temperature": 0.2
+    },
     "postexploit": {
       "tier": "mid",
       "temperature": 0.3
