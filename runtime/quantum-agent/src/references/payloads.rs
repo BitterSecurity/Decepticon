@@ -9,7 +9,7 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{confined_repo, selected_len};
+use super::{confined_repo, default_cache_root, selected_len};
 
 const REPO_SLUG: &str = "payloads-all-the-things";
 const PER_FILE_LIMIT: usize = 40;
@@ -209,14 +209,13 @@ fn merge_payload_rows(repo: &Path) -> Arc<Vec<PayloadBundle>> {
 }
 
 pub fn merged_payloads(root: Option<&Path>) -> Arc<Vec<PayloadBundle>> {
-    if confined_repo(root, REPO_SLUG).is_none() {
+    let root = root.map(Path::to_path_buf).or_else(default_cache_root);
+    let Some(root) = root else {
         return Arc::new(CATALOG.bundled.clone());
-    }
+    };
     loop {
-        if let Some(repo) = confined_repo(root, REPO_SLUG) {
-            let generation = root
-                .map(|root| super::generation::current(root, REPO_SLUG))
-                .unwrap_or_default();
+        if let Some(repo) = confined_repo(Some(&root), REPO_SLUG) {
+            let generation = super::generation::current(&root, REPO_SLUG);
             let cache = CACHE.lock().expect("payload cache mutex");
             if let Some((_, rows)) = cache
                 .entries
@@ -227,11 +226,11 @@ pub fn merged_payloads(root: Option<&Path>) -> Arc<Vec<PayloadBundle>> {
             }
         }
         let Some((repo, generation, rows)) =
-            super::generation::stable_snapshot(root, REPO_SLUG, merge_payload_rows)
+            super::generation::stable_snapshot(Some(&root), REPO_SLUG, merge_payload_rows)
         else {
-            return Arc::new(Vec::new());
+            return Arc::new(CATALOG.bundled.clone());
         };
-        if root.is_some_and(|root| super::generation::current(root, REPO_SLUG) != generation) {
+        if super::generation::current(&root, REPO_SLUG) != generation {
             continue;
         }
         let mut cache = CACHE.lock().expect("payload cache mutex");
@@ -374,6 +373,42 @@ mod tests {
             fs::write(path, text).unwrap();
         }
         root
+    }
+
+    #[test]
+    fn publish_window_does_not_return_bundled_only_payloads() {
+        let root = cached_fixture();
+        let before = merged_payloads(Some(root.path()));
+        assert_eq!(before.len(), 66);
+        let repo = root.path().join(REPO_SLUG);
+        let staging = root.path().join("staging");
+        crate::references::generation::copy_checkout(&repo, &staging).unwrap();
+        let _pause = crate::references::generation::install_publish_window_pause(root.path());
+        let swap_root = root.path().to_path_buf();
+        let swap = std::thread::spawn(move || {
+            crate::references::generation::swap_published(&swap_root, REPO_SLUG, &staging).unwrap();
+        });
+        crate::references::generation::wait_for_publish_window_pause();
+        assert!(!repo.exists());
+        let load_root = root.path().to_path_buf();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let loader = std::thread::spawn(move || {
+            let rows = merged_payloads(Some(&load_root));
+            sender.send(rows.len()).unwrap();
+            rows
+        });
+        assert!(
+            receiver
+                .recv_timeout(std::time::Duration::from_millis(200))
+                .is_err(),
+            "payloads load returned during the publish window"
+        );
+        crate::references::generation::release_publish_window_pause();
+        swap.join().expect("publish swap");
+        let rows = loader.join().expect("payloads load");
+        assert_eq!(rows.len(), 66);
+        assert_ne!(rows.len(), CATALOG.bundled.len());
+        assert!(rows.iter().any(|row| row.payload == "payload-xyz"));
     }
 
     #[test]

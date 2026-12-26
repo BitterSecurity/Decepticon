@@ -81,6 +81,102 @@ fn publishing(root: &Path, slug: &str) -> bool {
         .contains(&(root, slug.to_owned()))
 }
 
+#[cfg(test)]
+struct PublishWindowPause {
+    root: PathBuf,
+    arrived: std::sync::Arc<(Mutex<bool>, Condvar)>,
+    release: std::sync::Arc<(Mutex<bool>, Condvar)>,
+}
+
+#[cfg(test)]
+static PUBLISH_WINDOW_PAUSE: Mutex<Option<PublishWindowPause>> = Mutex::new(None);
+
+#[cfg(test)]
+pub(super) struct PublishWindowPauseGuard;
+
+#[cfg(test)]
+impl Drop for PublishWindowPauseGuard {
+    fn drop(&mut self) {
+        *PUBLISH_WINDOW_PAUSE
+            .lock()
+            .expect("publish window pause mutex") = None;
+    }
+}
+
+#[cfg(test)]
+pub(super) fn install_publish_window_pause(root: &Path) -> PublishWindowPauseGuard {
+    let root = root.canonicalize().expect("publish pause root");
+    *PUBLISH_WINDOW_PAUSE
+        .lock()
+        .expect("publish window pause mutex") = Some(PublishWindowPause {
+        root,
+        arrived: std::sync::Arc::new((Mutex::new(false), Condvar::new())),
+        release: std::sync::Arc::new((Mutex::new(false), Condvar::new())),
+    });
+    PublishWindowPauseGuard
+}
+
+#[cfg(test)]
+pub(super) fn wait_for_publish_window_pause() {
+    let arrived = PUBLISH_WINDOW_PAUSE
+        .lock()
+        .expect("publish window pause mutex")
+        .as_ref()
+        .expect("publish pause installed")
+        .arrived
+        .clone();
+    let (lock, cv) = &*arrived;
+    let mut ready = lock.lock().expect("publish pause arrived");
+    while !*ready {
+        ready = cv.wait(ready).expect("publish pause arrived wait");
+    }
+}
+
+#[cfg(test)]
+pub(super) fn release_publish_window_pause() {
+    let release = PUBLISH_WINDOW_PAUSE
+        .lock()
+        .expect("publish window pause mutex")
+        .as_ref()
+        .expect("publish pause installed")
+        .release
+        .clone();
+    let (lock, cv) = &*release;
+    *lock.lock().expect("publish pause release") = true;
+    cv.notify_all();
+}
+
+#[cfg(test)]
+fn pause_publish_window(root: &Path) {
+    let Some(root) = root.canonicalize().ok() else {
+        return;
+    };
+    let pause = {
+        let guard = PUBLISH_WINDOW_PAUSE
+            .lock()
+            .expect("publish window pause mutex");
+        guard.as_ref().and_then(|pause| {
+            (pause.root == root).then(|| (pause.arrived.clone(), pause.release.clone()))
+        })
+    };
+    let Some((arrived, release)) = pause else {
+        return;
+    };
+    let (arrived_lock, arrived_cv) = &*arrived;
+    *arrived_lock.lock().expect("publish pause arrived") = true;
+    arrived_cv.notify_all();
+    let (release_lock, release_cv) = &*release;
+    let mut released = release_lock.lock().expect("publish pause release");
+    while !*released {
+        released = release_cv
+            .wait(released)
+            .expect("publish pause release wait");
+    }
+}
+
+#[cfg(not(test))]
+fn pause_publish_window(_root: &Path) {}
+
 pub(super) fn wait_until_idle(root: &Path, slug: &str) {
     let Some(canonical) = canonical_root(root) else {
         return;
@@ -170,6 +266,7 @@ pub(super) fn swap_published(root: &Path, slug: &str, staging: &Path) -> Result<
     if published.exists() {
         fs::rename(&published, &retired)
             .map_err(|error| format!("cannot retire published reference: {error}"))?;
+        pause_publish_window(root);
     }
     if let Err(error) = fs::rename(staging, &published) {
         if retired.exists() {
