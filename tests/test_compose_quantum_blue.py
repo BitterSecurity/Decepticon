@@ -18,6 +18,11 @@ def test_quantum_overlay_forwards_blue_vars_without_bs_autobot() -> None:
     assert "uv pip install" not in overlay
 
 
-def test_default_compose_blue_branch_is_unchanged() -> None:
+def test_default_compose_forwards_blue_vars_without_python_install() -> None:
     default = DEFAULT.read_text(encoding="utf-8")
-    assert 'uv pip install --python /app/.venv/bin/python "bs-autobot==0.1.1"' in default
+    assert "DECEPTICON_ENABLE_BLUE: ${DECEPTICON_ENABLE_BLUE:-0}" in default
+    assert "DECEPTICON_BLUE_MODEL: ${DECEPTICON_BLUE_MODEL:-}" in default
+    assert "AUTOBOT_MODEL: ${AUTOBOT_MODEL:-}" in default
+    assert "bs-autobot" not in default
+    assert "uv pip install" not in default
+    assert "langgraph dev" not in default

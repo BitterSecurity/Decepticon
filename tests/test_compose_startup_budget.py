@@ -76,8 +76,9 @@ def test_time_window_resumer_health_probes_the_langgraph_service(tmp_path: Path)
     health = _rendered_services(tmp_path, os.environ.copy())["time-window-resumer"]["healthcheck"]
     probe = " ".join(health["test"])
     assert not health.get("disable")
-    assert "time-window-resume" in probe
-    assert "http://langgraph:2024/ok" in probe
+    assert "decepticon-time-window-resume" in probe
+    assert "python" not in probe
+    assert "curl" not in probe
     assert "localhost" not in probe
 
 

@@ -104,7 +104,7 @@ help:
 	@echo "  make ci-test        pytest fast lane (-n auto -m \"not slow\", no coverage)"
 	@echo "  make ci-test-coverage  pytest with coverage gate (--cov-fail-under=60)"
 	@echo "  make ci-test-coverage-report  pytest fast lane with coverage report (no gate, PR-informational)"
-	@echo "  make test           pytest in container"
+	@echo "  make test           pytest on the host (uv)"
 	@echo "  make test-local     pytest locally (uv sync --dev; takes ARGS=)"
 	@echo "  make lint           Python lint + format check + basedpyright (all levels, local exploratory)"
 	@echo "  make lint-fix       Auto-fix Python lint + format"
@@ -273,7 +273,7 @@ infra:
 # ── Quality gates ────────────────────────────────────────────────
 
 test:
-	$(COMPOSE) exec langgraph python -m pytest $(ARGS)
+	uv run pytest $(ARGS)
 
 test-local:
 	uv run pytest $(ARGS)
@@ -396,10 +396,10 @@ status:
 logs:
 	$(COMPOSE) logs -f $(or $(SVC),langgraph)
 
-## Health checks: KG backend + Neo4j (parity with `decepticon health`).
+## Health checks: Quantum langgraph process + Neo4j.
 health:
-	@$(COMPOSE) exec -T langgraph python -m decepticon.tools.research.health >/dev/null 2>&1 \
-		&& echo "kg:    OK" || (echo "kg:    FAIL" && exit 1)
+	@$(COMPOSE) exec -T langgraph decepticon-quantum-server healthcheck >/dev/null 2>&1 \
+		&& echo "langgraph: OK" || (echo "langgraph: FAIL" && exit 1)
 	@$(COMPOSE) exec -T neo4j cypher-shell -u neo4j -p "$${NEO4J_PASSWORD:?NEO4J_PASSWORD is required - set it in .env (or export it)}" "RETURN 1 AS ok;" >/dev/null 2>&1 \
 		&& echo "neo4j: OK" || (echo "neo4j: FAIL" && exit 1)
 
