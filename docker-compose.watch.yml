@@ -1,4 +1,4 @@
-# docker-compose.watch.yml — hot-reload overrides for development
+# docker-compose.watch.yml: rebuild overrides for development
 #
 # Requires Docker Compose 2.22+ (introduces the `develop.watch` key).
 # Kept separate from docker-compose.yml so OSS users on older Compose
@@ -8,38 +8,23 @@
 #   docker compose -f docker-compose.yml -f docker-compose.watch.yml watch
 #   # or via make:
 #   make dev
+#
+# Service `langgraph` is the historical Compose name for the Quantum
+# server. Rebuild the Quantum image inputs. Do not sync the old Python
+# package trees or rebuild containers/langgraph.Dockerfile.
 services:
   langgraph:
     develop:
       watch:
-        - action: sync
-          # Phase 0 of the core/framework/sdk split relocated the source
-          # tree to packages/decepticon/decepticon/. The Dockerfile
-          # COPY now pulls packages/, and uv sync installs editable from
-          # there — hot-reload mirrors the same path inside the image.
-          # Skills live under packages/decepticon/decepticon/skills,
-          # so this sync covers them too — no dedicated entry needed.
-          path: ./packages/decepticon/decepticon
-          target: /app/packages/decepticon/decepticon
-        - action: sync
-          # decepticon-core changes also live-sync into the editable
-          # install so plugin registry / role registry tweaks land
-          # without a full image rebuild.
-          path: ./packages/decepticon-core/decepticon_core
-          target: /app/packages/decepticon-core/decepticon_core
-        - action: sync
-          path: ./langgraph.json
-          target: /app/langgraph.json
         - action: rebuild
-          # Any workspace pyproject change forces a rebuild — uv sync
-          # must re-resolve the dependency closure.
-          path: ./pyproject.toml
+          path: ./runtime/quantum-agent
         - action: rebuild
-          path: ./packages/decepticon/pyproject.toml
+          # Skills are copied into the Quantum image at /app/skills and
+          # loaded when the process starts. Rebuild so the image stays
+          # the source of those files.
+          path: ./packages/decepticon/decepticon/skills
         - action: rebuild
-          path: ./packages/decepticon-core/pyproject.toml
-        - action: rebuild
-          path: ./containers/langgraph.Dockerfile
+          path: ./containers/quantum-agent.Dockerfile
 
   cli:
     develop:

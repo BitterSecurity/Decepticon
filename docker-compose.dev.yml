@@ -3,30 +3,22 @@
 # Auto-merge behaviour:
 #   - This file is merged with `docker-compose.yml` only when a Makefile
 #     target passes it explicitly (`-f docker-compose.dev.yml`); it is the
-#     contributor convenience layer — `make dev`, `make cli-dev`, the
-#     benchmark harness pick it up via the COMPOSE_DEV/COMPOSE_WATCH vars.
+#     contributor convenience layer. `make dev`, `make cli-dev`, and
+#     `make infra` merge it via the COMPOSE_DEV/COMPOSE_WATCH vars.
 #   - The OSS installer (`scripts/install.sh`) does NOT download this
 #     file, so end users running the launcher (`decepticon start`) get
 #     only the base `docker-compose.yml` from `~/.decepticon/`.
 #
-# Skills ship as package data under `packages/decepticon/decepticon/skills/`
-# and are baked into the LANGGRAPH image via `COPY packages/ packages/` in
-# `containers/langgraph.Dockerfile`. On a repo dev clone (`make dev`), skill
-# edits are hot-reloaded by the `./packages/decepticon/decepticon` sync in
-# `docker-compose.watch.yml` — no dedicated `./skills` bind is needed (the
-# old root `./skills/` directory no longer exists).
+# The merged stack keeps the default Quantum server on service `langgraph`.
+# This overlay does not change image, command, build, or Postgres.
+# Source rebuild rules live in `docker-compose.watch.yml`.
 #
 # Where to put YOUR overrides depends on which stack you are running:
 #   - **Launcher / OSS install** (`decepticon start`): drop a
 #     `docker-compose.override.yml` into `~/.decepticon/`.
-#   - **Repo dev clone** (`make dev`): add langgraph overrides below.
+#   - **Repo dev clone** (`make dev`): add Quantum service overrides below
+#     only when the change is still valid for `decepticon-quantum-server`.
 #
 # See also: docs/proposals/156-compose-architecture.md.
 
-services:
-  langgraph:
-    # Dev stacks restore langgraph hot-reload. The shipped image CMD and
-    # compose command pin --no-reload (#1809); watch syncs source edits in
-    # and the dev server must pick them up without a manual restart.
-    environment:
-      - DECEPTICON_LANGGRAPH_RELOAD=1
+services: {}
