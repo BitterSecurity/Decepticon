@@ -70,6 +70,11 @@ async fn start_from_args(args: &Map<String, Value>) -> Result<String, Fail> {
         .map(|value| python_json(&value))
 }
 
+fn checked_port(port: i64) -> Result<u16, Fail> {
+    u16::try_from(port)
+        .map_err(|_| Fail::Py("OverflowError", "bind(): port must be 0-65535.".into()))
+}
+
 fn parse_host(args: &Map<String, Value>) -> Result<String, Fail> {
     match args.get("host") {
         None => Ok(DEFAULT_HOST.into()),
@@ -86,19 +91,20 @@ fn parse_host(args: &Map<String, Value>) -> Result<String, Fail> {
     }
 }
 
-fn parse_port(args: &Map<String, Value>) -> Result<u16, Fail> {
+fn parse_port(args: &Map<String, Value>) -> Result<i64, Fail> {
     match args.get("port") {
         None => Ok(0),
         Some(Value::Number(number)) => {
-            if let Some(value) = number.as_u64() {
-                return u16::try_from(value).map_err(|_| port_type_error(args.get("port").unwrap()));
-            }
             if let Some(value) = number.as_i64() {
-                return u16::try_from(value).map_err(|_| port_type_error(args.get("port").unwrap()));
+                return Ok(value);
+            }
+            if let Some(value) = number.as_u64() {
+                return i64::try_from(value)
+                    .map_err(|_| port_type_error(&Value::Number(number.clone())));
             }
             if let Some(value) = number.as_f64() {
-                if value.fract() == 0.0 && (0.0..=f64::from(u16::MAX)).contains(&value) {
-                    return Ok(value as u16);
+                if value.fract() == 0.0 {
+                    return Ok(value as i64);
                 }
                 return Err(validation_error(
                     "port",
@@ -111,19 +117,29 @@ fn parse_port(args: &Map<String, Value>) -> Result<u16, Fail> {
             }
             Err(port_type_error(&Value::Number(number.clone())))
         }
-        Some(Value::String(text)) => text.parse::<u16>().map_err(|_| {
-            validation_error(
-                "port",
-                &format!(
-                    "Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value={}, input_type=str]",
-                    pydantic_value(&Value::String(text.clone()))
-                ),
-                PYDANTIC_INT_PARSING,
-            )
-        }),
-        Some(Value::Bool(flag)) => Ok(u16::from(*flag)),
+        Some(Value::String(text)) => parse_port_string(text),
+        Some(Value::Bool(flag)) => Ok(i64::from(*flag)),
         Some(value) => Err(port_type_error(value)),
     }
+}
+
+fn parse_port_string(text: &str) -> Result<i64, Fail> {
+    if let Ok(value) = text.parse::<i64>() {
+        return Ok(value);
+    }
+    if let Ok(value) = text.parse::<f64>()
+        && value.fract() == 0.0
+    {
+        return Ok(value as i64);
+    }
+    Err(validation_error(
+        "port",
+        &format!(
+            "Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value={}, input_type=str]",
+            pydantic_value(&Value::String(text.into()))
+        ),
+        PYDANTIC_INT_PARSING,
+    ))
 }
 
 fn port_type_error(value: &Value) -> Fail {
@@ -173,16 +189,12 @@ fn pydantic_value(value: &Value) -> String {
     }
 }
 
-pub async fn start_viewer(host: &str, port: u16) -> Result<Value, Fail> {
-    if !is_loopback_host(host) {
-        return Err(Fail::Py(
-            "ValueError",
-            format!("viewer bind is limited to loopback addresses, got {host}"),
-        ));
-    }
+pub async fn start_viewer(host: &str, port: i64) -> Result<Value, Fail> {
+    let port = checked_port(port)?;
+    let bind_host = bind_host(host)?;
     let workspace = workspace_path();
     let token = random_token()?;
-    let listener = tokio::net::TcpListener::bind((host, port))
+    let listener = tokio::net::TcpListener::bind((bind_host.as_str(), port))
         .await
         .map_err(bind_error)?;
     let actual_port = listener.local_addr().map_err(bind_error)?.port();
@@ -213,13 +225,27 @@ pub async fn start_viewer(host: &str, port: u16) -> Result<Value, Fail> {
     }))
 }
 
-fn is_loopback_host(host: &str) -> bool {
+fn bind_host(host: &str) -> Result<String, Fail> {
     if host.eq_ignore_ascii_case("localhost") {
-        return true;
+        return Ok(DEFAULT_HOST.into());
     }
-    host.parse::<IpAddr>()
-        .map(|address| address.is_loopback())
-        .unwrap_or(false)
+    if host.is_empty() || host == "0.0.0.0" || host == "::" {
+        return Err(Fail::Py(
+            "ValueError",
+            format!("viewer bind is limited to loopback addresses, got {host}"),
+        ));
+    }
+    match host.parse::<IpAddr>() {
+        Ok(address) if address.is_loopback() => Ok(host.into()),
+        Ok(_) => Err(Fail::Py(
+            "ValueError",
+            format!("viewer bind is limited to loopback addresses, got {host}"),
+        )),
+        Err(_) => Err(Fail::Py(
+            "OSError",
+            "[Errno 99] Cannot assign requested address".into(),
+        )),
+    }
 }
 
 fn workspace_path() -> PathBuf {
@@ -819,7 +845,7 @@ mod tests {
     async fn bind_failures_match_python_and_reject_public_hosts() {
         let env = WorkspaceEnv::new();
         let started = start_viewer("127.0.0.1", 0).await.unwrap();
-        let port = started["port"].as_u64().unwrap() as u16;
+        let port = started["port"].as_i64().unwrap();
         let reused = start_viewer("127.0.0.1", port).await.unwrap_err();
         match reused {
             Fail::Py(kind, message) => {
@@ -838,9 +864,53 @@ mod tests {
         }
         let bad_host = start_viewer("not-a-host", 0).await.unwrap_err();
         match bad_host {
-            Fail::Py(kind, _) => assert_eq!(kind, "ValueError"),
+            Fail::Py(kind, message) => {
+                assert_eq!(kind, "OSError");
+                assert!(message.contains("Cannot assign requested address"));
+            }
             other => panic!("unexpected {other:?}"),
         }
+        let overflow = start_viewer("127.0.0.1", -1).await.unwrap_err();
+        match overflow {
+            Fail::Py(kind, message) => {
+                assert_eq!(kind, "OverflowError");
+                assert_eq!(message, "bind(): port must be 0-65535.");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        let overflow_high = start_viewer("127.0.0.1", 65536).await.unwrap_err();
+        match overflow_high {
+            Fail::Py(kind, message) => {
+                assert_eq!(kind, "OverflowError");
+                assert_eq!(message, "bind(): port must be 0-65535.");
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        let mut coerced = Map::new();
+        coerced.insert("host".into(), json!("127.0.0.1"));
+        coerced.insert("port".into(), json!("1.0"));
+        let privileged = start_from_args(&coerced).await.unwrap_err();
+        match privileged {
+            Fail::Py(kind, message) => {
+                assert_eq!(kind, "PermissionError");
+                assert!(message.contains("Permission denied"));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        let localhost = start_viewer("localhost", 0).await.unwrap();
+        assert_eq!(localhost["host"], "localhost");
+        let local_port = localhost["port"].as_u64().unwrap();
+        let token = localhost["token"].as_str().unwrap();
+        let (ipv4_status, _, _) = get(&format!(
+            "http://127.0.0.1:{local_port}/api/status?token={token}"
+        ))
+        .await;
+        assert_eq!(ipv4_status, 200);
+        let (name_status, _, _) = get(&format!(
+            "http://localhost:{local_port}/api/status?token={token}"
+        ))
+        .await;
+        assert_eq!(name_status, 200);
         let _ = env;
     }
 
@@ -920,5 +990,7 @@ mod tests {
             }
             other => panic!("unexpected {other:?}"),
         }
+        args.insert("port".into(), json!("1.0"));
+        assert_eq!(parse_port(&args).unwrap(), 1);
     }
 }
