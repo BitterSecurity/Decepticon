@@ -427,7 +427,7 @@ async fn sandbox_runner(
         },
         Ok(Err(error)) => CommandResult {
             stdout: String::new(),
-            stderr: format!("{POC_ERR_SANDBOX} {error}"),
+            stderr: format!("{POC_ERR_SANDBOX} RuntimeError: {error}"),
             code: -1,
         },
         Ok(Ok(output)) => {
