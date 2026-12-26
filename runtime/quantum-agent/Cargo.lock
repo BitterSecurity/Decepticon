@@ -857,6 +857,7 @@ dependencies = [
  "prost-types",
  "quantum-agent-api",
  "quantum-agent-checkpoint",
+ "quantum-agent-checkpoint-postgres",
  "quantum-agent-checkpoint-sqlite",
  "quantum-agent-harness",
  "quantum-agent-sdk",
