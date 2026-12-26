@@ -77,6 +77,11 @@ impl Error {
             format!("{op} {}: {}", path.display(), errno_text(err)),
         )
     }
+
+    /// The text for an operation on two paths: `rename /a /b: permission denied`.
+    pub fn link(op: &str, from: &Path, to: &Path, err: &io::Error) -> Self {
+        Self::file(&format!("{op} {}", from.display()), to, err)
+    }
 }
 
 impl fmt::Display for Error {
@@ -123,6 +128,12 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<Vec<u8>> {
     let mut data = Vec::new();
     io::Read::read_to_end(&mut file, &mut data).map_err(|err| Error::file("read", path, &err))?;
     Ok(data)
+}
+
+/// `os.Rename`.
+pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<()> {
+    let (from, to) = (from.as_ref(), to.as_ref());
+    std::fs::rename(from, to).map_err(|err| Error::link("rename", from, to, &err))
 }
 
 /// `os.WriteFile`: truncates an existing file and keeps its mode.

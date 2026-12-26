@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ansi::sgr;
 use profile::{Environ, Profile};
 use style::Style;
-pub use theme::{decepticon_theme, run_field};
+pub use theme::{Question, decepticon_theme, run_field};
 
 pub const COLOR_GROUND: &str = "#101010";
 pub const COLOR_SURFACE: &str = "#1c1c1c";
