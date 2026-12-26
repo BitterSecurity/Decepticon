@@ -3048,29 +3048,46 @@ async fn budget_exhausted_fail_closed_paths_write_no_receipt() {
     let (root, backend) = filesystem_workspace();
     let (_prepared, report_uuid, _) =
         prepare_budget_close(&saver, thread, backend.clone(), Some(root.path()), 1).await;
-    for disposition in ["goal_met", "operator_stopped"] {
-        let id = format!("finalize-{disposition}");
-        let blocked = invoke_turn(
-            &saver,
-            thread,
-            backend.clone(),
-            idle_specialist(backend.clone()),
-            "finalize with a remaining unavailable disposition",
-            vec![finalize_disposition_call(
-                &report_uuid,
-                1,
-                "Runtime dispatch limit reached without a High finding",
-                disposition,
-                &id,
-            )],
-        )
-        .await;
-        assert_eq!(
-            tool_body(&blocked, &id),
-            format!("finalize_search disposition '{disposition}' is not yet available")
-        );
-        assert_no_receipt(&blocked);
-    }
+    let goal = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize goal_met without a qualifying finding",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "goal_met",
+            "finalize-goal-met",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&goal, "finalize-goal-met"),
+        "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (no qualifying verified High/Critical finding)"
+    );
+    assert_no_receipt(&goal);
+    let stopped = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize with a remaining unavailable disposition",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Runtime dispatch limit reached without a High finding",
+            "operator_stopped",
+            "finalize-operator_stopped",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&stopped, "finalize-operator_stopped"),
+        "finalize_search disposition 'operator_stopped' is not yet available"
+    );
+    assert_no_receipt(&stopped);
 }
 
 #[tokio::test]
@@ -3777,29 +3794,46 @@ async fn blocked_fail_closed_paths_write_no_receipt() {
     let (root, backend) = filesystem_workspace();
     let (_prepared, report_uuid, _) =
         prepare_blocked_close(&saver, thread, backend.clone(), Some(root.path())).await;
-    for disposition in ["goal_met", "operator_stopped"] {
-        let id = format!("finalize-blocked-{disposition}");
-        let unavailable = invoke_turn(
-            &saver,
-            thread,
-            backend.clone(),
-            idle_specialist(backend.clone()),
-            "finalize with a remaining unavailable disposition",
-            vec![finalize_disposition_call(
-                &report_uuid,
-                1,
-                "The reviewed objective is blocked by missing infrastructure",
-                disposition,
-                &id,
-            )],
-        )
-        .await;
-        assert_eq!(
-            tool_body(&unavailable, &id),
-            format!("finalize_search disposition '{disposition}' is not yet available")
-        );
-        assert_no_receipt(&unavailable);
-    }
+    let goal = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize goal_met on a blocked search",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "goal_met",
+            "finalize-blocked-goal-met",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&goal, "finalize-blocked-goal-met"),
+        "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (no qualifying verified High/Critical finding; OPPLAN still has blocked objective(s))"
+    );
+    assert_no_receipt(&goal);
+    let unavailable = invoke_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize with a remaining unavailable disposition",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed objective is blocked by missing infrastructure",
+            "operator_stopped",
+            "finalize-blocked-operator_stopped",
+        )],
+    )
+    .await;
+    assert_eq!(
+        tool_body(&unavailable, "finalize-blocked-operator_stopped"),
+        "finalize_search disposition 'operator_stopped' is not yet available"
+    );
+    assert_no_receipt(&unavailable);
 }
 
 fn qualifying_finding_markdown() -> String {
@@ -4417,7 +4451,30 @@ async fn verified_search_exhausted_keeps_remaining_dispositions_unavailable() {
     let saver = Saver::memory();
     let (_prepared, report_uuid) =
         prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
-    for disposition in ["goal_met", "operator_stopped"] {
+    let goal = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "finalize goal_met without pinning the qualifying finding",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "The reviewed alternative was refuted",
+            "goal_met",
+            "finalize-qualifying-goal_met",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&goal, "finalize-qualifying-goal_met"),
+        format!(
+            "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (assessment report does not pin latest revision of qualifying finding(s): {DOCUMENT_UUID})"
+        )
+    );
+    assert_no_receipt(&goal);
+    for disposition in ["operator_stopped"] {
         let id = format!("finalize-qualifying-{disposition}");
         let unavailable = invoke_scoped_turn(
             &saver,
@@ -4495,4 +4552,288 @@ async fn other_run_verifier_omits_uuid_and_still_closes() {
     assert_eq!(response["status"], "success");
     let receipt: Value = serde_json::from_str(response["content"].as_str().unwrap()).unwrap();
     assert_eq!(receipt["goal_finding_uuids"], json!([]));
+}
+
+async fn pin_finding_in_report(
+    saver: &Saver,
+    thread: &str,
+    backend: BackendRef,
+    prepared: &Value,
+    report_uuid: &str,
+) -> Value {
+    let registry: Value =
+        serde_json::from_str(prepared["artifact_registry"].as_str().unwrap()).unwrap();
+    let finding = &registry["artifacts"][DOCUMENT_UUID];
+    let revision = finding["revisions"].as_array().unwrap().len() as u64;
+    let content_hash = finding["revisions"].as_array().unwrap().last().unwrap()["content_hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let report = &registry["artifacts"][report_uuid];
+    let draft_version = report["draft_version"].as_u64().unwrap();
+    let expected_revision = report["revisions"].as_array().unwrap().len() as u64;
+    let mut links = report["draft"]["links"].as_array().cloned().unwrap();
+    links.push(json!({
+        "relation": "reports",
+        "document_uuid": DOCUMENT_UUID,
+        "revision": revision,
+        "content_hash": content_hash
+    }));
+    let edited = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "pin the qualifying finding in the report",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "edit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_draft_version": draft_version,
+                    "draft": {
+                        "kind": "assessment_report",
+                        "title": "Assessment",
+                        "slug": "security-assessment-report",
+                        "body": "Independent High finding and remaining reviewed work.",
+                        "links": links
+                    }
+                }),
+                "edit-goal-report",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&edited, "edit-goal-report")["status"],
+        "success"
+    );
+    let committed = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "commit the pinned assessment report",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "commit_artifact",
+                json!({
+                    "document_uuid": report_uuid,
+                    "expected_revision": expected_revision,
+                    "operation_key": "commit-goal-report",
+                    "reason": "pin qualifying finding"
+                }),
+                "commit-goal-report",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&committed, "commit-goal-report")["status"],
+        "success"
+    );
+    let published = invoke_scoped_turn(
+        saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "publish the pinned report",
+        vec![
+            quantum_agent_harness::quantum_agent_llm::messages::ToolCall::new(
+                "publish_artifacts",
+                json!({}),
+                "publish-goal-report",
+            ),
+        ],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_response(&published, "publish-goal-report")["status"],
+        "success"
+    );
+    published
+}
+
+async fn clear_objectives(saver: &Saver, thread: &str) {
+    let seed = Arc::new(seed_graph());
+    update_state(
+        &seed,
+        saver,
+        thread,
+        None,
+        Some(NodeOut::Update(vec![(
+            "objectives".into(),
+            CVal::json(json!([])),
+        )])),
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn verified_finding_closes_goal_met() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-goal-met";
+    let saver = Saver::memory();
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let published =
+        pin_finding_in_report(&saver, thread, backend.clone(), &prepared, &report_uuid).await;
+    let files_before = published.get("files").cloned();
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close the search as goal_met",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Independent High finding and completed mandatory work",
+            "goal_met",
+            "finalize-goal-met",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_qualifying_receipt(
+        &closed,
+        "finalize-goal-met",
+        "goal_met",
+        "Independent High finding and completed mandatory work",
+        &report_uuid,
+    );
+    assert_eq!(closed.get("files"), files_before.as_ref());
+}
+
+#[tokio::test]
+async fn goal_met_runs_shared_gates_before_disposition_checks() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-goal-met-stale-revision";
+    let saver = Saver::memory();
+    let (_prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    let closed = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "finalize goal_met with a stale plan revision",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            0,
+            "Independent High finding and completed mandatory work",
+            "goal_met",
+            "finalize-goal-met-stale",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&closed, "finalize-goal-met-stale"),
+        "Review current OPPLAN before finalization"
+    );
+    assert_no_receipt(&closed);
+}
+
+#[tokio::test]
+async fn goal_met_fail_closed_paths_write_no_receipt() {
+    let root = tempfile::tempdir().unwrap();
+    let backend: BackendRef = Arc::new(EngagementBackend::new(
+        Arc::new(FilesystemBackend::new(root.path(), true)),
+        false,
+    ));
+    let thread = "receipt-goal-met-empty-opplan";
+    let saver = Saver::memory();
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    pin_finding_in_report(&saver, thread, backend.clone(), &prepared, &report_uuid).await;
+    clear_objectives(&saver, thread).await;
+    let empty = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "close goal_met with no OPPLAN objectives",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Independent High finding and completed mandatory work",
+            "goal_met",
+            "finalize-goal-empty",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&empty, "finalize-goal-empty"),
+        "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (OPPLAN has no objectives)"
+    );
+    assert_no_receipt(&empty);
+
+    let thread = "receipt-goal-met-blocked";
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    pin_finding_in_report(&saver, thread, backend.clone(), &prepared, &report_uuid).await;
+    set_objective_status(&saver, thread, OBJECTIVE, "blocked").await;
+    let blocked = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend.clone()),
+        "close goal_met with a blocked objective",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Independent High finding and completed mandatory work",
+            "goal_met",
+            "finalize-goal-blocked",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&blocked, "finalize-goal-blocked"),
+        "Goal requires verified High/Critical and completed mandatory coverage; unresolved work is not success (OPPLAN still has blocked objective(s))"
+    );
+    assert_no_receipt(&blocked);
+
+    let thread = "receipt-goal-met-missing-bytes";
+    let (prepared, report_uuid) =
+        prepare_verified_close(&saver, thread, backend.clone(), root.path(), None, true).await;
+    pin_finding_in_report(&saver, thread, backend.clone(), &prepared, &report_uuid).await;
+    std::fs::remove_file(root.path().join("workspace/run-a").join(EVIDENCE_PATH)).unwrap();
+    let missing = invoke_scoped_turn(
+        &saver,
+        thread,
+        backend.clone(),
+        idle_specialist(backend),
+        "close goal_met after deleting evidence",
+        vec![finalize_disposition_call(
+            &report_uuid,
+            1,
+            "Independent High finding and completed mandatory work",
+            "goal_met",
+            "finalize-goal-missing",
+        )],
+        Some(SCOPE),
+    )
+    .await;
+    assert_eq!(
+        tool_body(&missing, "finalize-goal-missing"),
+        format!("Missing exact evidence bytes: {EVIDENCE_PATH}")
+    );
+    assert_no_receipt(&missing);
 }
