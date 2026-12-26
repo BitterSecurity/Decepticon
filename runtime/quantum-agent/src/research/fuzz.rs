@@ -209,11 +209,21 @@ pub fn fuzz_harness(engine: &str, target: &str, entry: &str) -> String {
     }
 }
 
-fn required_str<'a>(args: &'a Map<String, Value>, name: &str) -> Result<&'a str, Fail> {
+fn required_str<'a>(
+    args: &'a Map<String, Value>,
+    name: &str,
+    errors: &mut Vec<String>,
+) -> Option<&'a str> {
     match args.get(name) {
-        Some(Value::String(value)) => Ok(value),
-        Some(value) => Err(string_type_error(name, value)),
-        None => Err(missing_error(name, args)),
+        Some(Value::String(value)) => Some(value),
+        Some(value) => {
+            errors.push(string_type_error(name, value));
+            None
+        }
+        None => {
+            errors.push(missing_error(name, args));
+            None
+        }
     }
 }
 
@@ -221,55 +231,76 @@ fn optional_str<'a>(
     args: &'a Map<String, Value>,
     name: &str,
     default: &'a str,
-) -> Result<&'a str, Fail> {
+    errors: &mut Vec<String>,
+) -> Option<&'a str> {
     match args.get(name) {
-        None => Ok(default),
-        Some(Value::String(value)) => Ok(value),
-        Some(value) => Err(string_type_error(name, value)),
+        None => Some(default),
+        Some(Value::String(value)) => Some(value),
+        Some(value) => {
+            errors.push(string_type_error(name, value));
+            None
+        }
     }
 }
 
-fn missing_error(name: &str, args: &Map<String, Value>) -> Fail {
-    Fail::Py(
-        "ValidationError",
-        format!(
-            "1 validation error for {TOOL}\n{name}\n  Field required [type=missing, input_value={}, input_type=dict]",
-            pydantic_dict(args)
-        ),
+fn missing_error(name: &str, args: &Map<String, Value>) -> String {
+    format!(
+        "{name}\n  Field required [type=missing, input_value={}, input_type=dict]",
+        python_repr(&Value::Object(args.clone()))
     )
 }
 
-fn string_type_error(name: &str, value: &Value) -> Fail {
-    Fail::Py(
-        "ValidationError",
-        format!(
-            "1 validation error for {TOOL}\n{name}\n  Input should be a valid string [type=string_type, input_value={}, input_type={}]",
-            fail_input(value),
-            fail_type(value)
-        ),
+fn string_type_error(name: &str, value: &Value) -> String {
+    format!(
+        "{name}\n  Input should be a valid string [type=string_type, input_value={}, input_type={}]",
+        python_repr(value),
+        fail_type(value)
     )
 }
 
-fn pydantic_dict(args: &Map<String, Value>) -> String {
-    if args.is_empty() {
-        return "{}".into();
-    }
-    let mut parts = Vec::new();
-    for (key, value) in args {
-        parts.push(format!("'{key}': {}", fail_input(value)));
-    }
-    format!("{{{}}}", parts.join(", "))
-}
-
-fn fail_input(value: &Value) -> String {
+fn python_repr(value: &Value) -> String {
     match value {
         Value::Null => "None".into(),
         Value::Bool(true) => "True".into(),
         Value::Bool(false) => "False".into(),
         Value::Number(number) => number.to_string(),
-        Value::String(text) => format!("'{text}'"),
-        other => other.to_string(),
+        Value::String(text) => python_repr_str(text),
+        Value::Array(items) => format!(
+            "[{}]",
+            items.iter().map(python_repr).collect::<Vec<_>>().join(", ")
+        ),
+        Value::Object(map) => format!(
+            "{{{}}}",
+            map.iter()
+                .map(|(key, item)| format!("{}: {}", python_repr_str(key), python_repr(item)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
+}
+
+fn python_repr_str(text: &str) -> String {
+    let quote = if text.contains('\'') && !text.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut out = String::from(quote);
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '\t' => out.push_str("\\t"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
 }
 
 fn fail_type(value: &Value) -> &'static str {
@@ -284,11 +315,29 @@ fn fail_type(value: &Value) -> &'static str {
     }
 }
 
+fn validation_error(errors: &[String]) -> Fail {
+    let noun = if errors.len() == 1 { "error" } else { "errors" };
+    Fail::Py(
+        "ValidationError",
+        format!(
+            "{} validation {noun} for {TOOL}\n{}",
+            errors.len(),
+            errors.join("\n")
+        ),
+    )
+}
+
 fn call(args: &Map<String, Value>) -> Result<String, Fail> {
-    let engine = required_str(args, "engine")?;
-    let target = required_str(args, "target")?;
-    let entry = optional_str(args, "entry", DEFAULT_ENTRY)?;
-    Ok(fuzz_harness(engine, target, entry))
+    let mut errors = Vec::new();
+    let engine = required_str(args, "engine", &mut errors);
+    let target = required_str(args, "target", &mut errors);
+    let entry = optional_str(args, "entry", DEFAULT_ENTRY, &mut errors);
+    match (engine, target, entry) {
+        (Some(engine), Some(target), Some(entry)) if errors.is_empty() => {
+            Ok(fuzz_harness(engine, target, entry))
+        }
+        _ => Err(validation_error(&errors)),
+    }
 }
 
 pub fn tool() -> ToolRef {
@@ -359,6 +408,16 @@ mod tests {
             Err(Fail::Py(kind, message)) => {
                 assert_eq!(kind, "ValidationError");
                 assert!(message.contains(needle), "{message}");
+            }
+            other => panic!("expected ValidationError, got {other:?}"),
+        }
+    }
+
+    fn expect_validation_body(result: Result<String, Fail>, body: &str) {
+        match result {
+            Err(Fail::Py(kind, message)) => {
+                assert_eq!(kind, "ValidationError");
+                assert_eq!(message, body);
             }
             other => panic!("expected ValidationError, got {other:?}"),
         }
@@ -647,6 +706,54 @@ mod tests {
         )
         .expect("extra arg");
         assert_eq!(parse(&extra)["engine"], "libfuzzer");
+        expect_validation_body(
+            call(json!({}).as_object().unwrap()),
+            "2 validation errors for fuzz_harness\nengine\n  Field required [type=missing, input_value={}, input_type=dict]\ntarget\n  Field required [type=missing, input_value={}, input_type=dict]",
+        );
+        expect_validation_body(
+            call(json!({"engine": 1, "target": 1}).as_object().unwrap()),
+            "2 validation errors for fuzz_harness\nengine\n  Input should be a valid string [type=string_type, input_value=1, input_type=int]\ntarget\n  Input should be a valid string [type=string_type, input_value=1, input_type=int]",
+        );
+        expect_validation_body(
+            call(
+                json!({"engine": "libfuzzer", "target": 1, "entry": 2})
+                    .as_object()
+                    .unwrap(),
+            ),
+            "2 validation errors for fuzz_harness\ntarget\n  Input should be a valid string [type=string_type, input_value=1, input_type=int]\nentry\n  Input should be a valid string [type=string_type, input_value=2, input_type=int]",
+        );
+        expect_validation_body(
+            call(
+                json!({"engine": {"a": 1}, "target": "x"})
+                    .as_object()
+                    .unwrap(),
+            ),
+            "1 validation error for fuzz_harness\nengine\n  Input should be a valid string [type=string_type, input_value={'a': 1}, input_type=dict]",
+        );
+        expect_validation_body(
+            call(
+                json!({"engine": "libfuzzer", "target": ["x"]})
+                    .as_object()
+                    .unwrap(),
+            ),
+            "1 validation error for fuzz_harness\ntarget\n  Input should be a valid string [type=string_type, input_value=['x'], input_type=list]",
+        );
+        expect_validation_body(
+            call(
+                json!({"engine": [1, "a"], "target": "x"})
+                    .as_object()
+                    .unwrap(),
+            ),
+            "1 validation error for fuzz_harness\nengine\n  Input should be a valid string [type=string_type, input_value=[1, 'a'], input_type=list]",
+        );
+        expect_validation_body(
+            call(
+                json!({"engine": [108, 105], "target": "x"})
+                    .as_object()
+                    .unwrap(),
+            ),
+            "1 validation error for fuzz_harness\nengine\n  Input should be a valid string [type=string_type, input_value=[108, 105], input_type=list]",
+        );
     }
 
     #[test]
