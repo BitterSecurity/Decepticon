@@ -1,0 +1,1721 @@
+{
+ "specs": {
+  "plan_attack_chains": {
+   "description": "Enumerate multi-hop exploit chains from entrypoints to crown jewels.\n\nWHEN TO USE: After you've added ENTRYPOINT nodes (exposed public\nsurfaces) and CROWN_JEWEL nodes (bounty-worthy targets) and connected\nvulns between them with ``enables``/``leaks``/``grants`` edges. The\nplanner walks the graph with Dijkstra and returns the cheapest\ncomplete paths.\n\nCOST MODEL: lower is better. Critical vulns shrink cost (0.4x),\nvalidated PoCs shrink further (0.5x), high edge weight grows it.\n\nArgs:\n    max_depth: Max hops per chain (default 8).\n    max_cost: Discard paths exceeding this total cost (default 20).\n    top_k: Return the top-K cheapest chains (default 10).\n    promote: If true, persist each computed chain as a ``chain`` node\n        in the graph so future queries can reference it.\n\nReturns:\n    JSON list of chains with entrypoint, crown jewel, hop sequence,\n    and total cost.",
+   "properties": {
+    "max_depth": {
+     "type": "integer",
+     "default": 8
+    },
+    "max_cost": {
+     "type": "number",
+     "default": 20.0
+    },
+    "top_k": {
+     "type": "integer",
+     "default": 10
+    },
+    "promote": {
+     "type": "boolean",
+     "default": false
+    }
+   },
+   "required": null
+  },
+  "suggest_objectives_from_chains": {
+   "description": "Convert top-ranked attack chains into OPPLAN-ready objective drafts.\n\nThis does not mutate OPPLAN; it returns draft payloads for the\norchestrator's `commit_opplan` tool.",
+   "properties": {
+    "top_k": {
+     "type": "integer",
+     "default": 5
+    },
+    "max_depth": {
+     "type": "integer",
+     "default": 8
+    },
+    "max_cost": {
+     "type": "number",
+     "default": 20.0
+    }
+   },
+   "required": null
+  }
+ },
+ "cypher": {},
+ "cases": [
+  {
+   "tool": "plan_attack_chains",
+   "name": "chains",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     },
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "X",
+      "total_cost": 2.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": "k1",
+        "label": "key",
+        "kind": "Credential"
+       },
+       {
+        "id": null,
+        "label": "X",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 2,\n  \"promoted\": [],\n  \"chains\": [\n    {\n      \"entrypoint\": \"Login\",\n      \"crown_jewel\": \"Billing DB\",\n      \"total_cost\": 1.124,\n      \"length\": 2,\n      \"steps\": [\n        {\n          \"node_id\": \"v1\",\n          \"node_label\": \"SQLi\",\n          \"node_kind\": \"Vulnerability\",\n          \"edge_kind\": \"HAS_VULN\",\n          \"hop_cost\": 0.123\n        },\n        {\n          \"node_id\": null,\n          \"node_label\": \"Billing DB\",\n          \"node_kind\": \"\",\n          \"edge_kind\": \"ENABLES\",\n          \"hop_cost\": 1.0\n        }\n      ]\n    },\n    {\n      \"entrypoint\": \"Portal\",\n      \"crown_jewel\": \"X\",\n      \"total_cost\": 2.5,\n      \"length\": 2,\n      \"steps\": [\n        {\n          \"node_id\": \"k1\",\n          \"node_label\": \"key\",\n          \"node_kind\": \"Credential\",\n          \"edge_kind\": \"LEADS_TO\",\n          \"hop_cost\": 1.0\n        },\n        {\n          \"node_id\": null,\n          \"node_label\": \"X\",\n          \"node_kind\": \"\",\n          \"edge_kind\": \"\",\n          \"hop_cost\": 1.0\n        }\n      ]\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "nothing found",
+   "args": {},
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"count\": 0,\n  \"promoted\": [],\n  \"chains\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "other limits and engagement",
+   "args": {
+    "max_depth": "3",
+    "max_cost": 5,
+    "top_k": 2
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "Domain Controller",
+      "total_cost": 0,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": "Y",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 0
+       }
+      ]
+     }
+    ]
+   ],
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"count\": 1,\n  \"promoted\": [],\n  \"chains\": [\n    {\n      \"entrypoint\": \"Portal\",\n      \"crown_jewel\": \"Domain Controller\",\n      \"total_cost\": 0.0,\n      \"length\": 1,\n      \"steps\": [\n        {\n          \"node_id\": null,\n          \"node_label\": \"Y\",\n          \"node_kind\": \"\",\n          \"edge_kind\": \"LEADS_TO\",\n          \"hop_cost\": 0.0\n        }\n      ]\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 3\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 2\n    ",
+       "params": {
+        "max_cost": 5.0,
+        "engagement": "acme"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "no apoc, fallback finds a path",
+   "args": {},
+   "files": {},
+   "rows": [
+    "no such procedure",
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 1,\n  \"promoted\": [],\n  \"chains\": [\n    {\n      \"entrypoint\": \"Login\",\n      \"crown_jewel\": \"Billing DB\",\n      \"total_cost\": 1.124,\n      \"length\": 2,\n      \"steps\": [\n        {\n          \"node_id\": \"v1\",\n          \"node_label\": \"SQLi\",\n          \"node_kind\": \"Vulnerability\",\n          \"edge_kind\": \"HAS_VULN\",\n          \"hop_cost\": 0.123\n        },\n        {\n          \"node_id\": null,\n          \"node_label\": \"Billing DB\",\n          \"node_kind\": \"\",\n          \"edge_kind\": \"ENABLES\",\n          \"hop_cost\": 1.0\n        }\n      ]\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    MATCH path = shortestPath((entry)-[:EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO*..8]->(crown))\n    WITH entry, crown, path,\n         reduce(c = 0.0, r IN relationships(path) | c + coalesce(r.cost, 1.0)) AS total_cost\n    WHERE total_cost <= $max_cost\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY total_cost ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "both searches fail",
+   "args": {},
+   "files": {},
+   "rows": [
+    "no such procedure",
+    "down"
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 0,\n  \"promoted\": [],\n  \"chains\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    MATCH path = shortestPath((entry)-[:EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO*..8]->(crown))\n    WITH entry, crown, path,\n         reduce(c = 0.0, r IN relationships(path) | c + coalesce(r.cost, 1.0)) AS total_cost\n    WHERE total_cost <= $max_cost\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY total_cost ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "promotion is refused",
+   "args": {
+    "promote": true
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "raises": "ClientError",
+    "message": "{neo4j_code: Neo.ClientError.Statement.AccessMode} {message: Writing in read access mode not allowed. Attempted write to neo4j} {gql_status: 50N42} {gql_status_description: error: general processing exception - unexpected error. Unexpected error has occurred. See debug log for details.}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n    MERGE (ap:AttackPath {id: $id, engagement: $engagement})\n    SET ap.key = $key,\n        ap.label = $label,\n        ap.kind = 'AttackPath',\n        ap.total_cost = $total_cost,\n        ap.length = $length,\n        ap.validated = false,\n        ap.created_at = coalesce(ap.created_at, $now),\n        ap.updated_at = $now\n\n    WITH ap\n\n    MATCH (entry {id: $entry_id, engagement: $engagement})\n    MERGE (ap)-[:STARTS_AT {engagement: $engagement}]->(entry)\n\n    WITH ap\n\n    MATCH (crown {id: $crown_id, engagement: $engagement})\n    MERGE (ap)-[:REACHES {engagement: $engagement}]->(crown)\n    ",
+       "params": {
+        "id": "7a7dbda1bfecddea",
+        "key": "chain::e1::c1",
+        "label": "cost=1.12 len=2 Login → SQLi → Billing DB",
+        "total_cost": 1.124,
+        "length": 2,
+        "entry_id": "e1",
+        "crown_id": "c1",
+        "now": "<time>",
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "promotion of nothing",
+   "args": {
+    "promote": true
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"count\": 0,\n  \"promoted\": [],\n  \"chains\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "promotion on a writable session",
+   "args": {
+    "promote": "yes"
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     },
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "X",
+      "total_cost": 2.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": "k1",
+        "label": "key",
+        "kind": "Credential"
+       },
+       {
+        "id": null,
+        "label": "X",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     }
+    ]
+   ],
+   "writable": true,
+   "expected": {
+    "reply": "{\n  \"count\": 2,\n  \"promoted\": [\n    \"7a7dbda1bfecddea\",\n    \"3808400a690dfd6a\"\n  ],\n  \"chains\": [\n    {\n      \"entrypoint\": \"Login\",\n      \"crown_jewel\": \"Billing DB\",\n      \"total_cost\": 1.124,\n      \"length\": 2,\n      \"steps\": [\n        {\n          \"node_id\": \"v1\",\n          \"node_label\": \"SQLi\",\n          \"node_kind\": \"Vulnerability\",\n          \"edge_kind\": \"HAS_VULN\",\n          \"hop_cost\": 0.123\n        },\n        {\n          \"node_id\": null,\n          \"node_label\": \"Billing DB\",\n          \"node_kind\": \"\",\n          \"edge_kind\": \"ENABLES\",\n          \"hop_cost\": 1.0\n        }\n      ]\n    },\n    {\n      \"entrypoint\": \"Portal\",\n      \"crown_jewel\": \"X\",\n      \"total_cost\": 2.5,\n      \"length\": 2,\n      \"steps\": [\n        {\n          \"node_id\": \"k1\",\n          \"node_label\": \"key\",\n          \"node_kind\": \"Credential\",\n          \"edge_kind\": \"LEADS_TO\",\n          \"hop_cost\": 1.0\n        },\n        {\n          \"node_id\": null,\n          \"node_label\": \"X\",\n          \"node_kind\": \"\",\n          \"edge_kind\": \"\",\n          \"hop_cost\": 1.0\n        }\n      ]\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n    MERGE (ap:AttackPath {id: $id, engagement: $engagement})\n    SET ap.key = $key,\n        ap.label = $label,\n        ap.kind = 'AttackPath',\n        ap.total_cost = $total_cost,\n        ap.length = $length,\n        ap.validated = false,\n        ap.created_at = coalesce(ap.created_at, $now),\n        ap.updated_at = $now\n\n    WITH ap\n\n    MATCH (entry {id: $entry_id, engagement: $engagement})\n    MERGE (ap)-[:STARTS_AT {engagement: $engagement}]->(entry)\n\n    WITH ap\n\n    MATCH (crown {id: $crown_id, engagement: $engagement})\n    MERGE (ap)-[:REACHES {engagement: $engagement}]->(crown)\n    ",
+       "params": {
+        "id": "7a7dbda1bfecddea",
+        "key": "chain::e1::c1",
+        "label": "cost=1.12 len=2 Login → SQLi → Billing DB",
+        "total_cost": 1.124,
+        "length": 2,
+        "entry_id": "e1",
+        "crown_id": "c1",
+        "now": "<time>",
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        MATCH (ap:AttackPath {id: $ap_id, engagement: $engagement}),\n              (n {id: $node_id, engagement: $engagement})\n        MERGE (ap)-[s:STEP {order: $order, engagement: $engagement}]->(n)\n        ",
+       "params": {
+        "ap_id": "7a7dbda1bfecddea",
+        "node_id": "v1",
+        "order": 0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        MATCH (ap:AttackPath {id: $ap_id, engagement: $engagement}),\n              (n {id: $node_id, engagement: $engagement})\n        MERGE (ap)-[s:STEP {order: $order, engagement: $engagement}]->(n)\n        ",
+       "params": {
+        "ap_id": "7a7dbda1bfecddea",
+        "node_id": null,
+        "order": 1,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n    MERGE (ap:AttackPath {id: $id, engagement: $engagement})\n    SET ap.key = $key,\n        ap.label = $label,\n        ap.kind = 'AttackPath',\n        ap.total_cost = $total_cost,\n        ap.length = $length,\n        ap.validated = false,\n        ap.created_at = coalesce(ap.created_at, $now),\n        ap.updated_at = $now\n\n    WITH ap\n\n    MATCH (entry {id: $entry_id, engagement: $engagement})\n    MERGE (ap)-[:STARTS_AT {engagement: $engagement}]->(entry)\n\n    WITH ap\n\n    MATCH (crown {id: $crown_id, engagement: $engagement})\n    MERGE (ap)-[:REACHES {engagement: $engagement}]->(crown)\n    ",
+       "params": {
+        "id": "3808400a690dfd6a",
+        "key": "chain::None::None",
+        "label": "cost=2.50 len=2 Portal → key → X",
+        "total_cost": 2.5,
+        "length": 2,
+        "entry_id": null,
+        "crown_id": null,
+        "now": "<time>",
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        MATCH (ap:AttackPath {id: $ap_id, engagement: $engagement}),\n              (n {id: $node_id, engagement: $engagement})\n        MERGE (ap)-[s:STEP {order: $order, engagement: $engagement}]->(n)\n        ",
+       "params": {
+        "ap_id": "3808400a690dfd6a",
+        "node_id": "k1",
+        "order": 0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        MATCH (ap:AttackPath {id: $ap_id, engagement: $engagement}),\n              (n {id: $node_id, engagement: $engagement})\n        MERGE (ap)-[s:STEP {order: $order, engagement: $engagement}]->(n)\n        ",
+       "params": {
+        "ap_id": "3808400a690dfd6a",
+        "node_id": null,
+        "order": 1,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "promotion without a label",
+   "args": {
+    "promote": true
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Login",
+      "crown_id": null,
+      "crown_label": "Billing DB",
+      "total_cost": 1.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "a",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": null,
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     }
+    ]
+   ],
+   "writable": true,
+   "expected": {
+    "raises": "TypeError",
+    "message": "sequence item 1: expected str instance, NoneType found",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "path without nodes",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Login",
+      "crown_id": null,
+      "crown_label": "Billing DB",
+      "total_cost": 1.5,
+      "path_nodes": [],
+      "path_edges": []
+     },
+     {}
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 2,\n  \"promoted\": [],\n  \"chains\": [\n    {\n      \"entrypoint\": \"Login\",\n      \"crown_jewel\": \"Billing DB\",\n      \"total_cost\": 1.5,\n      \"length\": 0,\n      \"steps\": []\n    },\n    {\n      \"entrypoint\": \"\",\n      \"crown_jewel\": \"\",\n      \"total_cost\": 0.0,\n      \"length\": 0,\n      \"steps\": []\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "cost is missing",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Login",
+      "crown_id": null,
+      "crown_label": "Billing DB",
+      "total_cost": null,
+      "path_nodes": [],
+      "path_edges": []
+     }
+    ]
+   ],
+   "expected": {
+    "raises": "TypeError",
+    "message": "float() argument must be a string or a real number, not 'NoneType'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "hop cost is null",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Login",
+      "crown_id": null,
+      "crown_label": "Billing DB",
+      "total_cost": 1.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "a",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": "b",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "cost": null
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "raises": "TypeError",
+    "message": "float() argument must be a string or a real number, not 'NoneType'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 10\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "backend not configured",
+   "args": {},
+   "files": {},
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "raises": "KGStoreConfigError",
+    "message": "KGStore missing required env vars: DECEPTICON_NEO4J_URI",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "plan_attack_chains",
+   "name": "wrong type",
+   "args": {
+    "top_k": "many"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for plan_attack_chains\ntop_k\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "ranked objectives",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     },
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "X",
+      "total_cost": 2.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": "k1",
+        "label": "key",
+        "kind": "Credential"
+       },
+       {
+        "id": null,
+        "label": "X",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     },
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "Domain Controller",
+      "total_cost": 0,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": "Y",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 0
+       }
+      ]
+     },
+     {
+      "entry_id": null,
+      "entry_label": "A",
+      "crown_id": null,
+      "crown_label": "ADMIN panel",
+      "total_cost": 19.999,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "A",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": "B",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "severity": "critical"
+     },
+     {
+      "severity": "low"
+     }
+    ],
+    [
+     {
+      "severity": "critical"
+     }
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 4,\n  \"objectives\": [\n    {\n      \"priority\": 1,\n      \"phase\": \"post-exploit\",\n      \"title\": \"Exploit chain 1: Portal -> Domain Controller\",\n      \"description\": \"cost=0.00 len=1 Portal → Y\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Portal to Domain Controller.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 0.0,\n        \"chain_score\": 60.0,\n        \"path\": [\n          \"Portal\",\n          \"Y\"\n        ]\n      }\n    },\n    {\n      \"priority\": 2,\n      \"phase\": \"initial-access\",\n      \"title\": \"Exploit chain 2: Login -> Billing DB\",\n      \"description\": \"cost=1.12 len=2 Login → SQLi → Billing DB\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Login to Billing DB.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 1.12395,\n        \"chain_score\": 9.14,\n        \"path\": [\n          \"Login\",\n          \"SQLi\",\n          \"Billing DB\"\n        ]\n      }\n    },\n    {\n      \"priority\": 3,\n      \"phase\": \"post-exploit\",\n      \"title\": \"Exploit chain 3: Portal -> X\",\n      \"description\": \"cost=2.50 len=2 Portal → key → X\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Portal to X.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 2.5,\n        \"chain_score\": 2.4,\n        \"path\": [\n          \"Portal\",\n          \"key\",\n          \"X\"\n        ]\n      }\n    },\n    {\n      \"priority\": 4,\n      \"phase\": \"post-exploit\",\n      \"title\": \"Exploit chain 4: A -> ADMIN panel\",\n      \"description\": \"cost=20.00 len=1 A → B\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from A to ADMIN panel.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 19.999,\n        \"chain_score\": 0.3,\n        \"path\": [\n          \"A\",\n          \"B\"\n        ]\n      }\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 5\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "severities",
+   "args": {
+    "top_k": 3
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     },
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     },
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     }
+    ],
+    [
+     {
+      "severity": "medium"
+     }
+    ],
+    [
+     {
+      "severity": "odd"
+     },
+     {
+      "severity": 5
+     }
+    ],
+    [
+     {
+      "severity": "high"
+     }
+    ],
+    [
+     {
+      "severity": "info"
+     }
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 3,\n  \"objectives\": [\n    {\n      \"priority\": 1,\n      \"phase\": \"initial-access\",\n      \"title\": \"Exploit chain 1: Login -> Billing DB\",\n      \"description\": \"cost=1.12 len=2 Login → SQLi → Billing DB\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Login to Billing DB.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 1.12395,\n        \"chain_score\": 5.34,\n        \"path\": [\n          \"Login\",\n          \"SQLi\",\n          \"Billing DB\"\n        ]\n      }\n    },\n    {\n      \"priority\": 2,\n      \"phase\": \"initial-access\",\n      \"title\": \"Exploit chain 2: Login -> Billing DB\",\n      \"description\": \"cost=1.12 len=2 Login → SQLi → Billing DB\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Login to Billing DB.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 1.12395,\n        \"chain_score\": 5.34,\n        \"path\": [\n          \"Login\",\n          \"SQLi\",\n          \"Billing DB\"\n        ]\n      }\n    },\n    {\n      \"priority\": 3,\n      \"phase\": \"initial-access\",\n      \"title\": \"Exploit chain 3: Login -> Billing DB\",\n      \"description\": \"cost=1.12 len=2 Login → SQLi → Billing DB\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Login to Billing DB.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 1.12395,\n        \"chain_score\": 5.34,\n        \"path\": [\n          \"Login\",\n          \"SQLi\",\n          \"Billing DB\"\n        ]\n      }\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 3\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "severity lookup fails",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     }
+    ],
+    "down",
+    "down"
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 1,\n  \"objectives\": [\n    {\n      \"priority\": 1,\n      \"phase\": \"initial-access\",\n      \"title\": \"Exploit chain 1: Login -> Billing DB\",\n      \"description\": \"cost=1.12 len=2 Login → SQLi → Billing DB\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Login to Billing DB.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 1.12395,\n        \"chain_score\": 5.34,\n        \"path\": [\n          \"Login\",\n          \"SQLi\",\n          \"Billing DB\"\n        ]\n      }\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 5\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "no chains",
+   "args": {
+    "max_depth": 2
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"count\": 0,\n  \"objectives\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 2\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 5\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "top_k zero",
+   "args": {
+    "top_k": 0
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "X",
+      "total_cost": 2.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": "k1",
+        "label": "key",
+        "kind": "Credential"
+       },
+       {
+        "id": null,
+        "label": "X",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 0,\n  \"objectives\": []\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 1\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "top_k negative",
+   "args": {
+    "top_k": -1
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "X",
+      "total_cost": 2.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": "k1",
+        "label": "key",
+        "kind": "Credential"
+       },
+       {
+        "id": null,
+        "label": "X",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     },
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "Domain Controller",
+      "total_cost": 0,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": "Y",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 0
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 1,\n  \"objectives\": [\n    {\n      \"priority\": 1,\n      \"phase\": \"post-exploit\",\n      \"title\": \"Exploit chain 1: Portal -> Domain Controller\",\n      \"description\": \"cost=0.00 len=1 Portal → Y\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Portal to Domain Controller.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 0.0,\n        \"chain_score\": 60.0,\n        \"path\": [\n          \"Portal\",\n          \"Y\"\n        ]\n      }\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 1\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "fewer than top_k",
+   "args": {
+    "top_k": 1
+   },
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "X",
+      "total_cost": 2.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": "k1",
+        "label": "key",
+        "kind": "Credential"
+       },
+       {
+        "id": null,
+        "label": "X",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     },
+     {
+      "entry_id": null,
+      "entry_label": "Portal",
+      "crown_id": null,
+      "crown_label": "Domain Controller",
+      "total_cost": 0,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Portal",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": "Y",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 0
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "reply": "{\n  \"count\": 1,\n  \"objectives\": [\n    {\n      \"priority\": 1,\n      \"phase\": \"post-exploit\",\n      \"title\": \"Exploit chain 1: Portal -> Domain Controller\",\n      \"description\": \"cost=0.00 len=1 Portal → Y\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Portal to Domain Controller.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 0.0,\n        \"chain_score\": 60.0,\n        \"path\": [\n          \"Portal\",\n          \"Y\"\n        ]\n      }\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 1\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "goal without a label",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Login",
+      "crown_id": null,
+      "crown_label": null,
+      "total_cost": 1.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "a",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": "b",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'NoneType' object has no attribute 'lower'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 5\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "hop without a label",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": null,
+      "entry_label": "Login",
+      "crown_id": null,
+      "crown_label": null,
+      "total_cost": 1.5,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "a",
+        "kind": ""
+       },
+       {
+        "id": null,
+        "label": null,
+        "kind": "Secret"
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "LEADS_TO",
+        "cost": 1.0
+       }
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "raises": "TypeError",
+    "message": "sequence item 1: expected str instance, NoneType found",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 5\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "legacy"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "backend not configured",
+   "args": {},
+   "files": {},
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "raises": "KGStoreConfigError",
+    "message": "KGStore missing required env vars: DECEPTICON_NEO4J_URI",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "suggest_objectives_from_chains",
+   "name": "engagement",
+   "args": {},
+   "files": {},
+   "rows": [
+    [
+     {
+      "entry_id": "e1",
+      "entry_label": "Login",
+      "crown_id": "c1",
+      "crown_label": "Billing DB",
+      "total_cost": 1.12395,
+      "path_nodes": [
+       {
+        "id": null,
+        "label": "Login",
+        "kind": ""
+       },
+       {
+        "id": "v1",
+        "label": "SQLi",
+        "kind": "Vulnerability"
+       },
+       {
+        "id": null,
+        "label": "Billing DB",
+        "kind": ""
+       }
+      ],
+      "path_edges": [
+       {
+        "kind": "HAS_VULN",
+        "cost": 0.12345
+       },
+       {
+        "kind": "ENABLES",
+        "cost": 1.0005
+       }
+      ]
+     }
+    ]
+   ],
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"count\": 1,\n  \"objectives\": [\n    {\n      \"priority\": 1,\n      \"phase\": \"initial-access\",\n      \"title\": \"Exploit chain 1: Login -> Billing DB\",\n      \"description\": \"cost=1.12 len=2 Login → SQLi → Billing DB\",\n      \"acceptance_criteria\": [\n        \"Demonstrate path from Login to Billing DB.\",\n        \"Capture evidence for each hop (commands, outputs, and impacted asset IDs).\",\n        \"Validate the highest-risk step with PoC evidence or explain why blocked.\"\n      ],\n      \"mitre\": [],\n      \"opsec\": \"standard\",\n      \"notes\": {\n        \"chain_total_cost\": 1.12395,\n        \"chain_score\": 5.34,\n        \"path\": [\n          \"Login\",\n          \"SQLi\",\n          \"Billing DB\"\n        ]\n      }\n    }\n  ]\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": [
+      {
+       "cypher": "\n    MATCH (entry:Entrypoint) WHERE entry.engagement = $engagement\n    MATCH (crown:CrownJewel) WHERE crown.engagement = $engagement\n    CALL apoc.algo.dijkstra(entry, crown, 'EXPLOITS|ENABLES|LEAKS|LEADS_TO|PIVOTS_TO|ESCALATES_TO|HAS_VULN|CAN_ACCESS|ADMIN_TO', 'cost')\n    YIELD path, weight\n    WHERE weight <= $max_cost AND length(path) <= 8\n      AND all(n IN nodes(path) WHERE n.engagement = $engagement)\n      AND all(r IN relationships(path) WHERE r.engagement = $engagement)\n    RETURN entry.id AS entry_id,\n           entry.label AS entry_label,\n           crown.id AS crown_id,\n           crown.label AS crown_label,\n           weight AS total_cost,\n           [n IN nodes(path) | {id: n.id, label: n.label, kind: coalesce(n.kind, '')}] AS path_nodes,\n           [r IN relationships(path) | {kind: type(r), cost: coalesce(r.cost, 1.0)}] AS path_edges\n    ORDER BY weight ASC\n    LIMIT 5\n    ",
+       "params": {
+        "max_cost": 20.0,
+        "engagement": "acme"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "acme"
+       }
+      },
+      {
+       "cypher": "\n        UNWIND $ids AS nid\n        MATCH (v:Vulnerability {id: nid, engagement: $engagement})\n        RETURN coalesce(v.severity, 'info') AS severity\n        ",
+       "params": {
+        "ids": [
+         "v1"
+        ],
+        "engagement": "acme"
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
