@@ -12,7 +12,7 @@ pub mod width;
 pub mod wrap;
 
 pub(crate) use ansi::leading_number;
-pub use node::{Border, BoxNode, Node, Rect, Slot, Text, column, row, text};
+pub use node::{Border, BoxNode, Node, Rect, Slot, Span, Text, column, row, text};
 pub use paint::{Cell, Frame};
 pub use style::{Level, Style};
 pub(crate) use style::{encase, teamcity};

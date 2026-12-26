@@ -1,7 +1,7 @@
 //! Shortcuts that work anywhere: transcript, pause, cancel and exit.
 
 use super::agent::RunState;
-use crate::terminal::key::Key;
+use crate::terminal::Key;
 use crate::types::ScreenMode;
 
 const DOUBLE_CTRL_C_MS: i64 = 500;

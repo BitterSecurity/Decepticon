@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod commands;
+pub mod components;
 pub mod env;
 pub mod error;
 pub mod hooks;

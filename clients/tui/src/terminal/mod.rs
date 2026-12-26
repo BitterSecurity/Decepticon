@@ -1,3 +1,5 @@
 //! Terminal input and output.
 
-pub mod key;
+mod key;
+
+pub use key::Key;
