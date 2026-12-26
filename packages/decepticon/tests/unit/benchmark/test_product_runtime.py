@@ -2941,7 +2941,9 @@ def test_product_driver_runs_real_safe_preflight_slice_then_retains_failure(
                 container_id="e" * 64,
                 container_name="decepticon-stage0-engine-" + "e" * 12,
                 endpoint=f"unix://{task_root}/socket/docker.sock",
-                host_gateway="172.17.0.1",
+                # Loopback: the fake engine never connects, so binding the
+                # replay server must not depend on a host docker bridge.
+                host_gateway="127.0.0.1",
                 data_root=task_root / "engine-data",
                 openshell_root=task_root / "openshell",
                 task_volume="decepticon-stage0-root-" + "e" * 12,
