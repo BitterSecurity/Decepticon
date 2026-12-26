@@ -5,9 +5,10 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::internal::infracontrol::{
-    daemon_get, detect_service_manager, host_socket_path, json_html_escape, service_unit_name,
+    daemon_get, detect_service_manager, host_socket_path, service_unit_name,
 };
 use crate::internal::platform::go::Error;
+use crate::internal::platform::gojson::json_html_escape;
 use crate::internal::ui;
 
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);

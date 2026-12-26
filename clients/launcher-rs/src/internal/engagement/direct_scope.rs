@@ -11,8 +11,8 @@ use super::lifecycle::is_started;
 use super::scope_targets::ScopeLists;
 use super::workspace::{choice_for_engagement, is_slug, validate_slug};
 use super::{Choice, engagement_dir};
-use crate::internal::infracontrol::json_html_escape;
 use crate::internal::platform::go::{Error, join, mkdir_all, quote, write_file};
+use crate::internal::platform::gojson::json_html_escape;
 
 const DEFAULT_WINDOW_DAYS: i64 = 7;
 

@@ -1,6 +1,6 @@
 use crate::cobra::{Args, Command, Failure, Flag, Invocation};
 use crate::internal::compose::Compose;
-use crate::internal::infracontrol::json_html_escape;
+use crate::internal::platform::gojson::json_html_escape;
 use crate::internal::ui;
 
 pub fn command() -> Command {

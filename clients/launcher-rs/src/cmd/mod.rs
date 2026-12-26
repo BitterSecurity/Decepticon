@@ -3,6 +3,7 @@
 mod compose_probe;
 mod health;
 pub mod infracontrol;
+pub mod probe_urls;
 mod remove;
 mod root;
 mod runtime_controls;

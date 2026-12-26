@@ -5,8 +5,8 @@ use tempfile::TempPath;
 
 use super::Error;
 use super::error::wrap;
-use super::gostd::json_html_escape;
 use crate::internal::platform::go::errno_text;
+use crate::internal::platform::gojson::json_html_escape;
 
 /// Writes a compose override that labels every service with its engagement, run
 /// and workload. Teardown later selects containers by these labels only. The

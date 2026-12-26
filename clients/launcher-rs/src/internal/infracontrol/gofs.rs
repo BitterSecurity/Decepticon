@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Error;
+use crate::internal::platform::go::clean;
 
 /// Go's `os.Chmod` for the permission bits. Windows only knows read-only, which
 /// none of the modes used here ask for.
@@ -49,7 +50,8 @@ pub fn exists(path: &Path) -> Result<bool, Error> {
 /// Go's `filepath.EvalSymlinks`. Windows' canonical form carries a verbatim
 /// prefix that Go does not add and compose does not accept.
 pub fn eval_symlinks(path: &Path) -> Result<PathBuf, Error> {
-    let resolved = fs::canonicalize(path).map_err(|error| Error::file("lstat", path, &error))?;
+    let resolved = fs::canonicalize(path)
+        .map_err(|error| Error::file("lstat", &unresolvable_part(path), &error))?;
     #[cfg(windows)]
     if let Some(plain) = resolved
         .to_str()
@@ -59,4 +61,23 @@ pub fn eval_symlinks(path: &Path) -> Result<PathBuf, Error> {
         return Ok(PathBuf::from(plain));
     }
     Ok(resolved)
+}
+
+/// The first part of `path` that is missing, which is what Go's error names. A
+/// link to a missing file is named by its target.
+fn unresolvable_part(path: &Path) -> PathBuf {
+    let ancestors: Vec<&Path> = path.ancestors().collect();
+    let broken = ancestors
+        .iter()
+        .rev()
+        .find(|part| !part.as_os_str().is_empty() && fs::canonicalize(part).is_err());
+    let Some(broken) = broken else {
+        return path.to_path_buf();
+    };
+    let parent = broken.parent().map(fs::canonicalize);
+    let parent = parent.and_then(Result::ok).unwrap_or_default();
+    match fs::read_link(broken) {
+        Ok(target) => clean(&parent.join(target)),
+        Err(_) => parent.join(broken.file_name().unwrap_or_default()),
+    }
 }

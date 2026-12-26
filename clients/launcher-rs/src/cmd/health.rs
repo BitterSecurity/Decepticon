@@ -5,8 +5,8 @@ use std::time::Duration;
 use crate::cobra::{Command, Failure, Invocation};
 use crate::internal::config;
 use crate::internal::health::diagnose_quantum_and_kg;
-use crate::internal::infracontrol::json_html_escape;
 use crate::internal::platform::go::{Context, Error};
+use crate::internal::platform::gojson::json_html_escape;
 use crate::internal::ui;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
