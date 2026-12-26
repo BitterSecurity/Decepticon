@@ -193,6 +193,23 @@ async fn runtime_status_precedes_each_model_attempt_and_preserves_fallback_count
 }
 
 #[tokio::test]
+async fn request_guard_timeout_uses_session_fallback() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let graph = Arc::new(graph("LLMTimeoutError", seen.clone()));
+    graph
+        .invoke(json!({
+            "messages": [{"role": "user", "content": "continue"}],
+            "run_controls": {"fallback_models": ["backup/model"]}
+        }))
+        .await
+        .expect("fallback response");
+    assert_eq!(
+        *seen.lock().expect("calls"),
+        [("primary".into(), None), ("backup/model".into(), None)]
+    );
+}
+
+#[tokio::test]
 async fn policy_failure_propagates_without_retry() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let graph = Arc::new(graph("HostPolicyError", seen.clone()));
