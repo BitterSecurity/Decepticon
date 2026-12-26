@@ -23,14 +23,14 @@ check and refuses a swapped symlink or a multiply-linked inode.
 A workspace hardlink therefore cannot return bytes that still live under
 another name outside the workspace.
 
-``upload_files`` still follows the deploy-time trust model below and
-does not apply the download workspace prefix check. It does refuse to
-write through an existing multiply-linked file, because that write would
-change an inode that can still be named from outside the workspace.
+``upload_files`` confines writes to the same workspace. It resolves the
+caller path, rejects anything whose real path is outside that workspace,
+and refuses to write through an existing multiply-linked file, because
+that write would change an inode that can still be named from outside
+the workspace.
 
 The remaining daemon operations trust the caller under these deploy
-invariants. If you ever break one of these, you must add path-prefix
-validation to ``upload_files`` before shipping.
+invariants.
 
   Silo plane (per-engagement GCE Spot VM)
       Each engagement runs on its own VM. The VM mounts the GCS bucket
@@ -129,18 +129,40 @@ class DaemonSandbox(SandboxKernel):
         )
 
     def upload_files(self, files: list[tuple[str, bytes]]) -> list[FileUploadResponse]:
-        # Path validation is intentionally absent — see module docstring
-        # for the deploy-time trust model. Don't add prefix checks here
-        # without also auditing the gcsfuse mount-isolation invariant.
         responses: list[FileUploadResponse] = []
+        try:
+            workspace_root = os.path.realpath(self._workspace_path)
+            mapped_workspace = os.path.realpath(os.fspath(Path(self._workspace_path)))
+        except (OSError, ValueError, AssertionError):
+            return [FileUploadResponse(path=path, error="invalid_path") for path, _content in files]
         for path, content in files:
             if not path.startswith("/"):
                 responses.append(FileUploadResponse(path=path, error="invalid_path"))
                 continue
-            target = Path(path)
+            try:
+                fullpath = os.path.realpath(path)
+            except (OSError, ValueError):
+                responses.append(FileUploadResponse(path=path, error="invalid_path"))
+                continue
+            if fullpath != workspace_root:
+                if not fullpath.startswith(workspace_root + os.sep):
+                    responses.append(FileUploadResponse(path=path, error="invalid_path"))
+                    continue
+            try:
+                target = Path(fullpath)
+                mapped_path = os.path.realpath(os.fspath(target))
+            except (OSError, ValueError, AssertionError):
+                responses.append(FileUploadResponse(path=path, error="invalid_path"))
+                continue
+            if mapped_path == mapped_workspace:
+                responses.append(FileUploadResponse(path=path, error="is_directory"))
+                continue
+            if not mapped_path.startswith(mapped_workspace + os.sep):
+                responses.append(FileUploadResponse(path=path, error="invalid_path"))
+                continue
             try:
                 try:
-                    existing = os.lstat(os.fspath(target))
+                    existing = os.lstat(mapped_path)
                 except FileNotFoundError:
                     existing = None
                 if (
@@ -151,6 +173,12 @@ class DaemonSandbox(SandboxKernel):
                     responses.append(FileUploadResponse(path=path, error="invalid_path"))
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
+                parent_real = os.path.realpath(os.fspath(target.parent))
+                if parent_real != mapped_workspace and not parent_real.startswith(
+                    mapped_workspace + os.sep
+                ):
+                    responses.append(FileUploadResponse(path=path, error="invalid_path"))
+                    continue
                 target.write_bytes(content)
                 responses.append(FileUploadResponse(path=path, error=None))
             except PermissionError:
@@ -171,10 +199,12 @@ class DaemonSandbox(SandboxKernel):
             workspace_root = os.path.realpath(self._workspace_path)
             mapped_workspace = os.path.realpath(os.fspath(Path(self._workspace_path)))
         except (OSError, ValueError, AssertionError):
-            workspace_root = None
-            mapped_workspace = None
+            return [
+                FileDownloadResponse(path=path, content=None, error="invalid_path")
+                for path in paths
+            ]
         for path in paths:
-            if workspace_root is None or mapped_workspace is None or not path.startswith("/"):
+            if not path.startswith("/"):
                 responses.append(
                     FileDownloadResponse(path=path, content=None, error="invalid_path")
                 )
@@ -186,11 +216,12 @@ class DaemonSandbox(SandboxKernel):
                     FileDownloadResponse(path=path, content=None, error="invalid_path")
                 )
                 continue
-            if fullpath != workspace_root and not fullpath.startswith(workspace_root + os.sep):
-                responses.append(
-                    FileDownloadResponse(path=path, content=None, error="invalid_path")
-                )
-                continue
+            if fullpath != workspace_root:
+                if not fullpath.startswith(workspace_root + os.sep):
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="invalid_path")
+                    )
+                    continue
             try:
                 mapped_path = os.path.realpath(os.fspath(Path(fullpath)))
             except (OSError, ValueError, AssertionError):
@@ -198,18 +229,18 @@ class DaemonSandbox(SandboxKernel):
                     FileDownloadResponse(path=path, content=None, error="invalid_path")
                 )
                 continue
-            if mapped_path != mapped_workspace and not mapped_path.startswith(
-                mapped_workspace + os.sep
-            ):
-                responses.append(
-                    FileDownloadResponse(path=path, content=None, error="invalid_path")
-                )
-                continue
+            if mapped_path == mapped_workspace:
+                open_path = mapped_workspace
+            else:
+                if not mapped_path.startswith(mapped_workspace + os.sep):
+                    responses.append(
+                        FileDownloadResponse(path=path, content=None, error="invalid_path")
+                    )
+                    continue
+                open_path = mapped_path
             fd: int | None = None
             try:
-                fd = os.open(
-                    mapped_path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
-                )
+                fd = os.open(open_path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
                 info = os.fstat(fd)
                 if stat.S_ISDIR(info.st_mode):
                     responses.append(

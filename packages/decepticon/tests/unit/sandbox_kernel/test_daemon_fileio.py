@@ -24,19 +24,19 @@ pytestmark = pytest.mark.skipif(
 # ── upload_files ────────────────────────────────────────────────────────
 
 
-def test_upload_writes_file(tmp_path: Path) -> None:
-    target = tmp_path / "out.txt"
+def test_upload_writes_file(download_workspace: Path) -> None:
+    target = download_workspace / "out.txt"
 
-    [resp] = DaemonSandbox().upload_files([(str(target), b"hello")])
+    [resp] = _download_sandbox(download_workspace).upload_files([(str(target), b"hello")])
 
     assert resp.error is None
     assert target.read_bytes() == b"hello"
 
 
-def test_upload_creates_missing_parent_directories(tmp_path: Path) -> None:
-    target = tmp_path / "deep" / "nested" / "out.txt"
+def test_upload_creates_missing_parent_directories(download_workspace: Path) -> None:
+    target = download_workspace / "deep" / "nested" / "out.txt"
 
-    [resp] = DaemonSandbox().upload_files([(str(target), b"x")])
+    [resp] = _download_sandbox(download_workspace).upload_files([(str(target), b"x")])
 
     assert resp.error is None
     assert target.read_bytes() == b"x"
@@ -48,30 +48,34 @@ def test_upload_rejects_relative_path() -> None:
     assert resp.error == "invalid_path"
 
 
-def test_upload_reports_permission_denied(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_upload_reports_permission_denied(
+    download_workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def _denied(self: Path, data: bytes) -> int:
         raise PermissionError
 
     monkeypatch.setattr(Path, "write_bytes", _denied)
 
-    [resp] = DaemonSandbox().upload_files([(str(tmp_path / "out.txt"), b"x")])
+    [resp] = _download_sandbox(download_workspace).upload_files(
+        [(str(download_workspace / "out.txt"), b"x")]
+    )
 
     assert resp.error == "permission_denied"
 
 
-def test_upload_reports_is_directory(tmp_path: Path) -> None:
-    existing_dir = tmp_path / "a-directory"
+def test_upload_reports_is_directory(download_workspace: Path) -> None:
+    existing_dir = download_workspace / "a-directory"
     existing_dir.mkdir()
 
-    [resp] = DaemonSandbox().upload_files([(str(existing_dir), b"x")])
+    [resp] = _download_sandbox(download_workspace).upload_files([(str(existing_dir), b"x")])
 
     assert resp.error == "is_directory"
 
 
-def test_upload_batch_returns_one_ordered_response_per_input(tmp_path: Path) -> None:
-    files = [(str(tmp_path / f"f{i}.txt"), f"c{i}".encode()) for i in range(3)]
+def test_upload_batch_returns_one_ordered_response_per_input(download_workspace: Path) -> None:
+    files = [(str(download_workspace / f"f{i}.txt"), f"c{i}".encode()) for i in range(3)]
 
-    responses = DaemonSandbox().upload_files(files)
+    responses = _download_sandbox(download_workspace).upload_files(files)
 
     assert [r.path for r in responses] == [p for p, _ in files]
     assert all(r.error is None for r in responses)
@@ -191,10 +195,45 @@ def test_upload_refuses_hardlink_to_outside_secret(
     link = download_workspace / "hardlink-secret"
     os.link(outside, link)
 
-    [resp] = DaemonSandbox().upload_files([(str(link), b"overwritten")])
+    [resp] = _download_sandbox(download_workspace).upload_files([(str(link), b"overwritten")])
 
     assert resp.error == "invalid_path"
     assert outside.read_bytes() == b"outside-secret"
+
+
+def test_upload_rejects_path_outside_workspace(download_workspace: Path, tmp_path: Path) -> None:
+    outside = tmp_path / "upload-outside.txt"
+
+    [resp] = _download_sandbox(download_workspace).upload_files(
+        [(str(outside), b"uploaded-outside")]
+    )
+
+    assert resp.error == "invalid_path"
+    assert not outside.exists()
+
+
+def test_upload_rejects_traversal_outside_workspace(
+    download_workspace: Path, tmp_path: Path
+) -> None:
+    outside = tmp_path / "upload-outside.txt"
+    traversal = str(download_workspace / ".." / "upload-outside.txt")
+
+    [resp] = _download_sandbox(download_workspace).upload_files([(traversal, b"uploaded-outside")])
+
+    assert resp.error == "invalid_path"
+    assert not outside.exists()
+
+
+def test_upload_rejects_symlink_escape(download_workspace: Path, tmp_path: Path) -> None:
+    outside = tmp_path / "upload-outside.txt"
+    outside.write_bytes(b"outside-original")
+    link = download_workspace / "escape-link"
+    link.symlink_to(outside)
+
+    [resp] = _download_sandbox(download_workspace).upload_files([(str(link), b"uploaded-outside")])
+
+    assert resp.error == "invalid_path"
+    assert outside.read_bytes() == b"outside-original"
 
 
 def test_download_refuses_oversized_file(download_workspace: Path) -> None:
