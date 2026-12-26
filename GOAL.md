@@ -154,8 +154,7 @@ a decision together with observed evidence, and block the affected unit.
 Stages express dependencies. Do not bundle a stage into one PR. One PR carries
 one change and its verification evidence. A dependent PR starts from the latest
 `main` after confirming the previous PR merged. Independent investigation and
-tooling work can be separate PRs, but keep at most one in-progress PR for this
-goal at a time.
+tooling work can be separate PRs. Independent units may proceed as parallel PRs.
 
 ## Product-level performance criterion
 
