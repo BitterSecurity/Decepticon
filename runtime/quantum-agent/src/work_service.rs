@@ -154,6 +154,15 @@ impl WorkExecutionRuntime {
     }
 }
 
+/// Aggregate dashboard metrics derived only from the works store.
+/// Findings/token data live outside this store and are not invented here.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct MetricsView {
+    pub total_works: usize,
+    pub by_state: std::collections::BTreeMap<String, usize>,
+    pub recent: Vec<WorkView>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateWorkRequest {
@@ -594,6 +603,19 @@ async fn list(
         .await
         .map_err(store_error)?;
     Ok(Json(works.into_iter().map(Into::into).collect()))
+}
+
+async fn metrics(State(state): State<Arc<ServiceState>>) -> ApiResult<Json<MetricsView>> {
+    let works = state.store.list().await.map_err(store_error)?;
+    let mut by_state = std::collections::BTreeMap::new();
+    for work in &works {
+        *by_state.entry(WorkView::from(work.clone()).state).or_default() += 1;
+    }
+    Ok(Json(MetricsView {
+        total_works: works.len(),
+        by_state,
+        recent: works.into_iter().take(10).map(Into::into).collect(),
+    }))
 }
 
 async fn get_work(
@@ -1287,6 +1309,7 @@ fn routes(
     });
     let routes = Router::new()
         .route("/v1/intake-status", get(intake_status))
+        .route("/v1/metrics", get(metrics))
         .route("/v1/works", post(create).get(list))
         .route("/v1/works/{id}", get(get_work))
         .route("/v1/works/{id}/first-message", get(first_message))

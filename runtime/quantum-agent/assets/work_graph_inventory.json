@@ -3,7 +3,7 @@
     "state_contract": [
       {"path":"src/quantum_invocation.rs","sha256":"f97ab80f80e10ec87b323b8cff12b336770fbcab770bfe9ae11bdf6b794b38c9"},
       {"path":"src/work_quantum.rs","sha256":"e4a3a8f361558d660a905845f282ae141b4279cfa2b5c971d2c45ebf0f5018e6"},
-      {"path":"src/work_service.rs","sha256":"ab92a38db78b85c58de023a25ea28263a8b6c5b060544509cc0f8aea4fe3b06d"},
+      {"path":"src/work_service.rs","sha256":"aa2f589ce42b5e2c78481aa209de78c62ee5772da871f6d87214a1ca2e48debd"},
       {"path":"src/work_store/quantum_run.rs","sha256":"04b96d768458152e29b28d651453ef0b0668faf6c91827de2ac662182dd27d62"},
       {"path":"src/work_store/quantum_saver.rs","sha256":"e4b12b2bfbc4859655c859912d814e27c95d5e2659489037cc3c24680b82be54"}
     ],

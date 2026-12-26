@@ -903,6 +903,21 @@ services:
     profiles:
       - ad
 
+  # Web dashboard (Faz 1): clients/web — work_server /v1/metrics + /v1/works.
+  # Opt-in: docker compose --profile web up web. work_server is started by
+  # the CLI/desktop launcher on the host, not by this stack.
+  web:
+    build:
+      context: ./clients/web
+      args:
+        VITE_WORK_SERVER_URL: ${DECEPTICON_WORK_SERVER_URL:-http://127.0.0.1:8420}
+    ports:
+      - "127.0.0.1:${DECEPTICON_WEB_PORT:-8088}:80"
+    restart: unless-stopped
+    logging: *default-logging
+    profiles:
+      - web
+
 secrets:
   decepticon_litellm_key:
     environment: LITELLM_MASTER_KEY

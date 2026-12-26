@@ -1,0 +1,9 @@
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; }
+.card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.cards { display: flex; flex-wrap: wrap; gap: 1rem; }
+.stat { min-width: 140px; text-align: center; }
+.stat strong { display: block; font-size: 2rem; }
+input { padding: .5rem; margin: .5rem .5rem .5rem 0; min-width: 260px; }
+button { padding: .5rem 1rem; cursor: pointer; }
+.error { color: #b00020; }
+label { display: block; margin: .5rem 0; }
