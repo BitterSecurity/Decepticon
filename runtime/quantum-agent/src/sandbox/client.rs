@@ -30,8 +30,8 @@ impl SandboxSessionError {
         Self::new("SandboxError", message)
     }
 
-    pub(crate) fn connect(message: impl Into<String>) -> Self {
-        Self::new("ConnectError", message)
+    pub(crate) fn gateway(message: impl Into<String>) -> Self {
+        Self::new("GatewayError", message)
     }
 
     pub(crate) fn key_error(key: &str) -> Self {

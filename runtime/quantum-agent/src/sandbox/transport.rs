@@ -90,41 +90,84 @@ pub(crate) fn finish_openshell_session(
     decode_response(path, stdout)
 }
 
-fn python_oserror_message(error: &std::io::Error) -> String {
-    if let Some(code) = error.raw_os_error() {
-        let display = error.to_string();
-        let detail = display
-            .strip_suffix(&format!(" (os error {code})"))
-            .unwrap_or(display.as_str())
-            .trim_end_matches('.');
-        #[cfg(windows)]
-        {
-            format!("[WinError {code}] {detail}")
-        }
-        #[cfg(not(windows))]
-        {
-            format!("[Errno {code}] {detail}")
-        }
-    } else {
-        error.to_string()
-    }
-}
-
-fn python_connect_message(error: &(dyn std::error::Error + 'static)) -> Option<String> {
+fn io_connect_error<'a>(
+    error: &'a (dyn std::error::Error + 'static),
+) -> Option<&'a std::io::Error> {
     let mut current = Some(error);
     while let Some(err) = current {
         if let Some(io) = err.downcast_ref::<std::io::Error>() {
-            return Some(python_oserror_message(io));
+            return Some(io);
         }
-        current = err.source();
+        current = std::error::Error::source(err);
     }
     None
+}
+
+fn tonic_connect_addr(error: &tonic::Status) -> Option<std::net::SocketAddr> {
+    let debug = format!("{error:?}");
+    let rest = debug.split_once("ConnectError(\"tcp connect error\", ")?.1;
+    rest.split_once(", ")?.0.parse().ok()
+}
+
+fn grpc_resolved_target(addr: std::net::SocketAddr) -> String {
+    match addr {
+        std::net::SocketAddr::V4(addr) => format!("ipv4:{}:{}", addr.ip(), addr.port()),
+        std::net::SocketAddr::V6(addr) => format!("ipv6:%5B{}%5D:{}", addr.ip(), addr.port()),
+    }
+}
+
+fn grpc_connect_strerror(error: &std::io::Error) -> String {
+    let display = error.to_string();
+    match error.raw_os_error() {
+        Some(code) => display
+            .strip_suffix(&format!(" (os error {code})"))
+            .unwrap_or(display.as_str())
+            .trim_end_matches('.')
+            .to_string(),
+        None => display,
+    }
+}
+
+fn python_gateway_connect_details(addr: std::net::SocketAddr, error: &std::io::Error) -> String {
+    let target = grpc_resolved_target(addr);
+    #[cfg(windows)]
+    {
+        let code = error.raw_os_error().unwrap_or(0);
+        let mut message = grpc_connect_strerror(error);
+        if !message.ends_with("\r\n") {
+            message.push_str("\r\n");
+        }
+        format!(
+            "failed to connect to all addresses; last error: UNAVAILABLE: {target}: WSAGetOverlappedResult: Connection refused ({message} -- {code})"
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        format!(
+            "failed to connect to all addresses; last error: UNKNOWN: {target}: Failed to connect to remote host: {}",
+            grpc_connect_strerror(error)
+        )
+    }
+}
+
+fn python_gatewayerror_message(details: &str) -> String {
+    format!(
+        "<_MultiThreadedRendezvous of RPC that terminated with:\n\tstatus = StatusCode.UNAVAILABLE\n\tdetails = \"{details}\"\n\tdebug_error_string = \"UNAVAILABLE:{details}\"\n>"
+    )
+}
+
+fn python_openshell_gateway_crash(error: &tonic::Status) -> Option<String> {
+    let io = io_connect_error(error)?;
+    let addr = tonic_connect_addr(error)?;
+    Some(python_gatewayerror_message(
+        &python_gateway_connect_details(addr, io),
+    ))
 }
 
 #[derive(Debug, Eq, PartialEq)]
 enum ExecFailure {
     Attach(RuntimeAttachError),
-    Connect(String),
+    Gateway(String),
 }
 
 impl ExecFailure {
@@ -135,14 +178,14 @@ impl ExecFailure {
     fn into_attach(self) -> RuntimeAttachError {
         match self {
             Self::Attach(error) => error,
-            Self::Connect(_) => RuntimeAttachError::AmbiguousExecOutcome,
+            Self::Gateway(_) => RuntimeAttachError::AmbiguousExecOutcome,
         }
     }
 
     fn into_session(self) -> SandboxSessionError {
         match self {
             Self::Attach(error) => SandboxSessionError::sandbox(error.to_string()),
-            Self::Connect(message) => SandboxSessionError::connect(message),
+            Self::Gateway(message) => SandboxSessionError::gateway(message),
         }
     }
 }
@@ -392,9 +435,9 @@ impl OpenShellTransport {
                         .exec_sandbox(request)
                         .await
                         .map_err(|error| {
-                            python_connect_message(&error).map_or(
+                            python_openshell_gateway_crash(&error).map_or(
                                 ExecFailure::Attach(RuntimeAttachError::AmbiguousExecOutcome),
-                                ExecFailure::Connect,
+                                ExecFailure::Gateway,
                             )
                         })?
                         .into_inner();
