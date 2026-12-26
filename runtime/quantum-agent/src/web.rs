@@ -3,7 +3,7 @@
 pub(crate) mod cookie;
 pub(crate) mod graphql;
 mod http;
-pub(crate) mod jwt;
+pub(crate) mod jwt_token;
 pub(crate) mod oauth;
 pub mod tools;
 pub mod web_research;

@@ -1,5 +1,5 @@
 //! The web exploitation tools: JWT, GraphQL, OAuth and cookie analysers, and an
-//! HTTP client that remembers its requests.
+//! HTTP client that remembers its requests. `web::jwt` holds `jwt_parse`.
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -8,7 +8,7 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
 use super::http::{Call, SharedSession};
-use super::{cookie, graphql, jwt, oauth};
+use super::{cookie, graphql, jwt_token, oauth};
 use crate::python_json::{self, pretty};
 use crate::python_tool::{argument_schema, python_error, python_tool, text_arg};
 use crate::python_value::{Dict, Py, dict, error_line, error_text, split_lines};
@@ -22,16 +22,6 @@ fn flag(args: &Map<String, Value>, name: &str) -> bool {
 
 fn error(message: impl Into<String>) -> String {
     pretty(&dict([("error", Py::Str(message.into()))]))
-}
-
-fn jwt_parse(token: &str) -> Result<String, Fail> {
-    let token = jwt::parse_token(token)?;
-    Ok(pretty(&dict([
-        ("header", Py::Dict(token.header)),
-        ("claims", Py::Dict(token.claims)),
-        ("findings", token.findings.into()),
-        ("expired", token.expired.into()),
-    ])))
 }
 
 /// `json.loads(text) if text else default`.
@@ -48,7 +38,7 @@ fn jwt_forge(args: &Map<String, Value>) -> Result<String, Fail> {
         let claims = optional_json(text_arg(args, "claims_json", ""), Py::Dict(Dict::new()))?;
         let header = optional_json(text_arg(args, "header_json", ""), Py::None)?;
         let alg = text_arg(args, "alg", "none");
-        jwt::forge_token(&claims, alg, text_arg(args, "secret", ""), &header)
+        jwt_token::forge_token(&claims, alg, text_arg(args, "secret", ""), &header)
     };
     match forge() {
         Ok(token) => Ok(pretty(&dict([("token", token.into())]))),
@@ -58,13 +48,13 @@ fn jwt_forge(args: &Map<String, Value>) -> Result<String, Fail> {
 }
 
 fn jwt_crack(token: &str, wordlist: &str) -> Result<String, Fail> {
-    let token = jwt::parse_token(token)?;
+    let token = jwt_token::parse_token(token)?;
     let candidates = if wordlist.is_empty() {
-        jwt::DEFAULT_WEAK_SECRETS.to_vec()
+        jwt_token::DEFAULT_WEAK_SECRETS.to_vec()
     } else {
         split_lines(wordlist)
     };
-    let secret = jwt::crack_hs_secret(&token, &candidates)?;
+    let secret = jwt_token::crack_hs_secret(&token, &candidates)?;
     Ok(pretty(&dict([
         ("cracked", secret.is_some().into()),
         ("secret", secret.into()),
@@ -128,7 +118,6 @@ fn cookie_audit(args: &Map<String, Value>) -> Result<String, Fail> {
 
 fn call(name: &str, _workspace: Option<&Path>, args: &Map<String, Value>) -> Result<String, Fail> {
     match name {
-        "jwt_parse" => jwt_parse(text_arg(args, "token", "")),
         "jwt_forge" => jwt_forge(args),
         "jwt_crack" => jwt_crack(text_arg(args, "token", ""), text_arg(args, "wordlist", "")),
         "graphql_plan" => graphql_plan(text_arg(args, "introspection_json", "")),
@@ -225,12 +214,6 @@ fn http_history(session: &SharedSession, args: &Map<String, Value>) -> Result<St
 /// The analysers that read only their arguments.
 fn offline_tools() -> Vec<ToolRef> {
     vec![
-        python_tool(
-            "jwt_parse",
-            "Parse a JWT and surface known header / claim findings.\n\nReturns a JSON object with the decoded header, claims, and any\nsecurity findings (alg=none, no-exp, jku/kid injection, etc.).",
-            &[("token", None)],
-            call,
-        ),
         python_tool(
             "jwt_forge",
             "Forge a JWT with arbitrary claims/algorithm.\n\nArgs:\n    claims_json: JSON object for the body. Example:\n        ``'{\"sub\":\"admin\",\"exp\":9999999999}'``\n    alg: none | HS256 | HS384 | HS512\n    secret: Required for HS* algs\n    header_json: Optional JSON for extra header fields (kid, jku, x5u)\n\nReturns:\n    JSON with the forged token string.",

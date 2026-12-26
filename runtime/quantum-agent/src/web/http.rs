@@ -9,7 +9,7 @@ use quantum_agent_harness::prelude::Fail;
 
 use crate::httpx::{Body, Client, Flavor, Options, header_list};
 use crate::python_value::Py;
-use crate::web::jwt::python_dict;
+use crate::web::jwt_token::python_dict;
 
 const MAX_HISTORY: usize = 512;
 const TIMEOUT: Duration = Duration::from_secs(30);

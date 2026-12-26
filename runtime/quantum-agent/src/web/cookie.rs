@@ -7,7 +7,7 @@ use quantum_agent_harness::prelude::Fail;
 use regex::Regex;
 use unicode_general_category::{GeneralCategory, get_general_category};
 
-use super::jwt::b64url_decode;
+use super::jwt_token::b64url_decode;
 use crate::python_json;
 use crate::python_tool::python_error;
 use crate::python_value::{Py, dict};
