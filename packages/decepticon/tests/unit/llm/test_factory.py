@@ -281,6 +281,12 @@ class TestMaxTokensResolution:
 
 
 class TestLLMFactory:
+    @pytest.fixture(autouse=True)
+    def _configured_provider_for_payloads(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        # Payload serialization now refuses a process with no usable provider.
+        # These tests inspect request shape, not credential discovery.
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-api03-realtokenfortestingauthrouting12345")
+
     def setup_method(self):
         self.proxy = ProxyConfig(url="http://localhost:4000", api_key="test-key")
         # Build an explicit mapping so the test doesn't depend on env vars.
@@ -403,6 +409,7 @@ class TestLLMFactory:
 
         monkeypatch.delenv(LLM_MAX_TOKENS_ENV, raising=False)
         monkeypatch.setenv("DECEPTICON_LLM_DISABLE_STREAMING", "true")
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-api03-realtokenfortestingauthrouting12345")
         server = ThreadingHTTPServer(("127.0.0.1", 0), ProxyHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -481,6 +488,8 @@ class TestLLMFactory:
     )
     def test_claude_tool_turn_preserves_thinking_blocks(self, monkeypatch, model_id) -> None:
         from decepticon.llm.factory import _ClaudeThinkingChatOpenAI
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-api03-realtokenfortestingauthrouting12345")
 
         requests: list[dict] = []
         blocks = [
@@ -578,6 +587,7 @@ class TestLLMFactory:
         assert all("temperature" not in request for request in requests)
 
     def test_gpt6_tool_call_posts_to_proxy_responses_endpoint(self, monkeypatch) -> None:
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-proj-realopenaitokenfortestingauthrouting12345")
         requests: list[tuple[str, dict]] = []
 
         class ProxyHandler(BaseHTTPRequestHandler):
