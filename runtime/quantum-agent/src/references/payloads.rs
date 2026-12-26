@@ -388,7 +388,7 @@ mod tests {
         let swap = std::thread::spawn(move || {
             crate::references::generation::swap_published(&swap_root, REPO_SLUG, &staging).unwrap();
         });
-        crate::references::generation::wait_for_publish_window_pause();
+        crate::references::generation::wait_for_publish_window_pause(root.path());
         assert!(!repo.exists());
         let load_root = root.path().to_path_buf();
         let (sender, receiver) = std::sync::mpsc::channel();
@@ -403,7 +403,7 @@ mod tests {
                 .is_err(),
             "payloads load returned during the publish window"
         );
-        crate::references::generation::release_publish_window_pause();
+        crate::references::generation::release_publish_window_pause(root.path());
         swap.join().expect("publish swap");
         let rows = loader.join().expect("payloads load");
         assert_eq!(rows.len(), 66);

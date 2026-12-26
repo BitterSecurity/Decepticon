@@ -178,18 +178,8 @@ struct GrepHit {
     snippet: String,
 }
 
-fn grep_cache(root: &Path, slug: &str, expression: &Regex, limit: usize) -> Vec<GrepHit> {
-    if limit == 0 {
-        return Vec::new();
-    }
-    if fs::symlink_metadata(root.join(slug)).is_ok_and(|metadata| metadata.file_type().is_symlink())
-    {
-        return Vec::new();
-    }
-    let Some(repo) = super::confined_repo(Some(root), slug) else {
-        return Vec::new();
-    };
-    let mut directories = vec![repo.clone()];
+fn grep_repo(repo: &Path, expression: &Regex, limit: usize) -> Vec<GrepHit> {
+    let mut directories = vec![repo.to_path_buf()];
     let mut files = Vec::new();
     let mut visited_dirs = 0;
     while let Some(directory) = directories.pop() {
@@ -209,9 +199,7 @@ fn grep_cache(root: &Path, slug: &str, expression: &Regex, limit: usize) -> Vec<
                 continue;
             };
             if metadata.file_type().is_symlink()
-                || !path
-                    .canonicalize()
-                    .is_ok_and(|real| real.starts_with(&repo))
+                || !path.canonicalize().is_ok_and(|real| real.starts_with(repo))
             {
                 continue;
             }
@@ -270,6 +258,19 @@ fn grep_cache(root: &Path, slug: &str, expression: &Regex, limit: usize) -> Vec<
         }
     }
     hits
+}
+
+fn grep_cache(root: &Path, slug: &str, expression: &Regex, limit: usize) -> Vec<GrepHit> {
+    if limit == 0 {
+        return Vec::new();
+    }
+    if fs::symlink_metadata(root.join(slug)).is_ok_and(|metadata| metadata.file_type().is_symlink())
+    {
+        return Vec::new();
+    }
+    super::generation::stable_snapshot(Some(root), slug, |repo| grep_repo(repo, expression, limit))
+        .map(|(_, _, hits)| hits)
+        .unwrap_or_default()
 }
 
 fn grep_tool_at(root: Option<PathBuf>) -> ToolRef {
@@ -584,5 +585,70 @@ mod tests {
         assert_eq!(payload["trust"], "untrusted-external-corpus");
         assert_eq!(payload["data"]["count"], 1);
         assert_eq!(payload["data"]["hits"][0]["snippet"], "SSRF metadata URL");
+    }
+
+    fn grep_fixture() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join("hackerone-reports");
+        fs::create_dir(&repo).unwrap();
+        fs::write(repo.join("report.md"), "SSRF window hit\n").unwrap();
+        root
+    }
+
+    #[test]
+    fn publish_window_does_not_return_empty_grep() {
+        let root = grep_fixture();
+        let expression = Regex::new("SSRF").unwrap();
+        let before = grep_cache(root.path(), "hackerone-reports", &expression, 30);
+        assert_eq!(before.len(), 1);
+        let repo = root.path().join("hackerone-reports");
+        let staging = root.path().join("staging");
+        crate::references::generation::copy_checkout(&repo, &staging).unwrap();
+        let _pause = crate::references::generation::install_publish_window_pause(root.path());
+        let swap_root = root.path().to_path_buf();
+        let swap = std::thread::spawn(move || {
+            crate::references::generation::swap_published(
+                &swap_root,
+                "hackerone-reports",
+                &staging,
+            )
+            .unwrap();
+        });
+        crate::references::generation::wait_for_publish_window_pause(root.path());
+        assert!(!repo.exists());
+        let load_root = root.path().to_path_buf();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let loader = std::thread::spawn(move || {
+            let hits = grep_cache(
+                &load_root,
+                "hackerone-reports",
+                &Regex::new("SSRF").unwrap(),
+                30,
+            );
+            sender.send(hits.len()).unwrap();
+            hits
+        });
+        let returned_during_window = receiver
+            .recv_timeout(std::time::Duration::from_millis(200))
+            .is_ok();
+        crate::references::generation::release_publish_window_pause(root.path());
+        swap.join().expect("publish swap");
+        let hits = loader.join().expect("grep load");
+        assert!(
+            !returned_during_window,
+            "grep returned during the publish window"
+        );
+        assert_eq!(hits.len(), before.len());
+        assert_ne!(hits.len(), 0);
+    }
+
+    #[test]
+    fn missing_hackerone_reports_returns_empty_grep_without_waiting() {
+        let root = tempfile::tempdir().unwrap();
+        let expression = Regex::new("SSRF").unwrap();
+        let started = std::time::Instant::now();
+        let hits = grep_cache(root.path(), "hackerone-reports", &expression, 30);
+        assert!(started.elapsed() < std::time::Duration::from_millis(200));
+        assert!(hits.is_empty());
     }
 }

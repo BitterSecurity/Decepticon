@@ -9,7 +9,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{confined_repo, selected_len};
+use super::{default_cache_root, selected_len};
 
 const FALLBACK: &str = include_str!("../../assets/references/killchain.yaml");
 static FALLBACK_ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
@@ -184,8 +184,13 @@ pub fn load_entries(root: Option<&Path>) -> Vec<Entry> {
         .iter()
         .map(|entry| (entry.name.to_lowercase(), entry.phase.clone()))
         .collect();
-    if let Some(repo) = confined_repo(root, "redteam-tools") {
-        for entry in parse_readme(&repo) {
+    let Some(root) = root.map(Path::to_path_buf).or_else(default_cache_root) else {
+        return entries;
+    };
+    if let Some((_, _, overlay)) =
+        super::generation::stable_snapshot(Some(&root), "redteam-tools", parse_readme)
+    {
+        for entry in overlay {
             if seen.insert((entry.name.to_lowercase(), entry.phase.clone())) {
                 entries.push(entry);
             }
@@ -441,5 +446,77 @@ mod tests {
         assert_eq!(payload["phase"], "recon");
         assert_eq!(payload["count"], 3);
         assert_eq!(payload["tools"][0]["name"], "amass");
+    }
+
+    fn overlay_fixture() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let repo = root.path().join("redteam-tools");
+        std::fs::create_dir(&repo).unwrap();
+        std::fs::write(
+            repo.join("README.md"),
+            "# RedTeam-Tools\n## Recon\n- [customreconthing](https://example.com/crt) — does recon stuff\n",
+        )
+        .unwrap();
+        root
+    }
+
+    #[test]
+    fn publish_window_does_not_return_fallback_only_killchain() {
+        let root = overlay_fixture();
+        let before = load_entries(Some(root.path()));
+        assert!(before.iter().any(|entry| entry.name == "customreconthing"));
+        let repo = root.path().join("redteam-tools");
+        let staging = root.path().join("staging");
+        crate::references::generation::copy_checkout(&repo, &staging).unwrap();
+        let _pause = crate::references::generation::install_publish_window_pause(root.path());
+        let swap_root = root.path().to_path_buf();
+        let swap = std::thread::spawn(move || {
+            crate::references::generation::swap_published(&swap_root, "redteam-tools", &staging)
+                .unwrap();
+        });
+        crate::references::generation::wait_for_publish_window_pause(root.path());
+        assert!(!repo.exists());
+        let load_root = root.path().to_path_buf();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let loader = std::thread::spawn(move || {
+            let entries = load_entries(Some(&load_root));
+            sender.send(entries.len()).unwrap();
+            entries
+        });
+        let returned_during_window = receiver
+            .recv_timeout(std::time::Duration::from_millis(200))
+            .is_ok();
+        crate::references::generation::release_publish_window_pause(root.path());
+        swap.join().expect("publish swap");
+        let entries = loader.join().expect("killchain load");
+        assert!(
+            !returned_during_window,
+            "killchain load returned during the publish window"
+        );
+        assert_eq!(entries.len(), before.len());
+        assert!(entries.iter().any(|entry| entry.name == "customreconthing"));
+    }
+
+    #[test]
+    fn missing_redteam_tools_returns_fallback_without_waiting() {
+        let root = tempfile::tempdir().unwrap();
+        let started = std::time::Instant::now();
+        let entries = load_entries(Some(root.path()));
+        assert!(started.elapsed() < std::time::Duration::from_millis(200));
+        assert_eq!(entries.len(), FALLBACK_ENTRIES.len());
+        assert!(entries.iter().all(|entry| entry.source == "fallback"));
+    }
+
+    #[test]
+    fn production_none_root_reads_hydrated_killchain_cache() {
+        let root = overlay_fixture();
+        let _guard = crate::references::set_references_root(root.path());
+        let entries = load_entries(None);
+        assert!(entries.iter().any(|entry| entry.name == "customreconthing"));
+        assert!(
+            lookup("recon", 100, None)
+                .iter()
+                .any(|entry| entry.name == "customreconthing")
+        );
     }
 }
