@@ -88,11 +88,11 @@ class TestMethodModels:
         assert m[Tier.MID] == "gemini/gemini-3.8-flash"
         assert m[Tier.LOW] == "gemini/gemini-3.5-flash-lite"
 
-    def test_minimax_no_low_tier(self):
+    def test_minimax_low_reuses_highspeed(self):
         m = METHOD_MODELS[AuthMethod.MINIMAX_API]
         assert m[Tier.HIGH] == "minimax/MiniMax-M3"
         assert m[Tier.MID] == "minimax/MiniMax-M2.7-highspeed"
-        assert Tier.LOW not in m
+        assert m[Tier.LOW] == "minimax/MiniMax-M2.7-highspeed"
 
     def test_cheaper_inference_tiers(self):
         m = METHOD_MODELS[AuthMethod.CHEAPER_INFERENCE_API]
@@ -223,17 +223,15 @@ class TestResolveChain:
         chain = resolve_chain(Tier.LOW, creds)
         assert chain == ["auth/claude-haiku-4-5", "openai/gpt-5-nano"]
 
-    def test_minimax_low_falls_through(self):
-        # MiniMax has no LOW tier; chain should skip and continue with the
-        # next method in priority order.
+    def test_minimax_low_uses_highspeed_then_falls_through(self):
         creds = Credentials(methods=[AuthMethod.MINIMAX_API, AuthMethod.OPENAI_API])
         chain = resolve_chain(Tier.LOW, creds)
-        assert chain == ["openai/gpt-5-nano"]
+        assert chain == ["minimax/MiniMax-M2.7-highspeed", "openai/gpt-5-nano"]
 
-    def test_minimax_only_low_returns_empty(self):
+    def test_minimax_only_low_returns_highspeed(self):
         creds = Credentials(methods=[AuthMethod.MINIMAX_API])
         chain = resolve_chain(Tier.LOW, creds)
-        assert chain == []
+        assert chain == ["minimax/MiniMax-M2.7-highspeed"]
 
     def test_chatgpt_oauth_low_uses_gpt_6_luna(self) -> None:
         creds = Credentials(methods=[AuthMethod.OPENAI_OAUTH])
@@ -286,7 +284,7 @@ class TestGatewayChains:
         assert resolve_chain(Tier.HIGH, creds) == ["opencode/claude-opus-4-6"]
 
     def test_every_gateway_has_all_three_tiers(self):
-        # Unlike MiniMax/Mistral (no LOW), the gateways expose HIGH/MID/LOW,
+        # Unlike Mistral (no LOW), the gateways expose HIGH/MID/LOW,
         # so a single-gateway inventory yields a non-empty chain at every tier.
         for method in self.GATEWAYS:
             creds = Credentials(methods=[method])
@@ -575,8 +573,7 @@ class TestLLMModelMapping:
             "minimax/MiniMax-M3",
         ]
 
-    def test_from_credentials_full_chain_low_tier_skips_minimax(self):
-        # MiniMax has no LOW model → drops out of the chain at LOW tier.
+    def test_from_credentials_full_chain_low_tier_includes_minimax(self):
         creds = Credentials(
             methods=[
                 AuthMethod.ANTHROPIC_API,
@@ -591,22 +588,20 @@ class TestLLMModelMapping:
         assert recon.fallbacks == [
             "openai/gpt-5-nano",
             "gemini/gemini-3.5-flash-lite",
+            "minimax/MiniMax-M2.7-highspeed",
         ]
 
-    def test_from_credentials_low_tier_minimax_skipped(self):
+    def test_from_credentials_low_tier_minimax_then_openai(self):
         creds = Credentials(methods=[AuthMethod.MINIMAX_API, AuthMethod.OPENAI_API])
         m = LLMModelMapping.from_credentials_and_profile(creds, ModelProfile.ECO)
         recon = m.get_assignment("recon")
-        assert recon.primary == "openai/gpt-5-nano"
-        assert recon.fallbacks == []
+        assert recon.primary == "minimax/MiniMax-M2.7-highspeed"
+        assert recon.fallbacks == ["openai/gpt-5-nano"]
 
-    def test_from_credentials_minimax_only_low_role_dropped(self):
-        # No method supplies a LOW model → recon (LOW tier) is omitted from
-        # the mapping. HIGH/MID roles still resolve.
+    def test_from_credentials_minimax_only_low_role_assigned(self):
         creds = Credentials(methods=[AuthMethod.MINIMAX_API])
         m = LLMModelMapping.from_credentials_and_profile(creds, ModelProfile.ECO)
-        with pytest.raises(KeyError):
-            m.get_assignment("recon")
+        assert m.get_assignment("recon").primary == "minimax/MiniMax-M2.7-highspeed"
         assert m.get_assignment("decepticon").primary == "minimax/MiniMax-M3"
 
     def test_max_profile_promotes_recon_to_high(self):

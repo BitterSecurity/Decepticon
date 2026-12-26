@@ -73,18 +73,18 @@
     },
     "roles": {
       "decepticon": {
-        "primary": "openai/gpt-5-nano",
-        "fallbacks": [],
+        "primary": "minimax/MiniMax-M2.7-highspeed",
+        "fallbacks": ["openai/gpt-5-nano"],
         "temperature": 0.4
       },
       "detector": {
-        "primary": "openai/gpt-5-nano",
-        "fallbacks": [],
+        "primary": "minimax/MiniMax-M2.7-highspeed",
+        "fallbacks": ["openai/gpt-5-nano"],
         "temperature": 0.2
       },
       "recon": {
-        "primary": "openai/gpt-5-nano",
-        "fallbacks": [],
+        "primary": "minimax/MiniMax-M2.7-highspeed",
+        "fallbacks": ["openai/gpt-5-nano"],
         "temperature": 0.3
       }
     }

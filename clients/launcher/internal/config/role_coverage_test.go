@@ -31,22 +31,20 @@ func TestProfileCoverageProblem_MiniMax(t *testing.T) {
 		wantHit string
 	}{
 		{
-			name: "eco rejects minimax only",
+			name: "eco accepts minimax only",
 			env: map[string]string{
 				"MINIMAX_API_KEY":          key,
 				"DECEPTICON_AUTH_PRIORITY": "minimax_api",
 				"DECEPTICON_MODEL_PROFILE": "eco",
 			},
-			wantHit: "low",
 		},
 		{
-			name: "test rejects minimax only",
+			name: "test accepts minimax only",
 			env: map[string]string{
 				"MINIMAX_API_KEY":          key,
 				"DECEPTICON_AUTH_PRIORITY": "minimax_api",
 				"DECEPTICON_MODEL_PROFILE": "test",
 			},
-			wantHit: "low",
 		},
 		{
 			name: "max accepts minimax only",
@@ -66,11 +64,11 @@ func TestProfileCoverageProblem_MiniMax(t *testing.T) {
 			},
 		},
 		{
-			name: "unused openai key does not cover a minimax priority",
+			name: "unused openai key does not cover a mistral priority",
 			env: map[string]string{
-				"MINIMAX_API_KEY":          key,
+				"MISTRAL_API_KEY":          "mistral-key-long-enough",
 				"OPENAI_API_KEY":           "sk-realkeythatislongenough",
-				"DECEPTICON_AUTH_PRIORITY": "minimax_api",
+				"DECEPTICON_AUTH_PRIORITY": "mistral_api",
 				"DECEPTICON_MODEL_PROFILE": "eco",
 			},
 			wantHit: "low",
@@ -122,15 +120,15 @@ func TestValidateAuth_MiniMaxProfileCoverage(t *testing.T) {
 		"DECEPTICON_AUTH_PRIORITY": "minimax_api",
 		"DECEPTICON_MODEL_PROFILE": "eco",
 	}
-	err := ValidateAuth(env)
-	if err == nil {
-		t.Fatal("minimax + eco must fail start validation")
-	}
-	if !strings.Contains(err.Error(), "low") {
-		t.Fatalf("expected low-tier coverage error, got %v", err)
+	if err := ValidateAuth(env); err != nil {
+		t.Fatalf("minimax + eco must pass: %v", err)
 	}
 	env["DECEPTICON_MODEL_PROFILE"] = "max"
 	if err := ValidateAuth(env); err != nil {
 		t.Fatalf("minimax + max must pass: %v", err)
+	}
+	env["DECEPTICON_MODEL_PROFILE"] = "test"
+	if err := ValidateAuth(env); err != nil {
+		t.Fatalf("minimax + test must pass: %v", err)
 	}
 }

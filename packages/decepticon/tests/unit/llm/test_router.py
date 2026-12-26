@@ -31,6 +31,7 @@ class TestModelRouter:
             "anthropic/claude-haiku-4-5",
             "openai/gpt-5-nano",
             "gemini/gemini-3.5-flash-lite",
+            "minimax/MiniMax-M2.7-highspeed",
             "deepseek/deepseek-v4-flash",
             "openrouter/anthropic/claude-haiku-4-5",
             "nvidia_nim/meta/llama-3.2-3b-instruct",

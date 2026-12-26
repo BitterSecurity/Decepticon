@@ -73,7 +73,7 @@ def _handler(request: ModelRequest) -> AIMessage:
 def chain():
     """Primary + fallback chain for the recon role.
 
-    Recon resolves to ``anthropic/claude-haiku-4-5`` with 5 fallbacks —
+    Recon resolves to ``anthropic/claude-haiku-4-5`` with 6 fallbacks —
     enough surface to prove the middleware actually walks the list.
     """
     factory = _make_factory()

@@ -28,7 +28,7 @@ For each agent, Decepticon resolves a tier (from the profile) and walks your Aut
 | `openai_oauth`        | `auth/gpt-5.5`                            | `auth/gpt-5.4`                                | `auth/gpt-5.4-mini`                           |
 | `google_api`          | `gemini/gemini-2.5-pro`                   | `gemini/gemini-2.5-flash`                     | `gemini/gemini-2.5-flash-lite`                |
 | `google_oauth`        | `gemini-sub/gemini-2.5-pro`               | `gemini-sub/gemini-2.5-flash`                 | — *(falls through)*                           |
-| `minimax_api`         | `minimax/MiniMax-M3`                      | `minimax/MiniMax-M2.7-highspeed`              | — *(falls through)*                           |
+| `minimax_api`         | `minimax/MiniMax-M3`                      | `minimax/MiniMax-M2.7-highspeed`              | `minimax/MiniMax-M2.7-highspeed`              |
 | `deepseek_api`        | `deepseek/deepseek-v4-pro`                | `deepseek/deepseek-v4-flash`                   | `deepseek/deepseek-v4-flash`                   |
 | `xai_api`             | `xai/grok-4.3`                            | `xai/grok-4-1-fast-reasoning`                 | — *(falls through)*                           |
 | `grok_oauth`          | `grok-sub/grok-4.3`                       | `grok-sub/grok-4-1-fast-reasoning`            | — *(falls through)*                           |
@@ -39,7 +39,7 @@ For each agent, Decepticon resolves a tier (from the profile) and walks your Aut
 | `perplexity_oauth`    | `pplx-sub/sonar-pro`                      | `pplx-sub/sonar`                              | — *(falls through)*                           |
 | `ollama_local`        | `ollama_chat/<OLLAMA_MODEL>`              | `ollama_chat/<OLLAMA_MODEL>`                  | `ollama_chat/<OLLAMA_MODEL>`                  |
 
-`ollama_local` collapses across tiers — local GPUs typically run a single model — and the slug is whatever you pulled (e.g. `qwen3-coder:30b`). When a method has no model at the requested tier (MiniMax LOW, Mistral LOW, ...), the resolver skips it and continues with the next method in your priority list.
+`ollama_local` collapses across tiers — local GPUs typically run a single model — and the slug is whatever you pulled (e.g. `qwen3-coder:30b`). When a method has no model at the requested tier (Mistral LOW, xAI LOW, ...), the resolver skips it and continues with the next method in your priority list. MiniMax uses `minimax/MiniMax-M2.7-highspeed` for both MID and LOW.
 
 The matrix above lists the primary tier-mapped providers. Decepticon resolves the same tier × AuthMethod chain for additional providers not shown above: managed cloud platforms (AWS Bedrock, GCP Vertex AI, Azure OpenAI), further direct APIs (Groq, Together, Fireworks, Cohere, Moonshot, Z.ai, DashScope, Cerebras, Xiaomi MiMo, Baidu Qianfan), multi-vendor gateways (GitHub Models, Hugging Face, OpenCode, Vercel AI Gateway, Cloudflare AI Gateway, Venice, NanoGPT, Synthetic, ZenMux), and local / self-hosted OpenAI-compatible servers (vLLM, Ollama Cloud, LM Studio, llama.cpp, and custom endpoints). `AuthMethod` and `METHOD_MODELS` in `packages/decepticon-core/decepticon_core/types/llm.py` are the authoritative source for the full provider list and each provider's tier→model mapping.
 
@@ -280,7 +280,7 @@ Small Instruct all qualify). The `llama-server` request format is
 identical to OpenAI's; LiteLLM translates the agent's tool calls
 through unchanged.
 
-### MiniMax-only (LOW gap)
+### MiniMax-only
 
 ```
 DECEPTICON_AUTH_PRIORITY=minimax_api
@@ -291,9 +291,9 @@ MINIMAX_API_KEY=eyJ...
 |------------------|------------------------|-------------------------------------------|
 | decepticon (HIGH)| `minimax/MiniMax-M3` | OK                                        |
 | detector (MID)   | `minimax/MiniMax-M2.7-highspeed` | OK                                        |
-| recon (LOW)      | *(role unassigned)*    | MiniMax has no LOW model and no fallback method |
+| recon (LOW)      | `minimax/MiniMax-M2.7-highspeed` | MiniMax LOW uses the same highspeed id as MID |
 
-The Recon/Scanner/Soundwave roles fail to initialize. Add a second AuthMethod (e.g. `openai_api`) to fill the LOW slot.
+A MiniMax-only inventory can start the default `eco` profile. LOW roles `autohunt`, `osint_operator`, `recon`, `scanner`, `soundwave`, and `wireless_operator` resolve to `minimax/MiniMax-M2.7-highspeed`.
 
 ---
 

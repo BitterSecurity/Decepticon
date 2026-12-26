@@ -118,7 +118,8 @@
     "minimax_api": {
       "models": {
         "high": "minimax/MiniMax-M3",
-        "mid": "minimax/MiniMax-M2.7-highspeed"
+        "mid": "minimax/MiniMax-M2.7-highspeed",
+        "low": "minimax/MiniMax-M2.7-highspeed"
       },
       "key_env": "MINIMAX_API_KEY",
       "oauth_flag": null,
