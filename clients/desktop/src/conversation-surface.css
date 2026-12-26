@@ -1,14 +1,17 @@
 .desktop-chat-message {
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
   line-height: 1.75;
 }
 .desktop-chat-message-user, .desktop-chat-message-assistant {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 85%;
   padding: 10px 16px;
   border-radius: 18px;
-  width: max-content;
-  max-width: 85%;
   overflow-wrap: break-word;
+  word-break: normal;
   background: var(--muted);
 }
 .desktop-chat-message-user { align-self: flex-end; }

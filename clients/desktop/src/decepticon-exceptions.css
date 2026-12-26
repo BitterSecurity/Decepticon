@@ -202,20 +202,18 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 }
 
 .transcript-content { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; min-height: 100%; width: 100%; }
-.bubble-row { display: flex; flex-direction: column; gap: 5px; max-width: min(85%, 42rem); }
-.bubble-row.user { align-self: flex-end; align-items: flex-end; margin-inline-start: auto; }
-.bubble-row.assistant { align-self: flex-start; align-items: flex-start; margin-inline-end: auto; margin-top: 8px; text-align: start; }
+/* Block rows avoid nested column-flex + max-content shrinking short user text on WebKit. */
+.bubble-row { display: block; max-width: min(85%, 42rem); }
+.bubble-row.user { align-self: flex-end; margin-inline-start: auto; }
+.bubble-row.assistant { align-self: flex-start; margin-inline-end: auto; margin-top: 8px; }
 .bubble {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
   padding: 10px 16px; border: 1px solid var(--shell-edge); border-radius: 18px;
   background: var(--scene-control); color: var(--scene-ink);
-  font-size: 14px; line-height: 1.7; overflow-wrap: break-word; white-space: pre-wrap;
-  text-align: start; max-width: min(85%, 42rem);
-}
-.bubble-row.assistant .bubble {
-  width: max-content;
-}
-.bubble-row.user .bubble {
-  width: max-content;
+  font-size: 14px; line-height: 1.7; white-space: pre-wrap;
+  overflow-wrap: break-word; word-break: normal; text-align: start;
 }
 .bubble-row.user .bubble { background: var(--secondary); }
 .pending-note { display: flex; align-items: center; gap: 8px; margin-top: 5px; color: var(--muted-foreground); font-size: 11px; }
