@@ -17,7 +17,7 @@ services:
     build:
       context: .
       dockerfile: containers/litellm.Dockerfile
-    user: "${DECEPTICON_LITELLM_USER:-10001:10001}"
+    user: "0:0"
     # #216: parameterize via DECEPTICON_STACK_NAME. Unset → ``decepticon-litellm``
     # (today's name verbatim). ``DECEPTICON_STACK_NAME=stack2`` →
     # ``decepticon-stack2-litellm``. The ``${VAR:+-${VAR}}`` form emits the
@@ -29,9 +29,10 @@ services:
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-litellm
     volumes:
       - ./config/litellm.yaml:/app/config.yaml:ro
+      - ./config/litellm_compose_start.py:/app/litellm_compose_start.py:ro
       - ${CLAUDE_CREDENTIALS_VOLUME:-/dev/null}:/run/decepticon/claude.credentials.json:ro
       - ${CODEX_AUTH_VOLUME:-/dev/null}:/run/decepticon/codex.auth.json:ro
-    entrypoint: ["python", "/app/litellm_startup.py"]
+    entrypoint: ["python", "/app/litellm_compose_start.py"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     ports:
       - "127.0.0.1:${LITELLM_PORT:-4000}:4000"
@@ -43,6 +44,8 @@ services:
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?LITELLM_SALT_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - CLAUDE_CODE_CREDENTIALS_PATH=/run/decepticon/claude.credentials.json
       - CODEX_AUTH_PATH=/run/decepticon/codex.auth.json
+      - HOME=/tmp/decepticon-home
+      - DECEPTICON_LITELLM_USER=${DECEPTICON_LITELLM_USER:-10001:10001}
       - DATABASE_URL=postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/litellm
     depends_on:
       postgres:

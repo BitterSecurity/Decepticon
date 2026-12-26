@@ -1,9 +1,21 @@
 # LiteLLM runtime identity
 
-The bundled LiteLLM process runs as a non-root UID. Its Prisma CLI and schema
-engine live under `/opt/decepticon-prisma`, and its generated config and home
-are private to that UID under `/tmp`. The image and Compose health checks both
-use `/health/readiness`.
+The bundled LiteLLM process runs as a non-root UID. On a rebuilt image the
+Prisma CLI and schema engine live under `/opt/decepticon-prisma`, and the
+generated config and home are private to that UID under `/tmp`. The published
+`ghcr.io/bittersecurity/decepticon-litellm:latest` image still keeps Prisma
+under `/root/.cache`. The image and Compose health checks both use
+`/health/readiness`.
+
+Default Compose starts the LiteLLM container as root and mounts
+`config/litellm_compose_start.py` read-only. Compose sets
+`HOME=/tmp/decepticon-home`. If the selected runtime UID cannot traverse
+`/root`, the wrapper sets `/root` to mode `0711` and leaves `/root/.cache`
+unchanged. It then drops supplementary groups, GID, and UID to
+`DECEPTICON_LITELLM_USER` and execs `/app/litellm_startup.py`. The runtime
+process is that non-root user. `docker inspect` still reports the Compose
+user as root, so inspect user is not the runtime UID. Read the process UID
+from `docker top`.
 
 On Linux, `decepticon start` and the Makefile select the invoking user's
 `UID:GID` so private `0600` Claude and Codex credential files remain readable.
