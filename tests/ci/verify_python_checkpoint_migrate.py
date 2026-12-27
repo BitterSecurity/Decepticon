@@ -215,7 +215,8 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("migrated-readable 1", migrated.stdout)
         self.assertIn("SOURCE not modified", migrated.stdout)
         self.assertIn("default Compose not switched", migrated.stdout)
-        self.assertIn("resume remains unsupported", migrated.stdout)
+        self.assertIn("resume uses Quantum POST /threads/{thread_id}/runs", migrated.stdout)
+        self.assertNotIn("resume remains unsupported", migrated.stdout)
         self.assertNotIn("fixture question", migrated.stdout)
         self.assertEqual(file_hashes(self.source), self.before)
         self.assertEqual(
