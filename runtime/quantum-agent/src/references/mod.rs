@@ -151,10 +151,10 @@ impl Drop for ReferenceReadPauseGuard {
 
 #[cfg(test)]
 pub(super) fn install_reference_read_pause(root: &Path) -> ReferenceReadPauseGuard {
+    let root = root.canonicalize().expect("pause root");
     let owner = REFERENCE_READ_PAUSE_OWNER
         .lock()
         .expect("reference read pause owner");
-    let root = root.canonicalize().expect("pause root");
     *REFERENCE_READ_PAUSE
         .lock()
         .expect("reference read pause mutex") = Some(ReferenceReadPause {
@@ -259,10 +259,10 @@ impl Drop for ReferenceInsertPauseGuard {
 
 #[cfg(test)]
 pub(super) fn install_reference_insert_pause(root: &Path) -> ReferenceInsertPauseGuard {
+    let root = root.canonicalize().expect("insert pause root");
     let owner = REFERENCE_INSERT_PAUSE_OWNER
         .lock()
         .expect("reference insert pause owner");
-    let root = root.canonicalize().expect("insert pause root");
     *REFERENCE_INSERT_PAUSE
         .lock()
         .expect("reference insert pause mutex") = Some(ReferenceInsertPause {
@@ -412,10 +412,10 @@ impl Drop for ReferenceReturnPauseGuard {
 
 #[cfg(test)]
 pub(super) fn install_reference_return_pause(root: &Path) -> ReferenceReturnPauseGuard {
+    let root = root.canonicalize().expect("return pause root");
     let owner = REFERENCE_RETURN_PAUSE_OWNER
         .lock()
         .expect("reference return pause owner");
-    let root = root.canonicalize().expect("return pause root");
     *REFERENCE_RETURN_PAUSE
         .lock()
         .expect("reference return pause mutex") = Some(ReferenceReturnPause {
@@ -470,10 +470,10 @@ impl Drop for ReferenceCommitPauseGuard {
 
 #[cfg(test)]
 pub(super) fn install_reference_commit_pause(root: &Path) -> ReferenceCommitPauseGuard {
+    let root = root.canonicalize().expect("commit pause root");
     let owner = REFERENCE_COMMIT_PAUSE_OWNER
         .lock()
         .expect("reference commit pause owner");
-    let root = root.canonicalize().expect("commit pause root");
     *REFERENCE_COMMIT_PAUSE
         .lock()
         .expect("reference commit pause mutex") = Some(ReferenceCommitPause {
