@@ -3,7 +3,8 @@
 Status: first A2 unit. Grounding revision
 `141315b8ebf6723ca9b10aab1224d9182064b785`. This document records the
 LangGraph-compatible API that clients keep on port 2024. Live source Compose
-already starts Quantum on that port. This record does not rewrite clients.
+already starts Quantum on that port. This record does
+not implement `/dc/v1` or rewrite clients.
 
 The migration design names this stage
 [A2 Runtime contract](rust-quantum-migration-design.md): first close the
