@@ -17,6 +17,7 @@ use super::{confined_repo, default_cache_root};
 const TRICKEST: &str = "trickest-cve";
 const MRXN: &str = "penetration-testing-poc";
 const INDEX_FILE: &str = "poc_index.json";
+const INDEX_GENERATION: &str = "poc_index.generation";
 const MAX_MRXN_BYTES: u64 = 512 * 1024;
 
 static CVE_ID: LazyLock<Regex> =
@@ -24,13 +25,13 @@ static CVE_ID: LazyLock<Regex> =
 static URL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?i)https?://[^\s)>\]"'`]+"#).expect("reference URL regex"));
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct UrlBucket {
     ordered: Vec<String>,
     seen: HashSet<String>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PoCIndex {
     entries: BTreeMap<String, UrlBucket>,
 }
@@ -351,6 +352,54 @@ struct IndexCache {
 
 static CACHE: LazyLock<Mutex<IndexCache>> = LazyLock::new(|| Mutex::new(IndexCache::default()));
 
+fn source_revision(root: &Path) -> (Option<SystemTime>, u64, u64) {
+    let mut newest = None;
+    let mut count = 0_u64;
+    let mut bytes = 0_u64;
+    for slug in [TRICKEST, MRXN] {
+        visit_sources(&root.join(slug), &mut newest, &mut count, &mut bytes);
+    }
+    (newest, count, bytes)
+}
+
+fn visit_sources(path: &Path, newest: &mut Option<SystemTime>, count: &mut u64, bytes: &mut u64) {
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if metadata.file_type().is_symlink() {
+        return;
+    }
+    if metadata.is_dir() {
+        let Ok(entries) = fs::read_dir(path) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            visit_sources(&entry.path(), newest, count, bytes);
+        }
+        return;
+    }
+    if metadata.is_file() {
+        *count += 1;
+        *bytes += metadata.len();
+        if let Ok(modified) = metadata.modified() {
+            *newest = Some(newest.map_or(modified, |current| current.max(modified)));
+        }
+    }
+}
+
+fn persisted_index_matches_generation(root: &Path) -> bool {
+    let generation = poc_generation(root);
+    match fs::read_to_string(root.join(INDEX_GENERATION)) {
+        Ok(saved) => saved.trim() == generation,
+        Err(_) => generation == ":",
+    }
+}
+
+fn forget_persisted_index(root: &Path) {
+    let _ = fs::remove_file(index_file(root));
+    let _ = fs::remove_file(root.join(INDEX_GENERATION));
+}
+
 fn poc_generation(root: &Path) -> String {
     format!(
         "{}:{}",
@@ -370,6 +419,7 @@ fn cached_index(root: Option<&Path>) -> Arc<PoCIndex> {
     loop {
         let current = stamp(&root);
         let generation = poc_generation(&root);
+        let revision = source_revision(&root);
         let previous = {
             let cache = CACHE.lock().expect("PoC cache mutex");
             let previous = cache
@@ -389,6 +439,7 @@ fn cached_index(root: Option<&Path>) -> Arc<PoCIndex> {
         let source_changed = previous
             .is_some_and(|(old, _)| old.trickest != current.trickest || old.mrxn != current.mrxn);
         let source_newer = source_changed
+            || !persisted_index_matches_generation(&root)
             || [current.trickest, current.mrxn]
                 .into_iter()
                 .flatten()
@@ -407,15 +458,64 @@ fn cached_index(root: Option<&Path>) -> Arc<PoCIndex> {
         if poc_generation(&root) != generation || stamp(&root) != current {
             continue;
         }
-        let index = Arc::new(index);
-        if index.size() > 0 && rebuilt {
-            let _ = save_index(&index, &root);
-        }
+        super::pause_reference_insert(Some(&root));
         let mut cache = CACHE.lock().expect("PoC cache mutex");
+        if poc_generation(&root) != generation || stamp(&root) != current {
+            continue;
+        }
+        super::pause_reference_commit(Some(&root));
+        if poc_generation(&root) != generation
+            || source_revision(&root) != revision
+            || modified(&root.join(TRICKEST)) != current.trickest
+            || modified(&root.join(MRXN)) != current.mrxn
+        {
+            continue;
+        }
+        let index = Arc::new(index);
+        if index.size() > 0 && rebuilt && save_index(&index, &root).is_ok() {
+            let _ = fs::write(root.join(INDEX_GENERATION), &generation);
+        }
         cache
             .entries
             .insert(root.clone(), (stamp(&root), Arc::clone(&index)));
-        return index;
+        if poc_generation(&root) != generation
+            || source_revision(&root) != revision
+            || modified(&root.join(TRICKEST)) != current.trickest
+            || modified(&root.join(MRXN)) != current.mrxn
+        {
+            cache.entries.remove(&root);
+            if rebuilt {
+                forget_persisted_index(&root);
+            }
+            continue;
+        }
+        if rebuilt {
+            let fresh = build_index(Some(&root));
+            if fresh != *index
+                || source_revision(&root) != revision
+                || poc_generation(&root) != generation
+            {
+                cache.entries.remove(&root);
+                forget_persisted_index(&root);
+                continue;
+            }
+        }
+        drop(cache);
+        super::pause_reference_return(Some(&root));
+        if poc_generation(&root) != generation
+            || source_revision(&root) != revision
+            || !persisted_index_matches_generation(&root)
+        {
+            CACHE.lock().expect("PoC cache mutex").entries.remove(&root);
+            if rebuilt {
+                forget_persisted_index(&root);
+            }
+            continue;
+        }
+        if rebuilt {
+            return Arc::new(build_index(Some(&root)));
+        }
+        return Arc::new(load_index(&root));
     }
 }
 
@@ -424,11 +524,14 @@ pub fn lookup_poc(cve_id: &str, root: Option<&Path>) -> Vec<String> {
 }
 
 pub(crate) fn invalidate_cache_for_root(root: &Path) {
+    let mut cache = CACHE.lock().expect("PoC cache mutex");
     let _ = super::generation::publish(root, TRICKEST);
     let _ = super::generation::publish(root, MRXN);
     if let Ok(root) = root.canonicalize() {
-        let mut cache = CACHE.lock().expect("PoC cache mutex");
         cache.entries.remove(&root);
+        forget_persisted_index(&root);
+    } else {
+        forget_persisted_index(root);
     }
 }
 
@@ -759,6 +862,167 @@ mod tests {
         assert!(cached.iter().any(|url| url == "https://example.test/after"));
         assert!(!cached.iter().any(|url| url == "https://example.test/one"));
         assert!(!cached.iter().any(|url| url == "https://example.test/two"));
+    }
+
+    #[test]
+    fn load_racing_hydration_after_generation_recheck_never_returns_the_pre_update_poc_index() {
+        let root = trickest_only_fixture();
+        let markdown = root.path().join("trickest-cve/2024/CVE-2024-12345.md");
+        let _pause = crate::references::install_reference_insert_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || lookup_poc("CVE-2024-12345", Some(&loader_root)));
+        crate::references::wait_for_reference_insert_pause();
+        fs::write(&markdown, "https://example.test/after\n").unwrap();
+        invalidate_cache_for_root(root.path());
+        crate::references::release_reference_insert_pause();
+        let urls = loader.join().expect("racing poc lookup");
+        assert!(urls.iter().any(|url| url == "https://example.test/after"));
+        assert!(!urls.iter().any(|url| url == "https://example.test/one"));
+        assert!(!urls.iter().any(|url| url == "https://example.test/two"));
+        let cached = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert!(cached.iter().any(|url| url == "https://example.test/after"));
+        assert!(!cached.iter().any(|url| url == "https://example.test/one"));
+        assert!(!cached.iter().any(|url| url == "https://example.test/two"));
+    }
+
+    #[test]
+    fn load_racing_hydration_after_locked_match_never_returns_the_pre_update_poc_index() {
+        let root = trickest_only_fixture();
+        let markdown = root.path().join("trickest-cve/2024/CVE-2024-12345.md");
+        let _pause = crate::references::install_reference_commit_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || lookup_poc("CVE-2024-12345", Some(&loader_root)));
+        crate::references::wait_for_reference_commit_pause();
+        fs::write(&markdown, "https://example.test/after\n").unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_commit_pause();
+        let urls = loader.join().expect("racing poc lookup");
+        invalidator.join().expect("poc invalidation");
+        assert!(urls.iter().any(|url| url == "https://example.test/after"));
+        assert!(!urls.iter().any(|url| url == "https://example.test/one"));
+        assert!(!urls.iter().any(|url| url == "https://example.test/two"));
+        let cached = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert!(cached.iter().any(|url| url == "https://example.test/after"));
+        assert!(!cached.iter().any(|url| url == "https://example.test/one"));
+        assert!(!cached.iter().any(|url| url == "https://example.test/two"));
+    }
+
+    #[test]
+    fn load_racing_hydration_after_final_reread_never_returns_the_pre_update_poc_index() {
+        let root = trickest_only_fixture();
+        let markdown = root.path().join("trickest-cve/2024/CVE-2024-12345.md");
+        let _pause = crate::references::install_reference_return_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || lookup_poc("CVE-2024-12345", Some(&loader_root)));
+        crate::references::wait_for_reference_return_pause();
+        fs::write(&markdown, "https://example.test/after\n").unwrap();
+        let invalidate_root = root.path().to_path_buf();
+        let invalidator = std::thread::spawn(move || invalidate_cache_for_root(&invalidate_root));
+        crate::references::release_reference_return_pause();
+        let urls = loader.join().expect("racing poc lookup");
+        invalidator.join().expect("poc invalidation");
+        assert!(urls.iter().any(|url| url == "https://example.test/after"));
+        assert!(!urls.iter().any(|url| url == "https://example.test/one"));
+        assert!(!urls.iter().any(|url| url == "https://example.test/two"));
+        let cached = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert!(cached.iter().any(|url| url == "https://example.test/after"));
+        assert!(!cached.iter().any(|url| url == "https://example.test/one"));
+        assert!(!cached.iter().any(|url| url == "https://example.test/two"));
+    }
+
+    fn persisted_poc_urls(root: &Path) -> String {
+        fs::read_to_string(root.join(INDEX_FILE)).unwrap_or_default()
+    }
+
+    #[test]
+    fn published_invalidation_drops_pre_update_poc_index_before_later_lookup() {
+        let root = trickest_only_fixture();
+        let first = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert!(first.iter().any(|url| url == "https://example.test/one"));
+        assert!(first.iter().any(|url| url == "https://example.test/two"));
+        assert!(persisted_poc_urls(root.path()).contains("https://example.test/one"));
+        fs::write(
+            root.path().join("trickest-cve/2024/CVE-2024-12345.md"),
+            "https://example.test/after\n",
+        )
+        .unwrap();
+        invalidate_cache_for_root(root.path());
+        let disk = persisted_poc_urls(root.path());
+        let loaded = load_index(root.path()).lookup("CVE-2024-12345");
+        assert!(
+            !disk.contains("https://example.test/one")
+                && !disk.contains("https://example.test/two"),
+            "poc_index.json still held the pre-update generation: {disk}"
+        );
+        assert!(
+            !loaded.iter().any(|url| url == "https://example.test/one")
+                && !loaded.iter().any(|url| url == "https://example.test/two"),
+            "load_index still returned the pre-update generation: {loaded:?}"
+        );
+        let later = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert_eq!(later, ["https://example.test/after"]);
+        let disk_after = persisted_poc_urls(root.path());
+        assert!(disk_after.contains("https://example.test/after"));
+        assert!(!disk_after.contains("https://example.test/one"));
+    }
+
+    #[test]
+    fn published_invalidation_during_return_pause_drops_pre_update_poc_index() {
+        let root = trickest_only_fixture();
+        let markdown = root.path().join("trickest-cve/2024/CVE-2024-12345.md");
+        let _pause = crate::references::install_reference_return_pause(root.path());
+        let loader_root = root.path().to_path_buf();
+        let loader = std::thread::spawn(move || lookup_poc("CVE-2024-12345", Some(&loader_root)));
+        crate::references::wait_for_reference_return_pause();
+        assert!(persisted_poc_urls(root.path()).contains("https://example.test/one"));
+        fs::write(&markdown, "https://example.test/after\n").unwrap();
+        invalidate_cache_for_root(root.path());
+        let disk = persisted_poc_urls(root.path());
+        let loaded = load_index(root.path()).lookup("CVE-2024-12345");
+        assert!(
+            !disk.contains("https://example.test/one")
+                && !disk.contains("https://example.test/two"),
+            "poc_index.json still held the pre-update generation during the return pause: {disk}"
+        );
+        assert!(
+            !loaded.iter().any(|url| url == "https://example.test/one")
+                && !loaded.iter().any(|url| url == "https://example.test/two"),
+            "load_index still returned the pre-update generation during the return pause: {loaded:?}"
+        );
+        crate::references::release_reference_return_pause();
+        let racing = loader.join().expect("racing poc lookup");
+        assert!(
+            racing == ["https://example.test/one", "https://example.test/two"]
+                || racing == ["https://example.test/after"],
+            "racing return mixed generations: {racing:?}"
+        );
+        let later = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert_eq!(later, ["https://example.test/after"]);
+        let disk_after = persisted_poc_urls(root.path());
+        assert!(disk_after.contains("https://example.test/after"));
+        assert!(!disk_after.contains("https://example.test/one"));
+        assert!(!disk_after.contains("https://example.test/two"));
+    }
+
+    #[test]
+    fn published_generation_rebuilds_a_stale_poc_index() {
+        let root = trickest_only_fixture();
+        let first = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert!(first.iter().any(|url| url == "https://example.test/one"));
+        fs::write(
+            root.path().join("trickest-cve/2024/CVE-2024-12345.md"),
+            "https://example.test/after\n",
+        )
+        .unwrap();
+        let mut stale = PoCIndex::default();
+        stale.add("CVE-2024-12345", "https://example.test/one");
+        save_index(&stale, root.path()).unwrap();
+        crate::references::generation::publish(root.path(), TRICKEST).unwrap();
+        invalidate_cache_for_root(root.path());
+        let urls = lookup_poc("CVE-2024-12345", Some(root.path()));
+        assert!(urls.iter().any(|url| url == "https://example.test/after"));
+        assert!(!urls.iter().any(|url| url == "https://example.test/one"));
     }
 
     #[test]

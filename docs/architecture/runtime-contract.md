@@ -21,15 +21,20 @@ every listed Quantum gap is closed.
 
 ## Switch rule
 
-Until a later A5 switch, the default product path remains the Python
-LangGraph image. A later default-path switch may replace that image with
+Live source Compose starts `ghcr.io/bittersecurity/decepticon-quantum-agent`
+and runs `decepticon-quantum-server` on port 2024. Published `v2.2.2`
+still ships the Python LangGraph image and runs `langgraph dev`. Source
+Compose starting Quantum is not A5 completion.
+
+A later default-path switch may replace that image with
 `decepticon-quantum-server` only while the clients keep this same
 LangGraph-compatible API on the same client port. Client rewrites wait
 for the later `/dc/v1` stages.
 
-The Quantum preview already speaks a LangGraph SDK HTTP contract on
-`:2024`. That preview is not the default path. Known preview gaps below
-stay open until a merged obligation PR exercises the Rust path.
+The Quantum server already speaks a LangGraph SDK HTTP contract on
+`:2024`. `GET /dc/v1` still reports `default_path: false`. Known
+compatibility gaps below stay open until a merged obligation PR verifies
+the remaining Rust path.
 
 ## Identity
 
@@ -63,8 +68,9 @@ state, workspace files, credentials, or volumes.
 
 ## LangGraph-compatible HTTP surface
 
-Default and preview agent servers listen on port 2024. Callers below are
-the current product sources, not a generated OpenAPI dump.
+Source Compose Quantum and published Python LangGraph both listen on
+port 2024. Callers below are the current product sources, not a
+generated OpenAPI dump.
 
 ### Health and catalog
 
@@ -130,7 +136,7 @@ These routes are not part of the stock LangGraph `/threads`,
 `/assistants`, `/runs` surface. They still live on the agent-server
 process because the TUI, MCP, and local CLI call them there.
 
-### Default Python path
+### Python path
 
 | Method and path | Callers |
 |---|---|
@@ -144,15 +150,18 @@ Python `GET /_decepticon/bundles` returns `resolution` (`source`,
 `value`, `enabled`) from `explain_enabled_bundles()`. Runtime bundle
 toggle is part of the default contract.
 
-### Quantum preview path
+### Quantum path
 
-| Method and path | Preview state |
+Live source Compose starts this Quantum server. Published `v2.2.2`
+still uses the Python path above.
+
+| Method and path | Quantum state |
 |---|---|
 | `GET /_decepticon/local/protocol` | Quantum local CLI |
 | `GET /_decepticon/roles/{role}/purpose` | present |
 | `GET /_decepticon/bundles` | inventory present; `toggle_supported` is false |
 | `POST /_decepticon/roe/validate` | present |
-| `POST /_decepticon/roe/preflight` | Quantum preview only |
+| `POST /_decepticon/roe/preflight` | Quantum only |
 
 ## Desktop preview is a separate contract today
 
@@ -187,20 +196,24 @@ IDs to thread IDs and does not add `/dc/v1`.
 
 ## Known compatibility gaps
 
-These gaps block treating the Quantum preview as a drop-in default. They
-stay on the obligation list until a merged PR verifies the Rust path.
+These gaps block treating source Compose Quantum as A5 complete. They
+stay on the obligation list until a merged PR verifies the remaining
+Rust path.
 
 - Quantum `GET /_decepticon/bundles` omits Python `resolution` fields.
   Open PR 1836 claims that field set; this contract does not close it.
-- Quantum bundle toggle is unsupported. Default TUI and MCP still call
-  enable and disable on the Python path.
-- Plugin graphs remain incomplete on the preview server relative to
-  the default Python catalog. The preview registers AutoBot graph
+- Quantum bundle toggle is unsupported. Source Compose TUI and MCP
+  enable and disable fail closed while `toggle_supported` is false.
+  Published `v2.2.2` still uses the Python toggle path.
+- Plugin graphs remain incomplete on the Quantum server relative to
+  the Python catalog. Quantum registers AutoBot graph
   `autobot` only when `DECEPTICON_ENABLE_BLUE=1`. That registration
   does not claim a Blue model turn.
 - Desktop Work identity is still separate from CLI thread identity.
-- Default path `/dc/v1` is not implemented. The Quantum preview
+- Source Compose Quantum serves `/dc/v1` beside the compatible API.
+  `GET /dc/v1` still reports `default_path: false`. The Quantum
   `/dc/v1` server stages are [dc-v1-server.md](dc-v1-server.md).
+  Published `v2.2.2` Python LangGraph does not serve `/dc/v1`.
 
 Open behavior obligations remain in
 [rust-port-obligations.md](../design/rust-port-obligations.md). This
@@ -211,11 +224,12 @@ contract does not close them.
 After this LangGraph-compatible freeze, later A2 units may introduce
 `/dc/v1` in stages and align desktop execution-record events with the
 TUI. The first `/dc/v1` resource contract is
-[dc-v1-contract.md](dc-v1-contract.md). The Quantum preview `/dc/v1`
+[dc-v1-contract.md](dc-v1-contract.md). The Quantum `/dc/v1`
 server stages are [dc-v1-server.md](dc-v1-server.md). Desktop Work
 execution-record parity is
 [desktop-event-parity.md](desktop-event-parity.md). This freeze still
-does not add a default-path `/dc/v1` server.
+does not add a default-path `/dc/v1` server. `GET /dc/v1` still
+reports `default_path: false`.
 
 ## What this unit does not do
 

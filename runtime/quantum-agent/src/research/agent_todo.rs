@@ -1,4 +1,4 @@
-//! Per-agent TODO list persisted at workspace/<agent_name>/todos.json.
+//! Per-agent task list persisted at workspace/<agent_name>/todos.json.
 
 use std::fs;
 use std::path::{Path, PathBuf};

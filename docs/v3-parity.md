@@ -1,8 +1,12 @@
 # v3.0.0 parity scoreboard
 
-Status date: 2026-12-22. Source of record: [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254). This page does not close the gate and does not authorize a v3.0.0 tag.
+Status date: 2026-12-27. Source of record: [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254). This page does not close the gate and does not authorize a v3.0.0 tag.
 
-The default Compose service is still Python LangGraph. Merged Rust preview work is not parity.
+Live source Compose starts the Quantum image. Service `langgraph` uses `ghcr.io/bittersecurity/decepticon-quantum-agent` and execs `decepticon-quantum-server`. Service `time-window-resumer` uses the same Quantum image.
+
+Published `v2.2.2` still ships Python LangGraph. That release Compose uses `ghcr.io/bittersecurity/decepticon-langgraph` and runs `langgraph dev`. The public installer downloads the latest release Compose.
+
+Source Compose starting Quantum is not A5 completion. Merged Rust preview work is not parity. This page does not mark any gate Closed without a new measurement.
 
 | Gate | Status |
 | --- | --- |

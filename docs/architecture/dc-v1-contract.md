@@ -168,9 +168,13 @@ LangGraph-compatible surface in
 - thread and run create, search, state, stream, join, and cancel
 - operator routes under `/_decepticon`
 
-`/dc/v1` names do not replace those routes in this stage. A later server
-stage may expose `/dc/v1` beside the compatible API. Clients are not
-rewritten here.
+Live source Compose starts the Quantum server, which serves `/dc/v1`
+beside that compatible API. `GET /dc/v1` still reports
+`default_path: false`. Published `v2.2.2` still ships Python LangGraph,
+which does not serve `/dc/v1`. `/dc/v1` names do not replace those
+routes in this stage. A later server stage may expose `/dc/v1` beside
+the compatible API. Clients are not rewritten here. Source Compose
+starting Quantum is not A5 completion.
 
 ## What this stage does not do
 

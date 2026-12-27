@@ -1,4 +1,10 @@
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::LazyLock;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use quantum_agent_harness::backends::BackendCx;
 use quantum_agent_harness::prelude::{BackendRef, Fail, ToolRef, tool_fn};
@@ -168,6 +174,1068 @@ pub fn tool(backend: BackendRef) -> ToolRef {
         },
     )
     .into_ref()
+}
+
+const ENHANCED_SARIF_SCHEMA: &str = "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json";
+const UNBOUND_WORKSPACE: &str = "no engagement workspace is bound to this tool call; the run state carries workspace_path and EngagementContextMiddleware binds it per call";
+const ENHANCED_SARIF_DESCRIPTION: &str = "Generate an enhanced SARIF 2.1.0 report from engagement findings.\n\nWHEN TO USE: At engagement end for CI/CD integration or code-scanning\ntool import (GitHub Advanced Security, CodeQL, etc.).\n\nIncludes STRIDE tags, security-severity, partial fingerprints,\nfix suggestions, coverage results, and git provenance.";
+
+#[derive(Clone, Debug)]
+enum PyJson {
+    Null,
+    Bool(bool),
+    Int(String),
+    Float(f64),
+    String(String),
+    Array(Vec<PyJson>),
+    Object(Vec<(String, PyJson)>),
+}
+
+#[derive(Clone, Debug)]
+struct PyFail {
+    kind: &'static str,
+    message: String,
+}
+
+impl PyFail {
+    fn new(kind: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+}
+
+fn cwe_stride(cwe: &str) -> Option<&'static str> {
+    Some(match cwe {
+        "CWE-287" | "CWE-290" | "CWE-294" | "CWE-384" | "CWE-613" => "spoofing",
+        "CWE-20" | "CWE-74" | "CWE-79" | "CWE-89" | "CWE-94" | "CWE-352" => "tampering",
+        "CWE-117" | "CWE-223" | "CWE-778" => "repudiation",
+        "CWE-200" | "CWE-209" | "CWE-319" | "CWE-532" | "CWE-611" | "CWE-918" => {
+            "information_disclosure"
+        }
+        "CWE-400" | "CWE-770" | "CWE-834" => "denial_of_service",
+        "CWE-250" | "CWE-269" | "CWE-276" | "CWE-732" | "CWE-863" | "CWE-862" => {
+            "elevation_of_privilege"
+        }
+        _ => return None,
+    })
+}
+
+fn bound_workspace(state: &Value) -> Option<&Path> {
+    state
+        .get("workspace_path")
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty())
+        .map(Path::new)
+}
+
+pub fn enhanced_tool() -> ToolRef {
+    tool_fn(
+        "generate_enhanced_sarif",
+        ENHANCED_SARIF_DESCRIPTION,
+        json!({
+            "type": "object",
+            "properties": {
+                "output_path": {"type": "string", "default": ""}
+            }
+        }),
+        |args, runtime: ToolRuntime| async move {
+            let Some(workspace) = bound_workspace(&runtime.state) else {
+                return Ok::<_, Fail>(Value::String(python_json(
+                    &json!({"error": UNBOUND_WORKSPACE}),
+                )));
+            };
+            let output_path = match args.get("output_path") {
+                None => "",
+                Some(Value::String(path)) => path.as_str(),
+                Some(_) => {
+                    return Err(Fail::Py(
+                        "ValidationError",
+                        "output_path must be a string".into(),
+                    ));
+                }
+            };
+            match generate_enhanced_sarif(workspace, output_path) {
+                Ok(payload) => Ok(Value::String(payload)),
+                Err(error) => Err(Fail::Py(error.kind, error.message)),
+            }
+        },
+    )
+    .into_ref()
+}
+
+fn generate_enhanced_sarif(workspace: &Path, output_path: &str) -> Result<String, PyFail> {
+    let findings_dir = workspace.join("findings");
+    let chosen = if output_path.is_empty() {
+        let export_dir = workspace.join("export");
+        fs::create_dir_all(&export_dir).map_err(io_fail)?;
+        export_dir.join("results.sarif")
+    } else {
+        PathBuf::from(output_path)
+    };
+    let chosen_text = if output_path.is_empty() {
+        chosen.to_string_lossy().into_owned()
+    } else {
+        output_path.to_string()
+    };
+
+    let mut findings = Vec::new();
+    if findings_dir.exists() {
+        let mut paths: Vec<PathBuf> = fs::read_dir(&findings_dir)
+            .map(|entries| {
+                entries
+                    .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+                    .filter(|path| {
+                        path.file_name()
+                            .and_then(|name| name.to_str())
+                            .is_some_and(|name| {
+                                name.starts_with("vuln-") && name.ends_with(".json")
+                            })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        paths.sort();
+        for path in paths {
+            if let Some(finding) = load_finding(&path) {
+                findings.push(finding);
+            }
+        }
+    }
+
+    let mut rules = Vec::new();
+    let mut results = Vec::new();
+    for finding in &findings {
+        let rule_id = finding_get(finding, "id")
+            .cloned()
+            .unwrap_or(PyJson::String("unknown".into()));
+        let cvss = match finding_get(finding, "cvss") {
+            None => PyJson::Object(Vec::new()),
+            Some(value) => value.clone(),
+        };
+        let cvss_score = object_get(&cvss, "score")?
+            .cloned()
+            .unwrap_or(PyJson::Float(0.0));
+        let cvss_vector = object_get(&cvss, "vector")?
+            .cloned()
+            .unwrap_or(PyJson::String(String::new()));
+        let cwe_ids = finding_get(finding, "cwe_ids")
+            .cloned()
+            .unwrap_or(PyJson::Array(Vec::new()));
+        let cwe_items = iterate_cwe(&cwe_ids)?;
+        let mut stride_tags = Vec::new();
+        for cwe in &cwe_items {
+            let key = match cwe {
+                PyJson::String(key) => key.clone(),
+                other => py_str(other),
+            };
+            if let Some(tag) = cwe_stride(&key)
+                && !stride_tags.contains(&tag)
+            {
+                stride_tags.push(tag);
+            }
+        }
+        let title = finding_get(finding, "title")
+            .cloned()
+            .unwrap_or(PyJson::String(String::new()));
+        let description = finding_get(finding, "description")
+            .cloned()
+            .unwrap_or(PyJson::String(String::new()));
+        let mut tags = vec![PyJson::String("security".into())];
+        tags.extend(
+            stride_tags
+                .into_iter()
+                .map(|tag| PyJson::String(tag.into())),
+        );
+        for cwe in &cwe_items {
+            tags.push(PyJson::String(format!("cwe/{}", py_str(cwe))));
+        }
+        let mut properties = vec![
+            (
+                "security-severity".into(),
+                PyJson::String(py_str(&cvss_score)),
+            ),
+            ("tags".into(), PyJson::Array(tags)),
+        ];
+        if py_truthy(&cvss_vector) {
+            properties.push(("cvss-vector".into(), cvss_vector));
+        }
+        rules.push(PyJson::Object(vec![
+            ("id".into(), rule_id.clone()),
+            ("name".into(), title.clone()),
+            (
+                "shortDescription".into(),
+                PyJson::Object(vec![("text".into(), title)]),
+            ),
+            (
+                "fullDescription".into(),
+                PyJson::Object(vec![("text".into(), py_slice(&description, 2000)?)]),
+            ),
+            ("properties".into(), PyJson::Object(properties)),
+        ]));
+
+        let severity = finding_get(finding, "severity")
+            .cloned()
+            .unwrap_or(PyJson::String("low".into()));
+        let level = match severity {
+            PyJson::String(ref text) if text == "critical" || text == "high" => "error",
+            PyJson::String(ref text) if text == "medium" => "warning",
+            PyJson::String(ref text) if text == "low" => "note",
+            _ => "note",
+        };
+        let mut result = vec![
+            ("ruleId".into(), rule_id.clone()),
+            ("level".into(), PyJson::String(level.into())),
+            (
+                "message".into(),
+                PyJson::Object(vec![("text".into(), py_slice(&description, 1000)?)]),
+            ),
+        ];
+        let locations_value = finding_get(finding, "code_locations")
+            .cloned()
+            .unwrap_or(PyJson::Array(Vec::new()));
+        let location_items = iterate_locations(&locations_value)?;
+        let mut locations = Vec::new();
+        let mut fixes = Vec::new();
+        let mut fingerprint = None;
+        for loc in location_items {
+            let file = object_get(&loc, "file")?
+                .cloned()
+                .unwrap_or(PyJson::String(String::new()));
+            let start_line = object_get(&loc, "start_line")?
+                .cloned()
+                .unwrap_or(PyJson::Int("1".into()));
+            let end_line = object_get(&loc, "end_line")?
+                .cloned()
+                .unwrap_or_else(|| start_line.clone());
+            locations.push(PyJson::Object(vec![(
+                "physicalLocation".into(),
+                PyJson::Object(vec![
+                    (
+                        "artifactLocation".into(),
+                        PyJson::Object(vec![("uri".into(), file.clone())]),
+                    ),
+                    (
+                        "region".into(),
+                        PyJson::Object(vec![
+                            ("startLine".into(), start_line.clone()),
+                            ("endLine".into(), end_line.clone()),
+                        ]),
+                    ),
+                ]),
+            )]));
+            let hash_line = object_get(&loc, "start_line")?
+                .cloned()
+                .unwrap_or(PyJson::Int("0".into()));
+            fingerprint = Some(partial_fingerprint(&rule_id, &file, &hash_line));
+            if let Some(fix_after) = object_get(&loc, "fix_after")?
+                && py_truthy(fix_after)
+            {
+                fixes.push(PyJson::Object(vec![
+                    (
+                        "description".into(),
+                        PyJson::Object(vec![(
+                            "text".into(),
+                            PyJson::String(format!("Apply fix for {}", py_str(&rule_id))),
+                        )]),
+                    ),
+                    (
+                        "artifactChanges".into(),
+                        PyJson::Array(vec![PyJson::Object(vec![
+                            (
+                                "artifactLocation".into(),
+                                PyJson::Object(vec![("uri".into(), file)]),
+                            ),
+                            (
+                                "replacements".into(),
+                                PyJson::Array(vec![PyJson::Object(vec![
+                                    (
+                                        "deletedRegion".into(),
+                                        PyJson::Object(vec![
+                                            ("startLine".into(), start_line),
+                                            ("endLine".into(), end_line),
+                                        ]),
+                                    ),
+                                    (
+                                        "insertedContent".into(),
+                                        PyJson::Object(vec![("text".into(), fix_after.clone())]),
+                                    ),
+                                ])]),
+                            ),
+                        ])]),
+                    ),
+                ]));
+            }
+        }
+        if let Some(hash) = fingerprint {
+            result.push((
+                "partialFingerprints".into(),
+                PyJson::Object(vec![(
+                    "primaryLocationLineHash".into(),
+                    PyJson::String(hash),
+                )]),
+            ));
+        }
+        if !locations.is_empty() {
+            result.push(("locations".into(), PyJson::Array(locations)));
+        }
+        if !fixes.is_empty() {
+            result.push(("fixes".into(), PyJson::Array(fixes)));
+        }
+        results.push(PyJson::Object(result));
+    }
+
+    let finding_count = findings.len();
+    append_coverage(workspace, &mut results);
+    let provenance = git_provenance(workspace);
+    let mut version_control = Vec::new();
+    if let Some(provenance) = &provenance {
+        version_control.push(PyJson::Object(vec![
+            (
+                "repositoryUri".into(),
+                PyJson::String(provenance.repository_uri.clone()),
+            ),
+            (
+                "revisionId".into(),
+                PyJson::String(provenance.commit_sha.clone()),
+            ),
+            ("branch".into(), PyJson::String(provenance.branch.clone())),
+        ]));
+    }
+    let sarif = PyJson::Object(vec![
+        (
+            "$schema".into(),
+            PyJson::String(ENHANCED_SARIF_SCHEMA.into()),
+        ),
+        ("version".into(), PyJson::String(SARIF_VERSION.into())),
+        (
+            "runs".into(),
+            PyJson::Array(vec![PyJson::Object(vec![
+                (
+                    "tool".into(),
+                    PyJson::Object(vec![(
+                        "driver".into(),
+                        PyJson::Object(vec![
+                            ("name".into(), PyJson::String(DRIVER_NAME.into())),
+                            (
+                                "informationUri".into(),
+                                PyJson::String(DRIVER_INFORMATION_URI.into()),
+                            ),
+                            ("rules".into(), PyJson::Array(rules)),
+                        ]),
+                    )]),
+                ),
+                (
+                    "invocations".into(),
+                    PyJson::Array(vec![PyJson::Object(vec![(
+                        "executionSuccessful".into(),
+                        PyJson::Bool(true),
+                    )])]),
+                ),
+                ("results".into(), PyJson::Array(results.clone())),
+                (
+                    "versionControlProvenance".into(),
+                    PyJson::Array(version_control),
+                ),
+            ])]),
+        ),
+    ]);
+
+    if let Some(parent) = chosen.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(|error| parent_fail(parent, error))?;
+    }
+    if chosen.is_dir() {
+        return Err(PyFail::new(
+            "IsADirectoryError",
+            format!("[Errno 21] Is a directory: '{}'", chosen.display()),
+        ));
+    }
+    fs::write(&chosen, dump_py(&sarif, true)).map_err(io_fail)?;
+
+    Ok(python_json(&json!({
+        "generated": true,
+        "path": chosen_text,
+        "findings": finding_count,
+        "coverage_results": results.len() - finding_count,
+        "has_git_provenance": provenance.is_some(),
+    })))
+}
+
+fn finding_get<'a>(finding: &'a PyJson, key: &str) -> Option<&'a PyJson> {
+    match finding {
+        PyJson::Object(entries) => entries
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value),
+        _ => None,
+    }
+}
+
+fn object_get<'a>(value: &'a PyJson, key: &str) -> Result<Option<&'a PyJson>, PyFail> {
+    match value {
+        PyJson::Object(entries) => Ok(entries
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, item)| item)),
+        other => Err(PyFail::new(
+            "AttributeError",
+            format!("'{}' object has no attribute 'get'", py_type(other)),
+        )),
+    }
+}
+
+fn load_finding(path: &Path) -> Option<PyJson> {
+    let bytes = fs::read(path).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
+    let value = parse_py_json(&text).ok()?;
+    match &value {
+        PyJson::Object(_) => {
+            if finding_get(&value, "deleted").is_some_and(py_truthy) {
+                None
+            } else {
+                Some(value)
+            }
+        }
+        _ => None,
+    }
+}
+
+fn iterate_cwe(value: &PyJson) -> Result<Vec<PyJson>, PyFail> {
+    match value {
+        PyJson::Array(items) => Ok(items.clone()),
+        PyJson::String(text) => Ok(text
+            .chars()
+            .map(|ch| PyJson::String(ch.to_string()))
+            .collect()),
+        PyJson::Object(entries) => Ok(entries
+            .iter()
+            .map(|(key, _)| PyJson::String(key.clone()))
+            .collect()),
+        other => Err(PyFail::new(
+            "TypeError",
+            format!("'{}' object is not iterable", py_type(other)),
+        )),
+    }
+}
+
+fn iterate_locations(value: &PyJson) -> Result<Vec<PyJson>, PyFail> {
+    match value {
+        PyJson::Array(items) => Ok(items.clone()),
+        PyJson::String(text) => Ok(text
+            .chars()
+            .map(|ch| PyJson::String(ch.to_string()))
+            .collect()),
+        PyJson::Object(entries) => Ok(entries
+            .iter()
+            .map(|(key, _)| PyJson::String(key.clone()))
+            .collect()),
+        PyJson::Null => Err(PyFail::new(
+            "TypeError",
+            "'NoneType' object is not iterable",
+        )),
+        other => Err(PyFail::new(
+            "TypeError",
+            format!("'{}' object is not iterable", py_type(other)),
+        )),
+    }
+}
+
+fn py_slice(value: &PyJson, limit: usize) -> Result<PyJson, PyFail> {
+    match value {
+        PyJson::String(text) => Ok(PyJson::String(text.chars().take(limit).collect())),
+        PyJson::Array(items) => Ok(PyJson::Array(items.iter().take(limit).cloned().collect())),
+        PyJson::Object(_) => Err(PyFail::new(
+            "KeyError",
+            format!("slice(None, {limit}, None)"),
+        )),
+        other => Err(PyFail::new(
+            "TypeError",
+            format!("'{}' object is not subscriptable", py_type(other)),
+        )),
+    }
+}
+
+fn py_truthy(value: &PyJson) -> bool {
+    match value {
+        PyJson::Null | PyJson::Bool(false) => false,
+        PyJson::Bool(true) => true,
+        PyJson::Int(text) => text
+            .parse::<i128>()
+            .map(|number| number != 0)
+            .unwrap_or(true),
+        PyJson::Float(number) => *number != 0.0,
+        PyJson::String(text) => !text.is_empty(),
+        PyJson::Array(items) => !items.is_empty(),
+        PyJson::Object(entries) => !entries.is_empty(),
+    }
+}
+
+fn py_type(value: &PyJson) -> &'static str {
+    match value {
+        PyJson::Null => "NoneType",
+        PyJson::Bool(_) => "bool",
+        PyJson::Int(_) => "int",
+        PyJson::Float(_) => "float",
+        PyJson::String(_) => "str",
+        PyJson::Array(_) => "list",
+        PyJson::Object(_) => "dict",
+    }
+}
+
+fn py_str(value: &PyJson) -> String {
+    match value {
+        PyJson::Null => "None".into(),
+        PyJson::Bool(true) => "True".into(),
+        PyJson::Bool(false) => "False".into(),
+        PyJson::Int(text) => text.clone(),
+        PyJson::Float(number) => py_float_str(*number),
+        PyJson::String(text) => text.clone(),
+        PyJson::Array(_) | PyJson::Object(_) => py_repr(value),
+    }
+}
+
+fn py_repr(value: &PyJson) -> String {
+    match value {
+        PyJson::String(text) => py_quote(text),
+        PyJson::Array(items) => format!(
+            "[{}]",
+            items.iter().map(py_repr).collect::<Vec<_>>().join(", ")
+        ),
+        PyJson::Object(entries) => format!(
+            "{{{}}}",
+            entries
+                .iter()
+                .map(|(key, item)| format!("{}: {}", py_quote(key), py_repr(item)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        other => py_str(other),
+    }
+}
+
+fn py_quote(value: &str) -> String {
+    let quote = if value.contains('\'') && !value.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
+    let mut result = String::from(quote);
+    for character in value.chars() {
+        match character {
+            '\\' => result.push_str("\\\\"),
+            '\n' => result.push_str("\\n"),
+            '\r' => result.push_str("\\r"),
+            '\t' => result.push_str("\\t"),
+            c if c == quote => {
+                result.push('\\');
+                result.push(c);
+            }
+            c => result.push(c),
+        }
+    }
+    result.push(quote);
+    result
+}
+
+fn py_float_str(number: f64) -> String {
+    if number.is_nan() {
+        "nan".into()
+    } else if number.is_infinite() {
+        if number.is_sign_negative() {
+            "-inf".into()
+        } else {
+            "inf".into()
+        }
+    } else if number.fract() == 0.0 {
+        format!("{number:.1}")
+    } else {
+        let text = number.to_string();
+        if text.contains('.') || text.contains('e') || text.contains('E') {
+            text
+        } else {
+            format!("{text}.0")
+        }
+    }
+}
+
+fn py_float_dump(number: f64) -> String {
+    if number.is_nan() {
+        "NaN".into()
+    } else if number.is_infinite() {
+        if number.is_sign_negative() {
+            "-Infinity".into()
+        } else {
+            "Infinity".into()
+        }
+    } else {
+        let dumped = serde_json::Number::from_f64(number)
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| number.to_string());
+        if dumped.contains('.') || dumped.contains('e') || dumped.contains('E') {
+            dumped
+        } else {
+            format!("{dumped}.0")
+        }
+    }
+}
+
+fn partial_fingerprint(rule_id: &PyJson, uri: &PyJson, line: &PyJson) -> String {
+    let data = format!("{}:{}:{}", py_str(rule_id), py_str(uri), py_str(line));
+    let digest = format!("{:x}", Sha256::digest(data.as_bytes()));
+    digest[..16].to_string()
+}
+
+fn append_coverage(workspace: &Path, results: &mut Vec<PyJson>) {
+    let path = workspace.join("coverage.json");
+    if !path.exists() {
+        return;
+    }
+    let Ok(bytes) = fs::read(&path) else {
+        return;
+    };
+    let Ok(text) = String::from_utf8(bytes) else {
+        return;
+    };
+    let Ok(cov) = parse_py_json(&text) else {
+        return;
+    };
+    let PyJson::Object(_) = cov else {
+        return;
+    };
+    let entries = finding_get(&cov, "entries")
+        .cloned()
+        .unwrap_or(PyJson::Array(Vec::new()));
+    let PyJson::Array(entries) = entries else {
+        return;
+    };
+    for entry in entries {
+        let outcome = match object_get(&entry, "outcome") {
+            Ok(Some(value)) => value.clone(),
+            Ok(None) => PyJson::String(String::new()),
+            Err(_) => return,
+        };
+        if matches!(outcome, PyJson::Array(_) | PyJson::Object(_)) {
+            return;
+        }
+        let kind = match &outcome {
+            PyJson::String(text) if text == "no_issue_found" || text == "ruled_out" => Some("pass"),
+            PyJson::String(text) if text == "not_applicable" => Some("notApplicable"),
+            PyJson::String(text) if text == "needs_follow_up" => Some("open"),
+            _ => None,
+        };
+        let reported = matches!(&outcome, PyJson::String(text) if text == "reported");
+        if let Some(kind) = kind
+            && !reported
+        {
+            let risk_value = match object_get(&entry, "risk_area") {
+                Ok(value) => value.cloned(),
+                Err(_) => return,
+            };
+            let surface_value = match object_get(&entry, "surface") {
+                Ok(value) => value.cloned(),
+                Err(_) => return,
+            };
+            let rule_risk = match &risk_value {
+                Some(value) => py_str(value),
+                None => "unknown".into(),
+            };
+            let surface = surface_value.as_ref().map(py_str).unwrap_or_default();
+            let risk_text = risk_value.as_ref().map(py_str).unwrap_or_default();
+            results.push(PyJson::Object(vec![
+                (
+                    "ruleId".into(),
+                    PyJson::String(format!("coverage/{rule_risk}")),
+                ),
+                ("kind".into(), PyJson::String(kind.into())),
+                ("level".into(), PyJson::String("none".into())),
+                (
+                    "message".into(),
+                    PyJson::Object(vec![(
+                        "text".into(),
+                        PyJson::String(format!("{surface}: {risk_text} - {}", py_str(&outcome))),
+                    )]),
+                ),
+            ]));
+        }
+    }
+}
+
+struct GitProvenance {
+    commit_sha: String,
+    branch: String,
+    repository_uri: String,
+}
+
+fn git_provenance(workspace: &Path) -> Option<GitProvenance> {
+    let commit_sha = git_stdout(workspace, &["rev-parse", "HEAD"])?;
+    if commit_sha.is_empty() {
+        return None;
+    }
+    let branch = git_stdout(workspace, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+    let repository_uri =
+        git_stdout(workspace, &["remote", "get-url", "origin"]).unwrap_or_default();
+    Some(GitProvenance {
+        commit_sha,
+        branch,
+        repository_uri,
+    })
+}
+
+fn git_stdout(workspace: &Path, args: &[&str]) -> Option<String> {
+    let mut child = Command::new("git")
+        .args(args)
+        .current_dir(workspace)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => {
+                let mut stdout = String::new();
+                child.stdout.take()?.read_to_string(&mut stdout).ok()?;
+                return Some(stdout.trim().to_string());
+            }
+            Ok(None) if started.elapsed() >= Duration::from_secs(5) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+            Ok(None) => thread::sleep(Duration::from_millis(15)),
+            Err(_) => return None,
+        }
+    }
+}
+
+fn io_fail(error: std::io::Error) -> PyFail {
+    PyFail::new("OSError", error.to_string())
+}
+
+fn parent_fail(parent: &Path, error: std::io::Error) -> PyFail {
+    if parent.exists() && parent.is_file() {
+        PyFail::new(
+            "FileExistsError",
+            format!("[Errno 17] File exists: '{}'", parent.display()),
+        )
+    } else {
+        io_fail(error)
+    }
+}
+
+fn dump_py(value: &PyJson, ensure_ascii: bool) -> String {
+    let mut out = String::new();
+    dump_py_into(value, ensure_ascii, 0, &mut out);
+    out
+}
+
+fn dump_py_into(value: &PyJson, ensure_ascii: bool, indent: usize, out: &mut String) {
+    match value {
+        PyJson::Null => out.push_str("null"),
+        PyJson::Bool(true) => out.push_str("true"),
+        PyJson::Bool(false) => out.push_str("false"),
+        PyJson::Int(text) => out.push_str(text),
+        PyJson::Float(number) => out.push_str(&py_float_dump(*number)),
+        PyJson::String(text) => dump_py_string(text, ensure_ascii, out),
+        PyJson::Array(items) => {
+            if items.is_empty() {
+                out.push_str("[]");
+                return;
+            }
+            out.push_str("[\n");
+            for (index, item) in items.iter().enumerate() {
+                pad(indent + 1, out);
+                dump_py_into(item, ensure_ascii, indent + 1, out);
+                if index + 1 != items.len() {
+                    out.push(',');
+                }
+                out.push('\n');
+            }
+            pad(indent, out);
+            out.push(']');
+        }
+        PyJson::Object(entries) => {
+            if entries.is_empty() {
+                out.push_str("{}");
+                return;
+            }
+            out.push_str("{\n");
+            for (index, (key, item)) in entries.iter().enumerate() {
+                pad(indent + 1, out);
+                dump_py_string(key, ensure_ascii, out);
+                out.push_str(": ");
+                dump_py_into(item, ensure_ascii, indent + 1, out);
+                if index + 1 != entries.len() {
+                    out.push(',');
+                }
+                out.push('\n');
+            }
+            pad(indent, out);
+            out.push('}');
+        }
+    }
+}
+
+fn pad(indent: usize, out: &mut String) {
+    for _ in 0..indent {
+        out.push_str("  ");
+    }
+}
+
+fn dump_py_string(text: &str, ensure_ascii: bool, out: &mut String) {
+    out.push('"');
+    for character in text.chars() {
+        match character {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{0c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() || (ensure_ascii && !c.is_ascii()) => {
+                let code = c as u32;
+                if code > 0xFFFF {
+                    let pair = code - 0x10000;
+                    let high = 0xD800 + (pair >> 10);
+                    let low = 0xDC00 + (pair & 0x3FF);
+                    out.push_str(&format!("\\u{high:04x}\\u{low:04x}"));
+                } else {
+                    out.push_str(&format!("\\u{code:04x}"));
+                }
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+fn parse_py_json(text: &str) -> Result<PyJson, ()> {
+    let mut parser = Parser {
+        chars: text.chars().collect(),
+        index: 0,
+    };
+    parser.skip();
+    let value = parser.value()?;
+    parser.skip();
+    if parser.index != parser.chars.len() {
+        return Err(());
+    }
+    Ok(value)
+}
+
+struct Parser {
+    chars: Vec<char>,
+    index: usize,
+}
+
+impl Parser {
+    fn skip(&mut self) {
+        while matches!(self.peek(), Some(' ' | '\n' | '\r' | '\t')) {
+            self.index += 1;
+        }
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.chars.get(self.index).copied()
+    }
+
+    fn bump(&mut self) -> Option<char> {
+        let current = self.peek()?;
+        self.index += 1;
+        Some(current)
+    }
+
+    fn value(&mut self) -> Result<PyJson, ()> {
+        self.skip();
+        match self.peek() {
+            Some('n') => self.literal("null", PyJson::Null),
+            Some('t') => self.literal("true", PyJson::Bool(true)),
+            Some('f') => self.literal("false", PyJson::Bool(false)),
+            Some('N') => self.literal("NaN", PyJson::Float(f64::NAN)),
+            Some('I') => self.literal("Infinity", PyJson::Float(f64::INFINITY)),
+            Some('"') => self.string().map(PyJson::String),
+            Some('[') => self.array(),
+            Some('{') => self.object(),
+            Some('-') | Some('0'..='9') => self.number(),
+            _ => Err(()),
+        }
+    }
+
+    fn literal(&mut self, text: &str, value: PyJson) -> Result<PyJson, ()> {
+        for expected in text.chars() {
+            if self.bump() != Some(expected) {
+                return Err(());
+            }
+        }
+        Ok(value)
+    }
+
+    fn string(&mut self) -> Result<String, ()> {
+        if self.bump() != Some('"') {
+            return Err(());
+        }
+        let mut out = String::new();
+        loop {
+            match self.bump() {
+                Some('"') => return Ok(out),
+                Some('\\') => match self.bump() {
+                    Some('"') => out.push('"'),
+                    Some('\\') => out.push('\\'),
+                    Some('/') => out.push('/'),
+                    Some('b') => out.push('\u{08}'),
+                    Some('f') => out.push('\u{0c}'),
+                    Some('n') => out.push('\n'),
+                    Some('r') => out.push('\r'),
+                    Some('t') => out.push('\t'),
+                    Some('u') => out.push(self.unicode_escape()?),
+                    _ => return Err(()),
+                },
+                Some(c) if c.is_control() => return Err(()),
+                Some(c) => out.push(c),
+                None => return Err(()),
+            }
+        }
+    }
+
+    fn unicode_escape(&mut self) -> Result<char, ()> {
+        let high = self.hex4()?;
+        if (0xD800..=0xDBFF).contains(&high) {
+            if self.bump() != Some('\\') || self.bump() != Some('u') {
+                return Err(());
+            }
+            let low = self.hex4()?;
+            if !(0xDC00..=0xDFFF).contains(&low) {
+                return Err(());
+            }
+            let code = 0x10000 + (((high - 0xD800) << 10) | (low - 0xDC00));
+            char::from_u32(code).ok_or(())
+        } else {
+            char::from_u32(high).ok_or(())
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, ()> {
+        let mut value = 0;
+        for _ in 0..4 {
+            let digit = self.bump().and_then(|c| c.to_digit(16)).ok_or(())?;
+            value = (value << 4) | digit;
+        }
+        Ok(value)
+    }
+
+    fn array(&mut self) -> Result<PyJson, ()> {
+        self.bump();
+        self.skip();
+        let mut items = Vec::new();
+        if self.peek() == Some(']') {
+            self.bump();
+            return Ok(PyJson::Array(items));
+        }
+        loop {
+            items.push(self.value()?);
+            self.skip();
+            match self.bump() {
+                Some(',') => {
+                    self.skip();
+                    if self.peek() == Some(']') {
+                        return Err(());
+                    }
+                }
+                Some(']') => return Ok(PyJson::Array(items)),
+                _ => return Err(()),
+            }
+        }
+    }
+
+    fn object(&mut self) -> Result<PyJson, ()> {
+        self.bump();
+        self.skip();
+        let mut entries: Vec<(String, PyJson)> = Vec::new();
+        if self.peek() == Some('}') {
+            self.bump();
+            return Ok(PyJson::Object(entries));
+        }
+        loop {
+            self.skip();
+            let key = self.string()?;
+            self.skip();
+            if self.bump() != Some(':') {
+                return Err(());
+            }
+            let value = self.value()?;
+            if let Some(existing) = entries.iter_mut().find(|(name, _)| name == &key) {
+                existing.1 = value;
+            } else {
+                entries.push((key, value));
+            }
+            self.skip();
+            match self.bump() {
+                Some(',') => {
+                    self.skip();
+                    if self.peek() == Some('}') {
+                        return Err(());
+                    }
+                }
+                Some('}') => return Ok(PyJson::Object(entries)),
+                _ => return Err(()),
+            }
+        }
+    }
+
+    fn number(&mut self) -> Result<PyJson, ()> {
+        let start = self.index;
+        if self.peek() == Some('-') {
+            self.bump();
+            if self.peek() == Some('I') {
+                self.literal("Infinity", PyJson::Float(f64::NEG_INFINITY))?;
+                return Ok(PyJson::Float(f64::NEG_INFINITY));
+            }
+        }
+        if self.peek() == Some('0') {
+            self.bump();
+        } else if matches!(self.peek(), Some('1'..='9')) {
+            self.bump();
+            while matches!(self.peek(), Some('0'..='9')) {
+                self.bump();
+            }
+        } else {
+            return Err(());
+        }
+        let mut is_float = false;
+        if self.peek() == Some('.') {
+            is_float = true;
+            self.bump();
+            if !matches!(self.peek(), Some('0'..='9')) {
+                return Err(());
+            }
+            while matches!(self.peek(), Some('0'..='9')) {
+                self.bump();
+            }
+        }
+        if matches!(self.peek(), Some('e' | 'E')) {
+            is_float = true;
+            self.bump();
+            if matches!(self.peek(), Some('+' | '-')) {
+                self.bump();
+            }
+            if !matches!(self.peek(), Some('0'..='9')) {
+                return Err(());
+            }
+            while matches!(self.peek(), Some('0'..='9')) {
+                self.bump();
+            }
+        }
+        let token: String = self.chars[start..self.index].iter().collect();
+        if is_float {
+            token.parse::<f64>().map(PyJson::Float).map_err(|_| ())
+        } else {
+            Ok(PyJson::Int(token))
+        }
+    }
 }
 
 fn resolve_owned_scope(state: &Value, config: Option<&Value>) -> Result<OwnedScope, String> {
@@ -985,5 +2053,298 @@ mod tests {
         .await;
         assert!(locked.contains(LOCKED_ROE_ERROR), "{locked}");
         assert_eq!(std::fs::read(&roe).unwrap(), b"operator-confirmed");
+    }
+
+    fn enhanced_workspace() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
+    }
+
+    fn write_finding(workspace: &Path, name: &str, body: &str) {
+        let findings = workspace.join("findings");
+        std::fs::create_dir_all(&findings).unwrap();
+        std::fs::write(findings.join(name), body).unwrap();
+    }
+
+    fn enhanced_tool_json(text: &str) -> Value {
+        let start = text.find('{').expect("enhanced tool json");
+        let end = text.rfind('}').expect("enhanced tool json");
+        serde_json::from_str(&text[start..=end]).expect("enhanced tool json")
+    }
+
+    async fn invoke_enhanced(args: Value, workspace: Option<&str>) -> Result<String, String> {
+        let graph = build_agent(AgentBuild {
+            model: Arc::new(GenericFakeChatModel::new([
+                messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new(
+                        "generate_enhanced_sarif",
+                        args,
+                        "enhanced-1",
+                    )],
+                ),
+                json!("Wrote enhanced SARIF."),
+            ])),
+            role: "analyst".into(),
+            system_prompt: "Write the enhanced SARIF report.".into(),
+            backend: Arc::new(quantum_agent_harness::prelude::StateBackend) as BackendRef,
+            subagents: vec![],
+            tools: vec![enhanced_tool()],
+            model_info: ModelInfo::default(),
+            step_budget: None,
+            budget: None,
+            sandbox_notification: None,
+            model_override: None,
+            run_controls: None,
+        })
+        .expect("graph");
+        let mut state = json!({"messages":[{"role":"user","content":"Write enhanced SARIF"}]});
+        if let Some(workspace) = workspace {
+            state["workspace_path"] = json!(workspace);
+        }
+        match Arc::new(graph).invoke(state).await {
+            Ok(output) => {
+                let message = output.value["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|message| {
+                        message.get("tool_call_id").and_then(Value::as_str) == Some("enhanced-1")
+                    })
+                    .unwrap();
+                Ok(messages::content_text(message))
+            }
+            Err(Fail::Py(kind, message)) => Err(format!("{kind}: {message}")),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    #[test]
+    fn enhanced_tool_name_and_schema_match_python() {
+        let tool = enhanced_tool();
+        assert_eq!(tool.name(), "generate_enhanced_sarif");
+        let schema = tool.args_schema();
+        assert_eq!(schema["properties"]["output_path"]["type"], "string");
+        assert_eq!(schema["properties"]["output_path"]["default"], "");
+        assert!(schema.get("required").is_none() || schema["required"] == json!([]));
+        assert!(schema["properties"].get("workspace_path").is_none());
+    }
+
+    #[test]
+    fn enhanced_tool_stays_unattached_on_live_roles() {
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        for role in [
+            "analyst",
+            "recon",
+            "exploit",
+            "finding_reporter",
+            "finding_verifier",
+            "verifier",
+            "detector",
+        ] {
+            for inventory in [
+                crate::roles::standard_tools(role, &[], &[], &[], &backend),
+                crate::roles::tools_for_role(role, &[], &[], &[], &backend),
+            ] {
+                assert!(
+                    inventory
+                        .iter()
+                        .all(|tool| tool.name() != "generate_enhanced_sarif"),
+                    "{role} attached generate_enhanced_sarif"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn enhanced_unbound_workspace_returns_retest_json() {
+        let text = invoke_enhanced(json!({}), None).await.unwrap();
+        let payload = enhanced_tool_json(&text);
+        assert_eq!(
+            payload["error"],
+            "no engagement workspace is bound to this tool call; the run state carries workspace_path and EngagementContextMiddleware binds it per call"
+        );
+    }
+
+    #[tokio::test]
+    async fn enhanced_tool_writes_python_contract_fields() {
+        let root = enhanced_workspace();
+        write_finding(
+            root.path(),
+            "vuln-b.json",
+            r#"{
+                "id": "VULN-1",
+                "title": "XSS",
+                "description": "한글 finding",
+                "severity": "high",
+                "cvss": {"score": 8.1, "vector": "CVSS:3.1/AV:N"},
+                "cwe_ids": ["CWE-79", "CWE-89", "CWE-999", "CWE-79"],
+                "code_locations": [
+                    {"file": "app.py", "start_line": 10, "end_line": 12, "fix_after": "safe()"},
+                    {"file": "b.py", "start_line": 3}
+                ]
+            }"#,
+        );
+        write_finding(
+            root.path(),
+            "vuln-a.json",
+            r#"{"id":"VULN-0","title":"low","description":"note","severity":"info"}"#,
+        );
+        write_finding(
+            root.path(),
+            "vuln-del.json",
+            r#"{"id":"gone","deleted":true}"#,
+        );
+        write_finding(root.path(), "vuln-bad.json", "{not json");
+        std::fs::write(
+            root.path().join("coverage.json"),
+            r#"{"entries":[
+                {"risk_area":"auth","surface":"login","outcome":"no_issue_found"},
+                {"risk_area":"x","surface":"s","outcome":"reported"},
+                {"risk_area":"y","surface":"s","outcome":"not_applicable"}
+            ]}"#,
+        )
+        .unwrap();
+        let output = root.path().join("out.sarif");
+        let text = invoke_enhanced(
+            json!({"output_path": output.to_str().unwrap()}),
+            root.path().to_str(),
+        )
+        .await
+        .unwrap();
+        let payload = enhanced_tool_json(&text);
+        assert_eq!(payload["generated"], true);
+        assert_eq!(payload["findings"], 2);
+        assert_eq!(payload["coverage_results"], 2);
+        assert_eq!(payload["has_git_provenance"], false);
+        let raw = std::fs::read_to_string(&output).unwrap();
+        assert!(!raw.contains("한글"));
+        assert!(raw.contains("\\ud55c\\uae00"));
+        let sarif: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(
+            sarif["$schema"],
+            "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json"
+        );
+        let rules = sarif["runs"][0]["tool"]["driver"]["rules"]
+            .as_array()
+            .unwrap();
+        assert_eq!(rules[0]["id"], "VULN-0");
+        assert_eq!(rules[1]["id"], "VULN-1");
+        assert_eq!(rules[1]["properties"]["security-severity"], "8.1");
+        let tags = rules[1]["properties"]["tags"].as_array().unwrap();
+        assert_eq!(tags[0], "security");
+        assert!(tags.iter().any(|tag| tag == "tampering"));
+        assert_eq!(
+            tags.iter()
+                .filter(|tag| tag.as_str().unwrap().starts_with("cwe/"))
+                .cloned()
+                .collect::<Vec<_>>(),
+            vec![
+                json!("cwe/CWE-79"),
+                json!("cwe/CWE-89"),
+                json!("cwe/CWE-999"),
+                json!("cwe/CWE-79")
+            ]
+        );
+        let result = &sarif["runs"][0]["results"][1];
+        assert_eq!(result["level"], "error");
+        assert_eq!(
+            result["partialFingerprints"]["primaryLocationLineHash"],
+            "50685f49beebed42"
+        );
+        assert_eq!(result["fixes"].as_array().unwrap().len(), 1);
+        assert_eq!(sarif["runs"][0]["results"][2]["kind"], "pass");
+        assert_eq!(sarif["runs"][0]["results"][3]["kind"], "notApplicable");
+        assert_eq!(sarif["runs"][0]["versionControlProvenance"], json!([]));
+        assert_eq!(
+            sarif["runs"][0]["tool"]["driver"]["informationUri"],
+            "https://github.com/BitterSecurity/Decepticon"
+        );
+    }
+
+    #[test]
+    fn enhanced_path_function_matches_raise_and_skip_cases() {
+        let root = enhanced_workspace();
+        write_finding(root.path(), "vuln-1.json", r#"{"cvss": null}"#);
+        let err =
+            generate_enhanced_sarif(root.path(), root.path().join("o.sarif").to_str().unwrap())
+                .unwrap_err();
+        assert_eq!(err.kind, "AttributeError");
+
+        write_finding(root.path(), "vuln-1.json", r#"{"description": 12}"#);
+        let err =
+            generate_enhanced_sarif(root.path(), root.path().join("o.sarif").to_str().unwrap())
+                .unwrap_err();
+        assert_eq!(err.kind, "TypeError");
+
+        write_finding(root.path(), "vuln-1.json", r#"{"description": {"a": 1}}"#);
+        let err =
+            generate_enhanced_sarif(root.path(), root.path().join("o.sarif").to_str().unwrap())
+                .unwrap_err();
+        assert_eq!(err.kind, "KeyError");
+
+        write_finding(
+            root.path(),
+            "vuln-1.json",
+            r#"{"description": ["aa", "bb"]}"#,
+        );
+        generate_enhanced_sarif(root.path(), root.path().join("o.sarif").to_str().unwrap())
+            .unwrap();
+        let sarif: Value =
+            serde_json::from_str(&std::fs::read_to_string(root.path().join("o.sarif")).unwrap())
+                .unwrap();
+        assert_eq!(
+            sarif["runs"][0]["results"][0]["message"]["text"],
+            json!(["aa", "bb"])
+        );
+
+        write_finding(
+            root.path(),
+            "vuln-1.json",
+            r#"{"id":"N","cvss":{"score": NaN}}"#,
+        );
+        generate_enhanced_sarif(root.path(), root.path().join("o.sarif").to_str().unwrap())
+            .unwrap();
+        let sarif: Value =
+            serde_json::from_str(&std::fs::read_to_string(root.path().join("o.sarif")).unwrap())
+                .unwrap_or_else(|_| {
+                    let raw = std::fs::read_to_string(root.path().join("o.sarif")).unwrap();
+                    assert!(raw.contains("\"nan\""));
+                    json!({"runs":[{"tool":{"driver":{"rules":[{"properties":{"security-severity":"nan"}}]}}}]})
+                });
+        assert_eq!(
+            sarif["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["security-severity"],
+            "nan"
+        );
+
+        write_finding(root.path(), "vuln-a.json", "[1]");
+        write_finding(root.path(), "vuln-b.json", r#"{"id":"good"}"#);
+        std::fs::remove_file(root.path().join("findings/vuln-1.json")).unwrap();
+        let payload: Value = serde_json::from_str(
+            &generate_enhanced_sarif(root.path(), root.path().join("o.sarif").to_str().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(payload["findings"], 1);
+
+        std::fs::write(
+            root.path().join("coverage.json"),
+            r#"{"entries":[{"outcome":"ruled_out","risk_area":"a","surface":"s"}, "bad", {"outcome":"ruled_out","risk_area":"b","surface":"s"}]}"#,
+        )
+        .unwrap();
+        let payload: Value = serde_json::from_str(
+            &generate_enhanced_sarif(root.path(), root.path().join("o.sarif").to_str().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(payload["coverage_results"], 1);
+    }
+
+    #[test]
+    fn report_sarif_schema_uri_stays_oasis() {
+        assert_eq!(
+            SARIF_SCHEMA,
+            "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json"
+        );
     }
 }

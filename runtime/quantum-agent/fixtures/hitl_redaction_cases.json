@@ -1,0 +1,205 @@
+[
+  {
+    "name": "glued mysql password",
+    "args": {
+      "command": "mysql -u root -pHunter2 -h 10.0.0.5"
+    },
+    "redacted": {
+      "command": "mysql -u root -p***REDACTED*** -h 10.0.0.5"
+    }
+  },
+  {
+    "name": "sshpass quoted password",
+    "args": {
+      "command": "sshpass -p 'a b;c' ssh root@10.0.0.5 -p 2222"
+    },
+    "redacted": {
+      "command": "sshpass -p ***REDACTED*** ssh root@10.0.0.5 -p 2222"
+    }
+  },
+  {
+    "name": "netexec password",
+    "args": {
+      "command": "nxc smb 10.0.0.5 -u admin -p 'Uj@55'"
+    },
+    "redacted": {
+      "command": "nxc smb 10.0.0.5 -u admin -p ***REDACTED***"
+    }
+  },
+  {
+    "name": "ports and directories stay visible",
+    "args": {
+      "command": "nmap -p 80,443 10.0.0.5 && mkdir -p /tmp/out && ssh -p 22 h"
+    },
+    "redacted": {
+      "command": "nmap -p 80,443 10.0.0.5 && mkdir -p /tmp/out && ssh -p 22 h"
+    }
+  },
+  {
+    "name": "environment variable",
+    "args": {
+      "command": "PGPASSWORD=s3cret psql -h db"
+    },
+    "redacted": {
+      "command": "PGPASSWORD=***REDACTED*** psql -h db"
+    }
+  },
+  {
+    "name": "the command after an assignment stays visible",
+    "args": {
+      "command": "PASS=x;rm -rf /srv"
+    },
+    "redacted": {
+      "command": "PASS=***REDACTED***;rm -rf /srv"
+    }
+  },
+  {
+    "name": "long flags",
+    "args": {
+      "command": "tool --db-password one --api-key=two --port 80"
+    },
+    "redacted": {
+      "command": "tool --db-password ***REDACTED*** --api-key=***REDACTED*** --port 80"
+    }
+  },
+  {
+    "name": "json body",
+    "args": {
+      "command": "curl -d '{\"user\":\"bob\",\"password\":\"p w\"}' http://t/login"
+    },
+    "redacted": {
+      "command": "curl -d '{\"user\":\"bob\",\"password\":***REDACTED***}' http://t/login"
+    }
+  },
+  {
+    "name": "escaped json body",
+    "args": {
+      "command": "curl -d \"{\\\"password\\\":\\\"abc\\\",\\\"n\\\":1}\" http://t"
+    },
+    "redacted": {
+      "command": "curl -d \"{\\\"password\\\":***REDACTED***,\\\"n\\\":1}\" http://t"
+    }
+  },
+  {
+    "name": "authorization header",
+    "args": {
+      "command": "curl -H 'Authorization: Basic Ym9iOng=' http://t/a"
+    },
+    "redacted": {
+      "command": "curl -H 'Authorization: ***REDACTED***' http://t/a"
+    }
+  },
+  {
+    "name": "cookie header",
+    "args": {
+      "command": "curl -H \"Cookie: sid=abc; t=1\" http://t/a"
+    },
+    "redacted": {
+      "command": "curl -H \"Cookie: ***REDACTED***\" http://t/a"
+    }
+  },
+  {
+    "name": "url userinfo containing an at sign",
+    "args": {
+      "command": "curl http://bob:p@ss@10.0.0.5:8080/a"
+    },
+    "redacted": {
+      "command": "curl http://bob:***REDACTED***@10.0.0.5:8080/a"
+    }
+  },
+  {
+    "name": "impacket target",
+    "args": {
+      "command": "secretsdump.py corp/bob:Pw1@10.0.0.5"
+    },
+    "redacted": {
+      "command": "secretsdump.py corp/bob:***REDACTED***@10.0.0.5"
+    }
+  },
+  {
+    "name": "basic auth flag",
+    "args": {
+      "command": "curl -u bob:pw http://t/a"
+    },
+    "redacted": {
+      "command": "curl -u bob:***REDACTED*** http://t/a"
+    }
+  },
+  {
+    "name": "smbclient user flag",
+    "args": {
+      "command": "smbclient -U 'corp/bob%pw' //h/share"
+    },
+    "redacted": {
+      "command": "smbclient -U 'corp/bob%***REDACTED***' //h/share"
+    }
+  },
+  {
+    "name": "ntlm hash",
+    "args": {
+      "command": "evil-winrm -i 10.0.0.5 -u a -H 0123456789abcdef0123456789abcdef"
+    },
+    "redacted": {
+      "command": "evil-winrm -i 10.0.0.5 -u a -H ***REDACTED***"
+    }
+  },
+  {
+    "name": "plain command is unchanged",
+    "args": {
+      "command": "nuclei -u https://t:8443/a?b=1 -o out.json"
+    },
+    "redacted": {
+      "command": "nuclei -u https://t:8443/a?b=1 -o out.json"
+    }
+  },
+  {
+    "name": "target host and port stay visible",
+    "args": {
+      "command": "nuclei -u 10.0.0.5:8443 -o out.json"
+    },
+    "redacted": {
+      "command": "nuclei -u 10.0.0.5:8443 -o out.json"
+    }
+  },
+  {
+    "name": "secret key names",
+    "args": {
+      "db_password": "x1",
+      "PASSWORD": "x",
+      "accessToken": "x",
+      "X-Api-Key": "x",
+      "session": "x",
+      "cookie": "x",
+      "credentials": {
+        "a": 1
+      },
+      "max_tokens": 5,
+      "author": "bob",
+      "session_id": 3,
+      "nested": [
+        {
+          "user_pwd": "x",
+          "note": "token: abc"
+        }
+      ]
+    },
+    "redacted": {
+      "db_password": "***REDACTED***",
+      "PASSWORD": "***REDACTED***",
+      "accessToken": "***REDACTED***",
+      "X-Api-Key": "***REDACTED***",
+      "session": "***REDACTED***",
+      "cookie": "***REDACTED***",
+      "credentials": "***REDACTED***",
+      "max_tokens": 5,
+      "author": "bob",
+      "session_id": 3,
+      "nested": [
+        {
+          "user_pwd": "***REDACTED***",
+          "note": "token: ***REDACTED***"
+        }
+      ]
+    }
+  }
+]

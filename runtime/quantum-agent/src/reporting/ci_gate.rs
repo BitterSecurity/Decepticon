@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 
 const UNBOUND: &str = "no engagement workspace is bound to this tool call; the run state carries workspace_path and EngagementContextMiddleware binds it per call";
 const SEVERITY_ORDER: [&str; 5] = ["none", "low", "medium", "high", "critical"];
-const EVALUATE_DOC: &str = "Evaluate findings against a severity threshold for CI gating.\n\nWHEN TO USE: At the end of a CI/CD scan to determine if the pipeline\nshould pass or fail based on finding severity.\n\nArgs:\n    fail_on: Minimum severity to trigger failure.\n             One of: low, medium, high, critical.\n             Unknown severities always trigger.\n\nReturns:\n    JSON with exit_code (0=clean, 2=fail), findings above threshold,\n    and severity breakdown.";
+const EVALUATE_DOC: &str = "Evaluate findings against a severity threshold for CI gating.\n\nWHEN TO USE: At the end of a CI/CD scan to determine if the pipeline\nshould pass or fail based on finding severity.\n\nArgs:\n    fail_on: Minimum severity to trigger failure.\n             One of: low, medium, high, critical.\n             Unknown severities always trigger.\n\nReturns:\n    JSON with exit_code (0=clean, 1=could not evaluate, 2=fail),\n    findings above threshold, severity breakdown, and errors.";
 const SUMMARY_DOC: &str = "Generate a compact CI-friendly summary of scan results.";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -56,7 +56,16 @@ impl Json {
 
 pub fn ci_evaluate(workspace: &Path, fail_on: &str) -> Result<String, GateError> {
     let threshold_rank = severity_rank_text(fail_on);
-    let findings = load_findings(workspace);
+    let (findings, mut errors) = load_findings(workspace);
+    if threshold_rank == SEVERITY_ORDER.len() {
+        errors.insert(
+            0,
+            format!(
+                "invalid fail_on: expected one of {}",
+                SEVERITY_ORDER.join(", ")
+            ),
+        );
+    }
     let mut counts = Counts::default();
     let mut blocking = Vec::new();
     for finding in &findings {
@@ -80,12 +89,23 @@ pub fn ci_evaluate(workspace: &Path, fail_on: &str) -> Result<String, GateError>
             ]));
         }
     }
-    let exit_code = if blocking.is_empty() { 0 } else { 2 };
-    let summary = format!(
-        "{}: {} finding(s) at or above '{fail_on}' severity",
-        if exit_code == 0 { "PASS" } else { "FAIL" },
+    let (exit_code, verdict) = if !errors.is_empty() {
+        (1, "ERROR")
+    } else if !blocking.is_empty() {
+        (2, "FAIL")
+    } else {
+        (0, "PASS")
+    };
+    let mut summary = format!(
+        "{verdict}: {} finding(s) at or above '{fail_on}' severity",
         blocking.len()
     );
+    if !errors.is_empty() {
+        summary.push_str(&format!(
+            "; gate could not be evaluated ({} error(s))",
+            errors.len()
+        ));
+    }
     Ok(dump(&Json::Object(vec![
         ("exit_code".into(), Json::Int(exit_code.to_string())),
         ("pass".into(), Json::Bool(exit_code == 0)),
@@ -104,12 +124,13 @@ pub fn ci_evaluate(workspace: &Path, fail_on: &str) -> Result<String, GateError>
         ),
         ("severity_counts".into(), counts.dump_object()),
         ("blocking_findings".into(), Json::Array(blocking)),
+        ("errors".into(), error_list(errors)),
         ("summary".into(), Json::String(summary)),
     ])))
 }
 
 pub fn ci_summary(workspace: &Path) -> Result<String, GateError> {
-    let findings = load_findings(workspace);
+    let (findings, errors) = load_findings(workspace);
     let mut counts = Counts::default();
     for finding in &findings {
         let severity = finding
@@ -138,6 +159,7 @@ pub fn ci_summary(workspace: &Path) -> Result<String, GateError> {
             Json::Int(counts.get_str("medium").to_string()),
         ),
         ("low".into(), Json::Int(counts.get_str("low").to_string())),
+        ("errors".into(), error_list(errors)),
     ])))
 }
 
@@ -243,44 +265,54 @@ fn unbound_json() -> String {
     )]))
 }
 
-fn load_findings(workspace: &Path) -> Vec<Json> {
+/// Returns the live findings and one error per finding that could not be read.
+/// An unreadable finding has an unknown severity, so it is never treated as absent.
+fn load_findings(workspace: &Path) -> (Vec<Json>, Vec<String>) {
     let dir = workspace.join("findings");
     if !dir.exists() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
-    let Ok(entries) = fs::read_dir(&dir) else {
-        return Vec::new();
+    let listed = fs::read_dir(&dir).and_then(|entries| {
+        entries
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<std::io::Result<Vec<PathBuf>>>()
+    });
+    let Ok(mut paths) = listed else {
+        return (
+            Vec::new(),
+            vec!["findings directory could not be read".into()],
+        );
     };
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(is_vuln_json)
-        })
-        .collect();
     paths.sort();
     let mut findings = Vec::new();
+    let mut errors = Vec::new();
     for path in paths {
-        let Ok(bytes) = fs::read(&path) else {
-            continue;
-        };
-        let Ok(text) = String::from_utf8(bytes) else {
-            continue;
-        };
-        let Ok(value) = parse_json(&text) else {
-            continue;
-        };
-        if !matches!(value, Json::Object(_)) {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        if !is_vuln_json(&name) {
             continue;
         }
-        if value.get("deleted").is_some_and(python_truthy) {
-            continue;
+        match read_finding(&path) {
+            Some(finding) if finding.get("deleted").is_some_and(python_truthy) => {}
+            Some(finding) => findings.push(finding),
+            None => errors.push(format!("unreadable finding: {name}")),
         }
-        findings.push(value);
     }
-    findings
+    (findings, errors)
+}
+
+fn read_finding(path: &Path) -> Option<Json> {
+    let text = String::from_utf8(fs::read(path).ok()?).ok()?;
+    parse_json(&text)
+        .ok()
+        .filter(|value| matches!(value, Json::Object(_)))
+}
+
+fn error_list(errors: Vec<String>) -> Json {
+    Json::Array(errors.into_iter().map(Json::String).collect())
 }
 
 fn is_vuln_json(name: &str) -> bool {
@@ -892,11 +924,11 @@ mod tests {
         let workspace = tempfile::tempdir().unwrap();
         assert_eq!(
             ci_evaluate(workspace.path(), "high").unwrap(),
-            "{\n  \"exit_code\": 0,\n  \"pass\": true,\n  \"fail_on\": \"high\",\n  \"threshold_rank\": 3,\n  \"total_findings\": 0,\n  \"above_threshold\": 0,\n  \"severity_counts\": {},\n  \"blocking_findings\": [],\n  \"summary\": \"PASS: 0 finding(s) at or above 'high' severity\"\n}"
+            "{\n  \"exit_code\": 0,\n  \"pass\": true,\n  \"fail_on\": \"high\",\n  \"threshold_rank\": 3,\n  \"total_findings\": 0,\n  \"above_threshold\": 0,\n  \"severity_counts\": {},\n  \"blocking_findings\": [],\n  \"errors\": [],\n  \"summary\": \"PASS: 0 finding(s) at or above 'high' severity\"\n}"
         );
         assert_eq!(
             ci_summary(workspace.path()).unwrap(),
-            "{\n  \"total_findings\": 0,\n  \"severity_counts\": {},\n  \"coverage_entries\": 0,\n  \"critical\": 0,\n  \"high\": 0,\n  \"medium\": 0,\n  \"low\": 0\n}"
+            "{\n  \"total_findings\": 0,\n  \"severity_counts\": {},\n  \"coverage_entries\": 0,\n  \"critical\": 0,\n  \"high\": 0,\n  \"medium\": 0,\n  \"low\": 0,\n  \"errors\": []\n}"
         );
     }
 
@@ -916,7 +948,6 @@ mod tests {
                 r#"{"id":"C","title":"c","severity":"medium","cvss":{}}"#,
             ),
             ("vuln-d.json", r#"{"severity":"high","cvss":{"score":8.2}}"#),
-            ("vuln-skip.json", "{"),
             ("notes.json", r#"{"severity":"critical"}"#),
         ]);
         fs::write(
@@ -926,16 +957,16 @@ mod tests {
         .unwrap();
         assert_eq!(
             ci_evaluate(workspace.path(), "high").unwrap(),
-            "{\n  \"exit_code\": 2,\n  \"pass\": false,\n  \"fail_on\": \"high\",\n  \"threshold_rank\": 3,\n  \"total_findings\": 4,\n  \"above_threshold\": 2,\n  \"severity_counts\": {\n    \"low\": 1,\n    \"CRITICAL\": 1,\n    \"medium\": 1,\n    \"high\": 1\n  },\n  \"blocking_findings\": [\n    {\n      \"id\": \"B\",\n      \"title\": \"b\",\n      \"severity\": \"CRITICAL\",\n      \"cvss_score\": 9.1\n    },\n    {\n      \"id\": null,\n      \"title\": null,\n      \"severity\": \"high\",\n      \"cvss_score\": 8.2\n    }\n  ],\n  \"summary\": \"FAIL: 2 finding(s) at or above 'high' severity\"\n}"
+            "{\n  \"exit_code\": 2,\n  \"pass\": false,\n  \"fail_on\": \"high\",\n  \"threshold_rank\": 3,\n  \"total_findings\": 4,\n  \"above_threshold\": 2,\n  \"severity_counts\": {\n    \"low\": 1,\n    \"CRITICAL\": 1,\n    \"medium\": 1,\n    \"high\": 1\n  },\n  \"blocking_findings\": [\n    {\n      \"id\": \"B\",\n      \"title\": \"b\",\n      \"severity\": \"CRITICAL\",\n      \"cvss_score\": 9.1\n    },\n    {\n      \"id\": null,\n      \"title\": null,\n      \"severity\": \"high\",\n      \"cvss_score\": 8.2\n    }\n  ],\n  \"errors\": [],\n  \"summary\": \"FAIL: 2 finding(s) at or above 'high' severity\"\n}"
         );
         assert_eq!(
             ci_summary(workspace.path()).unwrap(),
-            "{\n  \"total_findings\": 4,\n  \"severity_counts\": {\n    \"low\": 1,\n    \"CRITICAL\": 1,\n    \"medium\": 1,\n    \"high\": 1\n  },\n  \"coverage_entries\": 2,\n  \"critical\": 0,\n  \"high\": 1,\n  \"medium\": 1,\n  \"low\": 1\n}"
+            "{\n  \"total_findings\": 4,\n  \"severity_counts\": {\n    \"low\": 1,\n    \"CRITICAL\": 1,\n    \"medium\": 1,\n    \"high\": 1\n  },\n  \"coverage_entries\": 2,\n  \"critical\": 0,\n  \"high\": 1,\n  \"medium\": 1,\n  \"low\": 1,\n  \"errors\": []\n}"
         );
     }
 
     #[test]
-    fn rank_five_and_original_fail_on_match_python() {
+    fn invalid_threshold_never_passes() {
         let critical = workspace_with(&[("vuln-a.json", r#"{"severity":"critical"}"#)]);
         assert!(
             ci_evaluate(critical.path(), "unknown")
@@ -945,7 +976,7 @@ mod tests {
         assert!(
             ci_evaluate(critical.path(), "unknown")
                 .unwrap()
-                .contains("\"pass\": true")
+                .contains("\"exit_code\": 1,\n  \"pass\": false")
         );
         let missing = workspace_with(&[("vuln-a.json", "{}")]);
         let unknown = ci_evaluate(missing.path(), "unknown").unwrap();
@@ -1078,13 +1109,33 @@ mod tests {
     }
 
     #[test]
+    fn unreadable_finding_never_passes() {
+        for body in [r#"{"severity":"critical""#, "[]", ""] {
+            let workspace = workspace_with(&[
+                ("vuln-a.json", r#"{"id":"A","severity":"high"}"#),
+                ("vuln-b.json", body),
+            ]);
+            let result: Value =
+                serde_json::from_str(&ci_evaluate(workspace.path(), "high").unwrap()).unwrap();
+            assert_eq!(result["exit_code"], 1);
+            assert_eq!(result["pass"], false);
+            assert_eq!(result["errors"], json!(["unreadable finding: vuln-b.json"]));
+            assert_eq!(result["blocking_findings"][0]["id"], "A");
+            assert_eq!(
+                result["summary"],
+                "ERROR: 1 finding(s) at or above 'high' severity; gate could not be evaluated (1 error(s))"
+            );
+        }
+    }
+
+    #[test]
     fn load_rules_skip_and_follow_python_paths() {
         let workspace = tempfile::tempdir().unwrap();
         fs::write(workspace.path().join("findings"), "x").unwrap();
         assert!(
             ci_summary(workspace.path())
                 .unwrap()
-                .contains("\"total_findings\": 0")
+                .contains("\"errors\": [\n    \"findings directory could not be read\"\n  ]")
         );
         let nested = workspace_with(&[("vuln-a.json", r#"{"severity":"low"}"#)]);
         fs::create_dir(nested.path().join("findings/sub")).unwrap();
@@ -1109,11 +1160,11 @@ mod tests {
             [0xff, 0xfe],
         )
         .unwrap();
-        assert!(
-            ci_summary(nested.path())
-                .unwrap()
-                .contains("\"total_findings\": 1")
-        );
+        let summary = ci_summary(nested.path()).unwrap();
+        assert!(summary.contains("\"total_findings\": 1"));
+        assert!(summary.contains(
+            "\"errors\": [\n    \"unreadable finding: vuln-badutf.json\",\n    \"unreadable finding: vuln-bom.json\",\n    \"unreadable finding: vuln-dir.json\"\n  ]"
+        ));
         #[cfg(unix)]
         {
             let linked = tempfile::tempdir().unwrap();

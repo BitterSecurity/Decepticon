@@ -883,6 +883,196 @@ pub fn health_tool() -> ToolRef {
     health_tool_with_store(Arc::new(Neo4jStore::default()))
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct EnrichNode {
+    pub kind: String,
+    pub label: String,
+    pub key: String,
+    pub props: Map<String, Value>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct EnrichEdge {
+    pub src: String,
+    pub dst: String,
+    pub kind: String,
+    pub weight: f64,
+}
+
+pub(crate) fn enrich_node_id(kind: &str, key: &str) -> String {
+    legacy_id(kind, key)
+}
+
+pub(crate) fn enrich_config_error() -> Result<(), String> {
+    health_connect_config().map(|_| ())
+}
+
+pub(crate) fn enrichment_engagement(state: &Value) -> String {
+    if let Some(name) = state
+        .get("engagement_name")
+        .and_then(Value::as_str)
+        .filter(|label| !label.is_empty())
+    {
+        return name.to_owned();
+    }
+    if let Some(label) = state
+        .get("kg_engagement")
+        .and_then(Value::as_str)
+        .filter(|label| !label.is_empty())
+    {
+        return label.to_owned();
+    }
+    "legacy".into()
+}
+
+pub(crate) trait EnrichmentGraph: Send + Sync {
+    fn upsert_node<'a>(
+        &'a self,
+        engagement: &'a str,
+        node: &'a EnrichNode,
+    ) -> Fut<'a, Result<String, String>>;
+    fn upsert_edge<'a>(
+        &'a self,
+        engagement: &'a str,
+        edge: &'a EnrichEdge,
+    ) -> Fut<'a, Result<(), String>>;
+    fn stats<'a>(&'a self, engagement: &'a str) -> Fut<'a, Result<Value, String>>;
+}
+
+pub(crate) fn live_enrichment_graph() -> Arc<dyn EnrichmentGraph> {
+    Arc::new(Neo4jStore::default())
+}
+
+impl EnrichmentGraph for Neo4jStore {
+    fn upsert_node<'a>(
+        &'a self,
+        engagement: &'a str,
+        node: &'a EnrichNode,
+    ) -> Fut<'a, Result<String, String>> {
+        Box::pin(async move {
+            enrich_config_error()?;
+            let id = enrich_node_id(&node.kind, &node.key);
+            let operation = Operation::AddNode {
+                kind: node.kind.clone(),
+                label: node.label.clone(),
+                key: node.key.clone(),
+                id: id.clone(),
+                props: flatten_props(Some(&Value::Object(node.props.clone())), false),
+            };
+            let _guard = KG_TOOL_LOCK.lock().await;
+            self.execute(engagement, &operation).await?;
+            Ok(id)
+        })
+    }
+
+    fn upsert_edge<'a>(
+        &'a self,
+        engagement: &'a str,
+        edge: &'a EnrichEdge,
+    ) -> Fut<'a, Result<(), String>> {
+        Box::pin(async move {
+            enrich_config_error()?;
+            let operation = Operation::AddEdge {
+                src: edge.src.clone(),
+                dst: edge.dst.clone(),
+                kind: edge.kind.clone(),
+                id: edge_id(&edge.src, &edge.kind, &edge.dst),
+                weight: edge.weight,
+            };
+            let _guard = KG_TOOL_LOCK.lock().await;
+            self.execute(engagement, &operation).await?;
+            Ok(())
+        })
+    }
+
+    fn stats<'a>(&'a self, engagement: &'a str) -> Fut<'a, Result<Value, String>> {
+        Box::pin(async move {
+            enrich_config_error()?;
+            let graph = self.graph().await?;
+            stats(graph, engagement).await
+        })
+    }
+}
+
+#[cfg(test)]
+#[derive(Default)]
+pub(crate) struct FakeEnrichmentGraph {
+    inner: std::sync::Mutex<FakeGraphState>,
+}
+
+#[cfg(test)]
+#[derive(Default)]
+struct FakeGraphState {
+    nodes: indexmap::IndexMap<String, String>,
+    edges: indexmap::IndexMap<String, String>,
+}
+
+#[cfg(test)]
+impl FakeEnrichmentGraph {
+    pub(crate) fn node_ids(&self) -> Vec<String> {
+        self.inner.lock().unwrap().nodes.keys().cloned().collect()
+    }
+
+    pub(crate) fn edge_kinds(&self) -> Vec<String> {
+        self.inner.lock().unwrap().edges.values().cloned().collect()
+    }
+}
+
+#[cfg(test)]
+impl EnrichmentGraph for FakeEnrichmentGraph {
+    fn upsert_node<'a>(
+        &'a self,
+        _engagement: &'a str,
+        node: &'a EnrichNode,
+    ) -> Fut<'a, Result<String, String>> {
+        Box::pin(async move {
+            let id = enrich_node_id(&node.kind, &node.key);
+            self.inner
+                .lock()
+                .unwrap()
+                .nodes
+                .entry(id.clone())
+                .or_insert(node.kind.clone());
+            Ok(id)
+        })
+    }
+
+    fn upsert_edge<'a>(
+        &'a self,
+        _engagement: &'a str,
+        edge: &'a EnrichEdge,
+    ) -> Fut<'a, Result<(), String>> {
+        Box::pin(async move {
+            let id = edge_id(&edge.src, &edge.kind, &edge.dst);
+            self.inner
+                .lock()
+                .unwrap()
+                .edges
+                .entry(id)
+                .or_insert(edge.kind.clone());
+            Ok(())
+        })
+    }
+
+    fn stats<'a>(&'a self, _engagement: &'a str) -> Fut<'a, Result<Value, String>> {
+        Box::pin(async move {
+            let state = self.inner.lock().unwrap();
+            let mut value = json!({"nodes": state.nodes.len(), "edges": state.edges.len()});
+            for kind in state.nodes.values() {
+                let key = format!("node.{kind}");
+                let count = value.get(&key).and_then(Value::as_u64).unwrap_or(0) + 1;
+                value[key] = json!(count);
+            }
+            for kind in state.edges.values() {
+                let key = format!("edge.{kind}");
+                let count = value.get(&key).and_then(Value::as_u64).unwrap_or(0) + 1;
+                value[key] = json!(count);
+            }
+            Ok(value)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

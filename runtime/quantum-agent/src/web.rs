@@ -348,5 +348,9 @@ pub fn public_web_tools(sandbox: PublicWebSandboxRef) -> Vec<ToolRef> {
     web_tools_with_executor(executor)
 }
 
+pub mod cookie;
+pub mod jwt;
+pub mod oauth;
+
 #[cfg(test)]
 mod tests;
