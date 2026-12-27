@@ -8,6 +8,7 @@ scripts/dev-rust.sh --print-target-dir
 scripts/dev-rust.sh --focused +1.100 test --locked --lib
 scripts/dev-rust.sh +1.100 test --locked --all-targets
 scripts/dev-rust.sh +1.100 clippy --locked --all-targets -- -D warnings
+scripts/dev-rust.sh +1.100 test --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml
 ```
 
 `--print-target-dir` prints the effective cache path without building or
@@ -21,6 +22,11 @@ rebuild the local crate while preserving shared dependencies and the single
 target. Noncompiling commands such as `fmt`, `metadata`, `fetch`, and `tree`, and
 `--print-target-dir`, do not refresh sources. Other subcommands are treated as
 compiling unless listed as read-only in `scripts/dev-rust.sh`.
+
+The Python checkpoint migration helper is a separate Cargo package under
+`runtime/python-checkpoint-migrate`. Its database dependency must not change
+the pinned Work graph's runtime manifest. Pass its manifest path to the same
+wrapper so the shared target and build slot also cover the helper.
 
 An existing `RUSTC_WRAPPER` or `RUSTC_WORKSPACE_WRAPPER` is left unchanged.
 By default, `flock` (Linux) or `lockf` (macOS/BSD) holds a Git-common lock
