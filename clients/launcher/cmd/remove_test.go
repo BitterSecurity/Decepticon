@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/compose"
@@ -77,6 +78,20 @@ func TestStopFailurePreservesDatabaseAndWorkspace(t *testing.T) {
 		if _, err := os.Stat(name); err != nil {
 			t.Fatalf("data was removed despite failed stop: %v", err)
 		}
+	}
+}
+
+func TestRemoveConfirmFormsUseFormTheme(t *testing.T) {
+	src, err := os.ReadFile("remove.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(src)
+	if strings.Contains(text, "DecepticonTheme") {
+		t.Fatal("remove confirm forms still pass DecepticonTheme, so Huh calls Theme(false) on a dark terminal")
+	}
+	if got := strings.Count(text, "ui.FormTheme()"); got != 2 {
+		t.Fatalf("remove confirm forms pin FormTheme %d times, want 2", got)
 	}
 }
 
