@@ -450,7 +450,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     println!("unsupported {unsupported}");
     println!("SOURCE not modified");
     println!("default Compose not switched");
-    println!("resume remains unsupported");
+    println!("resume uses Quantum POST /threads/{{thread_id}}/runs");
     Ok(())
 }
 

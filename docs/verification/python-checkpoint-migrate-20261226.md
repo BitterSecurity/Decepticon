@@ -6,13 +6,15 @@ binary is `runtime/quantum-agent/src/bin/python_checkpoint_migrate.rs`.
 
 The command copies a stopped Python `.langgraph_api` store into a new empty
 Quantum Postgres database. It keeps the original thread ID and checkpoint
-ID. It leaves the source directory unchanged. Resume stays unsupported.
-Default Compose was not switched. GOAL condition 1 stays unmet. The v3
-checkpoint-migration gate stays Open.
+ID. It leaves the source directory unchanged. The 2026-12-26 measurement
+recorded reads only. The 2026-12-27 measurement resumed migrated threads
+with Quantum `POST /threads/{id}/runs`. Default Compose was not switched.
+GOAL condition 1 stays unmet. The v3 checkpoint-migration gate stays Open.
 
-No local model ran. No model request was made. Default Compose was not
-started. Real user data was not used. `QUANTUM_AGENT_DEV_STATE` was unset
-during the Quantum read.
+The 2026-12-26 read measurement made no model request. The 2026-12-27
+resume measurement used a loopback stub. No local model ran. Default
+Compose was not started. Real user data was not used.
+`QUANTUM_AGENT_DEV_STATE` was unset during the Quantum read.
 
 ## Host
 
@@ -178,8 +180,102 @@ Backup restore does not read a Python pickle store.
 exited 0 and printed `migration_supported: false`. Current-main still listed
 empty `delegation_failure_events` and `delegation_failure_handled`.
 
+## Resume measurement
+
+Measured on 2026-12-27 KST from `origin/main`
+`7b4c753d87cf55eb1e425a33a9a162ea56904f7b`. Open pull requests still own
+`runtime/quantum-agent/src/lib.rs` and `runtime/quantum-agent/src/agent.rs`.
+Resume did not need those files. `docs/cli-reference.md` is owned by pull
+request 1772 and still says resume remains unsupported.
+
+Published 2.2.2 wrote `/tmp/pcm-d3/lg222-data`. Current-main Python
+`langgraph-api` 0.16.6 wrote checkpoints in process memory. The stock
+flush loop wrote `.langgraph_ops.pckl` and left the checkpoint shards
+absent. A measurement helper synced the live `MEMORY` checkpoint dicts
+before stop. That helper is not product code. The stopped copy is
+`/tmp/pcm-d3/main-run-d3/.langgraph_api`.
+
+Each resume fixture used `POST /threads/{id}/state` with messages
+`fixture question` and `fixture answer`. The SearchSession fixtures stored
+`search_state` as a JSON string. A current-main graph run was not the
+source checkpoint. One run stopped on missing RoE. A later run failed
+because `/tmp/pcm-d3/workspace` is outside the `/workspace` engagement
+contract.
+
+| Source | Thread | Original checkpoint | `search_state` |
+| --- | --- | --- | --- |
+| published 2.2.2 | `01a2b582-3713-75e0-ae98-24d44d85419a` | `1f201a44-209f-6cd9-8000-06a9cabe59f7` | absent |
+| published 2.2.2 | `01a2b582-372f-7761-99ba-bacd21136952` | `1f201a44-20db-64cc-8000-f4684f1065bf` | SearchSession JSON string |
+| current-main | `01a2b58a-42df-71c2-9972-567beb2d66f5` | `1f201a57-c565-6892-8000-4c4783d2dd24` | absent |
+| current-main | `01a2b58a-42ec-759e-9b87-5a0fbffc7eb6` | `1f201a57-c57d-66ad-8000-8f3b8d131f66` | SearchSession JSON string |
+
+Stopped-source hashes before migrate:
+
+```text
+53feb8077a03b5c707957431c4cddb473f5406167bb327e8ba103379e28d7deb  2.2.2 .langgraph_checkpoint.1.pckl
+f56ba87ccd2d2ce76b86b1b62482f29bb5d402769621d15f21a046fb22f45801  2.2.2 .langgraph_ops.pckl
+157aaac954a15f586b4fdd954cd3c1473a117906a599daf029355fedf91446b3  current-main .langgraph_checkpoint.1.pckl
+7e8ae399433db2d1c453634908521d32e1838e668dbd4640c645da091cdfd525  current-main .langgraph_ops.pckl
+```
+
+```text
+CREATE DATABASE dst_d3_222
+CREATE DATABASE dst_d3_main
+python_checkpoint_migrate migrate /tmp/pcm-d3/lg222-data postgresql://…/dst_d3_222
+migrated-readable 3
+python_checkpoint_migrate migrate /tmp/pcm-d3/main-run-d3/.langgraph_api postgresql://…/dst_d3_main
+migrated-readable 2
+SOURCE not modified
+```
+
+Source hashes after migrate matched the stopped-source hashes. Quantum
+`server` listened on `127.0.0.1:12032` for `dst_d3_222` and
+`127.0.0.1:12033` for `dst_d3_main`. The model route was the loopback
+OpenAI-compatible stub on `127.0.0.1:18080`. That stub is not a local
+model and not a provider. It returned `resume answer from migrated checkpoint`.
+
+Before each resume, `GET /threads/{id}/state` returned the original
+checkpoint ID, both fixture messages, and `next` `[]`.
+
+```text
+POST /threads/{id}/runs
+assistant_id for graph decepticon
+input messages: resume probe d3-222-plain
+run status success
+messages kept fixture question and fixture answer
+appended resume probe d3-222-plain
+appended resume answer from migrated checkpoint
+```
+
+The same success held for `d3-222-session`, `d3-main-plain`, and
+`d3-main-session`. Each model request body contained `fixture question`,
+`fixture answer`, and the matching resume probe. Postgres kept the
+original checkpoint ID. Later checkpoint IDs named that original ID as
+an ancestor.
+
+```text
+POST /threads/01a2b589-0000-7000-8000-000000000000/runs
+404 thread ... not found
+
+POST /threads/01a2b582-3713-75e0-ae98-24d44d85419a/runs without assistant_id
+422 assistant_id is a required property
+
+POST /threads/01a2b57f-1a8e-7712-84ab-ad52c61ef312/runs
+run status error
+```
+
+Thread `01a2b57f-1a8e-7712-84ab-ad52c61ef312` stores `search_state` as
+the object `{"query":"fixture search"}`. Quantum resume of that object
+failed. A started run that ends in error is not a successful resume.
+
+`POST /threads/{id}/state` remains a transcript fork. It is not resume.
+
 ## Limits
 
-Default Compose was not started. No model ran. Resume of a migrated thread
-was not measured. `docs/v3-parity.md` still keeps Python checkpoint
-migration Open.
+Default Compose was not started. No local model ran. No provider key was
+used. Resume used a loopback stub. Current-main checkpoint shards were
+written by a measurement sync of live memory, because the stock flush
+loop did not write them. The resume fixtures are Python state writes,
+not completed Python graph runs. `docs/cli-reference.md` still says
+resume remains unsupported. `docs/v3-parity.md` still keeps Python
+checkpoint migration Open.
