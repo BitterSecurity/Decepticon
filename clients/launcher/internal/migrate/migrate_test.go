@@ -830,6 +830,9 @@ func TestFreshInstallHasNoPythonCheckpointStartGate(t *testing.T) {
 	t.Setenv("DECEPTICON_HOME", home)
 	t.Setenv("DECEPTICON_STACK_NAME", "fresh-gate-test")
 	t.Setenv("DECEPTICON_PYTHON_CHECKPOINT_SOURCE", "")
+	old := probePythonVolume
+	probePythonVolume = func(string) (bool, error) { return false, nil }
+	t.Cleanup(func() { probePythonVolume = old })
 	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
 		t.Fatalf("fresh install blocked: %v", err)
 	}
