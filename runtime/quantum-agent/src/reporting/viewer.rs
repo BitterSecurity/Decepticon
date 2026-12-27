@@ -15,6 +15,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Map, Value, json};
+use tokio::task::JoinHandle;
 
 use super::kg::{python_json, python_truthy};
 
@@ -190,9 +191,18 @@ fn pydantic_value(value: &Value) -> String {
 }
 
 pub async fn start_viewer(host: &str, port: i64) -> Result<Value, Fail> {
+    let (_, details) = launch(workspace_path(), host, port).await?;
+    Ok(details)
+}
+
+/// Starts a viewer for `workspace` and gives its server task and address.
+pub(crate) async fn launch(
+    workspace: PathBuf,
+    host: &str,
+    port: i64,
+) -> Result<(JoinHandle<()>, Value), Fail> {
     let port = checked_port(port)?;
     let bind_host = bind_host(host)?;
-    let workspace = workspace_path();
     let token = random_token()?;
     let listener = tokio::net::TcpListener::bind((bind_host.as_str(), port))
         .await
@@ -213,16 +223,17 @@ pub async fn start_viewer(host: &str, port: i64) -> Result<Value, Fail> {
         .route("/api/steer", any(steer))
         .fallback(fallback)
         .with_state(state);
-    tokio::spawn(async move {
+    let server = tokio::spawn(async move {
         drop(axum::serve(listener, app).await);
     });
-    Ok(json!({
+    let details = json!({
         "url": format!("http://{host}:{actual_port}/?token={token}"),
         "host": host,
         "port": actual_port,
         "token": token,
         "workspace": workspace.to_string_lossy(),
-    }))
+    });
+    Ok((server, details))
 }
 
 fn bind_host(host: &str) -> Result<String, Fail> {

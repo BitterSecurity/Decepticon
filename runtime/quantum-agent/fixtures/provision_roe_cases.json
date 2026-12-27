@@ -1,0 +1,1531 @@
+{
+ "recorded_with": "decepticon.provision_roe, Python 3.13.18",
+ "too_large": "RoE exceeds the 1 MiB document limit.",
+ "documents": [
+  [
+   "valid",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   null
+  ],
+  [
+   "byte order mark",
+   "﻿{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   null
+  ],
+  [
+   "invalid-json",
+   "{",
+   "Invalid RoE: malformed JSON document."
+  ],
+  [
+   "empty",
+   "",
+   "Invalid RoE: malformed JSON document."
+  ],
+  [
+   "duplicate keys",
+   "{\"client\": 1, \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   null
+  ],
+  [
+   "trailing",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}x",
+   "Invalid RoE: malformed JSON document."
+  ],
+  [
+   "root None",
+   "null",
+   "Invalid RoE: document: Input should be a valid dictionary or instance of RoE"
+  ],
+  [
+   "root []",
+   "[]",
+   "Invalid RoE: document: Input should be a valid dictionary or instance of RoE"
+  ],
+  [
+   "root 'x'",
+   "x",
+   "Invalid RoE: malformed JSON document."
+  ],
+  [
+   "root 1",
+   "1",
+   "Invalid RoE: document: Input should be a valid dictionary or instance of RoE"
+  ],
+  [
+   "root True",
+   "true",
+   "Invalid RoE: document: Input should be a valid dictionary or instance of RoE"
+  ],
+  [
+   "no members",
+   "{}",
+   "Invalid RoE: engagement_name: Field required; client: Field required; start_date: Field required; end_date: Field required; engagement_type: Field required; testing_window: Field required"
+  ],
+  [
+   "missing-field",
+   "{\"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: client: Field required"
+  ],
+  [
+   "blank-authorization",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \" \", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "RoE requires a non-empty engagement_name and authorization_reference."
+  ],
+  [
+   "no authorization",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "RoE requires a non-empty engagement_name and authorization_reference."
+  ],
+  [
+   "blank name",
+   "{\"engagement_name\": \" \\u001f\\n\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "RoE requires a non-empty engagement_name and authorization_reference."
+  ],
+  [
+   "empty-scope",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "RoE requires at least one non-empty in_scope target."
+  ],
+  [
+   "no scope",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "RoE requires at least one non-empty in_scope target."
+  ],
+  [
+   "blank target",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"a\", \"type\": \"t\"}, {\"target\": \"\\t\", \"type\": \"t\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "RoE requires at least one non-empty in_scope target."
+  ],
+  [
+   "allow_cloud_metadata None",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": null}}",
+   "Invalid RoE: machine_enforcement.allow_cloud_metadata must be a JSON boolean"
+  ],
+  [
+   "allow_cloud_metadata 0",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": 0}}",
+   "Invalid RoE: machine_enforcement.allow_cloud_metadata must be a JSON boolean"
+  ],
+  [
+   "allow_cloud_metadata 1",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": 1}}",
+   "Invalid RoE: machine_enforcement.allow_cloud_metadata must be a JSON boolean"
+  ],
+  [
+   "allow_cloud_metadata 'false'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": \"false\"}}",
+   "Invalid RoE: machine_enforcement.allow_cloud_metadata must be a JSON boolean"
+  ],
+  [
+   "allow_cloud_metadata []",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": []}}",
+   "Invalid RoE: machine_enforcement.allow_cloud_metadata must be a JSON boolean"
+  ],
+  [
+   "allow_cloud_metadata {}",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": {}}}",
+   "Invalid RoE: machine_enforcement.allow_cloud_metadata must be a JSON boolean"
+  ],
+  [
+   "allow_cloud_metadata True",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": true}}",
+   null
+  ],
+  [
+   "allow_cloud_metadata False",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_cloud_metadata\": false}}",
+   null
+  ],
+  [
+   "allow_sensitive_tlds None",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": null}}",
+   "Invalid RoE: machine_enforcement.allow_sensitive_tlds must be a JSON boolean"
+  ],
+  [
+   "allow_sensitive_tlds 0",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": 0}}",
+   "Invalid RoE: machine_enforcement.allow_sensitive_tlds must be a JSON boolean"
+  ],
+  [
+   "allow_sensitive_tlds 1",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": 1}}",
+   "Invalid RoE: machine_enforcement.allow_sensitive_tlds must be a JSON boolean"
+  ],
+  [
+   "allow_sensitive_tlds 'false'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": \"false\"}}",
+   "Invalid RoE: machine_enforcement.allow_sensitive_tlds must be a JSON boolean"
+  ],
+  [
+   "allow_sensitive_tlds []",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": []}}",
+   "Invalid RoE: machine_enforcement.allow_sensitive_tlds must be a JSON boolean"
+  ],
+  [
+   "allow_sensitive_tlds {}",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": {}}}",
+   "Invalid RoE: machine_enforcement.allow_sensitive_tlds must be a JSON boolean"
+  ],
+  [
+   "allow_sensitive_tlds True",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": true}}",
+   null
+  ],
+  [
+   "allow_sensitive_tlds False",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"allow_sensitive_tlds\": false}}",
+   null
+  ],
+  [
+   "authorized_windows null",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": null}}",
+   "Invalid RoE: machine_enforcement.authorized_windows must be a list of time intervals"
+  ],
+  [
+   "authorized_windows []",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": []}}",
+   null
+  ],
+  [
+   "authorized_windows {}",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": {}}}",
+   "Invalid RoE: machine_enforcement.authorized_windows must be a list of time intervals"
+  ],
+  [
+   "authorized_windows \"x\"",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": \"x\"}}",
+   "Invalid RoE: machine_enforcement.authorized_windows must be a list of time intervals"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00\", \"2026-12-17T00:00:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00\", \"2026-12-17T00:00:00\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] end must be later than start"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-16T00:00:00+00:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-16T00:00:00+00:00\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] end must be later than start"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]}}",
+   null
+  ],
+  [
+   "authorized_windows [{\"start\": \"2026-12-16T00:00:00Z\", \"end\": \"2026-12-17T00:00:00Z\"}, {\"start\": \"2026-12-17T00:00:00Z\", \"end\": \"2026-12-16T00:00:00Z\"}]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [{\"start\": \"2026-12-16T00:00:00Z\", \"end\": \"2026-12-17T00:00:00Z\"}, {\"start\": \"2026-12-17T00:00:00Z\", \"end\": \"2026-12-16T00:00:00Z\"}]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[1] end must be later than start"
+  ],
+  [
+   "authorized_windows [{\"start\": \"2026-12-16T00:00:00Z\"}]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [{\"start\": \"2026-12-16T00:00:00Z\"}]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00Z\", 5]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00Z\", 5]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [null]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [null]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T01:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T01:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]}}",
+   null
+  ],
+  [
+   "authorized_windows [[\"2026-12-16 01:00+01:00\", \"2026-12-16 01:00:00.5+01:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16 01:00+01:00\", \"2026-12-16 01:00:00.5+01:00\"]]}}",
+   null
+  ],
+  [
+   "authorized_windows [[\"2026-02-30T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-02-30T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"0001-01-01T00:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"0001-01-01T00:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00Z\", \"9999-12-31T23:59:59-01:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00Z\", \"9999-12-31T23:59:59-01:00\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T24:00:01Z\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T24:00:01Z\", \"2026-12-17T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "authorized_windows [[\"2026-12-16T00:00:00Z\", \"0000-01-01T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-16T00:00:00Z\", \"0000-01-01T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.authorized_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows null",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": null}}",
+   "Invalid RoE: machine_enforcement.blackout_windows must be a list of time intervals"
+  ],
+  [
+   "blackout_windows []",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": []}}",
+   null
+  ],
+  [
+   "blackout_windows {}",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": {}}}",
+   "Invalid RoE: machine_enforcement.blackout_windows must be a list of time intervals"
+  ],
+  [
+   "blackout_windows \"x\"",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": \"x\"}}",
+   "Invalid RoE: machine_enforcement.blackout_windows must be a list of time intervals"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00\", \"2026-12-17T00:00:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00\", \"2026-12-17T00:00:00\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] end must be later than start"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-16T00:00:00+00:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-16T00:00:00+00:00\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] end must be later than start"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]}}",
+   null
+  ],
+  [
+   "blackout_windows [{\"start\": \"2026-12-16T00:00:00Z\", \"end\": \"2026-12-17T00:00:00Z\"}, {\"start\": \"2026-12-17T00:00:00Z\", \"end\": \"2026-12-16T00:00:00Z\"}]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [{\"start\": \"2026-12-16T00:00:00Z\", \"end\": \"2026-12-17T00:00:00Z\"}, {\"start\": \"2026-12-17T00:00:00Z\", \"end\": \"2026-12-16T00:00:00Z\"}]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[1] end must be later than start"
+  ],
+  [
+   "blackout_windows [{\"start\": \"2026-12-16T00:00:00Z\"}]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [{\"start\": \"2026-12-16T00:00:00Z\"}]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00Z\", \"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00Z\", 5]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00Z\", 5]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [null]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [null]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T01:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T01:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]}}",
+   null
+  ],
+  [
+   "blackout_windows [[\"2026-12-16 01:00+01:00\", \"2026-12-16 01:00:00.5+01:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16 01:00+01:00\", \"2026-12-16 01:00:00.5+01:00\"]]}}",
+   null
+  ],
+  [
+   "blackout_windows [[\"2026-02-30T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-02-30T00:00:00Z\", \"2026-12-17T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"0001-01-01T00:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"0001-01-01T00:00:00+01:00\", \"2026-12-17T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00Z\", \"9999-12-31T23:59:59-01:00\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00Z\", \"9999-12-31T23:59:59-01:00\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T24:00:01Z\", \"2026-12-17T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T24:00:01Z\", \"2026-12-17T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "blackout_windows [[\"2026-12-16T00:00:00Z\", \"0000-01-01T00:00:00Z\"]]",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"blackout_windows\": [[\"2026-12-16T00:00:00Z\", \"0000-01-01T00:00:00Z\"]]}}",
+   "Invalid RoE: machine_enforcement.blackout_windows[0] requires ISO datetime start and end with explicit UTC offsets"
+  ],
+  [
+   "both windows wrong order",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": [[\"2026-12-17T00:00:00Z\", \"2026-12-16T00:00:00Z\"]], \"blackout_windows\": 5}}",
+   "Invalid RoE: machine_enforcement.blackout_windows must be a list of time intervals"
+  ],
+  [
+   "flag before window",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"], \"authorized_windows\": 5, \"allow_cloud_metadata\": 1}}",
+   "Invalid RoE: machine_enforcement.allow_cloud_metadata must be a JSON boolean"
+  ],
+  [
+   "window before blank name",
+   "{\"engagement_name\": \"\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"authorized_windows\": 1}}",
+   "Invalid RoE: machine_enforcement.authorized_windows must be a list of time intervals"
+  ],
+  [
+   "machine_enforcement None",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": null}",
+   null
+  ],
+  [
+   "machine_enforcement []",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": []}",
+   null
+  ],
+  [
+   "machine_enforcement 5",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": 5}",
+   null
+  ],
+  [
+   "machine_enforcement 'x'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": \"x\"}",
+   null
+  ],
+  [
+   "machine_enforcement {}",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {}}",
+   null
+  ],
+  [
+   "cleanup_required True",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": true}",
+   null
+  ],
+  [
+   "cleanup_required 0",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": 0}",
+   null
+  ],
+  [
+   "cleanup_required 1",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": 1}",
+   null
+  ],
+  [
+   "cleanup_required 2",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": 2}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean, unable to interpret input"
+  ],
+  [
+   "cleanup_required 0.0",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": 0.0}",
+   null
+  ],
+  [
+   "cleanup_required 1.0",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": 1.0}",
+   null
+  ],
+  [
+   "cleanup_required 0.5",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": 0.5}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "cleanup_required -0.0",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": -0.0}",
+   null
+  ],
+  [
+   "cleanup_required 'yes'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"yes\"}",
+   null
+  ],
+  [
+   "cleanup_required 'TRUE'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"TRUE\"}",
+   null
+  ],
+  [
+   "cleanup_required 'On'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"On\"}",
+   null
+  ],
+  [
+   "cleanup_required 'x'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"x\"}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean, unable to interpret input"
+  ],
+  [
+   "cleanup_required ''",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"\"}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean, unable to interpret input"
+  ],
+  [
+   "cleanup_required ' true'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \" true\"}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean, unable to interpret input"
+  ],
+  [
+   "cleanup_required None",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": null}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "cleanup_required []",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": []}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "cleanup_required {}",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": {}}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "cleanup_required 'n'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"n\"}",
+   null
+  ],
+  [
+   "cleanup_required 'F'",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"F\"}",
+   null
+  ],
+  [
+   "random 0",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"2026-10-17\", \"incident_procedure\": true, \"client\": \"Local operator\", \"engagement_name\": \"Physical\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\"}",
+   "Invalid RoE: incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 1",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"data_handling\": 2.5, \"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"testing_window\": 1, \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"prohibited_actions\": 2.5, \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: testing_window: Input should be a valid string; prohibited_actions: Input should be a valid list; data_handling: Input should be a valid string"
+  ],
+  [
+   "random 2",
+   "{\"client\": \"Local operator\", \"engagement_type\": \"external\", \"in_scope\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: testing_window: Field required; in_scope.0.target: Field required; in_scope.0.type: Field required; in_scope.1: Input should be a valid dictionary or instance of ScopeEntry; in_scope.2.target: Field required; in_scope.2.type: Field required"
+  ],
+  [
+   "random 3",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": {\"target\": \"a\"}, \"engagement_type\": \"\", \"client\": \"Local operator\"}",
+   "Invalid RoE: start_date: Input should be a valid string; engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'"
+  ],
+  [
+   "random 4",
+   "{\"end_date\": \"2026-10-17\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": [], \"client\": null, \"testing_window\": \"\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": {\"target\": \"a\"}}",
+   "Invalid RoE: engagement_name: Input should be a valid string; client: Input should be a valid string; engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'"
+  ],
+  [
+   "random 5",
+   "{\"prohibited_actions\": \"x\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"incident_procedure\": [\"a\", 1, null], \"start_date\": \"2026-10-17\", \"cleanup_required\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: prohibited_actions: Input should be a valid list; incident_procedure: Input should be a valid string; cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "random 6",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"engagement_name\": \"Existing engagement\", \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": \"09:00-17:00 UTC\", \"permitted_actions\": \"x\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: permitted_actions: Input should be a valid list"
+  ],
+  [
+   "random 7",
+   "{\"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"end_date\": \"2026-10-17\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": \"09:00-17:00 UTC\"}",
+   "RoE requires a non-empty engagement_name and authorization_reference."
+  ],
+  [
+   "random 8",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"version\": true, \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: version: Input should be a valid string"
+  ],
+  [
+   "random 9",
+   "{\"permitted_actions\": {}, \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": [\"a\", 1, null], \"last_updated\": \"x\", \"out_of_scope\": \"\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'; out_of_scope: Input should be a valid list; permitted_actions: Input should be a valid list"
+  ],
+  [
+   "random 10",
+   "{\"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"version\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: version: Input should be a valid string"
+  ],
+  [
+   "random 11",
+   "{\"prohibited_actions\": \"\", \"version\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"client\": \"Local operator\", \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": {\"target\": \"a\"}, \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: prohibited_actions: Input should be a valid list; authorization_reference: Input should be a valid string; version: Input should be a valid string"
+  ],
+  [
+   "random 12",
+   "{\"engagement_name\": \"Existing engagement\", \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"incident_procedure\": \"internal\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"prohibited_actions\": [], \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\"}",
+   null
+  ],
+  [
+   "random 13",
+   "{\"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\", \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   null
+  ],
+  [
+   "random 14",
+   "{\"cleanup_required\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": 2.5, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: testing_window: Input should be a valid string; cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "random 15",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"in_scope\": [], \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"client\": \"Local operator\", \"version\": []}",
+   "Invalid RoE: version: Input should be a valid string"
+  ],
+  [
+   "random 16",
+   "{\"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": {}, \"client\": \"Local operator\", \"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"incident_procedure\": 1, \"testing_window\": \"09:00-17:00 UTC\", \"data_handling\": \"\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\"}",
+   "Invalid RoE: end_date: Input should be a valid string; incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 17",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": true, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"cleanup_required\": {\"target\": \"a\"}, \"start_date\": {\"target\": \"a\"}, \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\"}",
+   "Invalid RoE: start_date: Input should be a valid string; engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'; cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "random 18",
+   "{\"data_handling\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"client\": \"Local operator\", \"out_of_scope\": \"internal\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"version\": {\"target\": \"a\"}, \"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}]}",
+   "Invalid RoE: engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'; out_of_scope: Input should be a valid list; data_handling: Input should be a valid string; version: Input should be a valid string"
+  ],
+  [
+   "random 19",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"end_date\": [\"a\", 1, null]}",
+   "Invalid RoE: end_date: Input should be a valid string"
+  ],
+  [
+   "random 20",
+   "{\"client\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"version\": \"x\", \"engagement_type\": \"external\"}",
+   "Invalid RoE: client: Input should be a valid string"
+  ],
+  [
+   "random 21",
+   "{\"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"last_updated\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"permitted_actions\": {}}",
+   "Invalid RoE: permitted_actions: Input should be a valid list; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 22",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"data_handling\": []}",
+   "Invalid RoE: data_handling: Input should be a valid string"
+  ],
+  [
+   "random 23",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"client\": \"Local operator\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"data_handling\": \"x\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: engagement_name: Input should be a valid string"
+  ],
+  [
+   "random 24",
+   "{\"engagement_type\": \"external\", \"out_of_scope\": 1, \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\"}",
+   "Invalid RoE: out_of_scope: Input should be a valid list"
+  ],
+  [
+   "random 25",
+   "{\"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": true, \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"client\": \"Local operator\"}",
+   "Invalid RoE: end_date: Input should be a valid string"
+  ],
+  [
+   "random 26",
+   "{\"end_date\": {\"target\": \"a\"}, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"permitted_actions\": 1, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\"}",
+   "Invalid RoE: start_date: Field required; end_date: Input should be a valid string; testing_window: Field required; permitted_actions: Input should be a valid list"
+  ],
+  [
+   "random 27",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"escalation_contacts\": [\"a\", 1, null], \"start_date\": \"2026-10-17\", \"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: escalation_contacts.0: Input should be a valid dictionary or instance of EscalationContact; escalation_contacts.1: Input should be a valid dictionary or instance of EscalationContact; escalation_contacts.2: Input should be a valid dictionary or instance of EscalationContact"
+  ],
+  [
+   "random 28",
+   "{\"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\", \"prohibited_actions\": \"x\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"start_date\": \"x\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: prohibited_actions: Input should be a valid list"
+  ],
+  [
+   "random 29",
+   "{\"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\"}",
+   null
+  ],
+  [
+   "random 30",
+   "{\"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"version\": {}, \"end_date\": \"2026-10-17\", \"authorization_reference\": true, \"escalation_contacts\": null, \"client\": []}",
+   "Invalid RoE: client: Input should be a valid string; escalation_contacts: Input should be a valid list; authorization_reference: Input should be a valid string; version: Input should be a valid string"
+  ],
+  [
+   "random 31",
+   "{\"start_date\": \"2026-10-17\", \"authorization_reference\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"escalation_contacts\": 2.5, \"engagement_type\": \"external\", \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"incident_procedure\": \"\"}",
+   "Invalid RoE: escalation_contacts: Input should be a valid list; authorization_reference: Input should be a valid string"
+  ],
+  [
+   "random 32",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\"}",
+   "Invalid RoE: client: Field required"
+  ],
+  [
+   "random 33",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"data_handling\": \"Physical\"}",
+   null
+  ],
+  [
+   "random 34",
+   "{\"incident_procedure\": \"internal\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\"}",
+   null
+  ],
+  [
+   "random 35",
+   "{\"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"version\": \"\", \"testing_window\": \"09:00-17:00 UTC\"}",
+   null
+  ],
+  [
+   "random 36",
+   "{\"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"escalation_contacts\": {\"target\": \"a\"}, \"permitted_actions\": 2.5, \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: permitted_actions: Input should be a valid list; escalation_contacts: Input should be a valid list"
+  ],
+  [
+   "random 37",
+   "{\"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\"}",
+   null
+  ],
+  [
+   "random 38",
+   "{\"client\": \"Local operator\", \"end_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   null
+  ],
+  [
+   "random 39",
+   "{\"engagement_type\": \"external\", \"end_date\": \"2026-10-17\", \"client\": \"Local operator\", \"start_date\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"testing_window\": \"09:00-17:00 UTC\", \"version\": null, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: start_date: Input should be a valid string; version: Input should be a valid string"
+  ],
+  [
+   "random 40",
+   "{\"start_date\": \"2026-10-17\", \"last_updated\": [], \"authorization_reference\": \"Local fixture authorization\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\"}",
+   "Invalid RoE: client: Field required; end_date: Field required; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 41",
+   "{\"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"in_scope\": [\"a\", 1, null], \"end_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: in_scope.0: Input should be a valid dictionary or instance of ScopeEntry; in_scope.1: Input should be a valid dictionary or instance of ScopeEntry; in_scope.2: Input should be a valid dictionary or instance of ScopeEntry"
+  ],
+  [
+   "random 42",
+   "{\"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\", \"permitted_actions\": \"Physical\", \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: permitted_actions: Input should be a valid list"
+  ],
+  [
+   "random 43",
+   "{\"last_updated\": 1, \"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"prohibited_actions\": {\"target\": \"a\"}, \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: engagement_type: Field required; prohibited_actions: Input should be a valid list; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 44",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"incident_procedure\": \"\", \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Physical\", \"end_date\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\"}",
+   "Invalid RoE: end_date: Input should be a valid string"
+  ],
+  [
+   "random 45",
+   "{\"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: end_date: Field required"
+  ],
+  [
+   "random 46",
+   "{\"start_date\": \"2026-10-17\", \"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: engagement_name: Field required"
+  ],
+  [
+   "random 47",
+   "{\"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"client\": \"Local operator\", \"authorization_reference\": \"Local fixture authorization\", \"data_handling\": \"\", \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\"}",
+   null
+  ],
+  [
+   "random 48",
+   "{\"last_updated\": {\"target\": \"a\"}, \"client\": [\"a\", 1, null], \"authorization_reference\": \"Local fixture authorization\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"data_handling\": \"Physical\", \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: client: Input should be a valid string; testing_window: Field required; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 49",
+   "{\"client\": \"Local operator\", \"in_scope\": null, \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: in_scope: Input should be a valid list"
+  ],
+  [
+   "random 50",
+   "{\"permitted_actions\": true, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"prohibited_actions\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: prohibited_actions.0: Input should be a valid string; permitted_actions: Input should be a valid list"
+  ],
+  [
+   "random 51",
+   "{\"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\"}",
+   "Invalid RoE: end_date: Field required"
+  ],
+  [
+   "random 52",
+   "{\"end_date\": \"2026-10-17\", \"incident_procedure\": \"\", \"client\": \"Local operator\", \"in_scope\": {\"target\": \"a\"}, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"version\": \"internal\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: start_date: Field required; in_scope: Input should be a valid list"
+  ],
+  [
+   "random 53",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"incident_procedure\": {}, \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"data_handling\": null, \"engagement_type\": \"external\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: incident_procedure: Input should be a valid string; data_handling: Input should be a valid string"
+  ],
+  [
+   "random 54",
+   "{\"start_date\": \"x\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"out_of_scope\": [{\"target\": 1, \"type\": null, \"notes\": 3}]}",
+   "Invalid RoE: engagement_name: Input should be a valid string; out_of_scope.0.target: Input should be a valid string; out_of_scope.0.type: Input should be a valid string; out_of_scope.0.notes: Input should be a valid string"
+  ],
+  [
+   "random 55",
+   "{\"authorization_reference\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"in_scope\": [], \"engagement_name\": \"Physical\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"escalation_contacts\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\"}",
+   "Invalid RoE: escalation_contacts.0.name: Field required; escalation_contacts.0.role: Field required; escalation_contacts.0.channel: Field required; authorization_reference: Input should be a valid string"
+  ],
+  [
+   "random 56",
+   "{\"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: testing_window: Field required"
+  ],
+  [
+   "random 57",
+   "{\"data_handling\": \"x\", \"out_of_scope\": true, \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"prohibited_actions\": \"\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: out_of_scope: Input should be a valid list; prohibited_actions: Input should be a valid list"
+  ],
+  [
+   "random 58",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\", \"escalation_contacts\": 2.5, \"incident_procedure\": 1, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   "Invalid RoE: end_date: Field required; escalation_contacts: Input should be a valid list; incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 59",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   "Invalid RoE: end_date: Field required; testing_window: Field required"
+  ],
+  [
+   "random 60",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\"}",
+   "Invalid RoE: end_date: Field required"
+  ],
+  [
+   "random 61",
+   "{\"engagement_type\": \"external\", \"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"cleanup_required\": \"\", \"end_date\": \"2026-10-17\", \"authorization_reference\": 1, \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: authorization_reference: Input should be a valid string; cleanup_required: Input should be a valid boolean, unable to interpret input"
+  ],
+  [
+   "random 62",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"2026-10-17\", \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"\"}",
+   null
+  ],
+  [
+   "random 63",
+   "{\"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"permitted_actions\": \"internal\", \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\"}",
+   "Invalid RoE: permitted_actions: Input should be a valid list"
+  ],
+  [
+   "random 64",
+   "{\"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"prohibited_actions\": [], \"engagement_name\": \"Existing engagement\", \"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"end_date\": {}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   "Invalid RoE: end_date: Input should be a valid string"
+  ],
+  [
+   "random 65",
+   "{\"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": [], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"last_updated\": 1, \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: engagement_name: Input should be a valid string; engagement_type: Field required; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 66",
+   "{\"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"engagement_name\": {}, \"last_updated\": {\"target\": \"a\"}}",
+   "Invalid RoE: engagement_name: Input should be a valid string; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 67",
+   "{\"engagement_name\": \"Existing engagement\", \"engagement_type\": 1, \"authorization_reference\": \"Local fixture authorization\", \"escalation_contacts\": true, \"start_date\": \"2026-10-17\", \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\"}",
+   "Invalid RoE: engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'; escalation_contacts: Input should be a valid list"
+  ],
+  [
+   "random 68",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"end_date\": 1, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\", \"authorization_reference\": null}",
+   "Invalid RoE: engagement_name: Field required; end_date: Input should be a valid string; authorization_reference: Input should be a valid string"
+  ],
+  [
+   "random 69",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"2026-10-17\", \"out_of_scope\": {\"target\": \"a\"}, \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: out_of_scope: Input should be a valid list"
+  ],
+  [
+   "random 70",
+   "{\"client\": \"Local operator\", \"version\": 1, \"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"start_date\": \"2026-10-17\", \"engagement_type\": 1, \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": \"Physical\"}",
+   "Invalid RoE: engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'; in_scope: Input should be a valid list; version: Input should be a valid string"
+  ],
+  [
+   "random 71",
+   "{\"start_date\": \"2026-10-17\", \"last_updated\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_type\": \"external\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"engagement_name\": true}",
+   "Invalid RoE: engagement_name: Input should be a valid string; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 72",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"client\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\"}",
+   "Invalid RoE: client: Input should be a valid string"
+  ],
+  [
+   "random 73",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"end_date\": \"2026-10-17\", \"start_date\": {\"target\": \"a\"}, \"authorization_reference\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"data_handling\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"engagement_type\": \"external\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   "Invalid RoE: start_date: Input should be a valid string; authorization_reference: Input should be a valid string; data_handling: Input should be a valid string"
+  ],
+  [
+   "random 74",
+   "{\"client\": \"Local operator\", \"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"version\": null, \"start_date\": true}",
+   "Invalid RoE: engagement_name: Field required; start_date: Input should be a valid string; version: Input should be a valid string"
+  ],
+  [
+   "random 75",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"end_date\": 2.5, \"cleanup_required\": {\"target\": \"a\"}, \"engagement_type\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\", \"last_updated\": true, \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: end_date: Input should be a valid string; engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'; cleanup_required: Input should be a valid boolean; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 76",
+   "{\"client\": \"Local operator\", \"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"engagement_type\": \"external\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"version\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: version: Input should be a valid string"
+  ],
+  [
+   "random 77",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"start_date\": {\"target\": \"a\"}, \"end_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\"}",
+   "Invalid RoE: start_date: Input should be a valid string"
+  ],
+  [
+   "random 78",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"end_date\": [\"a\", 1, null], \"version\": \"\", \"authorization_reference\": null, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: end_date: Input should be a valid string; authorization_reference: Input should be a valid string"
+  ],
+  [
+   "random 79",
+   "{\"engagement_name\": \"Existing engagement\", \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"engagement_type\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"testing_window\": true, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": [\"a\", 1, null], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: client: Field required; start_date: Input should be a valid string; engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'; testing_window: Input should be a valid string"
+  ],
+  [
+   "random 80",
+   "{\"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"engagement_type\": {\"target\": \"a\"}, \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'"
+  ],
+  [
+   "random 81",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"end_date\": {}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": \"09:00-17:00 UTC\", \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"permitted_actions\": \"\", \"client\": \"Local operator\", \"version\": [{\"target\": 1, \"type\": null, \"notes\": 3}]}",
+   "Invalid RoE: end_date: Input should be a valid string; permitted_actions: Input should be a valid list; version: Input should be a valid string"
+  ],
+  [
+   "random 82",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"client\": \"Local operator\", \"end_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\"}",
+   "RoE requires a non-empty engagement_name and authorization_reference."
+  ],
+  [
+   "random 83",
+   "{\"start_date\": \"internal\", \"permitted_actions\": 1, \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"incident_procedure\": 2.5, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: permitted_actions: Input should be a valid list; incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 84",
+   "{\"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"permitted_actions\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: permitted_actions.0: Input should be a valid string"
+  ],
+  [
+   "random 85",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: end_date: Field required"
+  ],
+  [
+   "random 86",
+   "{\"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"end_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"client\": 2.5, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: client: Input should be a valid string; in_scope.0.target: Input should be a valid string; in_scope.0.type: Input should be a valid string; in_scope.0.notes: Input should be a valid string"
+  ],
+  [
+   "random 87",
+   "{\"client\": \"Local operator\", \"incident_procedure\": 1, \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"testing_window\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"permitted_actions\": [\"a\", 1, null], \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: testing_window: Input should be a valid string; permitted_actions.1: Input should be a valid string; permitted_actions.2: Input should be a valid string; incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 88",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"end_date\": \"2026-10-17\", \"testing_window\": \"x\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"authorization_reference\": \"Local fixture authorization\", \"start_date\": \"internal\"}",
+   null
+  ],
+  [
+   "random 89",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"end_date\": null, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\"}",
+   "Invalid RoE: end_date: Input should be a valid string"
+  ],
+  [
+   "random 90",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   null
+  ],
+  [
+   "random 91",
+   "{\"engagement_name\": 2.5, \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\"}",
+   "Invalid RoE: engagement_name: Input should be a valid string"
+  ],
+  [
+   "random 92",
+   "{\"client\": \"Local operator\", \"engagement_type\": \"external\", \"testing_window\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: testing_window: Input should be a valid string"
+  ],
+  [
+   "random 93",
+   "{\"cleanup_required\": \"internal\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": [], \"authorization_reference\": \"Local fixture authorization\", \"in_scope\": [], \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"end_date\": true}",
+   "Invalid RoE: start_date: Input should be a valid string; end_date: Input should be a valid string; cleanup_required: Input should be a valid boolean, unable to interpret input"
+  ],
+  [
+   "random 94",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"out_of_scope\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"incident_procedure\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"client\": \"Physical\", \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"permitted_actions\": {\"target\": \"a\"}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\"}",
+   "Invalid RoE: permitted_actions: Input should be a valid list; incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 95",
+   "{\"start_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"last_updated\": {}, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"cleanup_required\": [\"a\", 1, null], \"end_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\"}",
+   "Invalid RoE: cleanup_required: Input should be a valid boolean; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 96",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"end_date\": 2.5, \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"incident_procedure\": null, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_name\": \"Existing engagement\"}",
+   "Invalid RoE: end_date: Input should be a valid string; incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 97",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"start_date\": {}, \"testing_window\": \"09:00-17:00 UTC\", \"last_updated\": null, \"in_scope\": 2.5, \"authorization_reference\": \"Local fixture authorization\", \"end_date\": \"2026-10-17\", \"client\": \"Local operator\", \"engagement_type\": \"external\", \"version\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}]}",
+   "Invalid RoE: start_date: Input should be a valid string; in_scope: Input should be a valid list; version: Input should be a valid string; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 98",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"escalation_contacts\": \"internal\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"prohibited_actions\": true, \"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: prohibited_actions: Input should be a valid list; escalation_contacts: Input should be a valid list"
+  ],
+  [
+   "random 99",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"engagement_type\": [{}, \"x\", {\"name\": \"n\", \"role\": \"r\", \"channel\": \"c\", \"available\": 5}], \"end_date\": \"2026-10-17\", \"engagement_name\": 1, \"start_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: engagement_name: Input should be a valid string; engagement_type: Input should be 'external', 'internal', 'hybrid', 'assumed-breach' or 'physical'"
+  ],
+  [
+   "random 100",
+   "{\"engagement_name\": \"Existing engagement\", \"client\": \"\", \"testing_window\": \"09:00-17:00 UTC\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"authorization_reference\": \"Local fixture authorization\"}",
+   null
+  ],
+  [
+   "random 101",
+   "{\"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"authorization_reference\": \"internal\"}",
+   null
+  ],
+  [
+   "random 102",
+   "{\"end_date\": 2.5, \"start_date\": \"internal\", \"authorization_reference\": \"Local fixture authorization\", \"incident_procedure\": null, \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"engagement_type\": \"external\"}",
+   "Invalid RoE: end_date: Input should be a valid string; incident_procedure: Input should be a valid string"
+  ],
+  [
+   "random 103",
+   "{\"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"engagement_name\": \"Existing engagement\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"client\": \"Local operator\", \"permitted_actions\": [\"a\", 1, null]}",
+   "Invalid RoE: permitted_actions.1: Input should be a valid string; permitted_actions.2: Input should be a valid string"
+  ],
+  [
+   "random 104",
+   "{\"data_handling\": [], \"testing_window\": \"09:00-17:00 UTC\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"start_date\": true, \"engagement_type\": \"external\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   "Invalid RoE: start_date: Input should be a valid string; end_date: Field required; data_handling: Input should be a valid string"
+  ],
+  [
+   "random 105",
+   "{\"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"cleanup_required\": {}, \"end_date\": \"2026-10-17\", \"engagement_type\": \"internal\", \"client\": [\"a\", 1, null], \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"out_of_scope\": {}, \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}",
+   "Invalid RoE: client: Input should be a valid string; out_of_scope: Input should be a valid list; cleanup_required: Input should be a valid boolean"
+  ],
+  [
+   "random 106",
+   "{\"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"cleanup_required\": \"\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"start_date\": null, \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}]}",
+   "Invalid RoE: start_date: Input should be a valid string; cleanup_required: Input should be a valid boolean, unable to interpret input"
+  ],
+  [
+   "random 107",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": \"x\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\"}",
+   null
+  ],
+  [
+   "random 108",
+   "{\"prohibited_actions\": {\"target\": \"a\"}, \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"escalation_contacts\": [], \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"end_date\": \"2026-10-17\", \"testing_window\": {}, \"start_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: testing_window: Input should be a valid string; prohibited_actions: Input should be a valid list"
+  ],
+  [
+   "random 109",
+   "{\"incident_procedure\": [], \"escalation_contacts\": [\"a\", 1, null], \"version\": 2.5, \"engagement_name\": \"Existing engagement\", \"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: escalation_contacts.0: Input should be a valid dictionary or instance of EscalationContact; escalation_contacts.1: Input should be a valid dictionary or instance of EscalationContact; escalation_contacts.2: Input should be a valid dictionary or instance of EscalationContact; incident_procedure: Input should be a valid string; version: Input should be a valid string"
+  ],
+  [
+   "random 110",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": \"Local fixture authorization\", \"client\": \"Local operator\", \"permitted_actions\": \"x\", \"end_date\": \"2026-10-17\", \"engagement_name\": \"Existing engagement\", \"in_scope\": {}}",
+   "Invalid RoE: in_scope: Input should be a valid list; permitted_actions: Input should be a valid list"
+  ],
+  [
+   "random 111",
+   "{\"end_date\": \"x\", \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"start_date\": \"2026-10-17\", \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\"}",
+   null
+  ],
+  [
+   "random 112",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"engagement_type\": \"external\", \"engagement_name\": \"Existing engagement\", \"version\": {}, \"start_date\": \"2026-10-17\", \"client\": \"Physical\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: version: Input should be a valid string"
+  ],
+  [
+   "random 113",
+   "{\"testing_window\": \"09:00-17:00 UTC\", \"permitted_actions\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"engagement_name\": \"Existing engagement\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\"}",
+   "Invalid RoE: end_date: Field required; permitted_actions.0: Input should be a valid string"
+  ],
+  [
+   "random 114",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"start_date\": [\"a\", 1, null], \"client\": \"Local operator\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"authorization_reference\": [{\"target\": \"a\", \"type\": \"b\", \"extra\": 1}], \"last_updated\": \"internal\", \"engagement_name\": \"Existing engagement\", \"end_date\": \"2026-10-17\"}",
+   "Invalid RoE: start_date: Input should be a valid string; authorization_reference: Input should be a valid string"
+  ],
+  [
+   "random 115",
+   "{\"end_date\": \"2026-10-17\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": \"Local fixture authorization\", \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\"}",
+   null
+  ],
+  [
+   "random 116",
+   "{\"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"permitted_actions\": \"internal\", \"testing_window\": \"x\", \"last_updated\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"client\": \"Local operator\", \"end_date\": \"2026-10-17\", \"engagement_name\": \"\", \"start_date\": \"2026-10-17\", \"authorization_reference\": \"Local fixture authorization\"}",
+   "Invalid RoE: permitted_actions: Input should be a valid list; last_updated: Input should be a valid string"
+  ],
+  [
+   "random 117",
+   "{\"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"testing_window\": \"09:00-17:00 UTC\", \"engagement_type\": \"external\", \"authorization_reference\": \"internal\", \"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"in_scope\": {\"target\": \"a\"}, \"end_date\": \"2026-10-17\", \"start_date\": \"2026-10-17\"}",
+   "Invalid RoE: in_scope: Input should be a valid list"
+  ],
+  [
+   "random 118",
+   "{\"end_date\": \"2026-10-17\", \"permitted_actions\": [{\"target\": 1, \"type\": null, \"notes\": 3}], \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"client\": \"Local operator\", \"engagement_type\": \"external\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"start_date\": {}, \"engagement_name\": \"Existing engagement\", \"authorization_reference\": \"Local fixture authorization\", \"testing_window\": \"09:00-17:00 UTC\"}",
+   "Invalid RoE: start_date: Input should be a valid string; permitted_actions.0: Input should be a valid string"
+  ],
+  [
+   "random 119",
+   "{\"start_date\": \"2026-10-17\", \"prohibited_actions\": \"\", \"client\": \"Local operator\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"engagement_type\": \"external\", \"engagement_name\": \"Existing engagement\", \"testing_window\": \"09:00-17:00 UTC\", \"end_date\": \"2026-10-17\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}, \"authorization_reference\": {\"target\": \"a\"}}",
+   "Invalid RoE: prohibited_actions: Input should be a valid list; authorization_reference: Input should be a valid string"
+  ]
+ ],
+ "runs": [
+  {
+   "name": "provisions",
+   "files": {
+    "plan/conops.json": "{}",
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 0,
+   "stdout": "Provisioned {root}/plan/roe.json. The middleware enforces this scope.\n",
+   "error": null,
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ],
+    "plan/conops.json": [
+     "0o644",
+     "{}"
+    ],
+    "plan/roe.json": [
+     "0o600",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "path spelling",
+   "files": {
+    "plan/": null,
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}/./plan/..//",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 0,
+   "stdout": "Provisioned {root}/plan/../plan/roe.json. The middleware enforces this scope.\n",
+   "error": null,
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ],
+    "plan/roe.json": [
+     "0o600",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "missing file",
+   "files": {
+    "plan/": null
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/gone.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: [Errno 2] No such file or directory: '{root}/gone.json'",
+   "after": {}
+  },
+  {
+   "name": "file is directory",
+   "files": {
+    "plan/": null
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/plan",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: [Errno 21] Is a directory: '{root}/plan'",
+   "after": {}
+  },
+  {
+   "name": "invalid document",
+   "files": {
+    "plan/": null,
+    "a.json": "{"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Invalid RoE: malformed JSON document.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{"
+    ]
+   }
+  },
+  {
+   "name": "no plan",
+   "files": {
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Select an existing engagement with a real plan directory.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "plan is file",
+   "files": {
+    "plan": "x",
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Select an existing engagement with a real plan directory.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ],
+    "plan": [
+     "0o644",
+     "x"
+    ]
+   }
+  },
+  {
+   "name": "no workspace",
+   "files": {
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}/w",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Select an existing engagement with a real plan directory.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "linked plan",
+   "files": {
+    "external/": null,
+    "plan": {
+     "link": "external"
+    },
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Select an existing engagement with a real plan directory.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ],
+    "plan": "link:external"
+   }
+  },
+  {
+   "name": "existing",
+   "files": {
+    "plan/roe.json": "existing authorization",
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: plan/roe.json already exists; provisioning never overwrites authorization.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ],
+    "plan/roe.json": [
+     "0o644",
+     "existing authorization"
+    ]
+   }
+  },
+  {
+   "name": "dangling link",
+   "files": {
+    "plan/roe.json": {
+     "link": "../must-not-be-created.json"
+    },
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: plan/roe.json must not be a symlink.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ],
+    "plan/roe.json": "link:../must-not-be-created.json"
+   }
+  },
+  {
+   "name": "not confirmed",
+   "files": {
+    "plan/": null,
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Provide --workspace, --file, and explicit operator --confirm.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "unconfirmed last",
+   "files": {
+    "plan/": null,
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--confirm",
+    "--file={root}/a.json",
+    "--no-confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Provide --workspace, --file, and explicit operator --confirm.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "no workspace option",
+   "files": {
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--file",
+    "{root}/a.json",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Provide --workspace, --file, and explicit operator --confirm.",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "removed flag",
+   "files": {
+    "plan/": null,
+    "a.json": "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+   },
+   "args": [
+    "--workspace",
+    "{root}",
+    "--file",
+    "{root}/a.json",
+    "--confirm",
+    "--approve-red"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "No such option: --approve-red",
+   "after": {
+    "a.json": [
+     "0o644",
+     "{\"engagement_name\": \"Existing engagement\", \"client\": \"Local operator\", \"start_date\": \"2026-10-17\", \"end_date\": \"2026-10-17\", \"engagement_type\": \"external\", \"testing_window\": \"09:00-17:00 UTC\", \"in_scope\": [{\"target\": \"127.0.0.1\", \"type\": \"ip-range\"}], \"authorization_reference\": \"Local fixture authorization\", \"machine_enforcement\": {\"mode\": \"enforce\", \"in_scope\": [\"127.0.0.1\"]}}"
+    ]
+   }
+  },
+  {
+   "name": "extra",
+   "files": {
+    "plan/": null
+   },
+   "args": [
+    "x",
+    "--confirm"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Got unexpected extra argument(s) (x)",
+   "after": {}
+  },
+  {
+   "name": "no value",
+   "files": {},
+   "args": [
+    "--file"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Option '--file' requires an argument.",
+   "after": {}
+  },
+  {
+   "name": "schema",
+   "files": {},
+   "args": [
+    "--schema"
+   ],
+   "code": 0,
+   "stdout": "{\n  \"$defs\": {\n    \"EngagementType\": {\n      \"enum\": [\n        \"external\",\n        \"internal\",\n        \"hybrid\",\n        \"assumed-breach\",\n        \"physical\"\n      ],\n      \"title\": \"EngagementType\",\n      \"type\": \"string\"\n    },\n    \"EscalationContact\": {\n      \"description\": \"Emergency or escalation contact.\",\n      \"properties\": {\n        \"name\": {\n          \"title\": \"Name\",\n          \"type\": \"string\"\n        },\n        \"role\": {\n          \"title\": \"Role\",\n          \"type\": \"string\"\n        },\n        \"channel\": {\n          \"description\": \"Phone, email, Slack, etc.\",\n          \"title\": \"Channel\",\n          \"type\": \"string\"\n        },\n        \"available\": {\n          \"default\": \"24/7\",\n          \"description\": \"Availability window\",\n          \"title\": \"Available\",\n          \"type\": \"string\"\n        }\n      },\n      \"required\": [\n        \"name\",\n        \"role\",\n        \"channel\"\n      ],\n      \"title\": \"EscalationContact\",\n      \"type\": \"object\"\n    },\n    \"ScopeEntry\": {\n      \"description\": \"A single in-scope or out-of-scope target.\",\n      \"properties\": {\n        \"target\": {\n          \"description\": \"Domain, IP range (CIDR), or asset identifier\",\n          \"title\": \"Target\",\n          \"type\": \"string\"\n        },\n        \"type\": {\n          \"description\": \"domain, ip-range, cloud-resource, physical, etc.\",\n          \"title\": \"Type\",\n          \"type\": \"string\"\n        },\n        \"notes\": {\n          \"default\": \"\",\n          \"title\": \"Notes\",\n          \"type\": \"string\"\n        }\n      },\n      \"required\": [\n        \"target\",\n        \"type\"\n      ],\n      \"title\": \"ScopeEntry\",\n      \"type\": \"object\"\n    }\n  },\n  \"description\": \"Rules of Engagement \\u2014 legally binding scope and boundaries.\\n\\nChecked at the start of every ralph loop iteration as a guard rail.\",\n  \"properties\": {\n    \"engagement_name\": {\n      \"title\": \"Engagement Name\",\n      \"type\": \"string\"\n    },\n    \"client\": {\n      \"title\": \"Client\",\n      \"type\": \"string\"\n    },\n    \"start_date\": {\n      \"title\": \"Start Date\",\n      \"type\": \"string\"\n    },\n    \"end_date\": {\n      \"title\": \"End Date\",\n      \"type\": \"string\"\n    },\n    \"engagement_type\": {\n      \"$ref\": \"#/$defs/EngagementType\"\n    },\n    \"testing_window\": {\n      \"description\": \"Authorized testing hours, e.g. 'Mon-Fri 09:00-18:00 KST'\",\n      \"title\": \"Testing Window\",\n      \"type\": \"string\"\n    },\n    \"in_scope\": {\n      \"items\": {\n        \"$ref\": \"#/$defs/ScopeEntry\"\n      },\n      \"title\": \"In Scope\",\n      \"type\": \"array\"\n    },\n    \"out_of_scope\": {\n      \"items\": {\n        \"$ref\": \"#/$defs/ScopeEntry\"\n      },\n      \"title\": \"Out Of Scope\",\n      \"type\": \"array\"\n    },\n    \"prohibited_actions\": {\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"title\": \"Prohibited Actions\",\n      \"type\": \"array\"\n    },\n    \"permitted_actions\": {\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"title\": \"Permitted Actions\",\n      \"type\": \"array\"\n    },\n    \"escalation_contacts\": {\n      \"items\": {\n        \"$ref\": \"#/$defs/EscalationContact\"\n      },\n      \"title\": \"Escalation Contacts\",\n      \"type\": \"array\"\n    },\n    \"incident_procedure\": {\n      \"default\": \"Stop immediately, document the incident, notify engagement lead within 15 minutes.\",\n      \"description\": \"DEPRECATED one-liner \\u2014 see plan/abort.json for structured halt-triggers.\",\n      \"title\": \"Incident Procedure\",\n      \"type\": \"string\"\n    },\n    \"authorization_reference\": {\n      \"default\": \"\",\n      \"description\": \"Reference to signed authorization letter or contract\",\n      \"title\": \"Authorization Reference\",\n      \"type\": \"string\"\n    },\n    \"data_handling\": {\n      \"default\": \"\",\n      \"description\": \"DEPRECATED summary \\u2014 see plan/data-handling.json for structured fields. Kept as a one-line legacy summary.\",\n      \"title\": \"Data Handling\",\n      \"type\": \"string\"\n    },\n    \"cleanup_required\": {\n      \"default\": true,\n      \"description\": \"DEPRECATED flag \\u2014 see plan/cleanup.json for the full artifact inventory and removal commands. Kept as a legacy opt-out switch.\",\n      \"title\": \"Cleanup Required\",\n      \"type\": \"boolean\"\n    },\n    \"version\": {\n      \"default\": \"1.0\",\n      \"title\": \"Version\",\n      \"type\": \"string\"\n    },\n    \"last_updated\": {\n      \"title\": \"Last Updated\",\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"engagement_name\",\n    \"client\",\n    \"start_date\",\n    \"end_date\",\n    \"engagement_type\",\n    \"testing_window\"\n  ],\n  \"title\": \"RoE\",\n  \"type\": \"object\"\n}\n",
+   "error": null,
+   "after": {}
+  },
+  {
+   "name": "no schema",
+   "files": {},
+   "args": [
+    "--schema",
+    "--no-schema"
+   ],
+   "code": 2,
+   "stdout": "",
+   "error": "Invalid value: Provide --workspace, --file, and explicit operator --confirm.",
+   "after": {}
+  }
+ ]
+}

@@ -315,7 +315,7 @@ fn valid_windows(block: &Map<String, Value>, name: &str) -> Option<bool> {
 }
 
 /// A subset of what `datetime.fromisoformat` takes; the rest counts as malformed.
-fn parse_time(value: &Value) -> Option<DateTime<chrono::FixedOffset>> {
+pub(crate) fn parse_time(value: &Value) -> Option<DateTime<chrono::FixedOffset>> {
     let text = value.as_str()?;
     let text = match text.strip_suffix('Z') {
         Some(local) => format!("{local}+00:00"),

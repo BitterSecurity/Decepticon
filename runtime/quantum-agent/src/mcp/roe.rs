@@ -6,7 +6,7 @@ use std::time::Duration;
 use decepticon_quantum_runtime::engagement::scope::normalize_scope;
 use serde_json::json;
 
-use super::workspace::resolve_workspace_path_at;
+use super::workspace::{BOUND_ENV, resolve_bound_workspace_path};
 
 const MAX_DISCOVERED: usize = 500;
 
@@ -22,7 +22,19 @@ pub(crate) async fn provision_engagement(
     out_of_scope: &[String],
     runtime_root: &Path,
 ) -> Result<String, ProvisionError> {
-    let workspace_path = resolve_workspace_path_at(engagement_name, runtime_root)
+    let bound = std::env::var(BOUND_ENV).unwrap_or_default();
+    provision_in_stack(engagement_name, targets, out_of_scope, runtime_root, &bound).await
+}
+
+/// Provisions an engagement in a stack that may be `bound` to one.
+pub(crate) async fn provision_in_stack(
+    engagement_name: &str,
+    targets: &[String],
+    out_of_scope: &[String],
+    runtime_root: &Path,
+    bound: &str,
+) -> Result<String, ProvisionError> {
+    let workspace_path = resolve_bound_workspace_path(engagement_name, runtime_root, bound)
         .map_err(ProvisionError::Binding)?;
     materialize_engagement_roe(engagement_name, targets, out_of_scope, &workspace_path)
         .await
@@ -59,7 +71,7 @@ async fn materialize_engagement_roe(
     let staged = plan.join(format!(".roe-{}", uuid::Uuid::new_v4()));
     let write_result = (|| {
         let mut file =
-            std::fs::File::create(&staged).map_err(|error| format!("cannot stage RoE: {error}"))?;
+            create_private(&staged).map_err(|error| format!("cannot stage RoE: {error}"))?;
         file.write_all(&payload)
             .map_err(|error| format!("cannot stage RoE: {error}"))?;
         file.sync_all()
@@ -72,6 +84,15 @@ async fn materialize_engagement_roe(
         let _ = std::fs::remove_file(&staged);
     }
     write_result
+}
+
+/// Creates a file that only its owner can read, as Python's `tempfile` does.
+fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
 }
 
 async fn expand_targets(targets: &[String]) -> Vec<String> {
@@ -238,6 +259,12 @@ mod tests {
         let roe = PathBuf::from(&path).join("plan/roe.json");
         let first = std::fs::read_to_string(&roe).unwrap();
         assert!(first.contains("192.0.2.10"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&roe).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
         std::fs::write(&roe, "{\"reviewed\":true}").unwrap();
         provision_engagement("eng-a", &["192.0.2.77".into()], &[], root.path())
             .await

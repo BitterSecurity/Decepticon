@@ -14,9 +14,9 @@ use miniz_oxide::{DataFormat, MZFlush, MZStatus};
 use super::super::export::{ExportError, os_error};
 use super::failure;
 
-pub(super) static CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
-pub(super) const DEFLATED: u16 = 8;
-pub(super) const UTF8_NAME: u16 = 0x800;
+pub(crate) static CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
+pub(crate) const DEFLATED: u16 = 8;
+pub(crate) const UTF8_NAME: u16 = 0x800;
 const ZIP64_LIMIT: u64 = (1 << 31) - 1;
 const MAX_ENTRIES: usize = 0xFFFF;
 const CHUNK: usize = 64 * 1024;
@@ -25,13 +25,13 @@ const ZIP64_VERSION: u16 = 45;
 /// Marks the mode bits in the central directory as Unix ones.
 const UNIX: u8 = 3;
 
-pub(super) enum WriteError {
+pub(crate) enum WriteError {
     /// The source file failed. Its entry stays, cut where reading stopped.
     Source,
     Archive(ExportError),
 }
 
-pub(super) struct Member {
+pub(crate) struct Member {
     name: String,
     mode: u32,
     date: u16,
@@ -40,7 +40,7 @@ pub(super) struct Member {
 }
 
 impl Member {
-    pub(super) fn new(
+    pub(crate) fn new(
         name: &str,
         mode: u32,
         modified: DateTime<Local>,
@@ -160,7 +160,7 @@ fn zip64_extra(values: &[u64]) -> Vec<u8> {
     out
 }
 
-pub(super) struct Writer {
+pub(crate) struct Writer {
     file: BufWriter<File>,
     entries: Vec<Entry>,
     /// Where the next entry, or the central directory, starts.
@@ -168,7 +168,7 @@ pub(super) struct Writer {
 }
 
 impl Writer {
-    pub(super) fn create(path: &Path) -> Result<Self, ExportError> {
+    pub(crate) fn create(path: &Path) -> Result<Self, ExportError> {
         let file = File::create(path).map_err(|error| os_error(path, error))?;
         Ok(Self {
             file: BufWriter::new(file),
@@ -177,7 +177,7 @@ impl Writer {
         })
     }
 
-    pub(super) fn add(&mut self, member: Member, source: &mut impl Read) -> Result<(), WriteError> {
+    pub(crate) fn add(&mut self, member: Member, source: &mut impl Read) -> Result<(), WriteError> {
         let mut entry = Entry {
             zip64: member.size as f64 * 1.05 > ZIP64_LIMIT as f64,
             member,
@@ -256,7 +256,7 @@ impl Writer {
     }
 
     /// Writes the central directory and the end records.
-    pub(super) fn finish(&mut self) -> Result<(), ExportError> {
+    pub(crate) fn finish(&mut self) -> Result<(), ExportError> {
         self.write_directory()
             .map_err(|error| failure("OSError", error.to_string()))
     }

@@ -1,7 +1,9 @@
 use std::path::Path;
 
+use decepticon_quantum_runtime::cli::python::str_repr;
+
 const RUNTIME_ROOT: &str = "/workspace";
-const BOUND_ENV: &str = "DECEPTICON_RUNTIME_ENGAGEMENT";
+pub(crate) const BOUND_ENV: &str = "DECEPTICON_RUNTIME_ENGAGEMENT";
 
 pub(crate) fn valid_label(value: &str) -> bool {
     !value.is_empty()
@@ -16,19 +18,31 @@ pub(crate) fn resolve_workspace_path_at(
     engagement_name: &str,
     runtime_root: &Path,
 ) -> Result<String, String> {
+    let bound = std::env::var(BOUND_ENV).unwrap_or_default();
+    resolve_bound_workspace_path(engagement_name, runtime_root, &bound)
+}
+
+/// The workspace of an engagement in a stack that may be `bound` to one.
+pub(crate) fn resolve_bound_workspace_path(
+    engagement_name: &str,
+    runtime_root: &Path,
+    bound: &str,
+) -> Result<String, String> {
     if !valid_label(engagement_name) {
         return Err(format!(
-            "invalid engagement name {engagement_name:?}; must match [A-Za-z0-9][A-Za-z0-9._-]{{0,127}} (no path separators or '..')"
+            "invalid engagement name {}; must match [A-Za-z0-9][A-Za-z0-9._-]{{0,127}} (no path separators or '..')",
+            str_repr(engagement_name)
         ));
     }
-    let bound = std::env::var(BOUND_ENV).unwrap_or_default();
     if !bound.is_empty() {
-        if !valid_label(&bound) {
+        if !valid_label(bound) {
             return Err("Invalid launcher runtime engagement".into());
         }
         if engagement_name != bound {
             return Err(format!(
-                "this stack is bound to engagement {bound:?}; it cannot create or read {engagement_name:?}. Start the other engagement with `decepticon start`, or use a stack that is not bound to a single engagement."
+                "this stack is bound to engagement {}; it cannot create or read {}. Start the other engagement with `decepticon start`, or use a stack that is not bound to a single engagement.",
+                str_repr(bound),
+                str_repr(engagement_name)
             ));
         }
     }

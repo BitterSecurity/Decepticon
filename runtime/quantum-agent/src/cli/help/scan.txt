@@ -1,0 +1,49 @@
+usage: decepticon-cli scan [-h] [--target TARGET]
+                           [--scan-mode {standard,deep}]
+                           [--instruction INSTRUCTION]
+                           [--instruction-file INSTRUCTION_FILE]
+                           [--non-interactive] [--langgraph-url LANGGRAPH_URL]
+                           [--assistant ASSISTANT]
+                           [--engagement-name ENGAGEMENT_NAME]
+                           [--out-of-scope OUT_OF_SCOPE] [--timeout TIMEOUT]
+                           [--blue-target BLUE_TARGET] [--blue-logs BLUE_LOGS]
+                           [--verbose]
+
+Run a headless Decepticon DAST engagement.
+
+options:
+  -h, --help            show this help message and exit
+  --target, -t TARGET   Network target (HTTP URL, git URL, host, CIDR, or
+                        glob). Repeatable.
+  --scan-mode {standard,deep}
+                        Scan depth/timeout profile.
+  --instruction INSTRUCTION
+                        Free-form scope or focus instruction passed to the
+                        orchestrator.
+  --instruction-file INSTRUCTION_FILE
+                        Path to a file containing rules of engagement / scope
+                        notes.
+  --non-interactive, -n
+                        Disable interactive UI; print JSONL events to stdout
+                        instead.
+  --langgraph-url LANGGRAPH_URL
+                        LangGraph platform API URL (default:
+                        $DECEPTICON_API_URL).
+  --assistant ASSISTANT
+                        LangGraph assistant graph name (default: decepticon).
+  --engagement-name ENGAGEMENT_NAME
+                        Override engagement slug; defaults to a timestamped
+                        scan name.
+  --out-of-scope OUT_OF_SCOPE
+                        Out-of-scope entry (host, CIDR, glob, or URL) the scan
+                        must never touch; takes precedence over any --target.
+                        Repeatable or comma-separated.
+  --timeout TIMEOUT     Per-scan wall-clock timeout in seconds; mode default
+                        if unset.
+  --blue-target BLUE_TARGET
+                        Optionally materialize a Blue engagement config for
+                        this local upstream (127.0.0.1:port).
+  --blue-logs BLUE_LOGS
+                        Absolute host log directory for the Blue sensor
+                        (requires --blue-target).
+  --verbose, -v         Enable debug logging to stderr.

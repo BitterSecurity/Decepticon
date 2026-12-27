@@ -69,6 +69,19 @@ npm test
 npm run dev          # local Worker at http://localhost:8787
 ```
 
+### Rust version
+
+`rust/` holds the same Worker in Rust, compiled to WebAssembly. It is not
+deployed. `rust/build.sh` needs the `wasm32-unknown-unknown` target and
+`wasm-bindgen-cli` 0.2.131. The second test command runs `test/worker.test.ts`
+on the compiled Worker and compares it with the TypeScript one, also inside the
+Workers runtime.
+
+```bash
+cargo test --locked --manifest-path rust/Cargo.toml
+rust/build.sh && npx vitest run --config rust/vitest.config.ts
+```
+
 ## Deploy (maintainer-side)
 
 ```bash

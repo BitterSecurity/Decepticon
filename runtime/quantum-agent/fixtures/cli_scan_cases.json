@@ -1,0 +1,1060 @@
+{
+ "recorded_with": "decepticon.cli.scan, Python 3.13.18",
+ "cases": [
+  {
+   "name": "events are printed",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "--non-interactive",
+    "--instruction",
+    "  Focus on \u00e9.\n"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 0,
+   "raised": false,
+   "stdout": "{\"type\": \"metadata\", \"data\": {\"run_id\": \"r1\"}}\n{\"type\": \"values\", \"data\": {\"messages\": [], \"cost\": 2.5, \"big\": 1e+20, \"t\": \"\u00e9\u2028\\\"\", \"n\": null, \"b\": true}}\n{\"type\": \"updates\", \"data\": {\"finding\": \"x\"}}\n",
+   "stderr": "{time} INFO decepticon.cli.scan: scan complete: {'thread_id': 'thread-abc', 'last_event': 'updates', 'event_count': 3}\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"standard\",\n  \"instruction\": \"Focus on \\u00e9.\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "standard",
+        "instruction": "Focus on \u00e9."
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "standard"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "decepticon"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "events are not printed",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 0,
+   "raised": false,
+   "stdout": "",
+   "stderr": "{time} INFO decepticon.cli.scan: scan complete: {'thread_id': 'thread-abc', 'last_event': 'updates', 'event_count': 3}\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"standard\",\n  \"instruction\": \"\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "standard",
+        "instruction": ""
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "standard"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "decepticon"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "deep scan with files and exclusions",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "-t",
+    "http://192.0.2.5:8080/x, 198.51.100.0/24",
+    "--scan-mode",
+    "deep",
+    "--out-of-scope",
+    "192.0.2.77",
+    "--instruction",
+    "one",
+    "--instruction-file",
+    "{root}/i.md",
+    "--assistant",
+    "soundwave",
+    "-v"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {
+    "i.md": "\n two\r\nthree\n"
+   },
+   "delay": 0,
+   "url": true,
+   "code": 0,
+   "raised": false,
+   "stdout": "",
+   "stderr": "{time} INFO decepticon.cli.scan: scan complete: {'thread_id': 'thread-abc', 'last_event': 'updates', 'event_count': 3}\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "soundwave"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\",\n    \"http://192.0.2.5:8080/x, 198.51.100.0/24\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"deep\",\n  \"instruction\": \"one\\n\\ntwo\\nthree\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10",
+         "http://192.0.2.5:8080/x, 198.51.100.0/24"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "deep",
+        "instruction": "one\n\ntwo\nthree"
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "deep"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "soundwave"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\",\n      \"192.0.2.5\",\n      \"198.51.100.0/24\"\n    ],\n    \"out_of_scope\": [\n      \"192.0.2.77\"\n    ]\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "empty run",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "-n"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": ""
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 0,
+   "raised": false,
+   "stdout": "",
+   "stderr": "{time} INFO decepticon.cli.scan: scan complete: {'thread_id': 'thread-abc', 'last_event': '', 'event_count': 0}\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"standard\",\n  \"instruction\": \"\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "standard",
+        "instruction": ""
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "standard"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "decepticon"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "thread refused",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x"
+   ],
+   "thread": {
+    "status": 500,
+    "body": "{\"detail\": \"broken\"}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 3,
+   "raised": false,
+   "stdout": "",
+   "stderr": "scan failed: broken\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "run refused",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 404,
+    "body": "{\"detail\": \"Assistant not found\"}"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 3,
+   "raised": false,
+   "stdout": "",
+   "stderr": "scan failed: Assistant not found\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"standard\",\n  \"instruction\": \"\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "standard",
+        "instruction": ""
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "standard"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "decepticon"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "timeout",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "--timeout",
+    "1"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 3,
+   "url": true,
+   "code": 3,
+   "raised": false,
+   "stdout": "",
+   "stderr": "scan failed: \n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "negative timeout",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "--timeout",
+    "-1"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 3,
+   "raised": false,
+   "stdout": "",
+   "stderr": "scan failed: \n",
+   "requests": [],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "no target",
+   "args": [],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "error: at least one --target is required\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "path target",
+   "args": [
+    "-t",
+    "192.0.2.1",
+    "-t",
+    "{root}/i.md"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {
+    "i.md": "x"
+   },
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "error: --target '{root}/i.md' looks like a filesystem path; the standalone code-scan entry was removed (issue #1059) \u2014 Decepticon engagements scope network assets, and in-engagement code analysis happens on source the operation obtains\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "empty target",
+   "args": [
+    "-t",
+    ""
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "error: --target '' looks like a filesystem path; the standalone code-scan entry was removed (issue #1059) \u2014 Decepticon engagements scope network assets, and in-engagement code analysis happens on source the operation obtains\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "missing instruction file",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "--instruction-file",
+    "{root}/gone.md"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "error: failed to read --instruction-file {root}/gone.md: [Errno 2] No such file or directory: '{root}/gone.md'\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "instruction directory",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "--instruction-file",
+    "{root}"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "error: failed to read --instruction-file {root}: [Errno 21] Is a directory: '{root}'\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "bound to another engagement",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {
+    "DECEPTICON_RUNTIME_ENGAGEMENT": "bound-eng"
+   },
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "error: this stack is bound to engagement 'bound-eng'; it cannot create or read 'eng-x'. Start the other engagement with `decepticon start`, or use a stack that is not bound to a single engagement.\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "unusable name",
+   "args": [
+    "-t",
+    "192.0.2.10",
+    "--engagement-name",
+    "../up"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "error: invalid engagement name '../up'; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127} (no path separators or '..')\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "no scope from target",
+   "args": [
+    "-t",
+    "*..",
+    "--engagement-name",
+    "eng-x"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 2,
+   "raised": false,
+   "stdout": "",
+   "stderr": "{time} WARNING decepticon_core.types.roe: dropping RoE target '*..': no DNS/IP target can match it\nerror: engagement RoE requires at least one in-scope target\n",
+   "requests": [],
+   "after": {}
+  },
+  {
+   "name": "target excluded",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "--out-of-scope",
+    "*.."
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 0,
+   "raised": false,
+   "stdout": "",
+   "stderr": "{time} WARNING decepticon_core.types.roe: dropping RoE target '*..': no DNS/IP target can match it\n{time} INFO decepticon.cli.scan: scan complete: {'thread_id': 'thread-abc', 'last_event': 'updates', 'event_count': 3}\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"standard\",\n  \"instruction\": \"\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "standard",
+        "instruction": ""
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "standard"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "decepticon"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "reviewed scope is kept",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {
+    "rt/eng-x/plan/roe.json": "{\"reviewed\": true}"
+   },
+   "delay": 0,
+   "url": true,
+   "code": 0,
+   "raised": false,
+   "stdout": "",
+   "stderr": "{time} INFO decepticon.cli.scan: scan complete: {'thread_id': 'thread-abc', 'last_event': 'updates', 'event_count': 3}\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"standard\",\n  \"instruction\": \"\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "standard",
+        "instruction": ""
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "standard"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "decepticon"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o644",
+     "{\"reviewed\": true}"
+    ]
+   }
+  },
+  {
+   "name": "blue target without autobot",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x",
+    "--blue-target",
+    "lab"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {},
+   "files": {},
+   "delay": 0,
+   "url": true,
+   "code": 1,
+   "raised": true,
+   "stdout": "",
+   "stderr": "RuntimeError: Blue engagement configuration requires the AutoBot package. Install it with: pip install decepticon[blue]  (or install autobot from the BitterSecurity/AutoBot repository)\n",
+   "requests": [],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  },
+  {
+   "name": "url from environment",
+   "args": [
+    "--target",
+    "192.0.2.10",
+    "--engagement-name",
+    "eng-x"
+   ],
+   "thread": {
+    "status": 200,
+    "body": "{\"thread_id\": \"thread-abc\", \"metadata\": {}}"
+   },
+   "run": {
+    "status": 200,
+    "body": "event: metadata\ndata: {\"run_id\": \"r1\"}\n\nevent: values\ndata: {\"messages\": [], \"cost\": 2.50, \"big\": 1e20, \"t\": \"\u00e9\\u2028\\\"\", \"n\": null, \"b\": true}\n\nevent: updates\ndata: {\"finding\": \"x\"}\n\n"
+   },
+   "env": {
+    "DECEPTICON_API_URL": "{url}"
+   },
+   "files": {},
+   "delay": 0,
+   "url": false,
+   "code": 0,
+   "raised": false,
+   "stdout": "",
+   "stderr": "{time} INFO decepticon.cli.scan: scan complete: {'thread_id': 'thread-abc', 'last_event': 'updates', 'event_count': 3}\n",
+   "requests": [
+    {
+     "path": "/threads",
+     "body": {
+      "metadata": {
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "assistantId": "decepticon"
+      }
+     }
+    },
+    {
+     "path": "/threads/thread-abc/runs/stream",
+     "body": {
+      "input": {
+       "messages": [
+        {
+         "role": "user",
+         "content": "Run a one-shot security scan. Scope and instructions are attached as JSON:\n\n{\n  \"targets\": [\n    \"192.0.2.10\"\n  ],\n  \"scope_mode\": \"full\",\n  \"diff_files\": [],\n  \"scan_mode\": \"standard\",\n  \"instruction\": \"\"\n}"
+        }
+       ],
+       "engagement_name": "eng-x",
+       "workspace_path": "{root}/rt/eng-x",
+       "scan_scope": {
+        "targets": [
+         "192.0.2.10"
+        ],
+        "scope_mode": "full",
+        "diff_files": [],
+        "scan_mode": "standard",
+        "instruction": ""
+       }
+      },
+      "config": {
+       "configurable": {
+        "engagement_name": "eng-x",
+        "workspace_path": "{root}/rt/eng-x",
+        "scan_mode": "standard"
+       }
+      },
+      "stream_mode": [
+       "values",
+       "updates",
+       "custom"
+      ],
+      "stream_subgraphs": false,
+      "stream_resumable": false,
+      "assistant_id": "decepticon"
+     }
+    }
+   ],
+   "after": {
+    "eng-x/plan/roe.json": [
+     "0o600",
+     "{\n  \"engagement_name\": \"eng-x\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"192.0.2.10\"\n    ],\n    \"out_of_scope\": []\n  }\n}"
+    ]
+   }
+  }
+ ]
+}

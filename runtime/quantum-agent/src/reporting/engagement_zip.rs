@@ -3,8 +3,8 @@
 //! Python also tries to add `kg_snapshot.cypher`, but `_state.py` has no
 //! `get_graph`, so its bundles never hold one and neither do these.
 
-mod reader;
-mod writer;
+pub(crate) mod reader;
+pub(crate) mod writer;
 
 use std::fs::{self, File};
 use std::io::Read;
@@ -98,12 +98,12 @@ impl Exporter {
 }
 
 #[cfg(unix)]
-fn file_mode(metadata: &fs::Metadata) -> u32 {
+pub(crate) fn file_mode(metadata: &fs::Metadata) -> u32 {
     std::os::unix::fs::MetadataExt::mode(metadata)
 }
 
 #[cfg(not(unix))]
-fn file_mode(metadata: &fs::Metadata) -> u32 {
+pub(crate) fn file_mode(metadata: &fs::Metadata) -> u32 {
     if metadata.permissions().readonly() {
         0o100444
     } else {

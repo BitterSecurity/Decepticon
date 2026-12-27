@@ -1,0 +1,16 @@
+usage: blue-engagement [-h] {create,env} ...
+
+Headless Blue engagement configuration surface (``decepticon-cli blue-
+engagement``). ``create`` validates and materializes ``blue.json`` into the
+Blue-owned workspace root (fail-closed, reviewed configuration is never
+overwritten); ``env`` loads the reviewed configuration and emits the sensor
+compose environment as JSON for client adapters (the TUI's ``/blue up``) so
+the validation and mapping stay single-sourced in this package.
+
+positional arguments:
+  {create,env}
+    create      materialize blue.json (fail-closed, never overwrites)
+    env         emit the sensor compose environment as JSON
+
+options:
+  -h, --help    show this help message and exit

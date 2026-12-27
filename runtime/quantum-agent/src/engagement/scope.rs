@@ -20,7 +20,7 @@ pub fn normalize_scope(targets: &[String], out_of_scope: &[String]) -> Result<Sc
     let (out_of_scope, dropped_out) = normalize_list(out_of_scope)?;
     dropped.extend(dropped_out);
     if in_scope.is_empty() {
-        return Err("engagement scope requires at least one in-scope target".into());
+        return Err("engagement RoE requires at least one in-scope target".into());
     }
     Ok(ScopeLists {
         in_scope,
@@ -29,15 +29,19 @@ pub fn normalize_scope(targets: &[String], out_of_scope: &[String]) -> Result<Sc
     })
 }
 
+/// The targets that are left out of a scope because nothing can match them.
+pub fn dead_targets(inputs: &[String]) -> Vec<&str> {
+    let fragments = inputs.iter().flat_map(|raw| fragments(raw));
+    let is_dead = |raw: &&str| normalize_target(raw).is_ok_and(|pattern| is_dead(&pattern));
+    fragments.filter(is_dead).collect()
+}
+
 fn normalize_list(inputs: &[String]) -> Result<(Vec<String>, Vec<String>), String> {
     let mut result = Vec::new();
     let mut dropped = Vec::new();
     let mut seen = HashSet::new();
     for raw in inputs {
-        for fragment in raw.split(|ch: char| ch == ',' || ch.is_whitespace()) {
-            if fragment.is_empty() {
-                continue;
-            }
+        for fragment in fragments(raw) {
             let pattern = normalize_target(fragment)?;
             if pattern.is_empty() {
                 continue;
@@ -50,6 +54,11 @@ fn normalize_list(inputs: &[String]) -> Result<(Vec<String>, Vec<String>), Strin
         }
     }
     Ok((result, dropped))
+}
+
+fn fragments(raw: &str) -> impl Iterator<Item = &str> {
+    let fragments = raw.split(|ch: char| ch == ',' || ch.is_whitespace());
+    fragments.filter(|fragment| !fragment.is_empty())
 }
 
 fn normalize_target(raw: &str) -> Result<String, String> {
