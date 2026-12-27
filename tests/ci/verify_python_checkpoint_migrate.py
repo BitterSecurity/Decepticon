@@ -3,7 +3,8 @@
 Set PCM_ADMIN_URI to a postgres URI whose database can CREATE DATABASE.
 Set PYTHON_CHECKPOINT_MIGRATE_PYTHON to a Python that can import langgraph
 when writing the fixture store. The migrate binary itself does not start Python.
-Build first with scripts/dev-rust.sh +1.100 build --locked --bin python_checkpoint_migrate.
+Build first with scripts/dev-rust.sh +1.100 build --locked
+--manifest-path ../python-checkpoint-migrate/Cargo.toml --bin python_checkpoint_migrate.
 """
 
 from __future__ import annotations

@@ -46,6 +46,9 @@ esac
 # its source has an older timestamp. Refresh sources only inside the build lock.
 cargo_exec=$repo_root/scripts/cargo
 export DECEPTICON_RUST_SOURCE_ROOT=$repo_root/runtime/quantum-agent
+if [[ -f $repo_root/runtime/python-checkpoint-migrate/Cargo.toml ]]; then
+    export DECEPTICON_RUST_EXTRA_SOURCE_ROOT=$repo_root/runtime/python-checkpoint-migrate
+fi
 
 slot=${DECEPTICON_BUILD_SLOT:-}
 if [[ -n $slot ]]; then
