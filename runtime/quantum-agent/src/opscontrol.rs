@@ -13,6 +13,7 @@ use quantum_agent_harness::prelude::{Fail, NodeCtx, ToolRef, messages, tool_fn};
 use serde_json::{Map, Value, json};
 
 const DEFAULT_SOCKET: &str = "/var/run/decepticon-ops.sock";
+const OPS_POLL_TIMEOUT: Duration = Duration::from_secs(5);
 const POLICY: &str = "<OPSCONTROL_POLICY>\n- ops_start returns immediately with state starting. A later system-reminder reports running, stopped, or unknown; do not poll ops_status waiting for it.\n- A stopped or unknown reminder blocks the dependent specialist objective.\n- ops_status is for reachability checks, lost notifications, or an operator status request.\n</OPSCONTROL_POLICY>";
 
 #[derive(Clone)]
@@ -264,6 +265,7 @@ struct TransitionState {
 pub struct OpsNotificationMiddleware {
     client: Arc<OpsClient>,
     transitions: Mutex<TransitionState>,
+    poll_timeout: Duration,
 }
 
 impl OpsNotificationMiddleware {
@@ -271,6 +273,7 @@ impl OpsNotificationMiddleware {
         Self {
             client,
             transitions: Mutex::new(TransitionState::default()),
+            poll_timeout: OPS_POLL_TIMEOUT,
         }
     }
 
@@ -335,9 +338,11 @@ impl Middleware for OpsNotificationMiddleware {
             let Some(engagement) = engagement(ctx.context()) else {
                 return Ok(None);
             };
-            Ok(self
-                .poll(&engagement)
+            let reminder = tokio::time::timeout(self.poll_timeout, self.poll(&engagement))
                 .await
+                .ok()
+                .flatten();
+            Ok(reminder
                 .map(|body| vec![("messages".into(), json!([messages::human(&body, None)]))]))
         })
     }
