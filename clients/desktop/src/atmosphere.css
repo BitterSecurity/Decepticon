@@ -1,7 +1,7 @@
 /* Decepticon Smoke / Landscape scene and optical tokens. One scene crosses the rail and shell. */
 .desktop-companion {
   --scene-change: 1600ms ease-in-out;
-  --habitat-art: url("./assets/backgrounds/habitat-autumn.webp");
+  --habitat-art: url("./assets/backgrounds/habitat-autumn.webp?no-inline");
   --habitat-opacity: .49;
   --habitat-floor: #e8e8e8;
   --scene-floor: #e8e8e8;

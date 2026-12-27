@@ -11,6 +11,7 @@
     "tauri:dev": "node ../../scripts/desktop/dev-tauri.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^6.0.0",
     "@tauri-apps/api": "2.12.5",
     "lucide-react": "^1.96.0",
     "open-bot-avatar": "0.5.2",
