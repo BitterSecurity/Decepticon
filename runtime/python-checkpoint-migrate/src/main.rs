@@ -7,7 +7,6 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
-use decepticon_quantum_runtime::runtime_bundles::STANDARD_GRAPH_IDS;
 use quantum_agent_api::meta::MetaStore;
 use quantum_agent_api::model::{Thread, ThreadStatus};
 use quantum_agent_api::pg::PgMeta;
@@ -18,6 +17,39 @@ use quantum_agent_checkpoint_postgres::{PgSaver, PostgresStore};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
+
+// Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
+// /app/langgraph.json and langgraph_api/graph.py. This is the historical SOURCE roster,
+// not the destination runtime's evolving graph selection.
+const V2_2_2_DEFAULT_GRAPH_IDS: &[&str] = &[
+    "decepticon",
+    "recon",
+    "autohunt",
+    "soundwave",
+    "exploit",
+    "finding_verifier",
+    "finding_reporter",
+    "postexploit",
+    "analyst",
+    "reverser",
+    "contract_auditor",
+    "cloud_hunter",
+    "ad_operator",
+    "phisher",
+    "mobile_operator",
+    "wireless_operator",
+    "osint_operator",
+    "iot_operator",
+    "ics_operator",
+    "forensicator",
+    "supply_chain_operator",
+];
+const V2_2_2_GRAPH_NAMESPACE: uuid::Uuid =
+    uuid::Uuid::from_u128(0x6ba7b821_9dad_11d1_80b4_00c04fd430c8);
+
+fn v2_2_2_default_assistant_id(graph_id: &str) -> String {
+    uuid::Uuid::new_v5(&V2_2_2_GRAPH_NAMESPACE, graph_id.as_bytes()).to_string()
+}
 
 #[derive(Clone, Debug, PartialEq)]
 enum PickleValue {
@@ -832,13 +864,15 @@ fn refuse_unmapped_ops(ops: &BTreeMap<HashableValue, PickleValue>) -> io::Result
             ));
         }
     };
-    if assistants.len() != STANDARD_GRAPH_IDS.len() || versions.len() != STANDARD_GRAPH_IDS.len() {
+    if assistants.len() != V2_2_2_DEFAULT_GRAPH_IDS.len()
+        || versions.len() != V2_2_2_DEFAULT_GRAPH_IDS.len()
+    {
         return Err(decode_error(
             "ops assistants or versions differ from the v2.2.2 system seeds; migration refused before target writes",
         ));
     }
-    for graph_id in STANDARD_GRAPH_IDS {
-        let id = quantum_agent_api::state::default_assistant_id(graph_id);
+    for graph_id in V2_2_2_DEFAULT_GRAPH_IDS {
+        let id = v2_2_2_default_assistant_id(graph_id);
         let name = if *graph_id == "finding_verifier" {
             "verifier"
         } else {
@@ -928,8 +962,8 @@ fn seed_timestamp(value: Option<&PickleValue>, name: &str) -> io::Result<String>
             "malformed ops system assistant {name}"
         )));
     };
-    chrono::DateTime::parse_from_rfc3339(text)
-        .map_err(|_| decode_error(format!("malformed ops system assistant {name}")))?;
+    quantum_agent_api::crons::parse_iso(text)
+        .ok_or_else(|| decode_error(format!("malformed ops system assistant {name}")))?;
     Ok(text.clone())
 }
 
@@ -2337,7 +2371,26 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PickleValue, pickle_int, unpickle};
+    use super::{
+        PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, hex, pickle_int, unpickle,
+        v2_2_2_default_assistant_id,
+    };
+    use sha2::{Digest, Sha256};
+
+    #[test]
+    fn historical_default_ids_match_published_v2_2_2_image() {
+        // SHA-256 of `graph_id:uuid5(namespace, graph_id)` lines in the order of
+        // /app/langgraph.json in the published v2.2.2 image named above.
+        let rows = V2_2_2_DEFAULT_GRAPH_IDS
+            .iter()
+            .map(|graph_id| format!("{graph_id}:{}", v2_2_2_default_assistant_id(graph_id)))
+            .collect::<Vec<_>>();
+        assert_eq!(rows.len(), 21);
+        assert_eq!(
+            hex(&Sha256::digest(rows.join("\n").as_bytes())),
+            "e9636b6638de508a7cdbf055cda74afd7e86d7c3cf3c43e99fce35a2bd823fb3"
+        );
+    }
 
     #[test]
     fn mutable_alias_changed_after_reference_is_refused() {

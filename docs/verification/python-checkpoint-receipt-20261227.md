@@ -17,10 +17,9 @@ Quantum records made after migration.
 
 | Check | Result |
 | --- | --- |
-| `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin python_checkpoint_migrate` | Exit 0. |
-| `bash scripts/dev-rust.sh --focused build -p decepticon-quantum-runtime --bin python_checkpoint_migrate` | Exit 0. |
-| `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --bin python_checkpoint_migrate --test python_checkpoint_migrate` | 1 binary unit test and 7 integration tests passed. |
-| `tests/ci/verify_python_checkpoint_migrate.py -v` with `PCM_ADMIN_URI` set to the isolated database and the captured binary selected via `CARGO_TARGET_DIR` | 5 passed in 37.999 s after checkpoint-shard preflight; the helper had no `psql` on its PATH. |
+| `DECEPTICON_BUILD_SLOT=/home/catow/.local/bin/with-build-slot bash scripts/dev-rust.sh +1.100 test --locked --manifest-path ../python-checkpoint-migrate/Cargo.toml --bin python_checkpoint_migrate --test python_checkpoint_migrate` | Rebased standalone package: 5 binary unit and 7 integration tests passed. |
+| `DECEPTICON_BUILD_SLOT=/home/catow/.local/bin/with-build-slot bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --lib canonical_manifest_pin_is_known_and_unsupported_stored_pin_is_not_dispatched` | Rebased runtime: 1/1 passed, preserving the original stored Work graph pin. |
+| `tests/ci/verify_python_checkpoint_migrate.py -v` with isolated `PCM_ADMIN_URI`, the published v2.2.2 versions of `langgraph-checkpoint` and `langchain-core`, and captured standalone debug binary SHA-256 `738af554b807c2f049dc5bce5b1334e2a1aa18b3b2ce90672d59c5bbf1f332c9` | Rebased source: 6/6 passed in 79.635 seconds, using fresh disposable target databases for the negative cases. |
 
 The PostgreSQL test used a disposable `postgres:16-alpine` container on a
 loopback port. A disposable Python environment supplied
@@ -109,8 +108,13 @@ using the published Python namespace
 `6ba7b821-9dad-11d1-80b4-00c04fd430c8`, plus every field, its paired
 version, and timestamp relationships. A graph name, count or
 `created_by: system` label alone is insufficient: a user can edit a default
-assistant. The Quantum runtime uses the same UUIDv5 namespace and seeds
-these graph IDs on startup. Any custom/edited assistant, extra version, run,
+assistant. The 21 source graph IDs and UUIDv5 namespace are frozen from the
+published v2.2.2 image's `/app/langgraph.json` and `langgraph_api/graph.py`;
+their ordered `graph_id:assistant_id` SHA-256 is
+`e9636b6638de508a7cdbf055cda74afd7e86d7c3cf3c43e99fce35a2bd823fb3`.
+The source preflight does not depend on the destination runtime's changing
+graph roster. The current Quantum runtime uses the same UUIDv5 namespace and
+seeds these graph IDs on startup. Any custom/edited assistant, extra version, run,
 cron, auxiliary value, unknown file or unknown ops collection now stops before
 target writes. Verification also reruns this preflight, so an old receipt for
 such a source cannot validate a missing copy.
@@ -150,6 +154,17 @@ creating any public table; all source hashes were unchanged. The custom
 assistant/cron source ops SHA-256 was
 `6d1986fb8d3df05773e60a8bb919a55f6687c72c3a78526e160664becec50258`.
 
+After rebasing onto merged #2053, the standalone debug helper SHA-256
+`738af554b807c2f049dc5bce5b1334e2a1aa18b3b2ce90672d59c5bbf1f332c9`
+replayed fresh copies of the published stopped stores. The positive copy
+passed `migrate` and a separate `verify` against a fresh PostgreSQL database:
+3 threads, 2 checkpoints, 2 blobs, 0 writes, 1 receipt, and 0 assistant,
+cron, or store rows before Quantum startup. The idle custom assistant and
+disabled-cron copy returned exit 1 (`ops crons is not an empty list`) against
+another fresh database with 0 public tables. All seven file hashes in each
+source copy matched before and after. The published source directories were
+only read for cloning.
+
 This preflight prevents a receipt from certifying omitted data; it does not
 restore custom assistants, versions, cron schedules, runs or store values.
 Full upgrade qualification needs a separate conversion with source-to-target
@@ -159,18 +174,21 @@ API readback after migration. It must keep source hashes unchanged and prove
 failed conversion leaves no acknowledged target. Ordinary historical pending
 writes remain separately blocked.
 
-## Current merge blockers
+## Prior merge blocker and compatibility fix
 
 The prior PR head `7e4b43cc` failed the hosted Work graph pin test: adding a
 direct PostgreSQL dependency changed the generated manifest revision from
 `205908fcddc10c5d2a43e98e12259c5c50a0ddf036c0e509d493708c2e22e457`
 to `67155a6e2b8b7932c73dfe674b597cf76a4670a18002499f51c4bc89282b5bd8`.
-Updating only the expected hash would reject existing stored Work runs. A
-separate compatibility change must preserve the old pin before this PR can
-merge. The same prior head's Python job failed an A1 system-map assertion over
-the existing root changelog; the generated changelog sync is tracked
-separately. These hosted failures are not counted as passes for the revised
-head.
+Updating only the expected hash would reject existing stored Work runs. PR
+[#2053](https://github.com/BitterSecurity/Decepticon/pull/2053) moved the
+migrator into an independent Cargo package and merged before this PR's rebase.
+The rebased tree restores `runtime/quantum-agent/Cargo.toml`, its Work graph
+inventory, and its manifest byte-for-byte to main; the original pin test passed
+1/1 locally. The same prior head's Python job failed an A1 system-map
+assertion over the existing root changelog; the generated changelog sync is
+tracked separately. Those prior hosted failures are not counted as passes for
+the rebased head.
 
 ## Limits
 
