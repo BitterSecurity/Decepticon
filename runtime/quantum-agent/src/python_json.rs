@@ -91,7 +91,8 @@ fn json_number(text: &str) -> Value {
     text.parse::<Number>().map_or(Value::Null, Value::Number)
 }
 
-fn json_value(value: Py) -> Value {
+/// `value` without NaN and infinities, which become `null`.
+pub(crate) fn json_value(value: Py) -> Value {
     match value {
         Py::None => Value::Null,
         Py::Bool(flag) => Value::Bool(flag),

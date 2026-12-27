@@ -41,13 +41,13 @@ const HEADER_NAMES: [&str; 5] = ["alg", "typ", "kid", "jku", "x5u"];
 /// A parsed token. `header` and `claims` hold the known fields first, in the order
 /// the tools print them.
 #[derive(Debug)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the knowledge graph tools read the findings")
-)]
 pub(crate) struct Token {
     pub(crate) header: Dict,
     pub(crate) claims: Dict,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "tools read the finding instead")
+    )]
     pub(crate) expired: bool,
     pub(crate) findings: Vec<String>,
     signature: Vec<u8>,
