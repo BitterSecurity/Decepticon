@@ -44,7 +44,13 @@ pub fn load(request: &Request<'_>) -> Result<Env> {
     if config::get(&env, "DECEPTICON_MOUSE", "") == "0" {
         ui::set_disable_mouse(true);
     }
-    migrate::run_all(&mut env);
+    let version = version();
+    if version != "dev" && !version.is_empty() {
+        let version = version.strip_prefix('v').unwrap_or(&version);
+        env.insert("DECEPTICON_VERSION".into(), version.into());
+    }
+    migrate::run_all(&mut env)?;
+    migrate::require_checkpoint_decision(&mut env)?;
     if request.desktop.is_some() {
         // From here on only the environment of Compose holds the key.
         go::unsetenv("DECEPTICON_DESKTOP_API_KEY");

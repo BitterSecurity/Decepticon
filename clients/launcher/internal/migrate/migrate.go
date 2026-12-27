@@ -70,7 +70,16 @@ var (
 // RunAll builds a real Ctx from the launcher environment and applies the
 // registered steps. env is the already-loaded .env map; steps may mutate
 // it so the rest of `start` sees post-migration values.
-func RunAll(env map[string]string) {
+func RunAll(env map[string]string) error {
+	c, err := newCtx(env)
+	if err != nil {
+		return err
+	}
+	Run(c, Registry())
+	return nil
+}
+
+func newCtx(env map[string]string) (*Ctx, error) {
 	home := config.DecepticonHome()
 	c := &Ctx{
 		EnvPath: config.EnvPath(),
@@ -79,8 +88,10 @@ func RunAll(env map[string]string) {
 		IsTTY:   isInteractive(),
 		ackPath: filepath.Join(home, ackFileName),
 	}
-	c.loadAcks()
-	Run(c, Registry())
+	if err := c.loadAcks(); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // Run applies steps in order against c. Errors are surfaced as warnings
@@ -117,7 +128,9 @@ func Run(c *Ctx, steps []Step) {
 // at first start.
 func MarkAcked(home, id string) error {
 	c := &Ctx{ackPath: filepath.Join(home, ackFileName)}
-	c.loadAcks()
+	if err := c.loadAcks(); err != nil {
+		return err
+	}
 	return c.ack(id)
 }
 
@@ -127,26 +140,61 @@ func (c *Ctx) Acked(id string) bool {
 	return ok
 }
 
-func (c *Ctx) loadAcks() {
+func (c *Ctx) loadAcks() error {
 	c.acks = map[string]string{}
 	data, err := os.ReadFile(c.ackPath)
 	if err != nil {
-		return
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("read migration acknowledgments: %w", err)
 	}
-	_ = json.Unmarshal(data, &c.acks)
+	if err := json.Unmarshal(data, &c.acks); err != nil {
+		return fmt.Errorf("decode migration acknowledgments: %w", err)
+	}
+	if c.acks == nil {
+		return fmt.Errorf("decode migration acknowledgments: expected an object")
+	}
+	for _, value := range c.acks {
+		if value != "acked" {
+			return fmt.Errorf("decode migration acknowledgments: invalid status")
+		}
+	}
+	return nil
 }
 
 func (c *Ctx) ack(id string) error {
-	if c.acks == nil {
-		c.acks = map[string]string{}
+	next := make(map[string]string, len(c.acks)+1)
+	for key, value := range c.acks {
+		next[key] = value
 	}
-	c.acks[id] = "acked"
-	if err := os.MkdirAll(filepath.Dir(c.ackPath), 0o755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(c.acks, "", "  ")
+	next[id] = "acked"
+	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(c.ackPath, data, 0o600)
+	if err := os.MkdirAll(filepath.Dir(c.ackPath), 0o755); err != nil {
+		return err
+	}
+	file, err := os.CreateTemp(filepath.Dir(c.ackPath), ".migrations-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(file.Name(), c.ackPath); err != nil {
+		return err
+	}
+	c.acks = next
+	return nil
 }

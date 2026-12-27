@@ -150,7 +150,7 @@ mod tests {
             );
         }
         let count = root.children().len();
-        assert_eq!(count, 16);
+        assert_eq!(count, 17);
     }
 
     #[test]

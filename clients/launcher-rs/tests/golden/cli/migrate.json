@@ -1,0 +1,38 @@
+[
+ {
+  "args": [
+   "migrate",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Review a one-time migration of existing Python LangGraph checkpoints into Quantum Postgres. The original store stays unchanged. Run this before starting an upgraded installation.\n\nUsage:\n  decepticon migrate [flags]\n\nExamples:\n  decepticon migrate\n\nFlags:\n  -h, --help   help for migrate\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "migrate"
+  ],
+  "code": 0,
+  "stdout": "Review a one-time migration of existing Python LangGraph checkpoints into Quantum Postgres. The original store stays unchanged. Run this before starting an upgraded installation.\n\nUsage:\n  decepticon migrate [flags]\n\nExamples:\n  decepticon migrate\n\nFlags:\n  -h, --help   help for migrate\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "migrate",
+   "extra"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"extra\" for \"decepticon migrate\"\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "migrate",
+   "--nope"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --nope\n",
+  "stderr": ""
+ }
+]

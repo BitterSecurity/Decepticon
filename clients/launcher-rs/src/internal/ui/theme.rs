@@ -152,10 +152,10 @@ impl Question<'_> {
         self.answer().unwrap_or(false)
     }
 
-    /// The same, but nothing for a prompt that fails or is aborted.
-    pub fn answer(&self) -> Option<bool> {
+    /// The same, but tells when the prompt failed or was aborted.
+    pub fn answer(&self) -> Result<bool, Error> {
         let answer = Value::new(false);
-        run_field(self.field(&answer)).ok().map(|()| answer.get())
+        run_field(self.field(&answer)).map(|()| answer.get())
     }
 
     pub fn field(&self, answer: &Value<bool>) -> Confirm {

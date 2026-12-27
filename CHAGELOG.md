@@ -15,7 +15,15 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed Rust port of the remaining Python tools and internals, the Go launcher and the TypeScript terminal client; the new tools are not attached to agents and the old code stays in place ([PR #2003](https://github.com/BitterSecurity/Decepticon/pull/2003)).
+- Proposed isolation and restoration of report test environment variables across awaited calls so parallel Rust verification cannot change a test's selected engagement or Neo4j connection ([PR #2062](https://github.com/BitterSecurity/Decepticon/pull/2062)).
+- Proposed exact-source Quantum image builds by keeping compiled Cargo outputs within each source build layer; downloaded dependencies remain cached, and release builds no longer reuse binaries from another worktree ([PR #2061](https://github.com/BitterSecurity/Decepticon/pull/2061)).
+- Proposed isolation of parallel Rust reference pause fixtures so one test cannot replace or clear another test's active pause during local and hosted validation ([PR #2060](https://github.com/BitterSecurity/Decepticon/pull/2060)).
+- Proposed refusal of missing or malformed approved time-window policy before admitted Quantum Work graph execution; affected runs fail with `ROE_CONFIG_MISSING` ([PR #2057](https://github.com/BitterSecurity/Decepticon/pull/2057)).
+- Proposed preservation of v2.2.2 source-only thread values in a verified migration checkpoint, with receipt checks for resumed state and historical forks; unknown source state still refuses migration ([PR #2058](https://github.com/BitterSecurity/Decepticon/pull/2058)).
 - Proposed isolation of the Python checkpoint migrator's Cargo dependencies so migration changes preserve existing Work graph pins ([PR #2053](https://github.com/BitterSecurity/Decepticon/pull/2053)).
+- Proposed preservation and readback of v2.2.2 historical checkpoint writes, including original task metadata and typed bytes, so verified parent checkpoints can be forked and resumed; unfinished leaf writes remain refused ([PR #2051](https://github.com/BitterSecurity/Decepticon/pull/2051)).
+- Proposed Python checkpoint migration receipt and fail-closed checks for custom or edited assistants, versions, runs, crons, stores and unknown files; unsupported v2 data remains in its original store for a later complete upgrade ([PR #2041](https://github.com/BitterSecurity/Decepticon/pull/2041)).
+- Proposed `decepticon migrate` command to copy and verify stopped Python checkpoints in a fresh Quantum Postgres database; refuses live or unsupported stores, preserves the original, and rechecks the migration receipt on later runs ([PR #2046](https://github.com/BitterSecurity/Decepticon/pull/2046)).
 
 - Proposed consolidation of the single root version history under `CHAGELOG.md`, preserving all entries and updating the generator, release guidance and references ([PR #2052](https://github.com/BitterSecurity/Decepticon/pull/2052)).
 

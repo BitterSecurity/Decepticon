@@ -224,6 +224,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
+	if version != "" && version != "dev" {
+		env["DECEPTICON_VERSION"] = strings.TrimPrefix(version, "v")
+	}
 
 	if config.Get(env, "DECEPTICON_MOUSE", "") == "0" {
 		ui.DisableMouse = true
@@ -235,7 +238,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// changes reach them: env-key backfill (every start) + one-time
 	// interactive re-consent prompts (deferred on non-TTY). New steps plug
 	// into internal/migrate.Registry — no wiring needed here.
-	migrate.RunAll(env)
+	if err := migrate.RunAll(env); err != nil {
+		return err
+	}
+	if err := migrate.RequirePythonCheckpointDecision(env); err != nil {
+		return err
+	}
 
 	if desktopRuntime == nil {
 		if err := config.ValidateAuth(env); err != nil {

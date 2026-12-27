@@ -6,8 +6,8 @@ pub(super) use help_ux::validate_root_args;
 
 use super::legacy_credentials::ensure_bhce_for_command;
 use super::{
-    attach, cancel, doctor, health, infracontrol, logs, mcp, onboard, remove, serve, skill, start,
-    status, stop, update,
+    attach, cancel, doctor, health, infracontrol, logs, mcp, migrate, onboard, remove, serve,
+    skill, start, status, stop, update,
 };
 use crate::cobra::{self, Command, Failure, Flag};
 use crate::internal::ui;
@@ -40,6 +40,7 @@ Manage the stack and installation:
   decepticon logs langgraph         Follow the agent service logs
   decepticon doctor                 Diagnose the installation (--json for CI)
   decepticon update                 Check for updates and apply them
+  decepticon migrate                Move existing Python checkpoints to Quantum
   decepticon stop                   Stop all services (a CLI exit keeps them
                                     running so the next start is fast)
 
@@ -55,6 +56,7 @@ fn subcommands() -> Vec<Command> {
         health::command(),
         logs::command(),
         mcp::command(),
+        migrate::command(),
         onboard::command(),
         remove::command(),
         serve::command(),

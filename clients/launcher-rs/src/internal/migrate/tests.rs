@@ -67,22 +67,28 @@ impl Home {
     }
 
     pub(super) fn acked(&self, id: &str) -> bool {
-        Acks::load(self.dir.path()).entries.contains_key(id)
+        Acks::load(self.dir.path())
+            .unwrap()
+            .entries
+            .contains_key(id)
     }
 
     /// Runs one start and tells whether it asked.
     pub(super) fn start(&self, is_tty: bool, answer: bool) -> bool {
         let mut asked = false;
-        run_all_with(&mut self.env(), is_tty, &mut |_| {
+        let mut confirm = |_: &Question<'_>| {
             asked = true;
-            Some(answer)
-        });
+            Ok(answer)
+        };
+        let mut env = self.env();
+        let mut ctx = Ctx::new(&mut env, is_tty, &mut confirm).unwrap();
+        run(&mut ctx, &registry());
         asked
     }
 
     /// Runs `work` with the current settings, which it returns.
     fn with_ctx(&self, is_tty: bool, answer: bool, work: impl FnOnce(&mut Ctx)) -> Env {
-        self.with_confirm(is_tty, &mut |_| Some(answer), work)
+        self.with_confirm(is_tty, &mut |_| Ok(answer), work)
     }
 
     pub(super) fn with_confirm(
@@ -92,14 +98,7 @@ impl Home {
         work: impl FnOnce(&mut Ctx),
     ) -> Env {
         let mut env = self.env();
-        let mut ctx = Ctx {
-            env_path: self.env_path(),
-            env: &mut env,
-            home: self.dir.path().to_path_buf(),
-            is_tty,
-            acks: Acks::load(self.dir.path()),
-            confirm,
-        };
+        let mut ctx = Ctx::new(&mut env, is_tty, confirm).unwrap();
         work(&mut ctx);
         env
     }
@@ -376,10 +375,12 @@ fn starts_leave_the_same_files_as_go() {
         let mut env = Env::new();
         for start in &case.starts {
             env = home.env();
-            run_all_with(&mut env, start.tty, &mut |q| {
+            let mut confirm = |q: &Question<'_>| {
                 prompts.push([q.title, q.description, q.affirmative, q.negative].join("\0"));
-                Some(start.answer)
-            });
+                Ok(start.answer)
+            };
+            let mut ctx = Ctx::new(&mut env, start.tty, &mut confirm).unwrap();
+            run(&mut ctx, &registry());
         }
         assert_eq!(prompts, case.prompts, "{}", case.name);
         assert_eq!(env, case.loaded, "{}", case.name);
@@ -391,4 +392,14 @@ fn starts_leave_the_same_files_as_go() {
         }
         assert_eq!(files, case.files, "{}", case.name);
     }
+}
+
+#[test]
+fn an_answer_that_cannot_be_written_does_not_count() {
+    let folder = tempfile::tempdir().unwrap();
+    let blocked = folder.path().join("blocked");
+    let mut acks = Acks::load(&blocked).unwrap();
+    std::fs::write(&blocked, "not a directory").unwrap();
+    assert!(acks.add("id").is_err());
+    assert!(acks.entries.is_empty());
 }

@@ -1,0 +1,621 @@
+[
+ {
+  "setup": {
+   "name": "migrate nothing",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker volume ls --filter name=decepticon_langgraph_data --format {{.Name}}\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate without a terminal",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 run decepticon migrate in an interactive terminal\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate after a no",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-declined-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate without a container runtime",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 cannot inspect Python checkpoint volume: container runtime unavailable\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate with damaged answers",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{broken",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 decode migration acknowledgments: invalid character 'b' looking for beginning of object key string\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate with an odd answer",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"a\":1}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 decode migration acknowledgments: json: cannot unmarshal number into Go struct field .a of type string\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate with a null answer",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"a\":null}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 decode migration acknowledgments: invalid status\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate an incomplete store",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}",
+    "home/.decepticon/langgraph_data/.langgraph_ops.pckl": "ops"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 incomplete Python checkpoint store $ROOT/home/.decepticon/langgraph_data\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate a store that is a file",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api": "file"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 read Python checkpoint store $ROOT/home/.decepticon/.langgraph_api: open $ROOT/home/.decepticon/.langgraph_api: not a directory\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate a missing store",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   },
+   "env": {
+    "DECEPTICON_PYTHON_CHECKPOINT_SOURCE": "$ROOT/none"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 Python checkpoint source $ROOT/none does not exist\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate a volume",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'volume ls'*) echo decepticon_langgraph_data;;\nrun*) echo found;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 run decepticon migrate in an interactive terminal\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker volume ls --filter name=decepticon_langgraph_data --format {{.Name}}\ndocker run --rm -v decepticon_langgraph_data:/store:ro alpine:3.20 sh -c set -eu\nroot=\"$1\"\nnested=$(find \"$root\" -mindepth 1 -maxdepth 1 -name .langgraph_api -print)\nfor d in \"$root\" \"$nested\"; do\n  [ -n \"$d\" ] || continue\n  ops=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name .langgraph_ops.pckl -print)\n  shard=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name '.langgraph_checkpoint.*.pckl' -print)\n  if [ -n \"$ops\" ] && [ -n \"$shard\" ]; then echo found; exit 0; fi\n  if [ -n \"$ops\" ] || [ -n \"$shard\" ]; then echo incomplete; exit 0; fi\ndone\necho absent probe /store\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate an unreadable volume",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'volume ls'*) echo decepticon_langgraph_data;;\nrun*) echo no; exit 4;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 read Python checkpoint volume: exit status 4\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker volume ls --filter name=decepticon_langgraph_data --format {{.Name}}\ndocker run --rm -v decepticon_langgraph_data:/store:ro alpine:3.20 sh -c set -eu\nroot=\"$1\"\nnested=$(find \"$root\" -mindepth 1 -maxdepth 1 -name .langgraph_api -print)\nfor d in \"$root\" \"$nested\"; do\n  [ -n \"$d\" ] || continue\n  ops=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name .langgraph_ops.pckl -print)\n  shard=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name '.langgraph_checkpoint.*.pckl' -print)\n  if [ -n \"$ops\" ] && [ -n \"$shard\" ]; then echo found; exit 0; fi\n  if [ -n \"$ops\" ] || [ -n \"$shard\" ]; then echo incomplete; exit 0; fi\ndone\necho absent probe /store\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate an odd volume",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'volume ls'*) echo decepticon_langgraph_data;;\nrun*) echo what;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 unexpected Python checkpoint volume inspection result\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker volume ls --filter name=decepticon_langgraph_data --format {{.Name}}\ndocker run --rm -v decepticon_langgraph_data:/store:ro alpine:3.20 sh -c set -eu\nroot=\"$1\"\nnested=$(find \"$root\" -mindepth 1 -maxdepth 1 -name .langgraph_api -print)\nfor d in \"$root\" \"$nested\"; do\n  [ -n \"$d\" ] || continue\n  ops=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name .langgraph_ops.pckl -print)\n  shard=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name '.langgraph_checkpoint.*.pckl' -print)\n  if [ -n \"$ops\" ] && [ -n \"$shard\" ]; then echo found; exit 0; fi\n  if [ -n \"$ops\" ] || [ -n \"$shard\" ]; then echo incomplete; exit 0; fi\ndone\necho absent probe /store\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate when volumes cannot be listed",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'volume ls'*) exit 1;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 inspect Python checkpoint volume: exit status 1\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker volume ls --filter name=decepticon_langgraph_data --format {{.Name}}\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again without the original",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 original Python checkpoint store is unavailable; migrated acknowledgment is not sufficient\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker volume ls --filter name=decepticon_langgraph_data --format {{.Name}}\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again while the original is in use",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'ps '*) echo a;;\ninspect*) echo '[{\"Type\":\"bind\",\"Source\":\"$ROOT/home\"}]';;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 Python checkpoint source is mounted by a running container; stop the legacy writer before decepticon migrate\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps --format {{.ID}}\ndocker inspect --format {{json .Mounts}} a\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again with an odd container",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'ps '*) echo a;;\ninspect*) echo '{}';;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 decode running container mounts: json: cannot unmarshal object into Go value of type []migrate.dockerSourceMount\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps --format {{.ID}}\ndocker inspect --format {{json .Mounts}} a\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again with a mount that is gone",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'ps '*) echo a;;\ninspect*) echo '[{\"Type\":\"bind\",\"Source\":\"$ROOT/none\"}]';;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 resolve Python checkpoint source and running mount: lstat $ROOT/none: no such file or directory\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps --format {{.ID}}\ndocker inspect --format {{json .Mounts}} a\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again with a volume that is elsewhere",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'ps '*) echo a;;\ninspect*) echo '[{\"Type\":\"volume\",\"Name\":\"x\",\"Source\":\"\"}]';;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 resolve Python checkpoint source and running mount: Rel: can't make $ROOT/home/.decepticon/.langgraph_api relative to \n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps --format {{.ID}}\ndocker inspect --format {{json .Mounts}} a\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again without Postgres",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\nstart*) exit 1;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 cannot verify migrated Quantum checkpoints: postgres is not reachable\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps --format {{.ID}}\ndocker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker start decepticon-postgres\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again with a Postgres that does not start",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\nstart*) exit 1;;\n*' up '*) echo broken; exit 3;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 cannot verify migrated Quantum checkpoints: start postgres: exit status 3: broken\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps --format {{.ID}}\ndocker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker start decepticon-postgres\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env up -d postgres\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate again with a bad port",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\nPOSTGRES_PORT=x\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 cannot verify migrated Quantum checkpoints: invalid POSTGRES_PORT \"x\"\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps --format {{.ID}}\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "migrate a volume with a named program",
+   "args": [
+    "migrate"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\",\"python-checkpoint-migrate-2026-12\":\"acked\"}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'volume ls'*) echo decepticon_langgraph_data;;\nrun*) echo found;;\nesac\n"
+   },
+   "env": {
+    "PYTHON_CHECKPOINT_MIGRATE": "/none"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u2717 external Python checkpoint migrator cannot read a Docker volume; use the container helper\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker volume ls --filter name=decepticon_langgraph_data --format {{.Name}}\ndocker run --rm -v decepticon_langgraph_data:/store:ro alpine:3.20 sh -c set -eu\nroot=\"$1\"\nnested=$(find \"$root\" -mindepth 1 -maxdepth 1 -name .langgraph_api -print)\nfor d in \"$root\" \"$nested\"; do\n  [ -n \"$d\" ] || continue\n  ops=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name .langgraph_ops.pckl -print)\n  shard=$(cd \"$d\" && find . -mindepth 1 -maxdepth 1 -name '.langgraph_checkpoint.*.pckl' -print)\n  if [ -n \"$ops\" ] && [ -n \"$shard\" ]; then echo found; exit 0; fi\n  if [ -n \"$ops\" ] || [ -n \"$shard\" ]; then echo incomplete; exit 0; fi\ndone\necho absent probe /store\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "attach before a decision",
+   "args": [
+    "attach",
+    "eng"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"}",
+    "home/.decepticon/.langgraph_api/.langgraph_ops.pckl": "ops",
+    "home/.decepticon/.langgraph_api/.langgraph_checkpoint.1.pckl": "one",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/note.txt": "x"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'compose version') ;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u25cf Attaching to engagement eng\u2026\n\u25cf [1/5] Configuration \u00b7 checking credentials and settings\n\u25cf Added 35 new config key(s) to .env: OPENAI_API_KEY, GEMINI_API_KEY, MINIMAX_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY, DEEPSEEK_API_KEY, XAI_API_KEY, MISTRAL_API_KEY, +27 more (backup at $ROOT/home/.decepticon/.env.bak)\n\u2717 existing Python checkpoints need an upgrade choice; run decepticon migrate\n",
+   "stderr": "",
+   "changes": {
+    "home/.decepticon/.env": "600 DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n\n# --- Backfilled by `decepticon start` (new keys from this release) ---\nOPENAI_API_KEY=your-openai-key-here\nGEMINI_API_KEY=your-gemini-key-here\nMINIMAX_API_KEY=your-minimax-key-here\nOPENROUTER_API_KEY=your-openrouter-key-here\nNVIDIA_API_KEY=your-nvidia-key-here\nDEEPSEEK_API_KEY=your-deepseek-key-here\nXAI_API_KEY=your-xai-key-here\nMISTRAL_API_KEY=your-mistral-key-here\nGROQ_API_KEY=your-groq-key-here\nTOGETHER_API_KEY=your-together-key-here\nFIREWORKS_API_KEY=your-fireworks-key-here\nCOHERE_API_KEY=your-cohere-key-here\nMOONSHOT_API_KEY=your-moonshot-key-here\nZAI_API_KEY=your-zai-key-here\nDASHSCOPE_API_KEY=your-dashscope-key-here\nGITHUB_TOKEN=your-github-token-here\nAWS_ACCESS_KEY_ID=your-aws-access-key-here\nAWS_SECRET_ACCESS_KEY=your-aws-secret-key-here\nAWS_REGION=us-east-1\nAWS_REGION_NAME=us-east-1\nGOOGLE_APPLICATION_CREDENTIALS=your-gcp-service-account-path-here\nVERTEXAI_PROJECT=your-gcp-project-id-here\nVERTEXAI_LOCATION=us-central1\nAZURE_API_KEY=your-azure-key-here\nAZURE_API_BASE=your-azure-endpoint-here\nAZURE_API_VERSION=2024-08-01-preview\nDECEPTICON_AUTH_CLAUDE_CODE=false\nDECEPTICON_AUTH_CHATGPT=false\nBENCHMARK_MODE=\nLANGSMITH_TRACING=false\nLANGSMITH_API_KEY=your-langsmith-key-here\nLANGSMITH_PROJECT=decepticon\nDECEPTICON_TELEMETRY=basic\nDECEPTICON_TELEMETRY_ENDPOINT=https://decepticon-telemetry-gateway.purpleailab.workers.dev/v1/telemetry\nDECEPTICON_LANGUAGE=en\n",
+    "home/.decepticon/.env.bak": "600 DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "attach with damaged answers",
+   "args": [
+    "attach",
+    "eng"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "{\"telemetry-policy-2026-12\":\"acked\"null}",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/note.txt": "x"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n'compose version') ;;\nesac\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "\u25cf Attaching to engagement eng\u2026\n\u25cf [1/5] Configuration \u00b7 checking credentials and settings\n\u2717 decode migration acknowledgments: invalid character 'n' after object key:value pair\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ }
+]

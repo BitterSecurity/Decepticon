@@ -1,13 +1,19 @@
-use super::store::{Store, is_store, resolve};
+use super::helper::{PROGRAM, PROGRAM_ENV, container_args};
+use super::mounts::Mount;
+use super::store::PROBE;
 use super::*;
+use crate::internal::config::Env;
 use crate::internal::migrate::tests::Home;
 #[cfg(unix)]
-use crate::internal::platform::testenv::TestEnv;
-use crate::internal::platform::testenv::write_script;
+use crate::internal::platform::go::Context;
+#[cfg(unix)]
+use crate::internal::platform::testenv::{TestEnv, write_script};
+use std::path::{Path, PathBuf};
 
 const OPS: &str = ".langgraph_ops.pckl";
+const SOURCE: &str = "DECEPTICON_PYTHON_CHECKPOINT_SOURCE";
 
-fn seed(home: &std::path::Path) -> PathBuf {
+fn seed(home: &Path) -> PathBuf {
     let store = home.join(".langgraph_api");
     std::fs::create_dir(&store).unwrap();
     std::fs::write(store.join(OPS), "ops").unwrap();
@@ -15,191 +21,434 @@ fn seed(home: &std::path::Path) -> PathBuf {
     store
 }
 
-/// An installation with a store and a program that fails like a broken one.
+/// An installation with a store and no container engine.
 fn installed() -> (Home, PathBuf) {
     let mut home = Home::new("DECEPTICON_TELEMETRY=off\n", &[]);
     let store = seed(home.path());
-    let program = write_script(home.path(), PROGRAM, "#!/bin/sh\nexit 1\n");
-    home.vars()
-        .set("DECEPTICON_PYTHON_CHECKPOINT_SOURCE", &store)
-        .set(PROGRAM_ENV, program);
+    let empty = home.path().join("empty");
+    home.vars().set(SOURCE, &store).set("PATH", empty);
     (home, store)
 }
 
-/// The note of one start, whether it asked, and whether an answer was recorded.
-fn start(home: &Home, is_tty: bool, answer: Option<bool>) -> (Result<String>, bool, [bool; 2]) {
+/// The note of `decepticon migrate`, whether it asked, and the recorded answers.
+fn migrated(home: &Home, is_tty: bool, answer: Result<bool>) -> (Result<String>, bool, [bool; 2]) {
     let asked = std::cell::Cell::new(false);
     let mut confirm = |_: &Question<'_>| {
         asked.set(true);
-        answer
+        answer.clone()
     };
     let mut note = Ok(String::new());
-    home.with_confirm(is_tty, &mut confirm, |ctx| note = apply_consent(ctx));
+    home.with_confirm(is_tty, &mut confirm, |ctx| note = migrate(ctx));
     let acks = [MIGRATED_ID, DECLINED_ID].map(|id| home.acked(id));
     (note, asked.get(), acks)
 }
 
-#[test]
-fn nothing_is_asked_without_a_store_a_terminal_or_the_program() {
-    let home = Home::new("", &[]);
-    let nothing = (Ok(String::new()), false, [false, false]);
-    assert_eq!(start(&home, true, Some(true)), nothing);
-    drop(home);
-    let (mut home, _) = installed();
-    assert_eq!(start(&home, false, Some(true)), nothing);
-    let missing = home.path().join("missing");
-    home.vars().set(PROGRAM_ENV, missing);
-    let note = "python_checkpoint_migrate is not installed; originals were left unchanged";
-    let told = (Ok(note.to_string()), false, [false, false]);
-    assert_eq!(start(&home, true, Some(true)), told);
+/// Whether a start is allowed.
+fn gate(home: &Home) -> std::result::Result<(), String> {
+    let mut result = Ok(());
+    home.with_confirm(false, &mut |_| unreachable!(), |ctx| {
+        result = require_decision(ctx);
+    });
+    result.map_err(|err| err.to_string())
 }
 
+const UNDECIDED: &str =
+    "existing Python checkpoints need an upgrade choice; run decepticon migrate";
+
 #[test]
-fn a_no_is_recorded_and_an_aborted_question_is_not() {
+fn a_start_waits_for_a_decision_and_only_a_terminal_can_give_it() {
     let (home, store) = installed();
-    let aborted = (Ok(String::new()), true, [false, false]);
-    assert_eq!(start(&home, true, None), aborted);
-    let (note, asked, acks) = start(&home, true, Some(false));
+    assert_eq!(gate(&home), Err(UNDECIDED.to_string()));
+    let (note, asked, acks) = migrated(&home, false, Ok(true));
+    let failure = "run decepticon migrate in an interactive terminal";
+    assert_eq!(note.unwrap_err().to_string(), failure);
+    assert_eq!((asked, acks), (false, [false, false]));
+
+    let (note, asked, acks) = migrated(&home, true, Err(Error::new("user aborted")));
+    let failure = "Python checkpoint migration choice: user aborted";
+    assert_eq!(note.unwrap_err().to_string(), failure);
+    assert_eq!((asked, acks), (true, [false, false]));
+    assert_eq!(gate(&home), Err(UNDECIDED.to_string()));
+
+    let (note, asked, acks) = migrated(&home, true, Ok(false));
     assert!(note.unwrap().ends_with("Originals stay readable."));
     assert_eq!((asked, acks), (true, [false, true]));
-    assert_eq!(
-        start(&home, true, Some(true)),
-        (Ok(String::new()), false, [false, true])
-    );
+    assert_eq!(gate(&home), Ok(()));
+    let again = migrated(&home, true, Ok(true));
+    assert_eq!(again, (Ok(String::new()), false, [false, true]));
     assert_eq!(std::fs::read(store.join(OPS)).unwrap(), b"ops");
 }
 
 #[test]
-fn a_failed_copy_is_asked_again() {
+fn a_failed_copy_is_not_recorded() {
     let (mut home, _) = installed();
-    // No engine, and nothing listens on the port.
-    let empty = home.path().join("empty");
-    home.vars().set("PATH", empty);
+    let fail = |home: &Home| {
+        let (note, asked, acks) = migrated(home, true, Ok(true));
+        assert_eq!((asked, acks), (true, [false, false]));
+        note.unwrap_err().to_string()
+    };
+    // Nothing listens on the port.
     std::fs::write(home.path().join(".env"), "POSTGRES_PORT=1\n").unwrap();
-    let (note, asked, acks) = start(&home, true, Some(true));
     let failure = "postgres is not reachable and no container runtime is available";
-    assert_eq!(note.unwrap_err().to_string(), failure);
-    assert_eq!((asked, acks), (true, [false, false]));
+    assert_eq!(fail(&home), failure);
     std::fs::write(home.path().join(".env"), "POSTGRES_PORT=0\n").unwrap();
-    let (note, ..) = start(&home, true, Some(true));
-    assert_eq!(note.unwrap_err().to_string(), "invalid POSTGRES_PORT \"0\"");
+    assert_eq!(fail(&home), "invalid POSTGRES_PORT \"0\"");
+    home.vars().set(SOURCE, "");
+    let failure = "cannot inspect Python checkpoint volume: container runtime unavailable";
+    std::fs::remove_dir_all(home.path().join(".langgraph_api")).unwrap();
+    assert_eq!(gate(&home), Err(failure.to_string()));
 }
 
 #[test]
-fn a_start_with_all_steps_asks_about_the_store() {
-    let (home, _) = installed();
-    crate::internal::migrate::mark_acked(home.path(), super::super::TELEMETRY_POLICY_ID).unwrap();
-    assert!(home.start(true, false));
-    assert!(home.acked(DECLINED_ID));
-    assert!(!home.start(true, false));
+fn a_recorded_copy_needs_its_original() {
+    let (mut home, store) = installed();
+    crate::internal::migrate::mark_acked(home.path(), MIGRATED_ID).unwrap();
+    std::fs::write(home.path().join(".env"), "POSTGRES_PORT=1\n").unwrap();
+    let start = |home: &Home| gate(home).unwrap_err();
+    let failure = "cannot verify migrated Quantum checkpoints: postgres is not reachable and no container runtime is available";
+    assert_eq!(start(&home), failure);
+    std::fs::remove_file(store.join(OPS)).unwrap();
+    let failure = format!(
+        "cannot verify original Python checkpoints: incomplete Python checkpoint store {}",
+        store.display()
+    );
+    assert_eq!(start(&home), failure);
+    home.vars().set(SOURCE, "").set("PATH", "");
+    std::fs::remove_dir_all(&store).unwrap();
+    assert!(start(&home).starts_with("cannot verify original Python checkpoints: "));
+    assert!(migrated(&home, true, Ok(true)).0.is_err());
 }
 
 #[test]
-fn a_store_needs_both_kinds_of_files_and_may_be_nested() {
-    let folder = tempfile::tempdir().unwrap();
-    assert_eq!(resolve(folder.path()), None);
-    let store = seed(folder.path());
-    assert_eq!(resolve(folder.path()).as_ref(), Some(&store));
-    assert_eq!(resolve(&store).as_ref(), Some(&store));
+fn a_store_that_is_missing_incomplete_or_unreadable_is_no_fresh_install() {
+    let (mut home, store) = installed();
+    let missing = home.path().join("missing");
+    home.vars().set(SOURCE, &missing);
+    let failure = format!(
+        "Python checkpoint source {} does not exist",
+        missing.display()
+    );
+    assert_eq!(gate(&home), Err(failure));
+    assert!(migrated(&home, true, Ok(true)).0.is_err());
+
+    let folder = home.path().to_path_buf();
+    home.vars().set(SOURCE, folder);
+    let found = Store::in_directory(home.path()).unwrap();
+    assert_eq!(found, Some(Store::Directory(store.clone())));
     std::fs::remove_file(store.join(".langgraph_checkpoint.1.pckl")).unwrap();
-    assert!(!is_store(&store));
+    let failure = format!("incomplete Python checkpoint store {}", store.display());
+    assert_eq!(gate(&home), Err(failure));
+
+    let file = store.join(OPS);
+    home.vars().set(SOURCE, &file);
+    let failure = format!("read Python checkpoint store {}: ", file.display());
+    assert!(gate(&home).unwrap_err().starts_with(&failure));
+}
+
+#[test]
+fn damaged_answers_block_everything_and_stay() {
+    let (home, _) = installed();
+    let path = home.path().join(".migrations.json");
+    for damaged in ["{broken", "null", "[]", r#"{"a": "no"}"#, r#"{"a": null}"#] {
+        std::fs::write(&path, damaged).unwrap();
+        let env = &mut Env::new();
+        assert!(crate::internal::migrate::run_all(env).is_err(), "{damaged}");
+        assert!(crate::internal::migrate::require_checkpoint_decision(env).is_err());
+        assert!(crate::internal::migrate::migrate_checkpoints(env).is_err());
+        assert!(crate::internal::migrate::mark_acked(home.path(), "a").is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), damaged);
+    }
+}
+
+#[test]
+fn the_image_of_the_release_reads_the_original_without_writing() {
+    let mut home = Home::new(
+        "DECEPTICON_VERSION=v3.0.0-rc.1\nPOSTGRES_PORT=55434\nPOSTGRES_PASSWORD=p@ss/word\n",
+        &[],
+    );
+    home.vars().set("DECEPTICON_STACK_NAME", "test");
+    let store = Store::Directory(home.path().to_path_buf());
+    let volume = Store::Volume("old".to_string());
+    let line = |source: &Store, action| {
+        let mut args = Vec::new();
+        home.with_confirm(false, &mut |_| unreachable!(), |ctx| {
+            let target = Target::new(ctx).unwrap();
+            assert!(target.uri().contains("@127.0.0.1:55434/"));
+            args = container_args(ctx, action, source, &target).unwrap();
+        });
+        args.join(" ")
+    };
+    let want = |mount: &str, action: &str| {
+        format!(
+            "run --rm --network container:decepticon-test-postgres --user 0:0 --mount {mount},dst=/source,readonly --entrypoint python_checkpoint_migrate ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1 {action} /source postgresql://decepticon:p%40ss%2Fword@127.0.0.1:5432/decepticon_quantum"
+        )
+    };
+    let bind = format!("type=bind,src={}", home.path().display());
+    assert_eq!(line(&store, Action::Migrate), want(&bind, "migrate"));
+    let mount = "type=volume,src=old";
+    assert_eq!(line(&volume, Action::Verify), want(mount, "verify"));
+}
+
+#[test]
+fn a_named_program_cannot_read_a_volume() {
+    let mut home = Home::new("", &[]);
+    let volume = Store::Volume("old".to_string());
+    assert_eq!(helper::source(&volume).unwrap(), volume);
+    home.vars().set(PROGRAM_ENV, "/missing");
+    assert!(helper::source(&volume).is_err());
+}
+
+#[test]
+fn a_mount_holds_the_store_in_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Store::Directory(seed(folder.path()));
+    std::fs::create_dir(folder.path().join("other")).unwrap();
+    let mount = |kind: &str, source: &Path| Mount {
+        kind: kind.to_string(),
+        name: "old".to_string(),
+        source: source.to_string_lossy().into_owned(),
+    };
+    let real = folder.path().canonicalize().unwrap();
+    for (kind, source, want) in [
+        ("bind", folder.path().to_path_buf(), true),
+        ("bind", folder.path().join(".langgraph_api"), true),
+        ("bind", folder.path().join("other"), false),
+        ("volume", real, true),
+        ("tmpfs", folder.path().to_path_buf(), false),
+    ] {
+        assert_eq!(mount(kind, &source).holds(&store), Ok(want), "{source:?}");
+    }
+    let volume = |name: &str| Store::Volume(name.to_string());
+    let old = mount("volume", Path::new("/anywhere"));
+    assert_eq!(old.holds(&volume("old")), Ok(true));
+    assert_eq!(old.holds(&volume("older")), Ok(false));
+    // What cannot be compared is not safe.
+    let gone = Store::Directory(folder.path().join("missing"));
+    assert!(mount("bind", folder.path()).holds(&gone).is_err());
+    assert!(
+        mount("bind", &folder.path().join("missing"))
+            .holds(&store)
+            .is_err()
+    );
+    assert!(mount("volume", Path::new("")).holds(&store).is_err());
+}
+
+/// An engine that prints what `answers`, the arms of a shell `case`, choose.
+#[cfg(unix)]
+fn engine_that(home: &mut Home, answers: &str) {
+    let bin = home.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let script = format!("#!/bin/sh\ncase \"$*\" in\n{answers}\nesac\n");
+    write_script(&bin, "docker", &script);
+    home.vars()
+        .set("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .set("DECEPTICON_CONTAINER_RUNTIME", "docker")
+        .set("DECEPTICON_COMPOSE_PROJECT", "mine")
+        .set(SOURCE, "");
 }
 
 #[cfg(unix)]
 #[test]
-fn a_store_in_a_volume_is_found_and_copied_out() {
+fn a_volume_is_only_absent_when_the_engine_says_so() {
+    let mut home = Home::new("", &[]);
+    let list = "'volume ls'*) echo mine_langgraph_data2; echo mine_langgraph_data;;";
+    let cases = [
+        (
+            "'volume ls'*) echo mine_langgraph_data2;;".to_string(),
+            Ok(()),
+        ),
+        (format!("{list}\nrun*) echo absent;;"), Ok(())),
+        (format!("{list}\nrun*) echo found;;"), Err(UNDECIDED)),
+        (
+            format!("{list}\nrun*) echo incomplete;;"),
+            Err("incomplete Python checkpoint volume mine_langgraph_data"),
+        ),
+        (
+            list.to_string(),
+            Err("unexpected Python checkpoint volume inspection result"),
+        ),
+        (
+            format!("{list}\nrun*) exit 3;;"),
+            Err("read Python checkpoint volume: exit status 3"),
+        ),
+        (
+            "'volume ls'*) exit 1;;".to_string(),
+            Err("inspect Python checkpoint volume: exit status 1"),
+        ),
+    ];
+    for (answers, want) in cases {
+        engine_that(&mut home, &answers);
+        assert_eq!(gate(&home), want.map_err(str::to_string), "{answers}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_running_container_that_holds_the_store_blocks_the_copy() {
+    let mut home = Home::new("POSTGRES_PORT=1\n", &[]);
+    let list = "'volume ls'*) echo mine_langgraph_data;;\nrun*) echo found;;";
+    let holding = r#"'ps '*) echo a b;;
+inspect*' b') echo '[{"Type":"volume","Name":"mine_langgraph_data","Source":"/x"}]';;
+inspect*) echo '[]';;"#;
+    let blocked = "Python checkpoint source is mounted by a running container; stop the legacy writer before decepticon migrate";
+    for (answers, want) in [
+        (holding, blocked),
+        (
+            "'ps '*) echo no; exit 1;;",
+            "check running users of Python checkpoint source: exit status 1: no",
+        ),
+        (
+            "'ps '*) echo a;;\ninspect*) echo {;;",
+            "decode running container mounts: unexpected end of JSON input",
+        ),
+        ("'ps '*) ;;\nstart*) exit 1;;", "postgres is not reachable"),
+    ] {
+        engine_that(&mut home, &format!("{list}\n{answers}"));
+        let (note, asked, acks) = migrated(&home, true, Ok(true));
+        assert_eq!(note.unwrap_err().to_string(), want);
+        assert_eq!((asked, acks), (true, [false, false]));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_volume_probe_tells_apart_what_it_finds() {
+    // Other tests change the search path.
+    let _env = TestEnv::lock();
     let folder = tempfile::tempdir().unwrap();
-    let home = folder.path().join("home");
-    let source = seed(folder.path());
-    let calls = folder.path().join("calls");
-    let bin = folder.path().join("bin");
-    std::fs::create_dir(&bin).unwrap();
-    let engine = format!(
-        "#!/bin/sh\necho \"$*\" >> {calls}\ncase \"$*\" in *'cp -a'*) cp -a {source}/. {home}/python-checkpoint-migrate/source/;; esac\n",
-        calls = calls.display(),
-        source = source.display(),
-        home = home.display(),
-    );
-    write_script(&bin, "docker", &engine);
-    let mut env = TestEnv::lock();
-    env.set("PATH", format!("{}:/usr/bin:/bin", bin.display()))
-        .set("DECEPTICON_CONTAINER_RUNTIME", "docker")
-        .set("DECEPTICON_COMPOSE_PROJECT", "mine")
-        .set("DECEPTICON_PYTHON_CHECKPOINT_SOURCE", "");
-    let store = Store::locate(&home).unwrap();
-    assert_eq!(store, Store::Volume("mine_langgraph_data".to_string()));
-    let copied = store.into_directory(&home).unwrap();
-    assert_eq!(copied, home.join("python-checkpoint-migrate/source"));
-    assert_eq!(std::fs::read(copied.join(OPS)).unwrap(), b"ops");
-    // The volume itself is only ever mounted for reading.
-    let calls = std::fs::read_to_string(calls).unwrap();
-    let mounts: Vec<_> = calls
-        .split_whitespace()
-        .filter(|word| word.starts_with("mine_langgraph_data:"))
-        .collect();
-    assert_eq!(
-        mounts,
-        [
-            "mine_langgraph_data:/store:ro",
-            "mine_langgraph_data:/from:ro"
-        ]
-    );
+    let probe = || {
+        let root = folder.path().to_string_lossy().into_owned();
+        let args = ["-c", PROBE, "probe", &root];
+        let command = crate::internal::platform::go::Command::new("sh", &args);
+        let output = command.combined_output(&Context::background());
+        let text = String::from_utf8(output.stdout).unwrap();
+        output.result.ok().map(|()| text.trim().to_string())
+    };
+    assert_eq!(probe().as_deref(), Some("absent"));
+    let store = seed(folder.path());
+    assert_eq!(probe().as_deref(), Some("found"));
+    std::fs::remove_file(store.join(OPS)).unwrap();
+    assert_eq!(probe().as_deref(), Some("incomplete"));
+    std::fs::remove_dir_all(&store).unwrap();
+    std::os::unix::fs::symlink(&store, &store).unwrap();
+    assert_eq!(probe(), None);
 }
 
 /// Needs a disposable Postgres whose superuser is `decepticon` with the password
 /// `p@ss/word`, and a `litellm` database. `DECEPTICON_TEST_POSTGRES_PORT` names it.
 #[cfg(unix)]
+struct Live {
+    home: Home,
+    store: PathBuf,
+    port: String,
+}
+
+#[cfg(unix)]
+impl Live {
+    fn new(port: String) -> Self {
+        let (mut home, store) = installed();
+        let settings = format!("POSTGRES_PORT={port}\nPOSTGRES_PASSWORD=p@ss/word\n");
+        std::fs::write(home.path().join(".env"), settings).unwrap();
+        home.vars()
+            .set("PATH", "/usr/bin:/bin")
+            .set("DECEPTICON_CONTAINER_RUNTIME", "none");
+        let live = Self { home, store, port };
+        live.drop_database();
+        live
+    }
+
+    fn uri(&self, database: &str) -> String {
+        let port = &self.port;
+        format!("postgresql://decepticon:p%40ss%2Fword@127.0.0.1:{port}/{database}")
+    }
+
+    fn connect(&self, database: &str) -> Result<crate::internal::postgres::Connection> {
+        let uri = self.uri(database).parse().unwrap();
+        crate::internal::postgres::Connection::open(&Context::background(), &uri)
+    }
+
+    fn drop_database(&self) {
+        let connection = self.connect("litellm").unwrap();
+        let sql = "DROP DATABASE IF EXISTS decepticon_quantum";
+        let dropped = connection.client.batch_execute(sql);
+        connection.wait(&Context::background(), dropped).unwrap();
+    }
+
+    /// Whether the program made its table, or `None` without the database.
+    fn is_filled(&self) -> Option<bool> {
+        let connection = self.connect("decepticon_quantum").ok()?;
+        let sql = "SELECT count(*) FROM pg_tables WHERE tablename = 'copied'";
+        let count = connection.client.query_one(sql, &[]);
+        let row = connection.wait(&Context::background(), count).unwrap();
+        Some(row.get::<_, i64>(0) == 1)
+    }
+
+    fn use_program(&mut self, script: &str) {
+        let script = format!("#!/bin/sh\n{script}");
+        let program = write_script(self.home.path(), PROGRAM, &script);
+        self.home.vars().set(PROGRAM_ENV, program);
+    }
+
+    /// Migrates and tells whether that was recorded, or how it failed.
+    fn migrate(&self) -> std::result::Result<bool, String> {
+        let (note, asked, [copied, _]) = migrated(&self.home, true, Ok(true));
+        assert!(asked);
+        note.map(|_| copied).map_err(|err| err.to_string())
+    }
+}
+
+#[cfg(unix)]
+const FILL: &str =
+    "[ $1 = migrate ] || exit 8\npsql -q \"$3\" -c 'CREATE TABLE copied (id int)' && pwd\n";
+
+#[cfg(unix)]
+fn live() -> Option<Live> {
+    let port = std::env::var("DECEPTICON_TEST_POSTGRES_PORT").ok();
+    if port.is_none() {
+        eprintln!("skipped: set DECEPTICON_TEST_POSTGRES_PORT to run the live copy tests");
+    }
+    port.map(Live::new)
+}
+
+#[cfg(unix)]
 #[test]
-fn a_real_database_is_only_filled_when_it_is_new() {
-    use crate::internal::postgres::Connection;
-    let Ok(port) = std::env::var("DECEPTICON_TEST_POSTGRES_PORT") else {
-        eprintln!("skipped: set DECEPTICON_TEST_POSTGRES_PORT to run the live copy test");
-        return;
-    };
-    let ctx = Context::background();
-    let connect = |database: &str| {
-        let uri = format!("postgresql://decepticon:p%40ss%2Fword@127.0.0.1:{port}/{database}");
-        Connection::open(&ctx, &uri.parse().unwrap())
-    };
-    let run = |database: &str, sql: &str| {
-        let connection = connect(database).unwrap();
-        connection
-            .wait(&ctx, connection.client.batch_execute(sql))
-            .unwrap();
-    };
-    let has_table = |name: &str| {
-        let connection = connect("decepticon_quantum").ok()?;
-        let sql = "SELECT count(*) FROM pg_tables WHERE tablename = $1";
-        let row = connection.wait(&ctx, connection.client.query_one(sql, &[&name]));
-        Some(row.unwrap().get::<_, i64>(0) == 1)
-    };
-    let (mut home, _) = installed();
-    let settings = format!("POSTGRES_PORT={port}\nPOSTGRES_PASSWORD=p@ss/word\n");
-    std::fs::write(home.path().join(".env"), settings).unwrap();
-    home.vars().set("DECEPTICON_CONTAINER_RUNTIME", "none");
-    let filling = "#!/bin/sh\npsql -q \"$3\" -c 'CREATE TABLE copied (id int)' && pwd\n";
-    let failing = format!("{filling}echo broken >&2\nexit 1\n");
-    let mut copy = |script: &str| {
-        let program = write_script(home.path(), PROGRAM, script);
-        home.vars().set(PROGRAM_ENV, program);
-        let (note, ..) = start(&home, true, Some(true));
-        std::fs::remove_file(home.path().join(".migrations.json")).ok();
-        note.map(|_| ()).map_err(|err| err.to_string())
-    };
+fn a_failed_copy_leaves_its_database_and_is_not_taken_for_a_good_one() {
+    let Some(mut live) = live() else { return };
+    live.use_program(&format!("{FILL}echo broken >&2\nexit 1\n"));
+    let elsewhere = std::env::temp_dir().canonicalize().unwrap();
+    let broken = format!("python_checkpoint_migrate: {}\nbroken", elsewhere.display());
+    assert_eq!(live.migrate(), Err(broken));
+    // Others may have written to it meanwhile.
+    assert_eq!(live.is_filled(), Some(true));
+    live.use_program("[ $1 = verify ] && echo broken && exit 1\n");
+    let unverified = "existing Quantum target cannot be verified; preserve it and the original Python store: exit status 1: broken";
+    assert_eq!(live.migrate(), Err(unverified.to_string()));
+    assert!(!live.home.acked(MIGRATED_ID));
+    assert_eq!(live.is_filled(), Some(true));
+    live.drop_database();
+}
 
-    run("litellm", "DROP DATABASE IF EXISTS decepticon_quantum");
-    let broken = format!(
-        "python_checkpoint_migrate: {}\nbroken",
-        std::env::temp_dir().canonicalize().unwrap().display()
-    );
-    assert_eq!(copy(&failing), Err(broken));
-    // The database stays: others may have written to it meanwhile.
-    assert_eq!(has_table("copied"), Some(true));
-    run("litellm", "DROP DATABASE decepticon_quantum");
-    assert_eq!(copy(filling), Ok(()));
-    assert_eq!(has_table("copied"), Some(true));
+#[cfg(unix)]
+#[test]
+fn a_copy_is_made_once_and_verified_at_every_start() {
+    let Some(mut live) = live() else { return };
+    live.use_program(FILL);
+    assert_eq!(live.migrate(), Ok(true));
+    assert_eq!(live.is_filled(), Some(true));
 
-    let exists = "decepticon_quantum already exists; migration requires a new target database";
-    assert_eq!(copy(filling), Err(exists.to_string()));
-    assert_eq!(has_table("copied"), Some(true));
+    let seen = live.home.path().join("seen");
+    live.use_program(&format!("echo \"$*\" > {}\n", seen.display()));
+    assert_eq!(gate(&live.home), Ok(()));
+    let uri = live.uri("decepticon_quantum");
+    let call = format!("verify {} {uri}\n", live.store.display());
+    assert_eq!(std::fs::read_to_string(&seen).unwrap(), call);
+    live.use_program("echo differs; exit 9\n");
+    let differs = "migrated Quantum checkpoint verification failed: exit status 9: differs";
+    assert_eq!(gate(&live.home), Err(differs.to_string()));
+
+    // A copy that ended before its answer was recorded is found again.
+    std::fs::remove_file(live.home.path().join(".migrations.json")).unwrap();
+    live.use_program("[ $1 = verify ]\n");
+    assert_eq!(live.migrate(), Ok(true));
+    live.drop_database();
 }

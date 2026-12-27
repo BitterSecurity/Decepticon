@@ -794,42 +794,23 @@ pub fn tool() -> ToolRef {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::reporting::kg::tests::{ReportEnvGuard, env_lock};
     use crate::research::kg_compat::FakeEnrichmentGraph;
     use crate::research::lookup::cve_service_at;
     use quantum_agent_harness::prelude::{BackendRef, StateBackend};
-    use std::sync::{Mutex, MutexGuard};
+    use std::sync::Mutex;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    static WORKSPACE_ENV: Mutex<()> = Mutex::new(());
-
     struct WorkspaceEnv {
-        _guard: MutexGuard<'static, ()>,
-        previous: Option<std::ffi::OsString>,
+        _guard: ReportEnvGuard,
     }
 
     impl WorkspaceEnv {
         fn set(path: &Path) -> Self {
-            let guard = WORKSPACE_ENV
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
-            let previous = std::env::var_os("DECEPTICON_WORKSPACE_PATH");
+            let guard = env_lock();
             unsafe { std::env::set_var("DECEPTICON_WORKSPACE_PATH", path) };
-            Self {
-                _guard: guard,
-                previous,
-            }
-        }
-    }
-
-    impl Drop for WorkspaceEnv {
-        fn drop(&mut self) {
-            unsafe {
-                match &self.previous {
-                    Some(value) => std::env::set_var("DECEPTICON_WORKSPACE_PATH", value),
-                    None => std::env::remove_var("DECEPTICON_WORKSPACE_PATH"),
-                }
-            }
+            Self { _guard: guard }
         }
     }
 

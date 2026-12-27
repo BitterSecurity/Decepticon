@@ -12,48 +12,77 @@ use crate::internal::platform::gourl::UserInfo;
 use crate::internal::postgres::{Connection, failure};
 
 const DATABASE: &str = "decepticon_quantum";
-const TIMEOUT: Duration = Duration::from_secs(30);
 const DATABASE_EXISTS: &str =
     "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'decepticon_quantum')";
 
-/// Connection strings of the stack's own database and of Quantum's.
-fn uris(ctx: &Ctx) -> Result<(String, String)> {
-    let port = config::get(ctx.env, "POSTGRES_PORT", "");
-    let port = match port.trim() {
-        "" => 5432,
-        text => text
-            .parse::<i64>()
-            .ok()
-            .filter(|port| *port > 0)
-            .ok_or_else(|| Error::new(format!("invalid POSTGRES_PORT {}", quote(text))))?,
-    };
-    let password = config::get(ctx.env, "POSTGRES_PASSWORD", "decepticon");
-    let user = UserInfo::new("decepticon", &password);
-    let uri = |database: &str| format!("postgresql://{user}@127.0.0.1:{port}/{database}");
-    Ok((uri("litellm"), uri(DATABASE)))
+/// The stack's Postgres and the database in it that takes the copy.
+pub(super) struct Target {
+    user: UserInfo,
+    port: i64,
 }
 
 fn connect(ctx: &Context, uri: &str) -> Result<Connection> {
     Connection::open(ctx, &uri.parse().map_err(|err| failure(&err))?)
 }
 
-/// The connection string of the new database.
-pub(super) fn prepare(ctx: &Ctx) -> Result<String> {
-    let (admin, database) = uris(ctx)?;
-    start_postgres(ctx, &admin)?;
-    let deadline = Context::background().with_timeout(TIMEOUT);
-    let connection = connect(&deadline, &admin).map_err(|err| err.wrap("connect postgres"))?;
-    let client = &connection.client;
-    let row = connection.wait(&deadline, client.query_one(DATABASE_EXISTS, &[]))?;
-    if row.try_get(0).map_err(|err| failure(&err))? {
-        return Err(Error::new(format!(
-            "{DATABASE} already exists; migration requires a new target database"
-        )));
+impl Target {
+    pub(super) fn new(ctx: &Ctx) -> Result<Self> {
+        let port = config::get(ctx.env, "POSTGRES_PORT", "");
+        let port = match port.trim() {
+            "" => 5432,
+            text => text
+                .parse::<i64>()
+                .ok()
+                .filter(|port| *port > 0)
+                .ok_or_else(|| Error::new(format!("invalid POSTGRES_PORT {}", quote(text))))?,
+        };
+        let password = config::get(ctx.env, "POSTGRES_PASSWORD", "decepticon");
+        let user = UserInfo::new("decepticon", &password);
+        Ok(Self { user, port })
     }
-    let create = format!("CREATE DATABASE {DATABASE}");
-    let created = connection.wait(&deadline, client.batch_execute(&create));
-    created.map_err(|err| err.wrap(format!("create {DATABASE}")))?;
-    Ok(database)
+
+    fn uri_of(&self, port: i64, database: &str) -> String {
+        format!("postgresql://{}@127.0.0.1:{port}/{database}", self.user)
+    }
+
+    /// The stack's own database, which always exists.
+    fn admin(&self) -> String {
+        self.uri_of(self.port, "litellm")
+    }
+
+    pub(super) fn uri(&self) -> String {
+        self.uri_of(self.port, DATABASE)
+    }
+
+    /// The same for a container that shares the network of Postgres.
+    pub(super) fn uri_in_container(&self) -> String {
+        self.uri_of(5432, DATABASE)
+    }
+
+    pub(super) fn exists(&self) -> Result<bool> {
+        let deadline = Context::background().with_timeout(Duration::from_secs(10));
+        let connection = self.connect_admin(&deadline)?;
+        let query = connection.client.query_one(DATABASE_EXISTS, &[]);
+        let row = connection.wait(&deadline, query)?;
+        row.try_get(0).map_err(|err| failure(&err))
+    }
+
+    /// Fails if the database exists.
+    pub(super) fn create(&self) -> Result<()> {
+        let deadline = Context::background().with_timeout(Duration::from_secs(30));
+        let connection = self.connect_admin(&deadline)?;
+        let create = format!("CREATE DATABASE {DATABASE}");
+        let created = connection.wait(&deadline, connection.client.batch_execute(&create));
+        created.map_err(|err| err.wrap(format!("create {DATABASE}")))
+    }
+
+    fn connect_admin(&self, deadline: &Context) -> Result<Connection> {
+        connect(deadline, &self.admin()).map_err(|err| err.wrap("connect postgres"))
+    }
+
+    pub(super) fn start_postgres(&self, ctx: &Ctx) -> Result<()> {
+        start_postgres(ctx, &self.admin())
+    }
 }
 
 fn is_ready(admin: &str) -> bool {

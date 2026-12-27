@@ -19,6 +19,7 @@ pub mod legacy_credentials;
 pub mod local_models;
 pub mod logs;
 pub mod mcp;
+mod migrate;
 pub mod ollama_models;
 mod onboard;
 mod onboard_gate;

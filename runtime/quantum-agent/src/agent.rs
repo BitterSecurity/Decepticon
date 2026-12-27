@@ -38,6 +38,11 @@ pub(crate) enum GraphObservationPolicy {
     RuntimeEventsOnly,
 }
 
+struct GraphBuildMode {
+    observation: GraphObservationPolicy,
+    require_approved_policy: bool,
+}
+
 pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
     let name = options.role.clone();
     build_agent_named(
@@ -47,7 +52,10 @@ pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
         None,
         None,
         None,
-        GraphObservationPolicy::LegacyWorkspaceFile,
+        GraphBuildMode {
+            observation: GraphObservationPolicy::LegacyWorkspaceFile,
+            require_approved_policy: false,
+        },
     )
 }
 
@@ -59,6 +67,7 @@ pub fn build_agent_with_kg(
         options,
         kg_context,
         GraphObservationPolicy::LegacyWorkspaceFile,
+        false,
     )
 }
 
@@ -66,9 +75,21 @@ pub(crate) fn build_agent_with_kg_observed(
     options: AgentBuild,
     kg_context: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
+    require_approved_policy: bool,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, kg_context, None, observation)
+    build_agent_named(
+        options,
+        name,
+        true,
+        None,
+        kg_context,
+        None,
+        GraphBuildMode {
+            observation,
+            require_approved_policy,
+        },
+    )
 }
 
 /// Attach the launcher's workload notifications only to the coordinator.
@@ -80,6 +101,7 @@ pub fn build_agent_with_ops(
         options,
         notification,
         GraphObservationPolicy::LegacyWorkspaceFile,
+        false,
     )
 }
 
@@ -87,9 +109,21 @@ pub(crate) fn build_agent_with_ops_observed(
     options: AgentBuild,
     notification: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
+    require_approved_policy: bool,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
-    build_agent_named(options, name, true, None, None, notification, observation)
+    build_agent_named(
+        options,
+        name,
+        true,
+        None,
+        None,
+        notification,
+        GraphBuildMode {
+            observation,
+            require_approved_policy,
+        },
+    )
 }
 
 /// Build a specialist for delegation, with its invocation transcript in graph state.
@@ -107,6 +141,7 @@ pub fn build_delegated_agent_with_kg(
         name,
         kg_context,
         GraphObservationPolicy::LegacyWorkspaceFile,
+        false,
     )
 }
 
@@ -115,6 +150,7 @@ pub(crate) fn build_delegated_agent_with_kg_observed(
     name: &str,
     kg_context: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
+    require_approved_policy: bool,
 ) -> Result<Graph, Fail> {
     let role = options.role.clone();
     let mut graph = build_agent_named(
@@ -124,7 +160,10 @@ pub(crate) fn build_delegated_agent_with_kg_observed(
         Some(name.to_owned()),
         kg_context,
         None,
-        observation,
+        GraphBuildMode {
+            observation,
+            require_approved_policy,
+        },
     )?;
 
     // The parent checkpoint already has prior transcript entries. A child must
@@ -152,7 +191,10 @@ pub fn build_autohunt_agent(options: AgentBuild) -> Result<Graph, Fail> {
         None,
         None,
         None,
-        GraphObservationPolicy::LegacyWorkspaceFile,
+        GraphBuildMode {
+            observation: GraphObservationPolicy::LegacyWorkspaceFile,
+            require_approved_policy: false,
+        },
     )
 }
 
@@ -163,7 +205,7 @@ fn build_agent_named(
     delegated_name: Option<String>,
     kg_context: Option<MiddlewareRef>,
     opscontrol_notification: Option<MiddlewareRef>,
-    observation: GraphObservationPolicy,
+    mode: GraphBuildMode,
 ) -> Result<Graph, Fail> {
     let AgentBuild {
         model,
@@ -229,9 +271,11 @@ fn build_agent_named(
             "engagement-context" => {
                 middleware.push(Arc::new(engagement::EngagementContextMiddleware))
             }
-            "time-window" => {
-                middleware.push(Arc::new(time_window::TimeWindowMiddleware::default()))
-            }
+            "time-window" => middleware.push(Arc::new(if mode.require_approved_policy {
+                time_window::TimeWindowMiddleware::requiring_approved_policy()
+            } else {
+                time_window::TimeWindowMiddleware::default()
+            })),
             "hitl-approval" if hitl::enabled_from_env() => {
                 middleware.push(Arc::new(hitl::HitlApprovalMiddleware::new(role.clone())))
             }
@@ -319,7 +363,7 @@ fn build_agent_named(
                 ));
                 middleware.push(Arc::new(crate::opplan::guard::OpplanCallGuardMiddleware));
             }
-            "event-log" if observation == GraphObservationPolicy::LegacyWorkspaceFile => {
+            "event-log" if mode.observation == GraphObservationPolicy::LegacyWorkspaceFile => {
                 middleware.push(Arc::new(event_log::EventLogMiddleware::new(role.clone())))
             }
             "kg" => {
@@ -332,7 +376,7 @@ fn build_agent_named(
                     crate::run_controls::summarization::RunSummarizationMiddleware::new(
                         SummarizationMiddleware::for_model(backend.clone(), &model_info),
                     );
-                if observation == GraphObservationPolicy::LegacyWorkspaceFile {
+                if mode.observation == GraphObservationPolicy::LegacyWorkspaceFile {
                     summarization = summarization
                         .with_event_log(event_log::EventLogMiddleware::new(role.clone()));
                 }

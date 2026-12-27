@@ -1096,6 +1096,7 @@ impl EnrichmentGraph for FakeEnrichmentGraph {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::reporting::kg::tests::env_lock;
     use std::sync::Mutex;
 
     #[derive(Default)]
@@ -1235,7 +1236,6 @@ mod tests {
         assert_eq!(store.0.lock().unwrap().len(), 1);
     }
 
-    static HEALTH_ENV: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     const HEALTH_ENV_KEYS: [&str; 4] = [
         "DECEPTICON_NEO4J_URI",
         "DECEPTICON_NEO4J_USER",
@@ -1391,7 +1391,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_success_reports_unstripped_env_and_health_stats() {
-        let _lock = HEALTH_ENV.lock().await;
+        let _lock = env_lock();
         let _env = HealthEnv::apply(&[
             ("DECEPTICON_NEO4J_URI", Some("  bolt://kg:7687  ")),
             ("DECEPTICON_NEO4J_USER", Some(" neo4j ")),
@@ -1430,7 +1430,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_empty_graph_revision_is_zero_point_zero() {
-        let _lock = HEALTH_ENV.lock().await;
+        let _lock = env_lock();
         let _env = HealthEnv::apply(&[
             ("DECEPTICON_NEO4J_URI", Some("bolt://kg:7687")),
             ("DECEPTICON_NEO4J_USER", Some("neo4j")),
@@ -1450,7 +1450,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_measure_failure_omits_revision_and_stats() {
-        let _lock = HEALTH_ENV.lock().await;
+        let _lock = env_lock();
         let _env = HealthEnv::apply(&[
             ("DECEPTICON_NEO4J_URI", Some("bolt://kg:7687")),
             ("DECEPTICON_NEO4J_USER", Some("neo4j")),
@@ -1500,7 +1500,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_missing_neo4j_env_returns_health_object() {
-        let _lock = HEALTH_ENV.lock().await;
+        let _lock = env_lock();
         let _env = HealthEnv::apply(&[
             ("DECEPTICON_NEO4J_URI", None),
             ("DECEPTICON_NEO4J_USER", None),
@@ -1529,7 +1529,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_missing_user_and_password_list_python_env_names() {
-        let _lock = HEALTH_ENV.lock().await;
+        let _lock = env_lock();
         let _env = HealthEnv::apply(&[
             ("DECEPTICON_NEO4J_URI", Some("bolt://kg:7687")),
             ("DECEPTICON_NEO4J_USER", None),
@@ -1551,7 +1551,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_whitespace_uri_is_reported_unstripped_and_fails() {
-        let _lock = HEALTH_ENV.lock().await;
+        let _lock = env_lock();
         let _env = HealthEnv::apply(&[
             ("DECEPTICON_NEO4J_URI", Some("   ")),
             ("DECEPTICON_NEO4J_USER", Some("neo4j")),
@@ -1575,7 +1575,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_unreachable_ipv4_returns_python_driver_error() {
-        let _lock = HEALTH_ENV.lock().await;
+        let _lock = env_lock();
         let _env = HealthEnv::apply(&[
             ("DECEPTICON_NEO4J_URI", Some("  bolt://127.0.0.1:1  ")),
             ("DECEPTICON_NEO4J_USER", Some(" neo4j ")),

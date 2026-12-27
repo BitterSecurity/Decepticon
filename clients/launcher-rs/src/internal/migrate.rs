@@ -12,20 +12,21 @@ mod telemetry;
 mod tests;
 
 use std::collections::BTreeMap;
-use std::io::IsTerminal;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 pub use telemetry::{TELEMETRY_CONSENT_BLURB, TELEMETRY_CONSENT_TITLE, TELEMETRY_POLICY_ID};
 
 use super::config::{self, Env};
 use super::platform::go::{self, Error, Result, quote};
-use super::platform::gojson::{self, Node, RawMessage};
+use super::platform::gojson;
 use super::ui::{self, Question};
 
 const ACK_FILE_NAME: &str = ".migrations.json";
+const ACKED: &str = "acked";
 
-/// Asks, and gives nothing when the question was aborted.
-type Confirm<'a> = &'a mut dyn FnMut(&Question<'_>) -> Option<bool>;
+/// Asks, and fails when the question was aborted.
+type Confirm<'a> = &'a mut dyn FnMut(&Question<'_>) -> Result<bool>;
 
 /// What every step can read and change.
 struct Ctx<'a> {
@@ -44,35 +45,60 @@ struct Acks {
 }
 
 impl Acks {
-    /// A file that cannot be read counts as empty, so its steps ask again.
-    fn load(home: &Path) -> Self {
+    /// A damaged file is an error, because its answers would be lost.
+    fn load(home: &Path) -> Result<Self> {
         let path = go::join(&[home, Path::new(ACK_FILE_NAME)]);
-        let entries = go::read_file(&path)
-            .and_then(|data| gojson::unmarshal::<BTreeMap<String, RawMessage>>(&data))
-            .unwrap_or_default();
-        let text = |value: RawMessage| match value.0 {
-            Some(Node::String(text)) => text,
-            _ => String::new(),
+        let entries = match go::read_file(&path) {
+            Ok(data) => {
+                decode(&data).map_err(|err| err.wrap("decode migration acknowledgments"))?
+            }
+            Err(err) if err.is_not_found() => BTreeMap::new(),
+            Err(err) => return Err(err.wrap("read migration acknowledgments")),
         };
-        let entries = entries.into_iter().map(|(id, value)| (id, text(value)));
-        Self {
-            path,
-            entries: entries.collect(),
-        }
+        Ok(Self { path, entries })
     }
 
+    /// Replaces the file as a whole, so that a failure keeps the old answers.
     fn add(&mut self, id: &str) -> Result<()> {
-        self.entries.insert(id.to_string(), "acked".to_string());
-        if let Some(home) = self.path.parent() {
-            go::mkdir_all(home, 0o755)?;
-        }
+        let mut entries = self.entries.clone();
+        entries.insert(id.to_string(), ACKED.to_string());
         let data =
-            serde_json::to_vec_pretty(&self.entries).map_err(|err| Error::new(err.to_string()))?;
-        go::write_file(&self.path, &data, 0o600)
+            serde_json::to_vec_pretty(&entries).map_err(|err| Error::new(err.to_string()))?;
+        let home = self.path.parent().unwrap_or(Path::new(""));
+        go::mkdir_all(home, 0o755)?;
+        let mut file = go::create_temp(home, ".migrations-*.tmp")?;
+        file.write_all(&data)
+            .and_then(|()| file.as_file().sync_all())
+            .map_err(|err| Error::file("write", file.path(), &err))?;
+        file.persist(&self.path)
+            .map_err(|err| Error::link("rename", err.file.path(), &self.path, &err.error))?;
+        self.entries = entries;
+        Ok(())
     }
 }
 
-impl Ctx<'_> {
+fn decode(data: &[u8]) -> Result<BTreeMap<String, String>> {
+    let entries: Option<BTreeMap<String, String>> = gojson::unmarshal(data)?;
+    let entries = entries.ok_or_else(|| Error::new("expected an object"))?;
+    if entries.values().any(|status| status != ACKED) {
+        return Err(Error::new("invalid status"));
+    }
+    Ok(entries)
+}
+
+impl<'a> Ctx<'a> {
+    fn new(env: &'a mut Env, is_tty: bool, confirm: Confirm<'a>) -> Result<Self> {
+        let home = config::decepticon_home();
+        Ok(Self {
+            env_path: config::env_path(),
+            env,
+            acks: Acks::load(&home)?,
+            home,
+            is_tty,
+            confirm,
+        })
+    }
+
     fn acked(&self, id: &str) -> bool {
         self.acks.entries.contains_key(id)
     }
@@ -108,10 +134,6 @@ fn registry() -> Vec<Step> {
             env_file::apply_neutralize_stock_local_placeholders,
         ),
         step(
-            python_checkpoint::MIGRATED_ID,
-            python_checkpoint::apply_consent,
-        ),
-        step(
             "telemetry-consent-hold",
             telemetry::hold_telemetry_until_reconsent,
         ),
@@ -124,22 +146,29 @@ fn registry() -> Vec<Step> {
 
 /// Applies every step. `env` holds the settings of `.env`, and afterwards also
 /// what the steps changed.
-pub fn run_all(env: &mut Env) {
-    let is_tty = std::io::stdin().is_terminal();
-    run_all_with(env, is_tty, &mut |question| question.answer());
+pub fn run_all(env: &mut Env) -> Result<()> {
+    with_terminal(env, |ctx| {
+        run(ctx, &registry());
+        Ok(())
+    })
 }
 
-fn run_all_with(env: &mut Env, is_tty: bool, confirm: Confirm<'_>) {
-    let home = config::decepticon_home();
-    let mut ctx = Ctx {
-        env_path: config::env_path(),
-        env,
-        acks: Acks::load(&home),
-        home,
-        is_tty,
-        confirm,
-    };
-    run(&mut ctx, &registry());
+/// Fails while the threads of an earlier Python server wait for a decision, or
+/// if their copy no longer matches.
+pub fn require_checkpoint_decision(env: &mut Env) -> Result<()> {
+    with_terminal(env, |ctx| python_checkpoint::require_decision(ctx))
+}
+
+/// Copies the threads of an earlier Python server, if the user agrees. Returns
+/// a note for the user, or an empty text if there was nothing to do.
+pub fn migrate_checkpoints(env: &mut Env) -> Result<String> {
+    with_terminal(env, python_checkpoint::migrate)
+}
+
+fn with_terminal<T>(env: &mut Env, work: impl FnOnce(&mut Ctx) -> Result<T>) -> Result<T> {
+    let is_tty = std::io::stdin().is_terminal();
+    let mut confirm = |question: &Question<'_>| Ok(question.answer()?);
+    work(&mut Ctx::new(env, is_tty, &mut confirm)?)
 }
 
 /// A failed step only warns, because the start has to go on.
@@ -167,5 +196,5 @@ fn run(ctx: &mut Ctx, steps: &[Step]) {
 
 /// Records an interactive step that the onboarding wizard already covered.
 pub fn mark_acked(home: &Path, id: &str) -> Result<()> {
-    Acks::load(home).add(id)
+    Acks::load(home)?.add(id)
 }

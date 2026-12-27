@@ -141,6 +141,17 @@ fn assert_empty_content_filter(message: &Value, body: &str) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn ordinary_invoke_and_stream_keep_content_filter_refusal() {
+    served_content_filter_refusal(None).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires an isolated healthy OpenShell gateway"]
+async fn admitted_generic_server_without_roe_keeps_model_flow() {
+    let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").expect("OpenShell endpoint");
+    served_content_filter_refusal(Some(&endpoint)).await;
+}
+
+async fn served_content_filter_refusal(openshell_endpoint: Option<&str>) {
     let streams = Arc::new(Mutex::new(Vec::new()));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -167,6 +178,9 @@ async fn ordinary_invoke_and_stream_keep_content_filter_refusal() {
     let mut command = Command::new(env!("CARGO_BIN_EXE_server"));
     command.args(["--host", "127.0.0.1", "--port", &port.to_string()]);
     strip_runtime_env(&mut command);
+    if let Some(endpoint) = openshell_endpoint {
+        command.env("DECEPTICON_OPENSHELL_ENDPOINT", endpoint);
+    }
     let child = command
         .env(
             "DECEPTICON_QUANTUM_MODEL_BASE_URL",

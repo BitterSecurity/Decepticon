@@ -80,6 +80,11 @@ orchestrator and every target-acting specialist (the `time-window` slot). It
 checks the current time at the very start of a run and before every model call.
 Source Quantum implements that slot in `runtime/quantum-agent/src/time_window.rs`.
 The Python package path uses `TimeWindowMiddleware`.
+For an admitted WorkV1 graph, source Quantum fails the run
+with `ROE_CONFIG_MISSING` before a model call if the approved RoE file or its
+time-window block is missing, unreadable or malformed. The normal Compose
+`langgraph` service mounts the approved workspace at `/workspace`; this refusal
+covers broken or absent policy access.
 
 Outside the window the run **pauses** with an interrupt whose payload
 is `{"kind": "decepticon.time_window", "phase", "code", "detail", "resume_at"}`.

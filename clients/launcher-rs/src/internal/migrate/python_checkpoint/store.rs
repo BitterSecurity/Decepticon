@@ -1,4 +1,6 @@
 //! Finds the store of the Python server, in a directory or a Compose volume.
+//! One that cannot be read or is incomplete is an error and not "no store",
+//! because a start would then hide the old threads.
 
 use std::path::{Path, PathBuf};
 
@@ -8,97 +10,126 @@ use crate::internal::platform::go::{self, Command, Context, Error, Result};
 
 const SOURCE_ENV: &str = "DECEPTICON_PYTHON_CHECKPOINT_SOURCE";
 const IMAGE: &str = "alpine:3.20";
-const FIND: &str = r#"for d in /store /store/.langgraph_api; do test -f "$d/.langgraph_ops.pckl" || continue; set -- "$d"/.langgraph_checkpoint.*.pckl; test -f "$1" && exit 0; done; exit 1"#;
+pub(super) const PROBE: &str = r#"set -eu
+root="$1"
+nested=$(find "$root" -mindepth 1 -maxdepth 1 -name .langgraph_api -print)
+for d in "$root" "$nested"; do
+  [ -n "$d" ] || continue
+  ops=$(cd "$d" && find . -mindepth 1 -maxdepth 1 -name .langgraph_ops.pckl -print)
+  shard=$(cd "$d" && find . -mindepth 1 -maxdepth 1 -name '.langgraph_checkpoint.*.pckl' -print)
+  if [ -n "$ops" ] && [ -n "$shard" ]; then echo found; exit 0; fi
+  if [ -n "$ops" ] || [ -n "$shard" ]; then echo incomplete; exit 0; fi
+done
+echo absent"#;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) enum Store {
     Directory(PathBuf),
     Volume(String),
 }
 
 impl Store {
-    pub(super) fn locate(home: &Path) -> Option<Self> {
+    pub(super) fn locate(home: &Path) -> Result<Option<Self>> {
         let named = go::getenv(SOURCE_ENV);
-        if !named.trim().is_empty() {
-            return resolve(Path::new(named.trim())).map(Self::Directory);
+        let named = named.trim();
+        if !named.is_empty() {
+            let store = Self::in_directory(Path::new(named))?;
+            return store.map(Some).ok_or_else(|| {
+                Error::new(format!("Python checkpoint source {named} does not exist"))
+            });
         }
         let known = [
-            home.join(".langgraph_api"),
-            home.join("langgraph_data"),
-            copied(home),
+            ".langgraph_api",
+            "langgraph_data",
+            "python-checkpoint-migrate/source",
         ];
-        if let Some(directory) = known.iter().find_map(|path| resolve(path)) {
-            return Some(Self::Directory(directory));
+        for name in known {
+            let store = Self::in_directory(&go::join(&[home, Path::new(name)]))?;
+            if store.is_some() {
+                return Ok(store);
+            }
         }
         let volume = format!("{}_langgraph_data", compose_project_name());
-        volume_has_store(&volume).then_some(Self::Volume(volume))
+        Ok(volume_has_store(&volume)?.then_some(Self::Volume(volume)))
     }
 
-    /// A directory with the store. A volume is copied out first.
-    pub(super) fn into_directory(self, home: &Path) -> Result<PathBuf> {
-        let path = match self {
-            Self::Directory(path) => path,
-            Self::Volume(volume) => {
-                let path = copied(home);
-                copy_volume(&volume, &path)?;
-                path
+    /// The store in this directory or in its `.langgraph_api`.
+    pub(super) fn in_directory(path: &Path) -> Result<Option<Self>> {
+        for path in [path.to_path_buf(), path.join(".langgraph_api")] {
+            if is_store(&path)? {
+                return Ok(Some(Self::Directory(path)));
             }
-        };
-        resolve(&path).ok_or_else(|| Error::new("SOURCE is not a stopped .langgraph_api store"))
+        }
+        Ok(None)
+    }
+
+    pub(super) fn is_present(&self) -> Result<bool> {
+        match self {
+            Self::Directory(path) => is_store(path),
+            Self::Volume(name) => volume_has_store(name),
+        }
     }
 }
 
-/// Where the content of a volume goes.
-fn copied(home: &Path) -> PathBuf {
-    home.join("python-checkpoint-migrate").join("source")
-}
-
-pub(super) fn resolve(path: &Path) -> Option<PathBuf> {
-    let nested = path.join(".langgraph_api");
-    if is_store(path) {
-        return Some(path.to_path_buf());
-    }
-    is_store(&nested).then_some(nested)
-}
-
-pub(super) fn is_store(directory: &Path) -> bool {
-    if !go::exists(directory.join(".langgraph_ops.pckl")) {
-        return false;
-    }
-    let names = std::fs::read_dir(directory).into_iter().flatten().flatten();
-    names.map(|entry| entry.file_name()).any(|name| {
-        let name = name.to_string_lossy();
+fn is_store(directory: &Path) -> Result<bool> {
+    let names = std::fs::read_dir(directory).and_then(|entries| {
+        let names = entries.map(|entry| Ok(entry?.file_name()));
+        names.collect::<std::io::Result<Vec<_>>>()
+    });
+    let names = match names {
+        Ok(names) => names,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => {
+            let store = format!("read Python checkpoint store {}", directory.display());
+            return Err(Error::file("open", directory, &err).wrap(store));
+        }
+    };
+    let is_shard = |name: &str| {
         let rest = name.strip_prefix(".langgraph_checkpoint.");
         rest.is_some_and(|rest| rest.ends_with(".pckl"))
-    })
+    };
+    let names: Vec<_> = names.iter().map(|name| name.to_string_lossy()).collect();
+    let ops = names.iter().any(|name| name == ".langgraph_ops.pckl");
+    let shard = names.iter().any(|name| is_shard(name));
+    if ops != shard {
+        return Err(Error::new(format!(
+            "incomplete Python checkpoint store {}",
+            directory.display()
+        )));
+    }
+    Ok(ops)
 }
 
-fn volume_has_store(volume: &str) -> bool {
-    let Some(engine) = engine() else {
-        return false;
+fn volume_has_store(volume: &str) -> Result<bool> {
+    let engine = engine().ok_or_else(|| {
+        Error::new("cannot inspect Python checkpoint volume: container runtime unavailable")
+    })?;
+    let ask = |args: &[&str], what: &str| {
+        let output = Command::new(&engine, args).combined_output(&Context::background());
+        output.result.map_err(|err| err.wrap(what))?;
+        Ok::<_, Error>(String::from_utf8_lossy(&output.stdout).into_owned())
     };
-    let succeeds = |args: &[&str]| {
-        let run = Command::new(&engine, args).run(&Context::background());
-        run.is_ok()
-    };
+    let filter = format!("name={volume}");
+    let names = ask(
+        &["volume", "ls", "--filter", &filter, "--format", "{{.Name}}"],
+        "inspect Python checkpoint volume",
+    )?;
+    // The filter also finds longer names.
+    if !names.split_whitespace().any(|name| name == volume) {
+        return Ok(false);
+    }
     let mount = format!("{volume}:/store:ro");
-    succeeds(&["volume", "inspect", volume])
-        && succeeds(&["run", "--rm", "-v", &mount, IMAGE, "sh", "-c", FIND])
-}
-
-fn copy_volume(volume: &str, to: &Path) -> Result<()> {
-    let engine = engine()
-        .ok_or_else(|| Error::new(format!("no container runtime to read volume {volume}")))?;
-    go::mkdir_all(to, 0o700)?;
-    let from = format!("{volume}:/from:ro");
-    let to = format!("{}:/to", to.display());
-    let copy = "cp -a /from/. /to/";
     let args = [
-        "run", "--rm", "-v", &from, "-v", &to, IMAGE, "sh", "-c", copy,
+        "run", "--rm", "-v", &mount, IMAGE, "sh", "-c", PROBE, "probe", "/store",
     ];
-    let output = Command::new(engine, &args).combined_output(&Context::background());
-    output.result.map_err(|err| {
-        let text = String::from_utf8_lossy(&output.stdout);
-        Error::new(format!("copy volume {volume}: {err}: {}", text.trim()))
-    })
+    match ask(&args, "read Python checkpoint volume")?.trim() {
+        "found" => Ok(true),
+        "absent" => Ok(false),
+        "incomplete" => Err(Error::new(format!(
+            "incomplete Python checkpoint volume {volume}"
+        ))),
+        _ => Err(Error::new(
+            "unexpected Python checkpoint volume inspection result",
+        )),
+    }
 }

@@ -312,10 +312,8 @@ mod tests {
 
     #[tokio::test]
     async fn missing_node_returns_error_json() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-        }
+        let _guard = env_lock();
+        clear_report_env();
         let payload = report_hackerone("missing", &Value::Null)
             .await
             .expect("json");
@@ -352,45 +350,25 @@ mod tests {
 
     #[tokio::test]
     async fn configured_unreachable_store_raises() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-            unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
-        }
+        let _guard = env_lock();
+        clear_report_env();
+        unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
         let error = report_hackerone("any", &Value::Null)
             .await
             .expect_err("query failure must raise");
         assert!(!error.is_empty());
-        let _guard = env_lock();
-        clear_report_env();
-    }
-
-    async fn wait_until_reporting_idle() {
-        for _ in 0..300 {
-            let busy = {
-                let _guard = env_lock();
-                crate::reporting::kg::active_engagement().is_some()
-            };
-            if !busy {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
-        let _guard = env_lock();
         clear_report_env();
     }
 
     async fn invoke_unattached(args: Value) -> String {
-        for _ in 0..40 {
-            wait_until_reporting_idle().await;
-            if let Ok(payload) = try_invoke_unattached(args.clone()).await {
-                return payload;
-            }
-        }
-        panic!("report_hackerone stayed blocked by another reporting env");
+        let _guard = env_lock();
+        clear_report_env();
+        try_invoke_unattached(args)
+            .await
+            .expect("unattached report")
     }
 
     async fn try_invoke_unattached(args: Value) -> Result<String, String> {
