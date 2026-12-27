@@ -30,7 +30,9 @@ bytes. It also requires the target's write count for every original checkpoint
 to equal the source count, so an unexpected added row cannot silently alter
 replay. A write with an unsupported typed value is refused before target writes.
 A checkpoint with writes and no child also remains unsupported before target
-writes. Busy, interrupted and error threads remain unsupported. Source hashes
+writes. Empty inner write groups are refused because their completion meaning
+has not been established. Busy, interrupted and error threads remain
+unsupported. Source hashes
 and the receipt continue to guard the copied snapshot. If a target write or
 receipt is damaged, the target remains available for inspection and the
 launcher cannot acknowledge the migration.
@@ -51,6 +53,12 @@ run and a separate target after a direct run configured from the old parent;
 the original parent retained exactly one write in both.
 The final image must use this current source and repeat the published-source
 run.
+The next debug helper rejects empty inner write groups whose meaning has not
+been verified: SHA-256
+`df52615b32631867bc22242eda66c4331d6433848e2815a431913bbb37062a76`.
+Its focused synthetic historical-write case passed, and it migrated and
+separately verified the published two-update source in another fresh database.
+The final combined image must include this guard as well.
 The earlier #2041 image's bundled helper was
 `39cb26baa95b46f1f296289952d9d3ea374fe866e977c7257cb55a6078d516a4`;
 it refused this two-update source. The source inventory record
@@ -112,7 +120,8 @@ the raw task metadata and typed bytes, mutates each target field in turn and
 confirms verification fails. It injects an extra target write for an original
 checkpoint and confirms verification fails. A write on a childless leaf
 checkpoint and a write with a mismatched task ID or unsupported type are refused
-before any public target table is created. Ruff check,
+before any public target table is created; an empty write group is also refused.
+Ruff check,
 Ruff format and `git diff --check` passed.
 
 ## Remaining qualification

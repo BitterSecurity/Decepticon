@@ -1158,6 +1158,11 @@ fn decode_thread(
 fn decode_writes(value: &PickleValue) -> io::Result<Vec<DecodedWrite>> {
     let writes =
         pickle_dict(value).ok_or_else(|| decode_error("checkpoint writes are not a dict"))?;
+    if writes.is_empty() {
+        return Err(decode_error(
+            "empty checkpoint write group has unverified semantics",
+        ));
+    }
     let mut decoded = Vec::with_capacity(writes.len());
     for (key, value) in writes {
         let HashableValue::Tuple(key) = key else {

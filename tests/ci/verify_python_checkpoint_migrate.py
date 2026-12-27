@@ -601,6 +601,20 @@ writes = {(thread_id, '', parent_id): {
             psql(db_uri(unknown_db), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"),
             "0",
         )
+        entries.clear()
+        writes_path.write_bytes(pickle.dumps(writes))
+        empty_group_db = f"{self.dst}_empty_write_group"
+        create_database(empty_group_db)
+        self.addCleanup(drop_database, empty_group_db)
+        empty_group = self.cli("migrate", str(self.source), db_uri(empty_group_db), status=1)
+        self.assertIn("empty checkpoint write group", empty_group.stderr)
+        self.assertEqual(
+            psql(
+                db_uri(empty_group_db),
+                "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+            ),
+            "0",
+        )
 
     def test_receipt_loss_keeps_partial_target_for_inspection(self) -> None:
         create_database(self.dst)
