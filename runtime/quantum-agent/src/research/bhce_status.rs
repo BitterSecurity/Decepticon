@@ -221,8 +221,6 @@ mod tests {
     use crate::roles;
     use crate::{AgentBuild, build_agent};
 
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
-
     struct EnvGuard {
         keys: Vec<(&'static str, Option<String>)>,
         _lock: std::sync::MutexGuard<'static, ()>,
@@ -230,7 +228,9 @@ mod tests {
 
     impl EnvGuard {
         fn lock() -> Self {
-            let lock = ENV_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
+            let lock = super::super::BHCE_ENV_LOCK
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
             let keys = [
                 "BHCE_URL",
                 "BHCE_TOKEN_ID",
