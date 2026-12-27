@@ -270,3 +270,141 @@ fn prints_only_finished_lines_in_ci() {
         ],
     });
 }
+
+#[test]
+fn runs_local_commands() {
+    check(&Script {
+        name: "commands",
+        size: (110, 50),
+        args: &[],
+        env: &[INLINE],
+        steps: &[
+            See("shortcuts"),
+            Command("/status"),
+            See("Leaving the chat"),
+            Screen("status"),
+            Command("/modle"),
+            See("Did you mean"),
+            Line("hold"),
+            See("Working on it"),
+            Line("later"),
+            See("Queued: later"),
+            Command("/queue edit 1 much later"),
+            See("Queued: much later"),
+            Command("/queue edit 9 x"),
+            See("No queued message"),
+            Command("/queue nope"),
+            See("Usage: /queue"),
+            Command("/sessions"),
+            See("Pause or finish"),
+            Command("/queue"),
+            See("Waiting messages"),
+            Busy("queue"),
+            Keys("\r"),
+            Gone("Waiting messages"),
+            Command("/queue"),
+            See("No waiting messages."),
+            Keys("\x1b"),
+            See("Paused."),
+            Screen("paused"),
+            Command("/doctor"),
+            See("decepticon doctor --deep"),
+            Screen("doctor"),
+            Command("/sessions nope"),
+            See("Usage: /sessions"),
+            Command("/export notes"),
+            See("exported to"),
+            Screen("exported"),
+            Command("/sessions all"),
+            See("Earlier"),
+            Screen("sessions"),
+            Keys("\x1b"),
+            Gone("Earlier"),
+            Keys("\x0f"),
+            See("TRANSCRIPT"),
+            Command("words"),
+            See("Use a /command here"),
+            Command("/tui x"),
+            See("Terminal: inline"),
+            Screen("transcript"),
+            Terminate(Signal::TERM),
+            Exit(143),
+        ],
+    });
+}
+
+/// A hidden question comes back when the next one arrives.
+#[test]
+fn shows_a_new_question_after_a_hidden_one() {
+    check(&Script {
+        name: "questions",
+        size: (90, 40),
+        args: &[],
+        env: &[INLINE],
+        steps: &[
+            See("shortcuts"),
+            Line("scan"),
+            See("esc: cancel"),
+            Keys("\x1b"),
+            Gone("esc: cancel"),
+            Line("ask"),
+            See("esc: cancel"),
+            Screen("again"),
+            Terminate(Signal::TERM),
+            Exit(143),
+        ],
+    });
+}
+
+#[test]
+fn follows_the_mouse() {
+    check(&Script {
+        name: "mouse",
+        size: (90, 26),
+        args: &[],
+        env: &[],
+        steps: &[
+            See("shortcuts"),
+            // The session in the footer, with Shift and without.
+            Keys("\x1b[<4;42;25M"),
+            Screen("held"),
+            Keys("\x1b[<0;42;25M"),
+            See("Earlier"),
+            Screen("clicked"),
+            Keys("\x1b"),
+            Gone("Earlier"),
+            Line("long"),
+            See("line 60"),
+            Keys("\x1b[<64;10;10M"),
+            See("Reviewing"),
+            Screen("scrolled"),
+            Keys("\x1b[<0;6;5M"),
+            Screen("pressed"),
+            Keys("\x1b[<32;14;7M"),
+            Screen("dragged"),
+            Keys("\x1b[<0;14;7m"),
+            See("Copied"),
+            Busy("copied"),
+            Terminate(Signal::TERM),
+            Exit(143),
+        ],
+    });
+}
+
+#[test]
+fn shows_the_blue_status_line() {
+    check(&Script {
+        name: "blue",
+        size: (110, 30),
+        args: &[],
+        env: &[INLINE, ("DECEPTICON_ASSISTANT_ID", "autobot")],
+        steps: &[
+            See("Blue · unavailable"),
+            Screen("start"),
+            Command("/alerts"),
+            Screen("alerts"),
+            Terminate(Signal::TERM),
+            Exit(143),
+        ],
+    });
+}

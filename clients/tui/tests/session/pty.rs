@@ -125,7 +125,9 @@ impl Terminal {
     /// Wait until nothing changes any more.
     pub fn settle(&self) {
         std::thread::sleep(QUIET);
+        let end = Instant::now() + PATIENCE;
         while self.shown().last.elapsed() < QUIET {
+            assert!(Instant::now() < end, "the screen never stops changing");
             std::thread::sleep(Duration::from_millis(20));
         }
     }

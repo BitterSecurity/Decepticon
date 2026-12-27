@@ -94,3 +94,22 @@ impl Host {
             .unwrap_or_else(|| "/workspace".into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shows_the_deployed_version_and_numbers_events() {
+        let version = |value: &str| {
+            let env = Env::from_pairs([("DECEPTICON_VERSION", value)]);
+            Host::new(env).expect("host").version()
+        };
+        assert_eq!(version("1.2.3"), "1.2.3");
+        assert_eq!(version("latest"), env!("CARGO_PKG_VERSION"));
+        assert_eq!(version(""), env!("CARGO_PKG_VERSION"));
+        let host = Host::new(Env::default()).expect("host");
+        assert_eq!(host.next_event_id(), "evt-1");
+        assert_eq!(host.next_event_id(), "evt-2");
+    }
+}

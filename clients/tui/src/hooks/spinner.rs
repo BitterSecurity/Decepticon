@@ -47,7 +47,7 @@ mod tests {
     async fn advances_every_interval_and_resets_when_inactive() {
         let mut spinner = Spinner::default();
         spinner.set_active(true);
-        tokio::time::sleep(INTERVAL * 11).await;
+        tokio::time::sleep(Duration::from_millis(150) * 11).await;
         spinner.set_active(true);
         assert_eq!((spinner.tick(), spinner.frame()), (11, "⠙"));
         spinner.set_active(false);

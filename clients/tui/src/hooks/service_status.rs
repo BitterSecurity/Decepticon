@@ -80,4 +80,24 @@ mod tests {
         };
         tokio::task::LocalSet::new().run_until(test).await;
     }
+
+    #[tokio::test]
+    async fn reports_whether_the_server_is_healthy() {
+        use axum::http::StatusCode;
+        for (code, expected) in [
+            (StatusCode::OK, ServiceStatus::Connected),
+            (StatusCode::SERVICE_UNAVAILABLE, ServiceStatus::Disconnected),
+        ] {
+            let ok = axum::routing::get(move || async move { code });
+            let app = axum::Router::new().route("/ok", ok);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+                .await
+                .expect("port");
+            let url = format!("http://{}/", listener.local_addr().expect("address"));
+            let server = tokio::spawn(async move { axum::serve(listener, app).await });
+            let host = Host::new(Env::from_pairs([("DECEPTICON_API_URL", url)])).expect("host");
+            assert_eq!(check(&host).await, expected);
+            server.abort();
+        }
+    }
 }

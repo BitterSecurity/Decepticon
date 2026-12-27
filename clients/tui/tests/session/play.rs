@@ -103,11 +103,14 @@ pub fn play(script: &Script) -> Value {
     let (columns, rows) = script.size;
     let mut terminal = Terminal::run(command(script, backend.url(), home.path()), columns, rows);
     let mut shown = Map::new();
+    let home_path = home.path().to_string_lossy().into_owned();
     let snapshot = |terminal: &Terminal| {
-        terminal.screen(|screen| {
+        let shown = terminal.screen(|screen| {
             json!({ "alternate": screen.is_alternate(), "scrollback": screen.scrollback, "modes": screen.modes,
                 "commands": screen.commands, "rows": screen.styled() })
-        })
+        });
+        let shown = shown.to_string().replace(&home_path, "HOME");
+        serde_json::from_str::<Value>(&shown).expect("JSON")
     };
     for step in script.steps {
         match step {
@@ -120,7 +123,8 @@ pub fn play(script: &Script) -> Value {
             Step::Command(text) => {
                 terminal.send(text);
                 terminal.wait_for(&format!("› {text}"));
-                terminal.settle();
+                // The screen may be busy, so there is nothing to wait for.
+                std::thread::sleep(std::time::Duration::from_millis(400));
                 terminal.send("\r");
             }
             Step::See(text) => terminal.wait_for(text),

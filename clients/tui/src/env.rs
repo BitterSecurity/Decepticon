@@ -77,3 +77,16 @@ impl Env {
             .unwrap_or_else(|| "http://localhost:2024".into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn falls_back_to_the_local_server() {
+        let url = |value: &str| Env::from_pairs([("DECEPTICON_API_URL", value)]).api_url();
+        assert_eq!(url(""), "http://localhost:2024");
+        assert_eq!(url("http://a"), "http://a");
+        assert_eq!(Env::default().api_url(), "http://localhost:2024");
+    }
+}

@@ -118,6 +118,14 @@ fn script(body: &Value) -> (Vec<(&'static str, Value)>, bool) {
             ];
             (events, false)
         }
+        "ask" => {
+            let mut question = question();
+            question["id"] = "question-2".into();
+            (
+                vec![values(&[ai("a6", "One more.")]), ("custom", question)],
+                false,
+            )
+        }
         "hold" => (vec![delta("Working on it")], true),
         "delegate" => (delegated(), false),
         "fail" => (
@@ -221,8 +229,10 @@ impl Backend {
     /// The requests other than polling, as method, URL and body.
     pub fn requests(&self) -> Vec<Value> {
         let mut requests = self.server.requests();
-        // Nothing waits for this one, so it can overtake others.
-        requests.sort_by_key(|seen| seen.url.contains("cancel?wait=0"));
+        // Nothing waits for these, so they can overtake others.
+        requests.sort_by_key(|seen| {
+            seen.url.contains("cancel?wait=0") || seen.url == "/_decepticon/bundles"
+        });
         let polled = |seen: &Seen| seen.url == "/ok" || seen.url.starts_with("/notifications");
         requests
             .iter()

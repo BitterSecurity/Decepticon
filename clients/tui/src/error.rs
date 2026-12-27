@@ -97,3 +97,42 @@ fn system_error(error: &std::io::Error) -> (&'static str, String) {
     };
     (known.0, known.1.into())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::ErrorKind;
+
+    use super::*;
+
+    /// Node's messages for `fs.readFileSync(path)` and similar calls.
+    #[test]
+    fn words_file_errors_like_node() {
+        let message = |kind: ErrorKind| Error::io(&kind.into(), "open", "/a").message;
+        for (kind, expected) in [
+            (
+                ErrorKind::NotFound,
+                "ENOENT: no such file or directory, open '/a'",
+            ),
+            (
+                ErrorKind::PermissionDenied,
+                "EACCES: permission denied, open '/a'",
+            ),
+            (
+                ErrorKind::NotADirectory,
+                "ENOTDIR: not a directory, open '/a'",
+            ),
+            (
+                ErrorKind::AlreadyExists,
+                "EEXIST: file already exists, open '/a'",
+            ),
+        ] {
+            assert_eq!(message(kind), expected);
+        }
+        let read = Error::io(&ErrorKind::IsADirectory.into(), "read", "");
+        assert_eq!(
+            read.message,
+            "EISDIR: illegal operation on a directory, read"
+        );
+        assert_eq!(read.code, Some("EISDIR"));
+    }
+}
