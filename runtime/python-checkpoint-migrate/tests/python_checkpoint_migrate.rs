@@ -91,6 +91,12 @@ fn inspect_refuses_symlink_and_directory_entries() {
     let nested = cli(&["inspect", dir.path().to_str().unwrap()]);
     assert!(!nested.status.success());
     assert!(String::from_utf8_lossy(&nested.stderr).contains("non-regular"));
+    fs::remove_dir(dir.path().join("unreadable-subdir")).unwrap();
+    let alias = dir.path().join("alias");
+    symlink(dir.path(), &alias).unwrap();
+    let linked_directory = cli(&["inspect", alias.to_str().unwrap()]);
+    assert!(!linked_directory.status.success());
+    assert!(String::from_utf8_lossy(&linked_directory.stderr).contains("symlink"));
 }
 
 #[test]
@@ -122,6 +128,7 @@ fn migrate_refuses_unsupported_thread_before_writing_target() {
     let source = dir.path().join("source");
     let fixture = r#"
 import pickle, sys
+from collections import defaultdict
 from pathlib import Path
 root = Path(sys.argv[1]); root.mkdir()
 record = {'thread_id': 'synthetic-busy', 'status': 'busy',
@@ -130,15 +137,16 @@ record = {'thread_id': 'synthetic-busy', 'status': 'busy',
           'state_updated_at': '2026-12-27T00:00:00+00:00',
           'metadata': {}, 'config': {}, 'values': {},
           'interrupts': {}, 'error': None}
+factory = dict if sys.argv[2] == 'dict' else list
 for name, data in {'.langgraph_ops.pckl': {'threads': [record]},
-                   '.langgraph_checkpoint.1.pckl': {},
+                   '.langgraph_checkpoint.1.pckl': {'synthetic-busy': defaultdict(factory)},
                    '.langgraph_checkpoint.2.pckl': {},
                    '.langgraph_checkpoint.3.pckl': {}}.items():
     (root / name).write_bytes(pickle.dumps(data))
 "#;
     assert!(
         Command::new("python3")
-            .args(["-c", fixture, source.to_str().unwrap()])
+            .args(["-c", fixture, source.to_str().unwrap(), "dict"])
             .status()
             .expect("write synthetic pickle store")
             .success()
@@ -155,9 +163,24 @@ for name, data in {'.langgraph_ops.pckl': {'threads': [record]},
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("unsupported thread"), "{stderr}");
-    assert!(!stderr.contains("synthetic-busy"), "{stderr}");
+    assert!(stderr.contains("synthetic-busy: busy"), "{stderr}");
     assert_eq!(
         fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
         before
     );
+    let unsupported = dir.path().join("unsupported-factory");
+    assert!(
+        Command::new("python3")
+            .args(["-c", fixture, unsupported.to_str().unwrap(), "list"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let rejected = cli(&[
+        "migrate",
+        unsupported.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/unused",
+    ]);
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("unsupported defaultdict factory"));
 }

@@ -269,7 +269,21 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             stderr=subprocess.DEVNULL,
         )
         self.addCleanup(holder.kill)
-        time.sleep(0.4)
+        deadline = time.monotonic() + 10
+        while (
+            int(
+                psql(
+                    db_uri(self.busy),
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid() "
+                    "AND backend_type = 'client backend'",
+                )
+            )
+            == 0
+        ):
+            self.assertIsNone(holder.poll(), "session holder exited before connecting")
+            self.assertLess(time.monotonic(), deadline, "session holder did not connect")
+            time.sleep(0.1)
         busy = self.cli("migrate", str(self.source), db_uri(self.busy), status=1)
         self.assertIn("another session", busy.stderr)
         holder.kill()

@@ -331,11 +331,26 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     let unsupported = decoded
         .threads
         .iter()
-        .filter(|thread| matches!(classify(thread), ThreadDisposition::Unsupported { .. }))
-        .count();
-    if unsupported != 0 {
+        .filter_map(|thread| match classify(thread) {
+            ThreadDisposition::Unsupported { reason } => Some((thread.thread_id.clone(), reason)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    if !unsupported.is_empty() {
+        let details = unsupported
+            .iter()
+            .take(10)
+            .map(|(thread_id, reason)| format!("{thread_id}: {reason}"))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let more = if unsupported.len() > 10 {
+            "; more omitted"
+        } else {
+            ""
+        };
         return Err(io::Error::other(format!(
-            "{unsupported} unsupported thread(s); migration refused before target writes"
+            "{} unsupported thread(s) ({details}{more}); migration refused before target writes",
+            unsupported.len()
         )));
     }
     require_empty_target(target)?;
@@ -495,8 +510,10 @@ fn read_receipt(target: &TargetDb) -> io::Result<Vec<SourceFile>> {
 
 fn open_source(source: &Path) -> io::Result<SourceStore> {
     let dir = resolve_store(source)?;
-    if fs::symlink_metadata(&dir)?.file_type().is_symlink() {
-        return Err(io::Error::other("SOURCE directory is a symlink"));
+    for ancestor in dir.ancestors() {
+        if fs::symlink_metadata(ancestor)?.file_type().is_symlink() {
+            return Err(io::Error::other("SOURCE path contains a symlink"));
+        }
     }
     let mut files = Vec::new();
     for entry in fs::read_dir(&dir)? {
@@ -505,7 +522,10 @@ fn open_source(source: &Path) -> io::Result<SourceStore> {
         if !entry.file_type()?.is_file() {
             return Err(io::Error::other("SOURCE contains a non-regular entry"));
         }
-        let name = entry.file_name().to_string_lossy().into_owned();
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| io::Error::other("SOURCE contains a non-UTF-8 file name"))?;
         let (sha256, bytes) = file_digest(&path)?;
         files.push(SourceFile {
             name,
@@ -606,31 +626,8 @@ fn live_writer_present(store: &Path) -> io::Result<bool> {
         {
             return Ok(true);
         }
-        let Ok(mounts) = fs::read_to_string(base.join("mountinfo")) else {
-            continue;
-        };
-        for line in mounts.lines() {
-            let fields: Vec<&str> = line.split_whitespace().collect();
-            if fields.len() < 5 {
-                continue;
-            }
-            let root = unescape_mount(fields[3]);
-            let point = unescape_mount(fields[4]);
-            if root == store || point == store {
-                return Ok(true);
-            }
-            if let Some(path) = &parent
-                && (root == *path || point == *path)
-            {
-                return Ok(true);
-            }
-        }
     }
     Ok(false)
-}
-
-fn unescape_mount(value: &str) -> PathBuf {
-    PathBuf::from(value.replace("\\040", " "))
 }
 
 fn hashes(store: &SourceStore) -> BTreeMap<String, String> {
@@ -877,12 +874,12 @@ impl<'a> PickleReader<'a> {
                 b'\x8a' => {
                     let n = self.u8()? as usize;
                     let bytes = self.take(n)?.to_vec();
-                    self.stack.push(pickle_int(&bytes));
+                    self.stack.push(pickle_int(&bytes)?);
                 }
                 b'\x8b' => {
                     let n = self.i32()? as usize;
                     let bytes = self.take(n)?.to_vec();
-                    self.stack.push(pickle_int(&bytes));
+                    self.stack.push(pickle_int(&bytes)?);
                 }
                 b'G' => {
                     let bytes = self.array8()?;
@@ -1147,22 +1144,52 @@ fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| *byte as char).collect()
 }
 
-fn pickle_int(bytes: &[u8]) -> PickleValue {
+fn pickle_int(bytes: &[u8]) -> Result<PickleValue, String> {
     if bytes.is_empty() {
-        return PickleValue::I64(0);
+        return Ok(PickleValue::I64(0));
+    }
+    if bytes.len() > 256 {
+        return Err("pickle integer exceeds 256 bytes".into());
     }
     let negative = bytes.last().is_some_and(|byte| byte & 0x80 != 0);
-    let mut value: i128 = 0;
-    for (shift, byte) in bytes.iter().enumerate() {
-        value |= (*byte as i128) << (8 * shift);
-    }
+    let mut magnitude = bytes.to_vec();
     if negative {
-        value -= 1i128 << (8 * bytes.len());
+        for byte in &mut magnitude {
+            *byte = !*byte;
+        }
+        for byte in &mut magnitude {
+            let (next, carry) = byte.overflowing_add(1);
+            *byte = next;
+            if !carry {
+                break;
+            }
+        }
     }
-    if let Ok(small) = i64::try_from(value) {
-        PickleValue::I64(small)
+    let mut digits = vec![0_u8];
+    for byte in magnitude.iter().rev() {
+        let mut carry = u16::from(*byte);
+        for digit in &mut digits {
+            let value = u16::from(*digit) * 256 + carry;
+            *digit = (value % 10) as u8;
+            carry = value / 10;
+        }
+        while carry != 0 {
+            digits.push((carry % 10) as u8);
+            carry /= 10;
+        }
+    }
+    let mut decimal = digits
+        .iter()
+        .rev()
+        .map(|digit| char::from(b'0' + digit))
+        .collect::<String>();
+    if negative && decimal != "0" {
+        decimal.insert(0, '-');
+    }
+    if let Ok(small) = decimal.parse::<i64>() {
+        Ok(PickleValue::I64(small))
     } else {
-        PickleValue::Int(value.to_string())
+        Ok(PickleValue::Int(decimal))
     }
 }
 
@@ -1194,6 +1221,15 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
         return Err("REDUCE needs a tuple".into());
     };
     match (module.as_str(), name.as_str()) {
+        ("collections", "defaultdict") => match args.as_slice() {
+            [PickleValue::Global(factory_module, factory_name)]
+                if matches!(factory_module.as_str(), "__builtin__" | "builtins")
+                    && factory_name == "dict" =>
+            {
+                Ok(PickleValue::Dict(BTreeMap::new()))
+            }
+            _ => Err("unsupported defaultdict factory".into()),
+        },
         ("_codecs", "encode") => {
             let text = match args.first() {
                 Some(PickleValue::String(text)) => text,
@@ -1638,7 +1674,7 @@ fn classify(thread: &DecodedThread) -> ThreadDisposition {
         }
         "interrupted" => {
             return ThreadDisposition::Unsupported {
-                reason: "pending".to_owned(),
+                reason: "interrupted".to_owned(),
             };
         }
         "idle" => {}
@@ -1650,7 +1686,7 @@ fn classify(thread: &DecodedThread) -> ThreadDisposition {
     }
     if thread.pending_writes {
         return ThreadDisposition::Unsupported {
-            reason: "pending".to_owned(),
+            reason: "unverified pending writes".to_owned(),
         };
     }
     if thread.checkpoints.is_empty() && values_empty(thread.values.as_ref()) {
@@ -1971,4 +2007,30 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
         bytes += count as u64;
     }
     Ok((hex(&hasher.finalize()), bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PickleValue, pickle_int};
+
+    #[test]
+    fn signed_pickle_integer_handles_uuid_width_without_overflow() {
+        let mut positive = vec![0xff; 16];
+        positive.push(0);
+        assert_eq!(
+            pickle_int(&positive),
+            Ok(PickleValue::Int(
+                "340282366920938463463374607431768211455".to_owned()
+            ))
+        );
+        let mut negative = vec![0; 16];
+        negative[15] = 0x80;
+        assert_eq!(
+            pickle_int(&negative),
+            Ok(PickleValue::Int(
+                "-170141183460469231731687303715884105728".to_owned()
+            ))
+        );
+        assert!(pickle_int(&vec![0; 257]).is_err());
+    }
 }
