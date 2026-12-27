@@ -172,6 +172,19 @@ def test_normalizes_title_without_changing_existing_text():
     assert output.endswith("old\n")
 
 
+def test_architecture_inventory_pr_keeps_its_historical_title():
+    changes = sync.generate(
+        "## [Unreleased]\n\n",
+        [row(1845, title="docs(architecture): record the A1 system map")],
+    )
+    assert changes.added == [1845]
+    assert changes.text == (
+        "## [Unreleased]\n\n"
+        "- docs\\(architecture\\): record the A1 system map "
+        "([PR #1845](https://github.com/BitterSecurity/Decepticon/pull/1845)).\n"
+    )
+
+
 def test_corrects_only_merged_unreleased_proposals_and_preserves_exact_history():
     original = (
         "# History\n\n## [Unreleased]\n\n"
