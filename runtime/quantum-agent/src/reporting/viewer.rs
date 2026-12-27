@@ -646,14 +646,14 @@ mod tests {
     use std::sync::Arc;
 
     use crate::agent::{AgentBuild, build_agent};
-    use crate::reporting::kg::tests::env_lock;
+    use crate::reporting::kg::tests::{ReportEnvGuard, env_lock};
     use crate::roles;
     use quantum_agent_harness::prelude::{
         BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
     };
 
     struct WorkspaceEnv {
-        _guard: std::sync::MutexGuard<'static, ()>,
+        _guard: ReportEnvGuard,
         previous: Option<String>,
         dir: tempfile::TempDir,
     }

@@ -211,10 +211,8 @@ mod tests {
 
     #[tokio::test]
     async fn wrapper_returns_markdown_json() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-        }
+        let _guard = env_lock();
+        clear_report_env();
         let payload = report_executive("Engagement", &Value::Null)
             .await
             .expect("json");
@@ -222,29 +220,12 @@ mod tests {
         assert!(payload.contains("No findings recorded in the knowledge graph yet."));
     }
 
-    async fn wait_until_reporting_idle() {
-        for _ in 0..300 {
-            let busy = {
-                let _guard = env_lock();
-                crate::reporting::kg::active_engagement().is_some()
-            };
-            if !busy {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-        }
+    async fn invoke_unattached(args: Value) -> String {
         let _guard = env_lock();
         clear_report_env();
-    }
-
-    async fn invoke_unattached(args: Value) -> String {
-        for _ in 0..40 {
-            wait_until_reporting_idle().await;
-            if let Ok(payload) = try_invoke_unattached(args.clone()).await {
-                return payload;
-            }
-        }
-        panic!("report_executive stayed blocked by another reporting env");
+        try_invoke_unattached(args)
+            .await
+            .expect("unattached report")
     }
 
     async fn try_invoke_unattached(args: Value) -> Result<String, String> {
