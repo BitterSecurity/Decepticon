@@ -6,6 +6,7 @@ pub mod bounty;
 pub mod cache;
 pub mod coverage;
 pub mod cve;
+pub mod dedupe;
 pub mod diff_scope;
 pub mod exploit_intel;
 pub mod fuzz;
