@@ -192,7 +192,7 @@
     "QIANFAN_API_KEY": "zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
     "CHEAPER_INFERENCE_API_KEY": "zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
     "AWS_ACCESS_KEY_ID": "zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-    "AWS_SECRET_ACCESS_KEY": "zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "AWS_SECRET_ACCESS_KEY": "<cut>zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
     "AZURE_API_KEY": "zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
     "AZURE_API_BASE": "zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
     "GOOGLE_APPLICATION_CREDENTIALS": "zz-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -470,7 +470,7 @@
     "QIANFAN_API_KEY": "your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
     "CHEAPER_INFERENCE_API_KEY": "your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
     "AWS_ACCESS_KEY_ID": "your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
-    "AWS_SECRET_ACCESS_KEY": "your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
+    "AWS_SECRET_ACCESS_KEY": "<cut>your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
     "AZURE_API_KEY": "your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
     "AZURE_API_BASE": "your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
     "GOOGLE_APPLICATION_CREDENTIALS": "your-key-here-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-here",
@@ -693,7 +693,7 @@
    ],
    "env": {
     "AWS_ACCESS_KEY_ID": "ASIA<cut>A1A1A1A1A1A1A1A1",
-    "AWS_SECRET_ACCESS_KEY": "your-aws-secret-key-here"
+    "AWS_SECRET_ACCESS_KEY": "<cut>your-aws-secret-key-here"
    },
    "files": {},
    "brief": true,

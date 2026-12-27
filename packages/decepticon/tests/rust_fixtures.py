@@ -12,7 +12,7 @@ from typing import Any
 _CUT = "<cut>"
 _TOKEN_START = re.compile(
     r"(AKIA|ASIA|gh[pousr]_|github_pat_|glpat-|xox[abeoprs]-|SG\.|SK(?=[0-9a-fA-F]{32})|npm_|hf_"
-    r"|eyJ|sk_(?:test|live)_|dop_v1_|AW\w_key '"
+    r"|eyJ|sk_(?:test|live)_|dop_v1_|AW\w_key '|AW\w_SECRET_ACCESS_KEY\": \""
     r"|(?<![A-Za-z])sk-(?:ant-|kimi-|or-|proj-)?|AIza|xai-|gsk_|nvapi-|ci_live_)(?=[\w./+=-]{10})"
 )
 
