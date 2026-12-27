@@ -224,6 +224,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
+	if version != "" && version != "dev" {
+		env["DECEPTICON_VERSION"] = strings.TrimPrefix(version, "v")
+	}
 
 	if config.Get(env, "DECEPTICON_MOUSE", "") == "0" {
 		ui.DisableMouse = true
