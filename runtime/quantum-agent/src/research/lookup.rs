@@ -21,6 +21,9 @@ use super::cache::{CveCache, KevCache, kev_ids};
 use super::cve::{Exploitability, parse_epss, parse_nvd, rank_exploitability};
 use crate::references::poc::lookup_poc;
 
+#[cfg(test)]
+pub(crate) static BHCE_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 static CVE_ID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^CVE-[0-9]{4}-[0-9]{4,19}$").expect("CVE ID regex"));
 static DEFAULT_SERVICE: LazyLock<Arc<CveService>> = LazyLock::new(|| {
