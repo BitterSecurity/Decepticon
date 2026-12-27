@@ -1,7 +1,8 @@
 """Drive python_checkpoint_migrate against a disposable Postgres.
 
 Set PCM_ADMIN_URI to a postgres URI whose database can CREATE DATABASE.
-Set PYTHON_CHECKPOINT_MIGRATE_PYTHON to a Python that can import langgraph.
+Set PYTHON_CHECKPOINT_MIGRATE_PYTHON to a Python that can import langgraph
+when writing the fixture store. The migrate binary itself does not start Python.
 Build first with scripts/dev-rust.sh +1.100 build --locked --bin python_checkpoint_migrate.
 """
 
@@ -185,9 +186,19 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         write_store(self.source, self.thread_id, self.checkpoint_id)
         self.before = file_hashes(self.source)
 
-    def cli(self, *args: str, status: int = 0) -> subprocess.CompletedProcess[str]:
+    def cli(
+        self, *args: str, status: int = 0, hide_python: bool = False
+    ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
-        env["PYTHON_CHECKPOINT_MIGRATE_PYTHON"] = PYTHON
+        if hide_python:
+            stub = Path(self.scratch.name) / "no-python"
+            stub.mkdir(exist_ok=True)
+            for name in ("python3", "python"):
+                path = stub / name
+                path.write_text("#!/bin/sh\necho python started >&2\nexit 99\n")
+                path.chmod(0o755)
+            env["PATH"] = f"{stub}:/usr/bin:/bin"
+            env["PYTHON_CHECKPOINT_MIGRATE_PYTHON"] = str(stub / "python3")
         result = subprocess.run(
             [self.bin, *args], capture_output=True, text=True, timeout=60, check=False, env=env
         )
@@ -201,7 +212,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         empty.mkdir()
         refused = self.cli("inspect", str(empty), status=1)
         self.assertTrue(refused.stderr)
-        inspect = self.cli("inspect", str(self.source))
+        inspect = self.cli("inspect", str(self.source), hide_python=True)
         self.assertIn(".langgraph_ops.pckl", inspect.stdout)
         self.assertIn("sha256", inspect.stdout)
         self.assertNotIn("fixture question", inspect.stdout)
@@ -210,7 +221,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_migrate_keeps_ids_and_refuses_unsafe_targets(self) -> None:
         create_database(self.dst)
-        migrated = self.cli("migrate", str(self.source), db_uri(self.dst))
+        migrated = self.cli("migrate", str(self.source), db_uri(self.dst), hide_python=True)
         self.assertIn(f"migrated database {self.dst}", migrated.stdout)
         self.assertIn("migrated-readable 1", migrated.stdout)
         self.assertIn("SOURCE not modified", migrated.stdout)
