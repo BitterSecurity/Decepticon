@@ -10,9 +10,13 @@ use base64::Engine;
 use quantum_agent_api::meta::MetaStore;
 use quantum_agent_api::model::{Thread, ThreadStatus};
 use quantum_agent_api::pg::PgMeta;
-use quantum_agent_checkpoint::base::{Checkpoint, CheckpointConfig, Saver};
+use quantum_agent_checkpoint::base::id::new_ckpt_id;
+use quantum_agent_checkpoint::base::{
+    Checkpoint, CheckpointConfig, CheckpointTuple, Saver, version_of,
+};
 use quantum_agent_checkpoint::indexmap::IndexMap;
 use quantum_agent_checkpoint::serde::Typed;
+use quantum_agent_checkpoint::value::{CVal, version_n, version_str};
 use quantum_agent_checkpoint_postgres::{PgSaver, PostgresStore};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -165,6 +169,31 @@ const QUANTUM_KEYS: &[&str] = &[
     "jump_to",
 ];
 
+// Source-row-only keys proven to be registered on the pinned default
+// `decepticon` coordinator. Other graph builds must not receive an inferred
+// channel during migration.
+const DECEPTICON_BRIDGE_CHANNELS: &[&str] = &[
+    "engagement_name",
+    "workspace_path",
+    "kg_engagement",
+    "language",
+    "target_type",
+    "target_value",
+    "authorization_confirmed",
+    "target_url",
+    "target_extra_ports",
+    "vulnerability_tags",
+    "flag_format",
+    "mission_brief",
+    "model_override",
+    "model_overrides",
+    "proxy_api_key",
+    "run_controls",
+    "search_task_events",
+    "search_recovery_events",
+    "subagent_transcripts",
+];
+
 enum Action {
     Inspect(OsString),
     Migrate(OsString, OsString),
@@ -214,6 +243,20 @@ struct DecodedCheckpoint {
     metadata: Value,
     blobs: BTreeMap<String, DecodedBlob>,
     writes: Vec<DecodedWrite>,
+}
+
+struct BridgePlan {
+    parent_id: String,
+    checkpoint: Checkpoint,
+    metadata: Value,
+    new_versions: IndexMap<String, Value>,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum CurrentLineage {
+    Original,
+    BridgeDescendant,
+    HistoricalFork,
 }
 
 #[derive(Deserialize)]
@@ -397,6 +440,16 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
             unsupported.len()
         )));
     }
+    for thread in &decoded.threads {
+        if matches!(classify(thread), ThreadDisposition::MigratedReadable)
+            && let Some(bridge) = bridge_plan(thread)?
+            && bridge.checkpoint.id >= new_ckpt_id(0)
+        {
+            return Err(io::Error::other(
+                "SOURCE checkpoint is newer than the target checkpoint clock",
+            ));
+        }
+    }
     require_empty_target(target)?;
     write_target(target, &decoded)?;
     if hashes(&open_source(&store.dir)?) != before {
@@ -481,17 +534,77 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 .await
                 .map_err(io::Error::other)?
                 .ok_or_else(|| io::Error::other("migrated target thread is missing"))?;
+            let bridge = bridge_plan(thread)?;
+            if let Some(bridge) = &bridge {
+                let stored = saver
+                    .get_tuple(&CheckpointConfig::new(
+                        &thread.thread_id,
+                        "",
+                        Some(&bridge.checkpoint.id),
+                    ))
+                    .await
+                    .map_err(io::Error::other)?
+                    .ok_or_else(|| io::Error::other("migration bridge checkpoint is missing"))?;
+                if stored.checkpoint != bridge.checkpoint
+                    || stored.metadata != bridge.metadata
+                    || stored
+                        .parent_config
+                        .as_ref()
+                        .and_then(|parent| parent.checkpoint_id.as_deref())
+                        != Some(bridge.parent_id.as_str())
+                {
+                    return Err(io::Error::other(
+                        "migration bridge checkpoint differs from SOURCE plan",
+                    ));
+                }
+            }
+            let expected = quantum_thread(
+                thread,
+                matches!(classify(thread), ThreadDisposition::EmptyWritten),
+            );
             if initial {
-                let expected = quantum_thread(
-                    thread,
-                    matches!(classify(thread), ThreadDisposition::EmptyWritten),
-                );
                 if serde_json::to_value(&stored_thread).map_err(io::Error::other)?
                     != serde_json::to_value(&expected).map_err(io::Error::other)?
                 {
                     return Err(io::Error::other(
                         "migrated target thread differs from SOURCE",
                     ));
+                }
+            } else {
+                let latest = saver
+                    .get_tuple(&CheckpointConfig::new(&thread.thread_id, "", None))
+                    .await
+                    .map_err(io::Error::other)?;
+                let lineage = selected_root_lineage(
+                    &write_client,
+                    thread,
+                    bridge.as_ref().map(|plan| plan.checkpoint.id.as_str()),
+                    latest
+                        .as_ref()
+                        .and_then(|tuple| tuple.config.checkpoint_id.as_deref()),
+                )
+                .await?;
+                if stored_thread.values != expected.values
+                    && lineage == CurrentLineage::Original
+                {
+                    return Err(io::Error::other(
+                        "migrated target thread values differ without a descendant checkpoint",
+                    ));
+                }
+                if lineage != CurrentLineage::Original {
+                    let latest = latest.as_ref().ok_or_else(|| {
+                        io::Error::other("selected current checkpoint is missing")
+                    })?;
+                    verify_checkpoint_backed_values(
+                        thread,
+                        &stored_thread,
+                        latest,
+                        bridge.as_ref().is_some_and(|plan| {
+                            latest.config.checkpoint_id.as_deref()
+                                == Some(plan.checkpoint.id.as_str())
+                        }),
+                        lineage == CurrentLineage::HistoricalFork,
+                    )?;
                 }
             }
             if matches!(classify(thread), ThreadDisposition::EmptyWritten) {
@@ -561,6 +674,171 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
         }
         Ok(())
     })
+}
+
+async fn selected_root_lineage(
+    client: &tokio_postgres::Client,
+    thread: &DecodedThread,
+    bridge_id: Option<&str>,
+    selected_id: Option<&str>,
+) -> io::Result<CurrentLineage> {
+    let Some(selected_id) = selected_id else {
+        return Ok(CurrentLineage::Original);
+    };
+    let source = thread
+        .checkpoints
+        .iter()
+        .filter(|item| item.ns.is_empty())
+        .map(|item| item.checkpoint_id.clone())
+        .collect::<BTreeSet<_>>();
+    let rows = client
+        .query(
+            "SELECT checkpoint_id, parent_checkpoint_id FROM checkpoints WHERE thread_id=$1 AND checkpoint_ns=''",
+            &[&thread.thread_id],
+        )
+        .await
+        .map_err(io::Error::other)?;
+    let target = rows
+        .into_iter()
+        .map(|row| (row.get::<_, String>(0), row.get::<_, Option<String>>(1)))
+        .collect::<BTreeMap<_, _>>();
+    if !target.contains_key(selected_id) {
+        return Err(io::Error::other("selected current checkpoint is missing"));
+    }
+    if bridge_id == Some(selected_id) {
+        return Ok(CurrentLineage::BridgeDescendant);
+    }
+    if source.contains(selected_id) && bridge_id.is_none() {
+        return Ok(CurrentLineage::Original);
+    }
+    let mut current = selected_id.to_string();
+    let mut seen = BTreeSet::new();
+    loop {
+        if !seen.insert(current.clone()) {
+            return Err(io::Error::other(
+                "selected current checkpoint has cyclic ancestry",
+            ));
+        }
+        let parent = target
+            .get(&current)
+            .ok_or_else(|| io::Error::other("selected current checkpoint has missing ancestry"))?;
+        match parent {
+            Some(parent) if bridge_id == Some(parent.as_str()) => {
+                return Ok(CurrentLineage::BridgeDescendant);
+            }
+            Some(parent) if source.contains(parent) => {
+                return Ok(CurrentLineage::HistoricalFork);
+            }
+            Some(parent) => current = parent.clone(),
+            None if source.is_empty() => return Ok(CurrentLineage::HistoricalFork),
+            None => {
+                return Err(io::Error::other(
+                    "selected current checkpoint has no SOURCE ancestry",
+                ));
+            }
+        }
+    }
+}
+
+fn normalized_channel_value(channel: &str, typed: &Typed) -> Value {
+    let mut value = typed.to_value();
+    if channel == "messages"
+        && let Value::Array(messages) = &mut value
+    {
+        // Quantum's API materializes BaseMessage.name=None even when its
+        // compact checkpoint encoding omits that optional field.
+        for message in messages {
+            if let Value::Object(fields) = message {
+                fields.entry("name").or_insert(Value::Null);
+            }
+        }
+    }
+    value
+}
+
+fn verify_checkpoint_backed_values(
+    thread: &DecodedThread,
+    stored: &Thread,
+    latest: &CheckpointTuple,
+    bridge_selected: bool,
+    historical_fork: bool,
+) -> io::Result<()> {
+    let values = stored
+        .values
+        .as_ref()
+        .and_then(Value::as_object)
+        .ok_or_else(|| io::Error::other("migrated target thread has no current state values"))?;
+    let mut checked = 0;
+    for (channel, typed) in &latest.checkpoint.channel_values {
+        if channel.starts_with("branch:") || channel.starts_with("__") || typed.is_empty_marker() {
+            continue;
+        }
+        checked += 1;
+        let checkpoint_value = normalized_channel_value(channel, typed);
+        if values.get(channel) != Some(&checkpoint_value) {
+            return Err(io::Error::other(format!(
+                "migrated target thread {channel} differs from its current checkpoint"
+            )));
+        }
+    }
+    let source_values = if historical_fork {
+        None
+    } else {
+        thread.values.as_ref().and_then(Value::as_object)
+    };
+    let checkpoint_backs = |key: &str| {
+        latest
+            .checkpoint
+            .channel_values
+            .get(key)
+            .is_some_and(|typed| {
+                !key.starts_with("branch:") && !key.starts_with("__") && !typed.is_empty_marker()
+            })
+    };
+    if let Some(source_values) = source_values {
+        for (key, source_value) in source_values {
+            if !checkpoint_backs(key) && values.get(key) != Some(source_value) {
+                return Err(io::Error::other(format!(
+                    "migrated target thread {key} differs from SOURCE-only state"
+                )));
+            }
+        }
+    }
+    for (key, value) in values {
+        if checkpoint_backs(key) || source_values.and_then(|source| source.get(key)) == Some(value)
+        {
+            continue;
+        }
+        // These are graph defaults in the pinned Quantum runtime's state API.
+        // A non-default value must have a checkpoint channel to prove its origin.
+        if (key == "files" && value == &json!({}))
+            || (key == "pinned_skills" && value == &json!([]))
+        {
+            continue;
+        }
+        return Err(io::Error::other(format!(
+            "migrated target thread {key} has unverified current state"
+        )));
+    }
+    for (key, default) in [("files", json!({})), ("pinned_skills", json!([]))] {
+        if !checkpoint_backs(key)
+            && (!bridge_selected || values.contains_key(key))
+            && values.get(key)
+                != source_values
+                    .and_then(|source| source.get(key))
+                    .or(Some(&default))
+        {
+            return Err(io::Error::other(format!(
+                "migrated target thread {key} differs from its graph default"
+            )));
+        }
+    }
+    if checked == 0 {
+        return Err(io::Error::other(
+            "migrated target thread has no checkpoint-backed state values",
+        ));
+    }
+    Ok(())
 }
 
 fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {
@@ -2167,6 +2445,11 @@ fn classify(thread: &DecodedThread) -> ThreadDisposition {
             reason: "malformed".to_owned(),
         };
     }
+    if !thread.values.as_ref().is_some_and(Value::is_object) {
+        return ThreadDisposition::Unsupported {
+            reason: "malformed values".to_owned(),
+        };
+    }
     if let Some(reason) = unsupported_key(thread.values.as_ref()) {
         return ThreadDisposition::Unsupported { reason };
     }
@@ -2187,20 +2470,13 @@ fn values_empty(values: Option<&Value>) -> bool {
 fn unsupported_key(values: Option<&Value>) -> Option<String> {
     let map = values.and_then(Value::as_object)?;
     let allowed: BTreeSet<&str> = QUANTUM_KEYS.iter().copied().collect();
-    for (key, value) in map {
-        if allowed.contains(key.as_str()) || is_empty_value(value) {
+    for key in map.keys() {
+        if allowed.contains(key.as_str()) {
             continue;
         }
         return Some(format!("unsupported key {key}"));
     }
     None
-}
-
-fn is_empty_value(value: &Value) -> bool {
-    matches!(value, Value::Null)
-        || matches!(value, Value::String(s) if s.is_empty())
-        || matches!(value, Value::Array(a) if a.is_empty())
-        || matches!(value, Value::Object(o) if o.is_empty())
 }
 
 fn require_empty_target(target: &TargetDb) -> io::Result<()> {
@@ -2250,6 +2526,25 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
             ThreadDisposition::MigratedReadable => {
                 write_checkpoints(&saver, thread).await?;
                 write_historical_writes(&target.uri, thread).await?;
+                if let Some(bridge) = bridge_plan(thread)? {
+                    let config =
+                        CheckpointConfig::new(&thread.thread_id, "", Some(&bridge.parent_id));
+                    let expected_id = bridge.checkpoint.id.clone();
+                    let stored = saver
+                        .put_checkpoint(
+                            &config,
+                            bridge.checkpoint,
+                            &bridge.metadata,
+                            &bridge.new_versions,
+                        )
+                        .await
+                        .map_err(io::Error::other)?;
+                    if stored.checkpoint_id.as_deref() != Some(expected_id.as_str()) {
+                        return Err(io::Error::other(
+                            "stored migration bridge checkpoint id differs from plan",
+                        ));
+                    }
+                }
                 meta.thread_put(quantum_thread(thread, false))
                     .await
                     .map_err(|error| io::Error::other(error.to_string()))?;
@@ -2281,6 +2576,110 @@ async fn write_historical_writes(uri: &str, thread: &DecodedThread) -> io::Resul
         }
     }
     Ok(())
+}
+
+fn bridge_checkpoint_id(thread_id: &str, parent_id: &str) -> io::Result<String> {
+    let parent = uuid::Uuid::parse_str(parent_id)
+        .map_err(|_| io::Error::other("source root checkpoint is not UUIDv6"))?
+        .as_u128();
+    if ((parent >> 76) & 0xf) != 6 || ((parent >> 62) & 0x3) != 2 {
+        return Err(io::Error::other("source root checkpoint is not UUIDv6"));
+    }
+    let timestamp = (((parent >> 80) & 0xffff_ffff_ffff) << 12) | ((parent >> 64) & 0xfff);
+    let next = timestamp
+        .checked_add(1)
+        .filter(|next| *next < (1u128 << 60))
+        .ok_or_else(|| io::Error::other("source root checkpoint timestamp is exhausted"))?;
+    let digest = Sha256::digest(format!(
+        "decepticon-migration-bridge\0{thread_id}\0{parent_id}"
+    ));
+    let node = digest[..6]
+        .iter()
+        .fold(0u128, |value, byte| (value << 8) | u128::from(*byte));
+    let bits = ((next >> 12) << 80) | (6u128 << 76) | ((next & 0xfff) << 64) | (2u128 << 62) | node;
+    Ok(uuid::Uuid::from_u128(bits).to_string())
+}
+
+fn bridge_plan(thread: &DecodedThread) -> io::Result<Option<BridgePlan>> {
+    let Some(source_values) = thread.values.as_ref().and_then(Value::as_object) else {
+        return Ok(None);
+    };
+    let latest = thread
+        .checkpoints
+        .iter()
+        .filter(|item| item.ns.is_empty())
+        .max_by(|a, b| a.checkpoint_id.cmp(&b.checkpoint_id))
+        .ok_or_else(|| io::Error::other("readable thread has no root checkpoint"))?;
+    let mut checkpoint = checkpoint_from(latest)?;
+    for (key, typed) in &checkpoint.channel_values {
+        if !key.starts_with("branch:")
+            && !key.starts_with("__")
+            && !typed.is_empty_marker()
+            && !source_values.contains_key(key)
+        {
+            return Err(io::Error::other(format!(
+                "SOURCE thread omits latest root checkpoint channel {key}"
+            )));
+        }
+    }
+    let mut new_versions = IndexMap::new();
+    for (key, value) in source_values {
+        if let Some(typed) = checkpoint.channel_values.get(key)
+            && !typed.is_empty_marker()
+        {
+            if normalized_channel_value(key, typed) != *value {
+                return Err(io::Error::other(format!(
+                    "SOURCE thread {key} differs from its latest root checkpoint"
+                )));
+            }
+            continue;
+        }
+        if thread.metadata.get("graph_id").and_then(Value::as_str) != Some("decepticon")
+            || !DECEPTICON_BRIDGE_CHANNELS.contains(&key.as_str())
+        {
+            return Err(io::Error::other(format!(
+                "SOURCE-only {key} has no proven Quantum checkpoint channel"
+            )));
+        }
+        let old = checkpoint
+            .channel_versions
+            .get(key)
+            .map(version_of)
+            .unwrap_or(0);
+        let n = version_n(old)
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("checkpoint channel version exhausted"))?;
+        let digest = Sha256::digest(format!(
+            "decepticon-migration-channel\0{}\0{}\0{key}",
+            thread.thread_id, latest.checkpoint_id
+        ));
+        let fraction = u64::from_be_bytes(digest[..8].try_into().map_err(io::Error::other)?)
+            % 10_000_000_000_000_000;
+        let version = Value::String(version_str(((u128::from(n)) << 64) | u128::from(fraction)));
+        checkpoint
+            .channel_versions
+            .insert(key.clone(), version.clone());
+        checkpoint
+            .channel_values
+            .insert(key.clone(), Typed::channel(key, &CVal::json(value.clone())));
+        new_versions.insert(key.clone(), version);
+    }
+    if new_versions.is_empty() {
+        return Ok(None);
+    }
+    let parent_id = latest.checkpoint_id.clone();
+    checkpoint.id = bridge_checkpoint_id(&thread.thread_id, &parent_id)?;
+    let mut metadata = latest.metadata.clone();
+    metadata
+        .as_object_mut()
+        .ok_or_else(|| io::Error::other("source checkpoint metadata is not an object"))?
+        .insert("decepticon_migration_bridge".into(), Value::Bool(true));
+    Ok(Some(BridgePlan {
+        parent_id,
+        checkpoint,
+        metadata,
+        new_versions,
+    }))
 }
 
 async fn write_checkpoints(saver: &Saver, thread: &DecodedThread) -> io::Result<()> {
@@ -2507,10 +2906,26 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 #[cfg(test)]
 mod tests {
     use super::{
-        PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, hex, pickle_int, unpickle,
+        PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, bridge_checkpoint_id, hex, pickle_int, unpickle,
         v2_2_2_default_assistant_id,
     };
     use sha2::{Digest, Sha256};
+
+    #[test]
+    fn migration_bridge_id_is_stable_v6_and_newer_than_source() {
+        let source = "1f201fb6-c942-62f5-8000-7d084ef00f1f";
+        let first = bridge_checkpoint_id("fixture-thread", source).unwrap();
+        assert_eq!(
+            first,
+            bridge_checkpoint_id("fixture-thread", source).unwrap()
+        );
+        assert!(first.as_str() > source);
+        assert_eq!(
+            (uuid::Uuid::parse_str(&first).unwrap().as_u128() >> 76) & 0xf,
+            6
+        );
+        assert!(bridge_checkpoint_id("fixture-thread", "not-a-uuid").is_err());
+    }
 
     #[test]
     fn historical_default_ids_match_published_v2_2_2_image() {
