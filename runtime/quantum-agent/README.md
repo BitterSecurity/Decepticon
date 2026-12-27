@@ -31,6 +31,9 @@ The Rust server registers the coordinator, both planners and 18 standard
 specialists. Coordinator `task()` dispatch uses the same specialist builder as
 standalone registration. Selected domain tools and custom middleware are
 ported, but this graph does not yet replace the Python runtime.
+Live source Compose starts this Quantum server. Published `v2.2.2`
+still ships Python LangGraph. Source Compose starting Quantum is not
+A5 completion.
 `bash_tools` now exposes the four Python Bash tool names through the admitted
 OpenShell daemon client. A scoped graph test covers command dispatch,
 background registration, completion/status and session kill. The helper is
@@ -80,8 +83,9 @@ without these tools. An explicitly configured socket, or a present default
 socket, stops startup if the server cannot connect to it. The
 `opscontrol-notification` slot reports running,
 stopped, and unknown transitions on the next model turn without exposing
-another engagement's registry entries. The default Compose stack still uses
-the Python agent. The opt-in Quantum overlay combined with the launcher's
+another engagement's registry entries. Live source Compose starts the
+Quantum agent. Published `v2.2.2` still ships Python LangGraph. The
+compatibility Quantum overlay combined with the launcher's
 OpsControl overlay mounts the socket into the Rust service under the host
 UID:GID; this was measured on Linux. Full CLI/TUI checks remain required
 before cutover.
@@ -262,7 +266,8 @@ second local test retained a completed error-run record across a restart. A
 localhost mock then completed a real API run, retained its response and
 checkpoint after restart, continued the thread and emitted SSE message events;
 an RoE time-window interrupt also resumed after a restart. These are local
-development results; the production service still uses Python.
+development results. Live source Compose starts the Quantum server.
+Published `v2.2.2` still ships Python LangGraph.
 
 The local server needs `DECEPTICON_QUANTUM_MODEL_BASE_URL` and a nonempty
 `DECEPTICON_QUANTUM_MODEL_KEY_FILE`. Set `DECEPTICON_QUANTUM_MODEL` to use one
@@ -306,8 +311,9 @@ explicit prompt file is unavailable. Without `DATABASE_URI`, the API keeps
 its thread records, checkpoints and store in memory. The `postgres` feature
 is compiled in; set `DATABASE_URI` and `REDIS_URI` to use the upstream
 Postgres records, checkpointer and store with Redis cross-instance messages.
-The default OSS Compose stack still runs the Python server, and existing
-Python checkpoints have not been migrated.
+Live source Compose starts the Quantum server. Published `v2.2.2` still
+runs the Python server. Existing Python checkpoints have not been
+migrated. Source Compose starting Quantum is not A5 completion.
 Set `DECEPTICON_OPENSHELL_ENDPOINT` to the local gateway host and port, such as
 `openshell-gateway:8080` (compose service DNS) or `127.0.0.1:8080` (the
 gateway's loopback-published host port), to opt into the admitted OpenShell file and Bash
@@ -341,10 +347,11 @@ Rust 1.100 or newer is required.
 
 ## Legacy checkpoint preflight
 
-Before replacing the Python service, run the read-only Rust inventory against
-both local APIs while no runs are active. Start the Rust development API
-separately and publish it on host port 2025; the default Compose stack still
-starts only the Python agent API on port 2024.
+Before treating published installs as switched, run the read-only Rust
+inventory against both local APIs while no runs are active. Live source
+Compose starts the Quantum agent API on port 2024. Published `v2.2.2`
+still starts the Python agent API on port 2024. A separate Rust
+development API can still publish on host port 2025.
 
 ```sh
 cargo run --locked --manifest-path runtime/quantum-agent/Cargo.toml \
@@ -411,41 +418,52 @@ or grant control. See [single-session design](../../docs/design/quantum-local-se
 
 ## Local Docker integration
 
-The current `docker-compose.yml` builds `containers/langgraph.Dockerfile` as
-the default `langgraph` service on port 2024. The launcher waits for its `/ok`
-healthcheck; the CLI uses LangGraph SDK thread and run routes. The Quantum API
-server answers `/ok` and registers an assistant through `/assistants/search`
-in a local process, but the existing Compose service, image build, persistent
-volume, sandbox network, and launcher still point at Python. The Quantum
-repositories do not currently contain a Dockerfile to reuse.
+Live source `docker-compose.yml` builds `containers/quantum-agent.Dockerfile`
+as the default `langgraph` service on port 2024. That service uses
+`ghcr.io/bittersecurity/decepticon-quantum-agent` and execs
+`decepticon-quantum-server`. Service `time-window-resumer` uses the same
+Quantum image. The launcher waits for the `/ok` healthcheck. The CLI uses
+LangGraph SDK thread and run routes. `DATABASE_URI` points at database
+`decepticon_quantum` on the shared Postgres instance.
 
-`containers/quantum-agent.Dockerfile` is a multi-stage development image that
-fetches locked public Quantum crates and includes the server, the
-Rust time-window resumer, and `decepticon-mcp`. BuildKit retains its Cargo registry, Git
-checkout, and release target between preview rebuilds. Those three binaries
-leave the builder stage. `docker-compose.quantum.yml` provides an
-explicit local preview. It replaces the Compose `langgraph` and
-`time-window-resumer` processes with those binaries while retaining the
-`langgraph` service name used by the existing CLI and OpsControl mount. The
-default Compose file still starts Python. The preview requires an existing
-`.env` with a working LiteLLM provider and the host UID/GID. It selects role
-profiles from the proxy's registered aliases unless `DECEPTICON_QUANTUM_MODEL`
-explicitly selects one registered alias for every role. Compose mounts
-`LITELLM_MASTER_KEY` as a read-only file secret; the Rust server passes its
+Published `v2.2.2` still ships Python LangGraph. That release Compose uses
+`ghcr.io/bittersecurity/decepticon-langgraph` and runs `langgraph dev`.
+The public installer downloads the latest release Compose. Source Compose
+starting Quantum is not A5 completion.
+
+`containers/quantum-agent.Dockerfile` is a multi-stage image that fetches
+locked public Quantum crates and includes the server, the Rust time-window
+resumer, and `decepticon-mcp`. BuildKit retains its Cargo registry, Git
+checkout, and release target between rebuilds. Those three binaries leave
+the builder stage. `docker-compose.quantum.yml` is a compatibility overlay.
+Default Compose now starts the same production process. The overlay still
+overrides UID, networks, and the preview command used by older preview
+workflows. It retains the `langgraph` service name used by the existing CLI
+and OpsControl mount. The overlay requires an existing `.env` with a working
+LiteLLM provider and the host UID/GID. It selects role profiles from the
+proxy's registered aliases unless `DECEPTICON_QUANTUM_MODEL` explicitly
+selects one registered alias for every role. Compose mounts
+`LITELLM_MASTER_KEY` as a read-only file secret. The Rust server passes its
 path to the real `ChatOpenAi` model. It rejects an unreadable key or mounted
 OpsControl socket at startup. See
 [`docs/verification/rust-quantum-compose-preview-20261206.md`](../../docs/verification/rust-quantum-compose-preview-20261206.md)
-for the exact local command and measured limits. The preview sets
-`DATABASE_URI` to host `postgres` and database `decepticon_quantum` on the
-shared Postgres instance. Overlay service `quantum-db-init` creates that
-database when it is missing. LiteLLM keeps database `litellm`. The preview
-disables cross-instance clustering for one local server and limits the pool
-to 10 connections. Checkpoint persistence across restart is measured with
-the current-source Rust image and a real LiteLLM route. The overlay also
-forwards the existing Neo4j connection and waits for its health before
-exposing the Rust KG tools. The one-click migration requires
-the same localhost-only port binding, durable local checkpoint storage,
-sandbox access, workspace persistence, and the launcher's readiness contract.
+for the earlier local preview command and measured limits. Default Compose
+now sets `DATABASE_URI` to host `postgres` and database `decepticon_quantum`
+on the shared Postgres instance. Service `quantum-db-init` creates that
+database when it is missing. LiteLLM keeps database `litellm`. Default
+Compose disables cross-instance clustering for one local server and limits
+the pool to 10 connections. Checkpoint persistence across restart was
+measured with the current-source Rust image and a real LiteLLM route. The
+Compose stack also forwards the existing Neo4j connection and waits for its
+health before exposing the Rust KG tools.
+
+The default Compose sandbox service still uses `decepticon-sandbox` and
+starts `python3 -m decepticon_sandbox.server`. The Skillogy service still
+uses the Python Skillogy image. Source Compose `langgraph` does not depend
+on Skillogy. `GET /dc/v1` still reports `default_path: false`. Quantum
+bundle toggle remains unsupported. Python checkpoints are not yet
+resumable in Rust.
+
 Switch the Compose service only after the domain tools,
 middleware, and API flow pass parity checks. At that point remove the Python
 LangGraph image, its runtime-only dependencies, and obsolete Compose settings

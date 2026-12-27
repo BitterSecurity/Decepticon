@@ -20,9 +20,11 @@ contracts under `packages/decepticon-core` are unchanged.
 ## Mount
 
 `decepticon-quantum-server` merges these routes with the compatible API
-and the existing `/_decepticon` operator routes. The default Python
-`langgraph` image does not serve `/dc/v1`. Compose default stays the
-Python LangGraph path.
+and the existing `/_decepticon` operator routes. Live source Compose
+starts that Quantum server on service `langgraph`. Published `v2.2.2`
+still ships the Python LangGraph image, and that image does not serve
+`/dc/v1`. `GET /dc/v1` reports `default_path: false`. Source Compose
+starting Quantum is not A5 completion.
 
 The handlers use the same process through loopback `/threads`,
 `/threads/{id}/state`, and `/threads/{id}/runs`. Existing CLI, TUI, MCP,
