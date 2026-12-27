@@ -25,7 +25,7 @@ mod python_text;
 mod python_url;
 #[cfg(test)]
 mod recon_replay;
-mod roe_gate;
+pub(crate) mod roe_gate;
 pub mod scanner;
 mod secret_promotion;
 pub mod secret_scanner;

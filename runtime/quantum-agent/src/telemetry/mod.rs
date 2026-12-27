@@ -29,8 +29,8 @@ pub fn session_for_state(state: &serde_json::Value) -> String {
     session_id_for(sink.install_id(), &engagement_of(state))
 }
 
-#[cfg(test)]
-pub use config::{TelemetryConfig, TelemetryMode, resolve_config};
+pub(crate) use config::set_persisted_mode;
+pub use config::{TelemetryConfig, TelemetryMode, is_opted_out, resolve_config};
 #[cfg(test)]
 pub use exporter::Transport;
 #[cfg(test)]

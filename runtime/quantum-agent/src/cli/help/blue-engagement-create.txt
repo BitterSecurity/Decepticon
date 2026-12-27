@@ -1,0 +1,14 @@
+usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]
+                              [--rules RULES]
+                              [--watch-interval WATCH_INTERVAL]
+                              [--watch-batch WATCH_BATCH] [--dry-run]
+
+options:
+  -h, --help            show this help message and exit
+  --label LABEL
+  --target TARGET       local upstream, e.g. 127.0.0.1:3000
+  --logs LOGS           absolute host log directory to tail
+  --rules RULES         rule file relative to the Blue workspace
+  --watch-interval WATCH_INTERVAL
+  --watch-batch WATCH_BATCH
+  --dry-run             print the resolved config without writing

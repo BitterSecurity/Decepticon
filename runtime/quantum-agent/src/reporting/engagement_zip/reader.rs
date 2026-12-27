@@ -63,12 +63,14 @@ fn until_nul(name: &str) -> String {
     name.split('\0').next().unwrap_or("").into()
 }
 
-struct Entry {
+pub(crate) struct Entry {
     /// Name as stored, which the local header must repeat.
     stored_name: String,
     name: String,
     flags: u16,
     method: u16,
+    /// Unix type and permission bits.
+    mode: u32,
     crc: u32,
     compressed: u64,
     size: u64,
@@ -85,7 +87,7 @@ struct Directory {
     offset: i128,
 }
 
-pub(super) struct Archive {
+pub(crate) struct Archive {
     file: File,
     entries: Vec<Entry>,
 }
@@ -211,6 +213,7 @@ fn central_entry(data: &mut &[u8]) -> Result<(Entry, u64), ExportError> {
         stored_name,
         flags,
         method: u16_at(fixed, 10),
+        mode: u32_at(fixed, 38) >> 16,
         crc: u32_at(fixed, 16),
         compressed: u32_at(fixed, 20).into(),
         size: u32_at(fixed, 24).into(),
@@ -282,7 +285,15 @@ impl Entry {
         Ok(())
     }
 
-    fn is_dir(&self) -> bool {
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub(crate) fn mode(&self) -> u32 {
+        self.mode
+    }
+
+    pub(crate) fn is_dir(&self) -> bool {
         self.name.ends_with('/')
     }
 }
@@ -341,7 +352,7 @@ fn normalize(path: &str) -> String {
 }
 
 impl Archive {
-    pub(super) fn open(path: &Path) -> Result<Self, ExportError> {
+    pub(crate) fn open(path: &Path) -> Result<Self, ExportError> {
         if path.is_dir() {
             return Err(failure(
                 "IsADirectoryError",
@@ -377,9 +388,13 @@ impl Archive {
         Ok(Self { file, entries })
     }
 
+    pub(crate) fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
     /// Extracts every entry below `target`. Of entries with one name, the last
     /// one is written.
-    pub(super) fn extract_all(mut self, target: &str) -> Result<(), ExportError> {
+    pub(crate) fn extract_all(mut self, target: &str) -> Result<(), ExportError> {
         let last: HashMap<&str, usize> = self
             .entries
             .iter()
@@ -397,7 +412,7 @@ impl Archive {
         Ok(())
     }
 
-    fn extract(&mut self, index: usize, target: &str) -> Result<(), ExportError> {
+    pub(crate) fn extract(&mut self, index: usize, target: &str) -> Result<(), ExportError> {
         let entry = &self.entries[index];
         let parts = safe_parts(&entry.name, cfg!(windows));
         if parts.is_empty() && !entry.is_dir() {

@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
+
+use crate::reporting::export::{ExportError, mkdir_p, os_error};
 
 const TRUTHY: &[&str] = &["1", "true", "yes", "on"];
 const OS_FAMILIES: &[&str] = &["linux", "darwin", "windows"];
@@ -15,7 +17,14 @@ pub enum TelemetryMode {
 }
 
 impl TelemetryMode {
-    fn parse(raw: &str) -> Option<Self> {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Basic => "basic",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "off" => Some(Self::Off),
             "basic" | "research" => Some(Self::Basic),
@@ -90,6 +99,39 @@ pub fn is_opted_out(env: &HashMap<String, String>) -> bool {
 pub fn persisted_mode(env: &HashMap<String, String>) -> Option<TelemetryMode> {
     let raw = fs::read_to_string(mode_file(env)).ok()?;
     TelemetryMode::parse(&raw)
+}
+
+fn write_state(path: &Path, text: &str) -> Result<(), ExportError> {
+    if let Some(parent) = path.parent() {
+        mkdir_p(parent)?;
+    }
+    fs::write(path, text).map_err(|error| os_error(path, error))
+}
+
+fn remove_if_present(path: &Path) -> Result<(), ExportError> {
+    if path.exists() {
+        fs::remove_file(path).map_err(|error| os_error(path, error))?;
+    }
+    Ok(())
+}
+
+/// Saves an explicit consent choice. `Off` leaves the opt-out marker and no
+/// mode; `Basic` leaves the mode and no marker.
+pub(crate) fn set_persisted_mode(
+    mode: TelemetryMode,
+    env: &HashMap<String, String>,
+) -> Result<(), ExportError> {
+    let (marker, file) = (opt_out_marker(env), mode_file(env));
+    match mode {
+        TelemetryMode::Off => {
+            write_state(&marker, "opted out\n")?;
+            remove_if_present(&file)
+        }
+        TelemetryMode::Basic => {
+            remove_if_present(&marker)?;
+            write_state(&file, mode.as_str())
+        }
+    }
 }
 
 pub fn resolve_mode(env: &HashMap<String, String>) -> TelemetryMode {

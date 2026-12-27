@@ -1,0 +1,4337 @@
+{
+ "recorded_with": "argparse of Python 3.13.18",
+ "zip": [
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: the following arguments are required: command\n"
+  },
+  {
+   "args": [
+    "-h"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli zip [-h] {export,import} ...\n\nPackage and restore Decepticon engagement workspaces.\n\npositional arguments:\n  {export,import}\n    export         Zip an engagement directory into a portable .zip archive.\n    import         Restore an exported engagement .zip under a workspace.\n\noptions:\n  -h, --help       show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "a",
+    "--force=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --force: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [
+    "nope"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: 'nope' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "export",
+    "-h"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\n\npositional arguments:\n  engagement_id         Engagement identifier; the directory\n                        <workspace>/engagements/<id> is archived.\n\noptions:\n  -h, --help            show this help message and exit\n  --workspace WORKSPACE\n                        Workspace root containing the engagements/ directory.\n                        Defaults to $DECEPTICON_ENGAGEMENT_WORKSPACE.\n  --output, -o OUTPUT   Destination path for the .zip archive.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--",
+    "export",
+    "x",
+    "-o",
+    "y"
+   ],
+   "values": {
+    "command": "export",
+    "engagement_id": "x",
+    "output": "y"
+   }
+  },
+  {
+   "args": [
+    "export",
+    "x",
+    "-oy",
+    "extra"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: extra\n"
+  },
+  {
+   "args": [
+    "import",
+    "-1.5",
+    "--force",
+    "-.5",
+    "--ou"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -.5 --ou\n"
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "export",
+    "--force",
+    "-o",
+    "it's",
+    "--output",
+    "-.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "import",
+    "-ot",
+    "--for=1",
+    "--workspace",
+    "\n"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --force: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace",
+    "-1.5",
+    "--out=1",
+    "--workspace=caf\u00e9",
+    "--output=deep"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "deep",
+    "-3",
+    "-o",
+    "deep",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: 'deep' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "--force",
+    "",
+    " 7 "
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: '' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "export",
+    "nan",
+    "--f=1",
+    "-o=x",
+    "caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --f=1 caf\u00e9\n"
+  },
+  {
+   "args": [
+    "export",
+    "--output",
+    "1e3",
+    "-z",
+    "--force=1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "export",
+    "-o",
+    "--output",
+    "+4",
+    "--workspace",
+    "3",
+    "--fo=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o",
+    "--bogus"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: the following arguments are required: archive\n"
+  },
+  {
+   "args": [
+    "deep",
+    "--workspace",
+    "it's",
+    "-o=x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: 'deep' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "import",
+    "--workspace",
+    "-z",
+    "-1.5",
+    "it's",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "-o",
+    " 7 ",
+    "standard",
+    "--output",
+    "-o",
+    "deep"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "import"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: the following arguments are required: archive\n"
+  },
+  {
+   "args": [
+    "export",
+    "-o",
+    "",
+    "-.5"
+   ],
+   "values": {
+    "command": "export",
+    "output": "",
+    "engagement_id": "-.5"
+   }
+  },
+  {
+   "args": [
+    "export",
+    "--workspace",
+    "1e3",
+    "--output",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace",
+    "-",
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "export",
+    "\n"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "nan",
+    "-ov"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -ov\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: the following arguments are required: command\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace",
+    "+4",
+    "--force",
+    "--output=1e3",
+    "/abs/x.zip",
+    "--output",
+    "\n"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --force\n"
+  },
+  {
+   "args": [
+    "export",
+    "it's",
+    "caf\u00e9",
+    "--workspace=--a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "--output",
+    "+4",
+    "-onv",
+    "caf\u00e9",
+    "-o",
+    "-o",
+    "3",
+    "--workspace",
+    "nan"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --output -onv caf\u00e9 -o -o 3\n"
+  },
+  {
+   "args": [
+    "import",
+    "caf\u00e9",
+    "-1.5",
+    "--outp=1",
+    "+4"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -1.5 --outp=1 +4\n"
+  },
+  {
+   "args": [
+    "import",
+    "--force",
+    "deep",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --output\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o",
+    "-ov",
+    "caf\u00e9",
+    "--workspace",
+    "--a b",
+    "--workspace",
+    "caf\u00e9",
+    "-ov"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o -ov -ov\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o",
+    "a=b",
+    "-o=x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o -o=x\n"
+  },
+  {
+   "args": [
+    "export",
+    "-.5",
+    "--output",
+    "-o",
+    "it's",
+    "--",
+    "--output",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "import"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: the following arguments are required: archive\n"
+  },
+  {
+   "args": [
+    "export",
+    "--output",
+    "--a b",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "export",
+    "--output",
+    "",
+    "-a b",
+    "--force",
+    "--workspace",
+    " 7 ",
+    "--output",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --force\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o",
+    "-",
+    "-",
+    "-o",
+    "--a b",
+    "--workspace",
+    "a b",
+    "it's",
+    "--workspace",
+    "it's"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o - -o --a b it's\n"
+  },
+  {
+   "args": [
+    "--force",
+    "a b",
+    "--workspace",
+    "-.5",
+    "--",
+    "",
+    "-o",
+    "nan"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: 'a b' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "-o",
+    "caf\u00e9",
+    "--force",
+    "1__0",
+    "--output",
+    "3",
+    "-o",
+    "--a b",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: 'caf\u00e9' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o",
+    "--output",
+    "+4",
+    "-o=-a b",
+    "--workspace",
+    " 7 ",
+    "--workspace",
+    "a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o --output -o=-a b\n"
+  },
+  {
+   "args": [
+    "export",
+    "--for",
+    "standard",
+    "-ot",
+    "-3",
+    "-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --for -3 -a b\n"
+  },
+  {
+   "args": [
+    "import",
+    "--workspace",
+    "-o",
+    "1__0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace",
+    "--a b",
+    "deep",
+    "--workspace",
+    "a=b",
+    "-1.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o",
+    "deep",
+    "--workspace",
+    "+4"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o\n"
+  },
+  {
+   "args": [
+    "import",
+    "--workspace=/abs/x.zip",
+    "-a b"
+   ],
+   "values": {
+    "command": "import",
+    "workspace": "/abs/x.zip",
+    "archive": "-a b"
+   }
+  },
+  {
+   "args": [
+    "--output",
+    "-3",
+    "-ov"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: '-3' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "import",
+    "3",
+    "1e3",
+    "-o"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: 1e3 -o\n"
+  },
+  {
+   "args": [
+    "export",
+    "--output",
+    " 7 ",
+    "-o=x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "export",
+    "+4",
+    "--force",
+    "nan",
+    "a=b",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "-o=x",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace",
+    "a=b",
+    "--output",
+    "-3",
+    "a=b",
+    "-o",
+    "it's",
+    "3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: 3\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "-o",
+    "+4",
+    "-o=x",
+    "--output",
+    "deep",
+    "\n",
+    "-onv"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: '+4' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "import",
+    "--forc"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: the following arguments are required: archive\n"
+  },
+  {
+   "args": [
+    "import",
+    "-on",
+    "--force",
+    "3",
+    "--workspace",
+    "standard",
+    "-a b",
+    "--force",
+    "standard"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -on -a b standard\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace",
+    "-o",
+    "-.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "--output",
+    "",
+    "--force",
+    "standard",
+    "-",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "--worksp",
+    "--output",
+    "a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "import"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "export",
+    "--output",
+    "1__0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "export",
+    "-o",
+    "--output=standard",
+    "--works"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "--force",
+    "--force",
+    "1_0",
+    "--force=+4",
+    "--workspace",
+    "-o",
+    "x",
+    "a b",
+    "import"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: '1_0' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "import",
+    "--force",
+    "-",
+    "-o",
+    "--force",
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o x\n"
+  },
+  {
+   "args": [
+    "import",
+    "--workspace",
+    "\n",
+    "--works=1",
+    "--workspace",
+    "caf\u00e9",
+    "--workspace",
+    "1__0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: the following arguments are required: archive\n"
+  },
+  {
+   "args": [
+    "export",
+    "--output",
+    "1_0",
+    "--output",
+    "-.5",
+    "--output",
+    "--force"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "x",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "--output",
+    "--output",
+    "/abs/x.zip"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --output --output\n"
+  },
+  {
+   "args": [
+    "-.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: '-.5' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspac=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o-",
+    "--force",
+    "it's",
+    ""
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o- \n"
+  },
+  {
+   "args": [
+    "export",
+    "-o",
+    "nan",
+    "1__0"
+   ],
+   "values": {
+    "command": "export",
+    "output": "nan",
+    "engagement_id": "1__0"
+   }
+  },
+  {
+   "args": [
+    "--output",
+    "-",
+    "--output",
+    "\n",
+    "-1.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: '-' (choose from 'export', 'import')\n"
+  },
+  {
+   "args": [
+    "import"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: the following arguments are required: archive\n"
+  },
+  {
+   "args": [
+    "import",
+    "--workspace=",
+    "--force",
+    "--a b"
+   ],
+   "values": {
+    "command": "import",
+    "workspace": "",
+    "force": true,
+    "archive": "--a b"
+   }
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "-o",
+    "3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: -o\n"
+  },
+  {
+   "args": [
+    "export",
+    "1_0",
+    "--force",
+    "a b",
+    "1e3",
+    "--output",
+    "caf\u00e9",
+    "-o",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --force a b 1e3\n"
+  },
+  {
+   "args": [
+    "import",
+    "-a b",
+    "--workspace",
+    "a=b",
+    "--workspace",
+    "/abs/x.zip",
+    "--ou",
+    "-o",
+    "3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: unrecognized arguments: --ou -o 3\n"
+  },
+  {
+   "args": [
+    "import",
+    "--work",
+    "a=b",
+    "--workspace",
+    "-h"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "import",
+    "--workspac",
+    "--force=a b",
+    "-o= 7 ",
+    "--force",
+    "--workspace",
+    "-3",
+    "-ovt"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspa=1",
+    "-o",
+    "/abs/x.zip",
+    "/abs/x.zip"
+   ],
+   "values": {
+    "command": "export",
+    "workspace": "1",
+    "output": "/abs/x.zip",
+    "engagement_id": "/abs/x.zip"
+   }
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "--workspace",
+    "--force",
+    "standard",
+    "-ov"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace=x",
+    "--outp",
+    "-o",
+    "-o=/abs/x.zip",
+    "--fo"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "export",
+    "--force=3",
+    "-o",
+    "\n",
+    "--output",
+    "--output=-",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: argument --output/-o: expected one argument\n"
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "import",
+    "-1.5",
+    "--output",
+    "--workspace",
+    "x",
+    "-o",
+    "standard",
+    "--force=-1.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\ndecepticon-cli zip import: error: argument --force: ignored explicit argument '-1.5'\n"
+  },
+  {
+   "args": [
+    "export"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: engagement_id, --output/-o\n"
+  },
+  {
+   "args": [
+    "export",
+    "--workspace=a b",
+    "deep",
+    "--force",
+    "1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "export",
+    "-.5",
+    "--a b",
+    "--forc",
+    "--force",
+    "a=b",
+    "--workspace",
+    "--force=-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "export",
+    "--force",
+    "--force",
+    "/abs/x.zip",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\ndecepticon-cli zip export: error: the following arguments are required: --output/-o\n"
+  },
+  {
+   "args": [
+    "-a b",
+    "--works",
+    "-o",
+    "a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli zip [-h] {export,import} ...\ndecepticon-cli zip: error: argument command: invalid choice: '-a b' (choose from 'export', 'import')\n"
+  }
+ ],
+ "view": [
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "a",
+    "b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: b\n"
+  },
+  {
+   "args": [
+    "--port",
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: 'x'\n"
+  },
+  {
+   "args": [
+    "--",
+    "-x"
+   ],
+   "values": {
+    "workspace": "-x"
+   }
+  },
+  {
+   "args": [
+    "--port",
+    "-1"
+   ],
+   "values": {
+    "port": "-1"
+   }
+  },
+  {
+   "args": [
+    "--no-open",
+    "ws"
+   ],
+   "values": {
+    "no_open": true,
+    "workspace": "ws"
+   }
+  },
+  {
+   "args": [
+    "--no",
+    "--js"
+   ],
+   "values": {
+    "no_open": true,
+    "json": true
+   }
+  },
+  {
+   "args": [
+    "--host",
+    "--host",
+    "1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --host: expected one argument\n"
+  },
+  {
+   "args": [
+    "--no-open",
+    "--json",
+    "--n=1",
+    "--json"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --no-open: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [
+    "-zq",
+    "--port",
+    "deep",
+    "a=b",
+    "--json=a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: 'deep'\n"
+  },
+  {
+   "args": [
+    "-hn",
+    "--port",
+    "-1.5",
+    "--no-open=3",
+    "+4"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--port",
+    "\n",
+    "-3",
+    "--host",
+    "-3",
+    "--json"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '\\n'\n"
+  },
+  {
+   "args": [
+    "--host",
+    "nan",
+    "--json",
+    "1e3",
+    "--ho",
+    "--host",
+    "--no-open=\n",
+    "-hvt"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --host: expected one argument\n"
+  },
+  {
+   "args": [
+    "--host",
+    "1_0",
+    "/abs/x.zip",
+    "--bogus=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: --bogus=1\n"
+  },
+  {
+   "args": [
+    "--ho=1",
+    "-1.5",
+    "/abs/x.zip"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: /abs/x.zip\n"
+  },
+  {
+   "args": [
+    "--host=a=b",
+    "--no-open",
+    "a=b",
+    "1__0",
+    "--no-open",
+    "standard",
+    "--host",
+    "-.5",
+    "--a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: 1__0 standard --a b\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "/abs/x.zip",
+    "-hq",
+    "-hv"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--bogus=1",
+    "--json=x",
+    "--json",
+    "\n",
+    "--port",
+    ""
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --json: ignored explicit argument 'x'\n"
+  },
+  {
+   "args": [
+    "--port=a b",
+    "-",
+    "-hv",
+    "-h=x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: 'a b'\n"
+  },
+  {
+   "args": [
+    "--host",
+    "--host",
+    "+4",
+    "--json",
+    "--host",
+    "--port=it's"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --host: expected one argument\n"
+  },
+  {
+   "args": [
+    "--host",
+    "--host",
+    "/abs/x.zip",
+    "--json",
+    "3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --host: expected one argument\n"
+  },
+  {
+   "args": [
+    "--json",
+    "--no-open=-",
+    "--no-open",
+    "1e3",
+    "--json",
+    "1__0",
+    "-1.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --no-open: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "--he"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--host",
+    "a=b",
+    "-1.5",
+    "--host",
+    "1_0",
+    "--no-open=/abs/x.zip",
+    "--no-open",
+    "standard"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --no-open: ignored explicit argument '/abs/x.zip'\n"
+  },
+  {
+   "args": [
+    "--host",
+    "+4"
+   ],
+   "values": {
+    "host": "+4"
+   }
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "-a b",
+    "--json",
+    "caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: caf\u00e9\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "standard",
+    "--he",
+    "--no-open",
+    "\n",
+    "-"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "-h-",
+    "--no-open",
+    " 7 ",
+    "--host",
+    "deep"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "--",
+    "--host",
+    "1__0",
+    "a b",
+    "/abs/x.zip",
+    "--j=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: 1__0 a b /abs/x.zip --j=1\n"
+  },
+  {
+   "args": [
+    "--host",
+    "--a b",
+    "--json=-3",
+    "--no-open=caf\u00e9",
+    "--json"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --json: ignored explicit argument '-3'\n"
+  },
+  {
+   "args": [
+    "--json",
+    "-",
+    "--port",
+    "x",
+    "--host=-.5",
+    "nan",
+    "--no-open",
+    "-.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: 'x'\n"
+  },
+  {
+   "args": [
+    "--a b",
+    "caf\u00e9",
+    "--no-open",
+    "it's"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: caf\u00e9 it's\n"
+  },
+  {
+   "args": [
+    "-1.5"
+   ],
+   "values": {
+    "workspace": "-1.5"
+   }
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--a b",
+    "--json",
+    "a=b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: a=b\n"
+  },
+  {
+   "args": [
+    "--host=x",
+    "--json",
+    "--a b",
+    "--json"
+   ],
+   "values": {
+    "host": "x",
+    "json": true,
+    "workspace": "--a b"
+   }
+  },
+  {
+   "args": [
+    "--json",
+    "--no-open",
+    "it's"
+   ],
+   "values": {
+    "json": true,
+    "no_open": true,
+    "workspace": "it's"
+   }
+  },
+  {
+   "args": [
+    "--no-open",
+    "",
+    "--p",
+    "--no-open",
+    "",
+    "--no-open",
+    "--no-open",
+    "caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "--host=1_0",
+    "--host",
+    "1e3",
+    "--json=/abs/x.zip",
+    "--json",
+    "standard"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --json: ignored explicit argument '/abs/x.zip'\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--bogus",
+    "--port",
+    "standard",
+    "/abs/x.zip",
+    "--host",
+    "-.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: 'standard'\n"
+  },
+  {
+   "args": [
+    "nan",
+    "-a b",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: -a b -\n"
+  },
+  {
+   "args": [
+    "-",
+    "--host",
+    "--a b",
+    "-3",
+    "--port",
+    " 7 ",
+    "-.5",
+    "a=b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: -3 -.5 a=b\n"
+  },
+  {
+   "args": [
+    " 7 ",
+    "--json",
+    "/abs/x.zip"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: /abs/x.zip\n"
+  },
+  {
+   "args": [
+    "--host",
+    "-3",
+    "/abs/x.zip"
+   ],
+   "values": {
+    "host": "-3",
+    "workspace": "/abs/x.zip"
+   }
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--host",
+    "+4",
+    "--port=it's"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: \"it's\"\n"
+  },
+  {
+   "args": [
+    "\n",
+    "--host",
+    "1e3"
+   ],
+   "values": {
+    "workspace": "\n",
+    "host": "1e3"
+   }
+  },
+  {
+   "args": [
+    "1_0",
+    "1e3",
+    "--port",
+    "--port",
+    "--json",
+    "--port",
+    "/abs/x.zip"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "-z",
+    "--json",
+    "3",
+    "--json",
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: -z x\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--port"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "--p",
+    "--json",
+    "1e3",
+    "+4",
+    "a=b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "--no-open",
+    "1_0",
+    "--port",
+    "--port"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "--port",
+    " 7 ",
+    "--js=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --json: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [
+    "--no-open",
+    " 7 ",
+    "--port=1_0",
+    "-hv",
+    "--ho=1",
+    "--port=it's",
+    "--hos=1"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--port",
+    "3",
+    "--port",
+    "\n",
+    "--json"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '\\n'\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--host=-3",
+    "--host",
+    " 7 "
+   ],
+   "values": {
+    "host": " 7 "
+   }
+  },
+  {
+   "args": [
+    "+4",
+    "--host",
+    "--a b",
+    "--host",
+    "-"
+   ],
+   "values": {
+    "workspace": "+4",
+    "host": "-"
+   }
+  },
+  {
+   "args": [
+    "--no-open",
+    "1__0"
+   ],
+   "values": {
+    "no_open": true,
+    "workspace": "1__0"
+   }
+  },
+  {
+   "args": [
+    "--port",
+    "1e3",
+    "/abs/x.zip",
+    "--no-open",
+    "1e3",
+    "-1.5",
+    "a=b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '1e3'\n"
+  },
+  {
+   "args": [
+    "--host",
+    "it's"
+   ],
+   "values": {
+    "host": "it's"
+   }
+  },
+  {
+   "args": [
+    "--port",
+    "\n",
+    "-1.5",
+    "--no-open",
+    "-a b",
+    "--json",
+    "caf\u00e9",
+    "-hn"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '\\n'\n"
+  },
+  {
+   "args": [
+    "x",
+    "--port=\n",
+    "-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '\\n'\n"
+  },
+  {
+   "args": [
+    "--host",
+    " 7 ",
+    "--host",
+    "a=b",
+    "--port",
+    "nan",
+    "--json"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: 'nan'\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--host",
+    "nan",
+    "--host",
+    "x",
+    "--no-open",
+    "",
+    "-1.5",
+    "--port",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: -1.5\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "-h-",
+    "--json",
+    "deep",
+    "--port",
+    "--host",
+    "nan",
+    "--no-open",
+    "1e3",
+    "--port=1__0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "-3",
+    "--port",
+    "-",
+    "-hn"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '-'\n"
+  },
+  {
+   "args": [
+    "--json",
+    "3",
+    "--jso=1",
+    "+4",
+    "-zq"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --json: ignored explicit argument '1'\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--host",
+    "-",
+    "--no-open",
+    "3",
+    "--host=+4"
+   ],
+   "values": {
+    "host": "+4",
+    "no_open": true,
+    "workspace": "3"
+   }
+  },
+  {
+   "args": [
+    "-hq",
+    "--json",
+    "--json"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "3",
+    "--json",
+    " 7 ",
+    "--port",
+    "-a b",
+    "--host",
+    "-a b",
+    "-ht"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '-a b'\n"
+  },
+  {
+   "args": [
+    "-zq",
+    "--no-open",
+    "x",
+    "--port",
+    "-a b",
+    "+4",
+    "--host",
+    "a=b",
+    "--json",
+    "a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '-a b'\n"
+  },
+  {
+   "args": [
+    "--port",
+    "--json",
+    "--po",
+    "--port",
+    "--por=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "/abs/x.zip",
+    "--json",
+    "1e3",
+    "--port",
+    "--a b",
+    "--no-open",
+    " 7 ",
+    "--hos=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: invalid int value: '--a b'\n"
+  },
+  {
+   "args": [
+    "-h=x",
+    "--",
+    "--js=1",
+    "--a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument -h/--help: ignored explicit argument 'x'\n"
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "--json=\n",
+    "--no-open",
+    "--he"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --json: ignored explicit argument '\\n'\n"
+  },
+  {
+   "args": [
+    "-hn",
+    "--no-open",
+    "it's"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": ""
+  },
+  {
+   "args": [],
+   "values": {}
+  },
+  {
+   "args": [
+    "-z",
+    "1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: -z\n"
+  },
+  {
+   "args": [
+    "/abs/x.zip",
+    "--port",
+    "--hos",
+    "--port",
+    "--no-open=a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --port: expected one argument\n"
+  },
+  {
+   "args": [
+    "--",
+    "--json",
+    "a=b",
+    "--json"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: unrecognized arguments: a=b --json\n"
+  },
+  {
+   "args": [
+    "-h-",
+    "--no-open=-a b",
+    "--js"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "--host",
+    "-3"
+   ],
+   "values": {
+    "host": "-3"
+   }
+  },
+  {
+   "args": [
+    "+4",
+    "--host",
+    "a=b",
+    "--no-open=nan",
+    "--no-open",
+    "a=b",
+    "--json",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\ndecepticon-cli view: error: argument --no-open: ignored explicit argument 'nan'\n"
+  }
+ ],
+ "export-transcript": [
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "a"
+   ],
+   "values": {
+    "engagement_id": "a"
+   }
+  },
+  {
+   "args": [
+    "-1"
+   ],
+   "values": {
+    "engagement_id": "-1"
+   }
+  },
+  {
+   "args": [
+    "--w",
+    "x",
+    "id"
+   ],
+   "values": {
+    "workspace": "x",
+    "engagement_id": "id"
+   }
+  },
+  {
+   "args": [
+    "--workspace",
+    "deep",
+    "--workspace",
+    " 7 ",
+    "--workspace=-.5",
+    "--workspac=1",
+    "--output",
+    "deep"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--he",
+    "--work=1",
+    "-",
+    "--output",
+    "--output"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "-hv",
+    "--workspace",
+    "-",
+    "--wo",
+    "--output",
+    "--output=/abs/x.zip",
+    "--workspace",
+    "3"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "standard",
+    "--output",
+    "a b",
+    "--workspace",
+    "1e3"
+   ],
+   "values": {
+    "engagement_id": "standard",
+    "output": "a b",
+    "workspace": "1e3"
+   }
+  },
+  {
+   "args": [
+    "--workspace",
+    "1e3",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output",
+    "-1.5",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "--workspace=a=b",
+    "-hq"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--workspace=",
+    "--output=1e3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "\n",
+    "1e3"
+   ],
+   "values": {
+    "output": "\n",
+    "engagement_id": "1e3"
+   }
+  },
+  {
+   "args": [
+    "--workspace",
+    "a=b",
+    "--workspace",
+    "--output",
+    "deep",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--workspace=standard"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--workspace=3",
+    "-3",
+    "--output=x"
+   ],
+   "values": {
+    "workspace": "3",
+    "engagement_id": "-3",
+    "output": "x"
+   }
+  },
+  {
+   "args": [
+    "--workspace",
+    "a=b",
+    "--outp=1",
+    "--output=deep",
+    "-ht",
+    "--outp=1",
+    "x"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "-ht"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--output",
+    "standard",
+    "--output=+4",
+    "--output",
+    "1_0",
+    "--output",
+    "a=b",
+    "--output",
+    "\n",
+    "--output",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "+4",
+    "nan",
+    "--o=1",
+    "--workspace",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output",
+    "--workspace",
+    "+4",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output",
+    "-a b",
+    "--output",
+    "\n"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--worksp=1",
+    "--workspace",
+    "-",
+    "--output=it's",
+    "--output",
+    "x",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output",
+    "deep",
+    "--ou",
+    "--output",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output",
+    "-.5",
+    "--workspace",
+    " 7 ",
+    "1_0",
+    "--he",
+    "+4"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--ou=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "-.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "deep",
+    "--workspace",
+    "1_0",
+    "--output",
+    "--a b",
+    "--output",
+    "-3",
+    "--workspace",
+    "--a b",
+    "--output",
+    "-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "1__0",
+    "--a b",
+    "1e3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: unrecognized arguments: 1e3\n"
+  },
+  {
+   "args": [
+    "--output",
+    "1_0",
+    "--workspace",
+    "\n",
+    "--workspace",
+    "1e3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "a=b",
+    "-h=x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument -h/--help: ignored explicit argument 'x'\n"
+  },
+  {
+   "args": [
+    "--output",
+    "--a b",
+    "deep",
+    "--work=1",
+    "--out=1",
+    "--output",
+    "--output",
+    "--a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output=nan",
+    "1__0",
+    "--output",
+    "+4",
+    "--output",
+    "standard",
+    "-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: unrecognized arguments: -a b\n"
+  },
+  {
+   "args": [
+    "--o",
+    "-hvt",
+    "-3",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "+4",
+    "--workspace",
+    " 7 ",
+    "--workspace",
+    "standard",
+    "-hnv",
+    "--o=1"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "deep",
+    "--w=1",
+    "--output",
+    "-.5"
+   ],
+   "values": {
+    "engagement_id": "deep",
+    "workspace": "1",
+    "output": "-.5"
+   }
+  },
+  {
+   "args": [
+    "--works=1",
+    "-1.5",
+    "--output",
+    "-"
+   ],
+   "values": {
+    "workspace": "1",
+    "engagement_id": "-1.5",
+    "output": "-"
+   }
+  },
+  {
+   "args": [
+    "--output",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output=-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "-h=x",
+    "--workspa",
+    "1e3",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument -h/--help: ignored explicit argument 'x'\n"
+  },
+  {
+   "args": [
+    "--output",
+    "--workspace",
+    "+4",
+    "--output",
+    "--output=standard",
+    "--workspace",
+    "/abs/x.zip"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "-h-",
+    "--workspace",
+    "--workspace",
+    "a b",
+    "--output",
+    "3",
+    "-hvt"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "--output=caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "-zq"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "1__0",
+    "-hvt"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--output",
+    "-1.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "-h=x",
+    "--output",
+    "--output",
+    "nan",
+    "-hv",
+    "--workspace=-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument -h/--help: ignored explicit argument 'x'\n"
+  },
+  {
+   "args": [
+    "3",
+    "-",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output",
+    "--a b",
+    "caf\u00e9",
+    "--output",
+    "--a b"
+   ],
+   "values": {
+    "output": "--a b",
+    "engagement_id": "caf\u00e9"
+   }
+  },
+  {
+   "args": [
+    "-.5",
+    " 7 ",
+    "--workspace",
+    "1_0",
+    "--workspace= 7 ",
+    "--workspace",
+    "a=b",
+    ""
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: unrecognized arguments:  7  \n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    " 7 ",
+    "\n",
+    "--output",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "-.5"
+   ],
+   "values": {
+    "engagement_id": "-.5"
+   }
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--workspace=--a b",
+    "--workspace",
+    "--a b",
+    "\n",
+    "--workspace",
+    "a b",
+    "--workspace=a=b"
+   ],
+   "values": {
+    "workspace": "a=b",
+    "engagement_id": "\n"
+   }
+  },
+  {
+   "args": [
+    "--workspace",
+    "-a b",
+    "-hq",
+    "--output",
+    "1_0",
+    "deep",
+    "--output"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--output",
+    "standard",
+    "--workspace",
+    " 7 ",
+    "--output",
+    "a b",
+    "-hq",
+    "-"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--workspac"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    " 7 ",
+    "--workspace",
+    "--output",
+    "it's"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "caf\u00e9",
+    "-.5"
+   ],
+   "values": {
+    "workspace": "caf\u00e9",
+    "engagement_id": "-.5"
+   }
+  },
+  {
+   "args": [
+    "1_0",
+    "--output=it's"
+   ],
+   "values": {
+    "engagement_id": "1_0",
+    "output": "it's"
+   }
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "1e3",
+    "\n"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: unrecognized arguments: \n\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "/abs/x.zip",
+    "--workspace",
+    "it's",
+    "--"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "1_0",
+    "-1.5",
+    "--workspace",
+    "--workspace",
+    "\n",
+    "-1.5",
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "--output=1__0",
+    "--workspace",
+    "\n",
+    "--bogus"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output=--a b",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "--workspace=x",
+    "\n",
+    "--output",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "-hv"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--output",
+    "-3",
+    "-.5"
+   ],
+   "values": {
+    "output": "-3",
+    "engagement_id": "-.5"
+   }
+  },
+  {
+   "args": [
+    "--workspace",
+    "\n",
+    "--a b"
+   ],
+   "values": {
+    "workspace": "\n",
+    "engagement_id": "--a b"
+   }
+  },
+  {
+   "args": [
+    "--workspace",
+    "",
+    "--workspace=deep",
+    "-h-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "--output=standard",
+    "--workspace",
+    "/abs/x.zip",
+    "x"
+   ],
+   "values": {
+    "output": "standard",
+    "workspace": "/abs/x.zip",
+    "engagement_id": "x"
+   }
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--output",
+    "1e3",
+    "deep"
+   ],
+   "values": {
+    "output": "1e3",
+    "engagement_id": "deep"
+   }
+  },
+  {
+   "args": [
+    "nan",
+    "--output",
+    "nan",
+    "--output",
+    "1_0",
+    "-ht",
+    "--workspace"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--workspace",
+    "3",
+    "--workspace",
+    "--output",
+    "+4",
+    "1e3",
+    "--ou=1",
+    "--output",
+    "-1.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "-3",
+    "1__0",
+    "--workspace",
+    "it's"
+   ],
+   "values": {
+    "workspace": "it's",
+    "engagement_id": "1__0"
+   }
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: the following arguments are required: engagement_id\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "--a b",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --output: expected one argument\n"
+  },
+  {
+   "args": [
+    "-3",
+    "--workspace",
+    "-ht",
+    "--output"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  },
+  {
+   "args": [
+    "--workspace",
+    "--workspace"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\ndecepticon-cli export-transcript: error: argument --workspace: expected one argument\n"
+  }
+ ],
+ "blue-engagement": [
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: the following arguments are required: action\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "env",
+    "a",
+    "b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: b\n"
+  },
+  {
+   "args": [
+    "create"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "create",
+    "--label",
+    "a"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --target\n"
+  },
+  {
+   "args": [
+    "create",
+    "--label",
+    "l",
+    "--target",
+    "t",
+    "--watch-interval",
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-interval: invalid float value: 'x'\n"
+  },
+  {
+   "args": [
+    "create",
+    "--watch",
+    "1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: ambiguous option: --watch could match --watch-interval, --watch-batch\n"
+  },
+  {
+   "args": [
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: 'x' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "env",
+    "--target",
+    "-",
+    "+4",
+    "--dry=1",
+    "--label",
+    "x",
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --target +4 --dry=1 --label x x\n"
+  },
+  {
+   "args": [
+    "create",
+    "--label=x",
+    "--rules",
+    "\n"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --target\n"
+  },
+  {
+   "args": [
+    "env",
+    "--watch-interval",
+    "-h5",
+    "--target",
+    "it's"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: the following arguments are required: action\n"
+  },
+  {
+   "args": [
+    "create",
+    "--rules",
+    "--target",
+    "1_0",
+    "-.5",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --rules: expected one argument\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "+4",
+    "a=b",
+    "--dry-run"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: '+4' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "create"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "create"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "create",
+    "--rules",
+    "it's"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "--watch-batch= 7 ",
+    "--watch-batch",
+    "-",
+    "--log=1",
+    "--dry-run",
+    "-.5",
+    "--label",
+    "3",
+    "--dr"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: '--watch-batch= 7 ' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "--rules=+4",
+    "deep"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: 'deep' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "env",
+    "--watch-",
+    "--label",
+    "1_0",
+    "--dry-run",
+    "3",
+    "--a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --watch- --label --dry-run 3 --a b\n"
+  },
+  {
+   "args": [
+    "create",
+    "3",
+    "--dry-run",
+    "it's",
+    "-hvt",
+    "/abs/x.zip",
+    "--rules",
+    "a b"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\n\noptions:\n  -h, --help            show this help message and exit\n  --label LABEL\n  --target TARGET       local upstream, e.g. 127.0.0.1:3000\n  --logs LOGS           absolute host log directory to tail\n  --rules RULES         rule file relative to the Blue workspace\n  --watch-interval WATCH_INTERVAL\n  --watch-batch WATCH_BATCH\n  --dry-run             print the resolved config without writing\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "a=b",
+    "1__0",
+    "--rules",
+    "/abs/x.zip",
+    "-1.5",
+    "--rules",
+    " 7 ",
+    " 7 "
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: 'a=b' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "create",
+    "a=b",
+    "--watch",
+    "--logs",
+    "--log",
+    "3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: ambiguous option: --watch could match --watch-interval, --watch-batch\n"
+  },
+  {
+   "args": [
+    "create",
+    "",
+    "caf\u00e9",
+    "--lab=1",
+    "--watch-batch",
+    "nan",
+    "--ru",
+    ""
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: invalid int value: 'nan'\n"
+  },
+  {
+   "args": [
+    "create",
+    "--logs",
+    "3",
+    "nan",
+    "--watch-batch",
+    "-1.5",
+    "--watch-batch=-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: invalid int value: '-1.5'\n"
+  },
+  {
+   "args": [
+    "env",
+    "caf\u00e9",
+    "deep"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: deep\n"
+  },
+  {
+   "args": [
+    "create",
+    "--watch-batch",
+    "1e3",
+    "--watch-interval",
+    "it's",
+    "--watch-bat=1",
+    "--logs",
+    "1e3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: invalid int value: '1e3'\n"
+  },
+  {
+   "args": [
+    "create",
+    "--rules",
+    "3",
+    "--label",
+    "-1.5",
+    "caf\u00e9",
+    "--target",
+    "-1.5",
+    "--targ",
+    "--logs"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --target: expected one argument\n"
+  },
+  {
+   "args": [
+    "env",
+    "/abs/x.zip",
+    "--dry-run",
+    "1__0",
+    "--rules",
+    "caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --dry-run 1__0 --rules caf\u00e9\n"
+  },
+  {
+   "args": [
+    "create",
+    "a b",
+    "--target",
+    "-3",
+    "--target",
+    " 7 ",
+    "-hnv"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\n\noptions:\n  -h, --help            show this help message and exit\n  --label LABEL\n  --target TARGET       local upstream, e.g. 127.0.0.1:3000\n  --logs LOGS           absolute host log directory to tail\n  --rules RULES         rule file relative to the Blue workspace\n  --watch-interval WATCH_INTERVAL\n  --watch-batch WATCH_BATCH\n  --dry-run             print the resolved config without writing\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "-hvt",
+    "--watch-batch",
+    "+4",
+    "--target",
+    "x",
+    "-1.5",
+    "--label",
+    "a=b",
+    "--watch-batch"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement [-h] {create,env} ...\n\nHeadless Blue engagement configuration surface (``decepticon-cli blue-\nengagement``). ``create`` validates and materializes ``blue.json`` into the\nBlue-owned workspace root (fail-closed, reviewed configuration is never\noverwritten); ``env`` loads the reviewed configuration and emits the sensor\ncompose environment as JSON for client adapters (the TUI's ``/blue up``) so\nthe validation and mapping stay single-sourced in this package.\n\npositional arguments:\n  {create,env}\n    create      materialize blue.json (fail-closed, never overwrites)\n    env         emit the sensor compose environment as JSON\n\noptions:\n  -h, --help    show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "env",
+    "--logs=1e3",
+    "-hv",
+    "1__0",
+    "--dry-run",
+    "-1.5"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "--targ=1",
+    "--dry-run",
+    " 7 ",
+    "--watch-interval",
+    "x",
+    "--target",
+    "--a b",
+    "--target"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: ' 7 ' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "create",
+    "--rules",
+    "--target",
+    "caf\u00e9",
+    " 7 ",
+    "-ht"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --rules: expected one argument\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "create",
+    "--label",
+    "--logs",
+    "/abs/x.zip",
+    "--logs",
+    "-3",
+    "1__0",
+    "caf\u00e9",
+    "-1.5"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --label: expected one argument\n"
+  },
+  {
+   "args": [
+    "create",
+    "--watch-batch",
+    "+4",
+    "--dry-run",
+    "--rules",
+    "+4",
+    "env"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "env",
+    "-hv"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "create",
+    "-h-",
+    "--watch-batch",
+    "",
+    " 7 ",
+    "--watch-batch",
+    ""
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "create",
+    "--dry-run",
+    "a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "env",
+    "--watch-batch",
+    "x",
+    "--label",
+    "x",
+    "--watch-batch=caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --watch-batch --label x --watch-batch=caf\u00e9\n"
+  },
+  {
+   "args": [
+    "create",
+    "--dry-run",
+    "--labe",
+    "1__0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --target\n"
+  },
+  {
+   "args": [
+    "env",
+    "--rules",
+    "+4",
+    "--watch-interval",
+    "1__0",
+    "1e3",
+    "--dry-ru"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --rules --watch-interval 1__0 1e3 --dry-ru\n"
+  },
+  {
+   "args": [
+    "env",
+    "--a b",
+    "--label",
+    "-hvt"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "create",
+    "--wat=1",
+    "-h-",
+    "--rules",
+    "-1.5",
+    "--watch-interval",
+    "-3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: ambiguous option: --wat=1 could match --watch-interval, --watch-batch\n"
+  },
+  {
+   "args": [
+    "-h-",
+    "--label",
+    "a b",
+    "--watch-interval",
+    "-z"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "create",
+    "--watch-interval",
+    "it's",
+    "--label",
+    "1__0",
+    "--dry-run",
+    "-3",
+    "-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-interval: invalid float value: \"it's\"\n"
+  },
+  {
+   "args": [
+    "env",
+    "--label",
+    "it's"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --label\n"
+  },
+  {
+   "args": [
+    "env",
+    "-zq",
+    "1__0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: -zq\n"
+  },
+  {
+   "args": [
+    "create",
+    "1e3",
+    "-ht"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\n\noptions:\n  -h, --help            show this help message and exit\n  --label LABEL\n  --target TARGET       local upstream, e.g. 127.0.0.1:3000\n  --logs LOGS           absolute host log directory to tail\n  --rules RULES         rule file relative to the Blue workspace\n  --watch-interval WATCH_INTERVAL\n  --watch-batch WATCH_BATCH\n  --dry-run             print the resolved config without writing\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "create",
+    "--label",
+    "--dry-run",
+    "1_0",
+    "--la=1",
+    "--target",
+    "deep",
+    "--watch-batch",
+    "-a b"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --label: expected one argument\n"
+  },
+  {
+   "args": [
+    "create",
+    "--logs",
+    "-1.5",
+    "--watch-interval",
+    "it's",
+    "standard",
+    "--label",
+    "standard"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-interval: invalid float value: \"it's\"\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "create",
+    "--rules",
+    "it's",
+    "1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "create",
+    "--label",
+    "x",
+    "--dry-run",
+    "1_0",
+    "--label=deep",
+    "--targe=1",
+    "--label"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --label: expected one argument\n"
+  },
+  {
+   "args": [
+    "create",
+    "-h5",
+    "--watch-interval=1__0"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\n\noptions:\n  -h, --help            show this help message and exit\n  --label LABEL\n  --target TARGET       local upstream, e.g. 127.0.0.1:3000\n  --logs LOGS           absolute host log directory to tail\n  --rules RULES         rule file relative to the Blue workspace\n  --watch-interval WATCH_INTERVAL\n  --watch-batch WATCH_BATCH\n  --dry-run             print the resolved config without writing\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "env",
+    "-h=x",
+    "-",
+    "--logs=caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement env [-h] [target_id]\nblue-engagement env: error: argument -h/--help: ignored explicit argument 'x'\n"
+  },
+  {
+   "args": [
+    "create"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "create",
+    "--bogus",
+    "--watch-bat=1",
+    "--tar",
+    "a=b",
+    "--rules",
+    "-",
+    "-z"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label\n"
+  },
+  {
+   "args": [
+    "create",
+    "--watch-batch",
+    "1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "create",
+    "--watch-interval",
+    "",
+    "a b",
+    "--logs"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-interval: invalid float value: ''\n"
+  },
+  {
+   "args": [
+    "env",
+    "--watch-interval=deep",
+    "--logs=1__0",
+    "/abs/x.zip",
+    "--target",
+    "it's",
+    "\n",
+    "--logs",
+    "1e3"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --watch-interval=deep --logs=1__0 --target it's \n --logs 1e3\n"
+  },
+  {
+   "args": [
+    "create",
+    "--logs",
+    "caf\u00e9",
+    "caf\u00e9",
+    "--wat"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: ambiguous option: --wat could match --watch-interval, --watch-batch\n"
+  },
+  {
+   "args": [
+    "env",
+    "--watch-batch",
+    "--a b",
+    "--logs"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --watch-batch --logs\n"
+  },
+  {
+   "args": [
+    "env",
+    "-a b",
+    "--label",
+    "--target=--a b",
+    "--label=1__0",
+    "--dry-run",
+    "x",
+    "--watch-interval=+4"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --label --target=--a b --label=1__0 --dry-run x --watch-interval=+4\n"
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "create",
+    "--dry-run",
+    "-a b",
+    "--rules",
+    "caf\u00e9"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "--dry-run",
+    "/abs/x.zip",
+    "--rules=a b",
+    "--watch-batch",
+    "--rules",
+    "-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: '/abs/x.zip' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "env",
+    "--dry-run",
+    "-3",
+    "--dr=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --dry-run --dr=1\n"
+  },
+  {
+   "args": [
+    "create"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "create",
+    "--rules",
+    "",
+    "--watch-batch",
+    "1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "create",
+    "--dry-run",
+    "3",
+    "--label=+4",
+    "",
+    "--rules",
+    "/abs/x.zip",
+    "caf\u00e9",
+    "--watch-batch",
+    "standard"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: invalid int value: 'standard'\n"
+  },
+  {
+   "args": [
+    "env",
+    "--dry-run=-1.5",
+    "it's",
+    "--target",
+    "standard",
+    "--dry-run",
+    "a b",
+    "--watch-interval",
+    "-h5"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "env",
+    "--watch-batch",
+    "nan",
+    "-h-"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement env [-h] [target_id]\nblue-engagement env: error: argument -h/--help: ignored explicit argument '-'\n"
+  },
+  {
+   "args": [
+    "create",
+    "--watch-interval",
+    "--target",
+    "deep",
+    "--rules",
+    "x",
+    "--target",
+    "it's",
+    "--watch-batch"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-interval: expected one argument\n"
+  },
+  {
+   "args": [
+    "env",
+    "-h5",
+    "-z",
+    "--watch-batch",
+    "--target"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "create",
+    "--dry-run",
+    "-.5",
+    "a b",
+    "-hnv",
+    "--watch-interval",
+    "",
+    "--label",
+    "x",
+    " 7 "
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\n\noptions:\n  -h, --help            show this help message and exit\n  --label LABEL\n  --target TARGET       local upstream, e.g. 127.0.0.1:3000\n  --logs LOGS           absolute host log directory to tail\n  --rules RULES         rule file relative to the Blue workspace\n  --watch-interval WATCH_INTERVAL\n  --watch-batch WATCH_BATCH\n  --dry-run             print the resolved config without writing\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "create",
+    "--label=-3",
+    "-z",
+    "",
+    "--watch-batch"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: expected one argument\n"
+  },
+  {
+   "args": [
+    "env",
+    "a b",
+    "a=b",
+    " 7 "
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: a=b  7 \n"
+  },
+  {
+   "args": [
+    "env",
+    "--labe=1"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --labe=1\n"
+  },
+  {
+   "args": [
+    "env",
+    "--label",
+    "nan",
+    "--target",
+    "--rules",
+    "--watch-interval=x",
+    "-zq"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --label --target --rules --watch-interval=x -zq\n"
+  },
+  {
+   "args": [
+    "env",
+    "--l=1",
+    "--target",
+    "a b",
+    "--watch-interval",
+    "+4"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --l=1 --target --watch-interval +4\n"
+  },
+  {
+   "args": [
+    "create"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: the following arguments are required: --label, --target\n"
+  },
+  {
+   "args": [
+    "-hnv",
+    "--logs",
+    "a b",
+    "it's",
+    "1_0",
+    "-a b",
+    "--logs",
+    "1e3"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement [-h] {create,env} ...\n\nHeadless Blue engagement configuration surface (``decepticon-cli blue-\nengagement``). ``create`` validates and materializes ``blue.json`` into the\nBlue-owned workspace root (fail-closed, reviewed configuration is never\noverwritten); ``env`` loads the reviewed configuration and emits the sensor\ncompose environment as JSON for client adapters (the TUI's ``/blue up``) so\nthe validation and mapping stay single-sourced in this package.\n\npositional arguments:\n  {create,env}\n    create      materialize blue.json (fail-closed, never overwrites)\n    env         emit the sensor compose environment as JSON\n\noptions:\n  -h, --help    show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "--dry-run",
+    "deep",
+    "--watch-batc=1",
+    "--rules"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: argument action: invalid choice: 'deep' (choose from 'create', 'env')\n"
+  },
+  {
+   "args": [
+    "create",
+    "--target",
+    "-3",
+    "--logs=/abs/x.zip",
+    "--logs",
+    "--label"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --logs: expected one argument\n"
+  },
+  {
+   "args": [
+    "create",
+    "--logs=+4",
+    "--label=",
+    "--target",
+    "deep",
+    "--watch-batch",
+    "--dry-run",
+    "-a b",
+    "--target",
+    ""
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: expected one argument\n"
+  },
+  {
+   "args": [
+    "create",
+    "--logs",
+    "--logs",
+    "a=b",
+    "--rules",
+    "/abs/x.zip",
+    "--dry-run"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --logs: expected one argument\n"
+  },
+  {
+   "args": [
+    "env",
+    "--logs",
+    "--label",
+    "1_0"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement [-h] {create,env} ...\nblue-engagement: error: unrecognized arguments: --logs --label\n"
+  },
+  {
+   "args": [
+    "env",
+    "a=b",
+    "--label",
+    "-1.5",
+    "-hq",
+    "1_0",
+    "--dry-run=x",
+    "--logs"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "env"
+   ],
+   "values": {
+    "action": "env"
+   }
+  },
+  {
+   "args": [
+    "create",
+    "--watch-batch",
+    "nan",
+    "--target",
+    "-.5",
+    "--watch-batch",
+    "--logs",
+    "--watch-interval=nan"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: invalid int value: 'nan'\n"
+  },
+  {
+   "args": [
+    "create",
+    "--watch-batch",
+    "-",
+    "/abs/x.zip",
+    "3",
+    "--rul",
+    "--logs",
+    "a=b",
+    "--dry-run",
+    "/abs/x.zip"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\nblue-engagement create: error: argument --watch-batch: invalid int value: '-'\n"
+  }
+ ]
+}

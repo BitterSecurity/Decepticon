@@ -1,0 +1,11 @@
+usage: decepticon-cli zip [-h] {export,import} ...
+
+Package and restore Decepticon engagement workspaces.
+
+positional arguments:
+  {export,import}
+    export         Zip an engagement directory into a portable .zip archive.
+    import         Restore an exported engagement .zip under a workspace.
+
+options:
+  -h, --help       show this help message and exit

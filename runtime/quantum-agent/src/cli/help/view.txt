@@ -1,0 +1,16 @@
+usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]
+                           [--json]
+                           [workspace]
+
+Open a local read-only dashboard for an engagement workspace.
+
+positional arguments:
+  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,
+               then /workspace).
+
+options:
+  -h, --help   show this help message and exit
+  --host HOST  Bind address (default: 127.0.0.1).
+  --port PORT  Port (0 selects a free port).
+  --no-open    Do not open the browser automatically.
+  --json       Print the connection envelope as JSON.

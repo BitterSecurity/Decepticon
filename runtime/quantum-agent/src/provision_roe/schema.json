@@ -1,0 +1,177 @@
+{
+  "$defs": {
+    "EngagementType": {
+      "enum": [
+        "external",
+        "internal",
+        "hybrid",
+        "assumed-breach",
+        "physical"
+      ],
+      "title": "EngagementType",
+      "type": "string"
+    },
+    "EscalationContact": {
+      "description": "Emergency or escalation contact.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "channel": {
+          "description": "Phone, email, Slack, etc.",
+          "title": "Channel",
+          "type": "string"
+        },
+        "available": {
+          "default": "24/7",
+          "description": "Availability window",
+          "title": "Available",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "channel"
+      ],
+      "title": "EscalationContact",
+      "type": "object"
+    },
+    "ScopeEntry": {
+      "description": "A single in-scope or out-of-scope target.",
+      "properties": {
+        "target": {
+          "description": "Domain, IP range (CIDR), or asset identifier",
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "description": "domain, ip-range, cloud-resource, physical, etc.",
+          "title": "Type",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "type"
+      ],
+      "title": "ScopeEntry",
+      "type": "object"
+    }
+  },
+  "description": "Rules of Engagement \u2014 legally binding scope and boundaries.\n\nChecked at the start of every ralph loop iteration as a guard rail.",
+  "properties": {
+    "engagement_name": {
+      "title": "Engagement Name",
+      "type": "string"
+    },
+    "client": {
+      "title": "Client",
+      "type": "string"
+    },
+    "start_date": {
+      "title": "Start Date",
+      "type": "string"
+    },
+    "end_date": {
+      "title": "End Date",
+      "type": "string"
+    },
+    "engagement_type": {
+      "$ref": "#/$defs/EngagementType"
+    },
+    "testing_window": {
+      "description": "Authorized testing hours, e.g. 'Mon-Fri 09:00-18:00 KST'",
+      "title": "Testing Window",
+      "type": "string"
+    },
+    "in_scope": {
+      "items": {
+        "$ref": "#/$defs/ScopeEntry"
+      },
+      "title": "In Scope",
+      "type": "array"
+    },
+    "out_of_scope": {
+      "items": {
+        "$ref": "#/$defs/ScopeEntry"
+      },
+      "title": "Out Of Scope",
+      "type": "array"
+    },
+    "prohibited_actions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Prohibited Actions",
+      "type": "array"
+    },
+    "permitted_actions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Permitted Actions",
+      "type": "array"
+    },
+    "escalation_contacts": {
+      "items": {
+        "$ref": "#/$defs/EscalationContact"
+      },
+      "title": "Escalation Contacts",
+      "type": "array"
+    },
+    "incident_procedure": {
+      "default": "Stop immediately, document the incident, notify engagement lead within 15 minutes.",
+      "description": "DEPRECATED one-liner \u2014 see plan/abort.json for structured halt-triggers.",
+      "title": "Incident Procedure",
+      "type": "string"
+    },
+    "authorization_reference": {
+      "default": "",
+      "description": "Reference to signed authorization letter or contract",
+      "title": "Authorization Reference",
+      "type": "string"
+    },
+    "data_handling": {
+      "default": "",
+      "description": "DEPRECATED summary \u2014 see plan/data-handling.json for structured fields. Kept as a one-line legacy summary.",
+      "title": "Data Handling",
+      "type": "string"
+    },
+    "cleanup_required": {
+      "default": true,
+      "description": "DEPRECATED flag \u2014 see plan/cleanup.json for the full artifact inventory and removal commands. Kept as a legacy opt-out switch.",
+      "title": "Cleanup Required",
+      "type": "boolean"
+    },
+    "version": {
+      "default": "1.0",
+      "title": "Version",
+      "type": "string"
+    },
+    "last_updated": {
+      "title": "Last Updated",
+      "type": "string"
+    }
+  },
+  "required": [
+    "engagement_name",
+    "client",
+    "start_date",
+    "end_date",
+    "engagement_type",
+    "testing_window"
+  ],
+  "title": "RoE",
+  "type": "object"
+}

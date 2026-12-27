@@ -1,0 +1,14 @@
+usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]
+                                 archive
+
+positional arguments:
+  archive               Path to an engagement .zip produced by `zip export`.
+
+options:
+  -h, --help            show this help message and exit
+  --workspace WORKSPACE
+                        Workspace root to restore into; the engagement lands
+                        under <workspace>/engagements/<id>. Defaults to
+                        $DECEPTICON_ENGAGEMENT_WORKSPACE.
+  --force               Overwrite an existing engagement directory instead of
+                        failing.

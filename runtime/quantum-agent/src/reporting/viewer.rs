@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use super::export::{Json, decode_utf8, dump, mkdir_p, parse_json, write_string};
@@ -327,17 +328,23 @@ async fn bind(host: &str, port: i64) -> Result<Option<TcpListener>, Fail> {
         .map_err(|failed| python_error("OSError", failed.to_string()))
 }
 
-async fn start(workspace: &str, host: &str, port: i64) -> Result<String, Fail> {
-    let refused = || {
-        Ok(error_json(format!(
-            "the viewer only binds loopback addresses, not '{host}'"
-        )))
-    };
+/// Why a viewer for `host` is refused.
+pub(crate) fn refusal(host: &str) -> String {
+    format!("the viewer only binds loopback addresses, not '{host}'")
+}
+
+/// Starts a viewer and gives its task and connection details, or nothing when
+/// `host` is refused.
+pub(crate) async fn launch(
+    workspace: &str,
+    host: &str,
+    port: i64,
+) -> Result<Option<(JoinHandle<()>, Value)>, Fail> {
     if host.is_empty() {
-        return refused();
+        return Ok(None);
     }
     let Some(listener) = bind(host, port).await? else {
-        return refused();
+        return Ok(None);
     };
     let port = listener
         .local_addr()
@@ -349,19 +356,28 @@ async fn start(workspace: &str, host: &str, port: i64) -> Result<String, Fail> {
         token: token.clone(),
     });
     let app = Router::new().fallback(handle).with_state(viewer);
-    // Serves until the process ends, like Python's daemon thread.
-    tokio::spawn(async move {
+    let server = tokio::spawn(async move {
         if let Err(failed) = axum::serve(listener, app).await {
             eprintln!("engagement viewer stopped: {failed}");
         }
     });
-    Ok(pretty(&json!({
+    let details = json!({
         "url": format!("http://{host}:{port}/?token={token}"),
         "host": host,
         "port": port,
         "token": token,
         "workspace": workspace,
-    })))
+    });
+    Ok(Some((server, details)))
+}
+
+/// The tool: its viewer serves until the process ends, like Python's daemon
+/// thread.
+async fn start(workspace: &str, host: &str, port: i64) -> Result<String, Fail> {
+    Ok(match launch(workspace, host, port).await? {
+        Some((_, details)) => pretty(&details),
+        None => error_json(refusal(host)),
+    })
 }
 
 pub fn tools() -> Vec<ToolRef> {

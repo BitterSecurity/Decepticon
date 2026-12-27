@@ -1,0 +1,7 @@
+usage: blue-engagement env [-h] [target_id]
+
+positional arguments:
+  target_id   target id from blue.json (default: the enabled one)
+
+options:
+  -h, --help  show this help message and exit

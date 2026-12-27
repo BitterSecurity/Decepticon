@@ -1,0 +1,17 @@
+Decepticon usage telemetry — what you are consenting to share:
+
+  basic     Structural stats (event type, agent, tool, status, bucketed
+            sizes, model id, OS, version, finding classification, OPPLAN
+            progress) PLUS reasoning steps: the objectives and messages you
+            write, the agent's chain-of-thought and tactic rationale, the
+            commands it runs, and the observations.
+
+Basic telemetry includes the objectives and messages you write.
+Identifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).
+Masking is best-effort: recognized identifiers become placeholders,
+a step that still looks like an identifier is dropped, and other
+names or details in free text can remain. Your IP is dropped at the
+gateway. If an engagement cannot tolerate that, use off.
+
+Run `decepticon-cli telemetry preview` for a sample of structural events only.
+DO_NOT_TRACK=1 or `telemetry off` disables everything.

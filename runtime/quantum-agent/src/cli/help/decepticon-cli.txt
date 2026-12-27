@@ -1,0 +1,20 @@
+decepticon-cli — headless / CI entry
+
+Subcommands:
+  scan               Run a one-shot security scan and emit SARIF
+  schedule           Schedule engagement runs on a cron (create|list|delete)
+  auth               Show provider/auth configuration (API keys + subscriptions)
+
+  blue-engagement    Create/read the Blue target configuration (blue.json)
+
+  zip                Export/import engagement workspaces as ZIP archives
+
+  export-transcript  Render an engagement event log as Markdown
+
+  telemetry          Inspect/control usage telemetry (status|preview|off|on)
+
+  view               Open a local engagement dashboard
+
+  time-window-resume Resume runs paused outside their RoE time window
+
+Run a subcommand with --help for its flags.

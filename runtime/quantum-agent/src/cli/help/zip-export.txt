@@ -1,0 +1,13 @@
+usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT
+                                 engagement_id
+
+positional arguments:
+  engagement_id         Engagement identifier; the directory
+                        <workspace>/engagements/<id> is archived.
+
+options:
+  -h, --help            show this help message and exit
+  --workspace WORKSPACE
+                        Workspace root containing the engagements/ directory.
+                        Defaults to $DECEPTICON_ENGAGEMENT_WORKSPACE.
+  --output, -o OUTPUT   Destination path for the .zip archive.

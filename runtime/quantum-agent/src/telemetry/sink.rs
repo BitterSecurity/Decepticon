@@ -104,6 +104,16 @@ impl TelemetrySink {
         })
     }
 
+    /// The envelope that would be sent for `samples`.
+    pub fn preview(&self, samples: &[Value]) -> Value {
+        let events = samples.iter().filter_map(event_to_tier_a);
+        self.envelope(
+            events
+                .filter(|event| scan_tier_c(event).is_none())
+                .collect(),
+        )
+    }
+
     pub fn record(
         &self,
         event_type: &str,

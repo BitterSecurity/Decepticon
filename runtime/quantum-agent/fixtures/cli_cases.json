@@ -1,0 +1,2015 @@
+{
+ "recorded_with": "python -m decepticon.cli, Python 3.13.18",
+ "cases": [
+  {
+   "name": "no command",
+   "args": [],
+   "code": 0,
+   "stdout": "",
+   "stderr": "decepticon-cli \u2014 headless / CI entry\n\nSubcommands:\n  scan               Run a one-shot security scan and emit SARIF\n  schedule           Schedule engagement runs on a cron (create|list|delete)\n  auth               Show provider/auth configuration (API keys + subscriptions)\n\n  blue-engagement    Create/read the Blue target configuration (blue.json)\n\n  zip                Export/import engagement workspaces as ZIP archives\n\n  export-transcript  Render an engagement event log as Markdown\n\n  telemetry          Inspect/control usage telemetry (status|preview|off|on)\n\n  view               Open a local engagement dashboard\n\n  time-window-resume Resume runs paused outside their RoE time window\n\nRun a subcommand with --help for its flags.\n",
+   "after": {}
+  },
+  {
+   "name": "help",
+   "args": [
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "",
+   "stderr": "decepticon-cli \u2014 headless / CI entry\n\nSubcommands:\n  scan               Run a one-shot security scan and emit SARIF\n  schedule           Schedule engagement runs on a cron (create|list|delete)\n  auth               Show provider/auth configuration (API keys + subscriptions)\n\n  blue-engagement    Create/read the Blue target configuration (blue.json)\n\n  zip                Export/import engagement workspaces as ZIP archives\n\n  export-transcript  Render an engagement event log as Markdown\n\n  telemetry          Inspect/control usage telemetry (status|preview|off|on)\n\n  view               Open a local engagement dashboard\n\n  time-window-resume Resume runs paused outside their RoE time window\n\nRun a subcommand with --help for its flags.\n",
+   "after": {}
+  },
+  {
+   "name": "short help",
+   "args": [
+    "-h",
+    "zip"
+   ],
+   "code": 0,
+   "stdout": "",
+   "stderr": "decepticon-cli \u2014 headless / CI entry\n\nSubcommands:\n  scan               Run a one-shot security scan and emit SARIF\n  schedule           Schedule engagement runs on a cron (create|list|delete)\n  auth               Show provider/auth configuration (API keys + subscriptions)\n\n  blue-engagement    Create/read the Blue target configuration (blue.json)\n\n  zip                Export/import engagement workspaces as ZIP archives\n\n  export-transcript  Render an engagement event log as Markdown\n\n  telemetry          Inspect/control usage telemetry (status|preview|off|on)\n\n  view               Open a local engagement dashboard\n\n  time-window-resume Resume runs paused outside their RoE time window\n\nRun a subcommand with --help for its flags.\n",
+   "after": {}
+  },
+  {
+   "name": "unknown",
+   "args": [
+    "nope",
+    "x"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "unknown subcommand: nope\n\ndecepticon-cli \u2014 headless / CI entry\n\nSubcommands:\n  scan               Run a one-shot security scan and emit SARIF\n  schedule           Schedule engagement runs on a cron (create|list|delete)\n  auth               Show provider/auth configuration (API keys + subscriptions)\n\n  blue-engagement    Create/read the Blue target configuration (blue.json)\n\n  zip                Export/import engagement workspaces as ZIP archives\n\n  export-transcript  Render an engagement event log as Markdown\n\n  telemetry          Inspect/control usage telemetry (status|preview|off|on)\n\n  view               Open a local engagement dashboard\n\n  time-window-resume Resume runs paused outside their RoE time window\n\nRun a subcommand with --help for its flags.\n",
+   "after": {}
+  },
+  {
+   "name": "zip help",
+   "args": [
+    "zip",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli zip [-h] {export,import} ...\n\nPackage and restore Decepticon engagement workspaces.\n\npositional arguments:\n  {export,import}\n    export         Zip an engagement directory into a portable .zip archive.\n    import         Restore an exported engagement .zip under a workspace.\n\noptions:\n  -h, --help       show this help message and exit\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "zip export help",
+   "args": [
+    "zip",
+    "export",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli zip export [-h] [--workspace WORKSPACE] --output OUTPUT\n                                 engagement_id\n\npositional arguments:\n  engagement_id         Engagement identifier; the directory\n                        <workspace>/engagements/<id> is archived.\n\noptions:\n  -h, --help            show this help message and exit\n  --workspace WORKSPACE\n                        Workspace root containing the engagements/ directory.\n                        Defaults to $DECEPTICON_ENGAGEMENT_WORKSPACE.\n  --output, -o OUTPUT   Destination path for the .zip archive.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "zip import help",
+   "args": [
+    "zip",
+    "import",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli zip import [-h] [--workspace WORKSPACE] [--force]\n                                 archive\n\npositional arguments:\n  archive               Path to an engagement .zip produced by `zip export`.\n\noptions:\n  -h, --help            show this help message and exit\n  --workspace WORKSPACE\n                        Workspace root to restore into; the engagement lands\n                        under <workspace>/engagements/<id>. Defaults to\n                        $DECEPTICON_ENGAGEMENT_WORKSPACE.\n  --force               Overwrite an existing engagement directory instead of\n                        failing.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "view help",
+   "args": [
+    "view",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli view [-h] [--host HOST] [--port PORT] [--no-open]\n                           [--json]\n                           [workspace]\n\nOpen a local read-only dashboard for an engagement workspace.\n\npositional arguments:\n  workspace    Engagement workspace path (default: $DECEPTICON_WORKSPACE_PATH,\n               then /workspace).\n\noptions:\n  -h, --help   show this help message and exit\n  --host HOST  Bind address (default: 127.0.0.1).\n  --port PORT  Port (0 selects a free port).\n  --no-open    Do not open the browser automatically.\n  --json       Print the connection envelope as JSON.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "export-transcript help",
+   "args": [
+    "export-transcript",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: decepticon-cli export-transcript [-h] [--output OUTPUT]\n                                        [--workspace WORKSPACE]\n                                        engagement_id\n\nRender an engagement's event log as a Markdown transcript.\n\npositional arguments:\n  engagement_id         Engagement identifier whose events.jsonl should be\n                        rendered.\n\noptions:\n  -h, --help            show this help message and exit\n  --output OUTPUT       Write the transcript to this file. Defaults to stdout.\n  --workspace WORKSPACE\n                        Engagement workspace root. Defaults to\n                        $DECEPTICON_WORKSPACE when set, otherwise the current\n                        directory.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "telemetry help",
+   "args": [
+    "telemetry",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "",
+   "stderr": "``decepticon-cli telemetry`` \u2014 inspect and control usage telemetry.\n\nSubcommands:\n\n* ``status``          show the resolved consent mode, endpoint, and anonymous id\n* ``preview``         show a local sample of structural events only\n                      (basic telemetry can also include your objectives and messages)\n* ``enable``          give explicit consent for basic; prints the full\n                      disclosure and persists the choice. ``research`` is\n                      accepted as the old name for basic.\n* ``off``             persistently opt out (honored by every run)\n* ``on``              alias for ``enable basic``\n\n",
+   "after": {}
+  },
+  {
+   "name": "blue-engagement help",
+   "args": [
+    "blue-engagement",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement [-h] {create,env} ...\n\nHeadless Blue engagement configuration surface (``decepticon-cli blue-\nengagement``). ``create`` validates and materializes ``blue.json`` into the\nBlue-owned workspace root (fail-closed, reviewed configuration is never\noverwritten); ``env`` loads the reviewed configuration and emits the sensor\ncompose environment as JSON for client adapters (the TUI's ``/blue up``) so\nthe validation and mapping stay single-sourced in this package.\n\npositional arguments:\n  {create,env}\n    create      materialize blue.json (fail-closed, never overwrites)\n    env         emit the sensor compose environment as JSON\n\noptions:\n  -h, --help    show this help message and exit\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "blue-engagement create help",
+   "args": [
+    "blue-engagement",
+    "create",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement create [-h] --label LABEL --target TARGET [--logs LOGS]\n                              [--rules RULES]\n                              [--watch-interval WATCH_INTERVAL]\n                              [--watch-batch WATCH_BATCH] [--dry-run]\n\noptions:\n  -h, --help            show this help message and exit\n  --label LABEL\n  --target TARGET       local upstream, e.g. 127.0.0.1:3000\n  --logs LOGS           absolute host log directory to tail\n  --rules RULES         rule file relative to the Blue workspace\n  --watch-interval WATCH_INTERVAL\n  --watch-batch WATCH_BATCH\n  --dry-run             print the resolved config without writing\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "blue-engagement env help",
+   "args": [
+    "blue-engagement",
+    "env",
+    "--help"
+   ],
+   "code": 0,
+   "stdout": "usage: blue-engagement env [-h] [target_id]\n\npositional arguments:\n  target_id   target id from blue.json (default: the enabled one)\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "blue env without autobot",
+   "args": [
+    "blue-engagement",
+    "env"
+   ],
+   "loose": true,
+   "code": 1,
+   "stdout": "",
+   "stderr": "RuntimeError: Blue engagement configuration requires the AutoBot package. Install it with: pip install decepticon[blue]  (or install autobot from the BitterSecurity/AutoBot repository)",
+   "after": {},
+   "raised": true
+  },
+  {
+   "name": "blue create without autobot",
+   "args": [
+    "blue-engagement",
+    "create",
+    "--label",
+    "a",
+    "--target",
+    "127.0.0.1:1"
+   ],
+   "loose": true,
+   "code": 1,
+   "stdout": "",
+   "stderr": "RuntimeError: Blue engagement configuration requires the AutoBot package. Install it with: pip install decepticon[blue]  (or install autobot from the BitterSecurity/AutoBot repository)",
+   "after": {},
+   "raised": true
+  },
+  {
+   "name": "zip export",
+   "args": [
+    "zip",
+    "export",
+    "acme-2026",
+    "--workspace",
+    "{root}/ws",
+    "-o",
+    "{root}/out/deep/acme.zip"
+   ],
+   "files": {
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/empty/": null,
+    "ws/engagements/acme-2026/run.sh": {
+     "text": "#!\n",
+     "mode": 493
+    },
+    "ws/engagements/acme-2026/kg-a": "1",
+    "ws/engagements/acme-2026/caf\u00e9.txt": "u",
+    "ws/engagements/acme-2026/link": {
+     "link": "run.sh"
+    },
+    "ws/engagements/acme-2026/dirlink": {
+     "link": "kg"
+    },
+    "ws/engagements/acme-2026/emptylink": {
+     "link": "empty"
+    }
+   },
+   "code": 0,
+   "stdout": "exported 7 file(s) from engagement acme-2026 to {root}/out/deep/acme.zip\n",
+   "stderr": "",
+   "after": {
+    "out/": null,
+    "out/deep/": null,
+    "out/deep/acme.zip": [
+     [
+      "acme-2026/audit/roe-decisions.jsonl",
+      33188,
+      "{\"decision\": \"allow\"}\n"
+     ],
+     [
+      "acme-2026/caf\u00e9.txt",
+      33188,
+      "u"
+     ],
+     [
+      "acme-2026/empty/",
+      16893,
+      ""
+     ],
+     [
+      "acme-2026/emptylink/",
+      16893,
+      ""
+     ],
+     [
+      "acme-2026/events.jsonl",
+      33188,
+      "{\"event\": \"start\"}\n"
+     ],
+     [
+      "acme-2026/kg/graph.json",
+      33188,
+      "{\"nodes\": []}"
+     ],
+     [
+      "acme-2026/kg-a",
+      33188,
+      "1"
+     ],
+     [
+      "acme-2026/link",
+      33261,
+      "#!\n"
+     ],
+     [
+      "acme-2026/run.sh",
+      33261,
+      "#!\n"
+     ]
+    ],
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/acme-2026/": null,
+    "ws/engagements/acme-2026/audit/": null,
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/caf\u00e9.txt": "u",
+    "ws/engagements/acme-2026/dirlink": "link:kg",
+    "ws/engagements/acme-2026/empty/": null,
+    "ws/engagements/acme-2026/emptylink": "link:empty",
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/": null,
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/kg-a": "1",
+    "ws/engagements/acme-2026/link": "link:run.sh",
+    "ws/engagements/acme-2026/run.sh": "#!\n"
+   }
+  },
+  {
+   "name": "zip export workspace variable",
+   "args": [
+    "zip",
+    "export",
+    "acme-2026",
+    "-o",
+    "{root}/a.zip"
+   ],
+   "env": {
+    "DECEPTICON_ENGAGEMENT_WORKSPACE": "{root}/ws"
+   },
+   "files": {
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n"
+   },
+   "code": 0,
+   "stdout": "exported 3 file(s) from engagement acme-2026 to {root}/a.zip\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme-2026/audit/roe-decisions.jsonl",
+      33188,
+      "{\"decision\": \"allow\"}\n"
+     ],
+     [
+      "acme-2026/events.jsonl",
+      33188,
+      "{\"event\": \"start\"}\n"
+     ],
+     [
+      "acme-2026/kg/graph.json",
+      33188,
+      "{\"nodes\": []}"
+     ]
+    ],
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/acme-2026/": null,
+    "ws/engagements/acme-2026/audit/": null,
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/": null,
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}"
+   }
+  },
+  {
+   "name": "zip export no workspace",
+   "args": [
+    "zip",
+    "export",
+    "a",
+    "-o",
+    "{root}/a.zip"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: workspace not set; pass --workspace or $DECEPTICON_ENGAGEMENT_WORKSPACE\n",
+   "after": {}
+  },
+  {
+   "name": "zip import no workspace",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip"
+   ],
+   "env": {
+    "DECEPTICON_ENGAGEMENT_WORKSPACE": ""
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: workspace not set; pass --workspace or $DECEPTICON_ENGAGEMENT_WORKSPACE\n",
+   "after": {}
+  },
+  {
+   "name": "zip export ghost",
+   "args": [
+    "zip",
+    "export",
+    "ghost/.//x/",
+    "--workspace",
+    "{root}//ws/./",
+    "-o",
+    "{root}/a.zip"
+   ],
+   "files": {
+    "ws/engagements/": null
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: engagement directory not found: {root}/ws/engagements/ghost/x\n",
+   "after": {
+    "ws/": null,
+    "ws/engagements/": null
+   }
+  },
+  {
+   "name": "zip export dangling link",
+   "args": [
+    "zip",
+    "export",
+    "acme-2026",
+    "--workspace",
+    "{root}/ws",
+    "-o",
+    "{root}/out/deep/acme.zip"
+   ],
+   "files": {
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/zz": {
+     "link": "gone"
+    }
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: [Errno 2] No such file or directory: '{root}/ws/engagements/acme-2026/zz'\n",
+   "after": {
+    "out/": null,
+    "out/deep/": null,
+    "out/deep/acme.zip": [
+     [
+      "acme-2026/audit/roe-decisions.jsonl",
+      33188,
+      "{\"decision\": \"allow\"}\n"
+     ],
+     [
+      "acme-2026/events.jsonl",
+      33188,
+      "{\"event\": \"start\"}\n"
+     ],
+     [
+      "acme-2026/kg/graph.json",
+      33188,
+      "{\"nodes\": []}"
+     ]
+    ],
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/acme-2026/": null,
+    "ws/engagements/acme-2026/audit/": null,
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/": null,
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/zz": "link:gone"
+   }
+  },
+  {
+   "name": "zip export dotted id",
+   "args": [
+    "zip",
+    "export",
+    ".",
+    "--workspace",
+    "{root}/ws",
+    "-o",
+    "{root}/./a.zip"
+   ],
+   "files": {
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n"
+   },
+   "code": 0,
+   "stdout": "exported 3 file(s) from engagement . to {root}/a.zip\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "engagements/acme-2026/audit/roe-decisions.jsonl",
+      33188,
+      "{\"decision\": \"allow\"}\n"
+     ],
+     [
+      "engagements/acme-2026/events.jsonl",
+      33188,
+      "{\"event\": \"start\"}\n"
+     ],
+     [
+      "engagements/acme-2026/kg/graph.json",
+      33188,
+      "{\"nodes\": []}"
+     ]
+    ],
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/acme-2026/": null,
+    "ws/engagements/acme-2026/audit/": null,
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/": null,
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}"
+   }
+  },
+  {
+   "name": "zip export parent id",
+   "args": [
+    "zip",
+    "export",
+    "../other",
+    "--workspace",
+    "{root}/ws",
+    "-o",
+    "{root}/a.zip"
+   ],
+   "files": {
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/other/f": "1"
+   },
+   "code": 0,
+   "stdout": "exported 1 file(s) from engagement ../other to {root}/a.zip\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "other/f",
+      33188,
+      "1"
+     ]
+    ],
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/acme-2026/": null,
+    "ws/engagements/acme-2026/audit/": null,
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/": null,
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/other/": null,
+    "ws/other/f": "1"
+   }
+  },
+  {
+   "name": "zip export output over directory",
+   "args": [
+    "zip",
+    "export",
+    "acme-2026",
+    "--workspace",
+    "{root}/ws",
+    "-o",
+    "{root}/ws"
+   ],
+   "files": {
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}",
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n"
+   },
+   "loose": true,
+   "code": 1,
+   "stdout": "",
+   "stderr": "IsADirectoryError: [Errno 21] Is a directory: '{root}/ws'",
+   "after": {
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/acme-2026/": null,
+    "ws/engagements/acme-2026/audit/": null,
+    "ws/engagements/acme-2026/audit/roe-decisions.jsonl": "{\"decision\": \"allow\"}\n",
+    "ws/engagements/acme-2026/events.jsonl": "{\"event\": \"start\"}\n",
+    "ws/engagements/acme-2026/kg/": null,
+    "ws/engagements/acme-2026/kg/graph.json": "{\"nodes\": []}"
+   },
+   "raised": true
+  },
+  {
+   "name": "zip import",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAARAAAAYWNtZS9ldmVudHMuanNvbmyrruUCAFBLAwQUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAGFjbWUvZW1wdHkvAwBQSwMEFAAAAAgAgxgiWCbw2wAWAAAAiBMAAA4AAABhY21lL2tnL2cuanNvbu3BMQEAAADCoNqLbwo/oAAAAACAtwFQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAAEQAAAAAAAAAAAAAApIEAAAAAYWNtZS9ldmVudHMuanNvbmxQSwECFAMUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAAAAAAAAAAAA7UE0AAAAYWNtZS9lbXB0eS9QSwECFAMUAAAACACDGCJYJvDbABYAAACIEwAADgAAAAAAAAAAAAAA7YFfAAAAYWNtZS9rZy9nLmpzb25QSwUGAAAAAAMAAwC0AAAAoQAAAAAA"
+    }
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (2 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme/events.jsonl",
+      33188,
+      "{}\n"
+     ],
+     [
+      "acme/empty/",
+      16877,
+      ""
+     ],
+     [
+      "acme/kg/g.json",
+      33261,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/empty/": null,
+    "dst/engagements/acme/events.jsonl": "{}\n",
+    "dst/engagements/acme/kg/": null,
+    "dst/engagements/acme/kg/g.json": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "name": "zip import empty archive",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA=="
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: archive must contain exactly one engagement, found: []\n",
+   "after": {
+    "a.zip": [],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import not a zip",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": "not a zip"
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: not a valid ZIP archive: {root}/a.zip\n",
+   "after": {
+    "a.zip": "not a zip"
+   }
+  },
+  {
+   "name": "zip import prefixed",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "IyEvYmluL3NoClBLAwQUAAAACACDGCJYt+/cgwMAAAABAAAABgAAAGFjbWUvYTMEAFBLAQIUAxQAAAAIAIMYIli379yDAwAAAAEAAAAGAAAAAAAAAAAAAACkgQoAAABhY21lL2FQSwUGAAAAAAEAAQA0AAAAMQAAAAAA"
+    }
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (1 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme/a",
+      33188,
+      "1"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/a": "1"
+   }
+  },
+  {
+   "name": "zip import missing",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: archive not found: {root}/a.zip\n",
+   "after": {}
+  },
+  {
+   "name": "zip import directory",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip/": null
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: archive not found: {root}/a.zip\n",
+   "after": {
+    "a.zip/": null
+   }
+  },
+  {
+   "name": "zip import traversal",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlh+UwTZBwAAAAUAAAANAAAALi4vZXNjYXBlLnR4dCsoz0tNAQBQSwECFAMUAAAACACDGCJYflME2QcAAAAFAAAADQAAAAAAAAAAAAAApIEAAAAALi4vZXNjYXBlLnR4dFBLBQYAAAAAAQABADsAAAAyAAAAAAA="
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: unsafe path in archive: ../escape.txt\n",
+   "after": {
+    "a.zip": [
+     [
+      "../escape.txt",
+      33188,
+      "pwned"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import deep traversal",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIli379yDAwAAAAEAAAAHAAAAYWNtZS9vazMEAFBLAwQUAAAACACDGCJYflME2QcAAAAFAAAADAAAAGFjbWUvLi4vLi4veCsoz0tNAQBQSwECFAMUAAAACACDGCJYt+/cgwMAAAABAAAABwAAAAAAAAAAAAAApIEAAAAAYWNtZS9va1BLAQIUAxQAAAAIAIMYIlh+UwTZBwAAAAUAAAAMAAAAAAAAAAAAAACkgSgAAABhY21lLy4uLy4uL3hQSwUGAAAAAAIAAgBvAAAAWQAAAAAA"
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: unsafe path in archive: acme/../../x\n",
+   "after": {
+    "a.zip": [
+     [
+      "acme/ok",
+      33188,
+      "1"
+     ],
+     [
+      "acme/../../x",
+      33188,
+      "pwned"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import absolute",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlh+UwTZBwAAAAUAAAAGAAAAL2V0Yy94KyjPS00BAFBLAQIUAxQAAAAIAIMYIlh+UwTZBwAAAAUAAAAGAAAAAAAAAAAAAACkgQAAAAAvZXRjL3hQSwUGAAAAAAEAAQA0AAAAKwAAAAAA"
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: unsafe path in archive: /etc/x\n",
+   "after": {
+    "a.zip": [
+     [
+      "/etc/x",
+      33188,
+      "pwned"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import double slash",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlh+UwTZBwAAAAUAAAADAAAALy94KyjPS00BAFBLAQIUAxQAAAAIAIMYIlh+UwTZBwAAAAUAAAADAAAAAAAAAAAAAACkgQAAAAAvL3hQSwUGAAAAAAEAAQAxAAAAKAAAAAAA"
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: unsafe path in archive: //x\n",
+   "after": {
+    "a.zip": [
+     [
+      "//x",
+      33188,
+      "pwned"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import symlink",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIli379yDAwAAAAEAAAAGAAAAYWNtZS9hMwQAUEsDBBQAAAAIAIMYIlgKuR8pDQAAAAsAAAAJAAAAYWNtZS9saW5r008tSdYvSCwuLk8BAFBLAQIUAxQAAAAIAIMYIli379yDAwAAAAEAAAAGAAAAAAAAAAAAAACkgQAAAABhY21lL2FQSwECFAMUAAAACACDGCJYCrkfKQ0AAAALAAAACQAAAAAAAAAAAAAA/6EnAAAAYWNtZS9saW5rUEsFBgAAAAACAAIAawAAAFsAAAAAAA=="
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: symlink entry not allowed in archive: acme/link\n",
+   "after": {
+    "a.zip": [
+     [
+      "acme/a",
+      33188,
+      "1"
+     ],
+     [
+      "acme/link",
+      41471,
+      "/etc/passwd"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import symlink directory",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgAAAAAAgAAAAAAAAAKAAAAYWNtZS9saW5rLwMAUEsBAhQDFAAAAAgAgxgiWAAAAAACAAAAAAAAAAoAAAAAAAAAAAAAAP+hAAAAAGFjbWUvbGluay9QSwUGAAAAAAEAAQA4AAAAKgAAAAAA"
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: symlink entry not allowed in archive: acme/link/\n",
+   "after": {
+    "a.zip": [
+     [
+      "acme/link/",
+      41471,
+      ""
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import two engagements",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAAHAAAAZW5nLWIveKuu5QIAUEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAAHAAAAZW5nLWEveKuu5QIAUEsDBBQAAAAIAIMYIlgAAAAAAgAAAAAAAAAGAAAAaXQncy94AwBQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAABwAAAAAAAAAAAAAApIEAAAAAZW5nLWIveFBLAQIUAxQAAAAIAIMYIlgGsKHdBQAAAAMAAAAHAAAAAAAAAAAAAACkgSoAAABlbmctYS94UEsBAhQDFAAAAAgAgxgiWAAAAAACAAAAAAAAAAYAAAAAAAAAAAAAAKSBVAAAAGl0J3MveFBLBQYAAAAAAwADAJ4AAAB6AAAAAAA="
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: archive must contain exactly one engagement, found: ['eng-a', 'eng-b', \"it's\"]\n",
+   "after": {
+    "a.zip": [
+     [
+      "eng-b/x",
+      33188,
+      "{}\n"
+     ],
+     [
+      "eng-a/x",
+      33188,
+      "{}\n"
+     ],
+     [
+      "it's/x",
+      33188,
+      ""
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null
+   }
+  },
+  {
+   "name": "zip import dotted names",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIli379yDAwAAAAEAAAAIAAAALi9hY21lL2EzBABQSwMEFAAAAAgAgxgiWA2+1RoDAAAAAQAAAAcAAABhY21lLy9iMwIAUEsDBBQAAAAIAIMYIlibjtJtAwAAAAEAAAAIAAAAYWNtZS8uL2MzBgBQSwMEFAAAAAgAgxgiWDgbtvMDAAAAAQAAAAEAAAAuMwEAUEsBAhQDFAAAAAgAgxgiWLfv3IMDAAAAAQAAAAgAAAAAAAAAAAAAAKSBAAAAAC4vYWNtZS9hUEsBAhQDFAAAAAgAgxgiWA2+1RoDAAAAAQAAAAcAAAAAAAAAAAAAAKSBKQAAAGFjbWUvL2JQSwECFAMUAAAACACDGCJYm47SbQMAAAABAAAACAAAAAAAAAAAAAAApIFRAAAAYWNtZS8uL2NQSwECFAMUAAAACACDGCJYOBu28wMAAAABAAAAAQAAAAAAAAAAAAAApIF6AAAALlBLBQYAAAAABAAEANAAAACcAAAAAAA="
+    }
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (3 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "./acme/a",
+      33188,
+      "1"
+     ],
+     [
+      "acme//b",
+      33188,
+      "2"
+     ],
+     [
+      "acme/./c",
+      33188,
+      "3"
+     ],
+     [
+      ".",
+      33188,
+      "4"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/a": "1",
+    "dst/engagements/acme/b": "2",
+    "dst/engagements/acme/c": "3"
+   }
+  },
+  {
+   "name": "zip import backslash",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIli379yDAwAAAAEAAAAJAAAAYWNtZVwuLlx4MwQAUEsBAhQDFAAAAAgAgxgiWLfv3IMDAAAAAQAAAAkAAAAAAAAAAAAAAKSBAAAAAGFjbWVcLi5ceFBLBQYAAAAAAQABADcAAAAqAAAAAAA="
+    }
+   },
+   "code": 0,
+   "stdout": "imported engagement acme\\..\\x (1 file(s)) to {root}/dst/engagements/acme\\..\\x\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme\\..\\x",
+      33188,
+      "1"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme\\..\\x": "1"
+   }
+  },
+  {
+   "name": "zip import duplicate",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAAAAAAIQBX7nGSBQAAAAUAAAAGAAAAYWNtZS9hZmlyc3RQSwMEFAAAAAAAAAAhAGkRH7YGAAAABgAAAAYAAABhY21lL2FzZWNvbmRQSwECFAMUAAAAAAAAACEAV+5xkgUAAAAFAAAABgAAAAAAAAAAAAAAgAEAAAAAYWNtZS9hUEsBAhQDFAAAAAAAAAAhAGkRH7YGAAAABgAAAAYAAAAAAAAAAAAAAIABKQAAAGFjbWUvYVBLBQYAAAAAAgACAGgAAABTAAAAAAA="
+    }
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (2 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme/a",
+      384,
+      "first"
+     ],
+     [
+      "acme/a",
+      384,
+      "second"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/a": "second"
+   }
+  },
+  {
+   "name": "zip import single file",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlhj8/OtBgAAAAQAAAAEAAAAYWNtZUtJLEkEAFBLAQIUAxQAAAAIAIMYIlhj8/OtBgAAAAQAAAAEAAAAAAAAAAAAAACkgQAAAABhY21lUEsFBgAAAAABAAEAMgAAACgAAAAAAA=="
+    }
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (1 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme",
+      33188,
+      "data"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme": "data"
+   }
+  },
+  {
+   "name": "zip import existing",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAARAAAAYWNtZS9ldmVudHMuanNvbmyrruUCAFBLAwQUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAGFjbWUvZW1wdHkvAwBQSwMEFAAAAAgAgxgiWCbw2wAWAAAAiBMAAA4AAABhY21lL2tnL2cuanNvbu3BMQEAAADCoNqLbwo/oAAAAACAtwFQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAAEQAAAAAAAAAAAAAApIEAAAAAYWNtZS9ldmVudHMuanNvbmxQSwECFAMUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAAAAAAAAAAAA7UE0AAAAYWNtZS9lbXB0eS9QSwECFAMUAAAACACDGCJYJvDbABYAAACIEwAADgAAAAAAAAAAAAAA7YFfAAAAYWNtZS9rZy9nLmpzb25QSwUGAAAAAAMAAwC0AAAAoQAAAAAA"
+    },
+    "dst/engagements/acme/old": "1"
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: engagement already exists: {root}/dst/engagements/acme (use --force to overwrite)\n",
+   "after": {
+    "a.zip": [
+     [
+      "acme/events.jsonl",
+      33188,
+      "{}\n"
+     ],
+     [
+      "acme/empty/",
+      16877,
+      ""
+     ],
+     [
+      "acme/kg/g.json",
+      33261,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/old": "1"
+   }
+  },
+  {
+   "name": "zip import force",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst",
+    "--force"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAARAAAAYWNtZS9ldmVudHMuanNvbmyrruUCAFBLAwQUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAGFjbWUvZW1wdHkvAwBQSwMEFAAAAAgAgxgiWCbw2wAWAAAAiBMAAA4AAABhY21lL2tnL2cuanNvbu3BMQEAAADCoNqLbwo/oAAAAACAtwFQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAAEQAAAAAAAAAAAAAApIEAAAAAYWNtZS9ldmVudHMuanNvbmxQSwECFAMUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAAAAAAAAAAAA7UE0AAAAYWNtZS9lbXB0eS9QSwECFAMUAAAACACDGCJYJvDbABYAAACIEwAADgAAAAAAAAAAAAAA7YFfAAAAYWNtZS9rZy9nLmpzb25QSwUGAAAAAAMAAwC0AAAAoQAAAAAA"
+    },
+    "dst/engagements/acme/old": "1"
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (2 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme/events.jsonl",
+      33188,
+      "{}\n"
+     ],
+     [
+      "acme/empty/",
+      16877,
+      ""
+     ],
+     [
+      "acme/kg/g.json",
+      33261,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/empty/": null,
+    "dst/engagements/acme/events.jsonl": "{}\n",
+    "dst/engagements/acme/kg/": null,
+    "dst/engagements/acme/kg/g.json": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "name": "zip import force over file",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst",
+    "--force"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAARAAAAYWNtZS9ldmVudHMuanNvbmyrruUCAFBLAwQUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAGFjbWUvZW1wdHkvAwBQSwMEFAAAAAgAgxgiWCbw2wAWAAAAiBMAAA4AAABhY21lL2tnL2cuanNvbu3BMQEAAADCoNqLbwo/oAAAAACAtwFQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAAEQAAAAAAAAAAAAAApIEAAAAAYWNtZS9ldmVudHMuanNvbmxQSwECFAMUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAAAAAAAAAAAA7UE0AAAAYWNtZS9lbXB0eS9QSwECFAMUAAAACACDGCJYJvDbABYAAACIEwAADgAAAAAAAAAAAAAA7YFfAAAAYWNtZS9rZy9nLmpzb25QSwUGAAAAAAMAAwC0AAAAoQAAAAAA"
+    },
+    "dst/engagements/acme": "1"
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (2 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme/events.jsonl",
+      33188,
+      "{}\n"
+     ],
+     [
+      "acme/empty/",
+      16877,
+      ""
+     ],
+     [
+      "acme/kg/g.json",
+      33261,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/empty/": null,
+    "dst/engagements/acme/events.jsonl": "{}\n",
+    "dst/engagements/acme/kg/": null,
+    "dst/engagements/acme/kg/g.json": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "name": "zip import force over link",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst",
+    "--force"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAARAAAAYWNtZS9ldmVudHMuanNvbmyrruUCAFBLAwQUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAGFjbWUvZW1wdHkvAwBQSwMEFAAAAAgAgxgiWCbw2wAWAAAAiBMAAA4AAABhY21lL2tnL2cuanNvbu3BMQEAAADCoNqLbwo/oAAAAACAtwFQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAAEQAAAAAAAAAAAAAApIEAAAAAYWNtZS9ldmVudHMuanNvbmxQSwECFAMUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAAAAAAAAAAAA7UE0AAAAYWNtZS9lbXB0eS9QSwECFAMUAAAACACDGCJYJvDbABYAAACIEwAADgAAAAAAAAAAAAAA7YFfAAAAYWNtZS9rZy9nLmpzb25QSwUGAAAAAAMAAwC0AAAAoQAAAAAA"
+    },
+    "dst/engagements/acme": {
+     "link": "../../keep"
+    },
+    "keep/k": "1"
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: path escapes destination: acme/events.jsonl\n",
+   "after": {
+    "a.zip": [
+     [
+      "acme/events.jsonl",
+      33188,
+      "{}\n"
+     ],
+     [
+      "acme/empty/",
+      16877,
+      ""
+     ],
+     [
+      "acme/kg/g.json",
+      33261,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme": "link:../../keep",
+    "keep/": null,
+    "keep/k": "1"
+   }
+  },
+  {
+   "name": "zip import existing dangling link",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAARAAAAYWNtZS9ldmVudHMuanNvbmyrruUCAFBLAwQUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAGFjbWUvZW1wdHkvAwBQSwMEFAAAAAgAgxgiWCbw2wAWAAAAiBMAAA4AAABhY21lL2tnL2cuanNvbu3BMQEAAADCoNqLbwo/oAAAAACAtwFQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAAEQAAAAAAAAAAAAAApIEAAAAAYWNtZS9ldmVudHMuanNvbmxQSwECFAMUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAAAAAAAAAAAA7UE0AAAAYWNtZS9lbXB0eS9QSwECFAMUAAAACACDGCJYJvDbABYAAACIEwAADgAAAAAAAAAAAAAA7YFfAAAAYWNtZS9rZy9nLmpzb25QSwUGAAAAAAMAAwC0AAAAoQAAAAAA"
+    },
+    "dst/engagements/acme": {
+     "link": "gone"
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: engagement already exists: {root}/dst/engagements/acme (use --force to overwrite)\n",
+   "after": {
+    "a.zip": [
+     [
+      "acme/events.jsonl",
+      33188,
+      "{}\n"
+     ],
+     [
+      "acme/empty/",
+      16877,
+      ""
+     ],
+     [
+      "acme/kg/g.json",
+      33261,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme": "link:gone"
+   }
+  },
+  {
+   "name": "zip import other engagement kept",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIlgGsKHdBQAAAAMAAAARAAAAYWNtZS9ldmVudHMuanNvbmyrruUCAFBLAwQUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAGFjbWUvZW1wdHkvAwBQSwMEFAAAAAgAgxgiWCbw2wAWAAAAiBMAAA4AAABhY21lL2tnL2cuanNvbu3BMQEAAADCoNqLbwo/oAAAAACAtwFQSwECFAMUAAAACACDGCJYBrCh3QUAAAADAAAAEQAAAAAAAAAAAAAApIEAAAAAYWNtZS9ldmVudHMuanNvbmxQSwECFAMUAAAACACDGCJYAAAAAAIAAAAAAAAACwAAAAAAAAAAAAAA7UE0AAAAYWNtZS9lbXB0eS9QSwECFAMUAAAACACDGCJYJvDbABYAAACIEwAADgAAAAAAAAAAAAAA7YFfAAAAYWNtZS9rZy9nLmpzb25QSwUGAAAAAAMAAwC0AAAAoQAAAAAA"
+    },
+    "dst/engagements/other/old": "1"
+   },
+   "code": 0,
+   "stdout": "imported engagement acme (2 file(s)) to {root}/dst/engagements/acme\n",
+   "stderr": "",
+   "after": {
+    "a.zip": [
+     [
+      "acme/events.jsonl",
+      33188,
+      "{}\n"
+     ],
+     [
+      "acme/empty/",
+      16877,
+      ""
+     ],
+     [
+      "acme/kg/g.json",
+      33261,
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme/": null,
+    "dst/engagements/acme/empty/": null,
+    "dst/engagements/acme/events.jsonl": "{}\n",
+    "dst/engagements/acme/kg/": null,
+    "dst/engagements/acme/kg/g.json": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "dst/engagements/other/": null,
+    "dst/engagements/other/old": "1"
+   }
+  },
+  {
+   "name": "zip import escapes through existing link",
+   "args": [
+    "zip",
+    "import",
+    "{root}/a.zip",
+    "--workspace",
+    "{root}/dst",
+    "--force"
+   ],
+   "files": {
+    "a.zip": {
+     "b64": "UEsDBBQAAAAIAIMYIli379yDAwAAAAEAAAAGAAAAYWNtZS9hMwQAUEsBAhQDFAAAAAgAgxgiWLfv3IMDAAAAAQAAAAYAAAAAAAAAAAAAAKSBAAAAAGFjbWUvYVBLBQYAAAAAAQABADQAAAAnAAAAAAA="
+    },
+    "dst/engagements/acme": {
+     "link": "/etc"
+    }
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: path escapes destination: acme/a\n",
+   "after": {
+    "a.zip": [
+     [
+      "acme/a",
+      33188,
+      "1"
+     ]
+    ],
+    "dst/": null,
+    "dst/engagements/": null,
+    "dst/engagements/acme": "link:/etc"
+   }
+  },
+  {
+   "name": "transcript",
+   "args": [
+    "export-transcript",
+    "e",
+    "--workspace",
+    "{root}/ws"
+   ],
+   "files": {
+    "ws/engagements/e/events.jsonl": "{\"ts\": 1700000000.0, \"type\": \"engagement.start\", \"payload\": {\"name\": \"demo\", \"z\": 1, \"a\": {\"y\": [1, 2.5, 1e+20, null, true], \"b\": \"\u00e9\u2028\u007f\"}}}\n{\"ts\": 1700000000.9999998, \"type\": \"engagement.start\", \"payload\": {\"target\": \"t\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"engagement\": 0, \"k\": 1}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"target\": \"\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": [\"l\", 1.0, null], \"target\": null}}\n{\"ts\": 1, \"type\": \"engagement.start\"}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": [1]}\n{\"ts\": -1.5, \"type\": \"agent.turn\", \"agent\": \"recon\", \"payload\": {\"content\": \"line1\\nline2\"}}\n{\"ts\": \"12.5\", \"type\": \"agent.turn\", \"payload\": {\"message\": {\"a\": \"it's\"}}}\n{\"ts\": true, \"type\": \"agent.turn\", \"agent\": 5, \"payload\": {\"content\": \"\", \"x\": 1}}\n{\"ts\": 0, \"type\": \"agent.turn\", \"agent\": \"\", \"payload\": {\"text\": 0}}\n{\"type\": \"agent.turn\", \"payload\": \"text\"}\n{\"ts\": 1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"tool\": \"nmap\", \"args\": {\"b\": 1, \"a\": 2}}}\n{\"ts\": -1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"args\": []}}\n{\"ts\": 250000000000.0, \"type\": \"tool.call\", \"payload\": [1, 2]}\n{\"ts\": 1e+300, \"type\": \"tool.call\", \"payload\": {\"tool\": [\"x\"], \"args\": \"s\"}}\n{\"ts\": \"nan\", \"type\": \"tool.call\"}\n{\"ts\": \"-inf\", \"type\": \"tool.call\"}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {\"open\": [22, 80]}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": null}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": []}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": 0}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"status\": \"ok\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": [3]}\n{\"ts\": 3, \"type\": \"finding.created\", \"agent\": \"exploit\", \"payload\": {\"id\": \"FIND-001\"}}\n{\"ts\": 3, \"type\": \"\", \"payload\": [1, {\"b\": 1, \"a\": 2}]}\n{\"ts\": 3, \"type\": 7, \"agent\": [\"a\"]}\n{\"ts\": 3, \"type\": null}\n{\"ts\": 3}\n\n   \n{torn\n[]\nnull\n3\n{\"ts\": null}\n{\"ts\": \"x\"}\n{\"ts\": [1]}\n\ufeff{\"ts\": 1}\n\u001c{\"ts\": 1, \"type\": \"sep\"}\u001f\n{\"ts\": \"1_0\", \"type\": \"under\"}\n{\"ts\": \" 5 \", \"type\": \"space\"}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {}}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {\"b\": 1}}\n{\"ts\": 253402300800.0, \"type\": \"late\"}\n{\"ts\": 253402300799.5, \"type\": \"last\"}\n{\"ts\": -62135596800, \"type\": \"first\"}\n{\"ts\": -62135596801, \"type\": \"before\"}\n{\"ts\": 0.9999995, \"type\": \"round\"}\n{\"ts\": -5e-07, \"type\": \"halfeven\"}\n"
+   },
+   "code": 0,
+   "stdout": "# Engagement transcript: e\n\n## Engagement started \u2014 2023-11-14 22:13:20 UTC\n- **engagement:** demo\n```json\n{\n  \"a\": {\n    \"b\": \"\u00e9\u2028\u007f\",\n    \"y\": [\n      1,\n      2.5,\n      1e+20,\n      null,\n      true\n    ]\n  },\n  \"z\": 1\n}\n```\n\n## Engagement started \u2014 2023-11-14 22:13:21 UTC\n- **engagement:** t\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n```json\n{\n  \"engagement\": 0,\n  \"k\": 1,\n  \"name\": \"\"\n}\n```\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n- **engagement:** ['l', 1.0, None]\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n\n### recon \u2014 1969-12-31 23:59:58 UTC\nline1\nline2\n\n### agent \u2014 1970-01-01 00:00:12 UTC\n{'a': \"it's\"}\n\n### 5 \u2014 1970-01-01 00:00:01 UTC\n```json\n{\n  \"x\": 1\n}\n```\n\n### agent \u2014 1970-01-01 00:00:00 UTC\n\n### agent \u2014 1970-01-01 00:00:00 UTC\n\n#### Tool call: `nmap` \u2014 1000000000000.0\nArguments:\n```json\n{\n  \"a\": 2,\n  \"b\": 1\n}\n```\n\n#### Tool call: `tool` \u2014 -1000000000000.0\n\n#### Tool call: `tool` \u2014 9892-03-08 12:26:40 UTC\n\n#### Tool call: `['x']` \u2014 1e+300\nArguments:\n```json\n\"s\"\n```\n\n#### Tool call: `tool` \u2014 nan\n\n#### Tool call: `tool` \u2014 -inf\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n{\n  \"open\": [\n    22,\n    80\n  ]\n}\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n[]\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n0\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n{\n  \"status\": \"ok\"\n}\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n\n#### Tool result: `tool` \u2014 1970-01-01 00:00:02 UTC\n\n### finding.created (exploit) \u2014 1970-01-01 00:00:03 UTC\n```json\n{\n  \"id\": \"FIND-001\"\n}\n```\n\n### event \u2014 1970-01-01 00:00:03 UTC\n```json\n[\n  1,\n  {\n    \"a\": 2,\n    \"b\": 1\n  }\n]\n```\n\n### 7 (['a']) \u2014 1970-01-01 00:00:03 UTC\n\n### None \u2014 1970-01-01 00:00:03 UTC\n\n### event \u2014 1970-01-01 00:00:03 UTC\n\n### sep \u2014 1970-01-01 00:00:01 UTC\n\n### under \u2014 1970-01-01 00:00:10 UTC\n\n### space \u2014 1970-01-01 00:00:05 UTC\n\n## Engagement ended \u2014 1970-01-01 00:00:04 UTC\n\n## Engagement ended \u2014 1970-01-01 00:00:04 UTC\n```json\n{\n  \"b\": 1\n}\n```\n\n### late \u2014 253402300800.0\n\n### last \u2014 9999-12-31 23:59:59 UTC\n\n### first \u2014 1-01-01 00:00:00 UTC\n\n### before \u2014 -62135596801.0\n\n### round \u2014 1970-01-01 00:00:01 UTC\n\n### halfeven \u2014 1970-01-01 00:00:00 UTC\n",
+   "stderr": "",
+   "after": {
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/e/": null,
+    "ws/engagements/e/events.jsonl": "{\"ts\": 1700000000.0, \"type\": \"engagement.start\", \"payload\": {\"name\": \"demo\", \"z\": 1, \"a\": {\"y\": [1, 2.5, 1e+20, null, true], \"b\": \"\u00e9\u2028\u007f\"}}}\n{\"ts\": 1700000000.9999998, \"type\": \"engagement.start\", \"payload\": {\"target\": \"t\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"engagement\": 0, \"k\": 1}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"target\": \"\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": [\"l\", 1.0, null], \"target\": null}}\n{\"ts\": 1, \"type\": \"engagement.start\"}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": [1]}\n{\"ts\": -1.5, \"type\": \"agent.turn\", \"agent\": \"recon\", \"payload\": {\"content\": \"line1\\nline2\"}}\n{\"ts\": \"12.5\", \"type\": \"agent.turn\", \"payload\": {\"message\": {\"a\": \"it's\"}}}\n{\"ts\": true, \"type\": \"agent.turn\", \"agent\": 5, \"payload\": {\"content\": \"\", \"x\": 1}}\n{\"ts\": 0, \"type\": \"agent.turn\", \"agent\": \"\", \"payload\": {\"text\": 0}}\n{\"type\": \"agent.turn\", \"payload\": \"text\"}\n{\"ts\": 1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"tool\": \"nmap\", \"args\": {\"b\": 1, \"a\": 2}}}\n{\"ts\": -1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"args\": []}}\n{\"ts\": 250000000000.0, \"type\": \"tool.call\", \"payload\": [1, 2]}\n{\"ts\": 1e+300, \"type\": \"tool.call\", \"payload\": {\"tool\": [\"x\"], \"args\": \"s\"}}\n{\"ts\": \"nan\", \"type\": \"tool.call\"}\n{\"ts\": \"-inf\", \"type\": \"tool.call\"}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {\"open\": [22, 80]}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": null}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": []}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": 0}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"status\": \"ok\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": [3]}\n{\"ts\": 3, \"type\": \"finding.created\", \"agent\": \"exploit\", \"payload\": {\"id\": \"FIND-001\"}}\n{\"ts\": 3, \"type\": \"\", \"payload\": [1, {\"b\": 1, \"a\": 2}]}\n{\"ts\": 3, \"type\": 7, \"agent\": [\"a\"]}\n{\"ts\": 3, \"type\": null}\n{\"ts\": 3}\n\n   \n{torn\n[]\nnull\n3\n{\"ts\": null}\n{\"ts\": \"x\"}\n{\"ts\": [1]}\n\ufeff{\"ts\": 1}\n\u001c{\"ts\": 1, \"type\": \"sep\"}\u001f\n{\"ts\": \"1_0\", \"type\": \"under\"}\n{\"ts\": \" 5 \", \"type\": \"space\"}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {}}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {\"b\": 1}}\n{\"ts\": 253402300800.0, \"type\": \"late\"}\n{\"ts\": 253402300799.5, \"type\": \"last\"}\n{\"ts\": -62135596800, \"type\": \"first\"}\n{\"ts\": -62135596801, \"type\": \"before\"}\n{\"ts\": 0.9999995, \"type\": \"round\"}\n{\"ts\": -5e-07, \"type\": \"halfeven\"}\n"
+   }
+  },
+  {
+   "name": "transcript file",
+   "args": [
+    "export-transcript",
+    "e",
+    "--workspace",
+    "{root}/ws",
+    "--output",
+    "{root}/r/t.md"
+   ],
+   "files": {
+    "ws/engagements/e/events.jsonl": "{\"ts\": 1700000000.0, \"type\": \"engagement.start\", \"payload\": {\"name\": \"demo\", \"z\": 1, \"a\": {\"y\": [1, 2.5, 1e+20, null, true], \"b\": \"\u00e9\u2028\u007f\"}}}\n{\"ts\": 1700000000.9999998, \"type\": \"engagement.start\", \"payload\": {\"target\": \"t\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"engagement\": 0, \"k\": 1}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"target\": \"\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": [\"l\", 1.0, null], \"target\": null}}\n{\"ts\": 1, \"type\": \"engagement.start\"}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": [1]}\n{\"ts\": -1.5, \"type\": \"agent.turn\", \"agent\": \"recon\", \"payload\": {\"content\": \"line1\\nline2\"}}\n{\"ts\": \"12.5\", \"type\": \"agent.turn\", \"payload\": {\"message\": {\"a\": \"it's\"}}}\n{\"ts\": true, \"type\": \"agent.turn\", \"agent\": 5, \"payload\": {\"content\": \"\", \"x\": 1}}\n{\"ts\": 0, \"type\": \"agent.turn\", \"agent\": \"\", \"payload\": {\"text\": 0}}\n{\"type\": \"agent.turn\", \"payload\": \"text\"}\n{\"ts\": 1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"tool\": \"nmap\", \"args\": {\"b\": 1, \"a\": 2}}}\n{\"ts\": -1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"args\": []}}\n{\"ts\": 250000000000.0, \"type\": \"tool.call\", \"payload\": [1, 2]}\n{\"ts\": 1e+300, \"type\": \"tool.call\", \"payload\": {\"tool\": [\"x\"], \"args\": \"s\"}}\n{\"ts\": \"nan\", \"type\": \"tool.call\"}\n{\"ts\": \"-inf\", \"type\": \"tool.call\"}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {\"open\": [22, 80]}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": null}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": []}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": 0}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"status\": \"ok\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": [3]}\n{\"ts\": 3, \"type\": \"finding.created\", \"agent\": \"exploit\", \"payload\": {\"id\": \"FIND-001\"}}\n{\"ts\": 3, \"type\": \"\", \"payload\": [1, {\"b\": 1, \"a\": 2}]}\n{\"ts\": 3, \"type\": 7, \"agent\": [\"a\"]}\n{\"ts\": 3, \"type\": null}\n{\"ts\": 3}\n\n   \n{torn\n[]\nnull\n3\n{\"ts\": null}\n{\"ts\": \"x\"}\n{\"ts\": [1]}\n\ufeff{\"ts\": 1}\n\u001c{\"ts\": 1, \"type\": \"sep\"}\u001f\n{\"ts\": \"1_0\", \"type\": \"under\"}\n{\"ts\": \" 5 \", \"type\": \"space\"}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {}}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {\"b\": 1}}\n{\"ts\": 253402300800.0, \"type\": \"late\"}\n{\"ts\": 253402300799.5, \"type\": \"last\"}\n{\"ts\": -62135596800, \"type\": \"first\"}\n{\"ts\": -62135596801, \"type\": \"before\"}\n{\"ts\": 0.9999995, \"type\": \"round\"}\n{\"ts\": -5e-07, \"type\": \"halfeven\"}\n"
+   },
+   "code": 0,
+   "stdout": "",
+   "stderr": "",
+   "after": {
+    "r/": null,
+    "r/t.md": "# Engagement transcript: e\n\n## Engagement started \u2014 2023-11-14 22:13:20 UTC\n- **engagement:** demo\n```json\n{\n  \"a\": {\n    \"b\": \"\u00e9\u2028\u007f\",\n    \"y\": [\n      1,\n      2.5,\n      1e+20,\n      null,\n      true\n    ]\n  },\n  \"z\": 1\n}\n```\n\n## Engagement started \u2014 2023-11-14 22:13:21 UTC\n- **engagement:** t\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n```json\n{\n  \"engagement\": 0,\n  \"k\": 1,\n  \"name\": \"\"\n}\n```\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n- **engagement:** ['l', 1.0, None]\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n\n## Engagement started \u2014 1970-01-01 00:00:01 UTC\n\n### recon \u2014 1969-12-31 23:59:58 UTC\nline1\nline2\n\n### agent \u2014 1970-01-01 00:00:12 UTC\n{'a': \"it's\"}\n\n### 5 \u2014 1970-01-01 00:00:01 UTC\n```json\n{\n  \"x\": 1\n}\n```\n\n### agent \u2014 1970-01-01 00:00:00 UTC\n\n### agent \u2014 1970-01-01 00:00:00 UTC\n\n#### Tool call: `nmap` \u2014 1000000000000.0\nArguments:\n```json\n{\n  \"a\": 2,\n  \"b\": 1\n}\n```\n\n#### Tool call: `tool` \u2014 -1000000000000.0\n\n#### Tool call: `tool` \u2014 9892-03-08 12:26:40 UTC\n\n#### Tool call: `['x']` \u2014 1e+300\nArguments:\n```json\n\"s\"\n```\n\n#### Tool call: `tool` \u2014 nan\n\n#### Tool call: `tool` \u2014 -inf\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n{\n  \"open\": [\n    22,\n    80\n  ]\n}\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n[]\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n0\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n```json\n{\n  \"status\": \"ok\"\n}\n```\n\n#### Tool result: `nmap` \u2014 1970-01-01 00:00:02 UTC\n\n#### Tool result: `tool` \u2014 1970-01-01 00:00:02 UTC\n\n### finding.created (exploit) \u2014 1970-01-01 00:00:03 UTC\n```json\n{\n  \"id\": \"FIND-001\"\n}\n```\n\n### event \u2014 1970-01-01 00:00:03 UTC\n```json\n[\n  1,\n  {\n    \"a\": 2,\n    \"b\": 1\n  }\n]\n```\n\n### 7 (['a']) \u2014 1970-01-01 00:00:03 UTC\n\n### None \u2014 1970-01-01 00:00:03 UTC\n\n### event \u2014 1970-01-01 00:00:03 UTC\n\n### sep \u2014 1970-01-01 00:00:01 UTC\n\n### under \u2014 1970-01-01 00:00:10 UTC\n\n### space \u2014 1970-01-01 00:00:05 UTC\n\n## Engagement ended \u2014 1970-01-01 00:00:04 UTC\n\n## Engagement ended \u2014 1970-01-01 00:00:04 UTC\n```json\n{\n  \"b\": 1\n}\n```\n\n### late \u2014 253402300800.0\n\n### last \u2014 9999-12-31 23:59:59 UTC\n\n### first \u2014 1-01-01 00:00:00 UTC\n\n### before \u2014 -62135596801.0\n\n### round \u2014 1970-01-01 00:00:01 UTC\n\n### halfeven \u2014 1970-01-01 00:00:00 UTC\n",
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/e/": null,
+    "ws/engagements/e/events.jsonl": "{\"ts\": 1700000000.0, \"type\": \"engagement.start\", \"payload\": {\"name\": \"demo\", \"z\": 1, \"a\": {\"y\": [1, 2.5, 1e+20, null, true], \"b\": \"\u00e9\u2028\u007f\"}}}\n{\"ts\": 1700000000.9999998, \"type\": \"engagement.start\", \"payload\": {\"target\": \"t\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"engagement\": 0, \"k\": 1}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": \"\", \"target\": \"\"}}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": {\"name\": [\"l\", 1.0, null], \"target\": null}}\n{\"ts\": 1, \"type\": \"engagement.start\"}\n{\"ts\": 1, \"type\": \"engagement.start\", \"payload\": [1]}\n{\"ts\": -1.5, \"type\": \"agent.turn\", \"agent\": \"recon\", \"payload\": {\"content\": \"line1\\nline2\"}}\n{\"ts\": \"12.5\", \"type\": \"agent.turn\", \"payload\": {\"message\": {\"a\": \"it's\"}}}\n{\"ts\": true, \"type\": \"agent.turn\", \"agent\": 5, \"payload\": {\"content\": \"\", \"x\": 1}}\n{\"ts\": 0, \"type\": \"agent.turn\", \"agent\": \"\", \"payload\": {\"text\": 0}}\n{\"type\": \"agent.turn\", \"payload\": \"text\"}\n{\"ts\": 1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"tool\": \"nmap\", \"args\": {\"b\": 1, \"a\": 2}}}\n{\"ts\": -1000000000000.0, \"type\": \"tool.call\", \"payload\": {\"args\": []}}\n{\"ts\": 250000000000.0, \"type\": \"tool.call\", \"payload\": [1, 2]}\n{\"ts\": 1e+300, \"type\": \"tool.call\", \"payload\": {\"tool\": [\"x\"], \"args\": \"s\"}}\n{\"ts\": \"nan\", \"type\": \"tool.call\"}\n{\"ts\": \"-inf\", \"type\": \"tool.call\"}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {\"open\": [22, 80]}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": null}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": {}}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": []}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"result\": 0}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\", \"status\": \"ok\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": {\"tool\": \"nmap\"}}\n{\"ts\": 2, \"type\": \"tool.result\", \"payload\": [3]}\n{\"ts\": 3, \"type\": \"finding.created\", \"agent\": \"exploit\", \"payload\": {\"id\": \"FIND-001\"}}\n{\"ts\": 3, \"type\": \"\", \"payload\": [1, {\"b\": 1, \"a\": 2}]}\n{\"ts\": 3, \"type\": 7, \"agent\": [\"a\"]}\n{\"ts\": 3, \"type\": null}\n{\"ts\": 3}\n\n   \n{torn\n[]\nnull\n3\n{\"ts\": null}\n{\"ts\": \"x\"}\n{\"ts\": [1]}\n\ufeff{\"ts\": 1}\n\u001c{\"ts\": 1, \"type\": \"sep\"}\u001f\n{\"ts\": \"1_0\", \"type\": \"under\"}\n{\"ts\": \" 5 \", \"type\": \"space\"}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {}}\n{\"ts\": 4, \"type\": \"engagement.end\", \"payload\": {\"b\": 1}}\n{\"ts\": 253402300800.0, \"type\": \"late\"}\n{\"ts\": 253402300799.5, \"type\": \"last\"}\n{\"ts\": -62135596800, \"type\": \"first\"}\n{\"ts\": -62135596801, \"type\": \"before\"}\n{\"ts\": 0.9999995, \"type\": \"round\"}\n{\"ts\": -5e-07, \"type\": \"halfeven\"}\n"
+   }
+  },
+  {
+   "name": "transcript empty log",
+   "args": [
+    "export-transcript",
+    "e",
+    "--workspace",
+    "{root}/ws"
+   ],
+   "files": {
+    "ws/engagements/e/events.jsonl": ""
+   },
+   "code": 0,
+   "stdout": "# Engagement transcript: e\n",
+   "stderr": "",
+   "after": {
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/e/": null,
+    "ws/engagements/e/events.jsonl": ""
+   }
+  },
+  {
+   "name": "transcript workspace variable",
+   "args": [
+    "export-transcript",
+    "e"
+   ],
+   "env": {
+    "DECEPTICON_WORKSPACE": "{root}/ws"
+   },
+   "files": {
+    "ws/engagements/e/events.jsonl": "{\"ts\": 0, \"type\": \"x\"}\n"
+   },
+   "code": 0,
+   "stdout": "# Engagement transcript: e\n\n### x \u2014 1970-01-01 00:00:00 UTC\n",
+   "stderr": "",
+   "after": {
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/e/": null,
+    "ws/engagements/e/events.jsonl": "{\"ts\": 0, \"type\": \"x\"}\n"
+   }
+  },
+  {
+   "name": "transcript missing",
+   "args": [
+    "export-transcript",
+    "gho//st/",
+    "--workspace",
+    "{root}/./ws/"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: engagement event log not found: {root}/ws/engagements/gho/st/events.jsonl\n",
+   "after": {}
+  },
+  {
+   "name": "transcript invalid utf-8",
+   "args": [
+    "export-transcript",
+    "e",
+    "--workspace",
+    "{root}/ws"
+   ],
+   "files": {
+    "ws/engagements/e/events.jsonl": {
+     "b64": "eyJ0cyI6IDEsICJ0eXBlIjogImH/In0KeyJ0cyI6IDEsICJ0eXBlIjogImIifQ0KeyJ0cyI6IDEsICJ0eXBlIjogImMifQ=="
+    }
+   },
+   "code": 0,
+   "stdout": "# Engagement transcript: e\n\n### b \u2014 1970-01-01 00:00:01 UTC\n\n### c \u2014 1970-01-01 00:00:01 UTC\n",
+   "stderr": "",
+   "after": {
+    "ws/": null,
+    "ws/engagements/": null,
+    "ws/engagements/e/": null,
+    "ws/engagements/e/events.jsonl": "{\"ts\": 1, \"type\": \"a\ufffd\"}\n{\"ts\": 1, \"type\": \"b\"}\r\n{\"ts\": 1, \"type\": \"c\"}"
+   }
+  },
+  {
+   "name": "telemetry status default",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      off\n  enabled:   False  (needs mode != off AND an endpoint)\n  endpoint:  (unset)\n  opted_out: False\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "telemetry status named",
+   "args": [
+    "telemetry",
+    "status"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      off\n  enabled:   False  (needs mode != off AND an endpoint)\n  endpoint:  (unset)\n  opted_out: False\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "telemetry status basic without endpoint",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY": "basic"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      basic\n  enabled:   False  (needs mode != off AND an endpoint)\n  endpoint:  (unset)\n  opted_out: False\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "telemetry status enabled",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin",
+    "DECEPTICON_TELEMETRY": "Research "
+   },
+   "files": {
+    "home/telemetry/install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n"
+   },
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      basic\n  enabled:   True  (needs mode != off AND an endpoint)\n  endpoint:  https://telemetry.invalid\n  opted_out: False\n  install_id: 1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n"
+   }
+  },
+  {
+   "name": "telemetry status opted out",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin",
+    "DECEPTICON_TELEMETRY": "basic"
+   },
+   "files": {
+    "home/telemetry/opt_out": "opted out\n"
+   },
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      off\n  enabled:   False  (needs mode != off AND an endpoint)\n  endpoint:  https://telemetry.invalid\n  opted_out: True\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/opt_out": "opted out\n"
+   }
+  },
+  {
+   "name": "telemetry status not tracked",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin",
+    "DECEPTICON_TELEMETRY": "basic",
+    "DO_NOT_TRACK": "Yes"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      off\n  enabled:   False  (needs mode != off AND an endpoint)\n  endpoint:  https://telemetry.invalid\n  opted_out: False\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "telemetry status benchmark",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin",
+    "DECEPTICON_TELEMETRY": "basic",
+    "BENCHMARK_MODE": "1"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      off\n  enabled:   False  (needs mode != off AND an endpoint)\n  endpoint:  https://telemetry.invalid\n  opted_out: False\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "telemetry status unknown mode",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin",
+    "DECEPTICON_TELEMETRY": "all"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      off\n  enabled:   False  (needs mode != off AND an endpoint)\n  endpoint:  https://telemetry.invalid\n  opted_out: False\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {}
+  },
+  {
+   "name": "telemetry status persisted",
+   "args": [
+    "telemetry"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin"
+   },
+   "files": {
+    "home/telemetry/mode": "basic",
+    "home/telemetry/install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n"
+   },
+   "code": 0,
+   "stdout": "Decepticon telemetry\n  mode:      basic\n  enabled:   True  (needs mode != off AND an endpoint)\n  endpoint:  https://telemetry.invalid\n  opted_out: False\n  install_id: 1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n\nbasic sends structural stats and your objectives and the agent's reasoning with best-effort identifier masking. See TELEMETRY.md.\n",
+   "stderr": "",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n",
+    "home/telemetry/mode": "basic"
+   }
+  },
+  {
+   "name": "telemetry preview disabled",
+   "args": [
+    "telemetry",
+    "preview"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin",
+    "DECEPTICON_TELEMETRY": "off"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "{\n  \"schema_version\": \"1.0\",\n  \"tier\": \"R\",\n  \"install_id\": \"<anonymous-install-id>\",\n  \"client\": {\n    \"decepticon_version\": \"1.2.3\",\n    \"os\": \"darwin\"\n  },\n  \"events\": [\n    {\n      \"type\": \"opplan.update\",\n      \"ts\": 1.0,\n      \"agent\": \"decepticon\",\n      \"phase\": \"recon\",\n      \"status_objective\": \"pending\"\n    },\n    {\n      \"type\": \"llm.call\",\n      \"ts\": 2.0,\n      \"agent\": \"recon\",\n      \"model\": \"claude-opus-4-8\",\n      \"msgs_bucket\": \"10-50\"\n    },\n    {\n      \"type\": \"tool.call\",\n      \"ts\": 3.0,\n      \"agent\": \"recon\",\n      \"tool\": \"bash\"\n    },\n    {\n      \"type\": \"tool.result\",\n      \"ts\": 4.0,\n      \"agent\": \"recon\",\n      \"tool\": \"bash\",\n      \"status\": \"ok\",\n      \"output_bucket\": \"1k-10k\"\n    },\n    {\n      \"type\": \"finding.created\",\n      \"ts\": 5.0,\n      \"agent\": \"exploit\",\n      \"severity\": \"high\",\n      \"phase\": \"initial-access\",\n      \"confidence\": \"verified\",\n      \"detected\": \"no\",\n      \"mitre_techniques\": [\n        \"T1190\"\n      ],\n      \"cwe\": [\n        \"CWE-89\"\n      ]\n    }\n  ]\n}\n",
+   "stderr": "# Local structural sample. Preview sends nothing. Telemetry is disabled.\n# Basic telemetry can include your objectives and messages, omitted here.\n",
+   "after": {}
+  },
+  {
+   "name": "telemetry preview enabled",
+   "args": [
+    "telemetry",
+    "preview"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "1.2.3",
+    "DECEPTICON_HOME": "{root}/home",
+    "DECEPTICON_TELEMETRY_ENDPOINT": " https://telemetry.invalid ",
+    "DECEPTICON_HOST_OS": "darwin",
+    "DECEPTICON_TELEMETRY": "basic"
+   },
+   "files": {
+    "home/telemetry/install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n"
+   },
+   "code": 0,
+   "stdout": "{\n  \"schema_version\": \"1.0\",\n  \"tier\": \"R\",\n  \"install_id\": \"1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\",\n  \"client\": {\n    \"decepticon_version\": \"1.2.3\",\n    \"os\": \"darwin\"\n  },\n  \"events\": [\n    {\n      \"type\": \"opplan.update\",\n      \"ts\": 1.0,\n      \"agent\": \"decepticon\",\n      \"phase\": \"recon\",\n      \"status_objective\": \"pending\"\n    },\n    {\n      \"type\": \"llm.call\",\n      \"ts\": 2.0,\n      \"agent\": \"recon\",\n      \"model\": \"claude-opus-4-8\",\n      \"msgs_bucket\": \"10-50\"\n    },\n    {\n      \"type\": \"tool.call\",\n      \"ts\": 3.0,\n      \"agent\": \"recon\",\n      \"tool\": \"bash\"\n    },\n    {\n      \"type\": \"tool.result\",\n      \"ts\": 4.0,\n      \"agent\": \"recon\",\n      \"tool\": \"bash\",\n      \"status\": \"ok\",\n      \"output_bucket\": \"1k-10k\"\n    },\n    {\n      \"type\": \"finding.created\",\n      \"ts\": 5.0,\n      \"agent\": \"exploit\",\n      \"severity\": \"high\",\n      \"phase\": \"initial-access\",\n      \"confidence\": \"verified\",\n      \"detected\": \"no\",\n      \"mitre_techniques\": [\n        \"T1190\"\n      ],\n      \"cwe\": [\n        \"CWE-89\"\n      ]\n    }\n  ]\n}\n",
+   "stderr": "# Local structural sample. Preview sends nothing. Keep your install_id private.\n# Basic telemetry can include your objectives and messages, omitted here.\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/install_id": "1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1\n"
+   }
+  },
+  {
+   "name": "telemetry off",
+   "args": [
+    "telemetry",
+    "off"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "",
+   "stderr": "Telemetry disabled (persistent opt-out written).\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/opt_out": "opted out\n"
+   }
+  },
+  {
+   "name": "telemetry off clears mode",
+   "args": [
+    "telemetry",
+    "off"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {
+    "home/telemetry/mode": "basic"
+   },
+   "code": 0,
+   "stdout": "",
+   "stderr": "Telemetry disabled (persistent opt-out written).\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/opt_out": "opted out\n"
+   }
+  },
+  {
+   "name": "telemetry on",
+   "args": [
+    "telemetry",
+    "on"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "",
+   "stderr": "Decepticon usage telemetry \u2014 what you are consenting to share:\n\n  basic     Structural stats (event type, agent, tool, status, bucketed\n            sizes, model id, OS, version, finding classification, OPPLAN\n            progress) PLUS reasoning steps: the objectives and messages you\n            write, the agent's chain-of-thought and tactic rationale, the\n            commands it runs, and the observations.\n\nBasic telemetry includes the objectives and messages you write.\nIdentifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).\nMasking is best-effort: recognized identifiers become placeholders,\na step that still looks like an identifier is dropped, and other\nnames or details in free text can remain. Your IP is dropped at the\ngateway. If an engagement cannot tolerate that, use off.\n\nRun `decepticon-cli telemetry preview` for a sample of structural events only.\nDO_NOT_TRACK=1 or `telemetry off` disables everything.\n\nTelemetry enabled at 'basic'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/mode": "basic"
+   }
+  },
+  {
+   "name": "telemetry on clears opt-out",
+   "args": [
+    "telemetry",
+    "on"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {
+    "home/telemetry/opt_out": "x"
+   },
+   "code": 0,
+   "stdout": "",
+   "stderr": "Decepticon usage telemetry \u2014 what you are consenting to share:\n\n  basic     Structural stats (event type, agent, tool, status, bucketed\n            sizes, model id, OS, version, finding classification, OPPLAN\n            progress) PLUS reasoning steps: the objectives and messages you\n            write, the agent's chain-of-thought and tactic rationale, the\n            commands it runs, and the observations.\n\nBasic telemetry includes the objectives and messages you write.\nIdentifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).\nMasking is best-effort: recognized identifiers become placeholders,\na step that still looks like an identifier is dropped, and other\nnames or details in free text can remain. Your IP is dropped at the\ngateway. If an engagement cannot tolerate that, use off.\n\nRun `decepticon-cli telemetry preview` for a sample of structural events only.\nDO_NOT_TRACK=1 or `telemetry off` disables everything.\n\nTelemetry enabled at 'basic'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/mode": "basic"
+   }
+  },
+  {
+   "name": "telemetry enable",
+   "args": [
+    "telemetry",
+    "enable"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "",
+   "stderr": "Decepticon usage telemetry \u2014 what you are consenting to share:\n\n  basic     Structural stats (event type, agent, tool, status, bucketed\n            sizes, model id, OS, version, finding classification, OPPLAN\n            progress) PLUS reasoning steps: the objectives and messages you\n            write, the agent's chain-of-thought and tactic rationale, the\n            commands it runs, and the observations.\n\nBasic telemetry includes the objectives and messages you write.\nIdentifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).\nMasking is best-effort: recognized identifiers become placeholders,\na step that still looks like an identifier is dropped, and other\nnames or details in free text can remain. Your IP is dropped at the\ngateway. If an engagement cannot tolerate that, use off.\n\nRun `decepticon-cli telemetry preview` for a sample of structural events only.\nDO_NOT_TRACK=1 or `telemetry off` disables everything.\n\nTelemetry enabled at 'basic'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/mode": "basic"
+   }
+  },
+  {
+   "name": "telemetry enable research",
+   "args": [
+    "telemetry",
+    "enable",
+    " RESEARCH "
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "",
+   "stderr": "Decepticon usage telemetry \u2014 what you are consenting to share:\n\n  basic     Structural stats (event type, agent, tool, status, bucketed\n            sizes, model id, OS, version, finding classification, OPPLAN\n            progress) PLUS reasoning steps: the objectives and messages you\n            write, the agent's chain-of-thought and tactic rationale, the\n            commands it runs, and the observations.\n\nBasic telemetry includes the objectives and messages you write.\nIdentifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).\nMasking is best-effort: recognized identifiers become placeholders,\na step that still looks like an identifier is dropped, and other\nnames or details in free text can remain. Your IP is dropped at the\ngateway. If an engagement cannot tolerate that, use off.\n\nRun `decepticon-cli telemetry preview` for a sample of structural events only.\nDO_NOT_TRACK=1 or `telemetry off` disables everything.\n\nTelemetry enabled at 'basic'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/mode": "basic"
+   }
+  },
+  {
+   "name": "telemetry enable off",
+   "args": [
+    "telemetry",
+    "enable",
+    "Off"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "",
+   "stderr": "Telemetry disabled (persistent opt-out written).\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/opt_out": "opted out\n"
+   }
+  },
+  {
+   "name": "telemetry enable unknown",
+   "args": [
+    "telemetry",
+    "enable",
+    " Bogus "
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 2,
+   "stdout": "",
+   "stderr": "unknown mode: bogus (use off|basic)\n",
+   "after": {}
+  },
+  {
+   "name": "telemetry enable empty",
+   "args": [
+    "telemetry",
+    "enable",
+    ""
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "",
+   "stderr": "Decepticon usage telemetry \u2014 what you are consenting to share:\n\n  basic     Structural stats (event type, agent, tool, status, bucketed\n            sizes, model id, OS, version, finding classification, OPPLAN\n            progress) PLUS reasoning steps: the objectives and messages you\n            write, the agent's chain-of-thought and tactic rationale, the\n            commands it runs, and the observations.\n\nBasic telemetry includes the objectives and messages you write.\nIdentifiers are masked (10.0.0.5 -> <HOST_1>, creds -> <CRED_1>).\nMasking is best-effort: recognized identifiers become placeholders,\na step that still looks like an identifier is dropped, and other\nnames or details in free text can remain. Your IP is dropped at the\ngateway. If an engagement cannot tolerate that, use off.\n\nRun `decepticon-cli telemetry preview` for a sample of structural events only.\nDO_NOT_TRACK=1 or `telemetry off` disables everything.\n\nTelemetry enabled at 'basic'. Set DECEPTICON_TELEMETRY_ENDPOINT to start sending.\n",
+   "after": {
+    "home/": null,
+    "home/telemetry/": null,
+    "home/telemetry/mode": "basic"
+   }
+  },
+  {
+   "name": "telemetry unknown",
+   "args": [
+    "telemetry",
+    "nope"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 2,
+   "stdout": "",
+   "stderr": "unknown telemetry subcommand: nope (use status|preview|enable|off|on)\n",
+   "after": {}
+  },
+  {
+   "name": "telemetry short help",
+   "args": [
+    "telemetry",
+    "-h"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {},
+   "code": 0,
+   "stdout": "",
+   "stderr": "``decepticon-cli telemetry`` \u2014 inspect and control usage telemetry.\n\nSubcommands:\n\n* ``status``          show the resolved consent mode, endpoint, and anonymous id\n* ``preview``         show a local sample of structural events only\n                      (basic telemetry can also include your objectives and messages)\n* ``enable``          give explicit consent for basic; prints the full\n                      disclosure and persists the choice. ``research`` is\n                      accepted as the old name for basic.\n* ``off``             persistently opt out (honored by every run)\n* ``on``              alias for ``enable basic``\n\n",
+   "after": {}
+  },
+  {
+   "name": "telemetry unwritable home",
+   "args": [
+    "telemetry",
+    "off"
+   ],
+   "env": {
+    "DECEPTICON_VERSION": "9.9.9",
+    "DECEPTICON_HOME": "{root}/home"
+   },
+   "files": {
+    "home": "file"
+   },
+   "loose": true,
+   "code": 1,
+   "stdout": "",
+   "stderr": "NotADirectoryError: [Errno 20] Not a directory: '{root}/home/telemetry'",
+   "after": {
+    "home": "file"
+   },
+   "raised": true
+  },
+  {
+   "name": "view missing workspace",
+   "args": [
+    "view",
+    "{root}/gone/../missing/."
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: workspace not found: {root}/missing\n",
+   "after": {}
+  },
+  {
+   "name": "view file workspace",
+   "args": [
+    "view",
+    "{root}/f"
+   ],
+   "files": {
+    "f": "1"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: workspace not found: {root}/f\n",
+   "after": {
+    "f": "1"
+   }
+  },
+  {
+   "name": "view linked missing workspace",
+   "args": [
+    "view",
+    "{root}/l/x"
+   ],
+   "files": {
+    "l": {
+     "link": "target/deep"
+    }
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: workspace not found: {root}/target/deep/x\n",
+   "after": {
+    "l": "link:target/deep"
+   }
+  },
+  {
+   "name": "view missing home workspace",
+   "args": [
+    "view",
+    "~/nope"
+   ],
+   "env": {
+    "HOME": "{root}"
+   },
+   "code": 2,
+   "stdout": "",
+   "stderr": "error: workspace not found: {root}/nope\n",
+   "after": {}
+  }
+ ]
+}

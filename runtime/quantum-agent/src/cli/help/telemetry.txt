@@ -1,0 +1,13 @@
+``decepticon-cli telemetry`` — inspect and control usage telemetry.
+
+Subcommands:
+
+* ``status``          show the resolved consent mode, endpoint, and anonymous id
+* ``preview``         show a local sample of structural events only
+                      (basic telemetry can also include your objectives and messages)
+* ``enable``          give explicit consent for basic; prints the full
+                      disclosure and persists the choice. ``research`` is
+                      accepted as the old name for basic.
+* ``off``             persistently opt out (honored by every run)
+* ``on``              alias for ``enable basic``
+

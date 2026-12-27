@@ -1,0 +1,17 @@
+usage: decepticon-cli export-transcript [-h] [--output OUTPUT]
+                                        [--workspace WORKSPACE]
+                                        engagement_id
+
+Render an engagement's event log as a Markdown transcript.
+
+positional arguments:
+  engagement_id         Engagement identifier whose events.jsonl should be
+                        rendered.
+
+options:
+  -h, --help            show this help message and exit
+  --output OUTPUT       Write the transcript to this file. Defaults to stdout.
+  --workspace WORKSPACE
+                        Engagement workspace root. Defaults to
+                        $DECEPTICON_WORKSPACE when set, otherwise the current
+                        directory.
