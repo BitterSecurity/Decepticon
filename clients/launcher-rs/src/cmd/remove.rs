@@ -80,7 +80,8 @@ fn confirm_removal() -> bool {
         affirmative: "Yes, remove",
         negative: "Cancel",
     };
-    question.ask()
+    let answer = Value::new(false);
+    ui::run_light_field(question.field(&answer)).is_ok() && answer.get()
 }
 
 fn confirm_preservation(home: &Path) -> Result<bool> {
@@ -92,7 +93,7 @@ fn confirm_preservation(home: &Path) -> Result<bool> {
         .affirmative("Yes, keep my data")
         .negative("No, delete everything")
         .value(&answer);
-    ui::run_field(question)
+    ui::run_light_field(question)
         .map_err(|err| go::Error::from(err).wrap("workspace preservation selection cancelled"))?;
     Ok(answer.get())
 }

@@ -202,11 +202,8 @@ impl Form {
         form
     }
 
-    /// `theme` builds the styles for a dark or a light terminal.
-    pub fn with_theme(mut self, theme: fn(bool) -> Styles) -> Self {
-        // Nothing asks the terminal for its background colour, so the light
-        // colours always apply. The Go launcher has the same behaviour.
-        self.theme = Rc::new(theme(false));
+    pub fn with_theme(mut self, theme: Styles) -> Self {
+        self.theme = Rc::new(theme);
         for group in &mut self.groups {
             group.set_theme(&self.theme);
         }

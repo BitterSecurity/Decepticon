@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 
 use super::tea::{Cmd, Key, Msg};
 
-fn golden<T: DeserializeOwned>(name: &str) -> T {
+pub fn golden<T: DeserializeOwned>(name: &str) -> T {
     let path = golden_path(name);
     let text = std::fs::read(&path).unwrap();
     serde_json::from_slice(&text).unwrap_or_else(|err| panic!("{}: {err}", path.display()))

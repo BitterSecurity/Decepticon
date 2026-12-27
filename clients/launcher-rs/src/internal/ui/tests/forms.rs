@@ -102,7 +102,7 @@ fn inputs(a: &Answered) -> Form {
         .with_hide_func(move || secret.get().is_empty()),
         Group::new(vec![Box::new(Input::new().value(&a.choice))]),
     ])
-    .with_theme(decepticon_theme)
+    .with_theme(decepticon_theme(false))
 }
 
 fn select(a: &Answered) -> Form {
@@ -122,7 +122,7 @@ fn select(a: &Answered) -> Form {
                 .value(&a.sure),
         ),
     ])])
-    .with_theme(decepticon_theme)
+    .with_theme(decepticon_theme(false))
 }
 
 fn multi(a: &Answered) -> Form {
@@ -147,7 +147,7 @@ fn multi(a: &Answered) -> Form {
                 .value(&a.bare),
         )]),
     ])
-    .with_theme(decepticon_theme)
+    .with_theme(decepticon_theme(false))
 }
 
 pub fn confirm(a: &Answered) -> Form {
@@ -172,7 +172,7 @@ pub fn confirm(a: &Answered) -> Form {
             Note::new().title("Done").description("Nothing else."),
         )]),
     ])
-    .with_theme(decepticon_theme)
+    .with_theme(decepticon_theme(false))
 }
 
 fn plain(a: &Answered) -> Form {

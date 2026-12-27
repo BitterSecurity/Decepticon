@@ -1,6 +1,7 @@
 //! Terminal output of the launcher: colours, messages and the banner.
 
 pub mod ansi;
+mod background;
 mod banner;
 pub mod form;
 pub mod profile;
@@ -16,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ansi::sgr;
 use profile::{Environ, Profile};
 use style::Style;
-pub use theme::{Question, decepticon_theme, run_field};
+pub use theme::{Question, decepticon_theme, form_theme, run_field, run_light_field};
 
 pub const COLOR_GROUND: &str = "#101010";
 pub const COLOR_SURFACE: &str = "#1c1c1c";
