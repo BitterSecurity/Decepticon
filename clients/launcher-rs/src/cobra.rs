@@ -16,6 +16,7 @@ use std::io::Write as _;
 pub use execute::{Failure, execute};
 pub use flags::Flag;
 
+use crate::internal::platform::go;
 use flags::Parsed;
 
 /// What a command accepts besides flags.
@@ -306,8 +307,8 @@ impl<'a> Invocation<'a> {
 
 /// Cobra's `cmd.Printf`, which writes to standard error in this launcher.
 pub fn print(text: &str) {
-    // A closed standard error must not stop the launcher, as in Go.
-    drop(std::io::stderr().write_all(text.as_bytes()));
+    // Output that cannot be written must not stop the launcher, as in Go.
+    drop(go::stderr().write_all(text.as_bytes()));
 }
 
 /// Go's `%v` for a list of strings.

@@ -96,3 +96,10 @@ pub fn serve_raw(answer: Vec<u8>, stall: bool) -> (String, Arc<Mutex<Vec<String>
     });
     (base, requests)
 }
+
+/// A connection whose own address refuses other connections. As long as it is
+/// kept, no server of another test can get the port.
+pub fn refusing() -> TcpStream {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    TcpStream::connect(listener.local_addr().unwrap()).unwrap()
+}

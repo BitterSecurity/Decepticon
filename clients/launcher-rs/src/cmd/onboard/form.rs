@@ -6,10 +6,10 @@ use super::steps::{DEFAULT_OLLAMA_API_BASE, LANGSMITH_KEY, Question, STEPS, Step
 use crate::cmd::ollama_models::OllamaProbe;
 use crate::internal::migrate::{TELEMETRY_CONSENT_BLURB, TELEMETRY_CONSENT_TITLE};
 use crate::internal::platform::SystemInfo;
-use crate::internal::ui::decepticon_theme;
 use crate::internal::ui::form::{
     Choice, Confirm, EchoMode, Field, Form, Group, Input, MultiSelect, Note, Select, Value,
 };
+use crate::internal::ui::form_theme;
 
 const PROFILES: [(&str, &str); 3] = [
     ("eco", "eco  — per-agent tier (recommended)"),
@@ -77,7 +77,7 @@ pub fn build(system: &SystemInfo, answers: &Answers, ollama: &OllamaProbe) -> Fo
         Group::new(vec![Box::new(telemetry(&answers.telemetry))])
             .title("5 / 5  ·  Usage telemetry"),
     );
-    Form::new(groups).with_theme(decepticon_theme)
+    Form::new(groups).with_theme(form_theme())
 }
 
 fn page(title: &str, text: &str) -> Group {

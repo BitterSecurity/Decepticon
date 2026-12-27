@@ -28,7 +28,7 @@ pub fn run() -> Result<(), Error> {
         Err(error) => ui::warning(&format!("Daemon socket: {error}")),
         Ok(health) => {
             ui::success("Daemon /v1/health:");
-            println!("{health}");
+            ui::print_raw(&format!("{health}\n"));
         }
     }
     Ok(())

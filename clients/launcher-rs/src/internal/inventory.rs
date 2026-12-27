@@ -178,9 +178,8 @@ mod tests {
 
     #[test]
     fn open_fails_without_a_server() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
+        let closed = crate::internal::platform::testserver::refusing();
+        let port = closed.local_addr().unwrap().port();
         let err = open(&Context::background(), &dsn("", port, "u", "p", "d")).err();
         let text = err.unwrap().to_string();
         assert!(text.starts_with("ping inventory: "), "{text}");

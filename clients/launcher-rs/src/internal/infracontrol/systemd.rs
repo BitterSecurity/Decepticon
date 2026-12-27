@@ -1,10 +1,11 @@
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use super::error::{check_output, wrap};
 use super::gofs;
 use super::gostd::join;
 use super::{Error, InstallSpec, service_unit_name};
-use crate::internal::platform::go::{Command, Context, mkdir_all, user_home_dir, write_file};
+use crate::internal::platform::go::{self, Command, Context, mkdir_all, user_home_dir, write_file};
 
 /// The systemd user unit `~/.config/systemd/user/<unit>.service`.
 ///
@@ -125,10 +126,12 @@ impl SystemdManager {
             let Some(binary) = missing_exec_start(&path) else {
                 continue;
             };
-            eprintln!(
+            // Only a notice: the drop-in goes either way.
+            drop(writeln!(
+                go::stderr(),
                 "infracontrol: removing stale drop-in {} — ExecStart={binary} no longer exists",
                 path.display()
-            );
+            ));
             removed |= gofs::remove(&path).is_ok();
         }
         // An empty directory would reopen as a ghost in `systemctl edit`.

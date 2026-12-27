@@ -1,5 +1,6 @@
 //! The forms' colours: recessed graphite fields with a raised silver focus.
 
+use super::background::is_dark;
 use super::form::{Confirm, Error, Field, FieldStyles, Form, Group, Styles, Value, theme_base};
 use super::style::Style;
 use super::{
@@ -63,6 +64,7 @@ pub fn decepticon_theme(is_dark: bool) -> Styles {
 
 fn paint(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
     let strong = |style: Style| style.foreground(ramp.focus).bold(true);
+    let field = paint_options(field, ramp);
     let mut input = field.input;
     input.text = input.text.foreground(ramp.text).background(ramp.surface);
     input.placeholder = input
@@ -74,14 +76,6 @@ fn paint(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
         base: field.base.foreground(ramp.text),
         title: field.title.foreground(ramp.text).bold(true),
         description: field.description.foreground(ramp.muted),
-        // The option under the cursor has a background of its own. It stays
-        // legible when the terminal's background was detected wrongly.
-        selected_option: strong(field.selected_option).background(ramp.raised),
-        unselected_option: field.unselected_option.foreground(ramp.text),
-        selected_prefix: field.selected_prefix.foreground(ramp.focus),
-        unselected_prefix: field.unselected_prefix.foreground(ramp.muted),
-        select_selector: field.select_selector.foreground(ramp.focus),
-        multi_select_selector: field.multi_select_selector.foreground(ramp.focus),
         error_indicator: strong(field.error_indicator),
         error_message: strong(field.error_message),
         input,
@@ -100,14 +94,46 @@ fn paint(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
             .foreground(ramp.text)
             .border_foreground(ramp.border),
         note_title: strong(field.note_title),
+        ..field
     }
+}
+
+/// Every part of an option has a background of its own. It stays legible when
+/// the terminal's background was detected wrongly.
+fn paint_options(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
+    let on_surface = |style: Style, color| style.foreground(color).background(ramp.surface);
+    let on_raised = |style: Style| style.foreground(ramp.focus).background(ramp.raised);
+    FieldStyles {
+        selected_option: on_raised(field.selected_option).bold(true),
+        // Also the look of an option under the cursor that is not checked.
+        unselected_option: on_surface(field.unselected_option, ramp.text),
+        selected_prefix: on_raised(field.selected_prefix),
+        unselected_prefix: on_surface(field.unselected_prefix, ramp.muted),
+        select_selector: on_surface(field.select_selector, ramp.focus),
+        multi_select_selector: on_surface(field.multi_select_selector, ramp.focus),
+        ..field
+    }
+}
+
+/// The theme for the background that the terminal has now.
+pub fn form_theme() -> Styles {
+    decepticon_theme(is_dark())
 }
 
 /// Asks one question in the same theme as onboarding.
 pub fn run_field(field: impl Field + 'static) -> Result<(), Error> {
-    Form::new(vec![Group::new(vec![Box::new(field)])])
-        .with_theme(decepticon_theme)
-        .run()
+    run_themed(field, form_theme())
+}
+
+/// Asks one question in the light colours, whatever the background is. The Go
+/// launcher does so in `remove`.
+pub fn run_light_field(field: impl Field + 'static) -> Result<(), Error> {
+    run_themed(field, decepticon_theme(false))
+}
+
+fn run_themed(field: impl Field + 'static, theme: Styles) -> Result<(), Error> {
+    let group = Group::new(vec![Box::new(field)]);
+    Form::new(vec![group]).with_theme(theme).run()
 }
 
 /// What a yes-or-no prompt shows.
@@ -124,12 +150,15 @@ impl Question<'_> {
     /// because the user agreed to nothing.
     pub fn ask(&self) -> bool {
         let answer = Value::new(false);
-        let field = Confirm::new()
+        run_field(self.field(&answer)).is_ok() && answer.get()
+    }
+
+    pub fn field(&self, answer: &Value<bool>) -> Confirm {
+        Confirm::new()
             .title(self.title)
             .description(self.description)
             .affirmative(self.affirmative)
             .negative(self.negative)
-            .value(&answer);
-        run_field(field).is_ok() && answer.get()
+            .value(answer)
     }
 }

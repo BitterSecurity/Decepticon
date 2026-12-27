@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::golden;
+use crate::internal::ui::ansi::color::Color;
 use crate::internal::ui::form::{FieldStyles, Styles, theme_base, theme_charm};
 use crate::internal::ui::{decepticon_theme, style::Style};
 
@@ -63,5 +64,26 @@ fn selected_option_carries_own_background() {
             theme.focused.selected_option.get_background().is_some(),
             "dark={dark}: the active row can disappear when canvas detection flips"
         );
+    }
+}
+
+#[test]
+fn unselected_option_carries_own_background() {
+    for dark in [true, false] {
+        let theme = decepticon_theme(dark);
+        for field in [&theme.focused, &theme.blurred] {
+            assert!(
+                field.unselected_option.get_background().is_some(),
+                "dark={dark}: an unchecked row can disappear on the terminal's background"
+            );
+        }
+    }
+}
+
+#[test]
+fn forms_follow_the_background() {
+    for (dark, text) in [(true, "#d4d4d4"), (false, "#343434")] {
+        let option = decepticon_theme(dark).focused.unselected_option;
+        assert_eq!(option.get_foreground(), Color::parse(text));
     }
 }

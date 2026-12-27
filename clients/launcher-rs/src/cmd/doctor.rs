@@ -167,7 +167,7 @@ pub fn print_json(value: &impl Serialize) -> Result<()> {
 }
 
 pub fn print_out(text: &str) -> Result<()> {
-    std::io::stdout()
+    go::stdout()
         .write_all(text.as_bytes())
         .map_err(|err| Error::file("write", Path::new("/dev/stdout"), &err))
 }

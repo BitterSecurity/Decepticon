@@ -2,6 +2,8 @@
 //! servers must lead to the same output, calls, requests and changed files.
 #![cfg(unix)]
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -166,13 +168,8 @@ fn talk(child: &mut Child, setup: &Setup, hide: &dyn Fn(&str) -> String) -> (Str
         // A launcher that asks nothing closes the pipe early.
         let _ = stdin.take().unwrap().write_all(setup.stdin.as_bytes());
     }
-    let mut stderr = child.stderr.take().unwrap();
-    let errors = std::thread::spawn(move || {
-        let mut text = String::new();
-        stderr.read_to_string(&mut text).unwrap();
-        text
-    });
-    let mut stdout = child.stdout.take().unwrap();
+    let errors = support::read(child.stderr.take().unwrap());
+    let mut stdout = child.stdout.take().unwrap().take(support::OUTPUT_LIMIT);
     let (sender, chunks) = mpsc::channel();
     std::thread::spawn(move || {
         let mut buffer = [0; 65536];
@@ -207,7 +204,11 @@ fn talk(child: &mut Child, setup: &Setup, hide: &dyn Fn(&str) -> String) -> (Str
         }
     }
     assert_eq!(next, None, "{}: never asked", setup.name);
-    (String::from_utf8(output).unwrap(), errors.join().unwrap())
+    let errors = errors.join().unwrap();
+    (
+        String::from_utf8(output).unwrap(),
+        String::from_utf8(errors).unwrap(),
+    )
 }
 
 /// A start leaves its infrastructure daemon running.
@@ -255,11 +256,7 @@ fn run(setup: Setup) -> Outcome {
     let mut before = Files::new();
     list(root, root, &launcher, &mut before);
 
-    // The setup wizard asks forever once its input has ended. The limit on
-    // processor time keeps such a mistake from filling the memory.
-    let mut child = Command::new("/bin/sh")
-        .args(["-c", "ulimit -t 20; exec \"$0\" \"$@\""])
-        .arg(root.join(&launcher))
+    let mut child = Command::new(root.join(&launcher))
         .args(setup.args.iter().map(|arg| fill(arg)))
         .current_dir(root)
         .env_clear()

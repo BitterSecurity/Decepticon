@@ -9,10 +9,12 @@ use std::time::{Duration, Instant};
 mod context;
 mod exec;
 mod path;
+mod stdio;
 
 pub use context::{CancelFlag, Context};
 pub use exec::{Command, Output, Stream, look_path};
 pub use path::{clean, join};
+pub use stdio::{Standard, stderr, stdout};
 
 /// What a caller may need to know about an error besides its text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

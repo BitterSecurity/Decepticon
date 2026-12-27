@@ -146,7 +146,8 @@ impl Wizard<'_> {
     }
 
     fn ask(&mut self, group: Group) -> Result<(), Error> {
-        let form = Form::new(vec![group]).with_theme(decepticon_theme);
+        // The light colours, whatever the background is, as in the Go launcher.
+        let form = Form::new(vec![group]).with_theme(decepticon_theme(false));
         self.console.ask(form).map_err(Error::from)
     }
 
