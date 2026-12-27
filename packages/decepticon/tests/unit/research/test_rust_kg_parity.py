@@ -23,7 +23,6 @@ from unittest.mock import patch
 
 import pytest
 from langchain_core.tools import tool as langchain_tool
-from neo4j.exceptions import ClientError
 
 from decepticon.middleware.kg_internal import store as kg_store
 from decepticon.tools.contracts import slither
@@ -46,6 +45,10 @@ _WRITE_REFUSED = (
     "{gql_status: 50N42} {gql_status_description: error: general processing exception"
     " - unexpected error. Unexpected error has occurred. See debug log for details.}"
 )
+
+
+class ClientError(Exception):
+    """Named like the class in the optional ``neo4j`` driver; its name is recorded."""
 
 
 def _tool(name: str) -> Any:
@@ -321,12 +324,12 @@ def _read_text(case: dict[str, Any], workspace: Path) -> dict[str, Any]:
 
 
 def _tool_args(case: dict[str, Any], _: Path) -> dict[str, Any]:
-    @langchain_tool
     def sample(text: str, count: int = 3, score: float = 1.5, flag: bool = False) -> list[Any]:
         """Sample."""
         return [text, count, score, flag]
 
-    return {"values": sample.invoke(case["args"])}
+    wrapped: Any = langchain_tool(sample)
+    return {"values": wrapped.invoke(case["args"])}
 
 
 def _repr(case: dict[str, Any], _: Path) -> dict[str, Any]:

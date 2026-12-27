@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use quantum_agent_harness::prelude::Fail;
 
@@ -47,33 +47,6 @@ pub(crate) fn path_text(path: &str) -> String {
 /// Python `pathlib.Path(text)`, which drops `.` parts and repeated slashes.
 pub(crate) fn python_path(text: &str) -> PathBuf {
     path_text(text).into()
-}
-
-/// Python `Path(text).resolve()`: links are followed, missing parts are kept.
-pub(crate) fn resolve(text: &str) -> Result<PathBuf, Fail> {
-    let start = std::env::current_dir().map_err(|error| os_fail(&error, Path::new(".")))?;
-    let mut resolved = PathBuf::new();
-    for part in start.join(text).components() {
-        match part {
-            Component::ParentDir => {
-                resolved.pop();
-            }
-            part => resolved.push(part),
-        }
-        if resolved.is_symlink()
-            && let Ok(target) = resolved.canonicalize()
-        {
-            resolved = target;
-        }
-    }
-    Ok(resolved)
-}
-
-/// The paths in a directory, in the order the system lists them.
-pub(crate) fn read_dir(path: &Path) -> Result<Vec<PathBuf>, Fail> {
-    fs::read_dir(path)
-        .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect())
-        .map_err(|error| os_fail(&error, path))
 }
 
 /// The exception for a failed operation on `path`.

@@ -31,6 +31,8 @@ extend-ignore-re = [
     # followed by ``~`` (the r2 grep operator) so the bare "iz" token
     # would still be flagged elsewhere.
     "iz~",
+    # Windows security descriptor entry for the built-in Administrators group.
+    ";;;BA\\)",
     # Neo4j error message ``dbms.security.procedures.unrestriced`` --
     # the real Neo4j daemon emits this with the typo; quoted in
     # docs/security/neo4j-hardening.md.
@@ -173,6 +175,7 @@ extend-exclude = [
     # Tool results recorded from Python: base64, truncated and malformed input.
     "runtime/quantum-agent/fixtures/parity/**",
     "runtime/quantum-agent/fixtures/parity-units/**",
+    "clients/launcher-rs/tests/golden/**",
     # Adversary-emulation playbooks + APT/CTI reference cards: dense with
     # threat-intel jargon typos misreads — "OT" (Operational Technology),
     # "HPE" (Hewlett Packard Enterprise), product names like "MOVEit".

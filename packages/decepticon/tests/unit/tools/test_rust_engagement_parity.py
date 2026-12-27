@@ -11,7 +11,6 @@ To record results again, run
 from __future__ import annotations
 
 import base64
-import http.client
 import json
 import os
 import re
@@ -30,7 +29,6 @@ from decepticon.middleware.skillogy import _make_find_skill_tool, _make_traverse
 from decepticon.skillogy.client.rest import RestSkillogyClient
 from decepticon.tools.orchestration.agent_graph import AGENT_GRAPH_TOOLS
 from decepticon.tools.reporting.export import export_engagement_zip, import_engagement_zip
-from decepticon.tools.reporting.viewer import start_engagement_viewer, start_viewer
 from tests.unit.tools.test_rust_tool_parity import _spec
 
 _FIXTURES = Path(__file__).resolve().parents[5] / "runtime/quantum-agent/fixtures/parity-units"
@@ -101,29 +99,6 @@ def _engagement_zip(case: dict[str, Any], root: Path) -> dict[str, Any]:
     return result
 
 
-def _viewer(case: dict[str, Any], root: Path) -> dict[str, Any]:
-    started = start_viewer(workspace=str(root), open_browser=False)
-    connection = http.client.HTTPConnection("127.0.0.1", started["port"], timeout=10)
-    path = case["path"].replace("<token>", started["token"])
-    body = case.get("body", "").encode(case.get("encoding", "utf-8"))
-    result: dict[str, Any]
-    try:
-        with mock.patch("socketserver.BaseServer.handle_error"):
-            connection.request(case["method"], path, body=body)
-            response = connection.getresponse()
-            result = {
-                "status": response.status,
-                "content_type": response.getheader("Content-Type"),
-                "origin": response.getheader("Access-Control-Allow-Origin"),
-                "body": response.read().decode(),
-            }
-    except http.client.RemoteDisconnected:
-        result = {"dropped": True}
-    finally:
-        connection.close()
-    return result | {"files_after": _files_after(root)}
-
-
 def _skillogy(case: dict[str, Any], root: Path) -> dict[str, Any]:
     requests: list[dict[str, Any]] = []
 
@@ -169,7 +144,6 @@ def _skillogy(case: dict[str, Any], root: Path) -> dict[str, Any]:
 _RUNNERS: dict[str, tuple[Callable[[dict[str, Any], Path], dict[str, Any]], list[Any]]] = {
     "agent_graph": (_agent_graph, AGENT_GRAPH_TOOLS),
     "engagement_zip": (_engagement_zip, [export_engagement_zip, import_engagement_zip]),
-    "viewer": (_viewer, [start_engagement_viewer]),
     "skillogy": (_skillogy, [_make_find_skill_tool(None), _make_traverse_tool(None)]),
 }
 
