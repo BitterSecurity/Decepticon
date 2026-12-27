@@ -9,6 +9,7 @@ pub mod cve;
 pub mod diff_scope;
 pub mod exploit_intel;
 pub mod fuzz;
+pub mod kg_binary;
 pub mod kg_candidate;
 pub mod kg_chains;
 pub mod kg_compat;

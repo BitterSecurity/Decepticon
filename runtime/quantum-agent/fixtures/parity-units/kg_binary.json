@@ -1,0 +1,4432 @@
+{
+ "specs": {
+  "kg_triage_binary": {
+   "description": "Triage a binary for exploit-relevant signals and persist graph entities.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "max_strings": {
+     "type": "integer",
+     "default": 400
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "kg_triage_binary",
+   "name": "hardened",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0003\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0006\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000hello world\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": true,\n    \"pie\": true,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 188,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 1.69,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 1.69 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"text\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.SourceFile\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": true,
+          "pie": true,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 1.69,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "everything",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0007\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000system\u0000strcpy\u0000dlopen\u0000socket\u0000execve\u0000gets\u0000__stack_chk_fail@GLIBC_2.4\u0000import system,strcpy\u0000libc.so.6\u0000puts@plt\u0000__libc_start_main\u0000GLIBC_2.2.5\u0000sk-EXAMPLEnotarealkey0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u0000sk-EXAMPLEnotarealkey1x\u0000sk-EXAMPLEnotarealkey2x\u0000sk-EXAMPLEnotarealkey3x\u0000sk-EXAMPLEnotarealkey4x\u0000sk-EXAMPLEnotarealkey5x\u0000sk-EXAMPLEnotarealkey6x\u0000api_key: fake-value-0000\u0000-----BEGIN RSA PRIVATE KEY-----\u0000https://host0.example.test/p?q=0\u0000https://host1.example.test/p?q=1\u0000https://host2.example.test/p?q=2\u0000https://host3.example.test/p?q=3\u0000https://host4.example.test/p?q=4\u0000https://host5.example.test/p?q=5\u0000https://host6.example.test/p?q=6\u0000https://host7.example.test/p?q=7\u0000https://host8.example.test/p?q=8\u0000https://host9.example.test/p?q=9\u0000https://host10.example.test/p?q=10\u0000https://host11.example.test/p?q=11\u0000https://host12.example.test/p?q=12\u0000https://host13.example.test/p?q=13\u0000https://host14.example.test/p?q=14\u0000https://host15.example.test/p?q=15\u0000https://host16.example.test/p?q=16\u0000https://host17.example.test/p?q=17\u0000https://host18.example.test/p?q=18\u0000https://host19.example.test/p?q=19\u0000https://host20.example.test/p?q=20\u0000https://host21.example.test/p?q=21\u0000https://host22.example.test/p?q=22\u0000https://host23.example.test/p?q=23\u0000https://host24.example.test/p?q=24\u0000https://host25.example.test/p?q=25\u0000https://host26.example.test/p?q=0\u0000https://host27.example.test/p?q=1\u0000http://192.0.2.1/\u0000/etc/passwd\u0000a@example.test\u0000AES-256-CBC\u0000v1.2.3\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": false,\n    \"pie\": false,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 1649,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 4.83,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": []\n  },\n  \"string_category_counts\": {\n    \"import\": 5,\n    \"text\": 7,\n    \"email\": 2,\n    \"version\": 2,\n    \"secret\": 7,\n    \"crypto\": 1,\n    \"url\": 29,\n    \"path\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [\n      \"strcpy\"\n    ],\n    \"command_exec\": [\n      \"execve\",\n      \"system\"\n    ],\n    \"network\": [\n      \"socket\"\n    ],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 13\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>\",\n      \"rule_id\": \"hardening.nx-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::secrets.hardcoded>\",\n      \"rule_id\": \"secrets.hardcoded\",\n      \"severity\": \"high\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>\",\n      \"rule_id\": \"rce.primitives\",\n      \"severity\": \"critical\"\n    }\n  ],\n  \"entrypoints_added\": 25,\n  \"stats\": {\n    \"nodes\": 55,\n    \"edges\": 54,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 4,\n    \"node.URL\": 25,\n    \"node.Entrypoint\": 25,\n    \"edge.HAS_VULN\": 4,\n    \"edge.CONTAINS\": 25,\n    \"edge.EXPOSES\": 25\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": false,
+          "pie": false,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 4.83,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.nx-disabled",
+         "label": "[binary:hardening.nx-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.nx-disabled",
+          "severity": "medium",
+          "description": "NX appears disabled; memory corruption is easier to weaponize.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::secrets.hardcoded",
+         "label": "[binary:secrets.hardcoded] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "secrets.hardcoded",
+          "severity": "high",
+          "description": "Potential hardcoded secrets were found in binary strings.",
+          "file": "<workspace>/bin/app",
+          "sample": [
+           "sk-EXAMPLEnotarealkey0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+           "sk-EXAMPLEnotarealkey1x",
+           "sk-EXAMPLEnotarealkey2x",
+           "sk-EXAMPLEnotarealkey3x",
+           "sk-EXAMPLEnotarealkey4x"
+          ],
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::secrets.hardcoded>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::rce.primitives",
+         "label": "[binary:rce.primitives] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "rce.primitives",
+          "severity": "critical",
+          "description": "Binary imports command-execution primitives plus memory-unsafe APIs.",
+          "file": "<workspace>/bin/app",
+          "command_exec": [
+           "execve",
+           "system"
+          ],
+          "dangerous_c": [
+           "strcpy"
+          ],
+          "dynamic_code": [],
+          "network": [
+           "socket"
+          ],
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::https://host0.example.test/p?q=0",
+         "label": "https://host0.example.test/p?q=0",
+         "props": {
+          "source": "binary-triage",
+          "offset": 627,
+          "_legacy_id": "aca8ebf00aa7cb56"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host1.example.test/p?q=1",
+         "label": "https://host1.example.test/p?q=1",
+         "props": {
+          "source": "binary-triage",
+          "offset": 660,
+          "_legacy_id": "d4daeeb806a1f761"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host2.example.test/p?q=2",
+         "label": "https://host2.example.test/p?q=2",
+         "props": {
+          "source": "binary-triage",
+          "offset": 693,
+          "_legacy_id": "7b26c70473eeff8e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host3.example.test/p?q=3",
+         "label": "https://host3.example.test/p?q=3",
+         "props": {
+          "source": "binary-triage",
+          "offset": 726,
+          "_legacy_id": "c3bc031e9e3fefec"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host4.example.test/p?q=4",
+         "label": "https://host4.example.test/p?q=4",
+         "props": {
+          "source": "binary-triage",
+          "offset": 759,
+          "_legacy_id": "4b4979dabb279a42"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host5.example.test/p?q=5",
+         "label": "https://host5.example.test/p?q=5",
+         "props": {
+          "source": "binary-triage",
+          "offset": 792,
+          "_legacy_id": "240f1289f856ea51"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host6.example.test/p?q=6",
+         "label": "https://host6.example.test/p?q=6",
+         "props": {
+          "source": "binary-triage",
+          "offset": 825,
+          "_legacy_id": "3f6b3c486e66389d"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host7.example.test/p?q=7",
+         "label": "https://host7.example.test/p?q=7",
+         "props": {
+          "source": "binary-triage",
+          "offset": 858,
+          "_legacy_id": "8de24d8e0278c078"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host8.example.test/p?q=8",
+         "label": "https://host8.example.test/p?q=8",
+         "props": {
+          "source": "binary-triage",
+          "offset": 891,
+          "_legacy_id": "2e2e9d28935005d8"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host9.example.test/p?q=9",
+         "label": "https://host9.example.test/p?q=9",
+         "props": {
+          "source": "binary-triage",
+          "offset": 924,
+          "_legacy_id": "2b0f415f901fa5c6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host10.example.test/p?q=10",
+         "label": "https://host10.example.test/p?q=10",
+         "props": {
+          "source": "binary-triage",
+          "offset": 957,
+          "_legacy_id": "48d7113c9b61d739"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host11.example.test/p?q=11",
+         "label": "https://host11.example.test/p?q=11",
+         "props": {
+          "source": "binary-triage",
+          "offset": 992,
+          "_legacy_id": "880e3547b6c0f358"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host12.example.test/p?q=12",
+         "label": "https://host12.example.test/p?q=12",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1027,
+          "_legacy_id": "951f3c53385fccab"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host13.example.test/p?q=13",
+         "label": "https://host13.example.test/p?q=13",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1062,
+          "_legacy_id": "185cbd3fcfd225e3"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host14.example.test/p?q=14",
+         "label": "https://host14.example.test/p?q=14",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1097,
+          "_legacy_id": "794d4ae5fdfd6c91"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host15.example.test/p?q=15",
+         "label": "https://host15.example.test/p?q=15",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1132,
+          "_legacy_id": "860dfe4c8970ac2e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host16.example.test/p?q=16",
+         "label": "https://host16.example.test/p?q=16",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1167,
+          "_legacy_id": "ab49a359080bceb6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host17.example.test/p?q=17",
+         "label": "https://host17.example.test/p?q=17",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1202,
+          "_legacy_id": "484c466489642677"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host18.example.test/p?q=18",
+         "label": "https://host18.example.test/p?q=18",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1237,
+          "_legacy_id": "61183a50e60d377d"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host19.example.test/p?q=19",
+         "label": "https://host19.example.test/p?q=19",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1272,
+          "_legacy_id": "1307b34cce80b38b"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host20.example.test/p?q=20",
+         "label": "https://host20.example.test/p?q=20",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1307,
+          "_legacy_id": "ccf0b5f90d2bd21c"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host21.example.test/p?q=21",
+         "label": "https://host21.example.test/p?q=21",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1342,
+          "_legacy_id": "121ddf7fa428264c"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host22.example.test/p?q=22",
+         "label": "https://host22.example.test/p?q=22",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1377,
+          "_legacy_id": "28b57c42c23bcad5"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host23.example.test/p?q=23",
+         "label": "https://host23.example.test/p?q=23",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1412,
+          "_legacy_id": "51f2da6e35b1b23e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host24.example.test/p?q=24",
+         "label": "https://host24.example.test/p?q=24",
+         "props": {
+          "source": "binary-triage",
+          "offset": 1447,
+          "_legacy_id": "fc3c739188005f8a"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host0.example.test/p?q=0",
+         "label": "https://host0.example.test/p?q=0",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f44ba07bffeff0d0"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host1.example.test/p?q=1",
+         "label": "https://host1.example.test/p?q=1",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "d43327a2f33e61e0"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host2.example.test/p?q=2",
+         "label": "https://host2.example.test/p?q=2",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "a81a0a3cef79818a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host3.example.test/p?q=3",
+         "label": "https://host3.example.test/p?q=3",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "c240eb0e899702e3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host4.example.test/p?q=4",
+         "label": "https://host4.example.test/p?q=4",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "7c87434a47f1c6bb"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host5.example.test/p?q=5",
+         "label": "https://host5.example.test/p?q=5",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "690b4c8e50859fb5"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host6.example.test/p?q=6",
+         "label": "https://host6.example.test/p?q=6",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f2133288a97eb2cc"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host7.example.test/p?q=7",
+         "label": "https://host7.example.test/p?q=7",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "bde61963d64f0f9a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host8.example.test/p?q=8",
+         "label": "https://host8.example.test/p?q=8",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "135b907d27e914a3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host9.example.test/p?q=9",
+         "label": "https://host9.example.test/p?q=9",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "569e4f003ba8967b"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host10.example.test/p?q=10",
+         "label": "https://host10.example.test/p?q=10",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "2a32b89d7e867cce"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host11.example.test/p?q=11",
+         "label": "https://host11.example.test/p?q=11",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "7415ac5a2b4ff0d1"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host12.example.test/p?q=12",
+         "label": "https://host12.example.test/p?q=12",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "aa71692a34c51913"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host13.example.test/p?q=13",
+         "label": "https://host13.example.test/p?q=13",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "ec14aa756e012227"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host14.example.test/p?q=14",
+         "label": "https://host14.example.test/p?q=14",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "ab85dc750e95dad9"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host15.example.test/p?q=15",
+         "label": "https://host15.example.test/p?q=15",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "badf5ce6b363cdba"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host16.example.test/p?q=16",
+         "label": "https://host16.example.test/p?q=16",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f5cdfa8ffaadd973"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host17.example.test/p?q=17",
+         "label": "https://host17.example.test/p?q=17",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "a117cd8cef512d2d"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host18.example.test/p?q=18",
+         "label": "https://host18.example.test/p?q=18",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "de9978963188d63a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host19.example.test/p?q=19",
+         "label": "https://host19.example.test/p?q=19",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "0f41e0aeec46619a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host20.example.test/p?q=20",
+         "label": "https://host20.example.test/p?q=20",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "dff6e49de3cf5ccd"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host21.example.test/p?q=21",
+         "label": "https://host21.example.test/p?q=21",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "2fe4172580af6d28"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host22.example.test/p?q=22",
+         "label": "https://host22.example.test/p?q=22",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "17b26e973322906d"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host23.example.test/p?q=23",
+         "label": "https://host23.example.test/p?q=23",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "938d220bbaab4b24"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host24.example.test/p?q=24",
+         "label": "https://host24.example.test/p?q=24",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "74098a79960ab58f"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::secrets.hardcoded>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "aca8ebf00aa7cb56",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "aca8ebf00aa7cb56",
+       "dst": "f44ba07bffeff0d0",
+       "edge_key": "51d72ebb5e129dce",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "d4daeeb806a1f761",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "d4daeeb806a1f761",
+       "dst": "d43327a2f33e61e0",
+       "edge_key": "d967ebbca111a40c",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "7b26c70473eeff8e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "7b26c70473eeff8e",
+       "dst": "a81a0a3cef79818a",
+       "edge_key": "a2ff47c38a659374",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "c3bc031e9e3fefec",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "c3bc031e9e3fefec",
+       "dst": "c240eb0e899702e3",
+       "edge_key": "6f9bf68f8fe9c7c1",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "4b4979dabb279a42",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "4b4979dabb279a42",
+       "dst": "7c87434a47f1c6bb",
+       "edge_key": "8ea98cde1e554a71",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "240f1289f856ea51",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "240f1289f856ea51",
+       "dst": "690b4c8e50859fb5",
+       "edge_key": "424736af8456c6b5",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "3f6b3c486e66389d",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "3f6b3c486e66389d",
+       "dst": "f2133288a97eb2cc",
+       "edge_key": "c4bfc5bd50356726",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "8de24d8e0278c078",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "8de24d8e0278c078",
+       "dst": "bde61963d64f0f9a",
+       "edge_key": "c2dde4b9da7bd2cb",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "2e2e9d28935005d8",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "2e2e9d28935005d8",
+       "dst": "135b907d27e914a3",
+       "edge_key": "1e1bdde02452c7b9",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "2b0f415f901fa5c6",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "2b0f415f901fa5c6",
+       "dst": "569e4f003ba8967b",
+       "edge_key": "ebdefe304a6ed4ae",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "48d7113c9b61d739",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "48d7113c9b61d739",
+       "dst": "2a32b89d7e867cce",
+       "edge_key": "ab7efe4057704a38",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "880e3547b6c0f358",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "880e3547b6c0f358",
+       "dst": "7415ac5a2b4ff0d1",
+       "edge_key": "392c3acccbb0fe55",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "951f3c53385fccab",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "951f3c53385fccab",
+       "dst": "aa71692a34c51913",
+       "edge_key": "1a30c67b90b4cafd",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "185cbd3fcfd225e3",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "185cbd3fcfd225e3",
+       "dst": "ec14aa756e012227",
+       "edge_key": "6653540691f78dec",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "794d4ae5fdfd6c91",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "794d4ae5fdfd6c91",
+       "dst": "ab85dc750e95dad9",
+       "edge_key": "7d850429bddc68ea",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "860dfe4c8970ac2e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "860dfe4c8970ac2e",
+       "dst": "badf5ce6b363cdba",
+       "edge_key": "2dc391d970d70cf5",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "ab49a359080bceb6",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "ab49a359080bceb6",
+       "dst": "f5cdfa8ffaadd973",
+       "edge_key": "56a7e74e7ba13c5c",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "484c466489642677",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "484c466489642677",
+       "dst": "a117cd8cef512d2d",
+       "edge_key": "22e466b794f12e48",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "61183a50e60d377d",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "61183a50e60d377d",
+       "dst": "de9978963188d63a",
+       "edge_key": "f7e2e23215a56188",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "1307b34cce80b38b",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "1307b34cce80b38b",
+       "dst": "0f41e0aeec46619a",
+       "edge_key": "9e742094c8accbb9",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "ccf0b5f90d2bd21c",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "ccf0b5f90d2bd21c",
+       "dst": "dff6e49de3cf5ccd",
+       "edge_key": "a08aad8099c5e1ef",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "121ddf7fa428264c",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "121ddf7fa428264c",
+       "dst": "2fe4172580af6d28",
+       "edge_key": "f7975f3614cf973f",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "28b57c42c23bcad5",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "28b57c42c23bcad5",
+       "dst": "17b26e973322906d",
+       "edge_key": "072d6fa98bc91ac2",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "51f2da6e35b1b23e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "51f2da6e35b1b23e",
+       "dst": "938d220bbaab4b24",
+       "edge_key": "51f16b8fecea1b32",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "fc3c739188005f8a",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "fc3c739188005f8a",
+       "dst": "74098a79960ab58f",
+       "edge_key": "08798aeb02a0536a",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "network imports",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0007\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000_ZN6system\u0000system\u0000strcpy\u0000socket\u0000connect\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": false,\n    \"pie\": false,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 216,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 2.244,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 2.24 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"import\": 5\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [\n      \"strcpy\"\n    ],\n    \"command_exec\": [\n      \"system\"\n    ],\n    \"network\": [\n      \"connect\",\n      \"socket\"\n    ],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 11\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>\",\n      \"rule_id\": \"hardening.nx-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>\",\n      \"rule_id\": \"rce.primitives\",\n      \"severity\": \"critical\"\n    }\n  ],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 3,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 3,\n    \"edge.HAS_VULN\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": false,
+          "pie": false,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 2.244,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.nx-disabled",
+         "label": "[binary:hardening.nx-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.nx-disabled",
+          "severity": "medium",
+          "description": "NX appears disabled; memory corruption is easier to weaponize.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::rce.primitives",
+         "label": "[binary:rce.primitives] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "rce.primitives",
+          "severity": "critical",
+          "description": "Binary imports command-execution primitives plus memory-unsafe APIs.",
+          "file": "<workspace>/bin/app",
+          "command_exec": [
+           "system"
+          ],
+          "dangerous_c": [
+           "strcpy"
+          ],
+          "dynamic_code": [],
+          "network": [
+           "connect",
+           "socket"
+          ],
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "unsafe without network",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0003\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0006\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000system\u0000strcpy\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": true,\n    \"pie\": true,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 190,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 1.705,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 1.70 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"import\": 2\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [\n      \"strcpy\"\n    ],\n    \"command_exec\": [\n      \"system\"\n    ],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 7\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>\",\n      \"rule_id\": \"rce.primitives\",\n      \"severity\": \"high\"\n    }\n  ],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": true,
+          "pie": true,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 1.705,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::rce.primitives",
+         "label": "[binary:rce.primitives] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "rce.primitives",
+          "severity": "high",
+          "description": "Binary imports command-execution primitives plus memory-unsafe APIs.",
+          "file": "<workspace>/bin/app",
+          "command_exec": [
+           "system"
+          ],
+          "dangerous_c": [
+           "strcpy"
+          ],
+          "dynamic_code": [],
+          "network": [],
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "dynamic code only",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0003\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0006\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000system\u0000mprotect\u0000dlopen\u0000dlsym\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": true,\n    \"pie\": true,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 205,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 2.036,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 2.04 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"import\": 1,\n    \"text\": 3\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [\n      \"system\"\n    ],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 4\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.SourceFile\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": true,
+          "pie": true,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 2.036,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "imports in one string",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0003\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0006\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000lib.so system,strcpy;recv\u0000import: popen gets\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": true,\n    \"pie\": true,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 221,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 2.516,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 2.52 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"import\": 1,\n    \"text\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [\n      \"strcpy\"\n    ],\n    \"command_exec\": [\n      \"system\"\n    ],\n    \"network\": [\n      \"recv\"\n    ],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 9\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>\",\n      \"rule_id\": \"rce.primitives\",\n      \"severity\": \"critical\"\n    }\n  ],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": true,
+          "pie": true,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 2.516,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::rce.primitives",
+         "label": "[binary:rce.primitives] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "rce.primitives",
+          "severity": "critical",
+          "description": "Binary imports command-execution primitives plus memory-unsafe APIs.",
+          "file": "<workspace>/bin/app",
+          "command_exec": [
+           "system"
+          ],
+          "dangerous_c": [
+           "strcpy"
+          ],
+          "dynamic_code": [],
+          "network": [
+           "recv"
+          ],
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "limit",
+   "args": {
+    "path": "<workspace>/bin/app",
+    "max_strings": 3
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0007\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000system\u0000strcpy\u0000dlopen\u0000socket\u0000execve\u0000gets\u0000__stack_chk_fail@GLIBC_2.4\u0000import system,strcpy\u0000libc.so.6\u0000puts@plt\u0000__libc_start_main\u0000GLIBC_2.2.5\u0000sk-EXAMPLEnotarealkey0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u0000sk-EXAMPLEnotarealkey1x\u0000sk-EXAMPLEnotarealkey2x\u0000sk-EXAMPLEnotarealkey3x\u0000sk-EXAMPLEnotarealkey4x\u0000sk-EXAMPLEnotarealkey5x\u0000sk-EXAMPLEnotarealkey6x\u0000api_key: fake-value-0000\u0000-----BEGIN RSA PRIVATE KEY-----\u0000https://host0.example.test/p?q=0\u0000https://host1.example.test/p?q=1\u0000https://host2.example.test/p?q=2\u0000https://host3.example.test/p?q=3\u0000https://host4.example.test/p?q=4\u0000https://host5.example.test/p?q=5\u0000https://host6.example.test/p?q=6\u0000https://host7.example.test/p?q=7\u0000https://host8.example.test/p?q=8\u0000https://host9.example.test/p?q=9\u0000https://host10.example.test/p?q=10\u0000https://host11.example.test/p?q=11\u0000https://host12.example.test/p?q=12\u0000https://host13.example.test/p?q=13\u0000https://host14.example.test/p?q=14\u0000https://host15.example.test/p?q=15\u0000https://host16.example.test/p?q=16\u0000https://host17.example.test/p?q=17\u0000https://host18.example.test/p?q=18\u0000https://host19.example.test/p?q=19\u0000https://host20.example.test/p?q=20\u0000https://host21.example.test/p?q=21\u0000https://host22.example.test/p?q=22\u0000https://host23.example.test/p?q=23\u0000https://host24.example.test/p?q=24\u0000https://host25.example.test/p?q=25\u0000https://host26.example.test/p?q=0\u0000https://host27.example.test/p?q=1\u0000http://192.0.2.1/\u0000/etc/passwd\u0000a@example.test\u0000AES-256-CBC\u0000v1.2.3\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": false,\n    \"pie\": false,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 1649,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 4.83,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": []\n  },\n  \"string_category_counts\": {\n    \"import\": 2,\n    \"text\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [\n      \"strcpy\"\n    ],\n    \"command_exec\": [\n      \"system\"\n    ],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 7\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>\",\n      \"rule_id\": \"hardening.nx-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>\",\n      \"rule_id\": \"rce.primitives\",\n      \"severity\": \"high\"\n    }\n  ],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 3,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 3,\n    \"edge.HAS_VULN\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": false,
+          "pie": false,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 4.83,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.nx-disabled",
+         "label": "[binary:hardening.nx-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.nx-disabled",
+          "severity": "medium",
+          "description": "NX appears disabled; memory corruption is easier to weaponize.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::rce.primitives",
+         "label": "[binary:rce.primitives] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "rce.primitives",
+          "severity": "high",
+          "description": "Binary imports command-execution primitives plus memory-unsafe APIs.",
+          "file": "<workspace>/bin/app",
+          "command_exec": [
+           "system"
+          ],
+          "dangerous_c": [
+           "strcpy"
+          ],
+          "dynamic_code": [],
+          "network": [],
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::rce.primitives>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "no limit",
+   "args": {
+    "path": "<workspace>/bin/app",
+    "max_strings": 0
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0007\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000https://host0.example.test/p?q=0\u0000https://host1.example.test/p?q=1\u0000https://host2.example.test/p?q=2\u0000https://host3.example.test/p?q=3\u0000https://host4.example.test/p?q=4\u0000https://host5.example.test/p?q=5\u0000https://host6.example.test/p?q=6\u0000https://host7.example.test/p?q=7\u0000https://host8.example.test/p?q=8\u0000https://host9.example.test/p?q=9\u0000https://host10.example.test/p?q=10\u0000https://host11.example.test/p?q=11\u0000https://host12.example.test/p?q=12\u0000https://host13.example.test/p?q=13\u0000https://host14.example.test/p?q=14\u0000https://host15.example.test/p?q=15\u0000https://host16.example.test/p?q=16\u0000https://host17.example.test/p?q=17\u0000https://host18.example.test/p?q=18\u0000https://host19.example.test/p?q=19\u0000https://host20.example.test/p?q=20\u0000https://host21.example.test/p?q=21\u0000https://host22.example.test/p?q=22\u0000https://host23.example.test/p?q=23\u0000https://host24.example.test/p?q=24\u0000https://host25.example.test/p?q=25\u0000https://host26.example.test/p?q=0\u0000https://host27.example.test/p?q=1\u0000http://192.0.2.1/\u0000/etc/passwd\u0000a@example.test\u0000AES-256-CBC\u0000v1.2.3\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": false,\n    \"pie\": false,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 1198,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 4.337,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": []\n  },\n  \"string_category_counts\": {\n    \"url\": 29,\n    \"path\": 1,\n    \"email\": 1,\n    \"text\": 1,\n    \"version\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>\",\n      \"rule_id\": \"hardening.nx-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    }\n  ],\n  \"entrypoints_added\": 25,\n  \"stats\": {\n    \"nodes\": 53,\n    \"edges\": 52,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 2,\n    \"node.URL\": 25,\n    \"node.Entrypoint\": 25,\n    \"edge.HAS_VULN\": 2,\n    \"edge.CONTAINS\": 25,\n    \"edge.EXPOSES\": 25\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": false,
+          "pie": false,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 4.337,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.nx-disabled",
+         "label": "[binary:hardening.nx-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.nx-disabled",
+          "severity": "medium",
+          "description": "NX appears disabled; memory corruption is easier to weaponize.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::https://host0.example.test/p?q=0",
+         "label": "https://host0.example.test/p?q=0",
+         "props": {
+          "source": "binary-triage",
+          "offset": 176,
+          "_legacy_id": "aca8ebf00aa7cb56"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host1.example.test/p?q=1",
+         "label": "https://host1.example.test/p?q=1",
+         "props": {
+          "source": "binary-triage",
+          "offset": 209,
+          "_legacy_id": "d4daeeb806a1f761"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host2.example.test/p?q=2",
+         "label": "https://host2.example.test/p?q=2",
+         "props": {
+          "source": "binary-triage",
+          "offset": 242,
+          "_legacy_id": "7b26c70473eeff8e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host3.example.test/p?q=3",
+         "label": "https://host3.example.test/p?q=3",
+         "props": {
+          "source": "binary-triage",
+          "offset": 275,
+          "_legacy_id": "c3bc031e9e3fefec"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host4.example.test/p?q=4",
+         "label": "https://host4.example.test/p?q=4",
+         "props": {
+          "source": "binary-triage",
+          "offset": 308,
+          "_legacy_id": "4b4979dabb279a42"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host5.example.test/p?q=5",
+         "label": "https://host5.example.test/p?q=5",
+         "props": {
+          "source": "binary-triage",
+          "offset": 341,
+          "_legacy_id": "240f1289f856ea51"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host6.example.test/p?q=6",
+         "label": "https://host6.example.test/p?q=6",
+         "props": {
+          "source": "binary-triage",
+          "offset": 374,
+          "_legacy_id": "3f6b3c486e66389d"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host7.example.test/p?q=7",
+         "label": "https://host7.example.test/p?q=7",
+         "props": {
+          "source": "binary-triage",
+          "offset": 407,
+          "_legacy_id": "8de24d8e0278c078"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host8.example.test/p?q=8",
+         "label": "https://host8.example.test/p?q=8",
+         "props": {
+          "source": "binary-triage",
+          "offset": 440,
+          "_legacy_id": "2e2e9d28935005d8"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host9.example.test/p?q=9",
+         "label": "https://host9.example.test/p?q=9",
+         "props": {
+          "source": "binary-triage",
+          "offset": 473,
+          "_legacy_id": "2b0f415f901fa5c6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host10.example.test/p?q=10",
+         "label": "https://host10.example.test/p?q=10",
+         "props": {
+          "source": "binary-triage",
+          "offset": 506,
+          "_legacy_id": "48d7113c9b61d739"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host11.example.test/p?q=11",
+         "label": "https://host11.example.test/p?q=11",
+         "props": {
+          "source": "binary-triage",
+          "offset": 541,
+          "_legacy_id": "880e3547b6c0f358"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host12.example.test/p?q=12",
+         "label": "https://host12.example.test/p?q=12",
+         "props": {
+          "source": "binary-triage",
+          "offset": 576,
+          "_legacy_id": "951f3c53385fccab"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host13.example.test/p?q=13",
+         "label": "https://host13.example.test/p?q=13",
+         "props": {
+          "source": "binary-triage",
+          "offset": 611,
+          "_legacy_id": "185cbd3fcfd225e3"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host14.example.test/p?q=14",
+         "label": "https://host14.example.test/p?q=14",
+         "props": {
+          "source": "binary-triage",
+          "offset": 646,
+          "_legacy_id": "794d4ae5fdfd6c91"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host15.example.test/p?q=15",
+         "label": "https://host15.example.test/p?q=15",
+         "props": {
+          "source": "binary-triage",
+          "offset": 681,
+          "_legacy_id": "860dfe4c8970ac2e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host16.example.test/p?q=16",
+         "label": "https://host16.example.test/p?q=16",
+         "props": {
+          "source": "binary-triage",
+          "offset": 716,
+          "_legacy_id": "ab49a359080bceb6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host17.example.test/p?q=17",
+         "label": "https://host17.example.test/p?q=17",
+         "props": {
+          "source": "binary-triage",
+          "offset": 751,
+          "_legacy_id": "484c466489642677"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host18.example.test/p?q=18",
+         "label": "https://host18.example.test/p?q=18",
+         "props": {
+          "source": "binary-triage",
+          "offset": 786,
+          "_legacy_id": "61183a50e60d377d"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host19.example.test/p?q=19",
+         "label": "https://host19.example.test/p?q=19",
+         "props": {
+          "source": "binary-triage",
+          "offset": 821,
+          "_legacy_id": "1307b34cce80b38b"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host20.example.test/p?q=20",
+         "label": "https://host20.example.test/p?q=20",
+         "props": {
+          "source": "binary-triage",
+          "offset": 856,
+          "_legacy_id": "ccf0b5f90d2bd21c"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host21.example.test/p?q=21",
+         "label": "https://host21.example.test/p?q=21",
+         "props": {
+          "source": "binary-triage",
+          "offset": 891,
+          "_legacy_id": "121ddf7fa428264c"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host22.example.test/p?q=22",
+         "label": "https://host22.example.test/p?q=22",
+         "props": {
+          "source": "binary-triage",
+          "offset": 926,
+          "_legacy_id": "28b57c42c23bcad5"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host23.example.test/p?q=23",
+         "label": "https://host23.example.test/p?q=23",
+         "props": {
+          "source": "binary-triage",
+          "offset": 961,
+          "_legacy_id": "51f2da6e35b1b23e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host24.example.test/p?q=24",
+         "label": "https://host24.example.test/p?q=24",
+         "props": {
+          "source": "binary-triage",
+          "offset": 996,
+          "_legacy_id": "fc3c739188005f8a"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host0.example.test/p?q=0",
+         "label": "https://host0.example.test/p?q=0",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f44ba07bffeff0d0"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host1.example.test/p?q=1",
+         "label": "https://host1.example.test/p?q=1",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "d43327a2f33e61e0"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host2.example.test/p?q=2",
+         "label": "https://host2.example.test/p?q=2",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "a81a0a3cef79818a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host3.example.test/p?q=3",
+         "label": "https://host3.example.test/p?q=3",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "c240eb0e899702e3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host4.example.test/p?q=4",
+         "label": "https://host4.example.test/p?q=4",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "7c87434a47f1c6bb"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host5.example.test/p?q=5",
+         "label": "https://host5.example.test/p?q=5",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "690b4c8e50859fb5"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host6.example.test/p?q=6",
+         "label": "https://host6.example.test/p?q=6",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f2133288a97eb2cc"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host7.example.test/p?q=7",
+         "label": "https://host7.example.test/p?q=7",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "bde61963d64f0f9a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host8.example.test/p?q=8",
+         "label": "https://host8.example.test/p?q=8",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "135b907d27e914a3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host9.example.test/p?q=9",
+         "label": "https://host9.example.test/p?q=9",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "569e4f003ba8967b"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host10.example.test/p?q=10",
+         "label": "https://host10.example.test/p?q=10",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "2a32b89d7e867cce"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host11.example.test/p?q=11",
+         "label": "https://host11.example.test/p?q=11",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "7415ac5a2b4ff0d1"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host12.example.test/p?q=12",
+         "label": "https://host12.example.test/p?q=12",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "aa71692a34c51913"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host13.example.test/p?q=13",
+         "label": "https://host13.example.test/p?q=13",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "ec14aa756e012227"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host14.example.test/p?q=14",
+         "label": "https://host14.example.test/p?q=14",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "ab85dc750e95dad9"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host15.example.test/p?q=15",
+         "label": "https://host15.example.test/p?q=15",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "badf5ce6b363cdba"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host16.example.test/p?q=16",
+         "label": "https://host16.example.test/p?q=16",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f5cdfa8ffaadd973"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host17.example.test/p?q=17",
+         "label": "https://host17.example.test/p?q=17",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "a117cd8cef512d2d"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host18.example.test/p?q=18",
+         "label": "https://host18.example.test/p?q=18",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "de9978963188d63a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host19.example.test/p?q=19",
+         "label": "https://host19.example.test/p?q=19",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "0f41e0aeec46619a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host20.example.test/p?q=20",
+         "label": "https://host20.example.test/p?q=20",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "dff6e49de3cf5ccd"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host21.example.test/p?q=21",
+         "label": "https://host21.example.test/p?q=21",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "2fe4172580af6d28"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host22.example.test/p?q=22",
+         "label": "https://host22.example.test/p?q=22",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "17b26e973322906d"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host23.example.test/p?q=23",
+         "label": "https://host23.example.test/p?q=23",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "938d220bbaab4b24"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host24.example.test/p?q=24",
+         "label": "https://host24.example.test/p?q=24",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "74098a79960ab58f"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "aca8ebf00aa7cb56",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "aca8ebf00aa7cb56",
+       "dst": "f44ba07bffeff0d0",
+       "edge_key": "51d72ebb5e129dce",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "d4daeeb806a1f761",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "d4daeeb806a1f761",
+       "dst": "d43327a2f33e61e0",
+       "edge_key": "d967ebbca111a40c",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "7b26c70473eeff8e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "7b26c70473eeff8e",
+       "dst": "a81a0a3cef79818a",
+       "edge_key": "a2ff47c38a659374",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "c3bc031e9e3fefec",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "c3bc031e9e3fefec",
+       "dst": "c240eb0e899702e3",
+       "edge_key": "6f9bf68f8fe9c7c1",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "4b4979dabb279a42",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "4b4979dabb279a42",
+       "dst": "7c87434a47f1c6bb",
+       "edge_key": "8ea98cde1e554a71",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "240f1289f856ea51",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "240f1289f856ea51",
+       "dst": "690b4c8e50859fb5",
+       "edge_key": "424736af8456c6b5",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "3f6b3c486e66389d",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "3f6b3c486e66389d",
+       "dst": "f2133288a97eb2cc",
+       "edge_key": "c4bfc5bd50356726",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "8de24d8e0278c078",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "8de24d8e0278c078",
+       "dst": "bde61963d64f0f9a",
+       "edge_key": "c2dde4b9da7bd2cb",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "2e2e9d28935005d8",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "2e2e9d28935005d8",
+       "dst": "135b907d27e914a3",
+       "edge_key": "1e1bdde02452c7b9",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "2b0f415f901fa5c6",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "2b0f415f901fa5c6",
+       "dst": "569e4f003ba8967b",
+       "edge_key": "ebdefe304a6ed4ae",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "48d7113c9b61d739",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "48d7113c9b61d739",
+       "dst": "2a32b89d7e867cce",
+       "edge_key": "ab7efe4057704a38",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "880e3547b6c0f358",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "880e3547b6c0f358",
+       "dst": "7415ac5a2b4ff0d1",
+       "edge_key": "392c3acccbb0fe55",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "951f3c53385fccab",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "951f3c53385fccab",
+       "dst": "aa71692a34c51913",
+       "edge_key": "1a30c67b90b4cafd",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "185cbd3fcfd225e3",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "185cbd3fcfd225e3",
+       "dst": "ec14aa756e012227",
+       "edge_key": "6653540691f78dec",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "794d4ae5fdfd6c91",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "794d4ae5fdfd6c91",
+       "dst": "ab85dc750e95dad9",
+       "edge_key": "7d850429bddc68ea",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "860dfe4c8970ac2e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "860dfe4c8970ac2e",
+       "dst": "badf5ce6b363cdba",
+       "edge_key": "2dc391d970d70cf5",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "ab49a359080bceb6",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "ab49a359080bceb6",
+       "dst": "f5cdfa8ffaadd973",
+       "edge_key": "56a7e74e7ba13c5c",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "484c466489642677",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "484c466489642677",
+       "dst": "a117cd8cef512d2d",
+       "edge_key": "22e466b794f12e48",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "61183a50e60d377d",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "61183a50e60d377d",
+       "dst": "de9978963188d63a",
+       "edge_key": "f7e2e23215a56188",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "1307b34cce80b38b",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "1307b34cce80b38b",
+       "dst": "0f41e0aeec46619a",
+       "edge_key": "9e742094c8accbb9",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "ccf0b5f90d2bd21c",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "ccf0b5f90d2bd21c",
+       "dst": "dff6e49de3cf5ccd",
+       "edge_key": "a08aad8099c5e1ef",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "121ddf7fa428264c",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "121ddf7fa428264c",
+       "dst": "2fe4172580af6d28",
+       "edge_key": "f7975f3614cf973f",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "28b57c42c23bcad5",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "28b57c42c23bcad5",
+       "dst": "17b26e973322906d",
+       "edge_key": "072d6fa98bc91ac2",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "51f2da6e35b1b23e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "51f2da6e35b1b23e",
+       "dst": "938d220bbaab4b24",
+       "edge_key": "51f16b8fecea1b32",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "fc3c739188005f8a",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "fc3c739188005f8a",
+       "dst": "74098a79960ab58f",
+       "edge_key": "08798aeb02a0536a",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "negative limit",
+   "args": {
+    "path": "<workspace>/bin/app",
+    "max_strings": "-4"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0007\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000https://host0.example.test/p?q=0\u0000https://host1.example.test/p?q=1\u0000https://host2.example.test/p?q=2\u0000https://host3.example.test/p?q=3\u0000https://host4.example.test/p?q=4\u0000https://host5.example.test/p?q=5\u0000https://host6.example.test/p?q=6\u0000https://host7.example.test/p?q=7\u0000https://host8.example.test/p?q=8\u0000https://host9.example.test/p?q=9\u0000https://host10.example.test/p?q=10\u0000https://host11.example.test/p?q=11\u0000https://host12.example.test/p?q=12\u0000https://host13.example.test/p?q=13\u0000https://host14.example.test/p?q=14\u0000https://host15.example.test/p?q=15\u0000https://host16.example.test/p?q=16\u0000https://host17.example.test/p?q=17\u0000https://host18.example.test/p?q=18\u0000https://host19.example.test/p?q=19\u0000https://host20.example.test/p?q=20\u0000https://host21.example.test/p?q=21\u0000https://host22.example.test/p?q=22\u0000https://host23.example.test/p?q=23\u0000https://host24.example.test/p?q=24\u0000https://host25.example.test/p?q=25\u0000https://host26.example.test/p?q=0\u0000https://host27.example.test/p?q=1\u0000http://192.0.2.1/\u0000/etc/passwd\u0000a@example.test\u0000AES-256-CBC\u0000v1.2.3\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": false,\n    \"pie\": false,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 1198,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 4.337,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": []\n  },\n  \"string_category_counts\": {\n    \"url\": 29,\n    \"path\": 1,\n    \"email\": 1,\n    \"text\": 1,\n    \"version\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>\",\n      \"rule_id\": \"hardening.nx-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    }\n  ],\n  \"entrypoints_added\": 25,\n  \"stats\": {\n    \"nodes\": 53,\n    \"edges\": 52,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 2,\n    \"node.URL\": 25,\n    \"node.Entrypoint\": 25,\n    \"edge.HAS_VULN\": 2,\n    \"edge.CONTAINS\": 25,\n    \"edge.EXPOSES\": 25\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": false,
+          "pie": false,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 4.337,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.nx-disabled",
+         "label": "[binary:hardening.nx-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.nx-disabled",
+          "severity": "medium",
+          "description": "NX appears disabled; memory corruption is easier to weaponize.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::https://host0.example.test/p?q=0",
+         "label": "https://host0.example.test/p?q=0",
+         "props": {
+          "source": "binary-triage",
+          "offset": 176,
+          "_legacy_id": "aca8ebf00aa7cb56"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host1.example.test/p?q=1",
+         "label": "https://host1.example.test/p?q=1",
+         "props": {
+          "source": "binary-triage",
+          "offset": 209,
+          "_legacy_id": "d4daeeb806a1f761"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host2.example.test/p?q=2",
+         "label": "https://host2.example.test/p?q=2",
+         "props": {
+          "source": "binary-triage",
+          "offset": 242,
+          "_legacy_id": "7b26c70473eeff8e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host3.example.test/p?q=3",
+         "label": "https://host3.example.test/p?q=3",
+         "props": {
+          "source": "binary-triage",
+          "offset": 275,
+          "_legacy_id": "c3bc031e9e3fefec"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host4.example.test/p?q=4",
+         "label": "https://host4.example.test/p?q=4",
+         "props": {
+          "source": "binary-triage",
+          "offset": 308,
+          "_legacy_id": "4b4979dabb279a42"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host5.example.test/p?q=5",
+         "label": "https://host5.example.test/p?q=5",
+         "props": {
+          "source": "binary-triage",
+          "offset": 341,
+          "_legacy_id": "240f1289f856ea51"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host6.example.test/p?q=6",
+         "label": "https://host6.example.test/p?q=6",
+         "props": {
+          "source": "binary-triage",
+          "offset": 374,
+          "_legacy_id": "3f6b3c486e66389d"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host7.example.test/p?q=7",
+         "label": "https://host7.example.test/p?q=7",
+         "props": {
+          "source": "binary-triage",
+          "offset": 407,
+          "_legacy_id": "8de24d8e0278c078"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host8.example.test/p?q=8",
+         "label": "https://host8.example.test/p?q=8",
+         "props": {
+          "source": "binary-triage",
+          "offset": 440,
+          "_legacy_id": "2e2e9d28935005d8"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host9.example.test/p?q=9",
+         "label": "https://host9.example.test/p?q=9",
+         "props": {
+          "source": "binary-triage",
+          "offset": 473,
+          "_legacy_id": "2b0f415f901fa5c6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host10.example.test/p?q=10",
+         "label": "https://host10.example.test/p?q=10",
+         "props": {
+          "source": "binary-triage",
+          "offset": 506,
+          "_legacy_id": "48d7113c9b61d739"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host11.example.test/p?q=11",
+         "label": "https://host11.example.test/p?q=11",
+         "props": {
+          "source": "binary-triage",
+          "offset": 541,
+          "_legacy_id": "880e3547b6c0f358"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host12.example.test/p?q=12",
+         "label": "https://host12.example.test/p?q=12",
+         "props": {
+          "source": "binary-triage",
+          "offset": 576,
+          "_legacy_id": "951f3c53385fccab"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host13.example.test/p?q=13",
+         "label": "https://host13.example.test/p?q=13",
+         "props": {
+          "source": "binary-triage",
+          "offset": 611,
+          "_legacy_id": "185cbd3fcfd225e3"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host14.example.test/p?q=14",
+         "label": "https://host14.example.test/p?q=14",
+         "props": {
+          "source": "binary-triage",
+          "offset": 646,
+          "_legacy_id": "794d4ae5fdfd6c91"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host15.example.test/p?q=15",
+         "label": "https://host15.example.test/p?q=15",
+         "props": {
+          "source": "binary-triage",
+          "offset": 681,
+          "_legacy_id": "860dfe4c8970ac2e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host16.example.test/p?q=16",
+         "label": "https://host16.example.test/p?q=16",
+         "props": {
+          "source": "binary-triage",
+          "offset": 716,
+          "_legacy_id": "ab49a359080bceb6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host17.example.test/p?q=17",
+         "label": "https://host17.example.test/p?q=17",
+         "props": {
+          "source": "binary-triage",
+          "offset": 751,
+          "_legacy_id": "484c466489642677"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host18.example.test/p?q=18",
+         "label": "https://host18.example.test/p?q=18",
+         "props": {
+          "source": "binary-triage",
+          "offset": 786,
+          "_legacy_id": "61183a50e60d377d"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host19.example.test/p?q=19",
+         "label": "https://host19.example.test/p?q=19",
+         "props": {
+          "source": "binary-triage",
+          "offset": 821,
+          "_legacy_id": "1307b34cce80b38b"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host20.example.test/p?q=20",
+         "label": "https://host20.example.test/p?q=20",
+         "props": {
+          "source": "binary-triage",
+          "offset": 856,
+          "_legacy_id": "ccf0b5f90d2bd21c"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host21.example.test/p?q=21",
+         "label": "https://host21.example.test/p?q=21",
+         "props": {
+          "source": "binary-triage",
+          "offset": 891,
+          "_legacy_id": "121ddf7fa428264c"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host22.example.test/p?q=22",
+         "label": "https://host22.example.test/p?q=22",
+         "props": {
+          "source": "binary-triage",
+          "offset": 926,
+          "_legacy_id": "28b57c42c23bcad5"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host23.example.test/p?q=23",
+         "label": "https://host23.example.test/p?q=23",
+         "props": {
+          "source": "binary-triage",
+          "offset": 961,
+          "_legacy_id": "51f2da6e35b1b23e"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://host24.example.test/p?q=24",
+         "label": "https://host24.example.test/p?q=24",
+         "props": {
+          "source": "binary-triage",
+          "offset": 996,
+          "_legacy_id": "fc3c739188005f8a"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host0.example.test/p?q=0",
+         "label": "https://host0.example.test/p?q=0",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f44ba07bffeff0d0"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host1.example.test/p?q=1",
+         "label": "https://host1.example.test/p?q=1",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "d43327a2f33e61e0"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host2.example.test/p?q=2",
+         "label": "https://host2.example.test/p?q=2",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "a81a0a3cef79818a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host3.example.test/p?q=3",
+         "label": "https://host3.example.test/p?q=3",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "c240eb0e899702e3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host4.example.test/p?q=4",
+         "label": "https://host4.example.test/p?q=4",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "7c87434a47f1c6bb"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host5.example.test/p?q=5",
+         "label": "https://host5.example.test/p?q=5",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "690b4c8e50859fb5"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host6.example.test/p?q=6",
+         "label": "https://host6.example.test/p?q=6",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f2133288a97eb2cc"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host7.example.test/p?q=7",
+         "label": "https://host7.example.test/p?q=7",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "bde61963d64f0f9a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host8.example.test/p?q=8",
+         "label": "https://host8.example.test/p?q=8",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "135b907d27e914a3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host9.example.test/p?q=9",
+         "label": "https://host9.example.test/p?q=9",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "569e4f003ba8967b"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host10.example.test/p?q=10",
+         "label": "https://host10.example.test/p?q=10",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "2a32b89d7e867cce"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host11.example.test/p?q=11",
+         "label": "https://host11.example.test/p?q=11",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "7415ac5a2b4ff0d1"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host12.example.test/p?q=12",
+         "label": "https://host12.example.test/p?q=12",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "aa71692a34c51913"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host13.example.test/p?q=13",
+         "label": "https://host13.example.test/p?q=13",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "ec14aa756e012227"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host14.example.test/p?q=14",
+         "label": "https://host14.example.test/p?q=14",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "ab85dc750e95dad9"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host15.example.test/p?q=15",
+         "label": "https://host15.example.test/p?q=15",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "badf5ce6b363cdba"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host16.example.test/p?q=16",
+         "label": "https://host16.example.test/p?q=16",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "f5cdfa8ffaadd973"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host17.example.test/p?q=17",
+         "label": "https://host17.example.test/p?q=17",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "a117cd8cef512d2d"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host18.example.test/p?q=18",
+         "label": "https://host18.example.test/p?q=18",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "de9978963188d63a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host19.example.test/p?q=19",
+         "label": "https://host19.example.test/p?q=19",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "0f41e0aeec46619a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host20.example.test/p?q=20",
+         "label": "https://host20.example.test/p?q=20",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "dff6e49de3cf5ccd"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host21.example.test/p?q=21",
+         "label": "https://host21.example.test/p?q=21",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "2fe4172580af6d28"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host22.example.test/p?q=22",
+         "label": "https://host22.example.test/p?q=22",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "17b26e973322906d"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host23.example.test/p?q=23",
+         "label": "https://host23.example.test/p?q=23",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "938d220bbaab4b24"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://host24.example.test/p?q=24",
+         "label": "https://host24.example.test/p?q=24",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "74098a79960ab58f"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "aca8ebf00aa7cb56",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "aca8ebf00aa7cb56",
+       "dst": "f44ba07bffeff0d0",
+       "edge_key": "51d72ebb5e129dce",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "d4daeeb806a1f761",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "d4daeeb806a1f761",
+       "dst": "d43327a2f33e61e0",
+       "edge_key": "d967ebbca111a40c",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "7b26c70473eeff8e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "7b26c70473eeff8e",
+       "dst": "a81a0a3cef79818a",
+       "edge_key": "a2ff47c38a659374",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "c3bc031e9e3fefec",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "c3bc031e9e3fefec",
+       "dst": "c240eb0e899702e3",
+       "edge_key": "6f9bf68f8fe9c7c1",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "4b4979dabb279a42",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "4b4979dabb279a42",
+       "dst": "7c87434a47f1c6bb",
+       "edge_key": "8ea98cde1e554a71",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "240f1289f856ea51",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "240f1289f856ea51",
+       "dst": "690b4c8e50859fb5",
+       "edge_key": "424736af8456c6b5",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "3f6b3c486e66389d",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "3f6b3c486e66389d",
+       "dst": "f2133288a97eb2cc",
+       "edge_key": "c4bfc5bd50356726",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "8de24d8e0278c078",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "8de24d8e0278c078",
+       "dst": "bde61963d64f0f9a",
+       "edge_key": "c2dde4b9da7bd2cb",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "2e2e9d28935005d8",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "2e2e9d28935005d8",
+       "dst": "135b907d27e914a3",
+       "edge_key": "1e1bdde02452c7b9",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "2b0f415f901fa5c6",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "2b0f415f901fa5c6",
+       "dst": "569e4f003ba8967b",
+       "edge_key": "ebdefe304a6ed4ae",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "48d7113c9b61d739",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "48d7113c9b61d739",
+       "dst": "2a32b89d7e867cce",
+       "edge_key": "ab7efe4057704a38",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "880e3547b6c0f358",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "880e3547b6c0f358",
+       "dst": "7415ac5a2b4ff0d1",
+       "edge_key": "392c3acccbb0fe55",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "951f3c53385fccab",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "951f3c53385fccab",
+       "dst": "aa71692a34c51913",
+       "edge_key": "1a30c67b90b4cafd",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "185cbd3fcfd225e3",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "185cbd3fcfd225e3",
+       "dst": "ec14aa756e012227",
+       "edge_key": "6653540691f78dec",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "794d4ae5fdfd6c91",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "794d4ae5fdfd6c91",
+       "dst": "ab85dc750e95dad9",
+       "edge_key": "7d850429bddc68ea",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "860dfe4c8970ac2e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "860dfe4c8970ac2e",
+       "dst": "badf5ce6b363cdba",
+       "edge_key": "2dc391d970d70cf5",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "ab49a359080bceb6",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "ab49a359080bceb6",
+       "dst": "f5cdfa8ffaadd973",
+       "edge_key": "56a7e74e7ba13c5c",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "484c466489642677",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "484c466489642677",
+       "dst": "a117cd8cef512d2d",
+       "edge_key": "22e466b794f12e48",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "61183a50e60d377d",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "61183a50e60d377d",
+       "dst": "de9978963188d63a",
+       "edge_key": "f7e2e23215a56188",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "1307b34cce80b38b",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "1307b34cce80b38b",
+       "dst": "0f41e0aeec46619a",
+       "edge_key": "9e742094c8accbb9",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "ccf0b5f90d2bd21c",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "ccf0b5f90d2bd21c",
+       "dst": "dff6e49de3cf5ccd",
+       "edge_key": "a08aad8099c5e1ef",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "121ddf7fa428264c",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "121ddf7fa428264c",
+       "dst": "2fe4172580af6d28",
+       "edge_key": "f7975f3614cf973f",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "28b57c42c23bcad5",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "28b57c42c23bcad5",
+       "dst": "17b26e973322906d",
+       "edge_key": "072d6fa98bc91ac2",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "51f2da6e35b1b23e",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "51f2da6e35b1b23e",
+       "dst": "938d220bbaab4b24",
+       "edge_key": "51f16b8fecea1b32",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "fc3c739188005f8a",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "fc3c739188005f8a",
+       "dst": "74098a79960ab58f",
+       "edge_key": "08798aeb02a0536a",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "pe without protections",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "MZ\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000PE\u0000\u0000d\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000`\u0000\u0002\u0000\u000b\u0002\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"pe\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x1000\",\n    \"nx\": false,\n    \"pie\": false,\n    \"relro\": null,\n    \"canary\": null,\n    \"size\": 248,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 0.482,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 0.48 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {},\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>\",\n      \"rule_id\": \"hardening.nx-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    }\n  ],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "pe",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": false,
+          "pie": false,
+          "relro": null,
+          "canary": null,
+          "packed": false,
+          "entropy": 0.482,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.nx-disabled",
+         "label": "[binary:hardening.nx-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.nx-disabled",
+          "severity": "medium",
+          "description": "NX appears disabled; memory corruption is easier to weaponize.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "pe with protections",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "MZ\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000PE\u0000\u0000d\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000`\u0000\u0002\u0000\u000b\u0002\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"pe\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x1000\",\n    \"nx\": true,\n    \"pie\": true,\n    \"relro\": null,\n    \"canary\": null,\n    \"size\": 248,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 0.55,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 0.55 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {},\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.SourceFile\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "pe",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": true,
+          "pie": true,
+          "relro": null,
+          "canary": null,
+          "packed": false,
+          "entropy": 0.55,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "packed",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0003\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0006\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000UPX!UPX0"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": true,\n    \"pie\": true,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 184,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": true,\n    \"entropy\": 1.598,\n    \"packer\": \"UPX\",\n    \"signatures\": [\n      \"UPX\",\n      \"UPX\"\n    ],\n    \"notes\": [\n      \"entropy 1.60 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"text\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.SourceFile\": 1,\n    \"node.Hypothesis\": 1,\n    \"edge.CONTAINS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": true,
+          "pie": true,
+          "relro": "partial",
+          "canary": null,
+          "packed": true,
+          "entropy": 1.598,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Hypothesis",
+         "key": "binary-packed::<workspace>/bin/app",
+         "label": "Packed binary candidate: app",
+         "props": {
+          "source": "binary-triage",
+          "entropy": 1.598,
+          "signatures": [
+           "UPX",
+           "UPX"
+          ],
+          "notes": [
+           "entropy 1.60 is low — likely unpacked or text-heavy."
+          ],
+          "_legacy_id": "<id of Hypothesis binary-packed::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "Hypothesis"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Hypothesis binary-packed::<workspace>/bin/app>",
+       "edge_key": "<edge id>",
+       "weight": 1.2,
+       "props": {},
+       "kind": "CONTAINS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "random",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "¥MÊ\u0018%0»\u001dm\u0013,ÞÖ#{.Ù\u001e?r\u001fË\u0019q\u0017DÖI<\\4`¾1 \u001eiþÚ îè¹\\|)ý¯å%<ÖT¯Mú×\u0014' ®³þé#/ò!\u001fäÅ±\u000bìµV;ü\u001eoB~ËÈþ)UåÍFÜÔ·ÂvM*ZMvw\u0006ø]\u0002JÖ½£@\u001béÈËÌÉ5öÍ\u001fa\"jáS8®\u001a4\u0000M3º\r$jÀL±ºò>;ùîõ÷+I4¯õR\u000bi¹K\r.»U¶r¨rczÍtfü¶\u000e\u000eñc°ä²º)p4tðd¬h÷\u0000õ°+=Æfô[Þª,ÊíÍ+QWA\u000eMîJò³OC\n\u00074GÞcl\u000el{¦ÖC\u001fµê×BM\tá]\u0002LXHò=\u001f¦÷6\u001da\u00152ç\u000e â¦fçô~gåFÕ>Èâ¡%{Û%l>O»IFïp0ËùSrRÜÎ­×d¶£/»\t­êá\tÄ© 9u5+\u0014\\BØÏLý§-\u001d]Ù%\b-*q\">è\u0005­ÕB\u0016z8R\u0019\\giä[±\t\u0012\u0007\taó}ä6ÝýÉnu¯eGÏ±\u001bB\u0007$ÜS\u001c+Ã|\u0017ë^Pä\u0001º¨¥}\u0011o¶]\u0000«Ã*óf\u0002.-IÌ\u0015É\u000bw+OÇ¦ýLJ\u0016ÛG\bu+\u000f\u0015D¸5Àç\u0019\t}ú\u0001é#/!ò&xivëüÃ'õ\u0017e'K©D\u0006ö\u001fø2oúíîî<f+ò\bê'æÆkk&.H¸C9ºvþøÉ\fQ\u0001ûæÏHÕ°À¡=©\u0000¦­Ë=d\u0006¾!ÉÇ'¸Û\u00184\u001aLß¡a¿Û\u000eÌh)\u0019ÒæFø\u0019AWñÔ¯Ïz÷É=UR&jþpçªæÚGb|.Y¯.£z¼g\nÓÄÓkÀ­\u001fÿ¸@n/ÄÌäÝ\u000bA\u0010Ùòú\u0000%Èïå7rOM7ê+\u0014\u0000@w\u0013Aß92$bÆr\u0000\u0005ë¡|óx~\u000eÒ\u001c\u000bcÿ×)tÙ½tü\u0011­×¹Êe\u0003\"iýfcvîq7ý_røÕ\u001cJÉ\u001bm\fHÔ\u001a\u001e^Éæ 9(T¨a^ï\u0010Á¿©âV7\u0001()³×?jÂ¶Ý,\u0019òd¾äb¥ºò\u000fÒ~Ï\u0014À\u0011í \u001fc ­¹«\u0016¢\u0001!\fw6óîÅÜüCþ]\u0004Mx§£ë¹(eÈQ~Ð!\u0011ö¦RÚ5$+j1×ÿäXwDÕëx>¾eà~_}xN`§!Ê}v3í\u00124\u0002óvå¿\u0014w=\u0019ac&¾[å\u00036³o\u0013¼®H\u0016h\u0013h\u0005§Ñ¾^'h\u0010ý÷ Ð3ÊO.SËÑÕ\u001a¶ÔÕ\tºdÈÏh\u0003ÞPØ:.ÏºëSB\u0007\u001aHË-½WJ²RW\"7Äûe@\u0016÷¡\u001bÆ,RqÏdò]o\u0015ÌPÄ·?L~b\u0015\u0013¥<Çé×ÙÇ¼äà[\u000b\u0001úîxäê[òÌ6\"A·Ü».â\u0014\u0014B* (\u001bÁE\r!8cCûTq!³Q¥éIõjy£¾\u0012e]ÎR§ÀV:\u0018¸ç5É¾À¼J¸©)âuZ\u0018 \u0000\u0011qLÝÕº\u0018Cút\u0017\u000b\u001b\u0001µ6¶rÓDh»óQD\u0007|Læ1 JÍ\u0005\u001c³ãüT\u0000\u0016\u001f\fÏ_yQ\u001d5\u0006dHÓfÔY \u0018ô\u0003Àßî)çYs5v\u0013?«\u001aßo+\u0007VxgQ§bÇ¨zÂðñ\u0003\rßwlÈ'WJ\u0010\r96R°H\u000e\u000f\u0015F\u0015\"\u0017!ºf!Ä6~ih9\u0011\u0011,ô3C2h£¬Ø\n³\u0018¼¤ó\u000fÓ\u000fß2±ð\u0018n.Wß\u0000g\u001b\u0002²û0û^ý±QmvÿT8)û5§¶0ÍÊ,Ø\f¾iÛWÂwë@\u0011²§Oæ¥Víàv@«ìybOO~§²Rx§`4T4dÄMKÞd76iÆí\u0011\u0006Ìßqí\u000bHÏ\u0002|Ü×uu\\?èÝ 2Ö|ÌPØ÷é\nÑ]§\u0005Çú6\u0013oRf²3éhó\b½¯Òék^È>¶\u001cÃÌ\u001f\u0006&Ö×´7rÍpÈìlTB#bðsJ´Óï@ðµuÀÚ_ö\u0001·}¤õøÛ+¹NÅ\u001d+¦G°\u0007\u0005k$3Iw_ç±NjÎU.eým(à;<ÖwGòü\u001d÷ïIû~ÿT\u0003R¤ïþî¿ÚÖ&\\¸\u000e\n\u0017©0÷øI\u0011mÔ@­0»®òkÞ¯Ø\u001aµüÎª°hü<©b¢A,\u0014ÌÏ\u0019Ì7\u0003\u0017aó\u001eÀK*l\u0014êY3\\\u0012×3\u0006¼G^×\u0011£\nÜ\u001bþ\u0014<×Ïä\"\u0007ÆOóÓ4*ñlM\u0007Ú\u0002\u0004>-o>Bñ\t|æ_\u0019»J+ÿë\u001a\u0010\u0005\u001f\u0007(ÇTù\u001e¡¼àðUJ;¹SÕôÅçª\u001fª\u0007MÛ~ÀÆÀwç\u0000¤ØP\u0015HKÿ±+øÃfw\u001dÊîi\u0004Åë,µ wË¤ôg`lb/\\¹·ÎL~\u0016ü¿6¾í)O¡\u000f°\n0\u0011hømÚ1äC\u0013­f\\Á*\u000e\u001a\u0011½êù Ë=.£w-É]åQ½xqX\u0013´\u001e\u000e\u0018÷\u001c3J¢\u0002eá5ñ¥¾Ç?¿öÂVázI\u0006ïc\u0012Pp'¿Gä1Å\u000b&ç­¥wô;»I©q\u001d\\çJàLÖÒ~O\r«Uû7¢é÷:N\u001dlô=gºÝzy1ÇÔS\u001dI\bâ®Gâ\u0000_¸Þ\u0014Ño\\F\\uYd(,ýYiFbg\u0005!Ð\u001c±«ü.\u0007ÑôD_»\u0012S¾\u0002¶ä$=¶}¤Ã\u001f7ýä\rD\n|-r]U4\u000f\t1c\tízã4³0[\u0017?îü8>>ÏFttKìËT\tÇ×\u0012Ê\u001a¹­Í{«ß¤Í\u001b¦K´Ø\u0005º7_#¦Ýf\nsG×Ëè\u0017\u0014\u0011\u00123>\u0006Þy\u00149±U=\u001e+îKá?CÐ|,èqÅg»ëôð\u000f|ªq`ÄÊ\u0006´Sz¥¦ûn\u001d\u000bQ\"²á\u001fÆáµ7sOÕ¬´Gg0óAÓ4\u0002Ò<þËLÕ8Âçê´´ÈÄ¤\u0003ÿÂã^JßÁv-©¥|¦hÚ\u0005\r\u0018þßÜÇí·\u0014³ç\u0005\"u2Ñ¿ÍN`×ùÍá¯/W¹¢»&Y8¯×Pj`Ó]\u001e6´\u0015Ò\u0005\u0001\u0002Ë2\u0007\u000fdYþIeÒ>JP6\u000e3&WûïÜ\u001f\u0006¥IyµV\u00102 ²bæÅ\n\u001bpÊ\u0016á\u001bzr\u0016QX¡\u0003éÖý\"|ÇqÓÌø\u000b|,XW·Â_\u0003Ê¹:«Å«Î!?Ø³}Æaï°yß\u0011\f®O{B/dAâïzQ¼´nÏÀjóhtçCá¼~Îl@>.Å\u000eJ\u0007Ç,Zv¤`7\"¹b!-s@Ì¶ÎíCZ\u000f»³Ó\fìÍ´2]:p\u0014Ï\u0014RÜeOÂ\u0014[tþÞ²\u00009\u0015\u0018}8\u0013£k°,ÕÉq.²Ùâ®ç\u001biÛAú`\u0016YSx\u001eV·±Ò/gFEù÷y{\u0003ãD³DH{ª<ÙVOìÏi:\u0006¸ùi\u0016\u001ed8å9R¦ãï¹V$\u0017\u0005ïø*©7úÞúa¤\u0004·.}(F\u000e\fÊJ¼_V4§Â^¶£u¼E½z\u001d\u00156Î\u0019nýØÿP)HtSFâÍ-\u0014áõao¾\u0001\u0010ÙI$\u001c×­ à\u0004ZTÁ\u0002â²dð+¥ëÛOÍ)\u001e©×¼öF¯\u000e`qå+K¾Õ¸{áÊ:t\\g9q0`útês9)Ð%áD:4ëÈWbó/F¿\u001dÏy\u0018¾\u0015\u0007më=EÚ,g:µV»®\u0005>z¾¶ú\u0016´3¶§9\u0011|µbä\ná:\nù8%^LÂIã\u0007\f¯Mù÷\u0010\u0012&]ÈóQåÉu&¸¨nC\u0016lV¸ï©ïÆµ \u0003«÷ªt\në\u0017JIÄ ¶G\u00110fÚ2¹yH$®¹}³Ï«\u001e¬¥ö¼|x²MEi\u0003èÏäÊV!I®%a([´ï¶Û\"ø£Y\u000bTy\no\u0018Ìåf2d{\u001dB\u0018(%®E\u0002`\u0007¥\u000el¤§\røÏ¬Y\u001dÔ\u0017,«ýÌí\u0006\r¢ \u001cÔ¨P/\tOkI.·¹Ø°N©uô\u0010è¹C\u0004ó3¹MtÍ.\u000eD>\u001eh]»LZR\u000e³|âÿm°Çël¥\r7\u0007!Í³\u001etÀÑÀr\u000f\nÞ{vµh¦ÙÿnPôE-©\u0002øR£çl\u001ak¸\u0017à]ÞG\f9M\u0004DM´1VíË.Ô­Ë«\u0010xg\u0007\u0013EvÜ5\n\u0018¢!8=ùEÛ\u0001[rK9µþ'²nr%Z\u0007#\u0016d\u0018Ð¹\u0005¦\u0015è©ÒÌØ¢ÖÄMÆÅÑI\u0002zÁ{e;,\u0011\u0019Ï¦â¡é\u0000òð¯ÂxÁµ É¤$rò²ôqH!ºhV»zXNëZ\u0016¤Ã¹Û>ÑNÀ4º¶ç-Êä9æôYL\u0003B»úy½®Ã\tf\u0000\u001d[¥{à.ü-gAØ¾\u0016âÀ»\u0015ÐÜ´zÅBb¾ h¨$(äÂÉÔþ\r7ììßÔòZ!áËûE\u0004vfÍ\u0014©Æë<.q'\u00074þ-nè\u001cf«÷\u001cÕGÐ\u0019J¤«a\u0003_, ÄÊ×\u001aÂßgC\u001aj¿íúH»®fé\u001a \u0004\"Ñ¥\u0012pàfkèÏãhh\u001d\\Þ?\u0019F$þ\\\u0007TÿqlQJi3î0g.\u0019ÔrâÙO\u001dD\u0015Qäw£N¦mMvÈ\u0010§ÂOr/eíL^ÜªÍ:\u0013´>k%ú²\tþ/fø-gGðt\u00103\u0000°cM\u0019Xª³æö~¨º[8#è09RÉì\u0012\u0011\u00141ÓCÔ´'¿S¸V.©\u0002õL06z;Nþ<¦ï}S\u0015»eÎhAzz0\u00076\u001búku,WN\u000fÙÉ8=+ow|\u001f}%¬2\u0015nY¯+ì]\u0005¢ÒÐ\u0010-}KUM°Ghep©\"\u0001õ\u0013þ¨# e\u0019»Ò/²SüþE\u001bîTÞÅ;\"vzeêyü\u0019ÈÊ¯ÂÏ,t­Ú\u0002ú\b8óÖÒêJ«m*µÉî\u0010«-_âÐ{=n\u0015À^ÇªM¹Ur³Éÿ£`SÈ\u0004\u0000Y5}è´3ÀEÕ&©ã¹À\u001eÿüº\t\u001d<ÁåMê\u0011¦÷F\u0003I`\u0017ÈX{\r×Ð+Âü¸¥Rý\u0018±Gf\u001fSW\u001bÄ¸_óe¤àÎ7¹É£Åñ9hæÑQ¡\u0016MðÒ'È¹Ê>æ\u0006\u0015µ¸|#1Ó8TZ<ÎÉ®ÌÈÿ¬³_IÓDm­!Ó\"\u0001xÝÎmCMqz?\u0011ÃCÄ\"mr0¸(¸\u000b$>¦o\u0001êGä\u001eä\u0010\u0014ï8÷r®©uoj\u000frX\u000eÙ¿ -9ÌÇÑs\u001c¾¨$ôDÜèèa®a9ÎTc'\bàedg\u000b\b µiÕ\u0006µS¡µ5\u0016Yµ×\u000fè4¯6Nºñø*¬£óA7Çkµ\nbßÄRßDF\u00068mÂ\u000e\u0004,í\u0016h$¥­ìøi\u0003|hµÃ52@fáéá\"\u001bðVÌzðñH<þÃ zu\u0002Èr\u0013|0f\u0000\u0013î\u0018Í{p\u0016Ó\u0015Nï\tõ51_IS¥6Ã\u0001$\u000f+'\u001bêË\u0003j\f_êj>jÛ8,´0,z3-¼Kü«b\u0003(&\u0016:mÅéÐk(\u000b\u001e\u000fEÜ\u001c\\âD²\u000e¦Ã0SâSò¦\u0006Ó\n®v¶¨\u0000z¯(R5\u0012 Ù¬» >êRl\u001b}Ð-lo\u0006Ü<ZàUÈ®\u000e.kH#\"È' \"\u0007%¹&H9üæ[3ÊÑXã0ë¯¥i\u000fÆs6j³«\u0005a%-P\\\u0017Iö1\u001dÄ-r\u001f!\u0007BµºZF½½»U9TÂ\u000frcpÄ»{ñ\u0003\u00192Á½x\u000fñàù;8ëû/Ï<øõXvÚá\u001f<a\"¸ãðz­\u001d$q÷nÀ8\u001eÝ\u001czW¡l3*ôïëC&ç¢2i¸\"=óö\\\u0005\fð\u0010wÿGºJÆ¤\u0015¼]t\bê)æo\u0012àGb f!Í\fT\u0006¸÷w!ô¿ûlnbðgés¤\u0010ÐZ¯Ó\u000b¿Rz\u0000OèóÅF{=ÕLFE¤\u001dUwØU)çÑrMÐ0\u001aß5\b$YF×%À;ä|ÿ½bß&Ã\\yÒ»%\u001dñl§\u0004ãó®\\î¦wÜ-jÑÍDw½¸ÂýºAqn9\u0012EÏ×'ðèª¶°ß¡Yö\tRÉ½;hd½S!è\u0017e\u0007Ó\u000e#\u0002X+\u0002XuYy\t\f:*-eLð«%²£Õõª\u001c*S. \u001aC¨®ûH`\u001aNØÅ\bu$ñ0!Maçïv/ñÞF\u0006bn7ê{Ø©\u001d\u000fu\fqlèb^hCP\u001fsí­Ë¡\u001c¡-\u0019¦yMY}ì\u000fe¤=¹ó&6#Æß÷\"qæ¢ôÖ¾ä¡\u001a5é,D\u0013B î\u0011#®ß+JÉ0\u001a\u0010E6$¡SÐVzXÆÚ­¹?|ê;.Åòs^îÉgBcû6­~\u000eðL¤ X®`Ö\u001c\u0000v°\u0005\u0014\u0013§t¢»¿´ÉÁ8t\u0006Ò}\u001aWM¦ÂßDz¬\u001c°X£G\u0018é­ðìm®¸ 3<§\r\rt½$\"þ\u001aeìÍôÁð£°´6#÷äÕ\u0006tjj¹¹?\u0011ìÝ\fCÛ/^¶3q\u001dp»ÝPÂ'Õg§¨_û\u0005IÁT]\b9¹\u001b\u001cj\u000bnìOmINà\u000fÙEw×nï\u001b/\u0002®TyvYvYg8ìnÙ\u001aú\u0000â,#ÔH£ëWn¬Ñ}etRÑ¶ßRoä+Hb¡?^ÕõáøòñeñJVw%´Ä#Î3µÙ«´ÈMî\u0003\u0015ôµÍÝP\u0002J»Ì§p®PÎ];E\r¥õáýº\n³¦ô;ªÆ\b½Æ\"¹\u0006ªýRÁ\u000b&bk\u001eGKtp\u001dß>6I-LÞb\u0014þÅØ/[@\u0013+\u001cR?\u0013\u000b§V9íR6\\e·e¸=Þ¦ÈÑäw÷\fYT\\M³\u001eä\u0011á\u0007çà\u000b¬ÊK\u0018HþYÄP\u0002\u0002¹Ô`ÂÑªõR¡Àal\u0002§¢¬Qú*û\u0017LÛ*ÔÚ\u0002,D4À:Þâ)å¼1\u0012üm!½iÚé¢Íò<\u0017J\u001bC´À\u0011ãô\r,)\u0011níð)¯^E=_¬TSròr\u001fqR Äãl2Õð \u001eÄvíödR=¢ÏUFððü¼2þ¨S¯0¼Â9Gÿ©Å[ \u000e¢hê?é½¹öeY¸`a} ×\u0005k$i<y83b\u0000\u0019Ú, \u0004Ô³\\\u0006g[r4k>¥ÄÏ\r\"Ù8KÛº\u000b\r\u001bÚÅR¾»D·½HSPML8?Q1þÓí\u0007\u001dxØGy\u0002{¶{/ôÆÛ«ó\u0015q\u0019çz\u0013\\e#*©-­(Ø%ä}OXÝ¦6ÛT\u0017þ>P\u001d\u0014«\u00184aÏVukÝè.zï\u0001rË3eÐ,º«©q\u0013ÍÕÜ#O+$\u001db3Ãúc2ýå ò@H\"÷ßA\f^\u0017&9¤z\u001bq²W»ÐRàà[\u0001C.ÜxO;:Â/q\u0001N\u0015µ+¢âdh÷¬@¿µqA\u000bÖÜ^\u0016<ä¿óÀÍ\u0010÷¤mç·è¸,¸jwÝ»\b\u001f®¸Ñ\u0010ßu®¬ñ7_ù4½dù\u0016C­×à×O N]P´\u001f}©\u0012X\u001bÚÙbM¿=9áË\nÈÇ_Â\u0005¾:¤ª@\u0011`i\nv2f{wñ¤>\u0012¦.ë>yláÕ¹\u0007t;©Ì{Ø|ª{Á\u0013ðõï\u0006\u001bÂìtYðÆQ5á.ìl\u0001\"/.^¼\u0002ÝÒé²¼V3ü:¾kpÆ·«+½:»§F¨:­RÕ\u000b¸qÍ\u0001Reä¸ÏwXêT¿\u001d\u000eÀp¤Í\u0015þñeX\"Y_EW D÷8Dfqâ£@ºüåT\u001e6)\u0010K#Z\u000b\buá,èz]g ­\rC¬¾!$\u000b=\u0019Q,há\u0002\u001et.÷IÃíÀédp~DÊ\u0017r0oá¼ì²ø\r¶ÍkQ±þÏPNÙ^ñke´0²>öÀo¡ß\u0000F@W0Þïßß`3OÒXL¢qÞÆL3]aRóbáø2\bfã\u00134ÞotX±¾5õ!PN3\u001e\u0019ei+,ú]\u0000ìr¾|Ó:r\u0004:¨7çû\u000bsk³\u0012 ÆÒÈrÕ%áßó[ÐÐl\u0019nì}<(¼Ü\u0004\u0006ùPbðCÞhIÉ\u0001\u000bÃâ¦v¬\"A\u0018(\u0016S;.\"\f¼[ÊÔ><íùãÄ6ÞtÂf¤õÁÉ8\u0015ågNáÇ¹NWÙLy>\bÕ)\u0011ãá 47Ï\tÀº@ò-\b\rMq).c$FÕá{ \u00181Ñ\u001d93Û nþ_ß\né¦+0ý®u¼:¢¿~Ó{ÞîhEA\u0007(Y¸cÌìY15^óÖ\u0016aÈÈÙd¿ÎÌÊ`ÇH¬î\u0012){&X¸ëóª¼^ZW-Olô¬4OIr¨*iÊ\u0006ÞpÂî\u0006áÀ\u00000tÎ{\f2ìÖ.~åm\u001d¾\u0010?\nøJÌOì±ÌRa.«Þc¦\u0018¾4\u0013ªÜä"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"unknown\",\n    \"architecture\": null,\n    \"bitness\": null,\n    \"endianness\": null,\n    \"entry_point\": null,\n    \"nx\": null,\n    \"pie\": null,\n    \"relro\": null,\n    \"canary\": null,\n    \"size\": 6000,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": true,\n    \"entropy\": 7.969,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 7.97 is very high — compressed or encrypted, but no signature. Consider custom packer.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"text\": 70,\n    \"format\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.SourceFile\": 1,\n    \"node.Hypothesis\": 1,\n    \"edge.CONTAINS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "unknown",
+          "architecture": null,
+          "bitness": null,
+          "nx": null,
+          "pie": null,
+          "relro": null,
+          "canary": null,
+          "packed": true,
+          "entropy": 7.969,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Hypothesis",
+         "key": "binary-packed::<workspace>/bin/app",
+         "label": "Packed binary candidate: app",
+         "props": {
+          "source": "binary-triage",
+          "entropy": 7.969,
+          "signatures": [],
+          "notes": [
+           "entropy 7.97 is very high — compressed or encrypted, but no signature. Consider custom packer."
+          ],
+          "_legacy_id": "<id of Hypothesis binary-packed::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "Hypothesis"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Hypothesis binary-packed::<workspace>/bin/app>",
+       "edge_key": "<edge id>",
+       "weight": 1.2,
+       "props": {},
+       "kind": "CONTAINS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "utf-16 url",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "h\u0000t\u0000t\u0000p\u0000:\u0000/\u0000/\u0000w\u0000i\u0000d\u0000e\u0000.\u0000e\u0000x\u0000a\u0000m\u0000p\u0000l\u0000e\u0000.\u0000t\u0000e\u0000s\u0000t\u0000/\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"unknown\",\n    \"architecture\": null,\n    \"bitness\": null,\n    \"endianness\": null,\n    \"entry_point\": null,\n    \"nx\": null,\n    \"pie\": null,\n    \"relro\": null,\n    \"canary\": null,\n    \"size\": 50,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 2.827,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 2.83 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"url\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 1,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.SourceFile\": 1,\n    \"node.URL\": 1,\n    \"node.Entrypoint\": 1,\n    \"edge.CONTAINS\": 1,\n    \"edge.EXPOSES\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "unknown",
+          "architecture": null,
+          "bitness": null,
+          "nx": null,
+          "pie": null,
+          "relro": null,
+          "canary": null,
+          "packed": false,
+          "entropy": 2.827,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::http://wide.example.test/",
+         "label": "http://wide.example.test/",
+         "props": {
+          "source": "binary-triage",
+          "offset": 0,
+          "_legacy_id": "17918e6fe8c711af"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://wide.example.test/",
+         "label": "http://wide.example.test/",
+         "props": {
+          "source": "binary-triage",
+          "_legacy_id": "3ba3572c3b01fc3a"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "17918e6fe8c711af",
+       "edge_key": "<edge id>",
+       "weight": 0.8,
+       "props": {},
+       "kind": "CONTAINS"
+      },
+      {
+       "src": "17918e6fe8c711af",
+       "dst": "3ba3572c3b01fc3a",
+       "edge_key": "c6e3b679672a9093",
+       "weight": 0.7,
+       "props": {},
+       "kind": "EXPOSES"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "seeded",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0007\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": false,\n    \"pie\": false,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 176,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 1.283,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 1.28 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {},\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>\",\n      \"rule_id\": \"hardening.nx-disabled\",\n      \"severity\": \"medium\"\n    },\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    }\n  ],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 5,\n    \"edges\": 3,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": false,
+          "pie": false,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 1.283,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.nx-disabled",
+         "label": "[binary:hardening.nx-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.nx-disabled",
+          "severity": "medium",
+          "description": "NX appears disabled; memory corruption is easier to weaponize.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.nx-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "acme"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "path is normalized",
+   "args": {
+    "path": "<workspace>/./bin//app"
+   },
+   "files": {},
+   "latin1": {
+    "./bin//app": "ELF\u0002\u0001\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0002\u0000>\u0000\u0001\u0000\u0000\u0000\u0000\u0010@\u0000\u0000\u0000\u0000\u0000@\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000@\u00008\u0000\u0002\u0000@\u0000\u0000\u0000\u0000\u0000Qåtd\u0006\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0010\u0000\u0000\u0000\u0000\u0000\u0000\u0000Råtd\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"elf\",\n    \"architecture\": \"x86_64\",\n    \"bitness\": 64,\n    \"endianness\": \"little\",\n    \"entry_point\": \"0x401000\",\n    \"nx\": true,\n    \"pie\": false,\n    \"relro\": \"partial\",\n    \"canary\": null,\n    \"size\": 176,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 1.283,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 1.28 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {},\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [\n    {\n      \"id\": \"<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>\",\n      \"rule_id\": \"hardening.pie-disabled\",\n      \"severity\": \"medium\"\n    }\n  ],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.SourceFile\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "elf",
+          "architecture": "x86_64",
+          "bitness": 64,
+          "nx": true,
+          "pie": false,
+          "relro": "partial",
+          "canary": null,
+          "packed": false,
+          "entropy": 1.283,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "binary::<workspace>/bin/app::hardening.pie-disabled",
+         "label": "[binary:hardening.pie-disabled] app",
+         "props": {
+          "scanner": "binary-triage",
+          "rule_id": "hardening.pie-disabled",
+          "severity": "medium",
+          "description": "PIE appears disabled; ASLR entropy is reduced for code pointers.",
+          "file": "<workspace>/bin/app",
+          "_legacy_id": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "<id of SourceFile binary::<workspace>/bin/app>",
+       "dst": "<id of Vulnerability binary::<workspace>/bin/app::hardening.pie-disabled>",
+       "edge_key": "<edge id>",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "text",
+   "args": {
+    "path": "<workspace>/bin/app"
+   },
+   "files": {},
+   "latin1": {
+    "bin/app": "just some text\n"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/bin/app\",\n    \"format\": \"unknown\",\n    \"architecture\": null,\n    \"bitness\": null,\n    \"endianness\": null,\n    \"entry_point\": null,\n    \"nx\": null,\n    \"pie\": null,\n    \"relro\": null,\n    \"canary\": null,\n    \"size\": 15,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 3.19,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 3.19 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"text\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.SourceFile\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/bin/app",
+         "label": "<workspace>/bin/app",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "unknown",
+          "architecture": null,
+          "bitness": null,
+          "nx": null,
+          "pie": null,
+          "relro": null,
+          "canary": null,
+          "packed": false,
+          "entropy": 3.19,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/bin/app>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "null byte in path",
+   "args": {
+    "path": "a\u0000b"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: a\\u0000b\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "limit of a wrong type",
+   "args": {
+    "path": "<workspace>",
+    "max_strings": "x"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_triage_binary\nmax_strings\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='x', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "plain"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/in.txt\",\n    \"format\": \"unknown\",\n    \"architecture\": null,\n    \"bitness\": null,\n    \"endianness\": null,\n    \"entry_point\": null,\n    \"nx\": null,\n    \"pie\": null,\n    \"relro\": null,\n    \"canary\": null,\n    \"size\": 0,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 0.0,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"empty file\"\n    ]\n  },\n  \"string_category_counts\": {},\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.SourceFile\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/in.txt",
+         "label": "<workspace>/in.txt",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "unknown",
+          "architecture": null,
+          "bitness": null,
+          "nx": null,
+          "pie": null,
+          "relro": null,
+          "canary": null,
+          "packed": false,
+          "entropy": 0.0,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/in.txt>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to read binary: [Errno 21] Is a directory: '<workspace>'\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "reply": "{\n  \"binary\": {\n    \"path\": \"<workspace>/in.txt\",\n    \"format\": \"unknown\",\n    \"architecture\": null,\n    \"bitness\": null,\n    \"endianness\": null,\n    \"entry_point\": null,\n    \"nx\": null,\n    \"pie\": null,\n    \"relro\": null,\n    \"canary\": null,\n    \"size\": 15,\n    \"notes\": []\n  },\n  \"packer\": {\n    \"likely_packed\": false,\n    \"entropy\": 3.374,\n    \"packer\": null,\n    \"signatures\": [],\n    \"notes\": [\n      \"entropy 3.37 is low — likely unpacked or text-heavy.\"\n    ]\n  },\n  \"string_category_counts\": {\n    \"text\": 1\n  },\n  \"symbol_report\": {\n    \"dangerous_c\": [],\n    \"command_exec\": [],\n    \"network\": [],\n    \"crypto\": [],\n    \"dynamic_code\": [],\n    \"anti_debug\": [],\n    \"sanitizers\": [],\n    \"risk_score\": 0\n  },\n  \"created_vulnerabilities\": [],\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.SourceFile\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "SourceFile",
+         "key": "binary::<workspace>/in.txt",
+         "label": "<workspace>/in.txt",
+         "props": {
+          "source": "binary-triage",
+          "binary_format": "unknown",
+          "architecture": null,
+          "bitness": null,
+          "nx": null,
+          "pie": null,
+          "relro": null,
+          "canary": null,
+          "packed": false,
+          "entropy": 3.374,
+          "_legacy_id": "<id of SourceFile binary::<workspace>/in.txt>"
+         }
+        }
+       ],
+       "kind": "SourceFile"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_triage_binary\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_triage_binary",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_triage_binary\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}
