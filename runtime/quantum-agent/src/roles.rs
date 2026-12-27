@@ -137,6 +137,7 @@ pub fn standard_tools(
             crate::references::methodology::tool(),
         ];
         tools.extend_from_slice(admitted_bash);
+        tools.extend(crate::research::noise::tools());
         tools.extend_from_slice(admitted_browser);
         return tools;
     }
@@ -152,6 +153,12 @@ pub fn standard_tools(
         // Keep the Python factories' relative order for the tools ported so far.
         if name == "analyst" {
             tools.extend_from_slice(admitted_web);
+            tools.push(crate::reporting::hackerone::tool());
+            tools.push(crate::reporting::bugcrowd::tool());
+            tools.push(crate::reporting::executive::tool());
+            tools.push(crate::reporting::timeline::tool());
+            tools.push(crate::reporting::sarif::tool(backend.clone()));
+            tools.extend(crate::reporting::retest::tools());
         }
         if name == "osint_operator" {
             tools.extend(crate::research::kg_compat::tools());
@@ -163,6 +170,9 @@ pub fn standard_tools(
         }
         if has_bash(name) {
             tools.extend_from_slice(admitted_bash);
+        }
+        if name == "recon" {
+            tools.extend(crate::research::noise::tools());
         }
         if matches!(name, "recon" | "osint_operator") {
             tools.extend_from_slice(admitted_browser);
@@ -187,6 +197,7 @@ pub fn standard_tools(
         tools.push(crate::research::lookup::tool());
     }
     if matches!(name, "finding_verifier" | "verifier") {
+        tools.extend(crate::reporting::retest::tools());
         tools.extend_from_slice(admitted_browser);
     }
     tools
@@ -403,7 +414,11 @@ mod tests {
                 "cve_poc_lookup",
                 "cve_lookup",
                 "payload_search",
-                "methodology_lookup"
+                "methodology_lookup",
+                "set_noise_profile",
+                "acquire_request_slot",
+                "release_request_slot",
+                "noise_status",
             ]
         );
         for role in [
@@ -488,7 +503,14 @@ mod tests {
                 .iter()
                 .map(|tool| tool.name())
                 .collect::<Vec<_>>(),
-            ["oneliner_search", "killchain_lookup"]
+            [
+                "oneliner_search",
+                "killchain_lookup",
+                "set_noise_profile",
+                "acquire_request_slot",
+                "release_request_slot",
+                "noise_status",
+            ]
         );
         let analyst_references: Vec<_> = standard_tools("analyst", &[], &[], &[], &backend)
             .into_iter()
@@ -497,6 +519,14 @@ mod tests {
         assert_eq!(
             analyst_references,
             [
+                "report_hackerone",
+                "report_bugcrowd_csv",
+                "report_executive",
+                "report_timeline",
+                "report_sarif",
+                "record_finding_retest",
+                "get_finding_retest_status",
+                "list_finding_retests",
                 "ref_list",
                 "ref_suggest",
                 "ref_topic",
@@ -543,6 +573,10 @@ mod tests {
                 "bash_output",
                 "bash_kill",
                 "bash_status",
+                "set_noise_profile",
+                "acquire_request_slot",
+                "release_request_slot",
+                "noise_status",
             ]
         );
     }
@@ -570,6 +604,10 @@ mod tests {
                     "web_search",
                     "web_fetch",
                     "bash_stub",
+                    "set_noise_profile",
+                    "acquire_request_slot",
+                    "release_request_slot",
+                    "noise_status",
                 ],
             ),
             (
@@ -604,6 +642,14 @@ mod tests {
                 &[
                     "web_search",
                     "web_fetch",
+                    "report_hackerone",
+                    "report_bugcrowd_csv",
+                    "report_executive",
+                    "report_timeline",
+                    "report_sarif",
+                    "record_finding_retest",
+                    "get_finding_retest_status",
+                    "list_finding_retests",
                     "ref_list",
                     "ref_suggest",
                     "ref_topic",

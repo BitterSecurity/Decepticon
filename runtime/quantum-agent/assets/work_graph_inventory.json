@@ -51,7 +51,7 @@
       {"path":"src/verification.rs","sha256":"743bf740393d5661837d5787fdc3dca4d663edc022f0cb32cdcf051e92154eb7"},
       {"path":"src/sandbox/backend.rs","sha256":"f6bff435f4e6be3b97b6732abd5defda7f17cc46cc70084c5a6c84d82af52bc5"},
       {"path":"src/sandbox/work_graph.rs","sha256":"84d84824893fbac0250f7677c8004f53ed8ac45c0c8b41a10aad1662a8be7704"},
-      {"path":"src/roles.rs","sha256":"4f6cd367663b8c69bcb31ea9d05996a15604e4749a4129440c638c711b6877a2"},
+      {"path":"src/roles.rs","sha256":"2635bd9c8c45e6a1a4ca3913832121b6019492587d8270a8912f7599bdb551b7"},
       {"path":"src/execution_graph.rs","sha256":"21072c4c8d701b9f100b090419c9ad13c680a30fb9523ecb15e080a9221cc7e6"}
     ],
     "middleware": [

@@ -924,9 +924,10 @@ mod tests {
                     .map(|tool| tool.name().to_string())
                     .collect();
                 for name in RETEST_NAMES {
-                    assert!(
-                        !names.iter().any(|attached| attached == name),
-                        "{role} attached {name}"
+                    assert_eq!(
+                        names.iter().any(|attached| attached == name),
+                        matches!(role, "analyst" | "finding_verifier" | "verifier"),
+                        "{role} {name} attachment"
                     );
                 }
             }

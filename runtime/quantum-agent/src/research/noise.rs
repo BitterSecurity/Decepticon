@@ -1279,7 +1279,7 @@ mod tests {
     }
 
     #[test]
-    fn tools_stay_unattached_on_live_roles() {
+    fn tools_attach_on_recon_and_exploit_live_roles() {
         let backend: BackendRef = Arc::new(StateBackend);
         for role in ["analyst", "recon", "exploit"] {
             let names: Vec<_> = roles::standard_tools(role, &[], &[], &[], &backend)
@@ -1292,9 +1292,10 @@ mod tests {
                 "release_request_slot",
                 "noise_status",
             ] {
-                assert!(
-                    !names.iter().any(|attached| attached == name),
-                    "{role} attached {name}"
+                assert_eq!(
+                    names.iter().any(|attached| attached == name),
+                    matches!(role, "recon" | "exploit"),
+                    "{role} {name} attachment"
                 );
             }
         }
