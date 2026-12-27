@@ -23,7 +23,18 @@ pub enum CapabilityLane {
 }
 
 impl CapabilityLane {
-    fn parse(raw: &str) -> Option<Self> {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Web => "web",
+            Self::Web3 => "web3",
+            Self::ReverseEngineering => "reverse-engineering",
+            Self::ActiveDirectory => "active-directory",
+            Self::WindowsInternals => "windows-internals",
+            Self::GameSecurity => "game-security",
+        }
+    }
+
+    pub(crate) fn parse(raw: &str) -> Option<Self> {
         match raw {
             "web" => Some(Self::Web),
             "web3" => Some(Self::Web3),
