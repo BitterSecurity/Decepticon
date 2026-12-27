@@ -149,6 +149,6 @@ Receipt PR #2041 now refuses custom assistant, cron and run records in
 `.langgraph_ops.pckl`, populated auxiliary stores and mutable pickle alias
 shapes that its decoder cannot prove faithful. This stacked branch has been
 rebased onto that guard, but the combined exact image run is still required
-before this historical-write PR can be marked ready. A separate migrator Cargo
-package is also being prepared on main; this branch must be rebased onto that
-package before its final image is built.
+before this historical-write PR can be marked ready. Migrator package PR #2053
+must merge first; this branch must then be rebased onto that package before its
+final image is built.
