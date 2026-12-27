@@ -3,31 +3,22 @@ import { useAtmosphereChrome } from "./atmosphere-chrome";
 import { ComposerExecutionMode } from "./composer-execution-mode";
 import { ComposerModelPicker } from "./composer-model-picker";
 import { AtmosphereSwitch } from "./atmosphere-switch";
+import { loadHabitatAtmosphere, saveHabitatAtmosphere, useHabitatPhase, type AtmospherePhase, type HabitatAtmosphere } from "./backdrop";
 import { WelcomeSkink } from "./welcome-skink";
 import { WelcomeMessage } from "./welcome-message";
 import { workspaceChrome } from "./workspace-chrome";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
-import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
+import { nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { ChatComposer, useChatDock } from "./chat-workspace";
 import { IconArrowLeft, IconArrowRight, IconArrowUp, IconPlus } from "./toolbar-icons";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
-type Atmosphere = "day" | "dusk" | "night";
 type Page = "chat" | "settings";
 type HistoryEntry = { selected: string | null; page: Page };
-
-const ATMOSPHERE_KEY = "decepticon-desktop-atmosphere-v1";
-function readAtmosphere(): Atmosphere {
-  try {
-    const saved = localStorage.getItem(ATMOSPHERE_KEY);
-    if (saved === "day" || saved === "dusk" || saved === "night") return saved;
-  } catch { return "day"; }
-  return "day";
-}
 const DRAFT_KEY = "decepticon-desktop-work-drafts-v1";
 const SELECTED_KEY = "decepticon-desktop-selected-work-v1";
 function readDrafts(): Record<string, Draft> {
@@ -92,10 +83,11 @@ export function App() {
   const [panel, setPanel] = useState(false);
   const [rail, setRail] = useState(false);
   const [notificationHost, setNotificationHost] = useState<HTMLDivElement | null>(null);
-  const [atmosphere, setAtmosphere] = useState<Atmosphere>(readAtmosphere);
-  function chooseAtmosphere(value: Atmosphere) {
-    setAtmosphere(value);
-    try { localStorage.setItem(ATMOSPHERE_KEY, value); } catch { return; }
+  const [habitat, setHabitat] = useState<HabitatAtmosphere>(loadHabitatAtmosphere);
+  const atmosphere = useHabitatPhase(habitat);
+  function chooseAtmosphere(value: AtmospherePhase) {
+    setHabitat(value);
+    saveHabitatAtmosphere(value);
   }
   useAtmosphereChrome(atmosphere);
   const transcript = useRef<HTMLDivElement>(null);
@@ -361,7 +353,7 @@ export function App() {
       <div className="desktop-habitat-tone" data-habitat-phase="dusk" />
       <div className="desktop-habitat-tone" data-habitat-phase="night" />
     </div>
-    <header className="desktop-toolbar" data-custom-caption={nativeWindows || nativeMac} data-overlay-titlebar={nativeMac || undefined} aria-label="Workspace navigation">
+    <header className="desktop-toolbar" data-custom-caption={nativeWindows} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
         <WorkGlassUnderlay radius={17} surface="control" />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><IconArrowLeft /></button>
@@ -381,9 +373,9 @@ export function App() {
           canGoForward={canGoForward}
         /> : null}
       </div>
-      {nativeWindows || nativeMac ? <>
-        <div className="desktop-titlebar-drag" data-tauri-drag-region={nativeWindows || nativeMac ? true : undefined} aria-hidden="true" />
-        {nativeWindows ? <WindowCaption notificationRef={setNotificationHost} onError={setError} /> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
+      {nativeWindows ? <>
+        <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />
+        <WindowCaption notificationRef={setNotificationHost} onError={setError} />
       </> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
     </header>
     <div className="desktop-layout">

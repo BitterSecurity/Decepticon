@@ -1,0 +1,41 @@
+/* Important layer intentionally wins over legacy page-local frost declarations. */
+@layer flat-material {
+ :not(:where(.desktop-companion :is(.liqui-glass__backdrop,.liqui-glass__refract,.provider-tabs .glass-navigation-plate),body:has(.desktop-companion) :is([data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="dialog-content"].desktop-gmail-source-preview))),*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ .arctic-backdrop{background:var(--canvas)!important}
+ .arctic-backdrop::before,.arctic-backdrop::after,.app-header::before,.app-header::after{display:none!important}
+ .glass-surface,.glass-panel,.liquid-field,.apps-panel,.chat-message-glass,.chat-composer-glass {
+  background:var(--card)!important;background-image:none!important;border:1px solid var(--border)!important;box-shadow:none!important;filter:none!important;
+ }
+ .glass-surface::before,.glass-surface::after,.liquid-field::before,.liquid-field::after,.connector-icon::before,.connector-icon::after{display:none!important}
+ .app-main-glass,.app-main-plain{background:var(--background)!important;background-image:none!important;box-shadow:none!important}
+ .app-header{background:var(--background)!important;background-image:none!important;border-bottom:0!important;box-shadow:none!important}
+ .app-header .companion-presence>span:not(.manul-avatar),
+ .app-header .app-header-actions>button,.app-header .header-menu-trigger{background:var(--card)!important;border-color:var(--border)!important;box-shadow:none!important}
+ .connector-icon{background:var(--brand-tile)!important;border-color:var(--brand-tile-border)!important;box-shadow:none!important}
+ .connector-icon img{filter:none!important}
+ .apps-panel-row{background:var(--row-glass)!important;border-color:var(--border)!important}
+ .chat-context-popover,[data-slot="popover-content"],[data-slot="dialog-content"]:not(.desktop-gmail-source-preview),body:not(:has(.desktop-companion)) [data-slot="dropdown-menu-content"],[data-slot="sheet-content"]{
+  background:var(--popover)!important;background-image:none!important;border:1px solid var(--border)!important;box-shadow:var(--shadow-overlay)!important;
+ }
+ .chat-composer{background:transparent!important}
+ .companion-bottom{background:transparent!important;border:0!important;box-shadow:none!important}
+ .sidebar-surface{background:transparent!important;box-shadow:none!important;text-shadow:none!important}
+ .glass-surface [data-slot="input"],.glass-surface [data-slot="textarea"]{background:transparent!important}
+}
+
+/* User exception: only the character header softly reveals scrolling content. */
+@layer flat-material {
+ .app-main-plain .app-header{background:transparent!important;isolation:isolate}
+ .app-main-plain .app-header::before{
+  content:"";display:block!important;position:absolute;inset:0 0 -32px;z-index:-1;pointer-events:none;
+  background:linear-gradient(to bottom,color-mix(in srgb,var(--background) 48%,transparent),color-mix(in srgb,var(--background) 22%,transparent) 65%,transparent)!important;
+  -webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 55%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 55%,transparent 100%);
+  border:0!important;box-shadow:none!important;
+ }
+ .desktop-bar::before{-webkit-backdrop-filter:blur(4px)!important;backdrop-filter:blur(4px)!important}
+ @media(prefers-reduced-transparency:reduce){
+  .app-main-plain .app-header::before{inset:0;background:var(--background)!important;mask-image:none;-webkit-mask-image:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .desktop-bar::before{background:var(--card);mask-image:none;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ }
+}

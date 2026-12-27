@@ -71,11 +71,6 @@ button:disabled { cursor: default; }
 html:has(.desktop-companion[data-habitat-phase=day]) body { background-color: #e8e8e8; }
 html:has(.desktop-companion[data-habitat-phase=dusk]) body { background-color: #c4c0bc; }
 html:has(.desktop-companion[data-habitat-phase=night]) body { background-color: #0b0b0b; }
-html[data-native-mac="true"] .desktop-toolbar,
-html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
-  min-height: 40px;
-  padding: 4px 9px 4px 78px;
-}
 .desktop-menubar-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 8;
   display: grid; min-width: 168px; padding: 5px;
