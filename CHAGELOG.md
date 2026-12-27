@@ -14,6 +14,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed exact-source Quantum image builds by keeping compiled Cargo outputs within each source build layer; downloaded dependencies remain cached, and release builds no longer reuse binaries from another worktree ([PR #2061](https://github.com/BitterSecurity/Decepticon/pull/2061)).
 - Proposed refusal of missing or malformed approved time-window policy before admitted Quantum Work graph execution; affected runs fail with `ROE_CONFIG_MISSING` ([PR #2057](https://github.com/BitterSecurity/Decepticon/pull/2057)).
 - Proposed isolation of the Python checkpoint migrator's Cargo dependencies so migration changes preserve existing Work graph pins ([PR #2053](https://github.com/BitterSecurity/Decepticon/pull/2053)).
 - Proposed preservation and readback of v2.2.2 historical checkpoint writes, including original task metadata and typed bytes, so verified parent checkpoints can be forked and resumed; unfinished leaf writes remain refused ([PR #2051](https://github.com/BitterSecurity/Decepticon/pull/2051)).
