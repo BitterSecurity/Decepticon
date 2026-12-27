@@ -26,6 +26,8 @@ remains local-only.
 | `fetch_tiers` | Entry RoE gate, Phase 0 first routing, and curl probe/grid fall-through with one ordered result trace |
 | `fetch_envelope` | Fetch result JSON, Unicode-aware inline limit, optional complete-body scratch file and exit status |
 | `search_envelope` | Provider gate before fetch, provider-only request marker, parsed search JSON and exit status |
+| `executor` | Runs the Playwright templates through Node, checks the browser's final URL and scope, and bridges its cookies to the session pool; tested library code that no command calls yet |
+| `bias_check` | No-Site-Name scan of the Python web engine, as the `bias_check` binary |
 | `main` | Typed `fetch`/`search` command parsing and guarded pooled execution |
 
 The command accepts common options after the subcommand, like the Python CLI:
@@ -64,7 +66,7 @@ cargo +1.100 fmt --manifest-path runtime/sandbox-web/Cargo.toml --check
 The sandbox Dockerfile builds and installs this Rust command. The Quantum Agent
 OpenShell path executes it with a fixed argv and a dedicated public-web policy.
 The default Compose agent remains Python until the Rust runtime cutover.
-Browser fallback and a live test of the final sandbox image remain before
+Wiring the browser fallback into `fetch` and a live test of the final sandbox image remain before
 claiming Python web behavior is fully replaced. The temporary-image OpenShell
 smoke test is recorded in
 [the public-web verification note](../../docs/verification/rust-public-web-isolation-20261206.md).

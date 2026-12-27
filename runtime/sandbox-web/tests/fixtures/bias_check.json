@@ -1,0 +1,179 @@
+{
+ "default": {
+  "code": 0,
+  "scanned": "[bias-check] scanned 0 files"
+ },
+ "trees": [
+  {
+   "name": "mixed tree",
+   "root": "tree",
+   "files": {
+    "tree/leaky.py": "TARGET = \"https://acme-corp-internal.com/login\"\n",
+    "tree/ok.py": "REFERER = \"https://www.google.com/\"\nEX = \"http://example.com/x\"\n",
+    "tree/doc.py": "URL = \"https://acme.com/x\"  # NOTE-BIAS-OK\nU = \"b.org\" # EXAMPLE-ONLY\n",
+    "tree/brands.js": "// NAVER.COM\nx = 'www.Coupang.example.com' // NOTE-BIAS-OK\n당근\n",
+    "tree/marks.md": "<!-- NOTE-BIAS-OK --> acme.kr\n# NOTE-BIAS-OK acme.kr\n",
+    "tree/marks.yaml": "a: acme.net # EXAMPLE-ONLY\nb: acme.co.kr\n",
+    "tree/marks.yml": "// EXAMPLE-ONLY acme.io\n",
+    "tree/marks.ts": "// NOTE-BIAS-OK acme.io\n",
+    "tree/marks.mjs": "shop.example.com x.example.org example.net a.example.net\n",
+    "tree/UPPER.PY": "HTTPS://ACME.COM/PATH\n",
+    "tree/skipped.txt": "acme.com",
+    "tree/skipped.py.bak": "acme.com",
+    "tree/bias_check.py": "acme.com coupang",
+    "tree/.py": "acme.com",
+    "tree/tests/case.py": "acme.com",
+    "tree/node_modules/a/b.js": "acme.com",
+    "tree/deep/tests/case.py": "acme.com",
+    "tree/deep/er/z.py": "one.com two.com\n",
+    "tree/deep/a.py": "example.com two.com\n"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 12 files under tree\n[bias-check] ❌ 10 violation(s):\n  - tree/UPPER.PY:1 — hardcoded host `acme.com` in: HTTPS://ACME.COM/PATH\n  - tree/brands.js:1 — brand `naver.com` in: // NAVER.COM\n  - tree/brands.js:3 — brand `당근` in: 당근\n  - tree/leaky.py:1 — hardcoded host `acme-corp-internal.com` in: TARGET = \"https://acme-corp-internal.com/login\"\n  - tree/marks.md:2 — hardcoded host `acme.kr` in: # NOTE-BIAS-OK acme.kr\n  - tree/marks.ts:1 — hardcoded host `acme.io` in: // NOTE-BIAS-OK acme.io\n  - tree/marks.yaml:2 — hardcoded host `acme.co.kr` in: b: acme.co.kr\n  - tree/marks.yml:1 — hardcoded host `acme.io` in: // EXAMPLE-ONLY acme.io\n  - tree/deep/a.py:1 — hardcoded host `two.com` in: example.com two.com\n  - tree/deep/er/z.py:1 — hardcoded host `one.com` in: one.com two.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "lines",
+   "root": "tree",
+   "files": {
+    "tree/breaks.py": "a\rb.com\r\nc\u000bd.com\fe\u001cf.com\u001dg\u001eh.comi j.com k.com",
+    "tree/spaces.py": "\u001f　 a.com  \u001c\n",
+    "tree/long.py": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가 acme.com tail\n",
+    "tree/hosts.py": "http://\nhttps://a_b.c-d\nx.community\nx.comx\nx.com_\nx.com-\n한글.kr\na.b.c.org.\nuser@acme.net\nhttps://localhost:80/a.com\nhttps://localhost/x.com/\nhttp://127.0.0.1/ http://127.0.0.2/\na.İO\na.ıo\na.Kr\nhttpſ://q\n.com\n"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 4 files under tree\n[bias-check] ❌ 20 violation(s):\n  - tree/breaks.py:2 — hardcoded host `b.com` in: b.com\n  - tree/breaks.py:4 — hardcoded host `d.com` in: d.com\n  - tree/breaks.py:6 — hardcoded host `f.com` in: f.com\n  - tree/breaks.py:8 — hardcoded host `h.com` in: h.com\n  - tree/breaks.py:10 — hardcoded host `j.com` in: j.com\n  - tree/breaks.py:11 — hardcoded host `k.com` in: k.com\n  - tree/hosts.py:2 — hardcoded host `a_b.c-d` in: https://a_b.c-d\n  - tree/hosts.py:6 — hardcoded host `x.com` in: x.com-\n  - tree/hosts.py:7 — hardcoded host `한글.kr` in: 한글.kr\n  - tree/hosts.py:8 — hardcoded host `c.org` in: a.b.c.org.\n  - tree/hosts.py:9 — hardcoded host `acme.net` in: user@acme.net\n  - tree/hosts.py:10 — hardcoded host `a.com` in: https://localhost:80/a.com\n  - tree/hosts.py:11 — hardcoded host `x.com` in: https://localhost/x.com/\n  - tree/hosts.py:12 — hardcoded host `127.0.0.2` in: http://127.0.0.1/ http://127.0.0.2/\n  - tree/hosts.py:13 — hardcoded host `a.i̇o` in: a.İO\n  - tree/hosts.py:14 — hardcoded host `a.ıo` in: a.ıo\n  - tree/hosts.py:15 — hardcoded host `a.kr` in: a.Kr\n  - tree/hosts.py:16 — hardcoded host `q` in: httpſ://q\n  - tree/long.py:1 — hardcoded host `acme.com` in: 가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가 a\n  - tree/spaces.py:1 — hardcoded host `a.com` in: a.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "bytes",
+   "root": "tree",
+   "files_hex": {
+    "tree/bytes.py": "6163ff6d652e636f6de28220780a6e61c07665722e636f6d0a"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 1 files under tree\n[bias-check] ❌ 2 violation(s):\n  - tree/bytes.py:1 — hardcoded host `acme.com` in: acme.com x\n  - tree/bytes.py:2 — brand `naver.com` in: naver.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "allowed router",
+   "root": "sandbox_web",
+   "files": {
+    "sandbox_web/phase0.py": "acme.com",
+    "sandbox_web/sub/phase0.py": "acme.com"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 2 files under sandbox_web\n[bias-check] ❌ 1 violation(s):\n  - sandbox_web/sub/phase0.py:1 — hardcoded host `acme.com` in: acme.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "router seen from its directory",
+   "root": "decepticon_sandbox/web",
+   "files": {
+    "decepticon_sandbox/web/phase0.py": "acme.com"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 1 files under decepticon_sandbox/web\n[bias-check] ❌ 1 violation(s):\n  - web/phase0.py:1 — hardcoded host `acme.com` in: acme.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "router seen from the package",
+   "root": "decepticon_sandbox",
+   "files": {
+    "decepticon_sandbox/web/phase0.py": "acme.com"
+   },
+   "expected": {
+    "code": 0,
+    "stdout": "[bias-check] scanned 1 files under decepticon_sandbox\n[bias-check] ✅ clean\n"
+   }
+  },
+  {
+   "name": "clean",
+   "root": "tree",
+   "files": {
+    "tree/a.py": "example.com\n"
+   },
+   "expected": {
+    "code": 0,
+    "stdout": "[bias-check] scanned 1 files under tree\n[bias-check] ✅ clean\n"
+   }
+  },
+  {
+   "name": "strict",
+   "root": "tree",
+   "strict": true,
+   "files": {
+    "tree/a.py": "acme.com\n"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 1 files under tree\n[bias-check] ❌ 1 violation(s):\n  - tree/a.py:1 — hardcoded host `acme.com` in: acme.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "current directory",
+   "root": ".",
+   "files": {
+    "a.py": "a.com\n",
+    "b/c.py": "b.com\n"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 2 files under .\n[bias-check] ❌ 2 violation(s):\n  - a.py:1 — hardcoded host `a.com` in: a.com\n  - b/c.py:1 — hardcoded host `b.com` in: b.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "dots in the root",
+   "root": "./tree/./b/",
+   "files": {
+    "tree/b/a.py": "a.com\n"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 1 files under tree/b\n[bias-check] ❌ 1 violation(s):\n  - b/a.py:1 — hardcoded host `a.com` in: a.com\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  },
+  {
+   "name": "missing root",
+   "root": "nowhere",
+   "files": {},
+   "expected": {
+    "code": 0,
+    "stdout": "[bias-check] scanned 0 files under nowhere\n[bias-check] ✅ clean\n"
+   }
+  },
+  {
+   "name": "file as root",
+   "root": "a.py",
+   "files": {
+    "a.py": "acme.com"
+   },
+   "expected": {
+    "code": 0,
+    "stdout": "[bias-check] scanned 0 files under a.py\n[bias-check] ✅ clean\n"
+   }
+  },
+  {
+   "name": "links",
+   "root": "tree",
+   "files": {
+    "tree/a.py": "a.com\n",
+    "other/b.py": "b.com\n"
+   },
+   "links": {
+    "tree/dir": "../other",
+    "tree/file.py": "../other/b.py",
+    "tree/gone.py": "no"
+   },
+   "expected": {
+    "code": 1,
+    "stdout": "[bias-check] scanned 3 files under tree\n[bias-check] ❌ 3 violation(s):\n  - tree/a.py:1 — hardcoded host `a.com` in: a.com\n  - tree/file.py:1 — hardcoded host `b.com` in: b.com\n  - tree/gone.py:0 — read error: [Errno 2] No such file or directory: 'tree/gone.py'\n\nFix options:\n  1) Remove the brand name (preferred)\n  2) If genuinely explanatory, add '# NOTE-BIAS-OK' on the same line\n  3) If this is a Phase 0 official API reference, move it to references/*.md and rerun without --strict\n"
+   }
+  }
+ ]
+}

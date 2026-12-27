@@ -289,7 +289,7 @@ async fn run_attempt<C: GridClient>(
     (attempt, Some(response))
 }
 
-fn verdict_name(verdict: Verdict) -> &'static str {
+pub(crate) fn verdict_name(verdict: Verdict) -> &'static str {
     match verdict {
         Verdict::StrongOk => "strong_ok",
         Verdict::WeakOk => "weak_ok",
