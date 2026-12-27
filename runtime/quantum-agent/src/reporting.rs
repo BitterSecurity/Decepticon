@@ -13,5 +13,6 @@ pub mod kg;
 pub mod quality;
 pub mod retest;
 pub mod sarif;
+pub mod scoped_io;
 pub mod timeline;
 pub mod viewer;

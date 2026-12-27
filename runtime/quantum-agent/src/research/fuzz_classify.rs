@@ -136,6 +136,11 @@ fn resolve_path(root: &str) -> PathBuf {
     PathBuf::from(realpath_allow_missing(root))
 }
 
+/// Python `Path.resolve()`, which also resolves a path that does not exist.
+pub(crate) fn realpath(path: &Path) -> PathBuf {
+    resolve_path(&path.to_string_lossy())
+}
+
 fn realpath_allow_missing(filename: &str) -> String {
     let mut rest: Vec<Option<String>> = filename
         .split('/')

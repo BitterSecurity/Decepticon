@@ -70,6 +70,7 @@ jobs:
               - '.github/workflows/ci.yml'
             rust:
               - 'runtime/quantum-agent/**'
+              - 'packages/decepticon/decepticon/middleware/kg_internal/migrations/**'
               - 'containers/quantum-agent.Dockerfile'
               - '.github/workflows/ci.yml'
             rust-clients:
@@ -112,6 +113,7 @@ jobs:
             desktop:
               - 'clients/desktop/**'
               - 'runtime/quantum-agent/**'
+              - 'packages/decepticon/decepticon/middleware/kg_internal/migrations/**'
               - 'scripts/desktop/**'
               - 'package.json'
               - 'package-lock.json'
@@ -127,6 +129,7 @@ jobs:
               - '.github/workflows/ci.yml'
             windows-attach:
               - 'runtime/quantum-agent/**'
+              - 'packages/decepticon/decepticon/middleware/kg_internal/migrations/**'
               - '.github/workflows/work-attach-windows.yml'
               - '.github/workflows/ci.yml'
             launcher:
@@ -205,6 +208,7 @@ jobs:
             quantum-agent:
               - 'containers/quantum-agent.Dockerfile'
               - 'runtime/quantum-agent/**'
+              - 'packages/decepticon/decepticon/middleware/kg_internal/migrations/**'
               - 'packages/decepticon/decepticon/skills/**'
               - '.github/workflows/ci.yml'
             rea:

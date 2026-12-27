@@ -1,0 +1,7311 @@
+{
+ "units": {
+  "vocabulary": [
+   {
+    "args": null,
+    "expected": {
+     "returns": {
+      "nodes": [
+       "Host",
+       "Network",
+       "Domain",
+       "Service",
+       "URL",
+       "CloudResource",
+       "Container",
+       "User",
+       "Group",
+       "Credential",
+       "Secret",
+       "Session",
+       "Vulnerability",
+       "CVE",
+       "Misconfiguration",
+       "Weakness",
+       "Repository",
+       "SourceFile",
+       "CodeLocation",
+       "Contract",
+       "Technique",
+       "Entrypoint",
+       "CrownJewel",
+       "AttackPath",
+       "Finding",
+       "Candidate",
+       "Hypothesis",
+       "Patch",
+       "DetectionFired",
+       "DefenseAction",
+       "ADUser",
+       "ADComputer",
+       "ADGroup",
+       "ADDomain",
+       "ADGPO",
+       "ADOU",
+       "ADContainer",
+       "ADCertTemplate",
+       "ADEnterpriseCA",
+       "ADRootCA",
+       "ADAIACA",
+       "ADNTAuthStore",
+       "ADIssuancePolicy",
+       "ADLocalGroup",
+       "Function",
+       "StateVar",
+       "Event",
+       "CustomError",
+       "Enum",
+       "Struct",
+       "Pragma",
+       "Technology"
+      ],
+      "edges": [
+       "HOSTS",
+       "RESOLVES_TO",
+       "CONTAINS",
+       "EXPOSES",
+       "ROUTES_TO",
+       "PART_OF",
+       "MANAGES",
+       "RUNS",
+       "AUTHENTICATES_TO",
+       "HAS_SESSION",
+       "MEMBER_OF",
+       "CAN_ACCESS",
+       "ADMIN_TO",
+       "OWNS",
+       "GRANTS",
+       "AFFECTS",
+       "HAS_VULN",
+       "EXPLOITS",
+       "ENABLES",
+       "LEAKS",
+       "LEADS_TO",
+       "DEFINED_IN",
+       "INSTANCE_OF",
+       "PIVOTS_TO",
+       "ESCALATES_TO",
+       "REACHES",
+       "STARTS_AT",
+       "STEP",
+       "USES",
+       "VALIDATES",
+       "DERIVED_FROM",
+       "PATCHES",
+       "MAPS_TO",
+       "DETECTED",
+       "USES_RULE",
+       "ALLOWED_TO_DELEGATE",
+       "ALLOWED_TO_ACT",
+       "HAS_SID_HISTORY",
+       "GP_LINK",
+       "PUBLISHED_TO",
+       "HOSTS_CA_SERVICE",
+       "OID_GROUP_LINK",
+       "ROOT_CA_FOR",
+       "ISSUED_SIGNED_BY",
+       "TRUSTED_FOR_NTAUTH",
+       "DUMP_SMSA_PASSWORD",
+       "MEMBER_OF_LOCAL_GROUP",
+       "SAME_FOREST_TRUST",
+       "CROSS_FOREST_TRUST",
+       "ABUSE_TGT_DELEGATION",
+       "SPOOF_SID_HISTORY",
+       "ADCS_ESC1",
+       "ADCS_ESC2",
+       "ADCS_ESC3",
+       "ADCS_ESC4",
+       "ADCS_ESC5",
+       "ADCS_ESC6A",
+       "ADCS_ESC6B",
+       "ADCS_ESC7",
+       "ADCS_ESC8",
+       "ADCS_ESC9A",
+       "ADCS_ESC9B",
+       "ADCS_ESC10A",
+       "ADCS_ESC10B",
+       "ADCS_ESC11",
+       "ADCS_ESC12",
+       "ADCS_ESC13",
+       "ADCS_ESC14",
+       "ADCS_ESC15",
+       "ADCS_ESC16",
+       "GOLDEN_CERT",
+       "SYNC_LAPS_PASSWORD",
+       "DCSYNC",
+       "COERCE_AND_RELAY_NTLM_TO_ADCS",
+       "COERCE_AND_RELAY_NTLM_TO_LDAP",
+       "COERCE_AND_RELAY_NTLM_TO_LDAPS",
+       "COERCE_AND_RELAY_NTLM_TO_SMB",
+       "COERCE_TO_TGT",
+       "HAS_TRUST_KEYS",
+       "SYNCED_TO_ENTRA_USER",
+       "SYNCED_TO_AD_USER",
+       "WRITE_SPN",
+       "READ_LAPS_PASSWORD",
+       "READ_GMSA_PASSWORD",
+       "ADD_KEY_CREDENTIAL_LINK",
+       "ALL_EXTENDED_RIGHTS",
+       "FORCE_CHANGE_PASSWORD",
+       "MANAGE_CA",
+       "MANAGE_CERTIFICATES",
+       "GET_CHANGES",
+       "GET_CHANGES_ALL",
+       "OWNS_LIMITED_RIGHTS",
+       "WRITE_OWNER_LIMITED_RIGHTS",
+       "WRITE_DACL",
+       "WRITE_OWNER",
+       "GENERIC_ALL",
+       "GENERIC_WRITE",
+       "ADD_MEMBER",
+       "ADD_SELF",
+       "WRITE_GP_LINK",
+       "WRITE_ACCOUNT_RESTRICTIONS",
+       "CALLS"
+      ],
+      "categories": [
+       "ai-runtime",
+       "ai-proxy",
+       "ai-framework",
+       "ai-sdk-client",
+       "web-server",
+       "web-framework",
+       "cms",
+       "language-runtime",
+       "database"
+      ],
+      "scores": [
+       [
+        "info",
+        0.0
+       ],
+       [
+        "low",
+        3.0
+       ],
+       [
+        "medium",
+        5.5
+       ],
+       [
+        "high",
+        7.5
+       ],
+       [
+        "critical",
+        9.5
+       ]
+      ],
+      "costs": [
+       [
+        "critical",
+        0.4
+       ],
+       [
+        "high",
+        0.6
+       ],
+       [
+        "medium",
+        1.0
+       ],
+       [
+        "low",
+        1.6
+       ],
+       [
+        "info",
+        2.5
+       ]
+      ]
+     }
+    }
+   }
+  ],
+  "node_kind": [
+   {
+    "args": "Host",
+    "expected": {
+     "returns": "Host"
+    }
+   },
+   {
+    "args": "host",
+    "expected": {
+     "raises": "ValueError",
+     "message": "'host' is not a valid NodeKind"
+    }
+   },
+   {
+    "args": "",
+    "expected": {
+     "raises": "ValueError",
+     "message": "'' is not a valid NodeKind"
+    }
+   },
+   {
+    "args": 7,
+    "expected": {
+     "raises": "ValueError",
+     "message": "7 is not a valid NodeKind"
+    }
+   },
+   {
+    "args": null,
+    "expected": {
+     "raises": "ValueError",
+     "message": "None is not a valid NodeKind"
+    }
+   }
+  ],
+  "edge_kind": [
+   {
+    "args": "HAS_VULN",
+    "expected": {
+     "returns": "HAS_VULN"
+    }
+   },
+   {
+    "args": "HAS",
+    "expected": {
+     "raises": "ValueError",
+     "message": "'HAS' is not a valid EdgeKind"
+    }
+   },
+   {
+    "args": "it's",
+    "expected": {
+     "raises": "ValueError",
+     "message": "\"it's\" is not a valid EdgeKind"
+    }
+   }
+  ],
+  "technology_key": [
+   {
+    "args": [
+     "ai-runtime",
+     "Ollama"
+    ],
+    "expected": {
+     "returns": "ai-runtime:ollama"
+    }
+   },
+   {
+    "args": [
+     "web-server",
+     " Apache  HTTP\tServer "
+    ],
+    "expected": {
+     "returns": "web-server:apache-http-server"
+    }
+   },
+   {
+    "args": [
+     "database",
+     ""
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "technology name must be non-empty"
+    }
+   },
+   {
+    "args": [
+     "database",
+     "  \n"
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "technology name must be non-empty"
+    }
+   },
+   {
+    "args": [
+     "ai",
+     "x"
+    ],
+    "expected": {
+     "raises": "ValueError",
+     "message": "'ai' is not a valid TechnologyCategory"
+    }
+   },
+   {
+    "args": [
+     "cms",
+     "ÉCOLE\u001cA B"
+    ],
+    "expected": {
+     "returns": "cms:école-a-b"
+    }
+   }
+  ],
+  "graph": [
+   {
+    "args": {
+     "changes": [
+      [
+       "node",
+       "Host",
+       "web",
+       {
+        "ip": "10.0.0.7"
+       }
+      ],
+      [
+       "node",
+       "Service",
+       "http",
+       {
+        "port": 80,
+        "secure": false
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "sqli",
+       {
+        "severity": "critical"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "xss",
+       {
+        "severity": "medium"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "leak",
+       {}
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "HOSTS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "HAS_VULN",
+       0.5,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "b0eaf3efb1990cb6",
+       "HAS_VULN",
+       0.7,
+       {}
+      ],
+      [
+       "edge",
+       "d17780c5c53f5d9b",
+       "804cdb8740b1a138",
+       "ENABLES",
+       2.0,
+       {}
+      ],
+      [
+       "node",
+       "Host",
+       "web",
+       {
+        "os": "linux",
+        "ip": "10.0.0.8"
+       }
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "HOSTS",
+       9.0,
+       {
+        "via": "tcp"
+       }
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "HOSTS",
+       1.0,
+       {
+        "key": "second"
+       }
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "missing",
+       "HOSTS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "804cdb8740b1a138",
+       "ROUTES_TO",
+       1.0,
+       {}
+      ]
+     ],
+     "asks": [
+      [
+       "by_kind",
+       "Vulnerability"
+      ],
+      [
+       "by_kind",
+       "Container"
+      ],
+      [
+       "find",
+       "Service",
+       {
+        "port": 80
+       }
+      ],
+      [
+       "find",
+       null,
+       {
+        "port": 80.0
+       }
+      ],
+      [
+       "find",
+       null,
+       {
+        "secure": 0
+       }
+      ],
+      [
+       "find",
+       null,
+       {
+        "port": "80"
+       }
+      ],
+      [
+       "find",
+       null,
+       {
+        "port": null
+       }
+      ],
+      [
+       "find",
+       "Host",
+       {}
+      ],
+      [
+       "find",
+       "Vulnerability",
+       {
+        "severity": "critical",
+        "x": null
+       }
+      ],
+      [
+       "neighbors",
+       "e1715b463ec35e40",
+       null,
+       "out"
+      ],
+      [
+       "neighbors",
+       "e1715b463ec35e40",
+       null,
+       "in"
+      ],
+      [
+       "neighbors",
+       "e1715b463ec35e40",
+       null,
+       "both"
+      ],
+      [
+       "neighbors",
+       "e1715b463ec35e40",
+       "HAS_VULN",
+       "both"
+      ],
+      [
+       "neighbors",
+       "804cdb8740b1a138",
+       null,
+       "both"
+      ],
+      [
+       "neighbors",
+       "e1715b463ec35e40",
+       null,
+       "sideways"
+      ],
+      [
+       "neighbors",
+       "missing",
+       null,
+       "in"
+      ],
+      [
+       "adjacency"
+      ],
+      [
+       "stats"
+      ],
+      [
+       "severity",
+       "low"
+      ],
+      [
+       "severity",
+       "info"
+      ],
+      [
+       "severity",
+       "high"
+      ],
+      [
+       "severity",
+       "severe"
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "b0eaf3efb1990cb6",
+       "c551bc26fc2e244f",
+       "bba2a7cd455c9d1c",
+       "15880080dd8f8a02",
+       "499cb6856de3e245",
+       "5e4c4710ab7a75de",
+       "804cdb8740b1a138",
+       "bba2a7cd455c9d1c",
+       "c6bd2a8586a1963b",
+       "80942e39354dc978",
+       "c6cfceb7da6feab0"
+      ],
+      "answers": [
+       {
+        "returns": [
+         "d17780c5c53f5d9b",
+         "b0eaf3efb1990cb6",
+         "c551bc26fc2e244f"
+        ]
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": [
+         "e1715b463ec35e40"
+        ]
+       },
+       {
+        "returns": [
+         "e1715b463ec35e40"
+        ]
+       },
+       {
+        "returns": [
+         "e1715b463ec35e40"
+        ]
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": [
+         "804cdb8740b1a138",
+         "d17780c5c53f5d9b",
+         "b0eaf3efb1990cb6",
+         "c551bc26fc2e244f"
+        ]
+       },
+       {
+        "returns": [
+         "804cdb8740b1a138"
+        ]
+       },
+       {
+        "returns": [
+         "d17780c5c53f5d9b"
+        ]
+       },
+       {
+        "returns": [
+         [
+          "15880080dd8f8a02",
+          "d17780c5c53f5d9b"
+         ],
+         [
+          "499cb6856de3e245",
+          "b0eaf3efb1990cb6"
+         ]
+        ]
+       },
+       {
+        "returns": [
+         [
+          "bba2a7cd455c9d1c",
+          "804cdb8740b1a138"
+         ],
+         [
+          "c6bd2a8586a1963b",
+          "804cdb8740b1a138"
+         ]
+        ]
+       },
+       {
+        "returns": [
+         [
+          "bba2a7cd455c9d1c",
+          "804cdb8740b1a138"
+         ],
+         [
+          "15880080dd8f8a02",
+          "d17780c5c53f5d9b"
+         ],
+         [
+          "499cb6856de3e245",
+          "b0eaf3efb1990cb6"
+         ],
+         [
+          "c6bd2a8586a1963b",
+          "804cdb8740b1a138"
+         ]
+        ]
+       },
+       {
+        "returns": [
+         [
+          "15880080dd8f8a02",
+          "d17780c5c53f5d9b"
+         ],
+         [
+          "499cb6856de3e245",
+          "b0eaf3efb1990cb6"
+         ]
+        ]
+       },
+       {
+        "returns": [
+         [
+          "bba2a7cd455c9d1c",
+          "e1715b463ec35e40"
+         ],
+         [
+          "5e4c4710ab7a75de",
+          "d17780c5c53f5d9b"
+         ],
+         [
+          "c6bd2a8586a1963b",
+          "e1715b463ec35e40"
+         ],
+         [
+          "c6cfceb7da6feab0",
+          "804cdb8740b1a138"
+         ],
+         [
+          "c6cfceb7da6feab0",
+          "804cdb8740b1a138"
+         ]
+        ]
+       },
+       {
+        "raises": "ValueError",
+        "message": "direction must be out/in/both"
+       },
+       {
+        "returns": [
+         [
+          "80942e39354dc978",
+          "804cdb8740b1a138"
+         ]
+        ]
+       },
+       {
+        "returns": {
+         "804cdb8740b1a138": [
+          [
+           "e1715b463ec35e40",
+           "bba2a7cd455c9d1c"
+          ],
+          [
+           "e1715b463ec35e40",
+           "c6bd2a8586a1963b"
+          ],
+          [
+           "804cdb8740b1a138",
+           "c6cfceb7da6feab0"
+          ]
+         ],
+         "e1715b463ec35e40": [
+          [
+           "d17780c5c53f5d9b",
+           "15880080dd8f8a02"
+          ],
+          [
+           "b0eaf3efb1990cb6",
+           "499cb6856de3e245"
+          ]
+         ],
+         "d17780c5c53f5d9b": [
+          [
+           "804cdb8740b1a138",
+           "5e4c4710ab7a75de"
+          ]
+         ],
+         "b0eaf3efb1990cb6": [],
+         "c551bc26fc2e244f": []
+        }
+       },
+       {
+        "returns": [
+         [
+          "nodes",
+          5
+         ],
+         [
+          "edges",
+          7
+         ],
+         [
+          "node.Host",
+          1
+         ],
+         [
+          "node.Service",
+          1
+         ],
+         [
+          "node.Vulnerability",
+          3
+         ],
+         [
+          "edge.HOSTS",
+          3
+         ],
+         [
+          "edge.HAS_VULN",
+          2
+         ],
+         [
+          "edge.ENABLES",
+          1
+         ],
+         [
+          "edge.ROUTES_TO",
+          1
+         ]
+        ]
+       },
+       {
+        "returns": [
+         "d17780c5c53f5d9b",
+         "b0eaf3efb1990cb6"
+        ]
+       },
+       {
+        "returns": [
+         "d17780c5c53f5d9b",
+         "b0eaf3efb1990cb6",
+         "c551bc26fc2e244f"
+        ]
+       },
+       {
+        "returns": [
+         "d17780c5c53f5d9b"
+        ]
+       },
+       {
+        "raises": "ValueError",
+        "message": "'severe' is not a valid Severity"
+       }
+      ],
+      "nodes": [
+       [
+        "804cdb8740b1a138",
+        "web",
+        {
+         "ip": "10.0.0.8",
+         "os": "linux"
+        }
+       ],
+       [
+        "e1715b463ec35e40",
+        "http",
+        {
+         "port": 80,
+         "secure": false
+        }
+       ],
+       [
+        "d17780c5c53f5d9b",
+        "sqli",
+        {
+         "severity": "critical"
+        }
+       ],
+       [
+        "b0eaf3efb1990cb6",
+        "xss",
+        {
+         "severity": "medium"
+        }
+       ],
+       [
+        "c551bc26fc2e244f",
+        "leak",
+        {}
+       ]
+      ],
+      "edges": [
+       [
+        "bba2a7cd455c9d1c",
+        9.0,
+        {
+         "via": "tcp"
+        }
+       ],
+       [
+        "15880080dd8f8a02",
+        0.5,
+        {}
+       ],
+       [
+        "499cb6856de3e245",
+        0.7,
+        {}
+       ],
+       [
+        "5e4c4710ab7a75de",
+        2.0,
+        {}
+       ],
+       [
+        "c6bd2a8586a1963b",
+        1.0,
+        {
+         "key": "second"
+        }
+       ],
+       [
+        "80942e39354dc978",
+        1.0,
+        {}
+       ],
+       [
+        "c6cfceb7da6feab0",
+        1.0,
+        {}
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "changes": [
+      [
+       "node",
+       "Host",
+       "web",
+       {
+        "ip": "10.0.0.7"
+       }
+      ],
+      [
+       "node",
+       "Service",
+       "http",
+       {
+        "port": 80,
+        "secure": false
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "sqli",
+       {
+        "severity": "critical"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "xss",
+       {
+        "severity": "medium"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "leak",
+       {}
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "HOSTS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "HAS_VULN",
+       0.5,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "b0eaf3efb1990cb6",
+       "HAS_VULN",
+       0.7,
+       {}
+      ],
+      [
+       "edge",
+       "d17780c5c53f5d9b",
+       "804cdb8740b1a138",
+       "ENABLES",
+       2.0,
+       {}
+      ],
+      [
+       "remove",
+       "e1715b463ec35e40"
+      ],
+      [
+       "remove",
+       "e1715b463ec35e40"
+      ],
+      [
+       "remove",
+       "missing"
+      ]
+     ],
+     "asks": [
+      [
+       "stats"
+      ],
+      [
+       "adjacency"
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "b0eaf3efb1990cb6",
+       "c551bc26fc2e244f",
+       "bba2a7cd455c9d1c",
+       "15880080dd8f8a02",
+       "499cb6856de3e245",
+       "5e4c4710ab7a75de",
+       4,
+       0,
+       0
+      ],
+      "answers": [
+       {
+        "returns": [
+         [
+          "nodes",
+          4
+         ],
+         [
+          "edges",
+          1
+         ],
+         [
+          "node.Host",
+          1
+         ],
+         [
+          "node.Vulnerability",
+          3
+         ],
+         [
+          "edge.ENABLES",
+          1
+         ]
+        ]
+       },
+       {
+        "returns": {
+         "804cdb8740b1a138": [],
+         "d17780c5c53f5d9b": [
+          [
+           "804cdb8740b1a138",
+           "5e4c4710ab7a75de"
+          ]
+         ],
+         "b0eaf3efb1990cb6": [],
+         "c551bc26fc2e244f": []
+        }
+       }
+      ],
+      "nodes": [
+       [
+        "804cdb8740b1a138",
+        "web",
+        {
+         "ip": "10.0.0.7"
+        }
+       ],
+       [
+        "d17780c5c53f5d9b",
+        "sqli",
+        {
+         "severity": "critical"
+        }
+       ],
+       [
+        "b0eaf3efb1990cb6",
+        "xss",
+        {
+         "severity": "medium"
+        }
+       ],
+       [
+        "c551bc26fc2e244f",
+        "leak",
+        {}
+       ]
+      ],
+      "edges": [
+       [
+        "5e4c4710ab7a75de",
+        2.0,
+        {}
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "changes": [
+      [
+       "node",
+       "Host",
+       "web",
+       {
+        "ip": "10.0.0.7"
+       }
+      ],
+      [
+       "node",
+       "Service",
+       "http",
+       {
+        "port": 80,
+        "secure": false
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "sqli",
+       {
+        "severity": "critical"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "xss",
+       {
+        "severity": "medium"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "leak",
+       {}
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "HOSTS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "HAS_VULN",
+       0.5,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "b0eaf3efb1990cb6",
+       "HAS_VULN",
+       0.7,
+       {}
+      ],
+      [
+       "edge",
+       "d17780c5c53f5d9b",
+       "804cdb8740b1a138",
+       "ENABLES",
+       2.0,
+       {}
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "odd",
+       {
+        "severity": "urgent"
+       }
+      ]
+     ],
+     "asks": [
+      [
+       "severity",
+       "low"
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "b0eaf3efb1990cb6",
+       "c551bc26fc2e244f",
+       "bba2a7cd455c9d1c",
+       "15880080dd8f8a02",
+       "499cb6856de3e245",
+       "5e4c4710ab7a75de",
+       "75fa3aa95c82fecb"
+      ],
+      "answers": [
+       {
+        "raises": "ValueError",
+        "message": "'urgent' is not a valid Severity"
+       }
+      ],
+      "nodes": [
+       [
+        "804cdb8740b1a138",
+        "web",
+        {
+         "ip": "10.0.0.7"
+        }
+       ],
+       [
+        "e1715b463ec35e40",
+        "http",
+        {
+         "port": 80,
+         "secure": false
+        }
+       ],
+       [
+        "d17780c5c53f5d9b",
+        "sqli",
+        {
+         "severity": "critical"
+        }
+       ],
+       [
+        "b0eaf3efb1990cb6",
+        "xss",
+        {
+         "severity": "medium"
+        }
+       ],
+       [
+        "c551bc26fc2e244f",
+        "leak",
+        {}
+       ],
+       [
+        "75fa3aa95c82fecb",
+        "odd",
+        {
+         "severity": "urgent"
+        }
+       ]
+      ],
+      "edges": [
+       [
+        "bba2a7cd455c9d1c",
+        1.0,
+        {}
+       ],
+       [
+        "15880080dd8f8a02",
+        0.5,
+        {}
+       ],
+       [
+        "499cb6856de3e245",
+        0.7,
+        {}
+       ],
+       [
+        "5e4c4710ab7a75de",
+        2.0,
+        {}
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "changes": [
+      [
+       "node",
+       "Host",
+       "web",
+       {
+        "ip": "10.0.0.7"
+       }
+      ],
+      [
+       "node",
+       "Service",
+       "http",
+       {
+        "port": 80,
+        "secure": false
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "sqli",
+       {
+        "severity": "critical"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "xss",
+       {
+        "severity": "medium"
+       }
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "leak",
+       {}
+      ],
+      [
+       "edge",
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "HOSTS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "HAS_VULN",
+       0.5,
+       {}
+      ],
+      [
+       "edge",
+       "e1715b463ec35e40",
+       "b0eaf3efb1990cb6",
+       "HAS_VULN",
+       0.7,
+       {}
+      ],
+      [
+       "edge",
+       "d17780c5c53f5d9b",
+       "804cdb8740b1a138",
+       "ENABLES",
+       2.0,
+       {}
+      ],
+      [
+       "node",
+       "Vulnerability",
+       "odd",
+       {
+        "severity": 7
+       }
+      ]
+     ],
+     "asks": [
+      [
+       "severity",
+       "critical"
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [
+       "804cdb8740b1a138",
+       "e1715b463ec35e40",
+       "d17780c5c53f5d9b",
+       "b0eaf3efb1990cb6",
+       "c551bc26fc2e244f",
+       "bba2a7cd455c9d1c",
+       "15880080dd8f8a02",
+       "499cb6856de3e245",
+       "5e4c4710ab7a75de",
+       "75fa3aa95c82fecb"
+      ],
+      "answers": [
+       {
+        "raises": "ValueError",
+        "message": "7 is not a valid Severity"
+       }
+      ],
+      "nodes": [
+       [
+        "804cdb8740b1a138",
+        "web",
+        {
+         "ip": "10.0.0.7"
+        }
+       ],
+       [
+        "e1715b463ec35e40",
+        "http",
+        {
+         "port": 80,
+         "secure": false
+        }
+       ],
+       [
+        "d17780c5c53f5d9b",
+        "sqli",
+        {
+         "severity": "critical"
+        }
+       ],
+       [
+        "b0eaf3efb1990cb6",
+        "xss",
+        {
+         "severity": "medium"
+        }
+       ],
+       [
+        "c551bc26fc2e244f",
+        "leak",
+        {}
+       ],
+       [
+        "75fa3aa95c82fecb",
+        "odd",
+        {
+         "severity": 7
+        }
+       ]
+      ],
+      "edges": [
+       [
+        "bba2a7cd455c9d1c",
+        1.0,
+        {}
+       ],
+       [
+        "15880080dd8f8a02",
+        0.5,
+        {}
+       ],
+       [
+        "499cb6856de3e245",
+        0.7,
+        {}
+       ],
+       [
+        "5e4c4710ab7a75de",
+        2.0,
+        {}
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "changes": [
+      [
+       "node",
+       "Host",
+       "a",
+       {
+        "key": "k1"
+       }
+      ],
+      [
+       "node",
+       "Host",
+       "renamed",
+       {
+        "key": "k1"
+       }
+      ],
+      [
+       "node",
+       "Host",
+       "n",
+       {
+        "key": 7
+       }
+      ],
+      [
+       "node",
+       "Host",
+       "n",
+       {
+        "key": null
+       }
+      ],
+      [
+       "node",
+       "Host",
+       "n",
+       {
+        "key": true,
+        "list": [
+         1,
+         "a"
+        ]
+       }
+      ],
+      [
+       "edge",
+       "a",
+       "b",
+       "LEAKS",
+       1.0,
+       {
+        "key": 3
+       }
+      ],
+      [
+       "edge",
+       "a",
+       "b",
+       "LEAKS",
+       1.0,
+       {}
+      ]
+     ],
+     "asks": [
+      [
+       "stats"
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [
+       "48819064aaa9fcaf",
+       "48819064aaa9fcaf",
+       "e55d2b8baff19bbf",
+       "50e7260de341a3e9",
+       "e18fc76a7b5a65fc",
+       "1f95f3af35dbca91",
+       "1b4494308ae46e43"
+      ],
+      "answers": [
+       {
+        "returns": [
+         [
+          "nodes",
+          4
+         ],
+         [
+          "edges",
+          2
+         ],
+         [
+          "node.Host",
+          4
+         ],
+         [
+          "edge.LEAKS",
+          2
+         ]
+        ]
+       }
+      ],
+      "nodes": [
+       [
+        "48819064aaa9fcaf",
+        "renamed",
+        {
+         "key": "k1"
+        }
+       ],
+       [
+        "e55d2b8baff19bbf",
+        "n",
+        {
+         "key": 7
+        }
+       ],
+       [
+        "50e7260de341a3e9",
+        "n",
+        {
+         "key": null
+        }
+       ],
+       [
+        "e18fc76a7b5a65fc",
+        "n",
+        {
+         "key": true,
+         "list": [
+          1,
+          "a"
+         ]
+        }
+       ]
+      ],
+      "edges": [
+       [
+        "1f95f3af35dbca91",
+        1.0,
+        {
+         "key": 3
+        }
+       ],
+       [
+        "1b4494308ae46e43",
+        1.0,
+        {}
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "changes": [],
+     "asks": [
+      [
+       "stats"
+      ],
+      [
+       "adjacency"
+      ],
+      [
+       "by_kind",
+       "Host"
+      ],
+      [
+       "paths",
+       "a",
+       "b",
+       6
+      ],
+      [
+       "severity",
+       "low"
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [],
+      "answers": [
+       {
+        "returns": [
+         [
+          "nodes",
+          0
+         ],
+         [
+          "edges",
+          0
+         ]
+        ]
+       },
+       {
+        "returns": {}
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": []
+       }
+      ],
+      "nodes": [],
+      "edges": []
+     }
+    }
+   },
+   {
+    "args": {
+     "changes": [
+      [
+       "bulk",
+       [
+        [
+         "Host",
+         "a"
+        ],
+        [
+         "Host",
+         "b"
+        ],
+        [
+         "Host",
+         "a"
+        ]
+       ],
+       [
+        [
+         "a",
+         "b",
+         "HOSTS"
+        ],
+        [
+         "a",
+         "b",
+         "HOSTS"
+        ]
+       ]
+      ]
+     ],
+     "asks": [
+      [
+       "stats"
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [
+       [
+        3,
+        2
+       ]
+      ],
+      "answers": [
+       {
+        "returns": [
+         [
+          "nodes",
+          2
+         ],
+         [
+          "edges",
+          1
+         ],
+         [
+          "node.Host",
+          2
+         ],
+         [
+          "edge.HOSTS",
+          1
+         ]
+        ]
+       }
+      ],
+      "nodes": [
+       [
+        "ab124aca4576912f",
+        "a",
+        {}
+       ],
+       [
+        "c307a4541ea75640",
+        "b",
+        {}
+       ]
+      ],
+      "edges": [
+       [
+        "28e80c84d3d946f3",
+        1.0,
+        {}
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "changes": [
+      [
+       "node",
+       "Host",
+       "a",
+       {}
+      ],
+      [
+       "node",
+       "Host",
+       "b",
+       {}
+      ],
+      [
+       "node",
+       "Host",
+       "c",
+       {}
+      ],
+      [
+       "node",
+       "Host",
+       "d",
+       {}
+      ],
+      [
+       "node",
+       "Host",
+       "e",
+       {}
+      ],
+      [
+       "edge",
+       "ab124aca4576912f",
+       "c307a4541ea75640",
+       "EXPLOITS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "c307a4541ea75640",
+       "2b44975a5a2d5399",
+       "ENABLES",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "ab124aca4576912f",
+       "2b44975a5a2d5399",
+       "LEAKS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "2b44975a5a2d5399",
+       "718fe7f4fb623d18",
+       "LEADS_TO",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "718fe7f4fb623d18",
+       "ab124aca4576912f",
+       "PIVOTS_TO",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "c307a4541ea75640",
+       "718fe7f4fb623d18",
+       "CAN_ACCESS",
+       1.0,
+       {}
+      ],
+      [
+       "edge",
+       "ab124aca4576912f",
+       "c307a4541ea75640",
+       "ENABLES",
+       1.0,
+       {}
+      ]
+     ],
+     "asks": [
+      [
+       "paths",
+       "ab124aca4576912f",
+       "718fe7f4fb623d18",
+       6
+      ],
+      [
+       "paths",
+       "ab124aca4576912f",
+       "718fe7f4fb623d18",
+       3
+      ],
+      [
+       "paths",
+       "ab124aca4576912f",
+       "718fe7f4fb623d18",
+       2
+      ],
+      [
+       "paths",
+       "ab124aca4576912f",
+       "718fe7f4fb623d18",
+       0
+      ],
+      [
+       "paths",
+       "ab124aca4576912f",
+       "ab124aca4576912f",
+       6
+      ],
+      [
+       "paths",
+       "ab124aca4576912f",
+       "a60a800d6aca9244",
+       6
+      ],
+      [
+       "paths",
+       "718fe7f4fb623d18",
+       "2b44975a5a2d5399",
+       4
+      ],
+      [
+       "paths",
+       "ab124aca4576912f",
+       "missing",
+       4
+      ],
+      [
+       "paths",
+       "missing",
+       "ab124aca4576912f",
+       4
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "changes": [
+       "ab124aca4576912f",
+       "c307a4541ea75640",
+       "2b44975a5a2d5399",
+       "718fe7f4fb623d18",
+       "a60a800d6aca9244",
+       "19b58442a658ac21",
+       "b8b89686a2c093e0",
+       "ab55a15ee150fc53",
+       "d48f23b18f78db18",
+       "492c81623f77bded",
+       "15433da7de5c0d4a",
+       "81b2dd96b24afec2"
+      ],
+      "answers": [
+       {
+        "returns": [
+         [
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "718fe7f4fb623d18"
+         ],
+         [
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "2b44975a5a2d5399",
+          "718fe7f4fb623d18"
+         ],
+         [
+          "ab124aca4576912f",
+          "2b44975a5a2d5399",
+          "718fe7f4fb623d18"
+         ],
+         [
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "718fe7f4fb623d18"
+         ],
+         [
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "2b44975a5a2d5399",
+          "718fe7f4fb623d18"
+         ]
+        ]
+       },
+       {
+        "returns": [
+         [
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "718fe7f4fb623d18"
+         ],
+         [
+          "ab124aca4576912f",
+          "2b44975a5a2d5399",
+          "718fe7f4fb623d18"
+         ],
+         [
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "718fe7f4fb623d18"
+         ]
+        ]
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": [
+         [
+          "718fe7f4fb623d18",
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "2b44975a5a2d5399"
+         ],
+         [
+          "718fe7f4fb623d18",
+          "ab124aca4576912f",
+          "2b44975a5a2d5399"
+         ],
+         [
+          "718fe7f4fb623d18",
+          "ab124aca4576912f",
+          "c307a4541ea75640",
+          "2b44975a5a2d5399"
+         ]
+        ]
+       },
+       {
+        "returns": []
+       },
+       {
+        "returns": []
+       }
+      ],
+      "nodes": [
+       [
+        "ab124aca4576912f",
+        "a",
+        {}
+       ],
+       [
+        "c307a4541ea75640",
+        "b",
+        {}
+       ],
+       [
+        "2b44975a5a2d5399",
+        "c",
+        {}
+       ],
+       [
+        "718fe7f4fb623d18",
+        "d",
+        {}
+       ],
+       [
+        "a60a800d6aca9244",
+        "e",
+        {}
+       ]
+      ],
+      "edges": [
+       [
+        "19b58442a658ac21",
+        1.0,
+        {}
+       ],
+       [
+        "b8b89686a2c093e0",
+        1.0,
+        {}
+       ],
+       [
+        "ab55a15ee150fc53",
+        1.0,
+        {}
+       ],
+       [
+        "d48f23b18f78db18",
+        1.0,
+        {}
+       ],
+       [
+        "492c81623f77bded",
+        1.0,
+        {}
+       ],
+       [
+        "15433da7de5c0d4a",
+        1.0,
+        {}
+       ],
+       [
+        "81b2dd96b24afec2",
+        1.0,
+        {}
+       ]
+      ]
+     }
+    }
+   }
+  ],
+  "client": [
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": [
+      [
+       {
+        "n": 1
+       },
+       {
+        "n": 2
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": [
+        {
+         "n": 1
+        },
+        {
+         "n": 2
+        }
+       ]
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {
+       "engagement": "other",
+       "limit": 5
+      }
+     },
+     "rows": [
+      []
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": []
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+        "params": {
+         "engagement": "acme",
+         "limit": 5
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MATCH (n) RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "Neo4j query rejected: missing $engagement scope"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MATCH (n) RETURN n",
+      "params": {
+       "engagement": "acme"
+      }
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "Neo4j query rejected: missing $engagement scope"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "schema",
+     "args": {
+      "cypher": "MATCH (n) RETURN n",
+      "params": {}
+     },
+     "rows": [
+      [
+       {
+        "n": 1
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": [
+        {
+         "n": 1
+        }
+       ]
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) RETURN n",
+        "params": {
+         "engagement": "schema"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "KGStore methods require a non-empty engagement label"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "bad label",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid engagement label 'bad label'; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "it's",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid engagement label \"it's\"; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid engagement label 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": []
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+        "params": {
+         "engagement": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "-a",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid engagement label '-a'; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_read",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": [
+      "session expired"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ClientError",
+       "message": "session expired"
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_write",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MERGE (n:Host {engagement: $engagement, key: $key})",
+      "params": {
+       "key": "k",
+       "engagement": "other"
+      }
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": []
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "MERGE (n:Host {engagement: $engagement, key: $key})",
+        "params": {
+         "key": "k",
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_write",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MERGE (n:Host)",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "Neo4j query rejected: missing $engagement scope"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_write",
+     "engagement": "../bad",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid engagement label '../bad'; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "execute_write",
+     "engagement": "acme",
+     "args": {
+      "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+      "params": {}
+     },
+     "rows": [
+      "constraint violated"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ClientError",
+       "message": "constraint violated"
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN n",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "revision",
+     "engagement": "acme",
+     "args": {},
+     "rows": [
+      [
+       {
+        "rev": 1699999999
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": "rev-acme-1699999999"
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN coalesce(max(n.lastupdated), 0) AS rev",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "revision",
+     "engagement": "acme",
+     "args": {},
+     "rows": [
+      [
+       {
+        "rev": 12.9
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": "rev-acme-12"
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN coalesce(max(n.lastupdated), 0) AS rev",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "revision",
+     "engagement": "acme",
+     "args": {},
+     "rows": [
+      []
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": "rev-acme-0"
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN coalesce(max(n.lastupdated), 0) AS rev",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "revision",
+     "engagement": "",
+     "args": {},
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "KGStore methods require a non-empty engagement label"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "delete_stale",
+     "engagement": "acme",
+     "args": {
+      "before_unix": 1000
+     },
+     "rows": [
+      [
+       {
+        "deleted": 7
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": 7
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement AND n.lastupdated < $cutoff WITH n LIMIT 1000 DETACH DELETE n RETURN count(n) AS deleted",
+        "params": {
+         "engagement": "acme",
+         "cutoff": 1000
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "delete_stale",
+     "engagement": "acme",
+     "args": {
+      "before_unix": 0
+     },
+     "rows": [
+      []
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": 0
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement AND n.lastupdated < $cutoff WITH n LIMIT 1000 DETACH DELETE n RETURN count(n) AS deleted",
+        "params": {
+         "engagement": "acme",
+         "cutoff": 0
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "delete_stale",
+     "engagement": "acme",
+     "args": {
+      "before_unix": 5
+     },
+     "rows": [
+      [
+       {
+        "deleted": null
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": 0
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement AND n.lastupdated < $cutoff WITH n LIMIT 1000 DETACH DELETE n RETURN count(n) AS deleted",
+        "params": {
+         "engagement": "acme",
+         "cutoff": 5
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "delete_stale",
+     "engagement": "a b",
+     "args": {
+      "before_unix": 5
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid engagement label 'a b'; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 0,
+        "edges": 0,
+        "revision": "rev-acme-0"
+       }
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN coalesce(max(n.lastupdated), 0) AS rev",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": [
+      [
+       {
+        "rev": 5
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 0,
+        "edges": 0,
+        "revision": "rev-acme-5"
+       }
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN coalesce(max(n.lastupdated), 0) AS rev",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       "text",
+       null
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 0,
+        "edges": 0,
+        "revision": "rev-acme-0"
+       }
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN coalesce(max(n.lastupdated), 0) AS rev",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "KGStore methods require a non-empty engagement label"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a"
+       }
+      ],
+      "created_by": "",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "created_by must be a non-empty string (agent role)"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": ""
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "source_episode_id must be a non-empty string (tool_call_id)"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a"
+       }
+      ],
+      "created_by": "",
+      "source_episode_id": ""
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "created_by must be a non-empty string (agent role)"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "label": "x"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "observation kind='Host' missing mandatory 'key' (deterministic dedup)"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": ""
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "observation kind='Host' missing mandatory 'key' (deterministic dedup)"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": 5
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "observation kind='Host' missing mandatory 'key' (deterministic dedup)"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label ''; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "host",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label 'host'; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host Bad",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label 'Host Bad'; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "1Host",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label '1Host'; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label ''; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 0,
+        "edges": 0,
+        "revision": "rev-acme-1700000000"
+       }
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+           "key": "k",
+           "label": "k",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host`) DETACH",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label 'Host`) DETACH'; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Ho_st",
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label 'Ho_st'; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": null,
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label None; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": 7,
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label 7; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": [
+         "Host"
+        ],
+        "key": "k"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid node label ['Host']; must match [A-Za-z][A-Za-z0-9]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "props": {
+         "ip": "10.0.0.7",
+         "port": 80,
+         "up": true,
+         "none": null,
+         "score": 1.5,
+         "tags": [
+          "a",
+          "b"
+         ],
+         "mixed": [
+          1,
+          "a",
+          false
+         ],
+         "holes": [
+          1,
+          null
+         ],
+         "nested": {
+          "a": [
+           1,
+           {
+            "b": "é"
+           }
+          ]
+         },
+         "rows": [
+          {
+           "x": 1
+          }
+         ],
+         "empty": [],
+         "engagement": "other",
+         "firstseen": 1,
+         "lastupdated": 2,
+         "created_by": "forged",
+         "source_episode_id": "forged",
+         "weight": 3
+        },
+        "edges_out": [
+         {
+          "to_key": "service::a:80",
+          "kind": "HOSTS",
+          "weight": 0.5,
+          "props": {
+           "via": "tcp",
+           "weight": 9,
+           "engagement": "other",
+           "deep": {
+            "a": 1
+           }
+          }
+         },
+         {
+          "to_key": "vuln::x",
+          "kind": "HAS_VULN"
+         },
+         {
+          "to_key": "service::b",
+          "kind": "HOSTS",
+          "weight": "2.5"
+         },
+         {
+          "to_key": "service::c",
+          "kind": "HOSTS",
+          "weight": "heavy"
+         },
+         {
+          "to_key": "service::d",
+          "kind": "HOSTS",
+          "weight": null
+         },
+         {
+          "to_key": "service::e",
+          "kind": "HOSTS",
+          "weight": true,
+          "props": [
+           1
+          ]
+         },
+         {
+          "to_key": "",
+          "kind": "HOSTS"
+         },
+         {
+          "kind": "HOSTS"
+         },
+         {
+          "to_key": 4,
+          "kind": "HOSTS"
+         },
+         "text"
+        ]
+       },
+       {
+        "kind": "Service",
+        "key": "service::a:80"
+       },
+       {
+        "kind": "Host",
+        "key": "host::b",
+        "label": "",
+        "props": [
+         1
+        ]
+       },
+       {
+        "kind": "Host",
+        "key": "host::c",
+        "label": 42
+       },
+       {
+        "kind": "Host",
+        "key": "host::d",
+        "label": [
+         "x"
+        ],
+        "edges_out": []
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": [
+      [
+       {
+        "created": 2,
+        "merged": 2
+       }
+      ],
+      [
+       {
+        "created": 0,
+        "merged": 1
+       }
+      ],
+      [
+       {
+        "written": 4
+       }
+      ],
+      [
+       {
+        "written": 1
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 2,
+        "merged": 3,
+        "edges": 5,
+        "revision": "rev-acme-1700000000"
+       }
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Host {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Host",
+           "key": "host::a",
+           "label": "a",
+           "props": {
+            "ip": "10.0.0.7",
+            "port": 80,
+            "up": true,
+            "none": null,
+            "score": 1.5,
+            "tags": [
+             "a",
+             "b"
+            ],
+            "mixed": [
+             1,
+             "a",
+             false
+            ],
+            "holes": "[1, null]",
+            "nested": "{\"a\": [1, {\"b\": \"\\u00e9\"}]}",
+            "rows": "[{\"x\": 1}]",
+            "empty": [],
+            "weight": 3
+           }
+          },
+          {
+           "kind": "Host",
+           "key": "host::b",
+           "label": "host::b",
+           "props": {}
+          },
+          {
+           "kind": "Host",
+           "key": "host::c",
+           "label": "42",
+           "props": {}
+          },
+          {
+           "kind": "Host",
+           "key": "host::d",
+           "label": "['x']",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Service {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Service",
+           "key": "service::a:80",
+           "label": "service::a:80",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:HOSTS]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "host::a",
+           "dst_key": "service::a:80",
+           "kind": "HOSTS",
+           "weight": 0.5,
+           "props": {
+            "via": "tcp",
+            "deep": "{\"a\": 1}"
+           }
+          },
+          {
+           "src_key": "host::a",
+           "dst_key": "service::b",
+           "kind": "HOSTS",
+           "weight": 2.5,
+           "props": {}
+          },
+          {
+           "src_key": "host::a",
+           "dst_key": "service::c",
+           "kind": "HOSTS",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "host::a",
+           "dst_key": "service::d",
+           "kind": "HOSTS",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "host::a",
+           "dst_key": "service::e",
+           "kind": "HOSTS",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:HAS_VULN]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "host::a",
+           "dst_key": "vuln::x",
+           "kind": "HAS_VULN",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": "hosts"
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid edge type 'hosts'; must match [A-Z][A-Z0-9_]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": "HOSTS]->(x) DELETE"
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid edge type 'HOSTS]->(x) DELETE'; must match [A-Z][A-Z0-9_]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": "_HOSTS"
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid edge type '_HOSTS'; must match [A-Z][A-Z0-9_]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid edge type 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'; must match [A-Z][A-Z0-9_]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": ""
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid edge type ''; must match [A-Z][A-Z0-9_]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": null
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid edge type ''; must match [A-Z][A-Z0-9_]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": 7
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid edge type 7; must match [A-Z][A-Z0-9_]{0,63}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": [
+         {
+          "to_key": "k",
+          "kind": "HAS_VULN2"
+         }
+        ]
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 0,
+        "edges": 0,
+        "revision": "rev-acme-1700000000"
+       }
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Host {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Host",
+           "key": "host::a",
+           "label": "a",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:HAS_VULN2]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "host::a",
+           "dst_key": "k",
+           "kind": "HAS_VULN2",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": 5
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "TypeError",
+       "message": "'int' object is not iterable"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a",
+        "edges_out": 0
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 0,
+        "edges": 0,
+        "revision": "rev-acme-1700000000"
+       }
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Host {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Host",
+           "key": "host::a",
+           "label": "a",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": [
+      [
+       {
+        "created": null,
+        "merged": 3
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 3,
+        "edges": 0,
+        "revision": "rev-acme-1700000000"
+       }
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Host {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Host",
+           "key": "host::a",
+           "label": "a",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": [
+      "deadlock"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ClientError",
+       "message": "deadlock"
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Host {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Host",
+           "key": "host::a",
+           "label": "a",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "record_observations",
+     "engagement": "acme",
+     "args": {
+      "observations": [
+       {
+        "kind": "Host",
+        "key": "host::a",
+        "label": "a"
+       }
+      ],
+      "created_by": "recon",
+      "source_episode_id": "call-1"
+     },
+     "rows": [
+      []
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "created": 0,
+        "merged": 0,
+        "edges": 0,
+        "revision": "rev-acme-1700000000"
+       }
+      },
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Host {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Host",
+           "key": "host::a",
+           "label": "a",
+           "props": {}
+          }
+         ],
+         "engagement": "acme",
+         "now": 1700000000,
+         "created_by": "recon",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "snapshot",
+     "engagement": "acme",
+     "args": {},
+     "rows": [
+      []
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "id": "sha256:f5f601586348141cb59f4afc4fab6c1a56cf15d36b9b45c2bfbfcc92b9154bcc",
+        "nodes": [],
+        "edges": []
+       }
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN labels(n) AS labels, n.label AS label, n.key AS key,        coalesce(n.props_json, '{}') AS props_json",
+        "params": {
+         "engagement": "acme"
+        }
+       },
+       {
+        "mode": "read",
+        "cypher": "MATCH (s)-[r]->(d) WHERE s.engagement = $engagement AND d.engagement = $engagement   AND r.engagement = $engagement RETURN s.key AS src_key, d.key AS dst_key, type(r) AS kind,        labels(s) AS src_labels, labels(d) AS dst_labels,        s.label AS src_label, d.label AS dst_label,        coalesce(r.props_json, '{}') AS props_json",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "snapshot",
+     "engagement": "bad label",
+     "args": {},
+     "rows": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "invalid engagement label 'bad label'; must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}"
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "method": "snapshot",
+     "engagement": "acme",
+     "args": {},
+     "rows": [
+      [
+       {
+        "labels": [
+         "Host",
+         "Extra"
+        ],
+        "label": "b",
+        "key": "host::b",
+        "props_json": "{\"ip\": \"10.0.0.7\"}"
+       },
+       {
+        "labels": [
+         "CrownJewel"
+        ],
+        "label": null,
+        "key": "crown",
+        "props_json": "not json"
+       },
+       {
+        "labels": [],
+        "label": "skipped",
+        "key": "none",
+        "props_json": "{}"
+       },
+       {
+        "labels": [
+         "",
+         "User"
+        ],
+        "label": "é",
+        "key": null,
+        "props_json": "[1]"
+       },
+       {
+        "labels": [
+         "Host"
+        ],
+        "label": "a",
+        "key": "host::a",
+        "props_json": "{}"
+       },
+       {
+        "labels": [
+         "Host"
+        ],
+        "label": 5,
+        "key": 7,
+        "props_json": null
+       }
+      ],
+      [
+       {
+        "src_key": "host::b",
+        "dst_key": "crown",
+        "kind": "LEADS_TO",
+        "props_json": "{\"cost\": 1}"
+       },
+       {
+        "src_key": "host::a",
+        "dst_key": "host::b",
+        "kind": "PIVOTS_TO",
+        "props_json": "{}"
+       },
+       {
+        "src_key": "host::a",
+        "dst_key": "gone",
+        "kind": "PIVOTS_TO",
+        "props_json": "{}"
+       },
+       {
+        "src_key": "host::a",
+        "dst_key": "crown",
+        "kind": null,
+        "props_json": "{}"
+       },
+       {
+        "src_key": 7,
+        "dst_key": "crown",
+        "kind": "HOSTS",
+        "props_json": "bad"
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "id": "sha256:e92b95ab0c92e8a52273fd9300e6f9fce62a990a97eb0e1886a9e53601ab01a6",
+        "nodes": [
+         [
+          [
+           "host",
+           "b"
+          ],
+          {
+           "ip": "10.0.0.7"
+          }
+         ],
+         [
+          [
+           "crownjewel",
+           ""
+          ],
+          {}
+         ],
+         [
+          [
+           "user",
+           "é"
+          ],
+          {}
+         ],
+         [
+          [
+           "host",
+           "a"
+          ],
+          {}
+         ],
+         [
+          [
+           "host",
+           "5"
+          ],
+          {}
+         ]
+        ],
+        "edges": [
+         [
+          [
+           "host",
+           "b"
+          ],
+          [
+           "crownjewel",
+           ""
+          ],
+          "leads_to",
+          {
+           "cost": 1
+          }
+         ],
+         [
+          [
+           "host",
+           "a"
+          ],
+          [
+           "host",
+           "b"
+          ],
+          "pivots_to",
+          {}
+         ],
+         [
+          [
+           "host",
+           "5"
+          ],
+          [
+           "crownjewel",
+           ""
+          ],
+          "hosts",
+          {}
+         ]
+        ]
+       }
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (n) WHERE n.engagement = $engagement RETURN labels(n) AS labels, n.label AS label, n.key AS key,        coalesce(n.props_json, '{}') AS props_json",
+        "params": {
+         "engagement": "acme"
+        }
+       },
+       {
+        "mode": "read",
+        "cypher": "MATCH (s)-[r]->(d) WHERE s.engagement = $engagement AND d.engagement = $engagement   AND r.engagement = $engagement RETURN s.key AS src_key, d.key AS dst_key, type(r) AS kind,        labels(s) AS src_labels, labels(d) AS dst_labels,        s.label AS src_label, d.label AS dst_label,        coalesce(r.props_json, '{}') AS props_json",
+        "params": {
+         "engagement": "acme"
+        }
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "migrations": [
+   {
+    "args": {
+     "rows": [
+      []
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": [
+        "V001__initial_schema",
+        "V002__engagement_composite_indexes_and_provenance",
+        "V003__bloodhound_and_slither_schema",
+        "V004__technology_node"
+       ]
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "24ea2bb0c2314457052603654aac7670aba84e790bba2f88440d427cafaf520f",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "4e9916d914030e7f4c2e2dac8fa9fa8dad829e0e7881333846027c48f09d2564",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "8bfa854e679908ecd60963c6a1c252f6e2ece74921bb31e837e33dc2b19c4807",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c6201be77328d71d3bf88897e3c30f8a0b215f3062ab5cfd33c6e17a63c19464",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "6c5a4b2ecf0fdd98003db972ce005694cb62a9bd31fe431de556eb2b374a8f84",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "32af9776d4aaf053b946785d97d479f8475670fe548736922c80c505a1c6cea7",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "dc20bfee3cfe28642dc406a9d4f4972da11b8bf99fed5ef6b4f180a864ee6829",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "e96c431d6e7c1ec16c9fd4d4d9746e41be765fc0981aeda19cb6f5570918cef7",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "7096fc44c9c931c52e5ddaf80d1eb5e79f0c1660846b26be0b9efef8e3e065eb",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "fc9504c9ba4c2e4f92bea4a2a2e14fe774642afb9aaba1d4e21f5a85fb1404b5",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "20a1e8e8cc6ee610eb312505a7f3d1764c81fc8ea5f29c764220dd8fa216571a",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "5e83e9028ae1dad15d6590199eb3efb2d8a5752be7fe27c5583faaf409273a02",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "999ea417af59d9e9a4b756260716cb3832669170bd62b66e8962d70f8b0c512a",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c8cb50403725cab127078bc58d8fa2c6117e321f363867eb87e8eeb27a618389",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "b2da2b29f4f0581f4cd39128c7e6d5888b2c7452d3463f2f0fbfe03fb3f86412",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "80c515306050fa495594a4c1f8dc8a388704093d2ecc24c38960a764d7e9f8df",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "a26b61c24d8ddb909b951a851f6b416bd93525f5e1bd1423d2213b4c877c06c1",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "21b83d0447694993219e2becf65aa4904ec006bf5be5730d048196e8728149e9",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "75eec4961d0fb5f3ba17b9b907ba069f083cce8242cf62124a6d783c9db94ddb",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "27728189066c8f518ebfaa1a8337a400b9015875b13256cf7dfa7651acbe1fc2",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "9084ec36aba2fc61ac4704f108b1d4c8b3c4a9692be1f371ba95ab3b950510da",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "ce2a5c8a30b6f5ea3173481c80c3f66156f161eb30fdf08d08f7b82b57f2cbd9",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "6b26f279365a93e97365caf3facc5a8abe931aae47a1b13e89eec364adb3e302",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "da395dd61f9a5796d44cd15a181f28e02f0b39b8103438161e23c67be4a0e1dd",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "0ea60b3b5e3410e9098dd3ff1bac49d7458d4b0bf1687158aad0cfbd09f741f8",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "42d787c7d9ac463e13e74637518af8b4a2138e3b9577900d69c5ce8a36cdcc7a",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c6dcd54e05e1488a10e5d9c91e7f2d93e29c480ad399a2526be97fe3eb16aa66",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "bbea5faf9df04ce00ba12a1263e4f661f8614200913e0923255eb8f686a472e9",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "2157fe81b77a552f2aaa6a9f9e138f50fd56a328e9e88864bc63def7c6de4a7a",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "ad0a059e2931320f694c60dc4a229733dc126d75ba3702abf519be8ad891ba36",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "cfa895c54ba7e64ea194657c607f32e34fb32075d5254d89f1682b83d8fa3d80",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "d5309b484ea73cd556ce853e8742ae0dc6ac73889559985a26ffb3ab14a35fa3",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V001__initial_schema",
+         "now": 1700000000,
+         "sha": "5a2e0acf66852ad884d5170e0d08e7b308c304b84c921f4f641af6c5e33d1d67",
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "12808120aa10e4d91a33a88551786c60c31fd8470b8b6a4812cc57fde47d9cd3",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "76e57bf1273ca5e783caa2177de5269106cde278e6cba0ee429f37a821d1bbf5",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "4b25f74507904608a8eb56df9b65278b967dda3147ffb4e839dc042c621b4ae3",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "8b31878b354055ca4b70cd8dc948b257468eb5306659ae7d429da8cc7210cdf9",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "5f615c40738ffe3981b763e5392ae76dc4cb5c87bd3d1153db331c0215ac79f6",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "e0a3c27fbc9286ded60b2c420a3c15755a87752e9d77f16c2b345b9dc9ccb449",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c1ddc9214526f90f002962a3556e6716ef6f2fb00c64f66dc6f389bae3bab2ee",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "f7ca1fe1c0db64c0c286b57ac8916766e5b07849dc008da4df17feee6193abc5",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V002__engagement_composite_indexes_and_provenance",
+         "now": 1700000000,
+         "sha": "32bed9f7a51cb5c1fe031c12c96c92a66d0c484d20805e85d39eba5baef440f0",
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "a165213a4535c06c9991cfbce6d903eedc9090041ed834485fb1b537cc33417c",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "bd1e3098bd3a0da1e95ee2a13d283610b01556d2c1b03482782efca3c87ea73b",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "635555603c2eb50361f2ae64adbd37784ed54a71971857ab8c23021618771e00",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "5d21be685005aa65765013a8bb53666559e532da564a831d0957cfaf8f51cdce",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c61a2a10bcf81fb2584e7a5ca6eccc13b6e2d5c8d9f7f2e93e844d02df4bf78e",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "12b2f5e7e789ba60caedda3614d3bcdf210e392909ca98d9bef1eec37be02941",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "214bd53651f67ab11ce53b6602e9e453d46883c32e3cfae8b926c86feb9c01f9",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "503d290691d9dfc040f078dd447c35cb1a48e25a93b7362b7999816db4b2696b",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c65986271af378ec5414545a0cb0260d9df15ffc419678e6a5418745b5a2cfb6",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "4122c48f1cfd3752cb5992301722e9800c45defe0b28720ef23d52dba72965a7",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "0b4cc5b9d7588bc90f8f2c1546082affbd3766f716c9c93cfd068a4c751fec02",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "d970cea5ea30ec42dc709b4feed3b32686da7c0d6b64fb568bb9c2707499bdc1",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "64ed16ea110d251802b9bc8e3db759bf658055331dd69c8e0fbc00c575694cf0",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "8b1f53eeaaec7638ae19cb30c51b23f2d02726f71dddabac3dd56b6cf4d033c8",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "04f46c430b7d2c8184b0a331475c49b1a775fcb3c72608a0a24af7b9fac44a26",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "4b35ec83eee1deac26d66fb783153d6281568b350b86da187176dc4a6f2d1953",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c4d8f7403f112133ec59ad8a4ee9d653fa58996855059e3a39547a72ca0494de",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c5c6ac756a087de403d292b1620ca93c2b02ec4bfa12159f7b9fbce92ec747cd",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "f983a500ebbc46b6d5effb1420d9a70bb9d1f480e0770ed68197661993650644",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "b2e2006aa70b92c93303f85f143a05bd8720215c1322d8de1ed7ede66cc680b3",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "9784dd76e2aa151fd2adeee7c45b4644fd2004e2e56b480e033b4af43724f76d",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V003__bloodhound_and_slither_schema",
+         "now": 1700000000,
+         "sha": "4cc21535fa8c566080bf20bcb22db026e2dfb1dd5da44f11b751fe972af69e25",
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "37580690de6e9d14cf30527da8f2622f0badaff9c0fc9b1082daf629fcf3f601",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "8d3257dab427ba4acffbaa614d2dcceb543032a3be5c7bf9e8c4510c976cc0d2",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V004__technology_node",
+         "now": 1700000000,
+         "sha": "a364bc60d4306643b1e0192aee5ee59d56aa3d1f7a85e2e6ff9265ac31fb667d",
+         "engagement": "schema"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "rows": [
+      [
+       {
+        "name": "V001__initial_schema"
+       },
+       {
+        "name": "V003__bloodhound_and_slither_schema"
+       },
+       {
+        "name": null
+       },
+       {
+        "other": 1
+       }
+      ]
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": [
+        "V002__engagement_composite_indexes_and_provenance",
+        "V004__technology_node"
+       ]
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "24ea2bb0c2314457052603654aac7670aba84e790bba2f88440d427cafaf520f",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "12808120aa10e4d91a33a88551786c60c31fd8470b8b6a4812cc57fde47d9cd3",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "76e57bf1273ca5e783caa2177de5269106cde278e6cba0ee429f37a821d1bbf5",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "4b25f74507904608a8eb56df9b65278b967dda3147ffb4e839dc042c621b4ae3",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "8b31878b354055ca4b70cd8dc948b257468eb5306659ae7d429da8cc7210cdf9",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "5f615c40738ffe3981b763e5392ae76dc4cb5c87bd3d1153db331c0215ac79f6",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "e0a3c27fbc9286ded60b2c420a3c15755a87752e9d77f16c2b345b9dc9ccb449",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "c1ddc9214526f90f002962a3556e6716ef6f2fb00c64f66dc6f389bae3bab2ee",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "f7ca1fe1c0db64c0c286b57ac8916766e5b07849dc008da4df17feee6193abc5",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V002__engagement_composite_indexes_and_provenance",
+         "now": 1700000000,
+         "sha": "32bed9f7a51cb5c1fe031c12c96c92a66d0c484d20805e85d39eba5baef440f0",
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "37580690de6e9d14cf30527da8f2622f0badaff9c0fc9b1082daf629fcf3f601",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "8d3257dab427ba4acffbaa614d2dcceb543032a3be5c7bf9e8c4510c976cc0d2",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V004__technology_node",
+         "now": 1700000000,
+         "sha": "a364bc60d4306643b1e0192aee5ee59d56aa3d1f7a85e2e6ff9265ac31fb667d",
+         "engagement": "schema"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "rows": [
+      []
+     ],
+     "files": {}
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": []
+      },
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "rows": [
+      []
+     ],
+     "files": {
+      "V002__second.cypher": "CREATE INDEX b FOR (n:Host) ON (n.b);",
+      "V001__first.cypher": "-- header; not code\nCREATE INDEX a -- why; here\r\n  FOR (n:Host)\r  ON (n.a);;\n ; RETURN 1 ;",
+      "V010__é.cypher": "RETURN 'é'",
+      "notes.cypher": "RETURN 9;",
+      "V003__x.txt": "RETURN 9;"
+     }
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": [
+        "V001__first",
+        "V002__second",
+        "V010__é"
+       ]
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (m:MigrationLog) RETURN m.name AS name",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "CREATE INDEX a \n  FOR (n:Host)\n  ON (n.a)",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "RETURN 1",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V001__first",
+         "now": 1700000000,
+         "sha": "5ad8d9f37af9ca53f9f70f381985c9a9861e7a6580ccc2cd0faa9d4fc539aff4",
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "CREATE INDEX b FOR (n:Host) ON (n.b)",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V002__second",
+         "now": 1700000000,
+         "sha": "1d672dc3693cc3c9892a556819a4f7098933142b1c4f5e0cfd046a8385a82729",
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "RETURN 'é'",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V010__é",
+         "now": 1700000000,
+         "sha": "6d7a78eb5c225ac5a615fbdcfa0ced08057be7da8f9bcb67bf2def56126759ea",
+         "engagement": "schema"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "rows": [
+      [
+       {
+        "name": "V001__first"
+       }
+      ]
+     ],
+     "files": {
+      "V001__first.cypher": "RETURN 1;",
+      "V002__empty.cypher": "-- nothing\n"
+     }
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": [
+        "V002__empty"
+       ]
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (m:MigrationLog) RETURN m.name AS name",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V002__empty",
+         "now": 1700000000,
+         "sha": "51f68401fa2f1e068444e4c55e5cad5b6563553cdf6b591e281af7251cafe200",
+         "engagement": "schema"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "rows": [
+      [],
+      [],
+      [],
+      "syntax error"
+     ],
+     "files": {
+      "V001__first.cypher": "RETURN 1;",
+      "V002__broken.cypher": "RETURN;",
+      "V003__later.cypher": "RETURN 3;"
+     }
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ClientError",
+       "message": "syntax error"
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (m:MigrationLog) RETURN m.name AS name",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "RETURN 1",
+        "params": {
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "MERGE (m:MigrationLog {name: $name}) ON CREATE SET m.applied_at = $now, m.cypher_sha = $sha,               m.engagement = $engagement",
+        "params": {
+         "name": "V001__first",
+         "now": 1700000000,
+         "sha": "c0c56fa4c8d922c6511fedebd6c98d3c18fb707f7cd96b0812f7f9d459327178",
+         "engagement": "schema"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "RETURN",
+        "params": {
+         "engagement": "schema"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "rows": [
+      "not reachable"
+     ],
+     "files": {
+      "V001__first.cypher": "RETURN 1;"
+     }
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ClientError",
+       "message": "not reachable"
+      },
+      "sent": [
+       {
+        "mode": "read",
+        "cypher": "MATCH (m:MigrationLog) RETURN m.name AS name",
+        "params": {
+         "engagement": "schema"
+        }
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "sarif": [
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "results_processed": 3,
+        "records": {
+         "created": 2,
+         "merged": 0,
+         "edges": 1,
+         "revision": "rev-analyst-graph-1700000000"
+        }
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Vulnerability {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "label": "[semgrep:sqli] app/views.py:42",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "app/views.py",
+            "line": 42
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::::0",
+           "label": "[semgrep:sqli] :0",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "",
+            "line": 0
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "label": "[semgrep:unknown] b.py:7",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "unknown",
+            "severity": "medium",
+            "description": "unknown",
+            "file": "b.py",
+            "line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:CodeLocation {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::app/views.py::42",
+           "label": "app/views.py:42",
+           "props": {
+            "file": "app/views.py",
+            "start_line": 42
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::::0",
+           "label": ":0",
+           "props": {
+            "file": "",
+            "start_line": 0
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::b.py::7",
+           "label": "b.py:7",
+           "props": {
+            "file": "b.py",
+            "start_line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:DEFINED_IN]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "dst_key": "code_loc::semgrep::app/views.py::42",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::::0",
+           "dst_key": "code_loc::semgrep::::0",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "dst_key": "code_loc::semgrep::b.py::7",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "workspace_path": "/workspace"
+     },
+     "config": {},
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "results_processed": 3,
+        "records": {
+         "created": 2,
+         "merged": 0,
+         "edges": 1,
+         "revision": "rev-owned-1700000000"
+        }
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/in.sarif"
+       ]
+      ],
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Vulnerability {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "label": "[semgrep:sqli] app/views.py:42",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "app/views.py",
+            "line": 42
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::::0",
+           "label": "[semgrep:sqli] :0",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "",
+            "line": 0
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "label": "[semgrep:unknown] b.py:7",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "unknown",
+            "severity": "medium",
+            "description": "unknown",
+            "file": "b.py",
+            "line": 7
+           }
+          }
+         ],
+         "engagement": "owned",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:CodeLocation {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::app/views.py::42",
+           "label": "app/views.py:42",
+           "props": {
+            "file": "app/views.py",
+            "start_line": 42
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::::0",
+           "label": ":0",
+           "props": {
+            "file": "",
+            "start_line": 0
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::b.py::7",
+           "label": "b.py:7",
+           "props": {
+            "file": "b.py",
+            "start_line": 7
+           }
+          }
+         ],
+         "engagement": "owned",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:DEFINED_IN]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "dst_key": "code_loc::semgrep::app/views.py::42",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::::0",
+           "dst_key": "code_loc::semgrep::::0",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "dst_key": "code_loc::semgrep::b.py::7",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "owned",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "scan/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "scan/in.sarif",
+        "results_processed": 3,
+        "records": {
+         "created": 2,
+         "merged": 0,
+         "edges": 1,
+         "revision": "rev-analyst-graph-1700000000"
+        }
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/scan/in.sarif"
+       ]
+      ],
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Vulnerability {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "label": "[semgrep:sqli] app/views.py:42",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "app/views.py",
+            "line": 42
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::::0",
+           "label": "[semgrep:sqli] :0",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "",
+            "line": 0
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "label": "[semgrep:unknown] b.py:7",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "unknown",
+            "severity": "medium",
+            "description": "unknown",
+            "file": "b.py",
+            "line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:CodeLocation {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::app/views.py::42",
+           "label": "app/views.py:42",
+           "props": {
+            "file": "app/views.py",
+            "start_line": 42
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::::0",
+           "label": ":0",
+           "props": {
+            "file": "",
+            "start_line": 0
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::b.py::7",
+           "label": "b.py:7",
+           "props": {
+            "file": "b.py",
+            "start_line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:DEFINED_IN]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "dst_key": "code_loc::semgrep::app/views.py::42",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::::0",
+           "dst_key": "code_loc::semgrep::::0",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "dst_key": "code_loc::semgrep::b.py::7",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/owned/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/owned/in.sarif",
+        "results_processed": 3,
+        "records": {
+         "created": 2,
+         "merged": 0,
+         "edges": 1,
+         "revision": "rev-analyst-graph-1700000000"
+        }
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Vulnerability {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "label": "[semgrep:sqli] app/views.py:42",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "app/views.py",
+            "line": 42
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::::0",
+           "label": "[semgrep:sqli] :0",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "",
+            "line": 0
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "label": "[semgrep:unknown] b.py:7",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "unknown",
+            "severity": "medium",
+            "description": "unknown",
+            "file": "b.py",
+            "line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:CodeLocation {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::app/views.py::42",
+           "label": "app/views.py:42",
+           "props": {
+            "file": "app/views.py",
+            "start_line": 42
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::::0",
+           "label": ":0",
+           "props": {
+            "file": "",
+            "start_line": 0
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::b.py::7",
+           "label": "b.py:7",
+           "props": {
+            "file": "b.py",
+            "start_line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:DEFINED_IN]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "dst_key": "code_loc::semgrep::app/views.py::42",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::::0",
+           "dst_key": "code_loc::semgrep::::0",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "dst_key": "code_loc::semgrep::b.py::7",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "",
+        "results_processed": 3,
+        "records": {
+         "created": 2,
+         "merged": 0,
+         "edges": 1,
+         "revision": "rev-analyst-graph-1700000000"
+        }
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned"
+       ]
+      ],
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Vulnerability {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "label": "[semgrep:sqli] app/views.py:42",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "app/views.py",
+            "line": 42
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::::0",
+           "label": "[semgrep:sqli] :0",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "",
+            "line": 0
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "label": "[semgrep:unknown] b.py:7",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "unknown",
+            "severity": "medium",
+            "description": "unknown",
+            "file": "b.py",
+            "line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:CodeLocation {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::app/views.py::42",
+           "label": "app/views.py:42",
+           "props": {
+            "file": "app/views.py",
+            "start_line": 42
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::::0",
+           "label": ":0",
+           "props": {
+            "file": "",
+            "start_line": 0
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::b.py::7",
+           "label": "b.py:7",
+           "props": {
+            "file": "b.py",
+            "start_line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:DEFINED_IN]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "dst_key": "code_loc::semgrep::app/views.py::42",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::::0",
+           "dst_key": "code_loc::semgrep::::0",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "dst_key": "code_loc::semgrep::b.py::7",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "../other/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ValueError",
+       "message": "Path traversal not allowed: ../other/in.sarif"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": []
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "sandbox read response mismatch"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{}"
+      },
+      {
+       "text": "{}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "sandbox read response mismatch"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{}",
+       "path": "/workspace/elsewhere"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "sandbox read response mismatch"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "error": "file_not_found"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "sandbox read failed: file_not_found"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "error": "",
+       "text": "{}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "results_processed": 0,
+        "ingested": 0
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {}
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "sandbox read returned no content"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{}",
+       "padding": 65534
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "results_processed": 0,
+        "ingested": 0
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{}",
+       "padding": 65535
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "SARIF input exceeds 64 KiB"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "bytes": [
+        123,
+        255,
+        125
+       ]
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "UnicodeDecodeError",
+       "message": "'utf-8' codec can't decode byte 0xff in position 1: invalid start byte"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "error": "sarif parse failed: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+        "ingested": 0
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": ""
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "error": "sarif parse failed: Expecting value: line 1 column 1 (char 0)",
+        "ingested": 0
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "[1]"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "AttributeError",
+       "message": "'list' object has no attribute 'get'"
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": []}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "results_processed": 0,
+        "ingested": 0
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"results\": [{\"ruleId\": \"r\"}]}]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "results_processed": 1,
+        "ingested": 0
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": [],
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "trusted engagement state missing"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {},
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "trusted engagement label invalid"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "../bad",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "trusted engagement label invalid"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": 7,
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "trusted engagement label invalid"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": " owned",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "trusted engagement label invalid"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": null,
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "trusted engagement label invalid"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/foreign"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "engagement workspace mismatch"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": null
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "engagement workspace mismatch"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned/"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "engagement workspace mismatch"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": [
+       1
+      ]
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "run config invalid"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "foreign",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "run config and engagement state mismatch"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "other",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": "/workspace/owned"
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "run config and engagement state mismatch"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {
+       "engagement_name": "owned",
+       "kg_engagement": "analyst-graph",
+       "workspace_path": null
+      }
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "raises": "ReportingScopeError",
+       "message": "run config and engagement state mismatch"
+      },
+      "downloads": [],
+      "sent": []
+     }
+    }
+   },
+   {
+    "args": {
+     "path": "/workspace/in.sarif",
+     "state": {
+      "engagement_name": "owned",
+      "kg_engagement": "analyst-graph",
+      "workspace_path": "/workspace/owned"
+     },
+     "config": {
+      "configurable": {}
+     },
+     "replies": [
+      {
+       "text": "{\"runs\": [{\"tool\": {\"driver\": {\"name\": \"semgrep\"}}, \"results\": [{\"ruleId\": \"sqli\", \"level\": \"error\", \"message\": {\"text\": \"SQL injection\"}, \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"app/views.py\"}, \"region\": {\"startLine\": 42}}}, {\"physicalLocation\": {}}]}, {\"message\": \"plain\", \"locations\": [{\"physicalLocation\": {\"artifactLocation\": {\"uri\": \"b.py\"}, \"region\": {\"startLine\": \"7\"}}}]}, {\"level\": \"NOTE\", \"ruleId\": \"n\"}, \"text\"]}, \"text\"]}"
+      }
+     ]
+    },
+    "expected": {
+     "returns": {
+      "reply": {
+       "returns": {
+        "scanner": "sarif",
+        "path": "/workspace/in.sarif",
+        "results_processed": 3,
+        "records": {
+         "created": 2,
+         "merged": 0,
+         "edges": 1,
+         "revision": "rev-analyst-graph-1700000000"
+        }
+       }
+      },
+      "downloads": [
+       [
+        "/workspace/owned/in.sarif"
+       ]
+      ],
+      "sent": [
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:Vulnerability {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "label": "[semgrep:sqli] app/views.py:42",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "app/views.py",
+            "line": 42
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::sqli::::0",
+           "label": "[semgrep:sqli] :0",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "sqli",
+            "severity": "high",
+            "description": "SQL injection",
+            "file": "",
+            "line": 0
+           }
+          },
+          {
+           "kind": "Vulnerability",
+           "key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "label": "[semgrep:unknown] b.py:7",
+           "props": {
+            "scanner": "semgrep",
+            "rule_id": "unknown",
+            "severity": "medium",
+            "description": "unknown",
+            "file": "b.py",
+            "line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MERGE (n:CodeLocation {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+        "params": {
+         "rows": [
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::app/views.py::42",
+           "label": "app/views.py:42",
+           "props": {
+            "file": "app/views.py",
+            "start_line": 42
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::::0",
+           "label": ":0",
+           "props": {
+            "file": "",
+            "start_line": 0
+           }
+          },
+          {
+           "kind": "CodeLocation",
+           "key": "code_loc::semgrep::b.py::7",
+           "label": "b.py:7",
+           "props": {
+            "file": "b.py",
+            "start_line": 7
+           }
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       },
+       {
+        "mode": "write",
+        "cypher": "UNWIND $rows AS row MATCH (s {key: row.src_key, engagement: $engagement}) MATCH (d {key: row.dst_key, engagement: $engagement}) MERGE (s)-[r:DEFINED_IN]->(d) ON CREATE SET r.firstseen = $now, r.engagement = $engagement SET r.lastupdated = $now,     r.engagement = $engagement,     r.created_by = $created_by,     r.source_episode_id = $source_episode_id,     r.weight = row.weight,     r += row.props RETURN count(r) AS written",
+        "params": {
+         "rows": [
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::app/views.py::42",
+           "dst_key": "code_loc::semgrep::app/views.py::42",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::sqli::::0",
+           "dst_key": "code_loc::semgrep::::0",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          },
+          {
+           "src_key": "vuln::sarif::semgrep::unknown::b.py::7",
+           "dst_key": "code_loc::semgrep::b.py::7",
+           "kind": "DEFINED_IN",
+           "weight": 1.0,
+           "props": {}
+          }
+         ],
+         "engagement": "analyst-graph",
+         "now": 1700000000,
+         "created_by": "analyst",
+         "source_episode_id": "call-1"
+        }
+       }
+      ]
+     }
+    }
+   }
+  ]
+ }
+}

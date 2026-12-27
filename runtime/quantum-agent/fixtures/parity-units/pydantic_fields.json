@@ -1,0 +1,1170 @@
+{
+ "units": {
+  "int": [
+   {
+    "args": "3",
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": " 3 ",
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": "+3",
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": "-3",
+    "expected": {
+     "returns": -3
+    }
+   },
+   {
+    "args": "3.0",
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": "3.",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "3.00",
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": "3.5",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1e3",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1_0",
+    "expected": {
+     "returns": 10
+    }
+   },
+   {
+    "args": "1__0",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "_1",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1_",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "0x1",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "03",
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": "-0",
+    "expected": {
+     "returns": 0
+    }
+   },
+   {
+    "args": "٣",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1_0.0",
+    "expected": {
+     "returns": 10
+    }
+   },
+   {
+    "args": ".0",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "+ 3",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "3.0_0",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "-_1",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": 3,
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": -7,
+    "expected": {
+     "returns": -7
+    }
+   },
+   {
+    "args": 3.0,
+    "expected": {
+     "returns": 3
+    }
+   },
+   {
+    "args": 3.5,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": -0.0,
+    "expected": {
+     "returns": 0
+    }
+   },
+   {
+    "args": 1e+20,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": true,
+    "expected": {
+     "returns": 1
+    }
+   },
+   {
+    "args": false,
+    "expected": {
+     "returns": 0
+    }
+   },
+   {
+    "args": null,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": [],
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {},
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "bool": [
+   {
+    "args": 0,
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": 1,
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": 2,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": 1.0,
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": 0.0,
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": 0.5,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": -1,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": true,
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": false,
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": "TRUE",
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": " true",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "false",
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": "Yes",
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": "y",
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": "T",
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": "on",
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": "OFF",
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": "f",
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": "0",
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": "1",
+    "expected": {
+     "returns": true
+    }
+   },
+   {
+    "args": "1.0",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "no",
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": "N",
+    "expected": {
+     "returns": false
+    }
+   },
+   {
+    "args": null,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": [],
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "float": [
+   {
+    "args": "3",
+    "expected": {
+     "returns": 3.0
+    }
+   },
+   {
+    "args": " 3.5 ",
+    "expected": {
+     "returns": 3.5
+    }
+   },
+   {
+    "args": "1_0.5",
+    "expected": {
+     "returns": 10.5
+    }
+   },
+   {
+    "args": "1e3",
+    "expected": {
+     "returns": 1000.0
+    }
+   },
+   {
+    "args": ".5",
+    "expected": {
+     "returns": 0.5
+    }
+   },
+   {
+    "args": "5.",
+    "expected": {
+     "returns": 5.0
+    }
+   },
+   {
+    "args": "+1",
+    "expected": {
+     "returns": 1.0
+    }
+   },
+   {
+    "args": "1_0",
+    "expected": {
+     "returns": 10.0
+    }
+   },
+   {
+    "args": "x",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "0x1",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1__0",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "٣",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": true,
+    "expected": {
+     "returns": 1.0
+    }
+   },
+   {
+    "args": false,
+    "expected": {
+     "returns": 0.0
+    }
+   },
+   {
+    "args": 3,
+    "expected": {
+     "returns": 3.0
+    }
+   },
+   {
+    "args": 2.5,
+    "expected": {
+     "returns": 2.5
+    }
+   },
+   {
+    "args": null,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": [],
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "datetime": [
+   {
+    "args": "2026-10-23",
+    "expected": {
+     "returns": [
+      "2026-10-23T00:00:00",
+      "2026-10-23T00:00:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:00",
+      "2026-10-23T01:02:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23t01:02:03z",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:03Z",
+      "2026-10-23T01:02:03+00:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23 01:02:03.123456789",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:03.123456",
+      "2026-10-23T01:02:03.123456"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23_01:02:03,5+0900",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:03.500000+09:00",
+      "2026-10-23T01:02:03.500000+09:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03-00:30",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:03-00:30",
+      "2026-10-23T01:02:03-00:30"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03 +01:00",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03+09",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03+23:59",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:03+23:59",
+      "2026-10-23T01:02:03+23:59"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03+24:00",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03-00:00",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:03Z",
+      "2026-10-23T01:02:03+00:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02Z",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:00Z",
+      "2026-10-23T01:02:00+00:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02+01:00",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:00+01:00",
+      "2026-10-23T01:02:00+01:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03.",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T1:02:03",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-2-3",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "20261023",
+    "expected": {
+     "returns": [
+      "1970-08-23T12:03:43Z",
+      "1970-08-23T12:03:43+00:00"
+     ]
+    }
+   },
+   {
+    "args": "0000-01-01",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "0001-01-01",
+    "expected": {
+     "returns": [
+      "0001-01-01T00:00:00",
+      "0001-01-01T00:00:00"
+     ]
+    }
+   },
+   {
+    "args": "9999-12-31T23:59:59.999999",
+    "expected": {
+     "returns": [
+      "9999-12-31T23:59:59.999999",
+      "9999-12-31T23:59:59.999999"
+     ]
+    }
+   },
+   {
+    "args": "2025-02-29",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2024-02-29",
+    "expected": {
+     "returns": [
+      "2024-02-29T00:00:00",
+      "2024-02-29T00:00:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-13-01",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T24:00",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T23:59:60",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01:60",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23Z",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": " 2026-10-23",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23 ",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23\n",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03x",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03+01:60",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03−01:00",
+    "expected": {
+     "returns": [
+      "2026-10-23T01:02:03-01:00",
+      "2026-10-23T01:02:03-01:00"
+     ]
+    }
+   },
+   {
+    "args": "2026-10-23T01:02:03+01:0",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "٢٠٢٦-10-23",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1761181323",
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03Z",
+      "2025-10-23T01:02:03+00:00"
+     ]
+    }
+   },
+   {
+    "args": " 1",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1 ",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "+1",
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:01Z",
+      "1970-01-01T00:00:01+00:00"
+     ]
+    }
+   },
+   {
+    "args": "-1",
+    "expected": {
+     "returns": [
+      "1969-12-31T23:59:59Z",
+      "1969-12-31T23:59:59+00:00"
+     ]
+    }
+   },
+   {
+    "args": "1.5",
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:01.500000Z",
+      "1970-01-01T00:00:01.500000+00:00"
+     ]
+    }
+   },
+   {
+    "args": "1_0",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "1e3",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "-1.5",
+    "expected": {
+     "returns": [
+      "1969-12-31T23:59:58.500000Z",
+      "1969-12-31T23:59:58.500000+00:00"
+     ]
+    }
+   },
+   {
+    "args": ".5",
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:00.500000Z",
+      "1970-01-01T00:00:00.500000+00:00"
+     ]
+    }
+   },
+   {
+    "args": "1.",
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:01Z",
+      "1970-01-01T00:00:01+00:00"
+     ]
+    }
+   },
+   {
+    "args": ".",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "+",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "20000000000",
+    "expected": {
+     "returns": [
+      "2603-10-11T11:33:20Z",
+      "2603-10-11T11:33:20+00:00"
+     ]
+    }
+   },
+   {
+    "args": "20000000001",
+    "expected": {
+     "returns": [
+      "1970-08-20T11:33:20.001000Z",
+      "1970-08-20T11:33:20.001000+00:00"
+     ]
+    }
+   },
+   {
+    "args": "-20000000001",
+    "expected": {
+     "returns": [
+      "1969-05-14T12:26:39.999000Z",
+      "1969-05-14T12:26:39.999000+00:00"
+     ]
+    }
+   },
+   {
+    "args": "1761181323123",
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03.123000Z",
+      "2025-10-23T01:02:03.123000+00:00"
+     ]
+    }
+   },
+   {
+    "args": "1761181323123.456",
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03.123456Z",
+      "2025-10-23T01:02:03.123456+00:00"
+     ]
+    }
+   },
+   {
+    "args": "1761181323.1234567",
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03.123457Z",
+      "2025-10-23T01:02:03.123457+00:00"
+     ]
+    }
+   },
+   {
+    "args": "nan",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "inf",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "x",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": "99999999999999999999",
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": 0,
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:00Z",
+      "1970-01-01T00:00:00+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1761181323,
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03Z",
+      "2025-10-23T01:02:03+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1761181323123,
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03.123000Z",
+      "2025-10-23T01:02:03.123000+00:00"
+     ]
+    }
+   },
+   {
+    "args": 20000000000,
+    "expected": {
+     "returns": [
+      "2603-10-11T11:33:20Z",
+      "2603-10-11T11:33:20+00:00"
+     ]
+    }
+   },
+   {
+    "args": 20000000001,
+    "expected": {
+     "returns": [
+      "1970-08-20T11:33:20.001000Z",
+      "1970-08-20T11:33:20.001000+00:00"
+     ]
+    }
+   },
+   {
+    "args": -1,
+    "expected": {
+     "returns": [
+      "1969-12-31T23:59:59Z",
+      "1969-12-31T23:59:59+00:00"
+     ]
+    }
+   },
+   {
+    "args": -20000000001,
+    "expected": {
+     "returns": [
+      "1969-05-14T12:26:39.999000Z",
+      "1969-05-14T12:26:39.999000+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1.5,
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:01.500000Z",
+      "1970-01-01T00:00:01.500000+00:00"
+     ]
+    }
+   },
+   {
+    "args": -1.5,
+    "expected": {
+     "returns": [
+      "1969-12-31T23:59:58.500000Z",
+      "1969-12-31T23:59:58.500000+00:00"
+     ]
+    }
+   },
+   {
+    "args": -0.25,
+    "expected": {
+     "returns": [
+      "1969-12-31T23:59:59.250000Z",
+      "1969-12-31T23:59:59.250000+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1761181323.123456,
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03.123456Z",
+      "2025-10-23T01:02:03.123456+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1761181323123.4,
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03.123400Z",
+      "2025-10-23T01:02:03.123400+00:00"
+     ]
+    }
+   },
+   {
+    "args": 253402300799999,
+    "expected": {
+     "returns": [
+      "9999-12-31T23:59:59.999000Z",
+      "9999-12-31T23:59:59.999000+00:00"
+     ]
+    }
+   },
+   {
+    "args": 253402300800000,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": 1e+300,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": -62135596800000,
+    "expected": {
+     "returns": [
+      "0001-01-01T00:00:00Z",
+      "0001-01-01T00:00:00+00:00"
+     ]
+    }
+   },
+   {
+    "args": -62135596800001,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": 5e-07,
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:00.000001Z",
+      "1970-01-01T00:00:00.000001+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1.5e-06,
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:00.000002Z",
+      "1970-01-01T00:00:00.000002+00:00"
+     ]
+    }
+   },
+   {
+    "args": 0.1,
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:00.100000Z",
+      "1970-01-01T00:00:00.100000+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1.9999999,
+    "expected": {
+     "returns": [
+      "1970-01-01T00:00:02Z",
+      "1970-01-01T00:00:02+00:00"
+     ]
+    }
+   },
+   {
+    "args": -1.25,
+    "expected": {
+     "returns": [
+      "1969-12-31T23:59:58.250000Z",
+      "1969-12-31T23:59:58.250000+00:00"
+     ]
+    }
+   },
+   {
+    "args": 1761181323123.4568,
+    "expected": {
+     "returns": [
+      "2025-10-23T01:02:03.123457Z",
+      "2025-10-23T01:02:03.123457+00:00"
+     ]
+    }
+   },
+   {
+    "args": -1761181323123.4568,
+    "expected": {
+     "returns": [
+      "1914-03-11T22:57:56.876457Z",
+      "1914-03-11T22:57:56.876457+00:00"
+     ]
+    }
+   },
+   {
+    "args": -20000000001.25,
+    "expected": {
+     "returns": [
+      "1969-05-14T12:26:39.998250Z",
+      "1969-05-14T12:26:39.998250+00:00"
+     ]
+    }
+   },
+   {
+    "args": true,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": null,
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": [],
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ]
+ }
+}

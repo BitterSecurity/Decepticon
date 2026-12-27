@@ -1,0 +1,1052 @@
+{
+ "units": {
+  "evidence": [
+   {
+    "args": {
+     "positive": "HTTP 200\nsecret=decepticon-proof",
+     "baseline": "HTTP 200\nwelcome back",
+     "success": [
+      "secret=decepticon-proof"
+     ],
+     "negative": [
+      "welcome back"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "secret=decepticon-proof"
+      ],
+      "negative": [
+       "welcome back"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "secret=decepticon-proof",
+     "baseline": "baseline secret=decepticon-proof",
+     "success": [
+      "secret=decepticon-proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [
+       "secret=decepticon-proof"
+      ],
+      "negative": [
+       "baseline"
+      ],
+      "noise": [
+       "secret=decepticon-proof"
+      ],
+      "errors": [
+       "negative control also matched a success pattern"
+      ],
+      "reason": "negative control also matched a success pattern"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "proof",
+     "baseline": "baseline",
+     "success": [
+      "[unclosed"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "success_patterns[0] is invalid: unterminated character set at position 0",
+       "at least one success pattern is required"
+      ],
+      "reason": "success_patterns[0] is invalid: unterminated character set at position 0; at least one success pattern is required"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "proof",
+     "baseline": "baseline",
+     "success": [
+      "[unclosed",
+      "proof"
+     ],
+     "negative": [
+      "(",
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "success_patterns[0] is invalid: unterminated character set at position 0",
+       "negative_patterns[0] is invalid: missing ), unterminated subpattern at position 0"
+      ],
+      "reason": "success_patterns[0] is invalid: unterminated character set at position 0; negative_patterns[0] is invalid: missing ), unterminated subpattern at position 0"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "proof",
+     "baseline": "baseline",
+     "success": [],
+     "negative": []
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "at least one success pattern is required",
+       "at least one negative-control pattern is required"
+      ],
+      "reason": "at least one success pattern is required; at least one negative-control pattern is required"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "proof",
+     "baseline": "baseline",
+     "success": [
+      "",
+      " \n"
+     ],
+     "negative": [
+      "\u001c"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "success_patterns[0] must be a non-empty regex",
+       "success_patterns[1] must be a non-empty regex",
+       "negative_patterns[0] must be a non-empty regex",
+       "at least one success pattern is required",
+       "at least one negative-control pattern is required"
+      ],
+      "reason": "success_patterns[0] must be a non-empty regex; success_patterns[1] must be a non-empty regex; negative_patterns[0] must be a non-empty regex; at least one success pattern is required; at least one negative-control pattern is required"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "uid=0(ROOT)\ngid=0",
+     "baseline": "uid=1000(user)",
+     "success": [
+      "UID=0\\(root\\).*gid=\\d+",
+      "nothing"
+     ],
+     "negative": [
+      "uid=\\d{4}",
+      "zzz"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "UID=0\\(root\\).*gid=\\d+"
+      ],
+      "negative": [
+       "uid=\\d{4}"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "",
+     "baseline": "",
+     "success": [
+      "a"
+     ],
+     "negative": [
+      "b"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "positive evidence did not match a success pattern",
+       "negative control did not match a baseline pattern"
+      ],
+      "reason": "positive evidence did not match a success pattern; negative control did not match a baseline pattern"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "a",
+     "baseline": "b",
+     "success": [
+      "b"
+     ],
+     "negative": [
+      "a"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [
+       "b"
+      ],
+      "errors": [
+       "positive evidence did not match a success pattern",
+       "negative control did not match a baseline pattern",
+       "negative control also matched a success pattern"
+      ],
+      "reason": "positive evidence did not match a success pattern; negative control did not match a baseline pattern; negative control also matched a success pattern"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "proof",
+     "baseline": "",
+     "success": [
+      "^proof$"
+     ],
+     "negative": [
+      "^$"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "^proof$"
+      ],
+      "negative": [
+       "^$"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   },
+   {
+    "args": {
+     "positive": "x",
+     "baseline": "y",
+     "success": [
+      "\\p{L}"
+     ],
+     "negative": [
+      "y"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "success_patterns[0] is invalid: bad escape \\p at position 0",
+       "at least one success pattern is required"
+      ],
+      "reason": "success_patterns[0] is invalid: bad escape \\p at position 0; at least one success pattern is required"
+     }
+    }
+   }
+  ],
+  "evidence_files": [
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "ok.txt",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "proof"
+      ],
+      "negative": [
+       "baseline"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "../outside.txt",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "evidence path escapes the workspace"
+      ],
+      "reason": "evidence path escapes the workspace"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline",
+      "outside.txt": "proof"
+     },
+     "positive": "ok.txt",
+     "baseline": "../outside.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "evidence path escapes the workspace"
+      ],
+      "reason": "evidence path escapes the workspace"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "/etc/hostname",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "evidence paths must be workspace-relative"
+      ],
+      "reason": "evidence paths must be workspace-relative"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "sub/../ok.txt",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "proof"
+      ],
+      "negative": [
+       "baseline"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "ok.txt",
+     "baseline": "./ok.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "positive evidence and negative control must be distinct files"
+      ],
+      "reason": "positive evidence and negative control must be distinct files"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "gone.txt",
+     "baseline": "a/also.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "positive evidence file does not exist: gone.txt",
+       "negative control file does not exist: also.txt"
+      ],
+      "reason": "positive evidence file does not exist: gone.txt; negative control file does not exist: also.txt"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": ".",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "positive evidence file does not exist: workspace"
+      ],
+      "reason": "positive evidence file does not exist: workspace"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "positive evidence file does not exist: workspace"
+      ],
+      "reason": "positive evidence file does not exist: workspace"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "../workspace/ok.txt",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "proof"
+      ],
+      "negative": [
+       "baseline"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "../workspace-two/ok.txt",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "evidence path escapes the workspace"
+      ],
+      "reason": "evidence path escapes the workspace"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline",
+      "outside.txt": "proof"
+     },
+     "positive": "link",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ],
+     "links": {
+      "link": "../outside.txt"
+     }
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "evidence path escapes the workspace"
+      ],
+      "reason": "evidence path escapes the workspace"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "link",
+     "baseline": "base.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ],
+     "links": {
+      "link": "ok.txt"
+     }
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "proof"
+      ],
+      "negative": [
+       "baseline"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": "the proof",
+      "workspace/base.txt": "a baseline"
+     },
+     "positive": "link",
+     "baseline": "ok.txt",
+     "success": [
+      "proof"
+     ],
+     "negative": [
+      "baseline"
+     ],
+     "links": {
+      "link": "ok.txt"
+     }
+    },
+    "expected": {
+     "returns": {
+      "validated": false,
+      "success": [],
+      "negative": [],
+      "noise": [],
+      "errors": [
+       "positive evidence and negative control must be distinct files"
+      ],
+      "reason": "positive evidence and negative control must be distinct files"
+     }
+    }
+   },
+   {
+    "args": {
+     "files": {
+      "workspace/ok.txt": [
+       112,
+       114,
+       111,
+       111,
+       102,
+       255,
+       13,
+       10,
+       33
+      ],
+      "workspace/base.txt": "baseline"
+     },
+     "positive": "ok.txt",
+     "baseline": "base.txt",
+     "success": [
+      "proof�\n!$"
+     ],
+     "negative": [
+      "baseline"
+     ]
+    },
+    "expected": {
+     "returns": {
+      "validated": true,
+      "success": [
+       "proof�\n!$"
+      ],
+      "negative": [
+       "baseline"
+      ],
+      "noise": [],
+      "errors": [],
+      "reason": "positive evidence matched while the baseline did not"
+     }
+    }
+   }
+  ],
+  "scorecards": [
+   {
+    "args": "{\"lane\": \"web3\", \"verified\": true, \"duration_seconds\": 3.0, \"visible_to_user\": true, \"cost_usd\": 0.1, \"root_cause_id\": \"root-a\"}\n{\"lane\": \"web3\", \"verified\": false, \"duration_seconds\": 1.0, \"visible_to_user\": false, \"root_cause_id\": \"root-b\"}\n{\"lane\": \"web3\", \"verified\": true, \"duration_seconds\": 5.0, \"visible_to_user\": false, \"cost_usd\": 0.2, \"root_cause_id\": \"root-a\"}",
+    "expected": {
+     "returns": [
+      {
+       "lane": "web3",
+       "attempts": 3,
+       "validated": 2,
+       "validated_rate": 0.6666666666666666,
+       "visible_validated": 1,
+       "visible_validated_rate": 0.3333333333333333,
+       "unique_root_causes": 1,
+       "median_duration_seconds": 3.0,
+       "total_cost_usd": null
+      }
+     ]
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 2, \"visible_to_user\": true, \"cost_usd\": 0.1}\n\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 5, \"visible_to_user\": true, \"cost_usd\": 0.2, \"root_cause_id\": \"\"}\n  \t\n{\"lane\": \"active-directory\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0, \"root_cause_id\": \"x\"}\n",
+    "expected": {
+     "returns": [
+      {
+       "lane": "active-directory",
+       "attempts": 1,
+       "validated": 1,
+       "validated_rate": 1.0,
+       "visible_validated": 1,
+       "visible_validated_rate": 1.0,
+       "unique_root_causes": 1,
+       "median_duration_seconds": 1.0,
+       "total_cost_usd": 0.0
+      },
+      {
+       "lane": "web",
+       "attempts": 2,
+       "validated": 2,
+       "validated_rate": 1.0,
+       "visible_validated": 2,
+       "visible_validated_rate": 1.0,
+       "unique_root_causes": 0,
+       "median_duration_seconds": 3.5,
+       "total_cost_usd": 0.3
+      }
+     ]
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 0.1}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 1e-07}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 5e-07}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 12345.6789015}",
+    "expected": {
+     "returns": [
+      {
+       "lane": "web",
+       "attempts": 13,
+       "validated": 13,
+       "validated_rate": 1.0,
+       "visible_validated": 13,
+       "visible_validated_rate": 1.0,
+       "unique_root_causes": 0,
+       "median_duration_seconds": 1.0,
+       "total_cost_usd": 12346.678902
+      }
+     ]
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 1e+16}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": 1.0}\n{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": -0.0}",
+    "expected": {
+     "returns": [
+      {
+       "lane": "web",
+       "attempts": 3,
+       "validated": 3,
+       "validated_rate": 1.0,
+       "visible_validated": 3,
+       "visible_validated_rate": 1.0,
+       "unique_root_causes": 0,
+       "median_duration_seconds": 1.0,
+       "total_cost_usd": 1e+16
+      }
+     ]
+    }
+   },
+   {
+    "args": "",
+    "expected": {
+     "returns": []
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": -1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "duration_seconds must not be negative"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": -0.5}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "cost_usd must not be negative"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}\n{",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:2: invalid JSON"
+    }
+   },
+   {
+    "args": "[1]",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: record must be an object"
+    }
+   },
+   {
+    "args": "null",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: record must be an object"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"extra\": 1, \"another\": 2}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: unknown fields ['another', 'extra']; missing fields []"
+    }
+   },
+   {
+    "args": "{\"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: unknown fields []; missing fields ['lane']"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: unknown fields []; missing fields ['verified']"
+    }
+   },
+   {
+    "args": "{\"it's\": 1, \"lane\": \"web\"}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: unknown fields [\"it's\"]; missing fields ['duration_seconds', 'verified', 'visible_to_user']"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": 1, \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: verification fields must be booleans"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": null}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: verification fields must be booleans"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": \"1\", \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: duration_seconds must be numeric"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": true, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: duration_seconds must be numeric"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": null, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: duration_seconds must be numeric"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": \"1\"}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: cost_usd must be numeric or null"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": false}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: cost_usd must be numeric or null"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"root_cause_id\": 5}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: root_cause_id must be a string or null"
+    }
+   },
+   {
+    "args": "{\"lane\": \"cloud\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: unknown capability lane"
+    }
+   },
+   {
+    "args": "{\"lane\": null, \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: unknown capability lane"
+    }
+   },
+   {
+    "args": "{\"lane\": [\"web\"], \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: unknown capability lane"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true, \"cost_usd\": null, \"root_cause_id\": null}",
+    "expected": {
+     "returns": [
+      {
+       "lane": "web",
+       "attempts": 1,
+       "validated": 1,
+       "validated_rate": 1.0,
+       "visible_validated": 1,
+       "visible_validated_rate": 1.0,
+       "unique_root_causes": 0,
+       "median_duration_seconds": 1.0,
+       "total_cost_usd": null
+      }
+     ]
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true} {\"lane\": \"web3\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "returns": [
+      {
+       "lane": "web",
+       "attempts": 1,
+       "validated": 1,
+       "validated_rate": 1.0,
+       "visible_validated": 1,
+       "visible_validated_rate": 1.0,
+       "unique_root_causes": 0,
+       "median_duration_seconds": 1.0,
+       "total_cost_usd": null
+      },
+      {
+       "lane": "web3",
+       "attempts": 1,
+       "validated": 1,
+       "validated_rate": 1.0,
+       "visible_validated": 1,
+       "visible_validated_rate": 1.0,
+       "unique_root_causes": 0,
+       "median_duration_seconds": 1.0,
+       "total_cost_usd": null
+      }
+     ]
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}\r\n{\"lane\": \"WEB\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:2: unknown capability lane"
+    }
+   },
+   {
+    "args": "{\"lane\": \"web\", \"verified\": true, \"duration_seconds\": 1.0, \"visible_to_user\": true}x",
+    "expected": {
+     "raises": "ValueError",
+     "message": "<root>/records.jsonl:1: invalid JSON"
+    }
+   },
+   {
+    "args": [
+     123,
+     255
+    ],
+    "expected": {
+     "raises": "UnicodeDecodeError",
+     "message": "'utf-8' codec can't decode byte 0xff in position 1: invalid start byte"
+    }
+   }
+  ]
+ }
+}

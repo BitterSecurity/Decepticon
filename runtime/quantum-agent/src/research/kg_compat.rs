@@ -347,7 +347,7 @@ fn stripped_env(key: &str, default: &str) -> String {
 /// URI, user, password and database.
 pub(crate) type ConnectConfig = (String, String, String, String);
 
-pub(super) fn health_connect_config() -> Result<ConnectConfig, String> {
+pub(crate) fn health_connect_config() -> Result<ConnectConfig, String> {
     connect_config(|name| std::env::var(name).ok())
 }
 

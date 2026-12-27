@@ -1,0 +1,2400 @@
+{
+ "units": {
+  "search": [
+   {
+    "args": [
+     "[unclosed",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unterminated character set at position 0"
+    }
+   },
+   {
+    "args": [
+     "(",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing ), unterminated subpattern at position 0"
+    }
+   },
+   {
+    "args": [
+     "a)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unbalanced parenthesis at position 1"
+    }
+   },
+   {
+    "args": [
+     "*a",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 0"
+    }
+   },
+   {
+    "args": [
+     "a**",
+     "abc"
+    ],
+    "expected": {
+     "returns": "multiple repeat at position 2"
+    }
+   },
+   {
+    "args": [
+     "a*+*",
+     "abc"
+    ],
+    "expected": {
+     "returns": "multiple repeat at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?P<x>a",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing ), unterminated subpattern at position 0"
+    }
+   },
+   {
+    "args": [
+     "\\",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad escape (end of pattern) at position 0"
+    }
+   },
+   {
+    "args": [
+     "a{2,1}",
+     "abc"
+    ],
+    "expected": {
+     "returns": "min repeat greater than max repeat at position 2"
+    }
+   },
+   {
+    "args": [
+     "[z-a]",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad character range z-a at position 1"
+    }
+   },
+   {
+    "args": [
+     "\\1",
+     "abc"
+    ],
+    "expected": {
+     "returns": "invalid group reference 1 at position 1"
+    }
+   },
+   {
+    "args": [
+     "(?<n>a)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unknown extension ?<n at position 1"
+    }
+   },
+   {
+    "args": [
+     "x(?i)y",
+     "abc"
+    ],
+    "expected": {
+     "returns": "global flags not at the start of the expression at position 1"
+    }
+   },
+   {
+    "args": [
+     "\\p{L}",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad escape \\p at position 0"
+    }
+   },
+   {
+    "args": [
+     "(?",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unexpected end of pattern at position 2"
+    }
+   },
+   {
+    "args": [
+     "(?P",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unexpected end of pattern at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?Px)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unknown extension ?Px at position 1"
+    }
+   },
+   {
+    "args": [
+     "(?P<",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing group name at position 4"
+    }
+   },
+   {
+    "args": [
+     "(?P<>a)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing group name at position 4"
+    }
+   },
+   {
+    "args": [
+     "(?P<1a>b)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad character in group name '1a' at position 4"
+    }
+   },
+   {
+    "args": [
+     "(?P<a>b)(?P<a>c)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "redefinition of group name 'a' as group 2; was group 1 at position 12"
+    }
+   },
+   {
+    "args": [
+     "(?P=x)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unknown group name 'x' at position 4"
+    }
+   },
+   {
+    "args": [
+     "(?P<n",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing >, unterminated name at position 4"
+    }
+   },
+   {
+    "args": [
+     "(?z)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unknown extension ?z at position 1"
+    }
+   },
+   {
+    "args": [
+     "(?iz)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unknown flag at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?i",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing -, : or ) at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?<",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unexpected end of pattern at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?#abc",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing ), unterminated comment at position 0"
+    }
+   },
+   {
+    "args": [
+     "(?!",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing ), unterminated subpattern at position 0"
+    }
+   },
+   {
+    "args": [
+     "[a",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unterminated character set at position 0"
+    }
+   },
+   {
+    "args": [
+     "[]",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unterminated character set at position 0"
+    }
+   },
+   {
+    "args": [
+     "[^]",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unterminated character set at position 0"
+    }
+   },
+   {
+    "args": [
+     "[\\",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad escape (end of pattern) at position 1"
+    }
+   },
+   {
+    "args": [
+     "a\\",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad escape (end of pattern) at position 1"
+    }
+   },
+   {
+    "args": [
+     "\\q",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad escape \\q at position 0"
+    }
+   },
+   {
+    "args": [
+     "\\x4",
+     "abc"
+    ],
+    "expected": {
+     "returns": "incomplete escape \\x4 at position 0"
+    }
+   },
+   {
+    "args": [
+     "\\u12",
+     "abc"
+    ],
+    "expected": {
+     "returns": "incomplete escape \\u12 at position 0"
+    }
+   },
+   {
+    "args": [
+     "\\400",
+     "abc"
+    ],
+    "expected": {
+     "returns": "octal escape value \\400 outside of range 0-0o377 at position 0"
+    }
+   },
+   {
+    "args": [
+     "[\\w-a]",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad character range \\w-a at position 1"
+    }
+   },
+   {
+    "args": [
+     "[a-\\d]",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad character range a-\\d at position 1"
+    }
+   },
+   {
+    "args": [
+     "[\\Z]",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad escape \\Z at position 1"
+    }
+   },
+   {
+    "args": [
+     "[\\q]",
+     "abc"
+    ],
+    "expected": {
+     "returns": "bad escape \\q at position 1"
+    }
+   },
+   {
+    "args": [
+     "(a\\1)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "cannot refer to an open group at position 2"
+    }
+   },
+   {
+    "args": [
+     "\\2(a)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "invalid group reference 2 at position 1"
+    }
+   },
+   {
+    "args": [
+     "^*",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 1"
+    }
+   },
+   {
+    "args": [
+     "$+",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 1"
+    }
+   },
+   {
+    "args": [
+     "\\b?",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 2"
+    }
+   },
+   {
+    "args": [
+     "\\A{2}",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 2"
+    }
+   },
+   {
+    "args": [
+     "a|+",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 2"
+    }
+   },
+   {
+    "args": [
+     "(?:|*)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 4"
+    }
+   },
+   {
+    "args": [
+     "(?(1)a|b)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "invalid group reference 1 at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?(x)a)",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unknown group name 'x' at position 3"
+    }
+   },
+   {
+    "args": [
+     "x{3}{2}",
+     "abc"
+    ],
+    "expected": {
+     "returns": "multiple repeat at position 4"
+    }
+   },
+   {
+    "args": [
+     "a\n(",
+     "abc"
+    ],
+    "expected": {
+     "returns": "missing ), unterminated subpattern at position 2 (line 2, column 1)"
+    }
+   },
+   {
+    "args": [
+     "a\nb\n[x",
+     "abc"
+    ],
+    "expected": {
+     "returns": "unterminated character set at position 4 (line 3, column 1)"
+    }
+   },
+   {
+    "args": [
+     "\n*",
+     "abc"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "args": [
+     "+a\n",
+     "abc"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 0 (line 1, column 1)"
+    }
+   },
+   {
+    "args": [
+     "proof",
+     "a PROOF b"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      7
+     ]
+    }
+   },
+   {
+    "args": [
+     "a.c",
+     "xa\ncx"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "^b",
+     "a\nb"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "(?m)^b$",
+     "a\nb\nc"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "b$",
+     "ab\n"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "b$",
+     "ab\n\n"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "b\\Z",
+     "ab\n"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "b\\Z",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?i)x",
+     "X"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?s).",
+     "\n"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?m:a$)b*$",
+     "a\nab"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "(?-i:A)b",
+     "ab AB"
+    ],
+    "expected": {
+     "returns": [
+      3,
+      5
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?-s:.)",
+     "\n"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "(?x) a b # note\n c",
+     "abc"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?u)é",
+     "É"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?x)[ #]b",
+     "#b"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?x)a\\ b",
+     "a b"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?x: a )b c",
+     "ab c"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?x)a(?-x: b)",
+     "a b"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?x)a #(\n",
+     "a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?x)a {2}",
+     "aa"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?m-i:^A$)",
+     "a\nA"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?-x:a)",
+     "a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{2 }",
+     "a{2 }"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      5
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?P<n>a.)(?P=n)",
+     "xabab"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      5
+     ]
+    }
+   },
+   {
+    "args": [
+     "(a)(b)\\2\\1",
+     "ABBA"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "(a)\\1{2}",
+     "aaaa"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(a)?(?(1)b|c)",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(a)?(?(1)b|c)",
+     "xc"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?P<q>a)?(?(q)b|c)",
+     "xc"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?=(a+))a*b\\1",
+     "baaabac"
+    ],
+    "expected": {
+     "returns": [
+      3,
+      6
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=ab)c",
+     "abc"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<!a)b",
+     "ab b"
+    ],
+    "expected": {
+     "returns": [
+      3,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?>a+)ab",
+     "aaab"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "a++b",
+     "aaab"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "a*+a",
+     "aaa"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "a?+a",
+     "a"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "a{1,2}+a",
+     "aa"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "a{2}?",
+     "aaa"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{,2}b",
+     "aaab"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{,}b",
+     "aaab"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{1,}?",
+     "aaa"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{b",
+     "xa{b"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{}",
+     "a{}"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{1",
+     "a{1"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "a{1,b}",
+     "a{1,b}"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      6
+     ]
+    }
+   },
+   {
+    "args": [
+     "{1}",
+     "{1}"
+    ],
+    "expected": {
+     "returns": "nothing to repeat at position 0"
+    }
+   },
+   {
+    "args": [
+     "}",
+     "}"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "]",
+     "]"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[]a]+",
+     "x]a]"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "[^]a]",
+     "]ab"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[a-]+",
+     "-a-"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[-a]+",
+     "-a-"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[[:alpha:]]",
+     "l]"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "[[a]+",
+     "[[a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[a&&b]+",
+     "&b"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "[a--b]",
+     "."
+    ],
+    "expected": {
+     "returns": "bad character range a-- at position 1"
+    }
+   },
+   {
+    "args": [
+     "[a~~b]+",
+     "~"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\]\\-\\[]+",
+     "-[]"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\b]",
+     "\b"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\0]",
+     "\u0000"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\x41-\\x43]+",
+     "abcd"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\1]",
+     "\u0001"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\w.]+",
+     "é_9.~"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "[^\\W\\d]+",
+     "12ab"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\s\\S]+",
+     "a\nb"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[^\\s]+",
+     " \u001ca"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "[+--]+",
+     ",-+"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\x41\\u00e9\\U0001f600",
+     "aÉ😀"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\101\\060",
+     "A0"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\07",
+     "\u0007"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\0",
+     "\u0000"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\a\\f\\v\\t\\r\\n",
+     "\u0007\f\u000b\t\r\n"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      6
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\/\\-\\\"\\'\\ \\é\\#\\&\\~",
+     "/-\"' é#&~"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      9
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\bfoo\\b",
+     "a foo."
+    ],
+    "expected": {
+     "returns": [
+      2,
+      5
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\bé",
+     "aé é"
+    ],
+    "expected": {
+     "returns": [
+      3,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\Boo",
+     "foo"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\B",
+     "a"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "\\d+",
+     "x٣4"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\D",
+     "1a"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\s",
+     "\u001f"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\S",
+     " \u001fx"
+    ],
+    "expected": {
+     "returns": [
+      3,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\w+",
+     "‍é٣_"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\W",
+     "aé́"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?#note)a",
+     "ba"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "a|b|",
+     "c"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "args": [
+     "()",
+     "a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "args": [
+     "(|a)",
+     "a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?:a|b)+c",
+     "xabac"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      5
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?P<insert_id>i)x",
+     "ix"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "#a b&",
+     "#A B&"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      5
+     ]
+    }
+   },
+   {
+    "args": [
+     "i",
+     "ı"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "I",
+     "İ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ı",
+     "i"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[a-z]",
+     "İ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[h-j]",
+     "ı"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[^i]",
+     "ı"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "[ı]",
+     "I"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[İ-ı]",
+     "i"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ı",
+     "İ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[ſ]",
+     "s"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ﬀ",
+     "ﬀ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ω",
+     "Ω"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "θ",
+     "ϴ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ᲀ",
+     "в"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ΐ",
+     "ΐ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ﬅ",
+     "ﬆ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ǅ",
+     "ǆ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "Ꮝ",
+     "ꮝ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "å",
+     "Å"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ſ",
+     "S"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "k",
+     "K"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ß",
+     "ẞ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "ς",
+     "Σ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "µ",
+     "μ"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?i:i)",
+     "ı"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "é",
+     "É"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "\\u0131",
+     "I"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "[\\x69]",
+     "ı"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "𝔘",
+     "𝔘"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "",
+     "abc"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?i)",
+     ""
+    ],
+    "expected": {
+     "returns": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?i)(?m)^b",
+     "a\nb"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?#n)(?m)^b",
+     "a\nb"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?x) (?m)^b",
+     "a\nb"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "|(?i)a",
+     "a"
+    ],
+    "expected": {
+     "returns": "global flags not at the start of the expression at position 1"
+    }
+   },
+   {
+    "args": [
+     "((?i)a)",
+     "a"
+    ],
+    "expected": {
+     "returns": "global flags not at the start of the expression at position 1"
+    }
+   },
+   {
+    "args": [
+     "(?i)",
+     "a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?s-i:a)",
+     "A"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "(?-i:[a-z]i)",
+     "ai"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?-i:i)",
+     "ı"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "(?-i:[i])",
+     "ı"
+    ],
+    "expected": {
+     "returns": null
+    }
+   },
+   {
+    "args": [
+     "a(?=b)*",
+     "a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "a(?=b)+",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=(?=a)a)b",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?=(a))\\1",
+     "ba"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<!(?<=x)a)b",
+     "xab ab"
+    ],
+    "expected": {
+     "returns": [
+      5,
+      6
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=a|b)c",
+     "bc"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=(a))b",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(a|ab)(c|bcd)(d*)",
+     "abcd"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      4
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?:(?:a{2}){3})",
+     "aaaaaa"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      6
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?!x)*y",
+     "y"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=^|a)b",
+     "ab"
+    ],
+    "expected": {
+     "returns": "look-behind requires fixed-width pattern"
+    }
+   },
+   {
+    "args": [
+     "(?<=a+)b",
+     "ab"
+    ],
+    "expected": {
+     "returns": "look-behind requires fixed-width pattern"
+    }
+   },
+   {
+    "args": [
+     "(?<!a{2,3})b",
+     "ab"
+    ],
+    "expected": {
+     "returns": "look-behind requires fixed-width pattern"
+    }
+   },
+   {
+    "args": [
+     "(?<=a{2})b",
+     "aab"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=ab|cd)e",
+     "cde"
+    ],
+    "expected": {
+     "returns": [
+      2,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=(?:a|bc))d",
+     "ad"
+    ],
+    "expected": {
+     "returns": "look-behind requires fixed-width pattern"
+    }
+   },
+   {
+    "args": [
+     "(a+)(?<=\\1)b",
+     "ab"
+    ],
+    "expected": {
+     "returns": "look-behind requires fixed-width pattern"
+    }
+   },
+   {
+    "args": [
+     "(a)(?<=\\1)b",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=(a)\\1)b",
+     "ab"
+    ],
+    "expected": {
+     "returns": "cannot refer to group defined in the same lookbehind subpattern at position 9"
+    }
+   },
+   {
+    "args": [
+     "(?<=(a\\1))b",
+     "ab"
+    ],
+    "expected": {
+     "returns": "cannot refer to an open group at position 6"
+    }
+   },
+   {
+    "args": [
+     "(?<=(a)(?(1)b))c",
+     "abc"
+    ],
+    "expected": {
+     "returns": "cannot refer to group defined in the same lookbehind subpattern at position 12"
+    }
+   },
+   {
+    "args": [
+     "(a)(?<=(?(1)a))b",
+     "ab"
+    ],
+    "expected": {
+     "returns": "look-behind requires fixed-width pattern"
+    }
+   },
+   {
+    "args": [
+     "(a)(?<=(?(1)a|b))b",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=(?=a+)a)b",
+     "ab"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=a?)b[x",
+     "ab"
+    ],
+    "expected": {
+     "returns": "unterminated character set at position 8"
+    }
+   },
+   {
+    "args": [
+     "(?P<a>(?P=a))",
+     "a"
+    ],
+    "expected": {
+     "returns": "cannot refer to an open group at position 10"
+    }
+   },
+   {
+    "args": [
+     "(?(0)a)",
+     "a"
+    ],
+    "expected": {
+     "returns": "bad group number at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?(1)a|b|c)(d)",
+     "a"
+    ],
+    "expected": {
+     "returns": "conditional backref with more than two branches at position 8"
+    }
+   },
+   {
+    "args": [
+     "(?(2)a)(b)",
+     "b"
+    ],
+    "expected": {
+     "returns": "invalid group reference 2 at position 3"
+    }
+   },
+   {
+    "args": [
+     "(?(1)a|b)(c)",
+     "xbc"
+    ],
+    "expected": {
+     "returns": [
+      1,
+      3
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=)a",
+     "a"
+    ],
+    "expected": {
+     "returns": [
+      0,
+      1
+     ]
+    }
+   },
+   {
+    "args": [
+     "(?<=a*?)b",
+     "b"
+    ],
+    "expected": {
+     "returns": "look-behind requires fixed-width pattern"
+    }
+   },
+   {
+    "args": [
+     "\\Aa",
+     "ba"
+    ],
+    "expected": {
+     "returns": null
+    }
+   }
+  ]
+ }
+}
