@@ -1,5 +1,38 @@
 {
  "specs": {
+  "think": {
+   "description": "Use this tool to think through a problem step by step.\n\nWHEN TO USE: When you need to reason through a complex decision,\nplan an attack chain, or work through exploit logic without taking\nany action. This tool has NO side effects.\n\nArgs:\n    thought: Your reasoning/analysis",
+   "properties": {
+    "thought": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "thought"
+   ]
+  },
+  "analyze_objective_parallelism": {
+   "description": "Analyze an OPPLAN's objectives for parallel execution opportunities.\n\nWHEN TO USE: Before dispatching objectives to sub-agents. Identifies\nwhich objectives can run concurrently based on their dependency graph.\n\nArgs:\n    opplan_json: JSON string of the OPPLAN containing objectives with\n                 'id' and 'depends_on' fields.\n\nReturns:\n    JSON with parallel execution waves, estimated speedup, and\n    the dependency graph visualization.",
+   "properties": {
+    "opplan_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "opplan_json"
+   ]
+  },
+  "track_parallel_execution": {
+   "description": "Track the status of a parallel execution wave.\n\nWHEN TO USE: During parallel objective execution to monitor which\nobjectives in the current wave have completed.\n\nArgs:\n    wave_json: JSON with objective IDs and their statuses.",
+   "properties": {
+    "wave_json": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "wave_json"
+   ]
+  },
   "finish_engagement": {
    "description": "Complete the engagement with a structured final report.\n\nWHEN TO USE: Only when ALL testing is complete. This is the ONLY\nway to properly end an engagement. Will REFUSE to complete if:\n- Child agents are still active\n- Coverage has gaps\n- Attack chaining was not considered\n- Required report sections are empty\n\nArgs:\n    executive_summary: High-level summary for leadership\n    methodology: Testing methodology and scope\n    technical_analysis: Detailed technical findings analysis\n    recommendations: Prioritized remediation recommendations\n    attack_chaining_considered: Must be True — confirms you considered chaining findings\n    attack_chaining_notes: How you evaluated chaining confirmed findings",
    "properties": {
@@ -33,6 +66,688 @@
   }
  },
  "cases": [
+  {
+   "tool": "think",
+   "name": "any thought",
+   "args": {
+    "thought": "step by step"
+   },
+   "files": {},
+   "expected": {
+    "output": "Thought recorded. Continue with your next action.",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "invalid JSON",
+   "args": {
+    "opplan_json": "{"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "invalid JSON"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "not an object",
+   "args": {
+    "opplan_json": "[]"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "no objectives",
+   "args": {
+    "opplan_json": "{}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "no objectives found",
+     "waves": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "null objectives",
+   "args": {
+    "opplan_json": "{\"objectives\": null}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "no objectives found",
+     "waves": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "waves by dependency",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"C\", \"depends_on\": [\"A\", \"B\"], \"name\": \"last\"}, {\"id\": \"B\", \"depends_on\": [], \"name\": \"second\"}, {\"id\": \"A\", \"name\": \"first\"}, {\"id\": \"D\", \"depends_on\": [\"C\", \"A\", \"C\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 4,
+     "total_waves": 3,
+     "theoretical_speedup": "1.33x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "A",
+         "name": "first",
+         "depends_on": []
+        },
+        {
+         "id": "B",
+         "name": "second",
+         "depends_on": []
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": "C",
+         "name": "last",
+         "depends_on": [
+          "A",
+          "B"
+         ]
+        }
+       ]
+      },
+      {
+       "wave": 3,
+       "objectives": [
+        {
+         "id": "D",
+         "name": "D",
+         "depends_on": [
+          "A",
+          "C"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "cycle is broken at the first objective",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"X\", \"depends_on\": [\"Y\"]}, {\"id\": \"Y\", \"depends_on\": [\"X\"]}, {\"id\": \"Z\", \"depends_on\": [\"Y\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 3,
+     "total_waves": 3,
+     "theoretical_speedup": "1.0x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "X",
+         "name": "X",
+         "depends_on": [
+          "Y"
+         ]
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": "Y",
+         "name": "Y",
+         "depends_on": [
+          "X"
+         ]
+        }
+       ]
+      },
+      {
+       "wave": 3,
+       "objectives": [
+        {
+         "id": "Z",
+         "name": "Z",
+         "depends_on": [
+          "Y"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "unknown dependency",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"A\", \"depends_on\": [\"missing\"]}, {\"id\": \"B\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 2,
+     "total_waves": 2,
+     "theoretical_speedup": "1.0x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "B",
+         "name": "B",
+         "depends_on": []
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": "A",
+         "name": "A",
+         "depends_on": [
+          "missing"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "duplicate ids keep the last dependencies",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"A\", \"depends_on\": [], \"name\": \"one\"}, {\"id\": \"B\", \"depends_on\": []}, {\"id\": \"A\", \"depends_on\": [\"B\"], \"name\": \"two\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 3,
+     "total_waves": 2,
+     "theoretical_speedup": "1.5x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "B",
+         "name": "B",
+         "depends_on": []
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": "A",
+         "name": "one",
+         "depends_on": [
+          "B"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "missing id",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"name\": \"anonymous\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 1,
+     "total_waves": 1,
+     "theoretical_speedup": "1.0x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "",
+         "name": "",
+         "depends_on": []
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "numeric ids sort as numbers",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": 10}, {\"id\": 9}, {\"id\": 2, \"depends_on\": [9]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 3,
+     "total_waves": 2,
+     "theoretical_speedup": "1.5x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": 9,
+         "name": 9,
+         "depends_on": []
+        },
+        {
+         "id": 10,
+         "name": 10,
+         "depends_on": []
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": 2,
+         "name": 2,
+         "depends_on": [
+          9
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "mixed id types",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": 1}, {\"id\": \"A\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "text dependency is split into characters",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"A\"}, {\"id\": \"B\"}, {\"id\": \"C\", \"depends_on\": \"AB\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 3,
+     "total_waves": 2,
+     "theoretical_speedup": "1.5x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "A",
+         "name": "A",
+         "depends_on": []
+        },
+        {
+         "id": "B",
+         "name": "B",
+         "depends_on": []
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": "C",
+         "name": "C",
+         "depends_on": [
+          "A",
+          "B"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "speedup is rounded",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"A\"}, {\"id\": \"B\"}, {\"id\": \"C\"}, {\"id\": \"D\"}, {\"id\": \"E\", \"depends_on\": [\"A\"]}, {\"id\": \"F\", \"depends_on\": [\"E\"]}, {\"id\": \"G\", \"depends_on\": [\"F\"]}, {\"id\": \"H\", \"depends_on\": [\"F\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 8,
+     "total_waves": 4,
+     "theoretical_speedup": "2.0x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "A",
+         "name": "A",
+         "depends_on": []
+        },
+        {
+         "id": "B",
+         "name": "B",
+         "depends_on": []
+        },
+        {
+         "id": "C",
+         "name": "C",
+         "depends_on": []
+        },
+        {
+         "id": "D",
+         "name": "D",
+         "depends_on": []
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": "E",
+         "name": "E",
+         "depends_on": [
+          "A"
+         ]
+        }
+       ]
+      },
+      {
+       "wave": 3,
+       "objectives": [
+        {
+         "id": "F",
+         "name": "F",
+         "depends_on": [
+          "E"
+         ]
+        }
+       ]
+      },
+      {
+       "wave": 4,
+       "objectives": [
+        {
+         "id": "G",
+         "name": "G",
+         "depends_on": [
+          "F"
+         ]
+        },
+        {
+         "id": "H",
+         "name": "H",
+         "depends_on": [
+          "F"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "speedup rounds a repeating fraction",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"A\"}, {\"id\": \"B\"}, {\"id\": \"C\"}, {\"id\": \"D\", \"depends_on\": [\"A\"]}, {\"id\": \"E\", \"depends_on\": [\"D\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "total_objectives": 5,
+     "total_waves": 3,
+     "theoretical_speedup": "1.67x",
+     "waves": [
+      {
+       "wave": 1,
+       "objectives": [
+        {
+         "id": "A",
+         "name": "A",
+         "depends_on": []
+        },
+        {
+         "id": "B",
+         "name": "B",
+         "depends_on": []
+        },
+        {
+         "id": "C",
+         "name": "C",
+         "depends_on": []
+        }
+       ]
+      },
+      {
+       "wave": 2,
+       "objectives": [
+        {
+         "id": "D",
+         "name": "D",
+         "depends_on": [
+          "A"
+         ]
+        }
+       ]
+      },
+      {
+       "wave": 3,
+       "objectives": [
+        {
+         "id": "E",
+         "name": "E",
+         "depends_on": [
+          "D"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "numeric dependency",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": \"A\", \"depends_on\": 5}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "list id",
+   "args": {
+    "opplan_json": "{\"objectives\": [{\"id\": [\"A\"]}]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "analyze_objective_parallelism",
+   "name": "objective that is not an object",
+   "args": {
+    "opplan_json": "{\"objectives\": [\"A\"]}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "track_parallel_execution",
+   "name": "invalid JSON",
+   "args": {
+    "wave_json": "nope"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "error": "invalid JSON"
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "track_parallel_execution",
+   "name": "empty wave",
+   "args": {
+    "wave_json": "{}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "wave_complete": true,
+     "total": 0,
+     "completed": 0,
+     "failed": 0,
+     "running": 0,
+     "pending": 0,
+     "can_proceed_to_next_wave": true,
+     "failed_objectives": []
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "track_parallel_execution",
+   "name": "null objectives",
+   "args": {
+    "wave_json": "{\"objectives\": null}"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "track_parallel_execution",
+   "name": "not an object",
+   "args": {
+    "wave_json": "3"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "track_parallel_execution",
+   "name": "mixed statuses",
+   "args": {
+    "wave_json": "{\"objectives\": [{\"id\": \"A\", \"status\": \"completed\"}, {\"id\": \"B\", \"status\": \"failed\"}, {\"id\": \"C\", \"status\": \"running\"}, {\"id\": \"D\", \"status\": \"pending\"}, {\"id\": \"E\"}, {\"id\": \"F\", \"status\": \"skipped\"}, {\"status\": \"failed\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "wave_complete": false,
+     "total": 7,
+     "completed": 1,
+     "failed": 2,
+     "running": 1,
+     "pending": 2,
+     "can_proceed_to_next_wave": false,
+     "failed_objectives": [
+      "B",
+      null
+     ]
+    },
+    "files_after": {}
+   }
+  },
+  {
+   "tool": "track_parallel_execution",
+   "name": "finished wave",
+   "args": {
+    "wave_json": "{\"objectives\": [{\"id\": \"A\", \"status\": \"completed\"}, {\"id\": \"B\", \"status\": \"failed\"}]}"
+   },
+   "files": {},
+   "expected": {
+    "output": {
+     "wave_complete": true,
+     "total": 2,
+     "completed": 1,
+     "failed": 1,
+     "running": 0,
+     "pending": 0,
+     "can_proceed_to_next_wave": true,
+     "failed_objectives": [
+      "B"
+     ]
+    },
+    "files_after": {}
+   }
+  },
   {
    "tool": "finish_engagement",
    "name": "clean workspace",
