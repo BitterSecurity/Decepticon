@@ -3,6 +3,8 @@
 //! `skills.rs` keeps the catalog and `load_skill` on the filesystem. The graph
 //! search itself runs in the Skillogy service, which stays Python.
 
+pub mod builder;
+
 use std::sync::Arc;
 use std::time::Duration;
 

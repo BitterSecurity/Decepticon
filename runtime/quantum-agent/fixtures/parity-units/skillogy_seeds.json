@@ -1,0 +1,144 @@
+{
+ "cases": [
+  {
+   "name": "phases",
+   "file": "phases",
+   "yaml": "phases:\n  - {name: web, kill_chain_order: 1, kind: domain}\n",
+   "expected": {
+    "names": [
+     "web"
+    ]
+   }
+  },
+  {
+   "name": "not a mapping",
+   "file": "phases",
+   "yaml": "- a\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: expected YAML mapping at top level"
+   }
+  },
+  {
+   "name": "no list",
+   "file": "phases",
+   "yaml": "phases: 3\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: top-level 'phases' must be a list"
+   }
+  },
+  {
+   "name": "entry is not a mapping",
+   "file": "phases",
+   "yaml": "phases: [x]\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: each entry must be a mapping"
+   }
+  },
+  {
+   "name": "missing field",
+   "file": "phases",
+   "yaml": "phases:\n  - {name: web, kind: domain}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: missing required field 'kill_chain_order' in entry {'name': 'web', 'kind': 'domain'}"
+   }
+  },
+  {
+   "name": "unknown kind",
+   "file": "phases",
+   "yaml": "phases:\n  - {name: web, kill_chain_order: 1, kind: odd}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: phase 'web' has unknown kind 'odd' (expected tactic|domain|meta)"
+   }
+  },
+  {
+   "name": "duplicate",
+   "file": "phases",
+   "yaml": "phases:\n  - {name: web, kill_chain_order: 1, kind: domain}\n  - {name: web, kill_chain_order: 2, kind: meta}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: duplicate phase name 'web'"
+   }
+  },
+  {
+   "name": "asset types",
+   "file": "asset_types",
+   "yaml": "asset_types:\n  - {name: a, category: root}\n  - {name: 5, category: a, phases: reconnaissance}\n  - {name: c, category: a, phases: [osint]}\n",
+   "expected": {
+    "names": [
+     "a",
+     "5",
+     "c"
+    ]
+   }
+  },
+  {
+   "name": "asset without a category",
+   "file": "asset_types",
+   "yaml": "asset_types:\n  - {name: a}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: missing required field 'category' in entry {'name': 'a'}"
+   }
+  },
+  {
+   "name": "asset with an undeclared category",
+   "file": "asset_types",
+   "yaml": "asset_types:\n  - {name: a, category: b}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: asset type 'a' points at category 'b' which is not declared as an asset type"
+   }
+  },
+  {
+   "name": "asset with an unknown phase",
+   "file": "asset_types",
+   "yaml": "asset_types:\n  - {name: a, category: root, phases: [nope]}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: asset type 'a' references unknown phase 'nope'"
+   }
+  },
+  {
+   "name": "duplicate asset",
+   "file": "asset_types",
+   "yaml": "asset_types:\n  - {name: a, category: root}\n  - {name: a, category: root}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: duplicate asset type name 'a'"
+   }
+  },
+  {
+   "name": "mocs",
+   "file": "mocs",
+   "yaml": "mocs:\n  - {name: m, parent_phase: osint, description: d}\n",
+   "expected": {
+    "names": [
+     "m"
+    ]
+   }
+  },
+  {
+   "name": "moc with an unknown phase",
+   "file": "mocs",
+   "yaml": "mocs:\n  - {name: m, parent_phase: nope, description: d}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: MoC 'm' references unknown parent_phase 'nope'"
+   }
+  },
+  {
+   "name": "duplicate moc",
+   "file": "mocs",
+   "yaml": "mocs:\n  - {name: m, parent_phase: osint, description: d}\n  - {name: m, parent_phase: osint, description: d}\n",
+   "expected": {
+    "raises": "ValueError",
+    "message": "seed: duplicate MoC name 'm'"
+   }
+  }
+ ]
+}
