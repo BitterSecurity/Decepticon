@@ -539,8 +539,9 @@ mod tests {
             assert_eq!(calls, 0);
         }
 
-        let reader =
-            Arc::new(|_: &Path| panic!("wrong workspace must not read policy")) as PolicyReader;
+        let reader = Arc::new(|_: &Path| -> std::io::Result<Vec<u8>> {
+            panic!("wrong workspace must not read policy")
+        }) as PolicyReader;
         let (_, result, calls) = invoke_approved("/other", &digest, reader).await;
         assert!(result.contains("ROE_CONFIG_MISSING"));
         assert_eq!(calls, 0);
