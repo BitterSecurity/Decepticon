@@ -8,6 +8,11 @@ current behavior.
 
 ## Selection and role access
 
+Source Quantum mounts `DecepticonSkillsMiddleware` and reads SKILL.md files in
+process. It does not call `maybe_install_skillogy`. Source Compose `langgraph`
+does not depend on the Skillogy service.
+
+On the Python package path,
 [maybe_install_skillogy](../packages/decepticon/decepticon/middleware/skillogy.py)
 substitutes `SkillogyMiddleware` for an existing `SkillsMiddleware` in the
 assembled stack. It does not append knowledge tools to arbitrary middleware.

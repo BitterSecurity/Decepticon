@@ -16,11 +16,12 @@ It is **opt-in and off by default**: the slot factory returns nothing
 unless `DECEPTICON_HITL__ENABLED` is truthy, so default engagements never
 freeze waiting on a human.
 
-Source of record:
+Source of record for source Quantum:
+[`runtime/quantum-agent/src/hitl.rs`](../../runtime/quantum-agent/src/hitl.rs).
+The Python package path still uses
 [`middleware/hitl.py`](../../packages/decepticon/decepticon/middleware/hitl.py)
-(middleware, policy, transports) and
-[`agents/middleware_slots.py`](../../packages/decepticon/decepticon/agents/middleware_slots.py)
-(the opt-in slot factory).
+and
+[`agents/middleware_slots.py`](../../packages/decepticon/decepticon/agents/middleware_slots.py).
 
 ## Enabling it
 

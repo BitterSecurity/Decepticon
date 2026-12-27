@@ -17,7 +17,9 @@ LangChain/LangGraph/Deep Agents and runtime clients, not to avoid Pydantic.
 
 ## Source layout
 
-The Python packages use direct package directories, not a `src/` layout:
+Source Compose starts the Quantum server from `runtime/quantum-agent`. The Python
+packages remain for the published path and library use. Those Python packages
+use direct package directories, not a `src/` layout:
 
 ```text
 packages/
@@ -60,10 +62,12 @@ fourth application wheel. Node clients and the Go launcher live under `clients/`
 
 - Shared schemas and extension contracts go in core; keep framework-dependent
   implementations in `decepticon`.
-- Role/slot contracts are in `decepticon_core.contracts.slots`. Default slot
-  factories and assembly are framework code in `agents/middleware_slots.py` and
-  `agents/build.py`. Individual factories may add middleware beyond the slots;
-  a frozen count or old stack diagram is not the full runtime contract.
+- Role/slot contracts are in `decepticon_core.contracts.slots`. Source Quantum
+  assembly reads `runtime/quantum-agent/src/slots.rs` and `slot_contract.json`.
+  Python default slot factories and assembly are framework code in
+  `agents/middleware_slots.py` and `agents/build.py`. Individual factories may
+  add middleware beyond the slots. A frozen count or old stack diagram is not
+  the full runtime contract.
 - Runtime knowledge lives in `decepticon/skills/` and follows the
   [skill schema](skill-schema.md). Business processes live in the workflow catalog.
 - SDK public additions require deliberate re-exports and compatibility review.

@@ -88,7 +88,8 @@ Minimum Python version: **3.13**
    - `packages/decepticon/decepticon/agents/plugins/{name}.py` to demonstrate the community-plugin shape
    The file exposes a `create_{name}_agent()` factory.
 2. Follow the middleware stack pattern from an existing agent (e.g., `standard/recon.py`)
-3. Define the agent's skill sources in the `SkillsMiddleware` configuration
+3. Define the agent's skill sources. Source Quantum uses
+   `DecepticonSkillsMiddleware`. The Python package path uses `SkillsMiddleware`.
 4. **Subagents only**: add a module-level `SUBAGENT_SPEC = SubAgentSpec(...)`
    declaring `parent_agents=(...)`, `bundle=...`, and `priority=...`. Register
    it under `[project.entry-points."decepticon.subagents"]` in `packages/decepticon/pyproject.toml`.

@@ -229,7 +229,9 @@ anonymization.
 
 ## How it is sent
 
-Events are **batched, gzipped, and sent best-effort** to the gateway over HTTPS.
+Events are **batched and sent best-effort** as raw JSON to the gateway over HTTPS.
+The Python and Rust exporters post `application/json`. The gateway requires that
+content type.
 Failures (offline, gateway down) are silently dropped — telemetry never blocks
 or breaks an engagement. The gateway holds the analytics backend credential, so
 the OSS client only ever knows the public endpoint URL.

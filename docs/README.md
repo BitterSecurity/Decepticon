@@ -44,8 +44,10 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 | `packages/decepticon-core/` | Shared types and contracts |
 | `packages/decepticon/` | Agent framework, tools, runtime knowledge, workflow catalog |
 | `packages/decepticon-sdk/` | Client SDK |
+| `runtime/quantum-agent/` | Quantum Agent server, `work_server`, and MCP binary |
 | `clients/launcher/` | Installed Go launcher |
 | `clients/cli/` | Interactive Ink terminal UI |
+| `clients/desktop/` | Tauri work shell; not in the OSS installer |
 | `clients/shared/` | Shared client libraries |
 | `skills/` | External coding-agent wrapper skills; separate from runtime Skillogy knowledge |
 | `benchmark/` | Benchmarks, including the canonical `benchmark.terminal_bench` adapter |

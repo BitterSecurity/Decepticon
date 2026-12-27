@@ -12,9 +12,13 @@ declaration order; a role only instantiates the slots in its
 guards, with role-specific slots and optional HITL. The safety-critical set
 is defined in code; plugins cannot silently replace those slots.
 
-Source of record:
-[`contracts/slots.py`](../../packages/decepticon-core/decepticon_core/contracts/slots.py)
-(slot enum, `SAFETY_CRITICAL_SLOTS`, `_BASE_SLOTS`),
+Source of record for source Quantum:
+[`runtime/quantum-agent/src/slots.rs`](../../runtime/quantum-agent/src/slots.rs),
+[`slot_contract.json`](../../runtime/quantum-agent/slot_contract.json),
+[`hitl.rs`](../../runtime/quantum-agent/src/hitl.rs), and
+[`budget.rs`](../../runtime/quantum-agent/src/budget.rs).
+The Python package path still uses
+[`contracts/slots.py`](../../packages/decepticon-core/decepticon_core/contracts/slots.py),
 [`middleware/hitl.py`](../../packages/decepticon/decepticon/middleware/hitl.py),
 and
 [`middleware/budget.py`](../../packages/decepticon/decepticon/middleware/budget.py).
@@ -35,16 +39,19 @@ and
 `SAFETY_CRITICAL_SLOTS` lists the slots a plugin can only replace or
 disable when `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` is set: engagement
 context, RoE enforcement, untrusted-output, prompt-injection shield,
-sandbox notification, opscontrol notification, and HITL approval. The gate exists so an
-accidentally-installed plugin cannot silently subvert the safety story.
+sandbox notification, opscontrol notification, and HITL approval. That gate
+is on the Python package path. Source Quantum has no
+`DECEPTICON_ALLOW_SAFETY_OVERRIDES` reference. The gate exists so an
+accidentally installed plugin cannot silently subvert the safety story.
 `DECEPTICON_ALLOW_SAFETY_OVERRIDES` is documented in the
 [library-usage](../library-usage.md) and
 [plugin-author-guide](../plugin-author-guide.md) docs.
 
 ## Environment variables
 
-These runtime-guard knobs are otherwise undocumented; their defaults are
-read in `budget.py` and the audit sink.
+These runtime-guard knobs are otherwise undocumented. Source Quantum reads the
+budget defaults in `runtime/quantum-agent/src/budget.rs`. The Python package
+path reads them in `budget.py` and the audit sink.
 
 ### Budget
 
