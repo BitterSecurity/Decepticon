@@ -3,7 +3,7 @@
 use std::os::fd::{AsFd, BorrowedFd};
 use std::time::{Duration, Instant};
 
-use rustix::event::{PollFd, PollFlags, poll};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::{Errno, read, write};
 use rustix::termios::{OptionalActions, Termios, tcgetattr, tcsetattr};
 
@@ -42,6 +42,7 @@ impl Drop for RawMode<'_> {
 
 fn ask(terminal: BorrowedFd<'_>, timeout: Duration) -> Result<bool, Errno> {
     let _raw = RawMode::enter(terminal)?;
+    check_waiting(terminal)?;
     let deadline = Instant::now() + timeout;
     write_all(terminal, QUERY)?;
     let mut reply = Reply::default();
@@ -59,6 +60,17 @@ fn ask(terminal: BorrowedFd<'_>, timeout: Duration) -> Result<bool, Errno> {
             return Ok(verdict);
         }
     }
+}
+
+/// macOS cannot wait for `/dev/tty`, and a read there might never return. The
+/// question must not be sent then, or its answer would become a key press.
+fn check_waiting(terminal: BorrowedFd<'_>) -> Result<(), Errno> {
+    let mut files = [PollFd::from_borrowed_fd(terminal, PollFlags::IN)];
+    poll(&mut files, Some(&Timespec::default()))?;
+    if files[0].revents().contains(PollFlags::NVAL) {
+        return Err(Errno::NOTSUP);
+    }
+    Ok(())
 }
 
 fn write_all(terminal: BorrowedFd<'_>, mut bytes: &[u8]) -> Result<(), Errno> {

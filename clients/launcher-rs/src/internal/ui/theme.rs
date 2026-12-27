@@ -64,6 +64,7 @@ pub fn decepticon_theme(is_dark: bool) -> Styles {
 
 fn paint(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
     let strong = |style: Style| style.foreground(ramp.focus).bold(true);
+    let field = paint_options(field, ramp);
     let mut input = field.input;
     input.text = input.text.foreground(ramp.text).background(ramp.surface);
     input.placeholder = input
@@ -75,31 +76,6 @@ fn paint(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
         base: field.base.foreground(ramp.text),
         title: field.title.foreground(ramp.text).bold(true),
         description: field.description.foreground(ramp.muted),
-        // The option under the cursor has a background of its own. It stays
-        // legible when the terminal's background was detected wrongly.
-        selected_option: strong(field.selected_option).background(ramp.raised),
-        // Also the look of an option under the cursor that is not checked.
-        // The terminal's own background would show without another one.
-        unselected_option: field
-            .unselected_option
-            .foreground(ramp.text)
-            .background(ramp.surface),
-        selected_prefix: field
-            .selected_prefix
-            .foreground(ramp.focus)
-            .background(ramp.raised),
-        unselected_prefix: field
-            .unselected_prefix
-            .foreground(ramp.muted)
-            .background(ramp.surface),
-        select_selector: field
-            .select_selector
-            .foreground(ramp.focus)
-            .background(ramp.surface),
-        multi_select_selector: field
-            .multi_select_selector
-            .foreground(ramp.focus)
-            .background(ramp.surface),
         error_indicator: strong(field.error_indicator),
         error_message: strong(field.error_message),
         input,
@@ -118,6 +94,24 @@ fn paint(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
             .foreground(ramp.text)
             .border_foreground(ramp.border),
         note_title: strong(field.note_title),
+        ..field
+    }
+}
+
+/// Every part of an option has a background of its own. It stays legible when
+/// the terminal's background was detected wrongly.
+fn paint_options(field: FieldStyles, ramp: &Ramp) -> FieldStyles {
+    let on_surface = |style: Style, color| style.foreground(color).background(ramp.surface);
+    let on_raised = |style: Style| style.foreground(ramp.focus).background(ramp.raised);
+    FieldStyles {
+        selected_option: on_raised(field.selected_option).bold(true),
+        // Also the look of an option under the cursor that is not checked.
+        unselected_option: on_surface(field.unselected_option, ramp.text),
+        selected_prefix: on_raised(field.selected_prefix),
+        unselected_prefix: on_surface(field.unselected_prefix, ramp.muted),
+        select_selector: on_surface(field.select_selector, ramp.focus),
+        multi_select_selector: on_surface(field.multi_select_selector, ramp.focus),
+        ..field
     }
 }
 
