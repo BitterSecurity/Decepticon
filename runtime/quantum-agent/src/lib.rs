@@ -51,6 +51,7 @@ pub mod search;
 pub mod skill_audit;
 pub mod skills;
 pub mod slots;
+pub mod steering;
 pub mod step_budget;
 pub mod subagent_transcript;
 pub mod time_window;

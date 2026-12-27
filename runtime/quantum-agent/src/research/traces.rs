@@ -81,7 +81,7 @@ fn python_split(value: &str) -> impl Iterator<Item = &str> {
     value.split(python_isspace).filter(|part| !part.is_empty())
 }
 
-fn python_ensure_ascii(encoded: &str) -> String {
+pub(crate) fn python_ensure_ascii(encoded: &str) -> String {
     let mut out = String::with_capacity(encoded.len());
     for ch in encoded.chars() {
         if ch == '\u{007F}' {

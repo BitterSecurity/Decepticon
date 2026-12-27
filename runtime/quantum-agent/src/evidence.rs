@@ -682,7 +682,7 @@ fn stringify(value: &Value) -> String {
     }
 }
 
-fn python_repr(value: &Value) -> String {
+pub(crate) fn python_repr(value: &Value) -> String {
     match value {
         Value::Null => "None".into(),
         Value::Bool(true) => "True".into(),
@@ -754,7 +754,7 @@ fn python_fixed_float(mantissa: &str, exp: i32) -> String {
     }
 }
 
-fn python_repr_str(text: &str) -> String {
+pub(crate) fn python_repr_str(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
     } else {
