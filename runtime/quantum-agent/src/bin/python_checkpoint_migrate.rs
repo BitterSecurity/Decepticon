@@ -19,187 +19,80 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+#[derive(Clone, Debug, PartialEq)]
+enum PickleValue {
+    None,
+    Bool(bool),
+    I64(i64),
+    Int(String),
+    F64(f64),
+    Bytes(Vec<u8>),
+    String(String),
+    List(Vec<PickleValue>),
+    Tuple(Vec<PickleValue>),
+    Set(BTreeSet<HashableValue>),
+    FrozenSet(BTreeSet<HashableValue>),
+    Dict(BTreeMap<HashableValue, PickleValue>),
+    Global(String, String),
+}
+
+#[derive(Clone, Debug)]
+enum HashableValue {
+    None,
+    Bool(bool),
+    I64(i64),
+    Int(String),
+    F64(f64),
+    Bytes(Vec<u8>),
+    String(String),
+    Tuple(Vec<HashableValue>),
+    FrozenSet(BTreeSet<HashableValue>),
+}
+
+impl PartialEq for HashableValue {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == std::cmp::Ordering::Equal
+    }
+}
+impl Eq for HashableValue {}
+impl PartialOrd for HashableValue {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Ord for HashableValue {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        fn rank(value: &HashableValue) -> u8 {
+            match value {
+                HashableValue::None => 0,
+                HashableValue::Bool(_) => 1,
+                HashableValue::I64(_) | HashableValue::Int(_) => 2,
+                HashableValue::F64(_) => 3,
+                HashableValue::Bytes(_) => 4,
+                HashableValue::String(_) => 5,
+                HashableValue::Tuple(_) => 6,
+                HashableValue::FrozenSet(_) => 7,
+            }
+        }
+        match (self, other) {
+            (Self::None, Self::None) => std::cmp::Ordering::Equal,
+            (Self::Bool(a), Self::Bool(b)) => a.cmp(b),
+            (Self::I64(a), Self::I64(b)) => a.cmp(b),
+            (Self::I64(a), Self::Int(b)) => a.to_string().cmp(b),
+            (Self::Int(a), Self::I64(b)) => a.cmp(&b.to_string()),
+            (Self::Int(a), Self::Int(b)) => a.cmp(b),
+            (Self::F64(a), Self::F64(b)) => a.total_cmp(b),
+            (Self::Bytes(a), Self::Bytes(b)) => a.cmp(b),
+            (Self::String(a), Self::String(b)) => a.cmp(b),
+            (Self::Tuple(a), Self::Tuple(b)) => a.cmp(b),
+            (Self::FrozenSet(a), Self::FrozenSet(b)) => a.cmp(b),
+            _ => rank(self).cmp(&rank(other)),
+        }
+    }
+}
+
 const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,migrate} SOURCE [TARGET]";
 const OPS: &str = ".langgraph_ops.pckl";
-const DECODER: &str = r#""""Decode a copied Python .langgraph_api store. Writes JSON to stdout. Never writes SOURCE."""
-
-from __future__ import annotations
-
-import base64
-import json
-import pickle
-import sys
-from datetime import date, datetime
-from pathlib import Path
-
-from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-
-
-def iso(value: object) -> str:
-    if isinstance(value, datetime):
-        return value.isoformat()
-    if isinstance(value, date):
-        return value.isoformat()
-    if value is None:
-        return ""
-    return str(value)
-
-
-def jsonable(value: object) -> object:
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    if isinstance(value, datetime):
-        return value.isoformat()
-    if isinstance(value, date):
-        return value.isoformat()
-    if isinstance(value, dict):
-        return {str(key): jsonable(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [jsonable(item) for item in value]
-    dump = getattr(value, "model_dump", None)
-    if callable(dump):
-        try:
-            return jsonable(dump(mode="json"))
-        except TypeError:
-            return jsonable(dump())
-    as_dict = getattr(value, "dict", None)
-    if callable(as_dict):
-        return jsonable(as_dict())
-    return str(value)
-
-
-def typed_pair(value: object) -> tuple[str, bytes]:
-    if not isinstance(value, tuple) or len(value) != 2:
-        raise ValueError("typed checkpoint value is not a (kind, bytes) pair")
-    kind, data = value
-    if not isinstance(kind, str) or not isinstance(data, (bytes, bytearray)):
-        raise ValueError("typed checkpoint value has the wrong kinds")
-    return kind, bytes(data)
-
-
-def load_pickle(path: Path) -> object:
-    return pickle.loads(path.read_bytes())
-
-
-def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: decode.py COPY_DIR", file=sys.stderr)
-        return 2
-    root = Path(sys.argv[1])
-    serde = JsonPlusSerializer()
-    storage = load_pickle(root / ".langgraph_checkpoint.1.pckl")
-    writes = load_pickle(root / ".langgraph_checkpoint.2.pckl")
-    blobs = load_pickle(root / ".langgraph_checkpoint.3.pckl")
-    ops = load_pickle(root / ".langgraph_ops.pckl")
-    if not isinstance(storage, dict) or not isinstance(ops, dict):
-        raise ValueError("store pickles have the wrong shape")
-    threads_in = ops.get("threads") or []
-    if not isinstance(threads_in, list):
-        raise ValueError("ops threads is not a list")
-    writes_map = writes if isinstance(writes, dict) else {}
-    blobs_map = blobs if isinstance(blobs, dict) else {}
-    out_threads = []
-    for record in threads_in:
-        if not isinstance(record, dict) or not record.get("thread_id"):
-            out_threads.append(
-                {
-                    "thread_id": "",
-                    "status": "malformed",
-                    "created_at": "",
-                    "updated_at": "",
-                    "state_updated_at": "",
-                    "metadata": {},
-                    "config": {},
-                    "values": None,
-                    "interrupts": None,
-                    "error": None,
-                    "checkpoints": [],
-                    "pending_writes": False,
-                    "messages_readable": False,
-                }
-            )
-            continue
-        thread_id = str(record["thread_id"])
-        ns_map = storage.get(thread_id) or {}
-        checkpoints = []
-        pending_writes = False
-        messages_readable = False
-        if isinstance(ns_map, dict):
-            for ns, ck_map in ns_map.items():
-                if not isinstance(ck_map, dict):
-                    continue
-                for checkpoint_id, packed in ck_map.items():
-                    if not isinstance(packed, tuple) or len(packed) != 3:
-                        continue
-                    ck_typed, meta_typed, parent = packed
-                    checkpoint = serde.loads_typed(typed_pair(ck_typed))
-                    metadata = serde.loads_typed(typed_pair(meta_typed))
-                    channel_blobs = {}
-                    versions = {}
-                    if isinstance(checkpoint, dict):
-                        versions = checkpoint.get("channel_versions") or {}
-                    if isinstance(versions, dict):
-                        for channel, version in versions.items():
-                            key = (thread_id, ns, channel, version)
-                            packed_blob = blobs_map.get(key)
-                            if packed_blob is None:
-                                continue
-                            kind, data = typed_pair(packed_blob)
-                            channel_blobs[str(channel)] = {
-                                "version": str(version),
-                                "kind": kind,
-                                "data_b64": base64.b64encode(data).decode("ascii"),
-                            }
-                            if channel == "messages":
-                                try:
-                                    loaded = serde.loads_typed((kind, data))
-                                    messages_readable = isinstance(loaded, list)
-                                except (TypeError, ValueError, KeyError, AttributeError):
-                                    messages_readable = False
-                    write_key = (thread_id, ns, checkpoint_id)
-                    if writes_map.get(write_key):
-                        pending_writes = True
-                    checkpoints.append(
-                        {
-                            "ns": "" if ns is None else str(ns),
-                            "checkpoint_id": str(checkpoint_id),
-                            "parent_checkpoint_id": None if parent is None else str(parent),
-                            "checkpoint": jsonable(checkpoint),
-                            "metadata": jsonable(metadata) if isinstance(metadata, dict) else {},
-                            "blobs": channel_blobs,
-                        }
-                    )
-        values = record.get("values")
-        out_threads.append(
-            {
-                "thread_id": thread_id,
-                "status": str(record.get("status") or ""),
-                "created_at": iso(record.get("created_at")),
-                "updated_at": iso(record.get("updated_at")),
-                "state_updated_at": iso(record.get("state_updated_at")),
-                "metadata": jsonable(record.get("metadata") or {}),
-                "config": jsonable(record.get("config") or {}),
-                "values": None if values is None else jsonable(values),
-                "interrupts": None
-                if record.get("interrupts") is None
-                else jsonable(record.get("interrupts")),
-                "error": None if record.get("error") is None else jsonable(record.get("error")),
-                "checkpoints": checkpoints,
-                "pending_writes": pending_writes,
-                "messages_readable": messages_readable,
-            }
-        )
-    json.dump({"threads": out_threads}, sys.stdout, separators=(",", ":"))
-    return 0
-
-
-if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, ImportError, pickle.UnpicklingError) as error:
-        print(f"decode failed: {error}", file=sys.stderr)
-        raise SystemExit(1)
-"#;
 
 const QUANTUM_KEYS: &[&str] = &[
     "messages",
@@ -637,31 +530,935 @@ impl Drop for WorkDir {
     }
 }
 
-fn python() -> OsString {
-    std::env::var_os("PYTHON_CHECKPOINT_MIGRATE_PYTHON").unwrap_or_else(|| "python3".into())
+fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
+    let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
+    let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
+    let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
+    let ops = load_pickle(&work.source.join(OPS))?;
+    let storage =
+        pickle_dict(&storage).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
+    let ops =
+        pickle_dict(&ops).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
+    let threads_in = match dict_get(ops, "threads") {
+        None | Some(PickleValue::None) => &[][..],
+        Some(PickleValue::List(items)) => items.as_slice(),
+        Some(_) => return Err(decode_error("ops threads is not a list")),
+    };
+    let writes_map = pickle_dict(&writes);
+    let blobs_map = pickle_dict(&blobs);
+    let mut threads = Vec::new();
+    for record in threads_in {
+        threads.push(decode_thread(record, storage, writes_map, blobs_map)?);
+    }
+    Ok(DecodedStore { threads })
 }
 
-fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
-    let script = work.root.join("decode.py");
-    fs::write(&script, DECODER)?;
-    let output = Command::new(python())
-        .arg(&script)
-        .arg(&work.source)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| {
-            io::Error::other(format!(
-                "Python decoder is required (set PYTHON_CHECKPOINT_MIGRATE_PYTHON): {error}"
-            ))
-        })?;
-    if !output.status.success() {
-        return Err(io::Error::other(format!(
-            "decode failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+fn decode_thread(
+    record: &PickleValue,
+    storage: &BTreeMap<HashableValue, PickleValue>,
+    writes_map: Option<&BTreeMap<HashableValue, PickleValue>>,
+    blobs_map: Option<&BTreeMap<HashableValue, PickleValue>>,
+) -> io::Result<DecodedThread> {
+    let Some(record) = pickle_dict(record) else {
+        return Ok(malformed_thread());
+    };
+    let Some(thread_id) = dict_get(record, "thread_id").and_then(pickle_truthy_string) else {
+        return Ok(malformed_thread());
+    };
+    let mut checkpoints = Vec::new();
+    let mut pending_writes = false;
+    let mut messages_readable = false;
+    if let Some(ns_map) = dict_get_value(storage, &thread_id).and_then(pickle_dict) {
+        for (ns, ck_map) in ns_map {
+            let Some(ck_map) = pickle_dict(ck_map) else {
+                continue;
+            };
+            for (checkpoint_id, packed) in ck_map {
+                let PickleValue::Tuple(parts) = packed else {
+                    continue;
+                };
+                if parts.len() != 3 {
+                    continue;
+                }
+                let checkpoint = loads_typed(&parts[0])?;
+                let metadata = loads_typed(&parts[1])?;
+                let mut channel_blobs = BTreeMap::new();
+                if let Some(versions) = checkpoint
+                    .get("channel_versions")
+                    .and_then(Value::as_object)
+                {
+                    for (channel, version) in versions {
+                        let key = blob_key(&thread_id, ns, channel, version);
+                        let Some(packed_blob) = blobs_map.and_then(|map| map.get(&key)) else {
+                            continue;
+                        };
+                        let (kind, data) = typed_pair(packed_blob)?;
+                        channel_blobs.insert(
+                            channel.clone(),
+                            DecodedBlob {
+                                version: json_text(version),
+                                kind: kind.clone(),
+                                data_b64: base64::engine::general_purpose::STANDARD.encode(&data),
+                            },
+                        );
+                        if channel == "messages" {
+                            messages_readable =
+                                matches!(loads_typed_parts(&kind, &data), Ok(Value::Array(_)));
+                        }
+                    }
+                }
+                let write_key = write_key(&thread_id, ns, checkpoint_id);
+                if writes_map
+                    .and_then(|map| map.get(&write_key))
+                    .is_some_and(pickle_truthy)
+                {
+                    pending_writes = true;
+                }
+                checkpoints.push(DecodedCheckpoint {
+                    ns: ns_text(ns),
+                    checkpoint_id: hashable_text(checkpoint_id),
+                    parent_checkpoint_id: parent_id(&parts[2]),
+                    checkpoint,
+                    metadata: if metadata.is_object() {
+                        metadata
+                    } else {
+                        json!({})
+                    },
+                    blobs: channel_blobs,
+                });
+            }
+        }
     }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| io::Error::other(format!("decode produced invalid JSON: {error}")))
+    let metadata = match dict_get(record, "metadata") {
+        None | Some(PickleValue::None) => Map::new(),
+        Some(value) => match jsonable(value)? {
+            Value::Object(map) => map,
+            _ => return Err(decode_error("thread metadata is not an object")),
+        },
+    };
+    Ok(DecodedThread {
+        thread_id,
+        status: dict_get(record, "status")
+            .map(pickle_status)
+            .unwrap_or_default(),
+        created_at: iso_field(dict_get(record, "created_at"))?,
+        updated_at: iso_field(dict_get(record, "updated_at"))?,
+        state_updated_at: iso_field(dict_get(record, "state_updated_at"))?,
+        metadata,
+        config: jsonable(
+            dict_get(record, "config").unwrap_or(&PickleValue::Dict(BTreeMap::new())),
+        )?,
+        values: optional_json(dict_get(record, "values"))?,
+        interrupts: optional_json(dict_get(record, "interrupts"))?,
+        error: optional_json(dict_get(record, "error"))?,
+        checkpoints,
+        pending_writes,
+        messages_readable,
+    })
+}
+
+fn malformed_thread() -> DecodedThread {
+    DecodedThread {
+        thread_id: String::new(),
+        status: "malformed".to_owned(),
+        created_at: String::new(),
+        updated_at: String::new(),
+        state_updated_at: String::new(),
+        metadata: Map::new(),
+        config: json!({}),
+        values: None,
+        interrupts: None,
+        error: None,
+        checkpoints: Vec::new(),
+        pending_writes: false,
+        messages_readable: false,
+    }
+}
+
+fn unpickle(data: &[u8]) -> Result<PickleValue, String> {
+    let mut reader = PickleReader {
+        data,
+        i: 0,
+        stack: Vec::new(),
+        marks: Vec::new(),
+        memo: BTreeMap::new(),
+    };
+    reader.run()
+}
+
+struct PickleReader<'a> {
+    data: &'a [u8],
+    i: usize,
+    stack: Vec<PickleValue>,
+    marks: Vec<usize>,
+    memo: BTreeMap<u32, PickleValue>,
+}
+
+impl<'a> PickleReader<'a> {
+    fn run(&mut self) -> Result<PickleValue, String> {
+        loop {
+            let op = self.u8()?;
+            match op {
+                b'\x80' => {
+                    let _proto = self.u8()?;
+                }
+                b'\x95' => {
+                    let _len = self.u64()?;
+                }
+                b'.' => return self.pop(),
+                b'(' => self.marks.push(self.stack.len()),
+                b'N' => self.stack.push(PickleValue::None),
+                b'\x88' => self.stack.push(PickleValue::Bool(true)),
+                b'\x89' => self.stack.push(PickleValue::Bool(false)),
+                b'K' => {
+                    let value = self.u8()? as i64;
+                    self.stack.push(PickleValue::I64(value));
+                }
+                b'M' => {
+                    let value = self.u16()? as i64;
+                    self.stack.push(PickleValue::I64(value));
+                }
+                b'J' => {
+                    let value = self.i32()? as i64;
+                    self.stack.push(PickleValue::I64(value));
+                }
+                b'\x8a' => {
+                    let n = self.u8()? as usize;
+                    let bytes = self.take(n)?.to_vec();
+                    self.stack.push(pickle_int(&bytes));
+                }
+                b'\x8b' => {
+                    let n = self.i32()? as usize;
+                    let bytes = self.take(n)?.to_vec();
+                    self.stack.push(pickle_int(&bytes));
+                }
+                b'G' => {
+                    let bytes = self.array8()?;
+                    self.stack.push(PickleValue::F64(f64::from_be_bytes(bytes)));
+                }
+                b'X' => {
+                    let n = self.u32()? as usize;
+                    let text = self.utf8(n)?;
+                    self.stack.push(PickleValue::String(text));
+                }
+                b'\x8c' => {
+                    let n = self.u8()? as usize;
+                    let text = self.utf8(n)?;
+                    self.stack.push(PickleValue::String(text));
+                }
+                b'\x8d' => {
+                    let n = self.u64()? as usize;
+                    let text = self.utf8(n)?;
+                    self.stack.push(PickleValue::String(text));
+                }
+                b'C' => {
+                    let n = self.u8()? as usize;
+                    let bytes = self.take(n)?.to_vec();
+                    self.stack.push(PickleValue::Bytes(bytes));
+                }
+                b'B' => {
+                    let n = self.u32()? as usize;
+                    let bytes = self.take(n)?.to_vec();
+                    self.stack.push(PickleValue::Bytes(bytes));
+                }
+                b'\x8e' => {
+                    let n = self.u64()? as usize;
+                    let bytes = self.take(n)?.to_vec();
+                    self.stack.push(PickleValue::Bytes(bytes));
+                }
+                b'U' => {
+                    let n = self.u8()? as usize;
+                    let text = latin1(self.take(n)?);
+                    self.stack.push(PickleValue::String(text));
+                }
+                b'T' => {
+                    let n = self.i32()? as usize;
+                    let text = latin1(self.take(n)?);
+                    self.stack.push(PickleValue::String(text));
+                }
+                b')' => self.stack.push(PickleValue::Tuple(Vec::new())),
+                b'\x85' => {
+                    let a = self.pop()?;
+                    self.stack.push(PickleValue::Tuple(vec![a]));
+                }
+                b'\x86' => {
+                    let b = self.pop()?;
+                    let a = self.pop()?;
+                    self.stack.push(PickleValue::Tuple(vec![a, b]));
+                }
+                b'\x87' => {
+                    let c = self.pop()?;
+                    let b = self.pop()?;
+                    let a = self.pop()?;
+                    self.stack.push(PickleValue::Tuple(vec![a, b, c]));
+                }
+                b't' => {
+                    let items = self.pop_mark()?;
+                    self.stack.push(PickleValue::Tuple(items));
+                }
+                b']' => self.stack.push(PickleValue::List(Vec::new())),
+                b'a' => {
+                    let item = self.pop()?;
+                    match self.stack.last_mut() {
+                        Some(PickleValue::List(items)) => items.push(item),
+                        _ => return Err("APPEND without list".into()),
+                    }
+                }
+                b'e' => {
+                    let items = self.pop_mark()?;
+                    match self.stack.last_mut() {
+                        Some(PickleValue::List(list)) => list.extend(items),
+                        _ => return Err("APPENDS without list".into()),
+                    }
+                }
+                b'}' => self.stack.push(PickleValue::Dict(BTreeMap::new())),
+                b's' => {
+                    let value = self.pop()?;
+                    let key = self.pop()?;
+                    self.set_item(key, value)?;
+                }
+                b'u' => {
+                    let items = self.pop_mark()?;
+                    if items.len() % 2 != 0 {
+                        return Err("SETITEMS needs pairs".into());
+                    }
+                    let mut pairs = items.into_iter();
+                    while let (Some(key), Some(value)) = (pairs.next(), pairs.next()) {
+                        self.set_item(key, value)?;
+                    }
+                }
+                b'\x8f' => self.stack.push(PickleValue::Set(BTreeSet::new())),
+                b'\x90' => {
+                    let items = self.pop_mark()?;
+                    match self.stack.last_mut() {
+                        Some(PickleValue::Set(set)) => {
+                            for item in items {
+                                set.insert(pickle_hashable(item)?);
+                            }
+                        }
+                        _ => return Err("ADDITEMS without set".into()),
+                    }
+                }
+                b'\x91' => {
+                    let items = self.pop_mark()?;
+                    let mut set = BTreeSet::new();
+                    for item in items {
+                        set.insert(pickle_hashable(item)?);
+                    }
+                    self.stack.push(PickleValue::FrozenSet(set));
+                }
+                b'q' => {
+                    let id = self.u8()? as u32;
+                    self.memoize(id)?;
+                }
+                b'r' => {
+                    let id = self.u32()?;
+                    self.memoize(id)?;
+                }
+                b'\x94' => {
+                    let id = self.memo.len() as u32;
+                    self.memoize(id)?;
+                }
+                b'h' => {
+                    let id = self.u8()? as u32;
+                    self.stack.push(self.memo_get(id)?);
+                }
+                b'j' => {
+                    let id = self.u32()?;
+                    self.stack.push(self.memo_get(id)?);
+                }
+                b'c' => {
+                    let module = self.line()?;
+                    let name = self.line()?;
+                    self.stack.push(PickleValue::Global(module, name));
+                }
+                b'\x93' => {
+                    let name = self.pop_string()?;
+                    let module = self.pop_string()?;
+                    self.stack.push(PickleValue::Global(module, name));
+                }
+                b'R' => {
+                    let args = self.pop()?;
+                    let callable = self.pop()?;
+                    self.stack.push(reduce_global(callable, args)?);
+                }
+                b'\x81' => {
+                    let _args = self.pop()?;
+                    let class = self.pop()?;
+                    self.stack.push(class);
+                }
+                b'b' => {
+                    let state = self.pop()?;
+                    let inst = self.pop()?;
+                    self.stack.push(apply_build(inst, state));
+                }
+                b'0' => {
+                    self.pop()?;
+                }
+                b'2' => {
+                    let top = self.stack.last().cloned().ok_or("DUP empty")?;
+                    self.stack.push(top);
+                }
+                other => return Err(format!("unsupported pickle opcode {other:#04x}")),
+            }
+        }
+    }
+
+    fn set_item(&mut self, key: PickleValue, value: PickleValue) -> Result<(), String> {
+        let key = pickle_hashable(key)?;
+        match self.stack.last_mut() {
+            Some(PickleValue::Dict(map)) => {
+                map.insert(key, value);
+                Ok(())
+            }
+            _ => Err("SETITEM without dict".into()),
+        }
+    }
+
+    fn memoize(&mut self, id: u32) -> Result<(), String> {
+        let value = self.stack.last().cloned().ok_or("memoize empty")?;
+        self.memo.insert(id, value);
+        Ok(())
+    }
+
+    fn memo_get(&self, id: u32) -> Result<PickleValue, String> {
+        self.memo
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| format!("missing memo {id}"))
+    }
+
+    fn pop_mark(&mut self) -> Result<Vec<PickleValue>, String> {
+        let mark = self.marks.pop().ok_or("missing mark")?;
+        Ok(self.stack.split_off(mark))
+    }
+
+    fn pop(&mut self) -> Result<PickleValue, String> {
+        self.stack.pop().ok_or_else(|| "pickle stack empty".into())
+    }
+
+    fn pop_string(&mut self) -> Result<String, String> {
+        match self.pop()? {
+            PickleValue::String(text) => Ok(text),
+            _ => Err("STACK_GLOBAL needs strings".into()),
+        }
+    }
+
+    fn u8(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+    fn u16(&mut self) -> Result<u16, String> {
+        Ok(u16::from_le_bytes(self.array2()?))
+    }
+    fn i32(&mut self) -> Result<i32, String> {
+        Ok(i32::from_le_bytes(self.array4()?))
+    }
+    fn u32(&mut self) -> Result<u32, String> {
+        Ok(u32::from_le_bytes(self.array4()?))
+    }
+    fn u64(&mut self) -> Result<u64, String> {
+        Ok(u64::from_le_bytes(self.array8()?))
+    }
+    fn array2(&mut self) -> Result<[u8; 2], String> {
+        self.take(2)?.try_into().map_err(|_| "short pickle".into())
+    }
+    fn array4(&mut self) -> Result<[u8; 4], String> {
+        self.take(4)?.try_into().map_err(|_| "short pickle".into())
+    }
+    fn array8(&mut self) -> Result<[u8; 8], String> {
+        self.take(8)?.try_into().map_err(|_| "short pickle".into())
+    }
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        let end = self.i.checked_add(n).ok_or("pickle overflow")?;
+        let slice = self.data.get(self.i..end).ok_or("truncated pickle")?;
+        self.i = end;
+        Ok(slice)
+    }
+    fn utf8(&mut self, n: usize) -> Result<String, String> {
+        String::from_utf8(self.take(n)?.to_vec()).map_err(|_| "pickle utf-8".into())
+    }
+    fn line(&mut self) -> Result<String, String> {
+        let start = self.i;
+        while self.i < self.data.len() && self.data[self.i] != b'\n' {
+            self.i += 1;
+        }
+        if self.i >= self.data.len() {
+            return Err("unterminated pickle line".into());
+        }
+        let line = latin1(&self.data[start..self.i]);
+        self.i += 1;
+        Ok(line)
+    }
+}
+
+fn latin1(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| *byte as char).collect()
+}
+
+fn pickle_int(bytes: &[u8]) -> PickleValue {
+    if bytes.is_empty() {
+        return PickleValue::I64(0);
+    }
+    let negative = bytes.last().is_some_and(|byte| byte & 0x80 != 0);
+    let mut value: i128 = 0;
+    for (shift, byte) in bytes.iter().enumerate() {
+        value |= (*byte as i128) << (8 * shift);
+    }
+    if negative {
+        value -= 1i128 << (8 * bytes.len());
+    }
+    if let Ok(small) = i64::try_from(value) {
+        PickleValue::I64(small)
+    } else {
+        PickleValue::Int(value.to_string())
+    }
+}
+
+fn pickle_hashable(value: PickleValue) -> Result<HashableValue, String> {
+    Ok(match value {
+        PickleValue::None => HashableValue::None,
+        PickleValue::Bool(flag) => HashableValue::Bool(flag),
+        PickleValue::I64(number) => HashableValue::I64(number),
+        PickleValue::Int(number) => HashableValue::Int(number),
+        PickleValue::F64(number) => HashableValue::F64(number),
+        PickleValue::Bytes(bytes) => HashableValue::Bytes(bytes),
+        PickleValue::String(text) => HashableValue::String(text),
+        PickleValue::Tuple(items) => HashableValue::Tuple(
+            items
+                .into_iter()
+                .map(pickle_hashable)
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+        PickleValue::FrozenSet(items) => HashableValue::FrozenSet(items),
+        _ => return Err("unhashable pickle dict key".into()),
+    })
+}
+
+fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue, String> {
+    let PickleValue::Global(module, name) = callable else {
+        return Err("REDUCE needs a global".into());
+    };
+    let PickleValue::Tuple(args) = args else {
+        return Err("REDUCE needs a tuple".into());
+    };
+    match (module.as_str(), name.as_str()) {
+        ("_codecs", "encode") => {
+            let text = match args.first() {
+                Some(PickleValue::String(text)) => text,
+                _ => return Err("encode needs a latin1 string".into()),
+            };
+            Ok(PickleValue::Bytes(
+                text.chars().map(|ch| ch as u8).collect(),
+            ))
+        }
+        ("__builtin__" | "builtins", "set") => {
+            let mut set = BTreeSet::new();
+            if let Some(PickleValue::List(items) | PickleValue::Tuple(items)) = args.first() {
+                for item in items {
+                    set.insert(pickle_hashable(item.clone())?);
+                }
+            }
+            Ok(PickleValue::Set(set))
+        }
+        ("datetime", "datetime") => datetime_from_reduce(&args),
+        ("datetime", "date") => date_from_reduce(&args),
+        ("datetime", "timedelta" | "timezone") => Ok(PickleValue::Tuple(args)),
+        ("uuid", "UUID") => Ok(PickleValue::Global(module, name)),
+        _ => Ok(PickleValue::Tuple(args)),
+    }
+}
+
+fn apply_build(inst: PickleValue, state: PickleValue) -> PickleValue {
+    match state {
+        PickleValue::None => inst,
+        PickleValue::Dict(_) => state,
+        PickleValue::Tuple(parts) if !parts.is_empty() => apply_build(inst, parts[0].clone()),
+        other => other,
+    }
+}
+
+fn datetime_from_reduce(args: &[PickleValue]) -> Result<PickleValue, String> {
+    let payload = match args.first() {
+        Some(PickleValue::Bytes(bytes)) if bytes.len() == 10 => bytes,
+        _ => return Err("datetime payload is not 10 bytes".into()),
+    };
+    let mut parts = vec![PickleValue::Bytes(payload.clone())];
+    if let Some(tz) = args.get(1) {
+        parts.push(tz.clone());
+    }
+    datetime_iso(&PickleValue::Tuple(parts))
+        .map(PickleValue::String)
+        .ok_or_else(|| "datetime did not decode".into())
+}
+
+fn date_from_reduce(args: &[PickleValue]) -> Result<PickleValue, String> {
+    let payload = match args.first() {
+        Some(PickleValue::Bytes(bytes)) if bytes.len() == 4 => bytes,
+        _ => return Err("date payload is not 4 bytes".into()),
+    };
+    let year = u16::from_be_bytes([payload[0], payload[1]]);
+    Ok(PickleValue::String(format!(
+        "{year:04}-{:02}-{:02}",
+        payload[2], payload[3]
+    )))
+}
+
+fn load_pickle(path: &Path) -> io::Result<PickleValue> {
+    let bytes = fs::read(path)?;
+    unpickle(&bytes).map_err(|error| decode_error(format!("{}: {error}", path.display())))
+}
+
+fn loads_typed(value: &PickleValue) -> io::Result<Value> {
+    let (kind, data) = typed_pair(value)?;
+    loads_typed_parts(&kind, &data)
+}
+
+fn loads_typed_parts(kind: &str, data: &[u8]) -> io::Result<Value> {
+    match kind {
+        "null" => Ok(Value::Null),
+        "json" => serde_json::from_slice(data).map_err(|error| decode_error(error.to_string())),
+        "bytes" | "bytearray" => Ok(json!({
+            "$bytes": base64::engine::general_purpose::STANDARD.encode(data)
+        })),
+        "msgpack" => {
+            let value = quantum_agent_checkpoint::serde::jsonplus::decode(data);
+            if value.is_null() && data != [0xc0] {
+                return Err(decode_error("typed checkpoint msgpack did not decode"));
+            }
+            Ok(value)
+        }
+        "pickle" => jsonable(&unpickle(data).map_err(decode_error)?),
+        other => Err(decode_error(format!(
+            "typed checkpoint kind {other} is unsupported"
+        ))),
+    }
+}
+
+fn typed_pair(value: &PickleValue) -> io::Result<(String, Vec<u8>)> {
+    let PickleValue::Tuple(parts) = value else {
+        return Err(decode_error(
+            "typed checkpoint value is not a (kind, bytes) pair",
+        ));
+    };
+    if parts.len() != 2 {
+        return Err(decode_error(
+            "typed checkpoint value is not a (kind, bytes) pair",
+        ));
+    }
+    let PickleValue::String(kind) = &parts[0] else {
+        return Err(decode_error("typed checkpoint value has the wrong kinds"));
+    };
+    let data = match &parts[1] {
+        PickleValue::Bytes(data) => data.clone(),
+        _ => return Err(decode_error("typed checkpoint value has the wrong kinds")),
+    };
+    Ok((kind.clone(), data))
+}
+
+fn jsonable(value: &PickleValue) -> io::Result<Value> {
+    if let Some(iso) = datetime_iso(value) {
+        return Ok(Value::String(iso));
+    }
+    if let Some(uuid) = uuid_text(value) {
+        return Ok(Value::String(uuid));
+    }
+    Ok(match value {
+        PickleValue::None => Value::Null,
+        PickleValue::Bool(flag) => Value::Bool(*flag),
+        PickleValue::I64(number) => json!(*number),
+        PickleValue::Int(number) => {
+            if let Ok(parsed) = number.parse::<i64>() {
+                json!(parsed)
+            } else {
+                Value::String(number.clone())
+            }
+        }
+        PickleValue::Global(module, name) => {
+            return Err(decode_error(format!("unresolved global {module}.{name}")));
+        }
+        PickleValue::F64(number) => json!(*number),
+        PickleValue::Bytes(bytes) => Value::String(python_bytes_repr(bytes)),
+        PickleValue::String(text) => Value::String(text.clone()),
+        PickleValue::List(items) | PickleValue::Tuple(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(jsonable(item)?);
+            }
+            Value::Array(out)
+        }
+        PickleValue::Set(items) | PickleValue::FrozenSet(items) => Value::String(format!(
+            "{{{}}}",
+            items
+                .iter()
+                .map(hashable_debug)
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+        PickleValue::Dict(map) => {
+            if let Some(state) = dict_get(map, "__dict__") {
+                return jsonable(state);
+            }
+            let mut out = Map::new();
+            for (key, item) in map {
+                out.insert(hashable_text(key), jsonable(item)?);
+            }
+            Value::Object(out)
+        }
+    })
+}
+
+fn datetime_iso(value: &PickleValue) -> Option<String> {
+    let PickleValue::Tuple(parts) = value else {
+        return None;
+    };
+    let PickleValue::Bytes(payload) = parts.first()? else {
+        return None;
+    };
+    if payload.len() != 10 || !(1..=4).contains(&parts.len()) {
+        return None;
+    }
+    let year = u16::from_be_bytes([payload[0], payload[1]]);
+    if !(1..=9999).contains(&year) {
+        return None;
+    }
+    let month = payload[2];
+    let day = payload[3];
+    let hour = payload[4];
+    let minute = payload[5];
+    let second = payload[6];
+    let micros = u32::from(payload[7]) << 16 | u32::from(payload[8]) << 8 | u32::from(payload[9]);
+    if month == 0 || month > 12 || day == 0 || day > 31 || hour > 23 || minute > 59 || second > 59 {
+        return None;
+    }
+    let mut out = format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}");
+    if micros != 0 {
+        out.push_str(&format!(".{micros:06}"));
+    }
+    if parts.len() == 1 {
+        return Some(out);
+    }
+    let offset = timezone_offset(&parts[1])?;
+    out.push_str(&offset_text(offset));
+    Some(out)
+}
+
+fn timezone_offset(value: &PickleValue) -> Option<i64> {
+    let PickleValue::Tuple(parts) = value else {
+        return None;
+    };
+    let delta = parts.first()?;
+    let PickleValue::Tuple(fields) = delta else {
+        return None;
+    };
+    if fields.len() != 3 {
+        return None;
+    }
+    let days = pickle_i64(&fields[0])?;
+    let seconds = pickle_i64(&fields[1])?;
+    Some(days * 86_400 + seconds)
+}
+
+fn offset_text(seconds: i64) -> String {
+    let sign = if seconds < 0 { '-' } else { '+' };
+    let abs = seconds.unsigned_abs();
+    format!("{sign}{:02}:{:02}", abs / 3600, (abs % 3600) / 60)
+}
+
+fn uuid_text(value: &PickleValue) -> Option<String> {
+    let map = pickle_dict(value)?;
+    if map.len() != 1 {
+        return None;
+    }
+    let raw = dict_get(map, "int")?;
+    let hex = match raw {
+        PickleValue::I64(number) if *number >= 0 => format!("{number:032x}"),
+        PickleValue::Int(number) => {
+            let parsed = number.parse::<u128>().ok()?;
+            format!("{parsed:032x}")
+        }
+        _ => return None,
+    };
+    if hex.len() != 32 {
+        return None;
+    }
+    Some(format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    ))
+}
+
+fn iso_field(value: Option<&PickleValue>) -> io::Result<String> {
+    match value {
+        None | Some(PickleValue::None) => Ok(String::new()),
+        Some(value) => match jsonable(value)? {
+            Value::String(text) => Ok(text),
+            other => Ok(other.to_string()),
+        },
+    }
+}
+
+fn optional_json(value: Option<&PickleValue>) -> io::Result<Option<Value>> {
+    match value {
+        None | Some(PickleValue::None) => Ok(None),
+        Some(value) => Ok(Some(jsonable(value)?)),
+    }
+}
+
+fn pickle_dict(value: &PickleValue) -> Option<&BTreeMap<HashableValue, PickleValue>> {
+    match value {
+        PickleValue::Dict(map) => Some(map),
+        _ => None,
+    }
+}
+
+fn dict_get<'a>(
+    map: &'a BTreeMap<HashableValue, PickleValue>,
+    key: &str,
+) -> Option<&'a PickleValue> {
+    map.get(&HashableValue::String(key.to_owned()))
+}
+
+fn dict_get_value<'a>(
+    map: &'a BTreeMap<HashableValue, PickleValue>,
+    key: &str,
+) -> Option<&'a PickleValue> {
+    dict_get(map, key).or_else(|| {
+        map.iter()
+            .find_map(|(candidate, value)| (hashable_text(candidate) == key).then_some(value))
+    })
+}
+
+fn blob_key(thread_id: &str, ns: &HashableValue, channel: &str, version: &Value) -> HashableValue {
+    HashableValue::Tuple(vec![
+        HashableValue::String(thread_id.to_owned()),
+        hashable_from_ns(ns),
+        HashableValue::String(channel.to_owned()),
+        HashableValue::String(json_text(version)),
+    ])
+}
+
+fn write_key(thread_id: &str, ns: &HashableValue, checkpoint_id: &HashableValue) -> HashableValue {
+    HashableValue::Tuple(vec![
+        HashableValue::String(thread_id.to_owned()),
+        hashable_from_ns(ns),
+        match checkpoint_id {
+            HashableValue::String(text) => HashableValue::String(text.clone()),
+            other => HashableValue::String(hashable_text(other)),
+        },
+    ])
+}
+
+fn hashable_from_ns(ns: &HashableValue) -> HashableValue {
+    match ns {
+        HashableValue::None => HashableValue::None,
+        HashableValue::String(text) => HashableValue::String(text.clone()),
+        other => HashableValue::String(hashable_text(other)),
+    }
+}
+
+fn ns_text(ns: &HashableValue) -> String {
+    match ns {
+        HashableValue::None => String::new(),
+        other => hashable_text(other),
+    }
+}
+
+fn parent_id(value: &PickleValue) -> Option<String> {
+    match value {
+        PickleValue::None => None,
+        other => Some(pickle_status(other)),
+    }
+}
+
+fn pickle_status(value: &PickleValue) -> String {
+    match value {
+        PickleValue::None => String::new(),
+        PickleValue::String(text) => text.clone(),
+        other => pickle_debug(other),
+    }
+}
+
+fn pickle_truthy_string(value: &PickleValue) -> Option<String> {
+    match value {
+        PickleValue::None => None,
+        PickleValue::String(text) if text.is_empty() => None,
+        PickleValue::String(text) => Some(text.clone()),
+        other => Some(pickle_status(other)),
+    }
+}
+
+fn pickle_truthy(value: &PickleValue) -> bool {
+    match value {
+        PickleValue::None | PickleValue::Bool(false) => false,
+        PickleValue::I64(0) => false,
+        PickleValue::List(items) | PickleValue::Tuple(items) => !items.is_empty(),
+        PickleValue::Dict(map) => !map.is_empty(),
+        PickleValue::String(text) => !text.is_empty(),
+        _ => true,
+    }
+}
+
+fn pickle_i64(value: &PickleValue) -> Option<i64> {
+    match value {
+        PickleValue::I64(number) => Some(*number),
+        PickleValue::Int(number) => number.parse().ok(),
+        _ => None,
+    }
+}
+
+fn hashable_text(value: &HashableValue) -> String {
+    match value {
+        HashableValue::None => "None".to_owned(),
+        HashableValue::Bool(true) => "True".to_owned(),
+        HashableValue::Bool(false) => "False".to_owned(),
+        HashableValue::I64(number) => number.to_string(),
+        HashableValue::Int(number) => number.clone(),
+        HashableValue::F64(number) => number.to_string(),
+        HashableValue::Bytes(bytes) => python_bytes_repr(bytes),
+        HashableValue::String(text) => text.clone(),
+        HashableValue::Tuple(items) => {
+            format!(
+                "({})",
+                items
+                    .iter()
+                    .map(hashable_text)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+        HashableValue::FrozenSet(_) => "frozenset()".to_owned(),
+    }
+}
+
+fn hashable_debug(value: &HashableValue) -> String {
+    hashable_text(value)
+}
+
+fn pickle_debug(value: &PickleValue) -> String {
+    match jsonable(value) {
+        Ok(Value::String(text)) => text,
+        Ok(other) => other.to_string(),
+        Err(_) => String::new(),
+    }
+}
+
+fn json_text(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn python_bytes_repr(bytes: &[u8]) -> String {
+    format!("b{bytes:?}")
+}
+
+fn decode_error(message: impl Into<String>) -> io::Error {
+    io::Error::other(format!("decode failed: {}", message.into()))
 }
 
 fn classify(thread: &DecodedThread) -> ThreadDisposition {

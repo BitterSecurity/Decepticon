@@ -171,9 +171,8 @@ a migrated thread stays unsupported.
 From a source checkout on Linux, build `python_checkpoint_migrate` and name
 the stopped source directory yourself. `SOURCE` is a stopped `.langgraph_api`
 directory, or a parent that contains those files. The command does not read a
-Compose project name or `$DECEPTICON_HOME`. Decode needs a Python that can
-import `langgraph.checkpoint.serde.jsonplus.JsonPlusSerializer`. Set
-`PYTHON_CHECKPOINT_MIGRATE_PYTHON` when that interpreter is not `python3`.
+Compose project name or `$DECEPTICON_HOME`. Decode runs in the
+`python_checkpoint_migrate` process. It does not start Python.
 Set `PYTHON_CHECKPOINT_MIGRATE` when the binary is not on `PATH`.
 The migrate binary also needs `psql` on `PATH`.
 
