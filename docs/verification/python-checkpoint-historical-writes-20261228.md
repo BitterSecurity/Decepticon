@@ -1,7 +1,7 @@
 # Historical Python checkpoint writes
 
 This stacked change starts from receipt PR #2041 head
-`3918027e3c079f962b48eb4c6570bf446d4c259b`. It addresses the ordinary
+`db13e88cb90229089d92ce5b3d99e65b5bbdbc6b`. It addresses the ordinary
 v2.2.2 case in #2034 where a completed second thread update leaves a write
 attached to the first checkpoint. The v2.2.2 saver retains that write after
 the second checkpoint is created. The earlier converter refused the whole
@@ -136,10 +136,9 @@ Two measured fork paths (state update from the parent and a run configured with
 the parent ID) did not add writes to the original parent checkpoint. A future
 runtime path that legitimately adds such rows would fail this conservative
 receipt check and needs a separate, proven compatibility rule.
-The root `CHANGELOG.md` is mechanically synchronized in a separate PR after
-this task merges, as required by `RELEASE.md`.
-Receipt PR #2041 is adding another fail-closed boundary for custom assistant,
-cron and run records in `.langgraph_ops.pckl`. This stacked branch must be
-rebased onto that final head and the combined exact image rerun before the
-historical-write PR can be marked ready. Its current base remains #2041 head
-`3918027e3c079f962b48eb4c6570bf446d4c259b`.
+The repository's canonical changelog is moving to root `CHAGELOG.md` in a
+separate task. This PR needs its own linked entry after that task merges.
+Receipt PR #2041 now refuses custom assistant, cron and run records in
+`.langgraph_ops.pckl` and populated auxiliary stores. This stacked branch has
+been rebased onto that guard, but the combined exact image run is still
+required before this historical-write PR can be marked ready.
