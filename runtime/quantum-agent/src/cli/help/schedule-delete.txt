@@ -1,0 +1,7 @@
+usage: decepticon-cli schedule delete [-h] cron_id
+
+positional arguments:
+  cron_id
+
+options:
+  -h, --help  show this help message and exit

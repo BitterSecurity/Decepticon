@@ -1,0 +1,27 @@
+usage: decepticon-cli schedule create [-h] --assistant ASSISTANT
+                                      --schedule SCHEDULE --prompt PROMPT
+                                      [--mode {reassess,campaign}]
+                                      [--engagement ENGAGEMENT]
+                                      [--workspace WORKSPACE]
+                                      [--thread THREAD]
+                                      [--multitask {reject,enqueue,interrupt,rollback}]
+                                      [--end-time END_TIME]
+
+options:
+  -h, --help            show this help message and exit
+  --assistant ASSISTANT
+                        Graph / assistant id (e.g. recon)
+  --schedule SCHEDULE   Cron expression, e.g. '0 2 * * 1'
+  --prompt PROMPT       Task prompt sent on each run
+  --mode {reassess,campaign}
+                        reassess = fresh thread per run; campaign = continue
+                        one thread
+  --engagement ENGAGEMENT
+                        Engagement slug (recorded on the schedule)
+  --workspace WORKSPACE
+                        Engagement workspace path (e.g. /workspace/<slug>)
+  --thread THREAD       Existing thread id for campaign mode
+  --multitask {reject,enqueue,interrupt,rollback}
+                        What to do when a run is still active at the next tick
+                        (default: reject)
+  --end-time END_TIME   ISO timestamp after which the schedule stops

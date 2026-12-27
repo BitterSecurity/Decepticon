@@ -1,0 +1,663 @@
+{
+ "key_env": {
+  "anthropic": "ANTHROPIC_API_KEY",
+  "openai": "OPENAI_API_KEY",
+  "azure": "AZURE_API_KEY",
+  "gemini": "GOOGLE_API_KEY",
+  "google": "GOOGLE_API_KEY",
+  "openrouter": "OPENROUTER_API_KEY",
+  "groq": "GROQ_API_KEY",
+  "mistral": "MISTRAL_API_KEY",
+  "cohere": "COHERE_API_KEY",
+  "cohere_chat": "COHERE_API_KEY",
+  "together": "TOGETHER_API_KEY",
+  "together_ai": "TOGETHER_API_KEY",
+  "fireworks": "FIREWORKS_API_KEY",
+  "fireworks_ai": "FIREWORKS_API_KEY",
+  "perplexity": "PERPLEXITY_API_KEY",
+  "xai": "XAI_API_KEY",
+  "deepseek": "DEEPSEEK_API_KEY",
+  "nvidia": "NVIDIA_API_KEY",
+  "nvidia_nim": "NVIDIA_API_KEY",
+  "replicate": "REPLICATE_API_TOKEN",
+  "minimax": "MINIMAX_API_KEY",
+  "moonshot": "MOONSHOT_API_KEY",
+  "dashscope": "DASHSCOPE_API_KEY",
+  "github": "GITHUB_API_KEY",
+  "lm_studio": "LMSTUDIO_API_KEY",
+  "zai": "ZAI_API_KEY",
+  "cerebras": "CEREBRAS_API_KEY",
+  "kimi": "KIMI_API_KEY",
+  "xiaomi_mimo": "XIAOMI_MIMO_API_KEY",
+  "text_completion_openai": "OPENAI_API_KEY",
+  "codestral": "CODESTRAL_API_KEY",
+  "text_completion_codestral": "CODESTRAL_API_KEY",
+  "azure_ai": "AZURE_AI_API_KEY",
+  "sambanova": "SAMBANOVA_API_KEY",
+  "databricks": "DATABRICKS_API_KEY",
+  "watsonx": "WATSONX_API_KEY",
+  "deepinfra": "DEEPINFRA_API_KEY",
+  "anyscale": "ANYSCALE_API_KEY",
+  "ai21": "AI21_API_KEY",
+  "ai21_chat": "AI21_API_KEY",
+  "nlp_cloud": "NLP_CLOUD_API_KEY",
+  "cloudflare": "CLOUDFLARE_API_KEY",
+  "baseten": "BASETEN_API_KEY",
+  "snowflake": "SNOWFLAKE_JWT",
+  "novita": "NOVITA_API_KEY",
+  "hyperbolic": "HYPERBOLIC_API_KEY",
+  "lambda_ai": "LAMBDA_API_KEY",
+  "nebius": "NEBIUS_API_KEY",
+  "galadriel": "GALADRIEL_API_KEY",
+  "gradient_ai": "GRADIENT_AI_API_KEY",
+  "predibase": "PREDIBASE_API_KEY",
+  "clarifai": "CLARIFAI_API_KEY",
+  "aleph_alpha": "ALEPH_ALPHA_API_KEY",
+  "maritalk": "MARITALK_API_KEY",
+  "empower": "EMPOWER_API_KEY",
+  "meta_llama": "LLAMA_API_KEY",
+  "nscale": "NSCALE_API_KEY",
+  "v0": "V0_API_KEY",
+  "morph": "MORPH_API_KEY",
+  "inception": "INCEPTION_API_KEY",
+  "litellm_proxy": "LITELLM_PROXY_API_KEY",
+  "vercel_ai_gateway": "VERCEL_AI_GATEWAY_API_KEY",
+  "wandb": "WANDB_API_KEY",
+  "aiml": "AIML_API_KEY",
+  "heroku": "HEROKU_API_KEY",
+  "ovhcloud": "OVHCLOUD_API_KEY",
+  "scaleway": "SCW_SECRET_KEY",
+  "compactifai": "COMPACTIFAI_API_KEY",
+  "publicai": "PUBLICAI_API_KEY",
+  "apertis": "STIMA_API_KEY",
+  "nano_gpt": "NANOGPT_API_KEY",
+  "poe": "POE_API_KEY",
+  "chutes": "CHUTES_API_KEY",
+  "parasail": "PARASAIL_API_KEY",
+  "tensormesh": "TENSORMESH_INFERENCE_API_KEY",
+  "infinity": "INFINITY_API_KEY",
+  "datarobot": "DATAROBOT_API_TOKEN",
+  "manus": "MANUS_API_KEY",
+  "deepgram": "DEEPGRAM_API_KEY",
+  "elevenlabs": "ELEVENLABS_API_KEY",
+  "assemblyai": "ASSEMBLYAI_API_KEY",
+  "recraft": "RECRAFT_API_KEY",
+  "runwayml": "RUNWAYML_API_KEY",
+  "stability": "STABILITY_API_KEY",
+  "fal_ai": "FAL_AI_API_KEY",
+  "topaz": "TOPAZ_API_KEY",
+  "bedrock_mantle": "BEDROCK_MANTLE_API_KEY",
+  "amazon_nova": "AMAZON_NOVA_API_KEY",
+  "soniox": "SONIOX_API_KEY",
+  "hosted_vllm": "HOSTED_VLLM_API_KEY",
+  "llamafile": "LLAMAFILE_API_KEY",
+  "xinference": "XINFERENCE_API_KEY",
+  "lemonade": "LEMONADE_API_KEY",
+  "docker_model_runner": "DOCKER_MODEL_RUNNER_API_KEY",
+  "ragflow": "RAGFLOW_API_KEY",
+  "openai_like": "OPENAI_LIKE_API_KEY"
+ },
+ "key_env_aliases": {
+  "together_ai": [
+   "TOGETHERAI_API_KEY",
+   "TOGETHER_API_KEY",
+   "TOGETHER_AI_API_KEY",
+   "TOGETHER_AI_TOKEN"
+  ],
+  "fireworks_ai": [
+   "FIREWORKS_AI_API_KEY",
+   "FIREWORKS_API_KEY",
+   "FIREWORKSAI_API_KEY",
+   "FIREWORKS_AI_TOKEN"
+  ],
+  "perplexity": [
+   "PERPLEXITYAI_API_KEY",
+   "PERPLEXITY_API_KEY"
+  ],
+  "cohere": [
+   "COHERE_API_KEY",
+   "CO_API_KEY"
+  ],
+  "cohere_chat": [
+   "COHERE_API_KEY",
+   "CO_API_KEY"
+  ],
+  "friendliai": [
+   "FRIENDLIAI_API_KEY",
+   "FRIENDLI_TOKEN"
+  ],
+  "huggingface": [
+   "HUGGINGFACE_API_KEY",
+   "HF_TOKEN"
+  ],
+  "openrouter": [
+   "OPENROUTER_API_KEY",
+   "OR_API_KEY"
+  ],
+  "voyage": [
+   "VOYAGE_API_KEY",
+   "VOYAGE_AI_API_KEY",
+   "VOYAGE_AI_TOKEN"
+  ],
+  "jina_ai": [
+   "JINA_AI_API_KEY",
+   "JINA_AI_TOKEN"
+  ],
+  "volcengine": [
+   "VOLCENGINE_API_KEY",
+   "ARK_API_KEY"
+  ],
+  "featherless_ai": [
+   "FEATHERLESS_AI_API_KEY",
+   "FEATHERLESS_API_KEY"
+  ],
+  "black_forest_labs": [
+   "BFL_API_KEY",
+   "BLACK_FOREST_LABS_API_KEY"
+  ],
+  "cometapi": [
+   "COMETAPI_API_KEY",
+   "COMETAPI_KEY"
+  ],
+  "nvidia_riva": [
+   "NVIDIA_RIVA_API_KEY",
+   "NVIDIA_NIM_API_KEY"
+  ]
+ },
+ "gateways": {
+  "opencode": [
+   "https://opencode.ai/zen/v1",
+   "OPENCODE_API_KEY"
+  ],
+  "opencode_go": [
+   "https://opencode.ai/inference/go/openai/v1",
+   "OPENCODE_GO_API_KEY"
+  ],
+  "vercel": [
+   "https://ai-gateway.vercel.sh/v1",
+   "VERCEL_AI_GATEWAY_API_KEY"
+  ],
+  "hf": [
+   "https://router.huggingface.co/v1",
+   "HF_TOKEN"
+  ],
+  "venice": [
+   "https://api.venice.ai/api/v1",
+   "VENICE_API_KEY"
+  ],
+  "nanogpt": [
+   "https://nano-gpt.com/api/v1",
+   "NANOGPT_API_KEY"
+  ],
+  "synthetic": [
+   "https://api.synthetic.new/openai/v1",
+   "SYNTHETIC_API_KEY"
+  ],
+  "zenmux": [
+   "https://zenmux.ai/api/v1",
+   "ZENMUX_API_KEY"
+  ],
+  "qianfan": [
+   "https://qianfan.baidubce.com/v2",
+   "QIANFAN_API_KEY"
+  ],
+  "kimi": [
+   "https://api.kimi.com/coding/v1",
+   "KIMI_API_KEY"
+  ],
+  "cfgateway": [
+   "os.environ/CLOUDFLARE_AI_GATEWAY_API_BASE",
+   "CLOUDFLARE_AI_GATEWAY_API_KEY"
+  ],
+  "cheaperinference": [
+   "https://api.cheaperinference.com/v1",
+   "CHEAPER_INFERENCE_API_KEY"
+  ],
+  "compat": [
+   "os.environ/OPENAI_COMPAT_GATEWAY_API_BASE",
+   "OPENAI_COMPAT_GATEWAY_API_KEY"
+  ]
+ },
+ "extra_params": {
+  "azure": {
+   "api_base": "os.environ/AZURE_API_BASE",
+   "api_version": "os.environ/AZURE_API_VERSION"
+  },
+  "azure_ai": {
+   "api_base": "os.environ/AZURE_AI_API_BASE"
+  },
+  "vertex_ai": {
+   "vertex_project": "os.environ/VERTEXAI_PROJECT",
+   "vertex_location": "os.environ/VERTEXAI_LOCATION"
+  },
+  "databricks": {
+   "api_base": "os.environ/DATABRICKS_API_BASE"
+  },
+  "watsonx": {
+   "api_base": "os.environ/WATSONX_URL",
+   "project_id": "os.environ/WATSONX_PROJECT_ID"
+  },
+  "predibase": {
+   "tenant_id": "os.environ/PREDIBASE_TENANT_ID"
+  },
+  "snowflake": {
+   "account_id": "os.environ/SNOWFLAKE_ACCOUNT_ID"
+  },
+  "litellm_proxy": {
+   "api_base": "os.environ/LITELLM_PROXY_API_BASE"
+  },
+  "heroku": {
+   "api_base": "os.environ/HEROKU_API_BASE"
+  },
+  "hosted_vllm": {
+   "api_base": "os.environ/HOSTED_VLLM_API_BASE"
+  },
+  "llamafile": {
+   "api_base": "os.environ/LLAMAFILE_API_BASE"
+  },
+  "xinference": {
+   "api_base": "os.environ/XINFERENCE_API_BASE"
+  },
+  "lemonade": {
+   "api_base": "os.environ/LEMONADE_API_BASE"
+  },
+  "docker_model_runner": {
+   "api_base": "os.environ/DOCKER_MODEL_RUNNER_API_BASE"
+  },
+  "ragflow": {
+   "api_base": "os.environ/RAGFLOW_API_BASE"
+  },
+  "openai_like": {
+   "api_base": "os.environ/OPENAI_LIKE_API_BASE"
+  },
+  "vllm": {
+   "api_base": "os.environ/VLLM_API_BASE"
+  }
+ },
+ "no_api_key": [
+  "bedrock",
+  "gigachat",
+  "oci",
+  "oobabooga",
+  "petals",
+  "sagemaker",
+  "sagemaker_chat",
+  "sap",
+  "triton",
+  "vertex_ai",
+  "vllm"
+ ],
+ "oauth_rejected": [
+  "github_copilot"
+ ],
+ "subscription_prefixes": [
+  "auth",
+  "copilot",
+  "gemini_sub",
+  "grok_sub",
+  "pplx_sub"
+ ],
+ "allowed": [
+  "ai21",
+  "ai21_chat",
+  "aiml",
+  "aleph_alpha",
+  "amazon_nova",
+  "anthropic",
+  "anyscale",
+  "apertis",
+  "assemblyai",
+  "auth",
+  "azure",
+  "azure_ai",
+  "baseten",
+  "bedrock",
+  "bedrock_mantle",
+  "black_forest_labs",
+  "cerebras",
+  "cfgateway",
+  "cheaperinference",
+  "chutes",
+  "clarifai",
+  "cloudflare",
+  "codestral",
+  "cohere",
+  "cohere_chat",
+  "cometapi",
+  "compactifai",
+  "compat",
+  "copilot",
+  "custom",
+  "dashscope",
+  "databricks",
+  "datarobot",
+  "deepgram",
+  "deepinfra",
+  "deepseek",
+  "docker_model_runner",
+  "elevenlabs",
+  "empower",
+  "fal_ai",
+  "featherless_ai",
+  "fireworks",
+  "fireworks_ai",
+  "friendliai",
+  "galadriel",
+  "gemini",
+  "gemini_sub",
+  "gigachat",
+  "github",
+  "google",
+  "gradient_ai",
+  "grok_sub",
+  "groq",
+  "heroku",
+  "hf",
+  "hosted_vllm",
+  "huggingface",
+  "hyperbolic",
+  "inception",
+  "infinity",
+  "jina_ai",
+  "kimi",
+  "lambda_ai",
+  "lemonade",
+  "litellm_proxy",
+  "llamacpp",
+  "llamafile",
+  "lm_studio",
+  "manus",
+  "maritalk",
+  "meta_llama",
+  "minimax",
+  "mistral",
+  "moonshot",
+  "morph",
+  "nano_gpt",
+  "nanogpt",
+  "nebius",
+  "nlp_cloud",
+  "novita",
+  "nscale",
+  "nvidia",
+  "nvidia_nim",
+  "nvidia_riva",
+  "oci",
+  "ollama_chat",
+  "ollama_cloud",
+  "oobabooga",
+  "openai",
+  "openai_like",
+  "opencode",
+  "opencode_go",
+  "openrouter",
+  "ovhcloud",
+  "parasail",
+  "perplexity",
+  "petals",
+  "poe",
+  "pplx_sub",
+  "predibase",
+  "publicai",
+  "qianfan",
+  "ragflow",
+  "recraft",
+  "replicate",
+  "runwayml",
+  "sagemaker",
+  "sagemaker_chat",
+  "sambanova",
+  "sap",
+  "scaleway",
+  "snowflake",
+  "soniox",
+  "stability",
+  "synthetic",
+  "tensormesh",
+  "text_completion_codestral",
+  "text_completion_openai",
+  "together",
+  "together_ai",
+  "topaz",
+  "triton",
+  "v0",
+  "venice",
+  "vercel",
+  "vercel_ai_gateway",
+  "vertex_ai",
+  "vllm",
+  "volcengine",
+  "voyage",
+  "wandb",
+  "watsonx",
+  "xai",
+  "xiaomi_mimo",
+  "xinference",
+  "zai",
+  "zenmux"
+ ],
+ "opencode_go_headers": {
+  "x-opencode-session": "decepticon"
+ },
+ "subscriptions": {
+  "DECEPTICON_AUTH_CHATGPT": {
+   "routes": [
+    {
+     "model_name": "auth/gpt-6-astra",
+     "litellm_params": {
+      "model": "codex-oauth/oauth-gpt-6-astra",
+      "allowed_openai_params": [
+       "reasoning_effort"
+      ]
+     }
+    },
+    {
+     "model_name": "auth/gpt-6.1-sol",
+     "litellm_params": {
+      "model": "codex-oauth/oauth-gpt-6.1-sol",
+      "allowed_openai_params": [
+       "reasoning_effort"
+      ]
+     }
+    },
+    {
+     "model_name": "auth/gpt-6-luna",
+     "litellm_params": {
+      "model": "codex-oauth/oauth-gpt-6-luna",
+      "allowed_openai_params": [
+       "reasoning_effort"
+      ]
+     }
+    },
+    {
+     "model_name": "auth/gpt-5.6-sol",
+     "litellm_params": {
+      "model": "codex-oauth/oauth-gpt-5.6-sol",
+      "allowed_openai_params": [
+       "reasoning_effort"
+      ]
+     }
+    },
+    {
+     "model_name": "auth/gpt-5.6-terra",
+     "litellm_params": {
+      "model": "codex-oauth/oauth-gpt-5.6-terra",
+      "allowed_openai_params": [
+       "reasoning_effort"
+      ]
+     }
+    },
+    {
+     "model_name": "auth/gpt-5.6-luna",
+     "litellm_params": {
+      "model": "codex-oauth/oauth-gpt-5.6-luna",
+      "allowed_openai_params": [
+       "reasoning_effort"
+      ]
+     }
+    }
+   ],
+   "fallbacks": [
+    {
+     "auth/gpt-6-astra": [
+      "auth/gpt-6.1-sol"
+     ]
+    },
+    {
+     "auth/gpt-6.1-sol": [
+      "auth/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  "DECEPTICON_AUTH_GEMINI": {
+   "routes": [
+    {
+     "model_name": "gemini-sub/gemini-2.5-pro",
+     "litellm_params": {
+      "model": "gemini-sub/gemini-2.5-pro"
+     },
+     "model_info": {
+      "input_cost_per_token": 1.25e-06,
+      "output_cost_per_token": 1e-05
+     }
+    },
+    {
+     "model_name": "gemini-sub/gemini-2.5-flash",
+     "litellm_params": {
+      "model": "gemini-sub/gemini-2.5-flash"
+     },
+     "model_info": {
+      "input_cost_per_token": 3e-07,
+      "output_cost_per_token": 2.5e-06
+     }
+    }
+   ],
+   "fallbacks": [
+    {
+     "gemini-sub/gemini-2.5-pro": [
+      "gemini-sub/gemini-2.5-flash"
+     ]
+    }
+   ]
+  },
+  "DECEPTICON_AUTH_COPILOT": {
+   "routes": [
+    {
+     "model_name": "copilot/gpt-5.5",
+     "litellm_params": {
+      "model": "copilot/gpt-5.5"
+     },
+     "model_info": {
+      "input_cost_per_token": 5e-06,
+      "output_cost_per_token": 3e-05
+     }
+    },
+    {
+     "model_name": "copilot/claude-sonnet-4-6",
+     "litellm_params": {
+      "model": "copilot/claude-sonnet-4-6"
+     },
+     "model_info": {
+      "input_cost_per_token": 3e-06,
+      "output_cost_per_token": 1.5e-05
+     }
+    },
+    {
+     "model_name": "copilot/gpt-5.4-mini",
+     "litellm_params": {
+      "model": "copilot/gpt-5.4-mini"
+     },
+     "model_info": {
+      "input_cost_per_token": 7.5e-07,
+      "output_cost_per_token": 4.5e-06
+     }
+    },
+    {
+     "model_name": "copilot/gpt-5.3-codex",
+     "litellm_params": {
+      "model": "copilot/oauth-gpt-5.3-codex"
+     },
+     "model_info": {
+      "input_cost_per_token": 1.75e-06,
+      "output_cost_per_token": 1.4e-05
+     }
+    }
+   ],
+   "fallbacks": [
+    {
+     "copilot/gpt-5.5": [
+      "copilot/claude-sonnet-4-6"
+     ]
+    },
+    {
+     "copilot/claude-sonnet-4-6": [
+      "copilot/gpt-5.4-mini"
+     ]
+    }
+   ]
+  },
+  "DECEPTICON_AUTH_GROK": {
+   "routes": [
+    {
+     "model_name": "grok-sub/grok-4.3",
+     "litellm_params": {
+      "model": "grok-sub/grok-4.3"
+     },
+     "model_info": {
+      "input_cost_per_token": 1.25e-06,
+      "output_cost_per_token": 2.5e-06
+     }
+    },
+    {
+     "model_name": "grok-sub/grok-4-1-fast-reasoning",
+     "litellm_params": {
+      "model": "grok-sub/grok-4-1-fast-reasoning"
+     },
+     "model_info": {
+      "input_cost_per_token": 2e-07,
+      "output_cost_per_token": 5e-07
+     }
+    }
+   ],
+   "fallbacks": [
+    {
+     "grok-sub/grok-4.3": [
+      "grok-sub/grok-4-1-fast-reasoning"
+     ]
+    }
+   ]
+  },
+  "DECEPTICON_AUTH_PERPLEXITY": {
+   "routes": [
+    {
+     "model_name": "pplx-sub/sonar-pro",
+     "litellm_params": {
+      "model": "pplx-sub/sonar-pro"
+     },
+     "model_info": {
+      "input_cost_per_token": 3e-06,
+      "output_cost_per_token": 1.5e-05
+     }
+    },
+    {
+     "model_name": "pplx-sub/sonar",
+     "litellm_params": {
+      "model": "pplx-sub/sonar"
+     },
+     "model_info": {
+      "input_cost_per_token": 1e-06,
+      "output_cost_per_token": 1e-06
+     }
+    }
+   ],
+   "fallbacks": [
+    {
+     "pplx-sub/sonar-pro": [
+      "pplx-sub/sonar"
+     ]
+    }
+   ]
+  }
+ }
+}

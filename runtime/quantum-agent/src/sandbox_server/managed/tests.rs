@@ -59,12 +59,12 @@ impl Setup {
 
 impl Setup {
     /// The stand-in's own helpers may take a moment to end.
-    fn expect_one_program(&self) {
-        let alone = (0..100).any(|_| {
+    fn expect_programs(&self, count: usize) {
+        let settled = (0..100).any(|_| {
             std::thread::sleep(Duration::from_millis(50));
-            self.started().len() == 1
+            self.started().len() == count
         });
-        assert!(alone, "{:?}", self.started());
+        assert!(settled, "{:?}", self.started());
     }
 }
 
@@ -116,7 +116,7 @@ fn a_new_daemon_gets_fixed_settings_and_is_then_reused() {
     let mut again = first.clone();
     again["reused"] = json!(true);
     assert_eq!(setup.start(&message(SCOPE_TEXT)).unwrap(), again);
-    setup.expect_one_program();
+    setup.expect_programs(1);
     let kept = std::fs::read_to_string(setup.state.join("daemon.log")).unwrap();
     assert_eq!(kept, log);
 }
@@ -140,7 +140,7 @@ fn concurrent_starts_share_one_daemon() {
             .iter()
             .all(|reply| reply["pid"] == replies[0]["pid"])
     );
-    setup.expect_one_program();
+    setup.expect_programs(1);
 }
 
 #[test]
@@ -267,7 +267,7 @@ fn a_daemon_that_cannot_be_recorded_is_stopped() {
     std::fs::create_dir_all(setup.state.join("daemon.pid")).unwrap();
     let state = open(&setup.state, FOLDER, Mode::empty()).unwrap();
     assert!(start_daemon(&setup.root, state.as_fd(), &program()).is_err());
-    assert!(setup.started().is_empty());
+    setup.expect_programs(0);
 }
 
 #[test]

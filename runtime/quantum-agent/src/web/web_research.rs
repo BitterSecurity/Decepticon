@@ -39,6 +39,7 @@ impl Providers {
 
     fn client(&self, seconds: u64, follow_redirects: bool) -> Result<Client, Fail> {
         let options = Options {
+            connect_timeout: Duration::from_secs(seconds),
             timeout: Duration::from_secs(seconds),
             verify: true,
             follow_redirects,

@@ -195,6 +195,7 @@ where
 
 fn options(timeout: Duration, flavor: Flavor) -> Options {
     Options {
+        connect_timeout: timeout,
         timeout,
         verify: true,
         follow_redirects: false,
@@ -230,6 +231,7 @@ async fn text_follows_the_charset_of_the_response() {
     let text = |charset: &str, content: &[u8]| {
         Response {
             status: 200,
+            reason: String::new(),
             headers: vec![("content-type".into(), format!("text/html; {charset}"))],
             content: content.into(),
         }

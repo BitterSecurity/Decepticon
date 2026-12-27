@@ -1,0 +1,1196 @@
+{
+ "loaded": {
+  "": {
+   "dumped": "value: null\n"
+  },
+  "# only a comment": {
+   "dumped": "value: null\n"
+  },
+  "a": {
+   "dumped": "value: a\n"
+  },
+  "'a'": {
+   "dumped": "value: a\n"
+  },
+  "\"a\"": {
+   "dumped": "value: a\n"
+  },
+  "- a\n- b": {
+   "dumped": "value:\n- a\n- b\n"
+  },
+  "a: 1\nb: [1, 2]\nc: {d: e}": {
+   "dumped": "value:\n  a: 1\n  b:\n  - 1\n  - 2\n  c:\n    d: e\n"
+  },
+  "a:\n- 1\n- - 2\n  - 3\n- b: 1\n  c:\n  - d": {
+   "dumped": "value:\n  a:\n  - 1\n  - - 2\n    - 3\n  - b: 1\n    c:\n    - d\n"
+  },
+  "a: |\n  x\n  y\nb: >-\n  x\n  y\n": {
+   "dumped": "value:\n  a: 'x\n\n    y\n\n    '\n  b: x y\n"
+  },
+  "? a\n: b": {
+   "dumped": "value:\n  a: b\n"
+  },
+  "? [a]\n: b": {
+   "refused": true
+  },
+  "{a: 1, a: 2, b: 3, a: 4}": {
+   "dumped": "value:\n  a: 4\n  b: 3\n"
+  },
+  "---\na\n---\nb": {
+   "refused": true
+  },
+  "---\na\n...\n": {
+   "dumped": "value: a\n"
+  },
+  "a: &x [1]\nb: *x\nc: *x": {
+   "dumped": "value:\n  a: &id001\n  - 1\n  b: *id001\n  c: *id001\n"
+  },
+  "a: *x": {
+   "refused": true
+  },
+  "a: &x {b: *x}": {
+   "dumped": "value:\n  a: &id001\n    b: *id001\n"
+  },
+  "&a a: *a": {
+   "dumped": "value:\n  a: a\n"
+  },
+  "a: &s text\nb: *s": {
+   "dumped": "value:\n  a: text\n  b: text\n"
+  },
+  "a: &x 1.5\nb: *x": {
+   "dumped": "value:\n  a: 1.5\n  b: 1.5\n"
+  },
+  "a: &x {p: 1, q: [2]}\nb: {<<: *x, p: 3}\nc:\n  r: 0\n  <<: [*x, {p: 9, s: 1}]": {
+   "dumped": "value:\n  a:\n    p: 1\n    q: &id001\n    - 2\n  b:\n    p: 3\n    q: *id001\n  c:\n    p: 1\n    s: 1\n    q: *id001\n    r: 0\n"
+  },
+  "a: {<<: 1}": {
+   "refused": true
+  },
+  "a: {<<: [1]}": {
+   "refused": true
+  },
+  "a: <<": {
+   "refused": true
+  },
+  "a: =": {
+   "refused": true
+  },
+  "=: a": {
+   "dumped": "value:\n  '=': a\n"
+  },
+  "'<<': a": {
+   "dumped": "value:\n  '<<': a\n"
+  },
+  "\"=\": a": {
+   "dumped": "value:\n  '=': a\n"
+  },
+  "a: !!str 3": {
+   "dumped": "value:\n  a: '3'\n"
+  },
+  "a: !!int '3'": {
+   "dumped": "value:\n  a: 3\n"
+  },
+  "a: ! 3": {
+   "dumped": "value:\n  a: 3\n"
+  },
+  "a: !x 3": {
+   "refused": true
+  },
+  "a: !!set {b}": {
+   "dumped": "value:\n  a: !!set\n    b: null\n"
+  },
+  "a: !!binary aGk=": {
+   "dumped": "value:\n  a: !!binary |\n    aGk=\n"
+  },
+  "a: \tb": {
+   "refused": true
+  },
+  "\ta: b": {
+   "refused": true
+  },
+  "a: b\tc": {
+   "refused": true
+  },
+  "%YAML 1.1\n---\na: 1": {
+   "dumped": "value:\n  a: 1\n"
+  },
+  "a: 'it''s'": {
+   "dumped": "value:\n  a: it's\n"
+  },
+  "a: \"x\\ty\\u00e9\\n\"": {
+   "dumped": "value:\n  a: \"x\\ty\\xE9\\n\"\n"
+  },
+  "a: [b, c: d]": {
+   "dumped": "value:\n  a:\n  - b\n  - c: d\n"
+  },
+  "a: {b, c}": {
+   "dumped": "value:\n  a:\n    b: null\n    c: null\n"
+  },
+  "a: b #c": {
+   "dumped": "value:\n  a: b\n"
+  },
+  "a: b#c": {
+   "dumped": "value:\n  a: b#c\n"
+  },
+  "a: \"b\n  c\"": {
+   "dumped": "value:\n  a: b c\n"
+  },
+  "﻿a: 1": {
+   "dumped": "value:\n  a: 1\n"
+  },
+  "a: \u0001": {
+   "refused": true
+  },
+  "a: -": {
+   "refused": true
+  },
+  "a: - b": {
+   "refused": true
+  },
+  "a: '": {
+   "refused": true
+  },
+  "1: a\n1.5: b\ntrue: c\nnull: d\n2020-01-01: e\n": {
+   "dumped": "value:\n  1: c\n  1.5: b\n  null: d\n  2020-01-01: e\n"
+  },
+  "a:\n  b:\n    c: 1\n   d: 2": {
+   "refused": true
+  },
+  "a: y": {
+   "dumped": "value:\n  a: y\n"
+  },
+  "a: n": {
+   "dumped": "value:\n  a: n\n"
+  },
+  "a: yes": {
+   "dumped": "value:\n  a: true\n"
+  },
+  "a: No": {
+   "dumped": "value:\n  a: false\n"
+  },
+  "a: ON": {
+   "dumped": "value:\n  a: true\n"
+  },
+  "a: off": {
+   "dumped": "value:\n  a: false\n"
+  },
+  "a: true": {
+   "dumped": "value:\n  a: true\n"
+  },
+  "a: False": {
+   "dumped": "value:\n  a: false\n"
+  },
+  "a: null": {
+   "dumped": "value:\n  a: null\n"
+  },
+  "a: ~": {
+   "dumped": "value:\n  a: null\n"
+  },
+  "a: Null": {
+   "dumped": "value:\n  a: null\n"
+  },
+  "a: nUll": {
+   "dumped": "value:\n  a: nUll\n"
+  },
+  "a: 0": {
+   "dumped": "value:\n  a: 0\n"
+  },
+  "a: -0": {
+   "dumped": "value:\n  a: 0\n"
+  },
+  "a: +1": {
+   "dumped": "value:\n  a: 1\n"
+  },
+  "a: 00": {
+   "dumped": "value:\n  a: 0\n"
+  },
+  "a: 010": {
+   "dumped": "value:\n  a: 8\n"
+  },
+  "a: 0o10": {
+   "dumped": "value:\n  a: 0o10\n"
+  },
+  "a: 08": {
+   "dumped": "value:\n  a: 08\n"
+  },
+  "a: 0x1F": {
+   "dumped": "value:\n  a: 31\n"
+  },
+  "a: 0xfg": {
+   "dumped": "value:\n  a: 0xfg\n"
+  },
+  "a: 0b101": {
+   "dumped": "value:\n  a: 5\n"
+  },
+  "a: 0b2": {
+   "dumped": "value:\n  a: 0b2\n"
+  },
+  "a: 1_000": {
+   "dumped": "value:\n  a: 1000\n"
+  },
+  "a: 1__0": {
+   "dumped": "value:\n  a: 10\n"
+  },
+  "a: _1": {
+   "dumped": "value:\n  a: _1\n"
+  },
+  "a: 1:30": {
+   "dumped": "value:\n  a: 90\n"
+  },
+  "a: 1:30:59": {
+   "dumped": "value:\n  a: 5459\n"
+  },
+  "a: 1:60": {
+   "dumped": "value:\n  a: 1:60\n"
+  },
+  "a: -1:30": {
+   "dumped": "value:\n  a: -90\n"
+  },
+  "a: 1.0": {
+   "dumped": "value:\n  a: 1.0\n"
+  },
+  "a: 1.": {
+   "dumped": "value:\n  a: 1.0\n"
+  },
+  "a: .5": {
+   "dumped": "value:\n  a: 0.5\n"
+  },
+  "a: -.5": {
+   "dumped": "value:\n  a: -.5\n"
+  },
+  "a: +.5": {
+   "dumped": "value:\n  a: +.5\n"
+  },
+  "a: 1e5": {
+   "dumped": "value:\n  a: 1e5\n"
+  },
+  "a: 1.0e5": {
+   "dumped": "value:\n  a: 1.0e5\n"
+  },
+  "a: 1.0e+5": {
+   "dumped": "value:\n  a: 100000.0\n"
+  },
+  "a: 1.5E-7": {
+   "dumped": "value:\n  a: 1.5e-07\n"
+  },
+  "a: 1e+5": {
+   "dumped": "value:\n  a: 1e+5\n"
+  },
+  "a: 1_0.5": {
+   "dumped": "value:\n  a: 10.5\n"
+  },
+  "a: 1:30.5": {
+   "dumped": "value:\n  a: 90.5\n"
+  },
+  "a: -1:30.25": {
+   "dumped": "value:\n  a: -90.25\n"
+  },
+  "a: .inf": {
+   "dumped": "value:\n  a: .inf\n"
+  },
+  "a: -.inf": {
+   "dumped": "value:\n  a: -.inf\n"
+  },
+  "a: +.INF": {
+   "dumped": "value:\n  a: .inf\n"
+  },
+  "a: .nan": {
+   "dumped": "value:\n  a: .nan\n"
+  },
+  "a: .NaN": {
+   "dumped": "value:\n  a: .nan\n"
+  },
+  "a: -.nan": {
+   "dumped": "value:\n  a: -.nan\n"
+  },
+  "a: inf": {
+   "dumped": "value:\n  a: inf\n"
+  },
+  "a: nan": {
+   "dumped": "value:\n  a: nan\n"
+  },
+  "a: 1.2.3": {
+   "dumped": "value:\n  a: 1.2.3\n"
+  },
+  "a: 12345678901234567890123": {
+   "dumped": "value:\n  a: 12345678901234567890123\n"
+  },
+  "a: 0xffffffffffffffffff": {
+   "dumped": "value:\n  a: 4722366482869645213695\n"
+  },
+  "a: 0.1": {
+   "dumped": "value:\n  a: 0.1\n"
+  },
+  "a: 1.0e+16": {
+   "dumped": "value:\n  a: 1.0e+16\n"
+  },
+  "a: 1.0e+22": {
+   "dumped": "value:\n  a: 1.0e+22\n"
+  },
+  "a: 1.0e-05": {
+   "dumped": "value:\n  a: 1.0e-05\n"
+  },
+  "a: 0.0001": {
+   "dumped": "value:\n  a: 0.0001\n"
+  },
+  "a: 123456789.123456789": {
+   "dumped": "value:\n  a: 123456789.12345679\n"
+  },
+  "a: -0.0": {
+   "dumped": "value:\n  a: -0.0\n"
+  },
+  "a: 2020-01-01": {
+   "dumped": "value:\n  a: 2020-01-01\n"
+  },
+  "a: 2020-1-1": {
+   "dumped": "value:\n  a: 2020-1-1\n"
+  },
+  "a: 2020-13-01": {
+   "refused": true
+  },
+  "a: 2020-02-30": {
+   "refused": true
+  },
+  "a: 0000-01-01": {
+   "refused": true
+  },
+  "a: 2020-01-01T10:20:30Z": {
+   "dumped": "value:\n  a: 2020-01-01 10:20:30+00:00\n"
+  },
+  "a: 2020-01-01t1:20:30.5": {
+   "dumped": "value:\n  a: 2020-01-01 01:20:30.500000\n"
+  },
+  "a: 2020-01-01T10:20:30.1234567": {
+   "dumped": "value:\n  a: 2020-01-01 10:20:30.123456\n"
+  },
+  "a: 2020-01-01T10:20:30+05:30": {
+   "dumped": "value:\n  a: 2020-01-01 10:20:30+05:30\n"
+  },
+  "a: 2020-01-01T10:20:30-5": {
+   "dumped": "value:\n  a: 2020-01-01 10:20:30-05:00\n"
+  },
+  "a: 2020-01-01T10:20:30-00:00": {
+   "dumped": "value:\n  a: 2020-01-01 10:20:30+00:00\n"
+  },
+  "a: 2020-01-01T25:20:30": {
+   "refused": true
+  },
+  "a: 2020-01-01T10:20:30+24:00": {
+   "refused": true
+  },
+  "a: @a": {
+   "refused": true
+  },
+  "a: `a": {
+   "refused": true
+  },
+  "a: %a": {
+   "refused": true
+  },
+  "a: a%b": {
+   "dumped": "value:\n  a: a%b\n"
+  },
+  "a: a:b": {
+   "dumped": "value:\n  a: a:b\n"
+  },
+  "a: a@b": {
+   "dumped": "value:\n  a: a@b\n"
+  },
+  "a: *": {
+   "refused": true
+  },
+  "a: 2020-01-01 10:20:30": {
+   "dumped": "value:\n  a: 2020-01-01 10:20:30\n"
+  },
+  "a: 2020-01-01 10:20:30.000 +01:00": {
+   "dumped": "value:\n  a: 2020-01-01 10:20:30+01:00\n"
+  },
+  "a: 1 2": {
+   "dumped": "value:\n  a: 1 2\n"
+  },
+  "a: b\t# c": {
+   "refused": true
+  },
+  "# c\td\na: b": {
+   "dumped": "value:\n  a: b\n"
+  },
+  "a: 'x\ty'\nb: \"\tz\"": {
+   "dumped": "value:\n  a: \"x\\ty\"\n  b: \"\\tz\"\n"
+  },
+  "a: |\n  x\ty\n  \tz\nb: 1": {
+   "dumped": "value:\n  a: \"x\\ty\\n\\tz\\n\"\n  b: 1\n"
+  },
+  "a: >\n  x\t\n  y\n": {
+   "dumped": "value:\n  a: \"x\\t y\\n\"\n"
+  },
+  "é: 'ü\tz' #\t": {
+   "dumped": "value:\n  \"\\xE9\": \"\\xFC\\tz\"\n"
+  },
+  "a: b\t\nc: d": {
+   "refused": true
+  },
+  "{a:\tb}": {
+   "refused": true
+  },
+  "0: a\n0.0: b\nfalse: c": {
+   "dumped": "value:\n  0: c\n"
+  },
+  "1.0e+3: a\n1000: b": {
+   "dumped": "value:\n  1000.0: b\n"
+  },
+  "1: a\n'1': b": {
+   "dumped": "value:\n  1: a\n  '1': b\n"
+  }
+ },
+ "dumped": [
+  {
+   "value": {
+    "": "",
+    "a": "a",
+    " a": " a",
+    "a ": "a ",
+    "a b": "a b",
+    "a: b": "a: b",
+    "a:b": "a:b",
+    "a #b": "a #b",
+    "a#b": "a#b",
+    "#a": "#a",
+    "-": "-",
+    "- a": "- a",
+    "-a": "-a",
+    "--- a": "--- a",
+    "...": "...",
+    "?": "?",
+    "? a": "? a",
+    ":": ":",
+    "a:": "a:",
+    ":a": ":a",
+    "[a": "[a",
+    "{": "{",
+    "!a": "!a",
+    "&a": "&a",
+    "*a": "*a",
+    "|": "|",
+    ">": ">",
+    "'a'": "'a'",
+    "\"a\"": "\"a\"",
+    "%a": "%a",
+    "@a": "@a",
+    "`a": "`a",
+    ",a": ",a",
+    "a,b": "a,b",
+    "a\nb": "a\nb",
+    "a\n": "a\n",
+    "\na": "\na",
+    "a\n\nb": "a\n\nb",
+    " a\n b": " a\n b",
+    "a \nb": "a \nb",
+    "\n": "\n",
+    "\t": "\t",
+    "a\tb": "a\tb",
+    "é": "é",
+    "a b": "a b",
+    " ": " ",
+    "😀": "😀",
+    "\u0007": "\u0007",
+    "": "",
+    "﻿": "﻿",
+    "\\": "\\",
+    "'\"": "'\"",
+    "null": "null",
+    "yes": "yes",
+    "1": "1",
+    "1.5": "1.5",
+    "1e5": "1e5",
+    "2020-01-01": "2020-01-01",
+    "<<": "<<",
+    "=": "=",
+    "~": "~",
+    "0x1": "0x1"
+   },
+   "text": "? ''\n: ''\na: a\n' a': ' a'\n'a ': 'a '\na b: a b\n'a: b': 'a: b'\na:b: a:b\n'a #b': 'a #b'\na#b: a#b\n'#a': '#a'\n'-': '-'\n'- a': '- a'\n-a: -a\n'--- a': '--- a'\n'...': '...'\n'?': '?'\n'? a': '? a'\n':': ':'\n'a:': 'a:'\n:a: :a\n'[a': '[a'\n'{': '{'\n'!a': '!a'\n'&a': '&a'\n'*a': '*a'\n'|': '|'\n'>': '>'\n'''a''': '''a'''\n'\"a\"': '\"a\"'\n'%a': '%a'\n'@a': '@a'\n'`a': '`a'\n',a': ',a'\na,b: a,b\n? 'a\n\n  b'\n: 'a\n\n  b'\n? 'a\n\n  '\n: 'a\n\n  '\n? '\n\n  a'\n: '\n\n  a'\n? 'a\n\n\n  b'\n: 'a\n\n\n  b'\n? \" a\\n b\"\n: \" a\\n b\"\n? \"a \\nb\"\n: \"a \\nb\"\n? '\n\n  '\n: '\n\n  '\n\"\\t\": \"\\t\"\n\"a\\tb\": \"a\\tb\"\n\"\\xE9\": \"\\xE9\"\n\"a\\_b\": \"a\\_b\"\n? \"\\L\"\n: \"\\L\"\n\"\\U0001F600\": \"\\U0001F600\"\n\"\\a\": \"\\a\"\n? \"\\N\"\n: \"\\N\"\n\"\\uFEFF\": \"\\uFEFF\"\n\\: \\\n'''\"': '''\"'\n'null': 'null'\n'yes': 'yes'\n'1': '1'\n'1.5': '1.5'\n1e5: 1e5\n'2020-01-01': '2020-01-01'\n'<<': '<<'\n'=': '='\n'~': '~'\n'0x1': '0x1'\n"
+  },
+  {
+   "value": [
+    ""
+   ],
+   "text": "- ''\n"
+  },
+  {
+   "value": [
+    "a"
+   ],
+   "text": "- a\n"
+  },
+  {
+   "value": [
+    " a"
+   ],
+   "text": "- ' a'\n"
+  },
+  {
+   "value": [
+    "a "
+   ],
+   "text": "- 'a '\n"
+  },
+  {
+   "value": [
+    "a b"
+   ],
+   "text": "- a b\n"
+  },
+  {
+   "value": [
+    "a: b"
+   ],
+   "text": "- 'a: b'\n"
+  },
+  {
+   "value": [
+    "a:b"
+   ],
+   "text": "- a:b\n"
+  },
+  {
+   "value": [
+    "a #b"
+   ],
+   "text": "- 'a #b'\n"
+  },
+  {
+   "value": [
+    "a#b"
+   ],
+   "text": "- a#b\n"
+  },
+  {
+   "value": [
+    "#a"
+   ],
+   "text": "- '#a'\n"
+  },
+  {
+   "value": [
+    "-"
+   ],
+   "text": "- '-'\n"
+  },
+  {
+   "value": [
+    "- a"
+   ],
+   "text": "- '- a'\n"
+  },
+  {
+   "value": [
+    "-a"
+   ],
+   "text": "- -a\n"
+  },
+  {
+   "value": [
+    "--- a"
+   ],
+   "text": "- '--- a'\n"
+  },
+  {
+   "value": [
+    "..."
+   ],
+   "text": "- '...'\n"
+  },
+  {
+   "value": [
+    "?"
+   ],
+   "text": "- '?'\n"
+  },
+  {
+   "value": [
+    "? a"
+   ],
+   "text": "- '? a'\n"
+  },
+  {
+   "value": [
+    ":"
+   ],
+   "text": "- ':'\n"
+  },
+  {
+   "value": [
+    "a:"
+   ],
+   "text": "- 'a:'\n"
+  },
+  {
+   "value": [
+    ":a"
+   ],
+   "text": "- :a\n"
+  },
+  {
+   "value": [
+    "[a"
+   ],
+   "text": "- '[a'\n"
+  },
+  {
+   "value": [
+    "{"
+   ],
+   "text": "- '{'\n"
+  },
+  {
+   "value": [
+    "!a"
+   ],
+   "text": "- '!a'\n"
+  },
+  {
+   "value": [
+    "&a"
+   ],
+   "text": "- '&a'\n"
+  },
+  {
+   "value": [
+    "*a"
+   ],
+   "text": "- '*a'\n"
+  },
+  {
+   "value": [
+    "|"
+   ],
+   "text": "- '|'\n"
+  },
+  {
+   "value": [
+    ">"
+   ],
+   "text": "- '>'\n"
+  },
+  {
+   "value": [
+    "'a'"
+   ],
+   "text": "- '''a'''\n"
+  },
+  {
+   "value": [
+    "\"a\""
+   ],
+   "text": "- '\"a\"'\n"
+  },
+  {
+   "value": [
+    "%a"
+   ],
+   "text": "- '%a'\n"
+  },
+  {
+   "value": [
+    "@a"
+   ],
+   "text": "- '@a'\n"
+  },
+  {
+   "value": [
+    "`a"
+   ],
+   "text": "- '`a'\n"
+  },
+  {
+   "value": [
+    ",a"
+   ],
+   "text": "- ',a'\n"
+  },
+  {
+   "value": [
+    "a,b"
+   ],
+   "text": "- a,b\n"
+  },
+  {
+   "value": [
+    "a\nb"
+   ],
+   "text": "- 'a\n\n  b'\n"
+  },
+  {
+   "value": [
+    "a\n"
+   ],
+   "text": "- 'a\n\n  '\n"
+  },
+  {
+   "value": [
+    "\na"
+   ],
+   "text": "- '\n\n  a'\n"
+  },
+  {
+   "value": [
+    "a\n\nb"
+   ],
+   "text": "- 'a\n\n\n  b'\n"
+  },
+  {
+   "value": [
+    " a\n b"
+   ],
+   "text": "- \" a\\n b\"\n"
+  },
+  {
+   "value": [
+    "a \nb"
+   ],
+   "text": "- \"a \\nb\"\n"
+  },
+  {
+   "value": [
+    "\n"
+   ],
+   "text": "- '\n\n  '\n"
+  },
+  {
+   "value": [
+    "\t"
+   ],
+   "text": "- \"\\t\"\n"
+  },
+  {
+   "value": [
+    "a\tb"
+   ],
+   "text": "- \"a\\tb\"\n"
+  },
+  {
+   "value": [
+    "é"
+   ],
+   "text": "- \"\\xE9\"\n"
+  },
+  {
+   "value": [
+    "a b"
+   ],
+   "text": "- \"a\\_b\"\n"
+  },
+  {
+   "value": [
+    " "
+   ],
+   "text": "- \"\\L\"\n"
+  },
+  {
+   "value": [
+    "😀"
+   ],
+   "text": "- \"\\U0001F600\"\n"
+  },
+  {
+   "value": [
+    "\u0007"
+   ],
+   "text": "- \"\\a\"\n"
+  },
+  {
+   "value": [
+    ""
+   ],
+   "text": "- \"\\N\"\n"
+  },
+  {
+   "value": [
+    "﻿"
+   ],
+   "text": "- \"\\uFEFF\"\n"
+  },
+  {
+   "value": [
+    "\\"
+   ],
+   "text": "- \\\n"
+  },
+  {
+   "value": [
+    "'\""
+   ],
+   "text": "- '''\"'\n"
+  },
+  {
+   "value": [
+    "null"
+   ],
+   "text": "- 'null'\n"
+  },
+  {
+   "value": [
+    "yes"
+   ],
+   "text": "- 'yes'\n"
+  },
+  {
+   "value": [
+    "1"
+   ],
+   "text": "- '1'\n"
+  },
+  {
+   "value": [
+    "1.5"
+   ],
+   "text": "- '1.5'\n"
+  },
+  {
+   "value": [
+    "1e5"
+   ],
+   "text": "- 1e5\n"
+  },
+  {
+   "value": [
+    "2020-01-01"
+   ],
+   "text": "- '2020-01-01'\n"
+  },
+  {
+   "value": [
+    "<<"
+   ],
+   "text": "- '<<'\n"
+  },
+  {
+   "value": [
+    "="
+   ],
+   "text": "- '='\n"
+  },
+  {
+   "value": [
+    "~"
+   ],
+   "text": "- '~'\n"
+  },
+  {
+   "value": [
+    "0x1"
+   ],
+   "text": "- '0x1'\n"
+  },
+  {
+   "value": [
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   ],
+   "text": "- 'word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word '\n"
+  },
+  {
+   "value": [
+    "word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  "
+   ],
+   "text": "- 'word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  '\n"
+  },
+  {
+   "value": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   "text": "- xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+  },
+  {
+   "value": [
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word é"
+   ],
+   "text": "- \"word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word word word \\xE9\"\n"
+  },
+  {
+   "value": [
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word \nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   ],
+   "text": "- \"word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word word word \\nword word\\\n  \\ word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word \"\n"
+  },
+  {
+   "value": [
+    "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   ],
+   "text": "- \"\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\"\n"
+  },
+  {
+   "value": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b c d e f g b c d e f g b c d e f g b c d e f g b c d e f g"
+   ],
+   "text": "- aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b c d e f\n  g b c d e f g b c d e f g b c d e f g b c d e f g\n"
+  },
+  {
+   "value": [
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word : word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   ],
+   "text": "- 'word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word : word word\n  word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word '\n"
+  },
+  {
+   "value": [
+    "'''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''' word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   ],
+   "text": "- '''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''\n  word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word '\n"
+  },
+  {
+   "value": {
+    "k": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   },
+   "text": "k: 'word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word '\n"
+  },
+  {
+   "value": {
+    "k": "word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  "
+   },
+   "text": "k: 'word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  '\n"
+  },
+  {
+   "value": {
+    "k": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "text": "k: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+  },
+  {
+   "value": {
+    "k": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word é"
+   },
+   "text": "k: \"word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word word word \\xE9\"\n"
+  },
+  {
+   "value": {
+    "k": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word \nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   },
+   "text": "k: \"word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word word word \\nword word\\\n  \\ word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word \"\n"
+  },
+  {
+   "value": {
+    "k": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "text": "k: \"\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\\n  \\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\"\n"
+  },
+  {
+   "value": {
+    "k": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b c d e f g b c d e f g b c d e f g b c d e f g b c d e f g"
+   },
+   "text": "k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b c d e\n  f g b c d e f g b c d e f g b c d e f g b c d e f g\n"
+  },
+  {
+   "value": {
+    "k": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word : word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   },
+   "text": "k: 'word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word : word word\n  word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word '\n"
+  },
+  {
+   "value": {
+    "k": "'''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''' word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   },
+   "text": "k: '''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''\n  word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word '\n"
+  },
+  {
+   "value": {
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ": 1
+   },
+   "text": "? 'word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word '\n: 1\n"
+  },
+  {
+   "value": {
+    "word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  ": 1
+   },
+   "text": "? 'word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  word  '\n: 1\n"
+  },
+  {
+   "value": {
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": 1
+   },
+   "text": "? xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n: 1\n"
+  },
+  {
+   "value": {
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word é": 1
+   },
+   "text": "? \"word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word word word \\xE9\"\n: 1\n"
+  },
+  {
+   "value": {
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word \nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ": 1
+   },
+   "text": "? \"word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word word word \\nword word\\\n  \\ word word word word word word word word word word word word word word word word\\\n  \\ word word word word word word word word word word word word \"\n: 1\n"
+  },
+  {
+   "value": {
+    "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé": 1
+   },
+   "text": "\"\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\\xE9\": 1\n"
+  },
+  {
+   "value": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b c d e f g b c d e f g b c d e f g b c d e f g b c d e f g": 1
+   },
+   "text": "? aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b c d e f\n  g b c d e f g b c d e f g b c d e f g b c d e f g\n: 1\n"
+  },
+  {
+   "value": {
+    "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word : word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ": 1
+   },
+   "text": "? 'word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word : word word\n  word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word '\n: 1\n"
+  },
+  {
+   "value": {
+    "'''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''' word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ": 1
+   },
+   "text": "? '''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''\n  word word word word word word word word word word word word word word word word\n  word word word word word word word word word word word word word word '\n: 1\n"
+  },
+  {
+   "value": [],
+   "text": "[]\n"
+  },
+  {
+   "value": {},
+   "text": "{}\n"
+  },
+  {
+   "value": {
+    "a": []
+   },
+   "text": "a: []\n"
+  },
+  {
+   "value": {
+    "a": {}
+   },
+   "text": "a: {}\n"
+  },
+  {
+   "value": [
+    []
+   ],
+   "text": "- []\n"
+  },
+  {
+   "value": [
+    [
+     1,
+     [
+      2,
+      [
+       3
+      ]
+     ]
+    ],
+    4
+   ],
+   "text": "- - 1\n  - - 2\n    - - 3\n- 4\n"
+  },
+  {
+   "value": {
+    "a": [
+     [
+      1
+     ],
+     [
+      2
+     ]
+    ]
+   },
+   "text": "a:\n- - 1\n- - 2\n"
+  },
+  {
+   "value": {
+    "a": [
+     {
+      "b": [
+       1,
+       {
+        "c": [
+         2
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "text": "a:\n- b:\n  - 1\n  - c:\n    - 2\n"
+  },
+  {
+   "value": null,
+   "text": "null\n...\n"
+  },
+  {
+   "value": 1,
+   "text": "1\n...\n"
+  },
+  {
+   "value": 1.5,
+   "text": "1.5\n...\n"
+  },
+  {
+   "value": 1e-05,
+   "text": "1.0e-05\n...\n"
+  },
+  {
+   "value": 1e+16,
+   "text": "1.0e+16\n...\n"
+  },
+  {
+   "value": "text",
+   "text": "text\n...\n"
+  },
+  {
+   "value": true,
+   "text": "true\n...\n"
+  },
+  {
+   "value": [
+    null,
+    true,
+    false,
+    -1,
+    0.1,
+    1e+100
+   ],
+   "text": "- null\n- true\n- false\n- -1\n- 0.1\n- 1.0e+100\n"
+  },
+  {
+   "value": {
+    "a": {
+     "b": {
+      "c": [
+       1
+      ]
+     }
+    },
+    "d": 1
+   },
+   "text": "a:\n  b:\n    c:\n    - 1\nd: 1\n"
+  },
+  {
+   "value": [
+    "a",
+    {
+     "b": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+    }
+   ],
+   "text": "- a\n- b: 'word word word word word word word word word word word word word word word word\n    word word word word word word word word word word word word word word '\n"
+  },
+  {
+   "value": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     1
+    ]
+   },
+   "text": "? aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n: - 1\n"
+  },
+  {
+   "value": {
+    "a\nb": [
+     1
+    ]
+   },
+   "text": "? 'a\n\n  b'\n: - 1\n"
+  }
+ ]
+}

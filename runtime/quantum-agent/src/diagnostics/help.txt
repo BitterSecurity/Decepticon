@@ -1,0 +1,15 @@
+usage: diagnostics [-h] [--engagement ENGAGEMENT]
+
+Deep runtime diagnostics for `decepticon doctor --deep`. Reports, read-only,
+the state that the host-side doctor cannot see: which middleware slots resolve
+for the configured roles (the conditional KG / HITL / model-fallback slots
+fail *silently* at assembly time — ``agents/middleware_slots.py`` returns
+``None`` plus one log line), the KG store revision, Skillogy health, and the
+MCP auth mode. Run inside the langgraph container: python -m
+decepticon.diagnostics Exit code 0 when every required component reports
+healthy, 1 otherwise. The output is a single JSON document consumed by the
+launcher's ``decepticon doctor --deep`` (compose exec).
+
+options:
+  -h, --help            show this help message and exit
+  --engagement ENGAGEMENT

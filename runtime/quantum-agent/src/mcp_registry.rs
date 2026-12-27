@@ -236,6 +236,7 @@ fn get_mcp_tool_schema(registry: &Registry, args: &Map<String, Value>) -> Result
 async fn post_call(registry: &Registry, url: &Py, tool: &str, arguments: Py) -> Result<Py, Fail> {
     let url = url.str_method("rstrip")?.trim_end_matches('/');
     let options = Options {
+        connect_timeout: CALL_TIMEOUT,
         timeout: CALL_TIMEOUT,
         verify: true,
         follow_redirects: false,

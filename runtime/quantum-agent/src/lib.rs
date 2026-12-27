@@ -16,6 +16,7 @@ pub mod cloud;
 pub mod context_engineering;
 pub mod contracts;
 pub mod dc_v1;
+pub mod diagnostics;
 pub mod engagement;
 pub mod engagement_backend;
 pub mod event_log;
@@ -27,10 +28,14 @@ pub mod hitl;
 mod httpx;
 pub mod injection_detector;
 pub mod kg_context;
+#[cfg(unix)]
+pub mod litellm;
 pub(crate) mod llm_timeout;
 #[cfg(any(unix, windows))]
 pub mod local_attach;
 pub mod logging;
+#[cfg(test)]
+mod loopback;
 pub mod mcp_registry;
 pub mod model_catalog;
 pub mod model_inventory;
@@ -58,8 +63,12 @@ pub(crate) mod python_object;
 pub(crate) mod python_text;
 pub(crate) mod python_tool;
 pub(crate) mod python_url;
+mod python_urllib;
 pub(crate) mod python_value;
+mod python_yaml;
 pub mod quantum_invocation;
+#[cfg(unix)]
+pub mod rea_service;
 pub mod references;
 pub mod reporting;
 pub mod research;

@@ -37,6 +37,8 @@ pub(crate) enum Flavor {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Options {
+    /// The limit for a connection and for a TLS handshake.
+    pub(crate) connect_timeout: Duration,
     pub(crate) timeout: Duration,
     pub(crate) verify: bool,
     pub(crate) follow_redirects: bool,
@@ -65,6 +67,8 @@ struct Request {
 
 pub(crate) struct Response {
     pub(crate) status: u16,
+    /// The reason phrase that the server sent.
+    pub(crate) reason: String,
     pub(crate) headers: Vec<(String, String)>,
     pub(crate) content: Vec<u8>,
 }
@@ -101,6 +105,15 @@ pub(crate) fn environment() -> Vec<(String, String)> {
     std::env::vars_os()
         .map(|(name, value)| (text(name), text(value)))
         .collect()
+}
+
+/// Python `str(error)` for an error of the operating system or the resolver.
+#[cfg(unix)]
+pub(crate) fn os_error_text(error: &std::io::Error) -> String {
+    if error.raw_os_error().is_some() {
+        return wire::errno_text(error);
+    }
+    crate::python_object::error_text(&transport::resolver_error(error))
 }
 
 /// `httpx.Headers(headers)` for JSON input: an object, or a list of pairs.
@@ -252,6 +265,7 @@ impl Client {
                 None => {
                     return Ok(Response {
                         status,
+                        reason: String::from_utf8_lossy(&exchange.head.reason).into(),
                         headers,
                         content,
                     });
