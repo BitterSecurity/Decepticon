@@ -26,7 +26,10 @@ PROFILES_ALL  := --profile cli --profile c2-sliver
 # and stand up the stack without touching the user's real ~/.decepticon. The
 # launcher resolves all relative paths against the compose file's directory,
 # so docker-compose.yml + config/ + containers/ + .env.example are symlinked
-# back to the repo. workspace/ stays a real directory (engagement bind mount).
+# back to the repo. Directory symlinks are not a Docker build context, so
+# dogfood writes docker-compose.override.yml and points every Compose
+# build.context at the checkout. workspace/ stays a real directory
+# (engagement bind mount).
 DOGFOOD_HOME  := $(CURDIR)/.dogfood
 LAUNCHER_BIN  := clients/launcher/bin/decepticon
 
@@ -139,6 +142,15 @@ dogfood: launcher
 	@ln -sfn $(CURDIR)/config              $(DOGFOOD_HOME)/config
 	@ln -sfn $(CURDIR)/containers          $(DOGFOOD_HOME)/containers
 	@ln -sfn $(CURDIR)/.env.example        $(DOGFOOD_HOME)/.env.example
+	@{ \
+	  echo '# Dogfood-owned. Later launcher rebuilds use the checkout as the build context.'; \
+	  echo 'services:'; \
+	  for svc in litellm sandbox openshell-public-web-image rea-mcp langgraph cli c2-sliver skillogy; do \
+	    echo "  $$svc:"; \
+	    echo '    build:'; \
+	    echo '      context: "$(CURDIR)"'; \
+	  done; \
+	} > $(DOGFOOD_HOME)/docker-compose.override.yml
 	@echo ""
 	@echo "[dogfood] Building images from local code (tag :dev)..."
 	# Render-only placeholders: no .env exists until the launcher onboards

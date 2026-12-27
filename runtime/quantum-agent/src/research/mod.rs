@@ -8,7 +8,7 @@ pub mod coverage;
 pub mod cve;
 pub mod dedupe;
 pub mod diff_scope;
-pub mod exploit_intel;
+pub mod exploit_search;
 pub mod fuzz;
 pub mod kg_binary;
 pub mod kg_candidate;
