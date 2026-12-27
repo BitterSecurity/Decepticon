@@ -361,3 +361,121 @@ async fn parallel_empty_specialists_bump_revision_once() {
     assert_eq!(saved["revision"], 2);
     assert_eq!(saved["summary"]["blocked"], 2);
 }
+
+struct RecordingBumpModel {
+    seen: Arc<Mutex<Vec<Vec<Value>>>>,
+    calls: std::sync::atomic::AtomicUsize,
+}
+
+impl ChatModel for RecordingBumpModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let seen = self.seen.clone();
+        let turn = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Box::pin(async move {
+            seen.lock().unwrap().push(request.messages);
+            if turn == 0 {
+                Ok(messages::ai(
+                    "",
+                    None,
+                    &[messages::ToolCall::new("bump_plan", json!({}), "bump-1")],
+                ))
+            } else {
+                Ok(messages::ai("done", None, &[]))
+            }
+        })
+    }
+}
+
+#[tokio::test]
+async fn opplan_revision_bump_preserves_model_prefix() {
+    let seen: Arc<Mutex<Vec<Vec<Value>>>> = Arc::new(Mutex::new(Vec::new()));
+    let objectives = vec![pending_objective("OBJ-001")];
+    let updated = json!([{
+        "id": "OBJ-001",
+        "phase": "recon",
+        "title": "Inspect",
+        "description": "Collect evidence",
+        "acceptance_criteria": ["host observed"],
+        "priority": 1,
+        "status": "in-progress"
+    }]);
+    let bump = quantum_agent_harness::prelude::tool_fn(
+        "bump_plan",
+        "update plan revision",
+        json!({"type": "object", "properties": {}}),
+        move |_, runtime| {
+            let updated = updated.clone();
+            async move {
+                let updates = vec![
+                    ("objectives".into(), CVal::json(updated)),
+                    ("plan_revision".into(), CVal::json(json!(2))),
+                    (
+                        "messages".into(),
+                        CVal::json(json!([
+                            quantum_agent_harness::agents::messages::tool_message(
+                                json!("updated"),
+                                &runtime.tool_call_id,
+                                Some("bump_plan"),
+                                "success"
+                            )
+                        ])),
+                    ),
+                ];
+                Ok::<_, Fail>(
+                    quantum_agent_harness::quantum_agent_llm::tool::ToolOutput::Command(
+                        quantum_agent_harness::quantum_agent::types::Command::new(
+                            updates,
+                            Vec::new(),
+                        ),
+                    ),
+                )
+            }
+        },
+    )
+    .into_ref();
+    let graph = Arc::new(
+        create_quantum_agent(
+            Arc::new(RecordingBumpModel {
+                seen: seen.clone(),
+                calls: std::sync::atomic::AtomicUsize::new(0),
+            }),
+            AgentOpts {
+                system: Some(system_message(json!("Base system"))),
+                tools: vec![bump],
+                middleware: vec![
+                    Arc::new(OpplanStateMiddleware::default()),
+                    Arc::new(SeedPlan {
+                        objectives: json!(objectives),
+                    }),
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let saver = quantum_agent_harness::prelude::Saver::memory();
+    quantum_agent_harness::prelude::invoke_v2(
+        &graph,
+        &saver,
+        "prefix-opplan",
+        quantum_agent_harness::quantum_agent::pregel::Input::Value(json!({
+            "messages": [messages::human("start", None)]
+        })),
+        &quantum_agent_harness::prelude::RunOpts::default(),
+    )
+    .await
+    .unwrap();
+
+    let calls = seen.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        calls[0][0], calls[1][0],
+        "system message mutated across revision bump"
+    );
+    assert!(
+        calls[1].starts_with(&calls[0]),
+        "turn 2 must extend turn 1 as a strict prefix"
+    );
+    assert!(messages::content_text(&calls[0][calls[0].len() - 1]).contains("Plan revision: 1"));
+    assert!(messages::content_text(&calls[1][calls[1].len() - 1]).contains("Plan revision: 2"));
+}

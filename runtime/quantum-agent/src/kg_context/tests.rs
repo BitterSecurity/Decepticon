@@ -328,6 +328,86 @@ fn untrusted_context_is_bounded() {
     assert!(context.chars().count() < MAX_SUMMARY_CHARS + 100);
 }
 
+struct RecordingKgModel(Arc<Mutex<Vec<Vec<Value>>>>);
+
+impl ChatModel for RecordingKgModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let seen = self.0.clone();
+        Box::pin(async move {
+            seen.lock().unwrap().push(request.messages);
+            Ok(messages::ai("ok", None, &[]))
+        })
+    }
+}
+
+#[tokio::test]
+async fn kg_revision_bump_preserves_model_prefix() {
+    let reader = Arc::new(FakeReader::new(snapshot("alpha", "Initial finding")));
+    let seen: Arc<Mutex<Vec<Vec<Value>>>> = Arc::new(Mutex::new(Vec::new()));
+    let graph = Arc::new(
+        create_quantum_agent(
+            Arc::new(RecordingKgModel(seen.clone())),
+            AgentOpts {
+                name: Some("analyst".into()),
+                system: Some(system_message(json!("Base system"))),
+                middleware: vec![
+                    Arc::new(TestScopeChannels),
+                    Arc::new(KgContextMiddleware::new(reader.clone())),
+                ],
+                model_info: ModelInfo::default(),
+                ..Default::default()
+            },
+        )
+        .unwrap(),
+    );
+    let saver = quantum_agent_harness::prelude::Saver::memory();
+    quantum_agent_harness::prelude::invoke_v2(
+        &graph,
+        &saver,
+        "prefix-kg",
+        quantum_agent_harness::quantum_agent::pregel::Input::Value(json!({
+            "messages": [messages::human("turn 1", None)],
+            "engagement_name": "alpha"
+        })),
+        &quantum_agent_harness::prelude::RunOpts::default(),
+    )
+    .await
+    .unwrap();
+
+    {
+        let mut snap = reader.snapshot.lock().unwrap();
+        snap.revision = "rev-alpha-43".into();
+        snap.edges = 2;
+        snap.vulnerabilities[0].item.label = "Updated finding".into();
+    }
+
+    quantum_agent_harness::prelude::invoke_v2(
+        &graph,
+        &saver,
+        "prefix-kg",
+        quantum_agent_harness::quantum_agent::pregel::Input::Value(json!({
+            "messages": [messages::human("turn 2", None)],
+            "engagement_name": "alpha"
+        })),
+        &quantum_agent_harness::prelude::RunOpts::default(),
+    )
+    .await
+    .unwrap();
+
+    let calls = seen.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        calls[0][0], calls[1][0],
+        "system message mutated across KG update"
+    );
+    assert!(
+        calls[1].starts_with(&calls[0]),
+        "turn 2 must extend turn 1 as a strict prefix"
+    );
+    assert!(messages::content_text(&calls[0][calls[0].len() - 1]).contains("Initial finding"));
+    assert!(messages::content_text(&calls[1][calls[1].len() - 1]).contains("Updated finding"));
+}
+
 #[tokio::test]
 #[ignore = "requires DECEPTICON_KG_CONTEXT_LIVE_TEST=1 and disposable loopback Neo4j"]
 async fn live_quantum_graph_receives_only_its_engagement_summary() {
