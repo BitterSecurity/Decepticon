@@ -20,7 +20,7 @@ Quantum records made after migration.
 | `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin python_checkpoint_migrate` | Exit 0. |
 | `bash scripts/dev-rust.sh --focused build -p decepticon-quantum-runtime --bin python_checkpoint_migrate` | Exit 0. |
 | `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --bin python_checkpoint_migrate --test python_checkpoint_migrate` | 1 binary unit test and 7 integration tests passed. |
-| `tests/ci/verify_python_checkpoint_migrate.py -v` with `PCM_ADMIN_URI` set to the isolated database and the captured binary selected via `CARGO_TARGET_DIR` | 4 passed in 50.206 s with no `psql` on the helper's PATH. |
+| `tests/ci/verify_python_checkpoint_migrate.py -v` with `PCM_ADMIN_URI` set to the isolated database and the captured binary selected via `CARGO_TARGET_DIR` | 5 passed in 37.999 s after checkpoint-shard preflight; the helper had no `psql` on its PATH. |
 
 The PostgreSQL test used a disposable `postgres:16-alpine` container on a
 loopback port. A disposable Python environment supplied
@@ -46,6 +46,12 @@ A first latest-binary E2E attempt failed one busy-database assertion because
 the test checked 0.4 seconds after starting its Docker-backed holder process,
 before it had connected. The test now waits for `pg_stat_activity` to show the
 holder; the full rerun passed.
+The checkpoint-shard preflight rerun used debug binary SHA-256
+`9eefaeb257a79d8b87ef33a1bb1dde58df5bf63779a7b2514fab1ee418b92a5d`.
+It rejects orphan checkpoints, writes and blobs, non-dict writes or blobs,
+malformed namespace or checkpoint records, and missing referenced blobs before
+creating target tables. The published v2.2.2 positive and historical-write
+negative fixtures retained their previous outcomes.
 
 The published v2.2.2 image
 `ghcr.io/bittersecurity/decepticon-langgraph@sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb`
@@ -65,18 +71,35 @@ source bind mount appeared in its own `/proc` mount list and was wrongly
 classified as a live writer. The revised image stopped treating mount
 presence alone as writer evidence. A disposable synthetic store then passed
 `migrate` and a separate `verify` inside that image with a read-only source
-mount and root filesystem. The final image
+mount and root filesystem. An intermediate image
 `sha256:43767e9cb4546fb5dd5a991f457320e3ea0fcf8728e6ab40b7f3dd42529e83a6`
+passed positive migration, but disposable source stores with an orphan write,
+blob or checkpoint exposed silent omissions: `migrate` and `verify` succeeded
+while the orphan data was absent from target rows. That image is not safe for
+migration. The revised image
+`sha256:6c88835810e169cbfdc5cd126c52be6edb39fbed4748c55613de3708e4903e0c`
 contains helper SHA-256
-`36f420008a61be937487664881bf00e70850917ee7d6d683a14f2812e017d8b0`.
+`39cb26baa95b46f1f296289952d9d3ea374fe866e977c7257cb55a6078d516a4`.
 It has no `psql`. With a read-only source mount and root filesystem plus a
-temporary `/tmp`, the final image passed synthetic `migrate` and a separate
-`verify` in a fresh database. It also passed both commands against the stopped
-published v2.2.2 positive store in another fresh database: three thread rows,
-two checkpoint rows, two typed blob rows and one receipt were present, and all
-seven source file hashes stayed unchanged. Against the v2.2.2 historical-write
-store in a third fresh database, it refused migration before creating any
-public table, naming the affected thread and `unverified pending writes`.
+temporary `/tmp`, the revised image migrated and separately verified the
+stopped published v2.2.2 positive store: three thread rows, two checkpoint
+rows, two typed blob rows and one receipt were present; all seven source file
+hashes stayed unchanged. Separate orphan write, blob and checkpoint stores,
+plus the v2.2.2 historical-write store, each failed before creating any public
+target table. The historical-write error named the affected thread and reason.
+
+## Current merge blockers
+
+The prior PR head `7e4b43cc` failed the hosted Work graph pin test: adding a
+direct PostgreSQL dependency changed the generated manifest revision from
+`205908fcddc10c5d2a43e98e12259c5c50a0ddf036c0e509d493708c2e22e457`
+to `67155a6e2b8b7932c73dfe674b597cf76a4670a18002499f51c4bc89282b5bd8`.
+Updating only the expected hash would reject existing stored Work runs. A
+separate compatibility change must preserve the old pin before this PR can
+merge. The same prior head's Python job failed an A1 system-map assertion over
+the existing root changelog; the generated changelog sync is tracked
+separately. These hosted failures are not counted as passes for the revised
+head.
 
 ## Limits
 

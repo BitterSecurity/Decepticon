@@ -693,11 +693,51 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
         Some(PickleValue::List(items)) => items.as_slice(),
         Some(_) => return Err(decode_error("ops threads is not a list")),
     };
-    let writes_map = pickle_dict(&writes);
-    let blobs_map = pickle_dict(&blobs);
+    let writes_map = pickle_dict(&writes)
+        .ok_or_else(|| decode_error("checkpoint writes pickle is not a dict"))?;
+    let blobs_map =
+        pickle_dict(&blobs).ok_or_else(|| decode_error("checkpoint blobs pickle is not a dict"))?;
+    if writes_map
+        .values()
+        .any(|value| pickle_dict(value).is_none())
+    {
+        return Err(decode_error("checkpoint writes map is not a dict"));
+    }
     let mut threads = Vec::new();
+    let mut thread_ids = BTreeSet::new();
+    let mut consumed_writes = BTreeSet::new();
+    let mut consumed_blobs = BTreeSet::new();
     for record in threads_in {
-        threads.push(decode_thread(record, storage, writes_map, blobs_map)?);
+        let thread = decode_thread(
+            record,
+            storage,
+            writes_map,
+            blobs_map,
+            &mut consumed_writes,
+            &mut consumed_blobs,
+        )?;
+        if !thread_ids.insert(thread.thread_id.clone()) {
+            return Err(decode_error("duplicate ops thread ID"));
+        }
+        threads.push(thread);
+    }
+    for key in storage.keys() {
+        let HashableValue::String(thread_id) = key else {
+            return Err(decode_error(
+                "checkpoint storage has a non-string thread ID",
+            ));
+        };
+        if !thread_ids.contains(thread_id) {
+            return Err(decode_error("checkpoint storage has an unmatched thread"));
+        }
+    }
+    if writes_map.keys().any(|key| !consumed_writes.contains(key)) {
+        return Err(decode_error(
+            "checkpoint writes have no matching checkpoint",
+        ));
+    }
+    if blobs_map.keys().any(|key| !consumed_blobs.contains(key)) {
+        return Err(decode_error("checkpoint blob has no matching version"));
     }
     Ok(DecodedStore { threads })
 }
@@ -705,8 +745,10 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
 fn decode_thread(
     record: &PickleValue,
     storage: &BTreeMap<HashableValue, PickleValue>,
-    writes_map: Option<&BTreeMap<HashableValue, PickleValue>>,
-    blobs_map: Option<&BTreeMap<HashableValue, PickleValue>>,
+    writes_map: &BTreeMap<HashableValue, PickleValue>,
+    blobs_map: &BTreeMap<HashableValue, PickleValue>,
+    consumed_writes: &mut BTreeSet<HashableValue>,
+    consumed_blobs: &mut BTreeSet<HashableValue>,
 ) -> io::Result<DecodedThread> {
     let Some(record) = pickle_dict(record) else {
         return Ok(malformed_thread());
@@ -717,20 +759,37 @@ fn decode_thread(
     let mut checkpoints = Vec::new();
     let mut pending_writes = false;
     let mut messages_readable = false;
-    if let Some(ns_map) = dict_get_value(storage, &thread_id).and_then(pickle_dict) {
+    if let Some(ns_map) = dict_get_value(storage, &thread_id) {
+        let ns_map = pickle_dict(ns_map)
+            .ok_or_else(|| decode_error("checkpoint namespace map is not a dict"))?;
         for (ns, ck_map) in ns_map {
-            let Some(ck_map) = pickle_dict(ck_map) else {
-                continue;
-            };
+            if !matches!(ns, HashableValue::String(_)) {
+                return Err(decode_error("checkpoint namespace is not a string"));
+            }
+            let ck_map = pickle_dict(ck_map)
+                .ok_or_else(|| decode_error("checkpoint ID map is not a dict"))?;
             for (checkpoint_id, packed) in ck_map {
+                if !matches!(checkpoint_id, HashableValue::String(_)) {
+                    return Err(decode_error("checkpoint ID is not a string"));
+                }
                 let PickleValue::Tuple(parts) = packed else {
-                    continue;
+                    return Err(decode_error("checkpoint record is not a tuple"));
                 };
                 if parts.len() != 3 {
-                    continue;
+                    return Err(decode_error("checkpoint record is not a 3-tuple"));
                 }
                 let checkpoint = loads_typed(&parts[0])?;
                 let metadata = loads_typed(&parts[1])?;
+                if !checkpoint.is_object()
+                    || !checkpoint
+                        .get("channel_versions")
+                        .is_some_and(Value::is_object)
+                {
+                    return Err(decode_error("checkpoint body has no channel versions"));
+                }
+                if !metadata.is_object() {
+                    return Err(decode_error("checkpoint metadata is not an object"));
+                }
                 let mut channel_blobs = BTreeMap::new();
                 if let Some(versions) = checkpoint
                     .get("channel_versions")
@@ -738,10 +797,11 @@ fn decode_thread(
                 {
                     for (channel, version) in versions {
                         let key = blob_key(&thread_id, ns, channel, version);
-                        let Some(packed_blob) = blobs_map.and_then(|map| map.get(&key)) else {
-                            continue;
-                        };
+                        let packed_blob = blobs_map
+                            .get(&key)
+                            .ok_or_else(|| decode_error("checkpoint version has no blob"))?;
                         let (kind, data) = typed_pair(packed_blob)?;
+                        consumed_blobs.insert(key);
                         channel_blobs.insert(
                             channel.clone(),
                             DecodedBlob {
@@ -757,10 +817,8 @@ fn decode_thread(
                     }
                 }
                 let write_key = write_key(&thread_id, ns, checkpoint_id);
-                if writes_map
-                    .and_then(|map| map.get(&write_key))
-                    .is_some_and(pickle_truthy)
-                {
+                consumed_writes.insert(write_key.clone());
+                if writes_map.get(&write_key).is_some_and(pickle_truthy) {
                     pending_writes = true;
                 }
                 checkpoints.push(DecodedCheckpoint {
@@ -768,11 +826,7 @@ fn decode_thread(
                     checkpoint_id: hashable_text(checkpoint_id),
                     parent_checkpoint_id: parent_id(&parts[2]),
                     checkpoint,
-                    metadata: if metadata.is_object() {
-                        metadata
-                    } else {
-                        json!({})
-                    },
+                    metadata,
                     blobs: channel_blobs,
                 });
             }

@@ -10,6 +10,7 @@ Build first with scripts/dev-rust.sh +1.100 build --locked
 from __future__ import annotations
 
 import os
+import pickle
 import subprocess
 import tempfile
 import time
@@ -305,6 +306,62 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("live", running.stderr)
         holder.kill()
         holder.wait(timeout=5)
+
+    def test_unmapped_or_malformed_checkpoint_data_refused_before_target_writes(self) -> None:
+        fixtures = (
+            ("write", ".langgraph_checkpoint.2.pckl", "checkpoint writes have no matching"),
+            ("blob", ".langgraph_checkpoint.3.pckl", "checkpoint blob has no matching"),
+            ("checkpoint", ".langgraph_checkpoint.1.pckl", "unmatched thread"),
+            ("writes_shape", ".langgraph_checkpoint.2.pckl", "writes pickle is not a dict"),
+            ("blobs_shape", ".langgraph_checkpoint.3.pckl", "blobs pickle is not a dict"),
+            ("namespace_shape", ".langgraph_checkpoint.1.pckl", "namespace map is not a dict"),
+            ("record_shape", ".langgraph_checkpoint.1.pckl", "record is not a tuple"),
+            ("missing_blob", ".langgraph_checkpoint.3.pckl", "version has no blob"),
+        )
+        for suffix, filename, reason in fixtures:
+            with self.subTest(suffix=suffix):
+                path = self.source / filename
+                original = path.read_bytes()
+                data = pickle.loads(original)
+                if suffix == "write":
+                    data[("orphan-thread", "", "orphan-checkpoint")] = {
+                        ("orphan-task", 0): (
+                            "orphan-task",
+                            "messages",
+                            ("msgpack", b"fixture-orphan-write"),
+                            "fixture-path",
+                        )
+                    }
+                elif suffix == "blob":
+                    data[("orphan-thread", "", "messages", "orphan-version")] = (
+                        "msgpack",
+                        b"fixture-orphan-blob",
+                    )
+                elif suffix == "checkpoint":
+                    data["orphan-thread"] = next(iter(data.values()))
+                elif suffix in ("writes_shape", "blobs_shape"):
+                    data = []
+                elif suffix == "namespace_shape":
+                    data[self.thread_id] = []
+                elif suffix == "record_shape":
+                    data[self.thread_id][""][self.checkpoint_id] = []
+                else:
+                    data.pop(next(iter(data)))
+                path.write_bytes(pickle.dumps(data))
+                database = f"{self.dst}_{suffix}"
+                create_database(database)
+                self.addCleanup(drop_database, database)
+                refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
+                self.assertIn(reason, refused.stderr)
+                self.assertEqual(
+                    psql(
+                        db_uri(database),
+                        "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+                    ),
+                    "0",
+                )
+                path.write_bytes(original)
+        self.assertEqual(file_hashes(self.source), self.before)
 
     def test_verify_refuses_missing_blob_and_thread(self) -> None:
         create_database(self.dst)
