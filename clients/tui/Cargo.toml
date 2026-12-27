@@ -16,7 +16,10 @@ path = "src/lib.rs"
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 crossterm = { version = "0.29", features = ["event-stream"] }
+fancy-regex = "0.19"
 futures = "0.3"
+icu_normalizer = "2"
+icu_segmenter = "2"
 indexmap = { version = "2", features = ["serde"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 ratatui = "0.29"
@@ -24,6 +27,7 @@ regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls", "stream"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
 similar = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
 unicode-segmentation = "1"
@@ -31,6 +35,17 @@ unicode-width = "0.2"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["event", "fs", "process", "stdio", "termios"] }
+signal-hook = { version = "0.3", default-features = false }
+
+[target.'cfg(not(unix))'.dependencies]
+same-file = "1"
+
 [dev-dependencies]
 axum = "0.8"
 tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", features = ["pty"] }

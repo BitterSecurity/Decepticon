@@ -1,0 +1,19 @@
+#!/bin/sh
+# Records its command line and the variables Compose substitutes.
+{
+  echo "docker $*"
+  for name in BLUE_TARGET_ID BLUE_TARGET_UPSTREAM BLUE_TARGET_LOG_DIR BLUE_ENGAGEMENT_DIR BLUE_HOST_GATEWAY_IP DECEPTICON_CORE_NETWORK BLUE_EXTRA; do
+    eval "value=\${$name-}"
+    [ -z "$value" ] || echo "  $name=$value"
+  done
+} >> "$FAKE_LOG"
+case "$*" in
+  "network inspect"*) echo "${FAKE_GATEWAY-172.17.0.1}" ;;
+  "inspect --format"*) echo "$FAKE_MOUNTS" ;;
+  *"ps -q"*) echo "${FAKE_COLLECTOR-}" ;;
+  *" ps") printf '%s' "${FAKE_PS-}" ;;
+esac
+if [ -n "${FAKE_DOCKER_ERROR-}" ]; then
+  echo "$FAKE_DOCKER_ERROR" >&2
+  exit 17
+fi

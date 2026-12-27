@@ -1,0 +1,153 @@
+{
+  "requests": [
+    {
+      "method": "POST",
+      "url": "/threads",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "content-type": "application/json",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": "{\"metadata\":{\"assistantId\":\"decepticon\",\"title\":\"né\"}}"
+    },
+    {
+      "method": "PATCH",
+      "url": "/threads/t",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "content-type": "application/json",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": "{\"metadata\":{\"assistantId\":\"decepticon\",\"title\":\"né\"}}"
+    },
+    {
+      "method": "GET",
+      "url": "/threads/t",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": ""
+    },
+    {
+      "method": "POST",
+      "url": "/threads/search",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "content-type": "application/json",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": "{\"metadata\":{\"assistantId\":\"decepticon\",\"title\":\"né\"},\"limit\":100,\"offset\":5,\"sort_by\":\"updated_at\",\"sort_order\":\"desc\"}"
+    },
+    {
+      "method": "GET",
+      "url": "/threads/t/state",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": ""
+    },
+    {
+      "method": "POST",
+      "url": "/threads/t/runs/r/cancel?wait=1&action=rollback",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": ""
+    },
+    {
+      "method": "POST",
+      "url": "/threads/t/runs/r/cancel?wait=0&action=interrupt",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": ""
+    },
+    {
+      "method": "POST",
+      "url": "/threads/t/runs/stream",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "content-type": "application/json",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": "{\"input\":{\"messages\":[]},\"config\":{\"configurable\":{\"a\":1}},\"stream_mode\":[\"values\",\"messages\",\"updates\",\"custom\"],\"stream_subgraphs\":true,\"stream_resumable\":true,\"assistant_id\":\"decepticon\",\"on_disconnect\":\"continue\"}"
+    },
+    {
+      "method": "GET",
+      "url": "/threads/t/runs/r/stream",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "last-event-id": "1",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": ""
+    },
+    {
+      "method": "GET",
+      "url": "/threads/t/runs/r/stream?cancel_on_disconnect=0",
+      "headers": {
+        "accept": "*/*",
+        "accept-language": "*",
+        "last-event-id": "9",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "x-api-key": "secret-key"
+      },
+      "body": ""
+    }
+  ],
+  "events": [
+    {
+      "id": "1",
+      "event": "metadata",
+      "data": {
+        "run_id": "r"
+      }
+    },
+    {
+      "id": "2",
+      "event": "values",
+      "data": {
+        "b": 2
+      }
+    },
+    {
+      "id": "2",
+      "event": "values",
+      "data": {
+        "b": 2
+      }
+    }
+  ]
+}

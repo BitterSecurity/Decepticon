@@ -1,0 +1,4 @@
+#!/bin/sh
+# Shows which arguments and draft it got, then appends a line to the draft.
+echo "editing with $1"
+printf '%s\nfrom the editor' "$(cat "$2")" > "$2.new" && cat "$2.new" > "$2" && rm "$2.new"
