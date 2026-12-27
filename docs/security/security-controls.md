@@ -6,11 +6,13 @@
 
 ## TL;DR
 
-Every agent assembles its middleware stack by walking `MiddlewareSlot` in
-declaration order; a role only instantiates the slots in its
-`SLOTS_PER_ROLE` set. Five of those slots are the runtime security
-guards, with role-specific slots and optional HITL. The safety-critical set
-is defined in code; plugins cannot silently replace those slots.
+Every agent assembles its middleware stack by walking named slots in
+declaration order. Source Quantum walks
+`runtime/quantum-agent/src/slots.rs` and `slot_contract.json`. The Python
+package path instantiates the slots in its `SLOTS_PER_ROLE` set. Five of
+those slots are the runtime security guards, with role-specific slots and
+optional HITL. The safety-critical set is defined in code; plugins cannot
+silently replace those slots.
 
 Source of record for source Quantum:
 [`runtime/quantum-agent/src/slots.rs`](../../runtime/quantum-agent/src/slots.rs),
@@ -29,8 +31,8 @@ and
 |----------------|-----------------|------|---------------|
 | **Execution time window** (`time-window`) | Resumable runs pause outside the RoE `authorized_windows` or inside `blackout_windows`, before the run starts and before every model call. Without a checkpointer, the run ends. Safety-critical. | `<workspace>/plan/roe.json:machine_enforcement` windows | Set a window that excludes now. A resumable run pauses with interrupt kind `decepticon.time_window`. Without a checkpointer, the run ends with `decepticon_time_window_stop` and no model call. See [roe-machine-enforcement](./roe-machine-enforcement.md). |
 | **Network scope** (OpenShell policy) | The only network authority: OpenShell policy compiled from the RoE and attached at sandbox creation; admission rechecked before every execution. | `plan/roe.json:machine_enforcement` scope fields; `DECEPTICON_OPENSHELL_ROE_PORTS` / `_BINARIES` | Exercise an out-of-scope connection from the sandbox and inspect the supervisor `NET:OPEN ... DENIED` record. |
-| **Untrusted-output quarantine** (`untrusted-output`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; only a plugin with `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` can replace it. | Read a hostile banner; tool output is wrapped in the `<UNTRUSTED_TOOL_OUTPUT>` envelope. See [prompt-injection-defense](./prompt-injection-defense.md). |
-| **Prompt-injection shield** (`prompt-injection-shield`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; same override gate as above. | Deny-listed payloads in tool output are wrapped before reaching the next model call. |
+| **Untrusted-output quarantine** (`untrusted-output`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`. On the Python package path, only a plugin with `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` can replace it. Source Quantum has no such override env. | Read a hostile banner; tool output is wrapped in the `<UNTRUSTED_TOOL_OUTPUT>` envelope. See [prompt-injection-defense](./prompt-injection-defense.md). |
+| **Prompt-injection shield** (`prompt-injection-shield`) | Always on, every role. Safety-critical. | None — in `_BASE_SLOTS`; same Python override gate as above. Source Quantum has no `DECEPTICON_ALLOW_SAFETY_OVERRIDES` reference. | Deny-listed payloads in tool output are wrapped before reaching the next model call. |
 | **HITL approval** (`hitl-approval`) | Off by default — opt-in. Safety-critical when enabled. | `DECEPTICON_HITL__ENABLED` (truthy enables) | Enable it, trigger a `T1003` objective or a `sliver_*` tool; the run pauses for an approval written to `<workspace>/approvals/requests.jsonl`. See [hitl-approval](./hitl-approval.md). |
 | **Budget enforcement** (`budget`) | No-op unless a cap is set. In `_BASE_SLOTS`. | `DECEPTICON_BUDGET__ENGAGEMENT_USD` / `DECEPTICON_BUDGET__PER_AGENT_USD` (a positive cap enables it) | Set a low cap; expect a `budget_warning` stream event at the soft threshold and `BudgetExceeded` (run terminates) at 100%. |
 
