@@ -128,10 +128,10 @@ pub fn build_auth(token: String) -> Auth {
 pub fn requested_host_from(args: &[String], env: impl Fn(&str) -> Option<String>) -> String {
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
-        if arg == "--host" {
-            if let Some(value) = iter.next().map(|v| v.trim()).filter(|v| !v.is_empty()) {
-                return value.to_string();
-            }
+        if arg == "--host"
+            && let Some(value) = iter.next().map(|v| v.trim()).filter(|v| !v.is_empty())
+        {
+            return value.to_string();
         }
         if let Some(value) = arg
             .strip_prefix("--host=")
@@ -388,12 +388,11 @@ mod tests {
             http_defaults_from(Some(existing.into()), None, true).unwrap(),
             None
         );
-        assert_eq!(
-            http_defaults_from(None, Some("https://ui.example".into()), true)
+        assert!(
+            !http_defaults_from(None, Some("https://ui.example".into()), true)
                 .unwrap()
                 .unwrap()
-                .contains("allow_origins"),
-            false
+                .contains("allow_origins")
         );
         let value: Value = serde_json::from_str(
             &http_defaults_from(None, Some("https://ui.example".into()), true)
