@@ -167,12 +167,8 @@ fn korean(notification: &BlueNotification, id: &str) -> String {
                 .into()
         }
         "watch_alert" => {
-            let events = sequences(
-                payload
-                    .evidence
-                    .as_ref()
-                    .and_then(|evidence| evidence.event_seqs.as_ref()),
-            );
+            let evidence = payload.evidence.as_ref();
+            let events = sequences(evidence.and_then(|evidence| evidence.event_seqs.as_ref()));
             format!(
                 "[Blue Cell] {} 상시 감시 경보. 근거 이벤트 {events}, 사건 {id}.",
                 severity(payload)

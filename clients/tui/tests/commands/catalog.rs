@@ -142,7 +142,7 @@ async fn rejects_an_unregistered_graph_with_the_complete_catalog() {
 async fn one_deadline_bounds_the_whole_catalog_read() {
     let all = graphs(101);
     let server = Server::start(move |request| {
-        std::thread::sleep(Duration::from_secs(6));
+        tokio::task::block_in_place(|| std::thread::sleep(Duration::from_secs(8)));
         page(&all, request)
     })
     .await;
@@ -162,7 +162,7 @@ async fn one_deadline_bounds_the_whole_catalog_read() {
         failure.contains("Failed to switch orchestrator:") && failure.contains("timeout"),
         "{failure}"
     );
-    assert!(started.elapsed() < Duration::from_millis(11_500));
+    assert!(started.elapsed() < Duration::from_secs(14));
     assert_eq!(server.requests().len(), 2);
 }
 

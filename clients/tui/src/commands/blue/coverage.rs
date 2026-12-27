@@ -126,55 +126,46 @@ async fn watch_line(host: &Host) -> Result<String> {
 
 /// Name, metric and what an absent value is shown as.
 fn counters(metrics: &Value) -> [(&'static str, String); 14] {
+    let [none, zero] = ["undefined", "0"];
     let target = &metrics["collector_sources"]["target_logs"];
+    let metric = |name: &str, missing| or(&metrics[name], missing);
+    let log = |name: &str| or(&target[name], "unknown");
     [
-        (
-            "log_files_opened",
-            or(&target["files_opened_total"], "unknown"),
-        ),
-        (
-            "log_records_collected",
-            or(&target["records_total"], "unknown"),
-        ),
-        ("target_log_events", or(&metrics["target_log_events"], "0")),
+        ("log_files_opened", log("files_opened_total")),
+        ("log_records_collected", log("records_total")),
+        ("target_log_events", metric("target_log_events", zero)),
         (
             "last_target_log",
-            or(&metrics["target_log_last_received_at"], "never"),
+            metric("target_log_last_received_at", "never"),
         ),
-        ("proxy_events", or(&metrics["proxy_events"], "0")),
+        ("proxy_events", metric("proxy_events", zero)),
         (
             "last_proxy_event",
-            or(&metrics["proxy_last_received_at"], "never"),
+            metric("proxy_last_received_at", "never"),
         ),
         (
             "events_ingested",
-            or(&metrics["events_ingested_total"], "unknown"),
+            metric("events_ingested_total", "unknown"),
         ),
-        (
-            "events_evicted",
-            or(&metrics["events_evicted_total"], "undefined"),
-        ),
+        ("events_evicted", metric("events_evicted_total", none)),
         (
             "long_lines_skipped",
-            or(&metrics["collector_long_lines_skipped_total"], "0"),
+            metric("collector_long_lines_skipped_total", zero),
         ),
         (
             "output_dropped",
-            or(&metrics["collector_dropped_records_total"], "0"),
+            metric("collector_dropped_records_total", zero),
         ),
         (
             "routing_dropped",
-            or(&metrics["collector_routing_dropped_records_total"], "0"),
+            metric("collector_routing_dropped_records_total", zero),
         ),
         (
             "retry_failures",
-            or(&metrics["collector_retries_failed_total"], "0"),
+            metric("collector_retries_failed_total", zero),
         ),
-        ("rejected", or(&metrics["rejected_total"], "undefined")),
-        (
-            "paused_inputs",
-            or(&metrics["collector_paused_inputs"], "0"),
-        ),
+        ("rejected", metric("rejected_total", none)),
+        ("paused_inputs", metric("collector_paused_inputs", zero)),
     ]
 }
 
