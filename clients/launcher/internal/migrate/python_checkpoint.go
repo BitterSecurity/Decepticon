@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/url"
@@ -118,6 +119,9 @@ func verifyMigratedCheckpointTarget(c *Ctx) error {
 	}
 	hostSource, err := sourceForMigration(source, strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "")
 	if err != nil {
+		return err
+	}
+	if err := refuseRunningSourceContainers(source); err != nil {
 		return err
 	}
 	if err := ensurePostgres(c); err != nil {
@@ -260,6 +264,9 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err != nil {
 		return err
 	}
+	if err := refuseRunningSourceContainers(store); err != nil {
+		return err
+	}
 	if err := ensurePostgres(c); err != nil {
 		return err
 	}
@@ -304,6 +311,59 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 		msg = fail.Error()
 	}
 	return fmt.Errorf("python_checkpoint_migrate: %s", msg)
+}
+
+// A running container can write through the legacy mount while the helper's
+// read-only mount stays unchanged.
+func refuseRunningSourceContainers(store string) error {
+	engine := containerEngine()
+	if engine == "" {
+		if strings.HasPrefix(store, "volume:") {
+			return fmt.Errorf("cannot check running users of Python checkpoint volume: container runtime unavailable")
+		}
+		return nil
+	}
+	out, err := exec.Command(engine, "ps", "--format", "{{.ID}}").CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("check running users of Python checkpoint source: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	for _, id := range strings.Fields(string(out)) {
+		mountsJSON, inspectErr := exec.Command(engine, "inspect", "--format", "{{json .Mounts}}", id).CombinedOutput()
+		if inspectErr != nil {
+			return fmt.Errorf("inspect running container mounts: %w: %s", inspectErr, strings.TrimSpace(string(mountsJSON)))
+		}
+		var mounts []dockerSourceMount
+		if err := json.Unmarshal(mountsJSON, &mounts); err != nil {
+			return fmt.Errorf("decode running container mounts: %w", err)
+		}
+		for _, mount := range mounts {
+			if mount.usesSource(store) {
+				return fmt.Errorf("Python checkpoint source is mounted by a running container; stop the legacy writer before decepticon migrate")
+			}
+		}
+	}
+	return nil
+}
+
+type dockerSourceMount struct {
+	Type   string `json:"Type"`
+	Name   string `json:"Name"`
+	Source string `json:"Source"`
+}
+
+func (mount dockerSourceMount) usesSource(store string) bool {
+	if strings.HasPrefix(store, "volume:") {
+		return mount.Type == "volume" && mount.Name == strings.TrimPrefix(store, "volume:")
+	}
+	if mount.Type != "bind" && mount.Type != "volume" {
+		return false
+	}
+	absStore, err := filepath.Abs(store)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(mount.Source, absStore)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
 }
 
 func quantumTargetExists(c *Ctx) (bool, string, error) {

@@ -1093,3 +1093,23 @@ func TestFailedAckDoesNotClaimSuccessInMemory(t *testing.T) {
 		t.Fatal("failed disk write claimed migration success in memory")
 	}
 }
+
+func TestRunningContainerMountMatchesParentOfPythonStore(t *testing.T) {
+	parent := t.TempDir()
+	store := filepath.Join(parent, ".langgraph_api")
+	if !(dockerSourceMount{Type: "bind", Source: parent}).usesSource(store) {
+		t.Fatal("running container with parent bind mount was missed")
+	}
+	if !(dockerSourceMount{Type: "bind", Source: store}).usesSource(store) {
+		t.Fatal("running container with exact bind mount was missed")
+	}
+	if (dockerSourceMount{Type: "bind", Source: filepath.Join(parent, "other")}).usesSource(store) {
+		t.Fatal("sibling bind mount matched Python store")
+	}
+	if !(dockerSourceMount{Type: "volume", Name: "old-store"}).usesSource("volume:old-store") {
+		t.Fatal("running container with named volume was missed")
+	}
+	if (dockerSourceMount{Type: "volume", Name: "other"}).usesSource("volume:old-store") {
+		t.Fatal("different named volume matched Python store")
+	}
+}
