@@ -2,10 +2,14 @@ package migrate
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
 )
@@ -508,11 +512,8 @@ func swapPythonCheckpointHooks(t *testing.T, store string, migrateErr error) (as
 	restoreFind := findPythonCheckpointStore
 	restoreMigrate := migratePythonCheckpoints
 	restoreAsk := askPythonCheckpointConsent
-	findPythonCheckpointStore = func(_ *Ctx) (string, bool) {
-		if store == "" {
-			return "", false
-		}
-		return store, true
+	findPythonCheckpointStore = func(_ *Ctx) (string, error) {
+		return store, nil
 	}
 	migratePythonCheckpoints = func(_ *Ctx, got string) error {
 		*migrated++
@@ -548,32 +549,48 @@ func TestPythonCheckpointConsent_NoStoreDoesNotAsk(t *testing.T) {
 	}
 }
 
-func TestPythonCheckpointConsent_MissingBinaryDoesNotAsk(t *testing.T) {
+func TestPythonCheckpointExplicitBinaryOverrideFailsIfMissing(t *testing.T) {
 	c := newTestCtx(t, map[string]string{}, true)
-	store := seedPythonStore(t, c.Home)
-	asked, migrated := swapPythonCheckpointHooks(t, store, nil)
 	t.Setenv(pythonCheckpointBinEnv, filepath.Join(t.TempDir(), "missing-python-checkpoint-migrate"))
-	note, err := applyPythonCheckpointMigrateConsent(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(note, "not installed") {
-		t.Fatalf("note = %q", note)
-	}
-	if *asked || *migrated != 0 {
-		t.Fatalf("asked=%v migrated=%d", *asked, *migrated)
-	}
-	if c.Acked(PythonCheckpointDeclinedID) || c.Acked(PythonCheckpointMigratedID) {
-		t.Fatal("missing binary recorded a consent ack")
+	if _, err := runPythonCheckpointMigrate(c, c.Home, "postgresql://test@127.0.0.1:5432/decepticon_quantum"); err == nil || !strings.Contains(err.Error(), "not installed") {
+		t.Fatalf("missing binary = %v", err)
 	}
 }
 
-func TestPythonCheckpointConsent_NonTTYDefers(t *testing.T) {
+func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
+	t.Setenv("DECEPTICON_STACK_NAME", "migration-test")
+	c := newTestCtx(t, map[string]string{"DECEPTICON_VERSION": "3.0.0-rc.1"}, true)
+	args, err := checkpointContainerArgs(c, c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(args, " ")
+	for _, want := range []string{
+		"--network container:decepticon-migration-test-postgres",
+		"type=bind,src=" + c.Home + ",dst=/source,readonly",
+		"ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1",
+		"migrate /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("container command missing %q: %s", want, joined)
+		}
+	}
+	verifyArgs, err := checkpointContainerArgsForAction(c, "verify", c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifyCommand := strings.Join(verifyArgs, " ")
+	if !strings.Contains(verifyCommand, "verify /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum") || !strings.Contains(verifyCommand, "dst=/source,readonly") {
+		t.Fatalf("verification did not mount the original store read-only: %s", verifyCommand)
+	}
+}
+
+func TestPythonCheckpointConsent_NonTTYRequiresCommand(t *testing.T) {
 	c := newTestCtx(t, map[string]string{}, false)
 	store := seedPythonStore(t, c.Home)
 	asked, migrated := swapPythonCheckpointHooks(t, store, nil)
-	if _, err := applyPythonCheckpointMigrateConsent(c); err != nil {
-		t.Fatal(err)
+	if _, err := applyPythonCheckpointMigrateConsent(c); err == nil || !strings.Contains(err.Error(), "decepticon migrate") {
+		t.Fatalf("non-TTY migrate = %v", err)
 	}
 	if *asked || *migrated != 0 {
 		t.Fatalf("non-TTY asked=%v migrated=%d", *asked, *migrated)
@@ -638,7 +655,7 @@ func TestPythonCheckpointConsent_YesMigratesThenAcks(t *testing.T) {
 	if !*asked || *migrated != 1 {
 		t.Fatalf("asked=%v migrated=%d, want one migrate", *asked, *migrated)
 	}
-	if !strings.Contains(note, "Resume remains unsupported") {
+	if !strings.Contains(note, "Verified threads can resume") {
 		t.Fatalf("note = %q", note)
 	}
 	if !c.Acked(PythonCheckpointMigratedID) {
@@ -674,8 +691,8 @@ func TestPythonCheckpointConsent_AbortDoesNotAck(t *testing.T) {
 		return false, os.ErrClosed
 	}
 	note, err := applyPythonCheckpointMigrateConsent(c)
-	if err != nil || note != "" {
-		t.Fatalf("abort = (%q, %v), want skip", note, err)
+	if err == nil || note != "" {
+		t.Fatalf("abort = (%q, %v), want error", note, err)
 	}
 	if !*asked || *migrated != 0 {
 		t.Fatalf("asked=%v migrated=%d", *asked, *migrated)
@@ -729,19 +746,19 @@ func samePath(t *testing.T, a, b string) bool {
 
 func TestLooksLikePythonStore(t *testing.T) {
 	home := t.TempDir()
-	if looksLikePythonStore(home) {
+	if found, err := looksLikePythonStore(home); err != nil || found {
 		t.Fatal("empty dir counted as a store")
 	}
 	store := seedPythonStore(t, home)
-	if !looksLikePythonStore(store) {
+	if found, err := looksLikePythonStore(store); err != nil || !found {
 		t.Fatal("seeded store was not detected")
 	}
-	if dir, ok := resolvePythonStore(home); !ok || dir != store {
-		t.Fatalf("parent resolve = (%q, %v)", dir, ok)
+	if dir, err := resolvePythonStore(home); err != nil || dir != store {
+		t.Fatalf("parent resolve = (%q, %v)", dir, err)
 	}
 }
 
-func TestRunAll_PythonCheckpointConsentOnRealRegistry(t *testing.T) {
+func TestPythonCheckpointCommandClearsStartGate(t *testing.T) {
 	home := t.TempDir()
 	envPath := filepath.Join(home, ".env")
 	if err := os.WriteFile(envPath, []byte("DECEPTICON_TELEMETRY=off\n"), 0o600); err != nil {
@@ -788,30 +805,163 @@ func TestRunAll_PythonCheckpointConsentOnRealRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	RunAll(env)
+	if err := RequirePythonCheckpointDecision(env); err == nil || !strings.Contains(err.Error(), "decepticon migrate") {
+		t.Fatalf("start gate = %v", err)
+	}
+	if _, err := RunPythonCheckpointMigration(env); err != nil {
+		t.Fatal(err)
+	}
 	if !asked {
-		t.Fatal("RunAll did not ask to migrate the Python store")
+		t.Fatal("migrate command did not ask about the Python store")
 	}
 	if migrated != 0 {
 		t.Fatal("No still invoked migrate")
 	}
 	if !ackRecorded(t, home, PythonCheckpointDeclinedID) {
-		t.Fatal("RunAll did not record the decline")
+		t.Fatal("migrate command did not record the decline")
+	}
+	if err := RequirePythonCheckpointDecision(env); err != nil {
+		t.Fatalf("start after explicit choice: %v", err)
 	}
 }
 
-func TestRegistryIncludesPythonCheckpointConsent(t *testing.T) {
-	found := false
-	for _, step := range Registry() {
-		if step.ID == PythonCheckpointMigratedID {
-			found = true
-			if step.Interactive {
-				t.Fatal("consent step must run on every start so a missing store is not acked")
-			}
+func TestFreshInstallHasNoPythonCheckpointStartGate(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_STACK_NAME", "fresh-gate-test")
+	t.Setenv("DECEPTICON_PYTHON_CHECKPOINT_SOURCE", "")
+	old := probePythonVolume
+	probePythonVolume = func(string) (bool, error) { return false, nil }
+	t.Cleanup(func() { probePythonVolume = old })
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
+		t.Fatalf("fresh install blocked: %v", err)
+	}
+}
+
+func TestUnreadablePythonStoreBlocksStartAndMigrate(t *testing.T) {
+	home := t.TempDir()
+	loop := filepath.Join(home, "loop")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, loop)
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start accepted an unreadable Python store")
+	}
+	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil {
+		t.Fatal("migrate treated an unreadable Python store as absent")
+	}
+}
+
+func TestMissingExplicitPythonStoreBlocksStartAndMigrate(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, filepath.Join(home, "missing"))
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start treated a missing explicit Python store as absent")
+	}
+	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil {
+		t.Fatal("migrate treated a missing explicit Python store as success")
+	}
+}
+
+func TestPythonVolumeProbeCannotReadIsNotAbsence(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires Unix symlinks and sh")
+	}
+	store := t.TempDir()
+	loop := filepath.Join(store, ".langgraph_api")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("sh", "-c", pythonVolumeProbeScript, "probe", store).CombinedOutput()
+	if err == nil {
+		t.Fatalf("unreadable volume probe succeeded: %q", out)
+	}
+	if strings.TrimSpace(string(out)) == "absent" {
+		t.Fatal("unreadable volume was reported absent")
+	}
+}
+
+func TestIncompletePythonStoreBlocksStart(t *testing.T) {
+	home := t.TempDir()
+	store := filepath.Join(home, ".langgraph_api")
+	if err := os.Mkdir(store, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(store, pythonStoreOpsFile), []byte("synthetic"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, store)
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start treated an incomplete Python store as absent")
+	}
+}
+
+func TestPythonVolumeProbeFailureBlocksStart(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, "")
+	old := probePythonVolume
+	probePythonVolume = func(string) (bool, error) { return false, os.ErrPermission }
+	t.Cleanup(func() { probePythonVolume = old })
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start treated a failed volume inspection as no store")
+	}
+}
+
+func TestFailedDockerVolumeListIsNotAbsence(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "fake-docker")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	found, err := inspectPythonVolume(bin, "synthetic")
+	if err == nil || found {
+		t.Fatalf("failed Docker probe = (%v, %v), want error", found, err)
+	}
+}
+
+func TestVolumeMigrationSourceUsesReadonlyMount(t *testing.T) {
+	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
+		t.Skip("requires a disposable Docker volume")
+	}
+	volume := fmt.Sprintf("decepticon-migration-source-%d", time.Now().UnixNano())
+	if out, err := exec.Command("docker", "volume", "create", volume).CombinedOutput(); err != nil {
+		t.Fatalf("create disposable volume: %v: %s", err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "volume", "rm", volume).Run() })
+	seed := func(script string) {
+		t.Helper()
+		if out, err := exec.Command("docker", "run", "--rm", "-v", volume+":/store", "alpine:3.20", "sh", "-c", script).CombinedOutput(); err != nil {
+			t.Fatalf("seed disposable volume: %v: %s", err, out)
 		}
 	}
-	if !found {
-		t.Fatal("Registry is missing the Python checkpoint consent step")
+	seed("printf ops > /store/.langgraph_ops.pckl; printf one > /store/.langgraph_checkpoint.1.pckl")
+	source := "volume:" + volume
+	found, err := inspectPythonVolume("docker", volume)
+	if err != nil || !found {
+		t.Fatalf("synthetic source volume not found: %v", err)
+	}
+	direct, err := sourceForMigration(source, false)
+	if err != nil || direct != source {
+		t.Fatalf("container source = %q, %v", direct, err)
+	}
+	args, err := checkpointContainerArgs(&Ctx{Env: map[string]string{}}, direct, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
+	if err != nil || !strings.Contains(strings.Join(args, " "), "type=volume,src="+volume+",dst=/source,readonly") {
+		t.Fatalf("container source mount = %v, %v", args, err)
+	}
+	if _, err := sourceForMigration(source, true); err == nil {
+		t.Fatal("external migrator accepted a Docker volume without a consistent source")
+	}
+}
+
+func TestRegistryDoesNotMigratePythonCheckpointsOnStart(t *testing.T) {
+	for _, step := range Registry() {
+		if step.ID == PythonCheckpointMigratedID {
+			t.Fatal("Python checkpoint migration must require the explicit migrate command")
+		}
 	}
 }
 
@@ -905,5 +1055,89 @@ func TestNeutralizeStockPlaceholders_RealModelUntouched(t *testing.T) {
 	after, _ := os.ReadFile(envPath)
 	if string(after) != content {
 		t.Errorf("file changed:\n%s", after)
+	}
+}
+
+func TestCorruptAcknowledgmentsBlockStartAndMigrate(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	ackPath := filepath.Join(home, ackFileName)
+	if err := os.WriteFile(ackPath, []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunAll(map[string]string{}); err == nil {
+		t.Fatal("start accepted corrupt migration acknowledgments")
+	}
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("checkpoint decision accepted corrupt acknowledgments")
+	}
+	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil {
+		t.Fatal("migrate accepted corrupt acknowledgments")
+	}
+	if err := MarkAcked(home, PythonCheckpointMigratedID); err == nil {
+		t.Fatal("MarkAcked replaced corrupt acknowledgments")
+	}
+	after, err := os.ReadFile(ackPath)
+	if err != nil || string(after) != "{broken" {
+		t.Fatalf("corrupt record changed: %q, %v", after, err)
+	}
+}
+
+func TestFailedAckDoesNotClaimSuccessInMemory(t *testing.T) {
+	c := newTestCtx(t, map[string]string{}, true)
+	c.ackPath = filepath.Join(c.Home, "blocked", ackFileName)
+	if err := os.WriteFile(filepath.Join(c.Home, "blocked"), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ack(PythonCheckpointMigratedID); err == nil {
+		t.Fatal("ack unexpectedly succeeded")
+	}
+	if c.Acked(PythonCheckpointMigratedID) {
+		t.Fatal("failed disk write claimed migration success in memory")
+	}
+}
+
+func TestRunningContainerMountMatchesParentOfPythonStore(t *testing.T) {
+	parent := t.TempDir()
+	store := filepath.Join(parent, ".langgraph_api")
+	if err := os.Mkdir(store, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sibling := filepath.Join(parent, "other")
+	if err := os.Mkdir(sibling, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	matches := func(mount dockerSourceMount, source string) bool {
+		t.Helper()
+		match, err := mount.usesSource(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return match
+	}
+	if !matches(dockerSourceMount{Type: "bind", Source: parent}, store) {
+		t.Fatal("running container with parent bind mount was missed")
+	}
+	if !matches(dockerSourceMount{Type: "bind", Source: store}, store) {
+		t.Fatal("running container with exact bind mount was missed")
+	}
+	if matches(dockerSourceMount{Type: "bind", Source: sibling}, store) {
+		t.Fatal("sibling bind mount matched Python store")
+	}
+	if !matches(dockerSourceMount{Type: "volume", Name: "old-store"}, "volume:old-store") {
+		t.Fatal("running container with named volume was missed")
+	}
+	if matches(dockerSourceMount{Type: "volume", Name: "other"}, "volume:old-store") {
+		t.Fatal("different named volume matched Python store")
+	}
+	alias := filepath.Join(t.TempDir(), "linked-store")
+	if err := os.Symlink(store, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if !matches(dockerSourceMount{Type: "bind", Source: parent}, alias) {
+		t.Fatal("canonical parent bind mount missed a symlinked source")
+	}
+	if _, err := (dockerSourceMount{Type: "bind", Source: parent}).usesSource(filepath.Join(parent, "missing")); err == nil {
+		t.Fatal("missing source was treated as a safe non-match")
 	}
 }
