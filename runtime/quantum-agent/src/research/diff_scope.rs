@@ -129,20 +129,114 @@ fn status_label(status: &str) -> Result<String, Fail> {
     })
 }
 
+fn unquote_git_path(token: &str) -> String {
+    let Some(inner) = token
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+    else {
+        return token.to_owned();
+    };
+    let bytes = inner.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] != b'\\' {
+            out.push(bytes[index]);
+            index += 1;
+            continue;
+        }
+        index += 1;
+        let Some(&escaped) = bytes.get(index) else {
+            return token.to_owned();
+        };
+        match escaped {
+            b'a' => out.push(0x07),
+            b'b' => out.push(0x08),
+            b't' => out.push(b'\t'),
+            b'n' => out.push(b'\n'),
+            b'v' => out.push(0x0b),
+            b'f' => out.push(0x0c),
+            b'r' => out.push(b'\r'),
+            b'"' | b'\\' => out.push(escaped),
+            b'0'..=b'7' => {
+                let mut value = u32::from(escaped - b'0');
+                let mut digits = 1;
+                index += 1;
+                while digits < 3 {
+                    match bytes.get(index) {
+                        Some(digit @ b'0'..=b'7') => {
+                            value = (value << 3) + u32::from(digit - b'0');
+                            digits += 1;
+                            index += 1;
+                        }
+                        _ => break,
+                    }
+                }
+                if value > 255 {
+                    return token.to_owned();
+                }
+                out.push(value as u8);
+                continue;
+            }
+            _ => return token.to_owned(),
+        }
+        index += 1;
+    }
+    String::from_utf8(out).unwrap_or_else(|_| token.to_owned())
+}
+
+fn take_git_path(input: &str) -> (&str, &str) {
+    if let Some(rest) = input.strip_prefix('"') {
+        let bytes = rest.as_bytes();
+        let mut index = 0;
+        while index < bytes.len() {
+            match bytes[index] {
+                b'\\' => index = index.saturating_add(2),
+                b'"' => {
+                    let end = 1 + index + 1;
+                    return (&input[..end], &input[end..]);
+                }
+                _ => index += 1,
+            }
+        }
+        return (input, "");
+    }
+    match input.find('\t') {
+        Some(index) => (&input[..index], &input[index..]),
+        None => (input, ""),
+    }
+}
+
+fn decode_name_status_paths(field: &str) -> String {
+    let mut rest = field;
+    let mut decoded = Vec::new();
+    while !rest.is_empty() {
+        let (token, next) = take_git_path(rest);
+        decoded.push(unquote_git_path(token));
+        rest = match next.strip_prefix('\t') {
+            Some(after_tab) => after_tab,
+            None if next.is_empty() => "",
+            None => return field.to_owned(),
+        };
+    }
+    decoded.join("\t")
+}
+
 fn parse_changes(stdout: &str) -> Result<Vec<Value>, Fail> {
     let mut changes = Vec::new();
     for line in python_strip(stdout).lines() {
         let Some((status, filepath)) = line.split_once('\t') else {
             continue;
         };
-        let ext = python_suffix(filepath);
+        let filepath = decode_name_status_paths(filepath);
+        let ext = python_suffix(&filepath);
         let mut change = Map::new();
         change.insert("status".into(), Value::String(status_label(status)?));
-        change.insert("file".into(), Value::String(filepath.to_owned()));
+        change.insert("file".into(), Value::String(filepath.clone()));
         change.insert("extension".into(), Value::String(ext.clone()));
         change.insert(
             "security_relevant".into(),
-            Value::Bool(is_security_relevant(filepath, &ext)),
+            Value::Bool(is_security_relevant(&filepath, &ext)),
         );
         changes.push(Value::Object(change));
     }
@@ -737,6 +831,59 @@ mod tests {
         }
     }
 
+    struct QuotePathEnv {
+        previous: Vec<(String, Option<std::ffi::OsString>)>,
+    }
+
+    impl QuotePathEnv {
+        fn force_true() -> Self {
+            let mut keys = vec![
+                "GIT_CONFIG_COUNT".to_owned(),
+                "GIT_CONFIG_KEY_0".to_owned(),
+                "GIT_CONFIG_VALUE_0".to_owned(),
+            ];
+            if let Ok(count) = env::var("GIT_CONFIG_COUNT")
+                && let Ok(count) = count.parse::<usize>()
+            {
+                for index in 0..count {
+                    keys.push(format!("GIT_CONFIG_KEY_{index}"));
+                    keys.push(format!("GIT_CONFIG_VALUE_{index}"));
+                }
+            }
+            keys.sort();
+            keys.dedup();
+            let previous = keys
+                .iter()
+                .map(|key| (key.clone(), env::var_os(key)))
+                .collect::<Vec<_>>();
+            unsafe {
+                for (key, _) in &previous {
+                    env::remove_var(key);
+                }
+                env::set_var("GIT_CONFIG_COUNT", "1");
+                env::set_var("GIT_CONFIG_KEY_0", "core.quotepath");
+                env::set_var("GIT_CONFIG_VALUE_0", "true");
+            }
+            Self { previous }
+        }
+    }
+
+    impl Drop for QuotePathEnv {
+        fn drop(&mut self) {
+            unsafe {
+                env::remove_var("GIT_CONFIG_COUNT");
+                env::remove_var("GIT_CONFIG_KEY_0");
+                env::remove_var("GIT_CONFIG_VALUE_0");
+                for (key, value) in &self.previous {
+                    match value {
+                        Some(value) => env::set_var(key, value),
+                        None => env::remove_var(key),
+                    }
+                }
+            }
+        }
+    }
+
     fn parse(raw: &str) -> Value {
         serde_json::from_str(raw).expect("diff scope json")
     }
@@ -754,6 +901,20 @@ mod tests {
             .status()
             .expect("git");
         assert!(status.success(), "git {args:?}");
+    }
+
+    fn git_stdout(repo: &Path, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .env("GIT_AUTHOR_NAME", "Dev")
+            .env("GIT_AUTHOR_EMAIL", "dev@example.com")
+            .env("GIT_COMMITTER_NAME", "Dev")
+            .env("GIT_COMMITTER_EMAIL", "dev@example.com")
+            .output()
+            .expect("git");
+        assert!(output.status.success(), "git {args:?}");
+        String::from_utf8(output.stdout).expect("git stdout utf-8")
     }
 
     fn init_repo() -> tempfile::TempDir {
@@ -855,6 +1016,30 @@ mod tests {
     }
 
     #[test]
+    fn parse_quoted_unicode_unquotes_before_classification() {
+        let changes = parse_changes("A\t\"\\355\\225\\234\\352\\270\\200.py\"\n").unwrap();
+        assert_eq!(changes[0]["file"], "한글.py");
+        assert_eq!(changes[0]["extension"], ".py");
+        assert_eq!(changes[0]["security_relevant"], true);
+        let renamed =
+            parse_changes("R100\t\"\\355\\225\\234\\352\\270\\200.py\"\tascii.py\n").unwrap();
+        assert_eq!(renamed[0]["file"], "한글.py\tascii.py");
+        assert_eq!(renamed[0]["extension"], ".py");
+        let renamed_both = parse_changes(
+            "R100\t\"\\355\\225\\234\\352\\270\\200.py\"\t\"\\355\\225\\234\\352\\270\\2002.py\"\n",
+        )
+        .unwrap();
+        assert_eq!(renamed_both[0]["file"], "한글.py\t한글2.py");
+        let renamed_second =
+            parse_changes("R100\tascii.py\t\"\\355\\225\\234\\352\\270\\2002.py\"\n").unwrap();
+        assert_eq!(renamed_second[0]["file"], "ascii.py\t한글2.py");
+        let escaped = parse_changes("A\t\"quote\\\"name.py\"\n").unwrap();
+        assert_eq!(escaped[0]["file"], "quote\"name.py");
+        assert_eq!(escaped[0]["extension"], ".py");
+        assert_eq!(escaped[0]["security_relevant"], true);
+    }
+
+    #[test]
     fn live_git_repo_matches_python_rename_oracle() {
         let repo = init_repo();
         fs::write(repo.path().join("notes.txt"), "n\n").unwrap();
@@ -929,6 +1114,7 @@ mod tests {
     #[test]
     fn unicode_and_spaces_round_trip() {
         let repo = init_repo();
+        git(repo.path(), &["config", "core.quotepath", "true"]);
         fs::write(repo.path().join("README.md"), "hello\n").unwrap();
         git(repo.path(), &["add", "."]);
         git(repo.path(), &["commit", "-m", "init"]);
@@ -937,15 +1123,50 @@ mod tests {
         fs::write(repo.path().join("file with spaces.py"), "x=1\n").unwrap();
         git(repo.path(), &["add", "."]);
         git(repo.path(), &["commit", "-m", "feature"]);
+        let _quote = QuotePathEnv::force_true();
+        let name_status = git_stdout(repo.path(), &["diff", "--name-status", "main...HEAD"]);
+        assert!(
+            name_status.contains("\\355\\225\\234\\352\\270\\200.py"),
+            "{name_status}"
+        );
+        assert!(!name_status.contains("한글.py"), "{name_status}");
         let _env = WorkspaceEnv::set(repo.path());
         let dump = get_diff_scope("main", "HEAD").unwrap();
-        assert!(dump.contains("한글.py"));
+        assert!(dump.contains("한글.py"), "{dump}");
+        assert!(
+            !dump.contains("\\355\\225\\234\\352\\270\\200.py"),
+            "{dump}"
+        );
         assert!(!dump.contains("\\u"));
         let parsed = parse(&dump);
         assert_eq!(parsed["total_changes"], 2);
+        let files: Vec<_> = parsed["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|change| {
+                (
+                    change["file"].as_str().unwrap().to_owned(),
+                    change["extension"].as_str().unwrap().to_owned(),
+                    change["security_relevant"].as_bool().unwrap(),
+                )
+            })
+            .collect();
+        assert!(
+            files.contains(&("한글.py".into(), ".py".into(), true)),
+            "{files:?}"
+        );
+        assert!(
+            files.contains(&("file with spaces.py".into(), ".py".into(), true)),
+            "{files:?}"
+        );
         let plan = generate_diff_test_plan(&dump).unwrap();
-        assert!(plan.contains("한글.py"));
+        assert!(plan.contains("한글.py"), "{plan}");
         assert!(plan.contains("path_traversal"));
+        assert!(
+            !plan.contains("\\355\\225\\234\\352\\270\\200.py"),
+            "{plan}"
+        );
     }
 
     #[test]
