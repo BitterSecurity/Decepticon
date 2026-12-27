@@ -29,8 +29,8 @@ const (
 	pythonCheckpointBinEnv       = "PYTHON_CHECKPOINT_MIGRATE"
 	quantumDatabaseName          = "decepticon_quantum"
 	pythonStoreOpsFile           = ".langgraph_ops.pckl"
-	pythonCheckpointConsentTitle = "Migrate existing Python checkpoint data automatically?"
-	pythonCheckpointConsentBlurb = "Yes copies readable idle threads into Quantum Postgres and leaves the original store unchanged. Resume stays unsupported.\n\nNo starts without those threads. The original store stays readable and exportable."
+	pythonCheckpointConsentTitle = "Migrate existing Python checkpoint data?"
+	pythonCheckpointConsentBlurb = "Yes copies verified idle threads into Quantum Postgres and leaves the original store unchanged. Unsupported histories are refused before copying.\n\nNo starts without those threads. The original store stays readable and exportable."
 )
 
 var (
@@ -73,7 +73,7 @@ func applyPythonCheckpointMigrateConsent(c *Ctx) (string, error) {
 	if err := c.ack(PythonCheckpointMigratedID); err != nil {
 		return "", err
 	}
-	return "Migrated Python checkpoints into Postgres. Originals were not modified. Resume remains unsupported.", nil
+	return "Migrated and verified Python checkpoints in Postgres. Originals were not modified. Verified threads can resume.", nil
 }
 
 // RequirePythonCheckpointDecision keeps an old install from opening an empty

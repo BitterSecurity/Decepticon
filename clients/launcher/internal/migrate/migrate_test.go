@@ -655,7 +655,7 @@ func TestPythonCheckpointConsent_YesMigratesThenAcks(t *testing.T) {
 	if !*asked || *migrated != 1 {
 		t.Fatalf("asked=%v migrated=%d, want one migrate", *asked, *migrated)
 	}
-	if !strings.Contains(note, "Resume remains unsupported") {
+	if !strings.Contains(note, "Verified threads can resume") {
 		t.Fatalf("note = %q", note)
 	}
 	if !c.Acked(PythonCheckpointMigratedID) {
