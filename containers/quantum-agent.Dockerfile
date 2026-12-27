@@ -8,10 +8,11 @@ COPY runtime/python-checkpoint-migrate/ runtime/python-checkpoint-migrate/
 ENV CARGO_BUILD_JOBS=2
 ENV CARGO_TARGET_DIR=/app/runtime/quantum-agent/target
 
-# Registry dependencies are locked; local Quantum patches ship in the copied runtime tree.
+# Registry and Git downloads are cached. Compiled targets stay inside this
+# source-specific build layer: a shared target cache can reuse a binary built
+# from another worktree when its copied files have older mtimes.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry \
     --mount=type=cache,target=/usr/local/cargo/git,id=quantum-agent-cargo-git \
-    --mount=type=cache,target=/app/runtime/quantum-agent/target,id=quantum-agent-release-target \
     cargo build --locked --release \
       --manifest-path runtime/quantum-agent/Cargo.toml \
       --bin server --bin time_window_resume --bin decepticon-mcp \
