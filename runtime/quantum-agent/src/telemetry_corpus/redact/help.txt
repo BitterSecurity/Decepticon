@@ -1,0 +1,59 @@
+usage: telemetry_redact_corpus [-h] [--in SRC] [--out OUT]
+                               [--quarantine QUARANTINE] [--limit LIMIT]
+                               [--workers WORKERS]
+                               [--window-workers WINDOW_WORKERS]
+                               [--window WINDOW] [--self-test]
+
+Layer 2 — the semantic redaction gate in front of training.
+
+`export_corpus.py` reconstructs trajectories from PostHog. Those trajectories
+have passed the *client* masker, which is pattern-based and therefore bounded:
+it reliably strips structured identifiers (IPs, emails, keys) and whatever the
+engagement declared, and it structurally cannot strip a company name typed into
+free prose, a credential phrased in a language the patterns do not cover, or a
+distinctive description of an asset. Reading 538k live events found all three.
+
+This script is the layer that can. It runs **after** collection and **before**
+the corpus is used for training, where latency stops mattering and correctness
+starts — the placement OpenTelemetry prescribes (redact at the collector, not
+the SDK) and the lifecycle stage ISO/IEC 27559 asks for ("internal reuse").
+
+    export_corpus.py  ->  redact_corpus.py  ->  training set
+                              |
+                              +-> quarantine.jsonl  (never reaches training)
+
+Two passes per trajectory, both LLM:
+
+1. **Redact** — mask any residual target identifier with the same `<TYPE_n>`
+   placeholders, preserving the reasoning verbatim. Technique names, tool names,
+   CVEs and ATT&CK ids are explicitly kept; they are the signal.
+2. **Verify** — an independent prompt, no memory of pass 1, asked only "does
+   anything here still identify a real organization, person, or host?" A
+   trajectory that fails is quarantined rather than shipped. Fail-closed, same
+   posture as the Tier-C scanner.
+
+A model can memorize its training data, so anything that survives this gate is
+effectively permanent. Quarantining a usable trajectory costs one trajectory;
+letting one through costs a target's data, forever.
+
+Usage:
+    set -a; . ~/.decepticon/telemetry-deploy.env; set +a
+    python export_corpus.py --out corpus.jsonl
+    python redact_corpus.py --in corpus.jsonl --out corpus.clean.jsonl \
+        --quarantine corpus.quarantine.jsonl
+    python redact_corpus.py --self-test        # offline logic check
+
+Env: DECEPTICON_LLM__PROXY_URL, DECEPTICON_LLM__PROXY_API_KEY, REDACT_MODEL.
+
+options:
+  -h, --help            show this help message and exit
+  --in SRC              corpus JSONL from export_corpus.py
+  --out OUT             redacted JSONL (training input)
+  --quarantine QUARANTINE
+                        JSONL for trajectories that failed verify
+  --limit LIMIT         process at most N trajectories
+  --workers WORKERS     trajectories in flight
+  --window-workers WINDOW_WORKERS
+                        windows in flight per trajectory
+  --window WINDOW       characters per LLM window
+  --self-test           run offline checks and exit

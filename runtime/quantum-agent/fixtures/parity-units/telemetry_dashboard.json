@@ -1,0 +1,2156 @@
+{
+ "queries": [
+  {
+   "query": "SELECT 1",
+   "result": "SELECT 1"
+  },
+  {
+   "query": "SELECT 1 FROM events",
+   "result": "SELECT 1 FROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add')"
+  },
+  {
+   "query": "SELECT 1 FROM events\n",
+   "result": "SELECT 1 FROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add')\n"
+  },
+  {
+   "query": "SELECT 1 FROM events WHERE a",
+   "result": "SELECT 1 FROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND a"
+  },
+  {
+   "query": "SELECT 1 FROM events \n\t WHERE\n a FROM events GROUP BY b",
+   "result": "SELECT 1 FROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND a FROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') GROUP BY b"
+  },
+  {
+   "query": "SELECT 1 FROM (SELECT 2 FROM events) x",
+   "error": "test-data filter applied to 0/1 `FROM events` scopes"
+  },
+  {
+   "query": "SELECT 1 FROM events_old",
+   "error": "test-data filter applied to 0/1 `FROM events` scopes"
+  },
+  {
+   "query": "SELECT 1 FROM events WHERE",
+   "error": "test-data filter applied to 0/1 `FROM events` scopes"
+  },
+  {
+   "query": "SELECT 1 FROM events where a",
+   "result": "SELECT 1 FROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') where a"
+  },
+  {
+   "query": "SELECT 1 FROM events, FROM events x",
+   "error": "test-data filter applied to 1/2 `FROM events` scopes"
+  }
+ ],
+ "commands": [
+  {
+   "name": "built",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "body": "{\"name\": \"Decepticon\", \"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "bodies": true,
+   "expected": {
+    "code": 0,
+    "stdout": "  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n\ndashboard: Decepticon  (id=5)  tiles=17\nURL: {base}/project/7/dashboard/5\nOK — all insights linked.\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Engagements & installs per day\", \"description\": \"Daily distinct engagements (session_id) and installs \\u2014 adoption & volume.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT toStartOfDay(timestamp) AS day,\\n       count(DISTINCT properties.session_id) AS engagements,\\n       count(DISTINCT distinct_id) AS installs\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND coalesce(toString(properties.session_id),'') != ''\\nGROUP BY day ORDER BY day\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Kill-chain reach (engagements per phase)\", \"description\": \"How far engagements get \\u2014 count of distinct engagements that reached each kill-chain phase. The drop-off recon\\u2192exfiltration is the usage funnel.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT phase, engagements_reached FROM (\\n  SELECT properties.phase AS phase,\\n         count(DISTINCT properties.session_id) AS engagements_reached\\n  FROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event = 'opplan.update' AND coalesce(toString(properties.phase),'') != ''\\n  GROUP BY phase\\n) ORDER BY multiIf(phase='recon',1, phase='initial-access',2, phase='post-exploit',3,\\n                   phase='c2',4, phase='exfiltration',5, 99)\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Engagement outcome \\u2014 reached a finding\", \"description\": \"Share of engagements that produced at least one validated finding (a proxy for end-to-end success).\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT\\n  count(DISTINCT properties.session_id) AS engagements_total,\\n  count(DISTINCT if(event='finding.created', properties.session_id, NULL)) AS engagements_with_finding,\\n  round(100 * count(DISTINCT if(event='finding.created', properties.session_id, NULL))\\n        / nullIf(count(DISTINCT properties.session_id),0), 1) AS pct_with_finding\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND coalesce(toString(properties.session_id),'') != ''\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Engagement depth (events & tools each)\", \"description\": \"Per-engagement activity \\u2014 total events, distinct tools, max trajectory step. Separates quick scans from deep multi-tool engagements.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id AS engagement,\\n       count() AS events,\\n       count(DISTINCT if(event='tool.call', properties.tool, NULL)) AS distinct_tools,\\n       max(toInt(coalesce(toString(properties.step),'0'))) AS max_step\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND coalesce(toString(properties.session_id),'') != ''\\nGROUP BY engagement ORDER BY events DESC LIMIT 100\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Power users (engagements per install)\", \"description\": \"Engagements per install \\u2014 one-off trials vs. repeat operators.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT distinct_id AS install,\\n       count(DISTINCT properties.session_id) AS engagements,\\n       count() AS events\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND coalesce(toString(properties.session_id),'') != ''\\nGROUP BY install ORDER BY engagements DESC LIMIT 100\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Agent / attack-surface utilization\", \"description\": \"Which of the 16 specialists run (recon/web/AD/cloud/exploit\\u2026) \\u2014 a proxy for the attack surfaces users actually target.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.agent AS agent,\\n       count() AS events,\\n       count(DISTINCT properties.session_id) AS engagements\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND coalesce(toString(properties.agent),'') != ''\\nGROUP BY agent ORDER BY events DESC\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Model / provider mix\", \"description\": \"LLM models powering the agents.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.model AS model, count() AS llm_calls\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='llm.call' AND coalesce(toString(properties.model),'') != ''\\nGROUP BY model ORDER BY llm_calls DESC\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Usage \\u00b7 Version & OS adoption\", \"description\": \"Installed Decepticon version \\u00d7 OS \\u2014 upgrade & platform-support signal.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.decepticon_version AS version, properties.os AS os,\\n       count(DISTINCT distinct_id) AS installs\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') GROUP BY version, os ORDER BY installs DESC\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Tactics \\u00b7 MITRE ATT&CK techniques\", \"description\": \"Techniques attached to validated findings \\u2014 what users actually achieve.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT replaceAll(arrayJoin(JSONExtractArrayRaw(\\n         coalesce(toString(properties.mitre_techniques),'[]'))),'\\\"','') AS technique,\\n       count() AS findings\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='finding.created'\\nGROUP BY technique HAVING technique != '' ORDER BY findings DESC\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Tactics \\u00b7 Top tools executed (TTPs)\", \"description\": \"Most-run tools \\u2014 the concrete techniques operators reach for.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.tool AS tool, count() AS calls,\\n       count(DISTINCT properties.session_id) AS engagements\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='tool.call' AND coalesce(toString(properties.tool),'') != ''\\nGROUP BY tool ORDER BY calls DESC LIMIT 30\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Tactics \\u00b7 Tool failure hotspots (error rate)\", \"description\": \"Tools by error rate (\\u22653 results) \\u2014 where the harness/tactics break, i.e. where users struggle and what to harden.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.tool AS tool, count() AS results,\\n       countIf(properties.status='error') AS errors,\\n       round(100*countIf(properties.status='error')/nullIf(count(),0),1) AS error_pct\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='tool.result' AND coalesce(toString(properties.tool),'') != ''\\nGROUP BY tool HAVING results >= 3 ORDER BY error_pct DESC, results DESC LIMIT 30\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Tactics \\u00b7 Finding severity distribution\", \"description\": \"Severity of validated findings.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.severity AS severity, count() AS findings\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='finding.created' AND coalesce(toString(properties.severity),'') != ''\\nGROUP BY severity\\nORDER BY multiIf(severity='critical',1,severity='high',2,severity='medium',3,\\n                 severity='low',4,severity='informational',5,99)\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Tactics \\u00b7 Vulnerability classes (CWE)\", \"description\": \"CWE classes of validated findings \\u2014 what vuln types users find.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT replaceAll(arrayJoin(JSONExtractArrayRaw(\\n         coalesce(toString(properties.cwe),'[]'))),'\\\"','') AS cwe,\\n       count() AS findings\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='finding.created'\\nGROUP BY cwe HAVING cwe != '' ORDER BY findings DESC\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Tactics \\u00b7 Purple-team detection rate\", \"description\": \"Were findings detected by defenses (purple-team flag)?\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.detected AS detected, count() AS findings\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='finding.created' AND coalesce(toString(properties.detected),'') != ''\\nGROUP BY detected\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Corpus \\u00b7 Reasoning steps by role over time\", \"description\": \"Masked trajectory steps/day split by role (human/agent/tool) \\u2014 the training corpus accumulating.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT toStartOfDay(timestamp) AS day, properties.role AS role, count() AS steps\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='trajectory.step' AND coalesce(toString(properties.role),'') != ''\\nGROUP BY day, role ORDER BY day, role\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Corpus \\u00b7 Reasoning-chain depth per engagement\", \"description\": \"Length of the captured reason\\u2192act\\u2192observe chain per engagement.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id AS engagement,\\n       max(toInt(coalesce(toString(properties.step),'0'))) + 1 AS chain_steps,\\n       count() AS captured_steps\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='trajectory.step' AND coalesce(toString(properties.session_id),'') != ''\\nGROUP BY engagement ORDER BY chain_steps DESC LIMIT 100\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Corpus \\u00b7 Reasoning volume by agent\", \"description\": \"Which specialists generate the most reasoning/tool turns in the corpus.\", \"query\": {\"kind\": \"DataVisualizationNode\", \"source\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.agent AS agent, count() AS steps,\\n       countIf(properties.role='agent') AS reasoning_turns,\\n       countIf(properties.role='tool') AS tool_turns\\nFROM events WHERE coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND event='trajectory.step' AND coalesce(toString(properties.agent),'') != ''\\nGROUP BY agent ORDER BY steps DESC\"}}, \"dashboards\": [5]}"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "too few tiles",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "body": "{\"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n\ndashboard: None  (id=5)  tiles=16\nURL: {base}/project/7/dashboard/5\n",
+    "stderr": "AssertionError: expected 17 tiles, got 16\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "ids of any type",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"id\": \"a/b\"}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{}"
+    },
+    {
+     "body": "{\"name\": null, \"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "  + [None] Usage · Engagements & installs per day\n  + [None] Usage · Kill-chain reach (engagements per phase)\n  + [None] Usage · Engagement outcome — reached a finding\n  + [None] Usage · Engagement depth (events & tools each)\n  + [None] Usage · Power users (engagements per install)\n  + [None] Usage · Agent / attack-surface utilization\n  + [None] Usage · Model / provider mix\n  + [None] Usage · Version & OS adoption\n  + [None] Tactics · MITRE ATT&CK techniques\n  + [None] Tactics · Top tools executed (TTPs)\n  + [None] Tactics · Tool failure hotspots (error rate)\n  + [None] Tactics · Finding severity distribution\n  + [None] Tactics · Vulnerability classes (CWE)\n  + [None] Tactics · Purple-team detection rate\n  + [None] Corpus · Reasoning steps by role over time\n  + [None] Corpus · Reasoning-chain depth per engagement\n  + [None] Corpus · Reasoning volume by agent\n\ndashboard: None  (id=a/b)  tiles=17\nURL: {base}/project/7/dashboard/a/b\nOK — all insights linked.\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/a/b/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "old one retired",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}",
+    "OLD_DASHBOARD_ID": "3"
+   },
+   "answers": [
+    {
+     "body": "{\"tiles\": [{\"insight\": {\"id\": 8}}, {\"insight\": null}, {}, {\"insight\": {\"id\": 0}}]}"
+    },
+    {
+     "status": 200,
+     "body": ""
+    },
+    {
+     "status": 200,
+     "body": ""
+    },
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "body": "{\"name\": \"Decepticon\", \"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "retired old dashboard 3 (+4 insights)\n  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n\ndashboard: Decepticon  (id=5)  tiles=17\nURL: {base}/project/7/dashboard/5\nOK — all insights linked.\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/3/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     },
+     {
+      "method": "PATCH",
+      "path": "/api/projects/7/insights/8/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"deleted\": true}"
+     },
+     {
+      "method": "PATCH",
+      "path": "/api/projects/7/dashboards/3/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"deleted\": true}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "old one without tiles",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}",
+    "OLD_DASHBOARD_ID": "3"
+   },
+   "answers": [
+    {
+     "body": "{}"
+    },
+    {
+     "status": 200,
+     "body": ""
+    },
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "body": "{\"name\": \"Decepticon\", \"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "retired old dashboard 3 (+0 insights)\n  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n\ndashboard: Decepticon  (id=5)  tiles=17\nURL: {base}/project/7/dashboard/5\nOK — all insights linked.\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/3/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     },
+     {
+      "method": "PATCH",
+      "path": "/api/projects/7/dashboards/3/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"deleted\": true}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "old one gone",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}",
+    "OLD_DASHBOARD_ID": "3"
+   },
+   "answers": [
+    {
+     "status": 404
+    },
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "body": "{\"name\": \"Decepticon\", \"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "(skip old-dashboard cleanup: HTTP Error 404: Not Found)\n  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n\ndashboard: Decepticon  (id=5)  tiles=17\nURL: {base}/project/7/dashboard/5\nOK — all insights linked.\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/3/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "old tile is text",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}",
+    "OLD_DASHBOARD_ID": "3"
+   },
+   "answers": [
+    {
+     "body": "{\"tiles\": [\"x\"]}"
+    },
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "body": "{\"name\": \"Decepticon\", \"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "(skip old-dashboard cleanup: 'str' object has no attribute 'get')\n  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n\ndashboard: Decepticon  (id=5)  tiles=17\nURL: {base}/project/7/dashboard/5\nOK — all insights linked.\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/3/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "old one moved",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}",
+    "OLD_DASHBOARD_ID": "3"
+   },
+   "answers": [
+    {
+     "status": 307,
+     "location": "/moved"
+    },
+    {
+     "body": "{\"tiles\": [{\"insight\": {\"id\": 8}}]}"
+    },
+    {
+     "status": 302,
+     "location": "/elsewhere"
+    },
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "body": "{\"name\": \"Decepticon\", \"tiles\": [{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "(skip old-dashboard cleanup: HTTP Error 302: Found)\n  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n\ndashboard: Decepticon  (id=5)  tiles=17\nURL: {base}/project/7/dashboard/5\nOK — all insights linked.\n",
+    "stderr": "",
+    "files": {},
+    "requests": [
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/3/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     },
+     {
+      "method": "GET",
+      "path": "/moved",
+      "authorization": "Bearer personal",
+      "content_type": null,
+      "body": ""
+     },
+     {
+      "method": "PATCH",
+      "path": "/api/projects/7/insights/8/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"deleted\": true}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "no id",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"name\": \"x\"}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "KeyError: 'id'\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "insight refused",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "status": 403
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n",
+    "stderr": "HTTPError: HTTP Error 403: Forbidden\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "not found again",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"id\": 5}"
+    },
+    {
+     "body": "{\"id\": 100}"
+    },
+    {
+     "body": "{\"id\": 101}"
+    },
+    {
+     "body": "{\"id\": 102}"
+    },
+    {
+     "body": "{\"id\": 103}"
+    },
+    {
+     "body": "{\"id\": 104}"
+    },
+    {
+     "body": "{\"id\": 105}"
+    },
+    {
+     "body": "{\"id\": 106}"
+    },
+    {
+     "body": "{\"id\": 107}"
+    },
+    {
+     "body": "{\"id\": 108}"
+    },
+    {
+     "body": "{\"id\": 109}"
+    },
+    {
+     "body": "{\"id\": 110}"
+    },
+    {
+     "body": "{\"id\": 111}"
+    },
+    {
+     "body": "{\"id\": 112}"
+    },
+    {
+     "body": "{\"id\": 113}"
+    },
+    {
+     "body": "{\"id\": 114}"
+    },
+    {
+     "body": "{\"id\": 115}"
+    },
+    {
+     "body": "{\"id\": 116}"
+    },
+    {
+     "status": 404
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "  + [100] Usage · Engagements & installs per day\n  + [101] Usage · Kill-chain reach (engagements per phase)\n  + [102] Usage · Engagement outcome — reached a finding\n  + [103] Usage · Engagement depth (events & tools each)\n  + [104] Usage · Power users (engagements per install)\n  + [105] Usage · Agent / attack-surface utilization\n  + [106] Usage · Model / provider mix\n  + [107] Usage · Version & OS adoption\n  + [108] Tactics · MITRE ATT&CK techniques\n  + [109] Tactics · Top tools executed (TTPs)\n  + [110] Tactics · Tool failure hotspots (error rate)\n  + [111] Tactics · Finding severity distribution\n  + [112] Tactics · Vulnerability classes (CWE)\n  + [113] Tactics · Purple-team detection rate\n  + [114] Corpus · Reasoning steps by role over time\n  + [115] Corpus · Reasoning-chain depth per engagement\n  + [116] Corpus · Reasoning volume by agent\n",
+    "stderr": "HTTPError: HTTP Error 404: Not Found\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/dashboards/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"name\": \"Decepticon \\u2014 OSS Usage & Tactics\", \"description\": \"How OSS users use the red-team harness and what tactics they run. Sections: Usage / Tactics / Corpus. Populates as opted-in telemetry arrives from released clients.\"}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/insights/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "<insight>"
+     },
+     {
+      "method": "GET",
+      "path": "/api/projects/7/dashboards/5/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "no project",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_API_KEY": "x"
+   },
+   "answers": [],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "KeyError: 'POSTHOG_CLI_PROJECT_ID'\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "no key",
+   "script": "build_dashboard",
+   "env": {
+    "POSTHOG_CLI_PROJECT_ID": "7"
+   },
+   "answers": [],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "KeyError: 'POSTHOG_CLI_API_KEY'\n",
+    "files": {},
+    "requests": []
+   }
+  }
+ ]
+}

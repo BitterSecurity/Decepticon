@@ -1,0 +1,2 @@
+{"session_id": "s1", "install_id": "inst-a", "steps": [{"step": 0, "role": "human", "agent": "recon", "text": "Objective: own <HOST_1>"}, {"step": 1, "role": "agent", "agent": "recon", "text": "Recon <HOST_1>"}, {"step": 2, "role": "tool", "agent": "recon", "tool": "bash", "args_text": "nmap <HOST_1>", "observation": "445 open"}], "n_steps": 3}
+{"session_id": "s2", "install_id": "inst-a", "steps": [{"step": 0, "role": "agent", "agent": "exploit", "text": "different engagement"}], "n_steps": 1}

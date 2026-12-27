@@ -1,0 +1,1420 @@
+{
+ "timestamps": [
+  [
+   "2026-01-02T03:04:05Z",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02T03:04:05z",
+   "2026-01-02T03:04:05z"
+  ],
+  [
+   "2026-01-02T03:04:05",
+   "2026-01-02T03:04:05"
+  ],
+  [
+   "2026-01-02T03:04:05.5Z",
+   "2026-01-02 03:04:05.501000"
+  ],
+  [
+   "2026-01-02T03:04:05.999999Z",
+   "2026-01-02 03:04:06.000999"
+  ],
+  [
+   "2026-01-02T03:04:05.1234567Z",
+   "2026-01-02T03:04:05.1234567Z"
+  ],
+  [
+   "2026-01-02T03:04:05.Z",
+   "2026-01-02T03:04:05.Z"
+  ],
+  [
+   "2026-01-02T03:04:05+0530",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02T03:04:05-23:59",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02T03:04:05+24:00",
+   "2026-01-02T03:04:05+24:00"
+  ],
+  [
+   "2026-01-02T03:04:05+05",
+   "2026-01-02T03:04:05+05"
+  ],
+  [
+   "2026-01-02T03:04:05+05:3",
+   "2026-01-02T03:04:05+05:3"
+  ],
+  [
+   "2026-01-02T03:04:05+05:30:15",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02T03:04:05+053015",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02T03:04:05+05:3015",
+   "2026-01-02T03:04:05+05:3015"
+  ],
+  [
+   "2026-01-02T03:04:05 Z",
+   "2026-01-02T03:04:05 Z"
+  ],
+  [
+   "2026-01-02T03:04:05+05:30:15.25",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02T03:04:05Zx",
+   "2026-01-02T03:04:05Zx"
+  ],
+  [
+   "2026-01-02T03:04:05\n",
+   "2026-01-02T03:04:05\n"
+  ],
+  [
+   "2026-01-02T03:04:05.123456+00:00",
+   "2026-01-02 03:04:05.124456"
+  ],
+  [
+   "2026-01-02 03:04:05",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02  3:4:5",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-01-02 03:04:05.5",
+   "2026-01-02 03:04:05.5"
+  ],
+  [
+   "2026-01-02 03:04:05Z",
+   "2026-01-02 03:04:05Z"
+  ],
+  [
+   "2026-1-2t3:4:5Z",
+   "2026-01-02 03:04:05.001000"
+  ],
+  [
+   "2026-12-31T23:59:59.999Z",
+   "2027-01-01 00:00:00.000000"
+  ],
+  [
+   "2026-02-29T00:00:00Z",
+   "2026-02-29T00:00:00Z"
+  ],
+  [
+   "2028-02-29T23:59:59.9995Z",
+   "2028-03-01 00:00:00.000500"
+  ],
+  [
+   "2026-01-02T24:00:00Z",
+   "2026-01-02T24:00:00Z"
+  ],
+  [
+   "2026-01-02T23:59:60Z",
+   "2026-01-02T23:59:60Z"
+  ],
+  [
+   "2026-01-02T23:60:00Z",
+   "2026-01-02T23:60:00Z"
+  ],
+  [
+   "2026-13-02T00:00:00Z",
+   "2026-13-02T00:00:00Z"
+  ],
+  [
+   "2026-00-02T00:00:00Z",
+   "2026-00-02T00:00:00Z"
+  ],
+  [
+   "0000-01-02T00:00:00Z",
+   "0000-01-02T00:00:00Z"
+  ],
+  [
+   "26-01-02T00:00:00Z",
+   "26-01-02T00:00:00Z"
+  ],
+  [
+   "2026-01- 2T00:00:00Z",
+   "2026-01-02 00:00:00.001000"
+  ],
+  [
+   "1767323045",
+   "1767323045"
+  ],
+  [
+   "",
+   ""
+  ]
+ ],
+ "commands": [
+  {
+   "name": "one short page",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s2\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05Z\"], [\"s1\", \"0\", \"agent\", \"recon\", \"\", \"<ORG_1> \\ud55c\\uae00\", \"\", null, \"i1\", \"2026-01-02T03:04:05Z\"]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": \"s1\", \"install_id\": \"i1\", \"steps\": [{\"step\": 0, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"<ORG_1> 한글\"}], \"n_steps\": 1}\n{\"session_id\": \"s2\", \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n",
+    "stderr": "exported 2 trajectories / 2 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "pages that overlap",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s1\", 2, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.1Z\"], [\"s1\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.2Z\"], [\"s1\", 3, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.3Z\"]]}"
+    },
+    {
+     "body": "{\"results\": [[\"s1\", 3, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.3Z\"], [\"s1\", 0, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.4Z\"], [\"s0\", 0, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.5Z\"]]}"
+    },
+    {
+     "body": "{\"results\": [[\"s0\", 0, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.5Z\"]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": \"s0\", \"install_id\": \"i1\", \"steps\": [{\"step\": 0, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n{\"session_id\": \"s1\", \"install_id\": \"i1\", \"steps\": [{\"step\": 0, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}, {\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}, {\"step\": 2, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}, {\"step\": 3, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 4}\n",
+    "stderr": "  fetched 3 rows…\n  fetched 5 rows…\nexported 2 trajectories / 5 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('2026-01-02T03:04:05.3Z') ORDER BY timestamp LIMIT 3\"}}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('2026-01-02T03:04:05.5Z') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "page at one time",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s1\", 0, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.999500+02:00\"], [\"s1\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.999500+02:00\"], [\"s1\", 2, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.999500+02:00\"]]}"
+    },
+    {
+     "body": "{\"results\": [[\"s1\", 0, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.999500+02:00\"], [\"s1\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.999500+02:00\"], [\"s1\", 2, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05.999500+02:00\"]]}"
+    },
+    {
+     "body": "{\"results\": []}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": \"s1\", \"install_id\": \"i1\", \"steps\": [{\"step\": 0, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}, {\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}, {\"step\": 2, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 3}\n",
+    "stderr": "  fetched 3 rows…\n  fetched 3 rows…\nexported 1 trajectories / 3 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('2026-01-02T03:04:05.999500+02:00') ORDER BY timestamp LIMIT 3\"}}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('2026-01-02 03:04:06.000500') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "real page size",
+   "script": "export_corpus",
+   "page": 10000,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": []}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 0 trajectories / 0 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 10000\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "since a day",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": []}"
+    }
+   ],
+   "args": [
+    "--since-hours",
+    "24"
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 0 trajectories / 0 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp > now() - INTERVAL 24 HOUR AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "since zero",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": []}"
+    }
+   ],
+   "args": [
+    "--since-hours",
+    "0"
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 0 trajectories / 0 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "since the future",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": []}"
+    }
+   ],
+   "args": [
+    "--since-hours=-5"
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 0 trajectories / 0 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp > now() - INTERVAL -5 HOUR AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "to a file",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s1\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05\"]]}"
+    }
+   ],
+   "args": [
+    "--out",
+    "{tmp}/corpus.jsonl"
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 1 trajectories / 1 steps -> {tmp}/corpus.jsonl\n",
+    "files": {
+     "corpus.jsonl": "{\"session_id\": \"s1\", \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n"
+    },
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "to a missing directory",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s1\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", \"2026-01-02T03:04:05\"]]}"
+    }
+   ],
+   "args": [
+    "--out",
+    "{tmp}/no/corpus"
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "FileNotFoundError: [Errno 2] No such file or directory: '{tmp}/no/corpus'\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "odd cells",
+   "script": "export_corpus",
+   "page": 9,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[null, null, \"agent\", \"recon\", \"\", null, \"\", null, null, 1], [\"\", \" 2.9 \", \"agent\", \"recon\", \"\", 0, \"\", null, \"\", 2]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": null, \"install_id\": null, \"steps\": [{\"step\": null, \"role\": \"agent\", \"agent\": \"recon\"}, {\"step\": 2, \"role\": \"agent\", \"agent\": \"recon\", \"text\": 0}], \"n_steps\": 2}\n",
+    "stderr": "exported 1 trajectories / 2 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 9\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "odd steps",
+   "script": "export_corpus",
+   "page": 99,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s\", \"x\", \"agent\", \"recon\", \"\", \"x\", \"\", null, \"i1\", 1], [\"s\", \"-1\", \"agent\", \"recon\", \"\", \"-1\", \"\", null, \"i1\", 1], [\"s\", -2.5, \"agent\", \"recon\", \"\", \"-2.5\", \"\", null, \"i1\", 1], [\"s\", \"nan\", \"agent\", \"recon\", \"\", \"nan\", \"\", null, \"i1\", 1], [\"s\", true, \"agent\", \"recon\", \"\", \"True\", \"\", null, \"i1\", 1], [\"s\", \"1_0\", \"agent\", \"recon\", \"\", \"1_0\", \"\", null, \"i1\", 1], [\"s\", [1], \"agent\", \"recon\", \"\", \"[1]\", \"\", null, \"i1\", 1], [\"s\", {}, \"agent\", \"recon\", \"\", \"{}\", \"\", null, \"i1\", 1], [\"s\", \"\", \"agent\", \"recon\", \"\", \"\", \"\", null, \"i1\", 1], [\"s\", \"1e3\", \"agent\", \"recon\", \"\", \"1e3\", \"\", null, \"i1\", 1], [\"s\", -0.5, \"agent\", \"recon\", \"\", \"-0.5\", \"\", null, \"i1\", 1], [\"s\", \"\\u0663\", \"agent\", \"recon\", \"\", \"\\u0663\", \"\", null, \"i1\", 1], [\"s\", 1180591620717411303424, \"agent\", \"recon\", \"\", \"1180591620717411303424\", \"\", null, \"i1\", 1]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": \"s\", \"install_id\": \"i1\", \"steps\": [{\"step\": -2, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"-2.5\"}, {\"step\": -1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"-1\"}, {\"step\": null, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"x\"}, {\"step\": null, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"nan\"}, {\"step\": null, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"[1]\"}, {\"step\": null, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"{}\"}, {\"step\": null, \"role\": \"agent\", \"agent\": \"recon\"}, {\"step\": 0, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"-0.5\"}, {\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"True\"}, {\"step\": 3, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"٣\"}, {\"step\": 10, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"1_0\"}, {\"step\": 1000, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"1e3\"}, {\"step\": 1180591620717411303424, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"1180591620717411303424\"}], \"n_steps\": 13}\n",
+    "stderr": "exported 1 trajectories / 13 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 99\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "sessions of any type",
+   "script": "export_corpus",
+   "page": 99,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[10, 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1], [9, 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1], [\"a\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1], [1.5, 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1], [[1], 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1], [true, 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": 1.5, \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n{\"session_id\": 10, \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n{\"session_id\": 9, \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n{\"session_id\": true, \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n{\"session_id\": [1], \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n{\"session_id\": \"a\", \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n",
+    "stderr": "exported 6 trajectories / 6 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 99\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "same session twice",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s\", 1, \"agent\", \"recon\", \"\", \"x\", \"\", null, \"b\", 1], [\"s\", 1, \"agent\", \"recon\", \"\", \"y\", \"\", null, \"a\", 1]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": \"s\", \"install_id\": \"b\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"x\"}], \"n_steps\": 1}\n{\"session_id\": \"s\", \"install_id\": \"a\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"y\"}], \"n_steps\": 1}\n",
+    "stderr": "exported 2 trajectories / 2 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "short row",
+   "script": "export_corpus",
+   "page": 9,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s1\", 1, \"agent\"], []]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": null, \"install_id\": null, \"steps\": [{\"step\": null, \"role\": null}], \"n_steps\": 1}\n{\"session_id\": \"s1\", \"install_id\": null, \"steps\": [{\"step\": 1, \"role\": \"agent\"}], \"n_steps\": 1}\n",
+    "stderr": "exported 2 trajectories / 2 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 9\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "long row",
+   "script": "export_corpus",
+   "page": 9,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s1\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1, \"more\", \"cells\"]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": \"s1\", \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n",
+    "stderr": "exported 1 trajectories / 1 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 9\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "infinite step",
+   "script": "export_corpus",
+   "page": 9,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s\", \"inf\", \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1]]}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "OverflowError: cannot convert float infinity to integer\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 9\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "huge step",
+   "script": "export_corpus",
+   "page": 9,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s\", 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1]]}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "OverflowError: int too large to convert to float\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 9\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "row is a number",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [5]}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "TypeError: 'int' object is not iterable\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "row is empty",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[], [], []]}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "IndexError: list index out of range\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "results null",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": null}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 0 trajectories / 0 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "results a number",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": 5}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "TypeError: 'int' object is not iterable\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "no results",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 0 trajectories / 0 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reply is a list",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "[]"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "AttributeError: 'list' object has no attribute 'get'\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reply is no json",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "<html>"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "refused",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "status": 401,
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "HTTPError: HTTP Error 401: Unauthorized\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "server error later",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": [[\"s\", 0, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 0], [\"s\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1], [\"s\", 2, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 2]]}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "  fetched 3 rows…\nHTTPError: HTTP Error 500: Internal Server Error\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     },
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('2') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "moved",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "status": 302,
+     "location": "/new?x=1"
+    },
+    {
+     "body": "{\"results\": [[\"s\", 1, \"agent\", \"recon\", \"\", \"hi\", \"\", null, \"i1\", 1]]}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"session_id\": \"s\", \"install_id\": \"i1\", \"steps\": [{\"step\": 1, \"role\": \"agent\", \"agent\": \"recon\", \"text\": \"hi\"}], \"n_steps\": 1}\n",
+    "stderr": "exported 1 trajectories / 1 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     },
+     {
+      "method": "GET",
+      "path": "/new?x=1",
+      "authorization": "Bearer personal",
+      "content_type": null,
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "moved for good",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "status": 308,
+     "location": "/new"
+    },
+    {
+     "body": "{\"results\": []}"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "HTTPError: HTTP Error 308: Permanent Redirect\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "moved nowhere",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "status": 301
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "HTTPError: HTTP Error 301: Moved Permanently\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "moved to a file",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "status": 303,
+     "location": "file:///x"
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "HTTPError: HTTP Error 303: See Other - Redirection to url 'file:///x' is not allowed\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "in a circle",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [
+    {
+     "status": 302,
+     "location": "/",
+     "repeat": true
+    }
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "HTTPError: HTTP Error 302: The HTTP server returned a redirect error that would lead to an infinite loop.\nThe last 30x error message was:\nFound\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     },
+     {
+      "method": "GET",
+      "path": "/",
+      "authorization": "Bearer personal",
+      "content_type": null,
+      "body": ""
+     },
+     {
+      "method": "GET",
+      "path": "/",
+      "authorization": "Bearer personal",
+      "content_type": null,
+      "body": ""
+     },
+     {
+      "method": "GET",
+      "path": "/",
+      "authorization": "Bearer personal",
+      "content_type": null,
+      "body": ""
+     },
+     {
+      "method": "GET",
+      "path": "/",
+      "authorization": "Bearer personal",
+      "content_type": null,
+      "body": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "host with slashes",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}//"
+   },
+   "answers": [
+    {
+     "body": "{\"results\": []}"
+    }
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "exported 0 trajectories / 0 steps\n",
+    "files": {},
+    "requests": [
+     {
+      "method": "POST",
+      "path": "/api/projects/7/query/",
+      "authorization": "Bearer personal",
+      "content_type": "application/json",
+      "body": "{\"query\": {\"kind\": \"HogQLQuery\", \"query\": \"SELECT properties.session_id, properties.step, properties.role, properties.agent, properties.tool, properties.text, properties.args_text, properties.observation, distinct_id, timestamp FROM events WHERE event = 'trajectory.step' AND coalesce(toString(properties.decepticon_version),'') NOT IN ('deploy-verify', 'live-verify') AND distinct_id NOT IN ('00000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'ce9fffea-a87a-4375-a2dd-f6217f743959', '2e953b6e-bf01-4140-bc6d-26a6ec2c82f2', '6b49be5b-459c-4332-a2f6-30787d8bd479', '28bcd7df-a74e-4489-859d-ed6a8d912add') AND timestamp >= toDateTime('1970-01-01 00:00:00') ORDER BY timestamp LIMIT 3\"}}"
+     }
+    ]
+   }
+  },
+  {
+   "name": "empty host",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": ""
+   },
+   "answers": [],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "ValueError: unknown url type: '/api/projects/7/query/'\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "host without scheme",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "posthog.test/x"
+   },
+   "answers": [],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "ValueError: unknown url type: 'posthog.test/x/api/projects/7/query/'\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "host with another scheme",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "gopher://x"
+   },
+   "answers": [],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "URLError: <urlopen error unknown url type: gopher>\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "closed port",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "http://127.0.0.1:1"
+   },
+   "answers": [],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "URLError: <urlopen error [Errno 111] Connection refused>\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "no key",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_PROJECT_ID": "7"
+   },
+   "answers": [],
+   "expected": {
+    "code": 2,
+    "stdout": "",
+    "stderr": "error: set POSTHOG_CLI_API_KEY and POSTHOG_CLI_PROJECT_ID (see the deploy creds file).\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "empty project",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [],
+   "expected": {
+    "code": 2,
+    "stdout": "",
+    "stderr": "error: set POSTHOG_CLI_API_KEY and POSTHOG_CLI_PROJECT_ID (see the deploy creds file).\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "bad number",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [],
+   "args": [
+    "--since-hours",
+    "day"
+   ],
+   "expected": {
+    "code": 2,
+    "stdout": "",
+    "stderr": "usage: telemetry_export_corpus [-h] [--out OUT] [--since-hours SINCE_HOURS]\n                               [--self-test]\ntelemetry_export_corpus: error: argument --since-hours: invalid int value: 'day'\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "unknown option",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [],
+   "args": [
+    "--all"
+   ],
+   "expected": {
+    "code": 2,
+    "stdout": "",
+    "stderr": "usage: telemetry_export_corpus [-h] [--out OUT] [--since-hours SINCE_HOURS]\n                               [--self-test]\ntelemetry_export_corpus: error: unrecognized arguments: --all\n",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "help",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {
+    "POSTHOG_CLI_API_KEY": "personal",
+    "POSTHOG_CLI_PROJECT_ID": "7",
+    "POSTHOG_HOST": "{base}"
+   },
+   "answers": [],
+   "args": [
+    "--help"
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "usage: telemetry_export_corpus [-h] [--out OUT] [--since-hours SINCE_HOURS]\n                               [--self-test]\n\nExport the masked reasoning corpus from PostHog as JSONL.\n\noptions:\n  -h, --help            show this help message and exit\n  --out OUT             output JSONL path (default: stdout)\n  --since-hours SINCE_HOURS\n                        only trajectories newer than N hours\n  --self-test           run the offline grouping check and exit\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+   }
+  },
+  {
+   "name": "self-test",
+   "script": "export_corpus",
+   "page": 3,
+   "env": {},
+   "answers": [],
+   "args": [
+    "--self-test"
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "self-test OK: trajectories reconstructed, ordered, role-labeled\n",
+    "stderr": "",
+    "files": {},
+    "requests": []
+   }
+  }
+ ]
+}

@@ -68,6 +68,7 @@ pub mod roe;
 pub mod role_models;
 pub mod roles;
 pub mod run_controls;
+pub mod runtime;
 pub mod runtime_bundles;
 pub mod sandbox;
 #[cfg(target_os = "linux")]
@@ -85,6 +86,7 @@ pub mod slots;
 pub mod steering;
 pub mod step_budget;
 pub mod subagent_transcript;
+pub mod telemetry_corpus;
 pub mod time_window;
 pub(crate) mod tool_call_ids;
 pub mod untrusted_output;

@@ -70,6 +70,16 @@ impl<R: DnsResolver> SafetyPolicy<R> {
         matches!(self.mode, SafetyMode::PublicWeb)
     }
 
+    pub(crate) fn allows_private(&self) -> bool {
+        matches!(
+            self.mode,
+            SafetyMode::Engagement {
+                allow_private: true,
+                ..
+            }
+        )
+    }
+
     /// Classify URL form before transport; public hostname DNS is checked at connect time.
     pub fn classify_url(&self, url: &str) -> (bool, String) {
         let normalized = normalized_urlsplit_input(url);

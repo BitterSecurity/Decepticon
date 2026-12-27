@@ -1,0 +1,709 @@
+{
+ "knowledge_graph": {
+  "nodes": {
+   "n0": {
+    "id": "n0",
+    "kind": "Vulnerability",
+    "label": "SQLi",
+    "props": {
+     "severity": "critical",
+     "validated": true
+    },
+    "created_at": 0.0,
+    "updated_at": 0.0
+   },
+   "n1": {
+    "id": "n1",
+    "kind": "Vulnerability",
+    "label": "XSS",
+    "props": {
+     "severity": "low"
+    },
+    "created_at": 1.0,
+    "updated_at": 0.0
+   },
+   "n2": {
+    "id": "n2",
+    "kind": "AttackPath",
+    "label": "web to db",
+    "props": {
+     "total_cost": 2.5,
+     "length": 3
+    },
+    "created_at": 2.0,
+    "updated_at": 0.0
+   }
+  },
+  "edges": {
+   "e": {
+    "id": "e",
+    "src": "n0",
+    "dst": "n2",
+    "kind": "ENABLES",
+    "weight": 1.0,
+    "props": {},
+    "created_at": 0.0
+   }
+  },
+  "version": 1
+ },
+ "flushes": [
+  {
+   "name": "full",
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": "lab",
+    "plan_revision": 3,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": [
+     {
+      "title": "Open redirect on /login",
+      "severity": "medium",
+      "summary": "Reflected query param redirects.",
+      "evidence": {
+       "url": "https://target/login?next=//evil",
+       "é": [
+        1.0,
+        null
+       ],
+       "a": {}
+      }
+     },
+     {
+      "title": null,
+      "severity": null,
+      "summary": null
+     },
+     {},
+     {
+      "evidence": "text",
+      "severity": "straße"
+     },
+     "raw 'text'",
+     [
+      "x",
+      1,
+      null
+     ]
+    ]
+   },
+   "files": {
+    "events.jsonl": "{\"old\":1}\n"
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=6 opplan=ok executive=ok event=ok -> <workspace>",
+    "files": {
+     "events.jsonl": "{\"old\":1}\n{\"ts\": \"<time>\", \"type\": \"engagement.checkpoint\", \"reason\": \"signal\", \"signal\": \"SIGINT\", \"findings_written\": 6, \"partial_executive\": \"report/report_partial_executive.md\", \"opplan_checkpoint\": \"plan/opplan.json\"}\n",
+     "findings/FIND-001.md": "# Open redirect on /login\n\n- **Severity:** MEDIUM\n- **Captured by:** graceful-shutdown checkpoint\n\n## Summary\n\nReflected query param redirects.\n\n## Evidence (raw, captured at shutdown)\n\n```json\n{\n  \"a\": {},\n  \"url\": \"https://target/login?next=//evil\",\n  \"\\u00e9\": [\n    1.0,\n    null\n  ]\n}\n```\n",
+     "findings/FIND-002.md": "# None\n\n- **Severity:** NONE\n- **Captured by:** graceful-shutdown checkpoint\n\n## Summary\n\nNone\n",
+     "findings/FIND-003.md": "# Untitled finding\n\n- **Severity:** INFO\n- **Captured by:** graceful-shutdown checkpoint\n",
+     "findings/FIND-004.md": "# Untitled finding\n\n- **Severity:** STRASSE\n- **Captured by:** graceful-shutdown checkpoint\n\n## Evidence (raw, captured at shutdown)\n\n```json\n\"text\"\n```\n",
+     "findings/FIND-005.md": "# Untitled finding (raw capture)\n\n- **Severity:** UNKNOWN\n- **Captured by:** graceful-shutdown checkpoint\n\n## Raw payload\n\n```\n\"raw 'text'\"\n```\n",
+     "findings/FIND-006.md": "# Untitled finding (raw capture)\n\n- **Severity:** UNKNOWN\n- **Captured by:** graceful-shutdown checkpoint\n\n## Raw payload\n\n```\n['x', 1, None]\n```\n",
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"lab\",\n  \"revision\": 3,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}",
+     "report/report_partial_executive.md": "# unit-shutdown — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: 3\n- objectives recorded: 1\n"
+    }
+   }
+  },
+  {
+   "name": "no event log",
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": "lab",
+    "plan_revision": 3,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": []
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=ok executive=ok -> <workspace>",
+    "files": {
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"lab\",\n  \"revision\": 3,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}",
+     "report/report_partial_executive.md": "# unit-shutdown — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: 3\n- objectives recorded: 1\n"
+    }
+   }
+  },
+  {
+   "name": "no workspace",
+   "state": {
+    "objectives": []
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: no workspace; skipped checkpoint",
+    "files": {}
+   }
+  },
+  {
+   "name": "empty workspace",
+   "state": {
+    "workspace_path": ""
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: no workspace; skipped checkpoint",
+    "files": {}
+   }
+  },
+  {
+   "name": "no state",
+   "state": null,
+   "expected": {
+    "line": "[shutdown] SIGINT: no workspace; skipped checkpoint",
+    "files": {}
+   }
+  },
+  {
+   "name": "state is a list",
+   "state": [
+    1
+   ],
+   "expected": {
+    "line": "[shutdown] SIGINT: no workspace; skipped checkpoint",
+    "files": {}
+   }
+  },
+  {
+   "name": "only a workspace",
+   "state": {
+    "workspace_path": "<workspace>"
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=skip executive=ok -> <workspace>",
+    "files": {
+     "report/report_partial_executive.md": "# Engagement — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: None\n- objectives recorded: unknown\n"
+    }
+   }
+  },
+  {
+   "name": "new workspace",
+   "state": {
+    "workspace_path": "<workspace>/a/./b",
+    "findings": [
+     {}
+    ]
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=1 opplan=skip executive=ok -> <workspace>/a/b",
+    "files": {
+     "a/b/findings/FIND-001.md": "# Untitled finding\n\n- **Severity:** INFO\n- **Captured by:** graceful-shutdown checkpoint\n",
+     "a/b/report/report_partial_executive.md": "# Engagement — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: None\n- objectives recorded: unknown\n"
+    }
+   }
+  },
+  {
+   "name": "next number",
+   "state": {
+    "workspace_path": "<workspace>",
+    "findings": [
+     {
+      "title": "New"
+     }
+    ]
+   },
+   "files": {
+    "findings/FIND-001.md": "old",
+    "findings/FIND-007.md": "old",
+    "findings/FIND-x9.md": "old",
+    "findings/FIND-0_1_2.md": "old",
+    "findings/FIND-50.txt": "old",
+    "findings/find-60.md": "old"
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=1 opplan=skip executive=ok -> <workspace>",
+    "files": {
+     "findings/FIND-001.md": "old",
+     "findings/FIND-007.md": "old",
+     "findings/FIND-013.md": "# New\n\n- **Severity:** INFO\n- **Captured by:** graceful-shutdown checkpoint\n",
+     "findings/FIND-0_1_2.md": "old",
+     "findings/FIND-50.txt": "old",
+     "findings/FIND-x9.md": "old",
+     "findings/find-60.md": "old",
+     "report/report_partial_executive.md": "# Engagement — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: None\n- objectives recorded: unknown\n"
+    }
+   }
+  },
+  {
+   "name": "findings is a file",
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": null,
+    "plan_revision": null,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": [
+     {
+      "title": "Open redirect on /login",
+      "severity": "medium",
+      "summary": "Reflected query param redirects.",
+      "evidence": {
+       "url": "https://target/login?next=//evil",
+       "é": [
+        1.0,
+        null
+       ],
+       "a": {}
+      }
+     },
+     {
+      "title": null,
+      "severity": null,
+      "summary": null
+     },
+     {},
+     {
+      "evidence": "text",
+      "severity": "straße"
+     },
+     "raw 'text'",
+     [
+      "x",
+      1,
+      null
+     ]
+    ]
+   },
+   "files": {
+    "findings": "in the way",
+    "events.jsonl": ""
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=ok executive=ok event=ok errors=1 -> <workspace>",
+    "files": {
+     "events.jsonl": "{\"ts\": \"<time>\", \"type\": \"engagement.checkpoint\", \"reason\": \"signal\", \"signal\": \"SIGINT\", \"findings_written\": 0, \"partial_executive\": \"report/report_partial_executive.md\", \"opplan_checkpoint\": \"plan/opplan.json\"}\n",
+     "findings": "in the way",
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"\",\n  \"revision\": null,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}",
+     "report/report_partial_executive.md": "# unit-shutdown — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: None\n- objectives recorded: 1\n"
+    }
+   }
+  },
+  {
+   "name": "findings not a list",
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": "lab",
+    "plan_revision": 3,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": {
+     "a": 1
+    }
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=ok executive=ok -> <workspace>",
+    "files": {
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"lab\",\n  \"revision\": 3,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}",
+     "report/report_partial_executive.md": "# unit-shutdown — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: 3\n- objectives recorded: 1\n"
+    }
+   }
+  },
+  {
+   "name": "search state",
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": "lab",
+    "plan_revision": 3,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": [
+     {
+      "title": "Open redirect on /login",
+      "severity": "medium",
+      "summary": "Reflected query param redirects.",
+      "evidence": {
+       "url": "https://target/login?next=//evil",
+       "é": [
+        1.0,
+        null
+       ],
+       "a": {}
+      }
+     },
+     {
+      "title": null,
+      "severity": null,
+      "summary": null
+     },
+     {},
+     {
+      "evidence": "text",
+      "severity": "straße"
+     },
+     "raw 'text'",
+     [
+      "x",
+      1,
+      null
+     ]
+    ],
+    "search_state": "present"
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=ok executive=skip -> <workspace>",
+    "files": {
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"lab\",\n  \"revision\": 3,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "artifact registry",
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": "lab",
+    "plan_revision": 3,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": [
+     {
+      "title": "Open redirect on /login",
+      "severity": "medium",
+      "summary": "Reflected query param redirects.",
+      "evidence": {
+       "url": "https://target/login?next=//evil",
+       "é": [
+        1.0,
+        null
+       ],
+       "a": {}
+      }
+     },
+     {
+      "title": null,
+      "severity": null,
+      "summary": null
+     },
+     {},
+     {
+      "evidence": "text",
+      "severity": "straße"
+     },
+     "raw 'text'",
+     [
+      "x",
+      1,
+      null
+     ]
+    ],
+    "artifact_registry": {
+     "a": 1
+    }
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=ok executive=skip -> <workspace>",
+    "files": {
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"lab\",\n  \"revision\": 3,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}"
+    }
+   }
+  },
+  {
+   "name": "objectives not a list",
+   "state": {
+    "workspace_path": "<workspace>",
+    "objectives": {
+     "a": 1
+    },
+    "plan_revision": "x'y"
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=ok executive=ok -> <workspace>",
+    "files": {
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"engagement\",\n  \"threat_profile\": \"\",\n  \"revision\": \"x'y\",\n  \"facts\": [],\n  \"objectives\": {\n    \"a\": 1\n  }\n}",
+     "report/report_partial_executive.md": "# Engagement — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: \"x'y\"\n- objectives recorded: unknown\n"
+    }
+   }
+  },
+  {
+   "name": "no objectives",
+   "state": {
+    "workspace_path": "<workspace>",
+    "objectives": null,
+    "graph": {
+     "nodes": 1
+    }
+   },
+   "files": {
+    "events.jsonl": ""
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=skip executive=ok event=ok -> <workspace>",
+    "files": {
+     "events.jsonl": "{\"ts\": \"<time>\", \"type\": \"engagement.checkpoint\", \"reason\": \"signal\", \"signal\": \"SIGINT\", \"findings_written\": 0, \"partial_executive\": \"report/report_partial_executive.md\", \"opplan_checkpoint\": null}\n",
+     "report/report_partial_executive.md": "# Engagement — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- graph render failed: AttributeError(\"'dict' object has no attribute 'by_kind'\")\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: None\n- objectives recorded: unknown\n"
+    }
+   }
+  },
+  {
+   "name": "empty graph",
+   "state": {
+    "workspace_path": "<workspace>",
+    "graph": {}
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=skip executive=ok -> <workspace>",
+    "files": {
+     "report/report_partial_executive.md": "# Engagement — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- graph render failed: AttributeError(\"'dict' object has no attribute 'by_kind'\")\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: None\n- objectives recorded: unknown\n"
+    }
+   }
+  },
+  {
+   "name": "graph is text",
+   "state": {
+    "workspace_path": "<workspace>",
+    "graph": "g"
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=skip executive=ok -> <workspace>",
+    "files": {
+     "report/report_partial_executive.md": "# Engagement — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- graph render failed: AttributeError(\"'str' object has no attribute 'by_kind'\")\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: None\n- objectives recorded: unknown\n"
+    }
+   }
+  },
+  {
+   "name": "knowledge graph",
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": 7,
+    "knowledge_graph": "<kg>"
+   },
+   "expected": {
+    "line": "[shutdown] SIGINT: findings=0 opplan=skip executive=ok -> <workspace>",
+    "files": {
+     "report/report_partial_executive.md": "# 7 — Executive Summary\n\n## Headline\n2 total findings across the engagement:\n- **CRITICAL**: 1\n- **LOW**: 1\n\n## Top Critical Chains\n- `web to db` — cost 2.50, 3 hops\n\n## Validated Findings (1)\n- [CRITICAL] SQLi\n\n## Graph Stats\n- edge.ENABLES: 1\n- edges: 1\n- node.AttackPath: 1\n- node.Vulnerability: 2\n- nodes: 3\n"
+    }
+   }
+  }
+ ],
+ "signals": [
+  {
+   "name": "SIGINT",
+   "signals": [
+    "SIGINT"
+   ],
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": "lab",
+    "plan_revision": 3,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": [
+     {
+      "title": "Open redirect on /login",
+      "severity": "medium",
+      "summary": "Reflected query param redirects.",
+      "evidence": {
+       "url": "https://target/login?next=//evil",
+       "é": [
+        1.0,
+        null
+       ],
+       "a": {}
+      }
+     },
+     {
+      "title": null,
+      "severity": null,
+      "summary": null
+     },
+     {},
+     {
+      "evidence": "text",
+      "severity": "straße"
+     },
+     "raw 'text'",
+     [
+      "x",
+      1,
+      null
+     ]
+    ]
+   },
+   "files": {
+    "events.jsonl": ""
+   },
+   "expected": {
+    "code": 130,
+    "stdout": "[shutdown] SIGINT: findings=6 opplan=ok executive=ok event=ok -> <workspace>\n",
+    "files": {
+     "events.jsonl": "{\"ts\": \"<time>\", \"type\": \"engagement.checkpoint\", \"reason\": \"signal\", \"signal\": \"SIGINT\", \"findings_written\": 6, \"partial_executive\": \"report/report_partial_executive.md\", \"opplan_checkpoint\": \"plan/opplan.json\"}\n",
+     "findings/FIND-001.md": "# Open redirect on /login\n\n- **Severity:** MEDIUM\n- **Captured by:** graceful-shutdown checkpoint\n\n## Summary\n\nReflected query param redirects.\n\n## Evidence (raw, captured at shutdown)\n\n```json\n{\n  \"a\": {},\n  \"url\": \"https://target/login?next=//evil\",\n  \"\\u00e9\": [\n    1.0,\n    null\n  ]\n}\n```\n",
+     "findings/FIND-002.md": "# None\n\n- **Severity:** NONE\n- **Captured by:** graceful-shutdown checkpoint\n\n## Summary\n\nNone\n",
+     "findings/FIND-003.md": "# Untitled finding\n\n- **Severity:** INFO\n- **Captured by:** graceful-shutdown checkpoint\n",
+     "findings/FIND-004.md": "# Untitled finding\n\n- **Severity:** STRASSE\n- **Captured by:** graceful-shutdown checkpoint\n\n## Evidence (raw, captured at shutdown)\n\n```json\n\"text\"\n```\n",
+     "findings/FIND-005.md": "# Untitled finding (raw capture)\n\n- **Severity:** UNKNOWN\n- **Captured by:** graceful-shutdown checkpoint\n\n## Raw payload\n\n```\n\"raw 'text'\"\n```\n",
+     "findings/FIND-006.md": "# Untitled finding (raw capture)\n\n- **Severity:** UNKNOWN\n- **Captured by:** graceful-shutdown checkpoint\n\n## Raw payload\n\n```\n['x', 1, None]\n```\n",
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"lab\",\n  \"revision\": 3,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}",
+     "report/report_partial_executive.md": "# unit-shutdown — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: 3\n- objectives recorded: 1\n"
+    }
+   }
+  },
+  {
+   "name": "SIGTERM",
+   "signals": [
+    "SIGTERM"
+   ],
+   "state": {
+    "workspace_path": "<workspace>",
+    "engagement_name": "unit-shutdown",
+    "objectives": [
+     {
+      "id": "OBJ-001",
+      "title": "Map éxternal surface"
+     }
+    ],
+    "objective_counter": 1,
+    "threat_profile": "lab",
+    "plan_revision": 3,
+    "plan_facts": [
+     {
+      "fact": "up"
+     }
+    ],
+    "pending_findings": [
+     {
+      "title": "Open redirect on /login",
+      "severity": "medium",
+      "summary": "Reflected query param redirects.",
+      "evidence": {
+       "url": "https://target/login?next=//evil",
+       "é": [
+        1.0,
+        null
+       ],
+       "a": {}
+      }
+     },
+     {
+      "title": null,
+      "severity": null,
+      "summary": null
+     },
+     {},
+     {
+      "evidence": "text",
+      "severity": "straße"
+     },
+     "raw 'text'",
+     [
+      "x",
+      1,
+      null
+     ]
+    ]
+   },
+   "expected": {
+    "code": 143,
+    "stdout": "[shutdown] SIGTERM: findings=6 opplan=ok executive=ok -> <workspace>\n",
+    "files": {
+     "findings/FIND-001.md": "# Open redirect on /login\n\n- **Severity:** MEDIUM\n- **Captured by:** graceful-shutdown checkpoint\n\n## Summary\n\nReflected query param redirects.\n\n## Evidence (raw, captured at shutdown)\n\n```json\n{\n  \"a\": {},\n  \"url\": \"https://target/login?next=//evil\",\n  \"\\u00e9\": [\n    1.0,\n    null\n  ]\n}\n```\n",
+     "findings/FIND-002.md": "# None\n\n- **Severity:** NONE\n- **Captured by:** graceful-shutdown checkpoint\n\n## Summary\n\nNone\n",
+     "findings/FIND-003.md": "# Untitled finding\n\n- **Severity:** INFO\n- **Captured by:** graceful-shutdown checkpoint\n",
+     "findings/FIND-004.md": "# Untitled finding\n\n- **Severity:** STRASSE\n- **Captured by:** graceful-shutdown checkpoint\n\n## Evidence (raw, captured at shutdown)\n\n```json\n\"text\"\n```\n",
+     "findings/FIND-005.md": "# Untitled finding (raw capture)\n\n- **Severity:** UNKNOWN\n- **Captured by:** graceful-shutdown checkpoint\n\n## Raw payload\n\n```\n\"raw 'text'\"\n```\n",
+     "findings/FIND-006.md": "# Untitled finding (raw capture)\n\n- **Severity:** UNKNOWN\n- **Captured by:** graceful-shutdown checkpoint\n\n## Raw payload\n\n```\n['x', 1, None]\n```\n",
+     "plan/opplan.json": "{\n  \"schema_version\": \"2\",\n  \"saved_at\": \"<time>\",\n  \"engagement_name\": \"unit-shutdown\",\n  \"threat_profile\": \"lab\",\n  \"revision\": 3,\n  \"facts\": [\n    {\n      \"fact\": \"up\"\n    }\n  ],\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-001\",\n      \"title\": \"Map \\u00e9xternal surface\"\n    }\n  ]\n}",
+     "report/report_partial_executive.md": "# unit-shutdown — Partial Executive Summary (graceful shutdown)\n\n## Status\n\n- no knowledge graph in state\n- Persisted from in-memory state at shutdown; not a final report.\n\n## OPPLAN snapshot\n\n- plan revision: 3\n- objectives recorded: 1\n"
+    }
+   }
+  },
+  {
+   "name": "no workspace",
+   "signals": [
+    "SIGINT"
+   ],
+   "state": {},
+   "expected": {
+    "code": 130,
+    "stdout": "[shutdown] SIGINT: no workspace; skipped checkpoint\n",
+    "files": {}
+   }
+  },
+  {
+   "name": "failing provider",
+   "signals": [
+    "SIGTERM"
+   ],
+   "state": "<raise>",
+   "expected": {
+    "code": 143,
+    "stdout": "[shutdown] SIGTERM: no workspace; skipped checkpoint\n",
+    "files": {}
+   }
+  }
+ ]
+}

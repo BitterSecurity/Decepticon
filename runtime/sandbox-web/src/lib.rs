@@ -2,6 +2,8 @@ mod public_dns;
 mod url_parts;
 mod yt_dlp;
 
+pub mod bias_check;
+pub mod executor;
 pub mod fetch_envelope;
 pub mod fetch_tiers;
 pub mod learning;
