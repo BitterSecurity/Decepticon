@@ -14,6 +14,11 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- test\(release\): qualify legacy placeholder-only proxy route ([PR #2047](https://github.com/BitterSecurity/Decepticon/pull/2047)).
+- test\(architecture\): scope A1 map assertions to map content ([PR #2048](https://github.com/BitterSecurity/Decepticon/pull/2048)).
+- test\(quantum\): isolate missing Neo4j config check ([PR #2033](https://github.com/BitterSecurity/Decepticon/pull/2033)).
+- docs: align v3 client scope and record cutover inventory ([PR #2029](https://github.com/BitterSecurity/Decepticon/pull/2029)).
+- test\(quantum\): BHCE loopback lib tests share one env lock ([PR #2027](https://github.com/BitterSecurity/Decepticon/pull/2027)).
 - fix\(quantum\): refuse unsupported checkpoint threads before writing ([PR #2039](https://github.com/BitterSecurity/Decepticon/pull/2039)).
 - fix\(quantum\): ship legacy checkpoint migrator in image ([PR #2037](https://github.com/BitterSecurity/Decepticon/pull/2037)).
 - fix\(launcher\): preserve checkpoint target on failed migration ([PR #2038](https://github.com/BitterSecurity/Decepticon/pull/2038)).
