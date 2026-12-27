@@ -151,6 +151,20 @@ fn basic_masker_covers_scanner_hits() {
 }
 
 #[test]
+fn basic_masks_whole_urls_in_every_form() {
+    for (text, masked) in [
+        ("https://example.com/path", "<URL_1>"),
+        ("see HTTPS://Example.COM/x", "see <URL_1>"),
+        ("https://[2001:db8::1]:8443/foo", "<URL_1>"),
+        ("http://[::1]/", "<URL_1>"),
+        ("GET HTTP://10.0.0.5/admin", "GET <URL_1>"),
+    ] {
+        assert!(scan_tier_c(&json!(text)).is_some(), "{text}");
+        assert_eq!(Redactor::new().redact(text), masked);
+    }
+}
+
+#[test]
 fn basic_masks_ipv4_followed_by_sentence_period() {
     let mut redactor = Redactor::new();
     let masked = redactor.redact("host 10.9.8.7.");

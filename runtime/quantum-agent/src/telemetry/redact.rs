@@ -182,8 +182,9 @@ fn mac_hits(text: &str) -> Vec<(usize, usize, String)> {
 }
 
 fn url_hits(text: &str) -> Vec<(usize, usize, String)> {
+    // `]` belongs to an IPv6 host; stopping there would leave the port and path.
     static PATTERN: std::sync::LazyLock<Regex> =
-        std::sync::LazyLock::new(|| Regex::new(r#"(?i)\bhttps?://[^\s)\]"'<>]+"#).expect("url"));
+        std::sync::LazyLock::new(|| Regex::new(r#"(?i)\bhttps?://[^\s)"'<>]+"#).expect("url"));
     regex_hits(&PATTERN, text)
 }
 
