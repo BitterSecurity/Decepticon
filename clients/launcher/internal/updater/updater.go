@@ -639,7 +639,31 @@ func SelfUpdate(release *Release) error {
 // WriteVersion writes the version to .version file.
 func WriteVersion(version string) error {
 	versionFile := filepath.Join(config.DecepticonHome(), ".version")
-	return os.WriteFile(versionFile, []byte(strings.TrimPrefix(version, "v")), 0o644)
+	return writeVersionFile(versionFile, version, os.Rename)
+}
+
+func writeVersionFile(path, version string, rename func(string, string) error) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".version.tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err = tmp.WriteString(strings.TrimPrefix(version, "v")); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	return rename(tmp.Name(), path)
 }
 
 // NotifyIfUpdateAvailable checks GitHub releases and prints a non-blocking

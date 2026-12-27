@@ -520,6 +520,28 @@ func TestWriteVersion_NoPrefix(t *testing.T) {
 	}
 }
 
+func TestWriteVersion_RenameFailurePreservesPriorMarker(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".version")
+	if err := os.WriteFile(path, []byte("2.2.2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := writeVersionFile(path, "v3.0.0-rc", func(_, _ string) error {
+		return fmt.Errorf("injected rename failure")
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected rename failure") {
+		t.Fatalf("writeVersionFile error = %v", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "2.2.2" {
+		t.Fatalf("prior marker = %q, error = %v", got, err)
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, ".version.tmp-*"))
+	if err != nil || len(matches) != 0 {
+		t.Fatalf("leftover marker staging files = %v, error = %v", matches, err)
+	}
+}
+
 // ---- ApplyUpdate ----
 
 func TestApplyAndReexec_ReportsIncompleteUpdate(t *testing.T) {
