@@ -48,6 +48,33 @@ pub(crate) fn text_or_empty(value: Option<&Value>) -> String {
     value.map(text).unwrap_or_default()
 }
 
+/// Python `left == right` for values that JSON can hold.
+pub(crate) fn equal(left: &Value, right: &Value) -> bool {
+    let whole = |value: &Value| match value {
+        Value::Bool(flag) => Some(i128::from(*flag)),
+        Value::Number(number) => number.to_string().parse().ok(),
+        _ => None,
+    };
+    match (left, right) {
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len() && left.iter().zip(right).all(|(a, b)| equal(a, b))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .all(|(key, a)| right.get(key).is_some_and(|b| equal(a, b)))
+        }
+        (Value::Bool(_) | Value::Number(_), Value::Bool(_) | Value::Number(_)) => {
+            match (whole(left), whole(right)) {
+                (Some(left), Some(right)) => left == right,
+                _ => float(left) == float(right),
+            }
+        }
+        _ => left == right,
+    }
+}
+
 /// Python `int(text)`.
 pub(crate) fn int_text(text: &str) -> Result<i64, Fail> {
     let invalid = || {

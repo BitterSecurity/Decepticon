@@ -3,14 +3,14 @@
 use neo4rs::{ConfigBuilder, Graph, Row, query};
 use serde_json::Value;
 
+use crate::kg::store::REVISION;
+
 const STATS: &str = "MATCH (n) WHERE n.engagement = $engagement \
 WITH count(n) AS nodes \
 OPTIONAL MATCH (s)-[r]->(d) \
 WHERE s.engagement = $engagement AND r.engagement = $engagement \
   AND d.engagement = $engagement \
 RETURN nodes, count(r) AS edges";
-const REVISION: &str = "MATCH (n) WHERE n.engagement = $engagement \
-RETURN coalesce(max(n.lastupdated), 0) AS rev";
 const TOP_VULNS: &str = "MATCH (v:Vulnerability) WHERE v.engagement = $engagement \
 RETURN v.key AS key, v.label AS label, coalesce(v.severity, 'info') AS severity \
 LIMIT $cap";

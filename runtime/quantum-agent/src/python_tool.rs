@@ -253,6 +253,26 @@ pub(crate) mod parity {
         }
     }
 
+    /// The JSON form of a Python call's result, as `tests/rust_units.py` records it.
+    pub(crate) fn outcome(result: Result<Value, Fail>) -> Value {
+        match result {
+            Ok(value) => json!({"returns": value}),
+            Err(Fail::Py(kind, message)) => json!({"raises": kind, "message": message}),
+            Err(other) => panic!("not a Python error: {other:?}"),
+        }
+    }
+
+    /// Runs every recorded call of a fixture through `run`, which gives its [`outcome`].
+    pub(crate) fn assert_units(fixture: &str, run: impl Fn(&str, &Value) -> Value) {
+        let recorded = read_fixture(fixture);
+        for (name, calls) in recorded["units"].as_object().unwrap() {
+            for (index, call) in calls.as_array().unwrap().iter().enumerate() {
+                let (actual, args) = (run(name, &call["args"]), &call["args"]);
+                assert_eq!(actual, call["expected"], "{name} {index}: {args}");
+            }
+        }
+    }
+
     /// Checks the specs and replays every case that `fixture` has for `tools`.
     /// Reads recorded calls. `tests/rust_fixtures.py` splits fake tokens in
     /// them, so that secret scanners do not take them for real ones.

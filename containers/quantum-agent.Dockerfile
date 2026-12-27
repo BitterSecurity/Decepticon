@@ -4,6 +4,9 @@ FROM rust:1.100-bookworm AS builder
 
 WORKDIR /app
 COPY runtime/quantum-agent/ runtime/quantum-agent/
+# The runtime embeds the graph schema changes from their Python source.
+COPY packages/decepticon/decepticon/middleware/kg_internal/migrations/ \
+    packages/decepticon/decepticon/middleware/kg_internal/migrations/
 ENV CARGO_BUILD_JOBS=2
 
 # Registry dependencies are locked; local Quantum patches ship in the copied runtime tree.

@@ -24,6 +24,7 @@ pub mod filesystem;
 pub mod hitl;
 mod httpx;
 pub mod injection_detector;
+pub mod kg;
 pub mod kg_context;
 pub(crate) mod llm_timeout;
 #[cfg(any(unix, windows))]

@@ -2,11 +2,14 @@
 //! `packages/decepticon/tests/unit/research/test_rust_kg_parity.py`.
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 
+use quantum_agent_harness::backends::Fut;
+
 use super::*;
+use crate::kg::driver::{Neo4jKgStore, refuse_write};
 use crate::python_tool::parity;
 
 /// A graph backend in memory that keeps what tools send to it.
@@ -49,9 +52,10 @@ impl KgStore for FakeStore {
         Box::pin(async move { rows })
     }
 
-    fn write(&self, transaction: Vec<Statement>) -> Fut<'_, Result<(), Fail>> {
+    fn write(&self, transaction: Vec<Statement>) -> Fut<'_, Result<Vec<Vec<Value>>, Fail>> {
+        let rows = vec![Vec::new(); transaction.len()];
         self.writes.lock().unwrap().push(transaction);
-        Box::pin(async { Ok(()) })
+        Box::pin(async { Ok(rows) })
     }
 }
 

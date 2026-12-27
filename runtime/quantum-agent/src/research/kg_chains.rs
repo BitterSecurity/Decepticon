@@ -4,8 +4,10 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Map, Value, json};
 
-use super::kg_graph::{Statement, Store, neo4j_store, resolve_engagement};
+use super::kg_graph::{Store, neo4j_store, resolve_engagement};
 use super::kg_record::legacy_id;
+use crate::kg::kinds::severity_score;
+use crate::kg::store::KgClient;
 use crate::python_call::Args;
 use crate::python_tool::{now_seconds, object, parameters_schema, pretty, python_error, type_name};
 use crate::python_value::{float, iterate, round, string, text};
@@ -229,10 +231,9 @@ struct Planner<'a> {
 
 impl Planner<'_> {
     /// Python `store.query_custom`, which reads even when the query writes.
-    async fn query(&self, cypher: &str, mut params: Value) -> Result<Vec<Value>, Fail> {
-        params["engagement"] = json!(self.engagement);
-        self.store
-            .read(Statement::new(cypher.to_owned(), params))
+    async fn query(&self, cypher: &str, params: Value) -> Result<Vec<Value>, Fail> {
+        KgClient::new(self.store.clone())
+            .execute_read(cypher, params, &self.engagement)
             .await
     }
 
@@ -290,21 +291,11 @@ impl Planner<'_> {
             let found = self.query(SEVERITY_QUERY, json!({"ids": vulns})).await;
             // Python ignores a failing lookup here.
             for row in found.unwrap_or_default() {
-                worst = f64::max(worst, severity_score(&row["severity"]));
+                worst = f64::max(worst, severity_score(&row["severity"]).unwrap_or(0.0));
             }
         }
         let inverse = 1.0 / chain.total_cost.max(0.1);
         Ok(round(0.6 * inverse * 10.0 + 0.4 * worst, 2))
-    }
-}
-
-fn severity_score(severity: &Value) -> f64 {
-    match severity.as_str() {
-        Some("low") => 3.0,
-        Some("medium") => 5.5,
-        Some("high") => 7.5,
-        Some("critical") => 9.5,
-        _ => 0.0,
     }
 }
 
@@ -493,6 +484,7 @@ pub fn tools() -> Vec<ToolRef> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kg::driver::Statement;
     use crate::research::kg_graph::tests::{assert_replays, assert_runs_in_graph};
 
     #[tokio::test]

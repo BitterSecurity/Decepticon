@@ -332,7 +332,7 @@ fn stripped_env(key: &str, default: &str) -> String {
         .to_owned()
 }
 
-pub(super) fn health_connect_config() -> Result<(String, String, String, String), String> {
+pub(crate) fn health_connect_config() -> Result<(String, String, String, String), String> {
     let uri = stripped_env("DECEPTICON_NEO4J_URI", "");
     let user = stripped_env("DECEPTICON_NEO4J_USER", "");
     let password = stripped_env("DECEPTICON_NEO4J_PASSWORD", "");

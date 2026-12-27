@@ -897,7 +897,13 @@ fn httpx(text: &str) -> ParsedScan {
 }
 
 fn sarif(text: &str) -> Result<ParsedScan, String> {
-    let data: Value = serde_json::from_str(text).map_err(|e| format!("sarif parse failed: {e}"))?;
+    serde_json::from_str(text)
+        .map(|data| sarif_document(&data))
+        .map_err(|error| format!("sarif parse failed: {error}"))
+}
+
+/// Observations of a decoded SARIF document.
+pub(crate) fn sarif_document(data: &Value) -> ParsedScan {
     let mut observations = Vec::new();
     let mut results_processed = 0;
     for run in data["runs"].as_array().into_iter().flatten() {
@@ -947,10 +953,10 @@ fn sarif(text: &str) -> Result<ParsedScan, String> {
     } else {
         json!({"results_processed":results_processed})
     };
-    Ok(ParsedScan {
+    ParsedScan {
         observations,
         summary,
-    })
+    }
 }
 
 #[cfg(test)]
