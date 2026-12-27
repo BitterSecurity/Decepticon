@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
-use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
+use quantum_agent_harness::prelude::{Fail, ToolRef, messages, tool_fn};
+use quantum_agent_harness::quantum_agent_llm::tool::{ToolOutput, ToolRuntime};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
@@ -1152,10 +1152,15 @@ fn get_tool() -> ToolRef {
             "required": ["target"]
         }),
         |args, runtime: ToolRuntime| async move {
-            let Some(workspace) = bound_workspace(&runtime.state) else {
-                return Ok::<_, Fail>(Value::String(unbound_json()));
+            let text = match bound_workspace(&runtime.state) {
+                Some(workspace) => call_get(workspace, &args)?,
+                None => unbound_json(),
             };
-            call_get(workspace, &args).map(Value::String)
+            Ok(ToolOutput::Many(vec![ToolOutput::Message(messages::tool(
+                text,
+                &runtime.tool_call_id,
+                Some("get_threat_model"),
+            ))]))
         },
     )
     .into_ref()
@@ -1708,6 +1713,30 @@ mod tests {
             .expect("trailing comma get after"),
         );
         assert_eq!(again, trailing);
+        let mut exact = CONTENT.to_string();
+        exact.push_str(&"B".repeat(512 * 1024 - exact.len()));
+        let saved = tool_text(
+            &invoke_text(
+                "save_threat_model",
+                json!({"target": "t-exact", "content": exact}),
+                Some(bound),
+            )
+            .await
+            .expect("save exact max"),
+        );
+        assert_eq!(parse(&saved)["saved"], true);
+        let expected = get_threat_model(workspace.path(), "t-exact").unwrap();
+        let raw = invoke_text(
+            "get_threat_model",
+            json!({"target": "t-exact"}),
+            Some(bound),
+        )
+        .await
+        .expect("get exact max");
+        let got = tool_text(&raw);
+        assert!(expected.len() > 80_000);
+        assert!(!got.starts_with("Tool result too large"));
+        assert_eq!(got, expected);
         unfreeze();
     }
 
