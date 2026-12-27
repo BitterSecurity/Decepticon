@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::work_store::Sha256Digest;
 use chrono::{DateTime, Utc};
 use quantum_agent_harness::agents::{Fut, HookOut, Middleware};
 use quantum_agent_harness::prelude::{Fail, NodeCtx, StateKey, messages};
@@ -64,12 +65,46 @@ fn read_machine(workspace: Option<&str>) -> Result<Map<String, Value>, ()> {
         .ok_or(())
 }
 
-fn load_windows(workspace: Option<&str>) -> Result<Windows, ()> {
-    let machine = read_machine(workspace)?;
+fn strict_windows(machine: &Map<String, Value>) -> Result<Windows, ()> {
     Ok(Windows {
         authorized: parse_windows(machine.get("authorized_windows"), true)?,
         blackout: parse_windows(machine.get("blackout_windows"), false)?,
     })
+}
+
+#[cfg(test)]
+fn load_windows(workspace: Option<&str>) -> Result<Windows, ()> {
+    strict_windows(&read_machine(workspace)?)
+}
+
+#[derive(Debug, Eq, PartialEq)]
+enum ApprovedPolicyError {
+    MissingOrInvalid,
+    DigestMismatch,
+}
+
+type PolicyReader = Arc<dyn Fn(&Path) -> std::io::Result<Vec<u8>> + Send + Sync>;
+
+fn load_approved_windows(
+    workspace: Option<&str>,
+    approved_digest: &Sha256Digest,
+    read: &PolicyReader,
+) -> Result<Windows, ApprovedPolicyError> {
+    if workspace != Some("/workspace") {
+        return Err(ApprovedPolicyError::MissingOrInvalid);
+    }
+    let raw = read(Path::new("/workspace/plan/roe.json"))
+        .map_err(|_| ApprovedPolicyError::MissingOrInvalid)?;
+    if Sha256Digest::of_bytes(&raw) != *approved_digest {
+        return Err(ApprovedPolicyError::DigestMismatch);
+    }
+    let roe =
+        serde_json::from_slice::<Value>(&raw).map_err(|_| ApprovedPolicyError::MissingOrInvalid)?;
+    let machine = roe
+        .get("machine_enforcement")
+        .and_then(Value::as_object)
+        .ok_or(ApprovedPolicyError::MissingOrInvalid)?;
+    strict_windows(machine).map_err(|_| ApprovedPolicyError::MissingOrInvalid)
 }
 
 fn load_optional_windows(workspace: Option<&str>) -> Windows {
@@ -150,7 +185,8 @@ type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
 pub struct TimeWindowMiddleware {
     clock: Clock,
     pause: Option<bool>,
-    require_approved_policy: bool,
+    approved_roe_sha256: Option<Sha256Digest>,
+    policy_reader: PolicyReader,
 }
 
 impl Default for TimeWindowMiddleware {
@@ -158,15 +194,16 @@ impl Default for TimeWindowMiddleware {
         Self {
             clock: Arc::new(Utc::now),
             pause: None,
-            require_approved_policy: false,
+            approved_roe_sha256: None,
+            policy_reader: Arc::new(|path: &Path| std::fs::read(path)),
         }
     }
 }
 
 impl TimeWindowMiddleware {
-    pub(crate) fn requiring_approved_policy() -> Self {
+    pub(crate) fn requiring_approved_policy(digest: Sha256Digest) -> Self {
         Self {
-            require_approved_policy: true,
+            approved_roe_sha256: Some(digest),
             ..Self::default()
         }
     }
@@ -176,7 +213,7 @@ impl TimeWindowMiddleware {
         Self {
             clock,
             pause,
-            require_approved_policy: false,
+            ..Self::default()
         }
     }
 
@@ -187,17 +224,24 @@ impl TimeWindowMiddleware {
         phase: &str,
     ) -> Result<HookOut, Fail> {
         let workspace = state.get("workspace_path").and_then(Value::as_str);
-        let windows = if self.require_approved_policy {
-            load_windows(workspace).map_err(|_| {
-                Fail::Py(
-                    "ValueError",
-                    "ROE_CONFIG_MISSING: approved time-window policy is missing or invalid".into(),
-                )
-            })?
-        } else {
-            load_optional_windows(workspace)
-        };
+        let optional_windows = self
+            .approved_roe_sha256
+            .is_none()
+            .then(|| load_optional_windows(workspace));
         loop {
+            let windows = if let Some(digest) = &self.approved_roe_sha256 {
+                load_approved_windows(workspace, digest, &self.policy_reader).map_err(|error| {
+                let message = match error {
+                    ApprovedPolicyError::MissingOrInvalid =>
+                        "ROE_CONFIG_MISSING: approved time-window policy is missing or invalid",
+                    ApprovedPolicyError::DigestMismatch =>
+                        "ROE_DIGEST_MISMATCH: time-window policy differs from approved RoE bytes",
+                };
+                Fail::Py("ValueError", message.into())
+            })?
+            } else {
+                optional_windows.clone().unwrap_or_default()
+            };
             let now = (self.clock)();
             let Some(decision) = evaluate(now, &windows) else {
                 return Ok(None);
@@ -282,8 +326,68 @@ mod tests {
     use super::*;
     use chrono::TimeZone;
     use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
-    use quantum_agent_harness::prelude::{GenericFakeChatModel, Input, RunOpts, Saver, invoke_v2};
-    use std::sync::Mutex;
+    use quantum_agent_harness::prelude::{
+        ChatModel, GenericFakeChatModel, Input, RunOpts, Saver, invoke_v2,
+    };
+    use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
+    use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
+    use std::sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    struct CountingModel(Arc<AtomicUsize>);
+
+    impl ChatModel for CountingModel {
+        fn invoke(&self, _request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Ok(messages::ai("benign response", None, &[])) })
+        }
+    }
+
+    fn valid_policy() -> Vec<u8> {
+        let now = Utc::now();
+        json!({"machine_enforcement": {
+            "authorized_windows": [[
+                (now - chrono::Duration::days(1)).to_rfc3339(),
+                (now + chrono::Duration::days(1)).to_rfc3339()
+            ]],
+            "blackout_windows": []
+        }})
+        .to_string()
+        .into_bytes()
+    }
+
+    async fn invoke_approved(
+        workspace: &str,
+        expected: &Sha256Digest,
+        reader: PolicyReader,
+    ) -> (bool, String, usize) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let middleware = TimeWindowMiddleware {
+            policy_reader: reader,
+            ..TimeWindowMiddleware::requiring_approved_policy(expected.clone())
+        };
+        let graph = create_quantum_agent(
+            Arc::new(CountingModel(calls.clone())),
+            AgentOpts {
+                middleware: vec![Arc::new(middleware)],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let result = Arc::new(graph)
+            .invoke(json!({
+                "messages": [{"role": "user", "content": "benign request"}],
+                "workspace_path": workspace
+            }))
+            .await;
+        let (passed, detail) = match result {
+            Ok(_) => (true, String::new()),
+            Err(error) => (false, format!("{error:?}")),
+        };
+        (passed, detail, calls.load(Ordering::SeqCst))
+    }
 
     #[test]
     fn blackout_wins_and_next_allowed_uses_end_boundary() {
@@ -370,24 +474,166 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn missing_policy_stops_graph_before_model_dispatch() {
-        let dir = tempfile::tempdir().unwrap();
+    async fn generic_graph_without_policy_still_reaches_model() {
+        let calls = Arc::new(AtomicUsize::new(0));
         let graph = create_quantum_agent(
-            Arc::new(GenericFakeChatModel::new([json!("model ran")])),
+            Arc::new(CountingModel(calls.clone())),
             AgentOpts {
-                middleware: vec![Arc::new(TimeWindowMiddleware::requiring_approved_policy())],
+                middleware: vec![Arc::new(TimeWindowMiddleware::default())],
                 ..Default::default()
             },
         )
         .unwrap();
-        let error = Arc::new(graph)
-            .invoke(json!({
-                "messages": [{"role": "user", "content": "go"}],
-                "workspace_path": dir.path().to_str().unwrap()
-            }))
-            .await
-            .unwrap_err();
-        assert!(format!("{error:?}").contains("ROE_CONFIG_MISSING"));
+        let result = Arc::new(graph)
+            .invoke(json!({"messages": [{"role": "user", "content": "benign request"}]}))
+            .await;
+        assert!(result.is_ok());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn work_policy_digest_is_checked_before_every_model_request() {
+        let approved_bytes = valid_policy();
+        let digest = Sha256Digest::of_bytes(&approved_bytes);
+        let approved = Arc::new(approved_bytes.clone());
+        let same = Arc::new(move |path: &Path| {
+            assert_eq!(path, Path::new("/workspace/plan/roe.json"));
+            Ok(approved.as_ref().clone())
+        }) as PolicyReader;
+        let (passed, result, calls) = invoke_approved("/workspace", &digest, same).await;
+        assert!(passed, "{result}");
+        assert_eq!(calls, 1);
+
+        let changed = json!({"machine_enforcement": {
+            "authorized_windows": [["2000-01-01T00:00:00Z", "2999-01-01T00:00:00Z"]]
+        }})
+        .to_string()
+        .into_bytes();
+        let cases: Vec<(&str, Vec<u8>, &str)> = vec![
+            ("valid changed policy", changed, "ROE_DIGEST_MISMATCH"),
+            (
+                "malformed approved policy",
+                b"not json".to_vec(),
+                "ROE_CONFIG_MISSING",
+            ),
+        ];
+        for (label, bytes, code) in cases {
+            let expected = if label == "malformed approved policy" {
+                Sha256Digest::of_bytes(&bytes)
+            } else {
+                digest.clone()
+            };
+            let reader = Arc::new(move |_: &Path| Ok(bytes.clone())) as PolicyReader;
+            let (_, result, calls) = invoke_approved("/workspace", &expected, reader).await;
+            assert!(result.contains(code), "{label}: {result}");
+            assert_eq!(calls, 0, "{label}");
+        }
+
+        for kind in [
+            std::io::ErrorKind::NotFound,
+            std::io::ErrorKind::PermissionDenied,
+        ] {
+            let reader = Arc::new(move |_: &Path| Err(std::io::Error::from(kind))) as PolicyReader;
+            let (_, result, calls) = invoke_approved("/workspace", &digest, reader).await;
+            assert!(result.contains("ROE_CONFIG_MISSING"));
+            assert_eq!(calls, 0);
+        }
+
+        let reader = Arc::new(|_: &Path| -> std::io::Result<Vec<u8>> {
+            panic!("wrong workspace must not read policy")
+        }) as PolicyReader;
+        let (_, result, calls) = invoke_approved("/other", &digest, reader).await;
+        assert!(result.contains("ROE_CONFIG_MISSING"));
+        assert_eq!(calls, 0);
+    }
+
+    #[tokio::test]
+    async fn work_policy_change_between_hooks_stops_before_model() {
+        let bytes = valid_policy();
+        let digest = Sha256Digest::of_bytes(&bytes);
+        let reads = Arc::new(AtomicUsize::new(0));
+        let reader = {
+            let reads = reads.clone();
+            Arc::new(move |_: &Path| {
+                if reads.fetch_add(1, Ordering::SeqCst) == 0 {
+                    Ok(bytes.clone())
+                } else {
+                    Ok(b"{}".to_vec())
+                }
+            }) as PolicyReader
+        };
+        let (_, result, calls) = invoke_approved("/workspace", &digest, reader).await;
+        assert!(result.contains("ROE_DIGEST_MISMATCH"));
+        assert_eq!(calls, 0);
+        assert!(reads.load(Ordering::SeqCst) >= 2);
+    }
+
+    #[tokio::test]
+    async fn work_policy_change_while_paused_stops_on_resume() {
+        let now = Utc
+            .with_ymd_and_hms(2026, 11, 12, 12, 0, 0)
+            .single()
+            .unwrap();
+        let approved = json!({"machine_enforcement": {
+            "authorized_windows": [["2026-11-12T13:00:00Z", "2026-11-12T14:00:00Z"]]
+        }})
+        .to_string()
+        .into_bytes();
+        let digest = Sha256Digest::of_bytes(&approved);
+        let current = Arc::new(Mutex::new(approved));
+        let reader = {
+            let current = current.clone();
+            Arc::new(move |_: &Path| Ok(current.lock().unwrap().clone())) as PolicyReader
+        };
+        let calls = Arc::new(AtomicUsize::new(0));
+        let middleware = TimeWindowMiddleware {
+            clock: Arc::new(move || now),
+            policy_reader: reader,
+            ..TimeWindowMiddleware::requiring_approved_policy(digest)
+        };
+        let graph = Arc::new(
+            create_quantum_agent(
+                Arc::new(CountingModel(calls.clone())),
+                AgentOpts {
+                    middleware: vec![Arc::new(middleware)],
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+        );
+        let saver = Saver::memory();
+        let paused = invoke_v2(
+            &graph,
+            &saver,
+            "approved-policy-resume",
+            Input::Value(json!({
+                "messages": [{"role": "user", "content": "benign request"}],
+                "workspace_path": "/workspace"
+            })),
+            &RunOpts::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(paused.typed_interrupts().len(), 1);
+        *current.lock().unwrap() = json!({"machine_enforcement": {
+            "authorized_windows": [["2026-11-12T13:00:00Z", "2026-11-12T15:00:00Z"]]
+        }})
+        .to_string()
+        .into_bytes();
+        let resumed = invoke_v2(
+            &graph,
+            &saver,
+            "approved-policy-resume",
+            Input::Resume(json!({})),
+            &RunOpts::default(),
+        )
+        .await;
+        let error = match resumed {
+            Ok(_) => panic!("changed policy resumed a Work graph"),
+            Err(error) => error,
+        };
+        assert!(format!("{error:?}").contains("ROE_DIGEST_MISMATCH"));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]
