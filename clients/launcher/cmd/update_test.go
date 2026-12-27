@@ -206,6 +206,7 @@ func TestUpdateCommandBoundary(t *testing.T) {
 				"DECEPTICON_STACK_NAME=",
 				"DECEPTICON_COMPOSE_PROJECT=",
 				"DECEPTICON_OPSCONTROL_SOCK_HOST=",
+				"DECEPTICON_QUANTUM_API_TOKEN=",
 				"DECEPTICON_UPDATE_TEST_URL="+base,
 				"DECEPTICON_UPDATE_TEST_VERSION="+initialVersion,
 				fmt.Sprintf("DECEPTICON_UPDATE_TEST_FORCE=%t", tc.force),

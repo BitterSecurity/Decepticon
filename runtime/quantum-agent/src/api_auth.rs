@@ -58,14 +58,25 @@ pub fn server_token() -> Result<Option<String>, String> {
 
 /// Token used by Decepticon's own HTTP clients (MCP bridge, internal `/dc/v1`
 /// loopback proxy, local CLIs). The server still accepts only its own token.
-pub fn client_token_from(env: impl Fn(&str) -> Option<String>) -> Option<String> {
-    [TOKEN_ENV, "LANGGRAPH_API_KEY", "QUANTUM_AGENT_API_KEY"]
-        .iter()
-        .find_map(|key| nonempty(env(key)))
+pub fn client_token_from(
+    env: impl Fn(&str) -> Option<String>,
+    read_file: impl Fn(&str) -> Result<String, String>,
+) -> Option<String> {
+    server_token_from(&env, read_file)
+        .ok()
+        .flatten()
+        .or_else(|| {
+            ["LANGGRAPH_API_KEY", "QUANTUM_AGENT_API_KEY"]
+                .iter()
+                .find_map(|key| nonempty(env(key)))
+        })
 }
 
 pub fn client_token() -> Option<String> {
-    client_token_from(|key| std::env::var(key).ok())
+    client_token_from(
+        |key| std::env::var(key).ok(),
+        |path| std::fs::read_to_string(path).map_err(|error| error.to_string()),
+    )
 }
 
 /// Return the presented token from `x-api-key` or `Authorization`.
@@ -277,17 +288,25 @@ mod tests {
         });
         assert!(unreadable.unwrap_err().contains("unreadable"));
 
-        let blank = server_token_from(env_of(&[(TOKEN_FILE_ENV, "/blank")]), |_| {
-            Ok("  
-"
-            .into())
-        });
+        let blank = server_token_from(env_of(&[(TOKEN_FILE_ENV, "/blank")]), |_| Ok("  \n".into()));
         assert!(blank.unwrap_err().contains("empty"));
 
         assert_eq!(
             server_token_from(env_of(&[]), |_| Ok(String::new())).unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn internal_client_uses_server_token_file_before_sdk_key() {
+        let token = client_token_from(
+            env_of(&[(TOKEN_FILE_ENV, "/token"), ("LANGGRAPH_API_KEY", "other")]),
+            |path| {
+                assert_eq!(path, "/token");
+                Ok("server-token\n".into())
+            },
+        );
+        assert_eq!(token.as_deref(), Some("server-token"));
     }
 
     #[test]
