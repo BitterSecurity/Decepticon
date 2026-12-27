@@ -562,6 +562,10 @@ func binaryAssetName(goos, goarch string) string {
 // verification (no “checksums.txt“ asset) emit a warning and fall
 // back to the legacy unverified replace.
 func SelfUpdate(release *Release) error {
+	return selfUpdate(release, nil)
+}
+
+func selfUpdate(release *Release, beforeReplace func(string) error) error {
 	assetName := binaryAssetName(runtime.GOOS, runtime.GOARCH)
 
 	downloadURL := assetURL(release, assetName)
@@ -581,27 +585,30 @@ func SelfUpdate(release *Release) error {
 		return fmt.Errorf("download binary: HTTP %d", resp.StatusCode)
 	}
 
-	// Write to temp file first
+	// Write to a unique same-directory temp file first. A fixed .tmp path
+	// could truncate a prior failed download or an unrelated local file.
 	execPath, err := executableFn()
 	if err != nil {
 		return fmt.Errorf("get executable path: %w", err)
 	}
 
-	tmpPath := execPath + ".tmp"
 	// Create temp file owner-only so an unverified binary is never
 	// world-readable or executable. Chmod to 0o755 happens only after
 	// checksum verification succeeds, immediately before the rename.
-	tmp, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	tmp, err := os.CreateTemp(filepath.Dir(execPath), ".decepticon.download-*")
 	if err != nil {
 		return fmt.Errorf("create temp file: %w", err)
 	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
 
 	if _, err := io.Copy(tmp, resp.Body); err != nil {
 		tmp.Close()
-		os.Remove(tmpPath)
 		return fmt.Errorf("write binary: %w", err)
 	}
-	tmp.Close()
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close binary staging file: %w", err)
+	}
 
 	// Verify the downloaded binary before swapping it into place. If the
 	// release predates checksum publishing (pre-1.0.27) fetchManifest
@@ -609,37 +616,61 @@ func SelfUpdate(release *Release) error {
 	// upgrade paths working while the new check rolls out.
 	manifest, err := fetchManifest(client, release, BinaryChecksumsAsset)
 	if err != nil {
-		os.Remove(tmpPath)
 		return fmt.Errorf("fetch binary checksums: %w", err)
 	}
 	if manifest != nil {
 		if err := verifyAgainstManifest(tmpPath, assetName, manifest); err != nil {
-			os.Remove(tmpPath)
 			return fmt.Errorf("verify binary: %w", err)
 		}
 	}
 
 	// Verification passed — make the binary executable before renaming.
 	if err := os.Chmod(tmpPath, 0o755); err != nil {
-		os.Remove(tmpPath)
 		return fmt.Errorf("chmod temp file: %w", err)
+	}
+	if beforeReplace != nil {
+		if err := beforeReplace(execPath); err != nil {
+			return fmt.Errorf("preserve current binary: %w", err)
+		}
 	}
 
 	// Atomic replace on POSIX. Windows first moves the running image aside
 	// because an executable cannot be overwritten while it is in use.
 	if err := replaceExecutable(tmpPath, execPath); err != nil {
-		os.Remove(tmpPath)
 		return fmt.Errorf("replace binary: %w", err)
 	}
 
-	ui.Success("Binary updated to " + release.TagName)
 	return nil
 }
 
 // WriteVersion writes the version to .version file.
 func WriteVersion(version string) error {
 	versionFile := filepath.Join(config.DecepticonHome(), ".version")
-	return os.WriteFile(versionFile, []byte(strings.TrimPrefix(version, "v")), 0o644)
+	return writeVersionFile(versionFile, version, os.Rename)
+}
+
+func writeVersionFile(path, version string, rename func(string, string) error) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".version.tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err = tmp.WriteString(strings.TrimPrefix(version, "v")); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	return rename(tmp.Name(), path)
 }
 
 // NotifyIfUpdateAvailable checks GitHub releases and prints a non-blocking
@@ -677,11 +708,121 @@ func ApplyUpdate(release *Release, ref string) error {
 	if err := RefreshConfigAndImages(release, ref); err != nil {
 		return err
 	}
-	if err := SelfUpdate(release); err != nil {
+	return applyBinaryAndVersion(release, WriteVersion, restoreExecutable)
+}
+
+func applyBinaryAndVersion(release *Release, writeVersion func(string) error, restore func(string, string) error) error {
+	var execPath, backupPath string
+	if err := selfUpdate(release, func(path string) error {
+		execPath = path
+		var err error
+		backupPath, err = backupExecutable(path)
+		return err
+	}); err != nil {
+		if backupPath != "" {
+			return fmt.Errorf("configuration and Docker images refreshed; binary update: %w; previous binary retained at %s", err, backupPath)
+		}
 		return fmt.Errorf("configuration and Docker images refreshed; binary update: %w", err)
 	}
-	if err := WriteVersion(release.TagName); err != nil {
-		return fmt.Errorf("configuration, Docker images, and binary updated to %s; write version stamp: %w", release.TagName, err)
+	if err := writeVersion(release.TagName); err != nil {
+		if restoreErr := restore(backupPath, execPath); restoreErr != nil {
+			return fmt.Errorf("write version stamp: %w; binary restore failed: %v; previous binary retained at %s", err, restoreErr, backupPath)
+		}
+		return fmt.Errorf("configuration and Docker images refreshed; binary restored after version stamp failure: %w", err)
+	}
+	if err := os.Remove(backupPath); err != nil {
+		ui.Warning("Previous launcher backup retained at " + backupPath + ": " + err.Error())
+	}
+	ui.Success("Binary updated to " + release.TagName)
+	return nil
+}
+
+func backupExecutable(execPath string) (string, error) {
+	info, err := os.Lstat(execPath)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
+		return "", fmt.Errorf("launcher path is not a regular file or symlink: %s", execPath)
+	}
+	backup, err := os.CreateTemp(filepath.Dir(execPath), ".decepticon.rollback-*")
+	if err != nil {
+		return "", err
+	}
+	path := backup.Name()
+	if err := backup.Close(); err != nil {
+		os.Remove(path)
+		return "", err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		link, err := os.Readlink(execPath)
+		if err != nil {
+			os.Remove(path)
+			return "", err
+		}
+		if err := os.Remove(path); err != nil {
+			return "", err
+		}
+		if err := os.Symlink(link, path); err != nil {
+			return "", err
+		}
+		return path, nil
+	}
+	src, err := os.Open(execPath)
+	if err != nil {
+		os.Remove(path)
+		return "", err
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
+	if err != nil {
+		os.Remove(path)
+		return "", err
+	}
+	if _, err = io.Copy(dst, src); err == nil {
+		err = dst.Chmod(info.Mode())
+	}
+	if err == nil {
+		err = dst.Sync()
+	}
+	closeErr := dst.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(path)
+		return "", err
+	}
+	return path, nil
+}
+
+func restoreExecutable(backupPath, execPath string) error {
+	if runtime.GOOS != "windows" {
+		return os.Rename(backupPath, execPath)
+	}
+	failed, err := os.CreateTemp(filepath.Dir(execPath), ".decepticon.failed-*")
+	if err != nil {
+		return err
+	}
+	failedPath := failed.Name()
+	if err := failed.Close(); err != nil {
+		os.Remove(failedPath)
+		return err
+	}
+	if err := os.Remove(failedPath); err != nil {
+		return err
+	}
+	if err := os.Rename(execPath, failedPath); err != nil {
+		return fmt.Errorf("move candidate aside: %w", err)
+	}
+	if err := os.Rename(backupPath, execPath); err != nil {
+		if candidateErr := os.Rename(failedPath, execPath); candidateErr != nil {
+			return fmt.Errorf("restore previous binary: %w (candidate restore failed: %v; candidate retained at %s)", err, candidateErr, failedPath)
+		}
+		return fmt.Errorf("restore previous binary: %w", err)
+	}
+	if err := os.Remove(failedPath); err != nil {
+		ui.Warning("Previous binary restored; uncommitted candidate retained at " + failedPath)
 	}
 	return nil
 }
