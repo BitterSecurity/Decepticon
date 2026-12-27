@@ -297,50 +297,9 @@ mod tests {
     use tokio::net::TcpListener;
 
     use super::*;
+    use crate::research::lookup::bhce_status::tests::EnvGuard;
     use crate::roles;
     use crate::{AgentBuild, build_agent};
-
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-    struct EnvGuard {
-        keys: Vec<(&'static str, Option<String>)>,
-        _lock: std::sync::MutexGuard<'static, ()>,
-    }
-
-    impl EnvGuard {
-        fn lock() -> Self {
-            let lock = ENV_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
-            let keys = [
-                "BHCE_URL",
-                "BHCE_TOKEN_ID",
-                "BHCE_TOKEN_KEY",
-                "BHCE_TIMEOUT",
-            ]
-            .into_iter()
-            .map(|key| (key, std::env::var(key).ok()))
-            .collect();
-            Self { keys, _lock: lock }
-        }
-
-        fn set(&self, key: &str, value: &str) {
-            unsafe { std::env::set_var(key, value) };
-        }
-
-        fn clear(&self, key: &str) {
-            unsafe { std::env::remove_var(key) };
-        }
-    }
-
-    impl Drop for EnvGuard {
-        fn drop(&mut self) {
-            for (key, value) in &self.keys {
-                match value {
-                    Some(value) => unsafe { std::env::set_var(key, value) },
-                    None => unsafe { std::env::remove_var(key) },
-                }
-            }
-        }
-    }
 
     fn signed(headers: &HeaderMap) -> bool {
         headers
