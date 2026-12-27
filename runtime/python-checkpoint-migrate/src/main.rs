@@ -1077,6 +1077,8 @@ fn unpickle(data: &[u8]) -> Result<PickleValue, String> {
         marks: Vec::new(),
         memo: BTreeMap::new(),
         stack_memo: BTreeMap::new(),
+        referenced_mutables: BTreeSet::new(),
+        changed_after_reference: false,
     };
     reader.run()
 }
@@ -1088,6 +1090,8 @@ struct PickleReader<'a> {
     marks: Vec<usize>,
     memo: BTreeMap<u32, PickleValue>,
     stack_memo: BTreeMap<usize, Vec<u32>>,
+    referenced_mutables: BTreeSet<u32>,
+    changed_after_reference: bool,
 }
 
 impl<'a> PickleReader<'a> {
@@ -1101,7 +1105,12 @@ impl<'a> PickleReader<'a> {
                 b'\x95' => {
                     let _len = self.u64()?;
                 }
-                b'.' => return self.pop(),
+                b'.' => {
+                    if self.changed_after_reference {
+                        return Err("mutable pickle alias changed after reference".into());
+                    }
+                    return self.pop();
+                }
                 b'(' => self.marks.push(self.stack.len()),
                 b'N' => self.stack.push(PickleValue::None),
                 b'\x88' => self.stack.push(PickleValue::Bool(true)),
@@ -1358,6 +1367,7 @@ impl<'a> PickleReader<'a> {
                 .entry(self.stack.len())
                 .or_default()
                 .push(id);
+            self.referenced_mutables.insert(id);
         }
         self.stack.push(value);
         Ok(())
@@ -1369,6 +1379,9 @@ impl<'a> PickleReader<'a> {
         };
         if let Some(ids) = self.stack_memo.get(&(self.stack.len() - 1)) {
             for id in ids {
+                if self.referenced_mutables.contains(id) {
+                    self.changed_after_reference = true;
+                }
                 self.memo.insert(*id, value.clone());
             }
         }
@@ -2318,7 +2331,18 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PickleValue, pickle_int};
+    use super::{PickleValue, pickle_int, unpickle};
+
+    #[test]
+    fn mutable_alias_changed_after_reference_is_refused() {
+        // CPython loads this as [{"user_note": "preserve"}]. A clone-based
+        // reader would otherwise retain [{}] in the outer list.
+        let pickle = b"\x80\x04]\x94}\x940h\x01ah\x01\x8c\x09user_note\x8c\x08preserves0.";
+        assert_eq!(
+            unpickle(pickle),
+            Err("mutable pickle alias changed after reference".into())
+        );
+    }
 
     #[test]
     fn signed_pickle_integer_handles_uuid_width_without_overflow() {

@@ -122,6 +122,10 @@ The reader now resolves the completed UUID and updates memoized mutable
 containers after writes. Without those fixes it read the version ID as an
 unfinished class and its `created_by` metadata as an empty dictionary. The
 strict comparison deliberately rejects records if they cannot be decoded.
+It also refuses a mutable pickle object changed after a memo reference was
+read: a clone-based reader cannot update values already inserted elsewhere.
+A disposable protocol-4 pickle that CPython loads as a list containing a
+later-modified dictionary is rejected by a focused Rust regression test.
 
 The debug helper SHA-256 `f7ceb1e69090e6bbac700f8eacd6e0981525b716922bb881715576c93ed4e94f`
 passed the focused Rust integration tests (7/7) and isolated PostgreSQL E2E
