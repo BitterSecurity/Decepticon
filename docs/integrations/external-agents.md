@@ -56,10 +56,12 @@ services remains an interactive CLI operation.
 ## 1. Claude Code and Codex with the installed CLI
 
 The installed `decepticon` launcher can expose MCP tools through the running
-LangGraph container. This uses the same LangGraph instance as the interactive
-CLI, with no separate Python installation on the host. Start the stack with
-`decepticon start` first. `decepticon mcp serve` is a stdio server
-for coding agents; do not run it in an interactive terminal expecting a prompt.
+`langgraph` service. Source Compose runs `decepticon-quantum-server` in that
+service. The launcher execs `decepticon-mcp` there. This uses the same agent
+server as the interactive CLI, with no separate Python installation on the
+host. Start the stack with `decepticon start` first. `decepticon mcp serve` is
+a stdio server for coding agents; do not run it in an interactive terminal
+expecting a prompt.
 
 Register the launcher with either coding agent:
 
