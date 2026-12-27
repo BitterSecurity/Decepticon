@@ -1100,19 +1100,44 @@ func TestFailedAckDoesNotClaimSuccessInMemory(t *testing.T) {
 func TestRunningContainerMountMatchesParentOfPythonStore(t *testing.T) {
 	parent := t.TempDir()
 	store := filepath.Join(parent, ".langgraph_api")
-	if !(dockerSourceMount{Type: "bind", Source: parent}).usesSource(store) {
+	if err := os.Mkdir(store, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sibling := filepath.Join(parent, "other")
+	if err := os.Mkdir(sibling, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	matches := func(mount dockerSourceMount, source string) bool {
+		t.Helper()
+		match, err := mount.usesSource(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return match
+	}
+	if !matches(dockerSourceMount{Type: "bind", Source: parent}, store) {
 		t.Fatal("running container with parent bind mount was missed")
 	}
-	if !(dockerSourceMount{Type: "bind", Source: store}).usesSource(store) {
+	if !matches(dockerSourceMount{Type: "bind", Source: store}, store) {
 		t.Fatal("running container with exact bind mount was missed")
 	}
-	if (dockerSourceMount{Type: "bind", Source: filepath.Join(parent, "other")}).usesSource(store) {
+	if matches(dockerSourceMount{Type: "bind", Source: sibling}, store) {
 		t.Fatal("sibling bind mount matched Python store")
 	}
-	if !(dockerSourceMount{Type: "volume", Name: "old-store"}).usesSource("volume:old-store") {
+	if !matches(dockerSourceMount{Type: "volume", Name: "old-store"}, "volume:old-store") {
 		t.Fatal("running container with named volume was missed")
 	}
-	if (dockerSourceMount{Type: "volume", Name: "other"}).usesSource("volume:old-store") {
+	if matches(dockerSourceMount{Type: "volume", Name: "other"}, "volume:old-store") {
 		t.Fatal("different named volume matched Python store")
+	}
+	alias := filepath.Join(t.TempDir(), "linked-store")
+	if err := os.Symlink(store, alias); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if !matches(dockerSourceMount{Type: "bind", Source: parent}, alias) {
+		t.Fatal("canonical parent bind mount missed a symlinked source")
+	}
+	if _, err := (dockerSourceMount{Type: "bind", Source: parent}).usesSource(filepath.Join(parent, "missing")); err == nil {
+		t.Fatal("missing source was treated as a safe non-match")
 	}
 }

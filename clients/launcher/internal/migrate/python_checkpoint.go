@@ -337,7 +337,11 @@ func refuseRunningSourceContainers(store string) error {
 			return fmt.Errorf("decode running container mounts: %w", err)
 		}
 		for _, mount := range mounts {
-			if mount.usesSource(store) {
+			usesSource, err := mount.usesSource(store)
+			if err != nil {
+				return fmt.Errorf("resolve Python checkpoint source and running mount: %w", err)
+			}
+			if usesSource {
 				return fmt.Errorf("Python checkpoint source is mounted by a running container; stop the legacy writer before decepticon migrate")
 			}
 		}
@@ -351,19 +355,33 @@ type dockerSourceMount struct {
 	Source string `json:"Source"`
 }
 
-func (mount dockerSourceMount) usesSource(store string) bool {
+func (mount dockerSourceMount) usesSource(store string) (bool, error) {
 	if strings.HasPrefix(store, "volume:") {
-		return mount.Type == "volume" && mount.Name == strings.TrimPrefix(store, "volume:")
+		return mount.Type == "volume" && mount.Name == strings.TrimPrefix(store, "volume:"), nil
 	}
 	if mount.Type != "bind" && mount.Type != "volume" {
-		return false
+		return false, nil
 	}
 	absStore, err := filepath.Abs(store)
 	if err != nil {
-		return false
+		return false, err
 	}
-	rel, err := filepath.Rel(mount.Source, absStore)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
+	resolvedStore, err := filepath.EvalSymlinks(absStore)
+	if err != nil {
+		return false, err
+	}
+	mountSource := mount.Source
+	if mount.Type == "bind" {
+		mountSource, err = filepath.EvalSymlinks(mountSource)
+		if err != nil {
+			return false, err
+		}
+	}
+	rel, err := filepath.Rel(mountSource, resolvedStore)
+	if err != nil {
+		return false, err
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)), nil
 }
 
 func quantumTargetExists(c *Ctx) (bool, string, error) {
