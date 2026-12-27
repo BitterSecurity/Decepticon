@@ -31,6 +31,7 @@ async function contextEvents(args: string, summary: TokenUsageSummary | null): P
     resume() {},
     exit() {},
     costUsage: summary,
+    costThreadId: "thread-1",
   };
   await cost.execute(args, ctx);
   return events;
@@ -177,12 +178,14 @@ describe("cost report", () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => [
-        { model: "anthropic/claude-sonnet-5", spend: 0.001, startTime: "2026-12-24T00:10:00.000Z" },
-        { model: "anthropic/claude-sonnet-5", spend: 0.0025, startTime: "2026-12-24T00:20:00.000Z" },
-        { model: "anthropic/claude-sonnet-5", spend: 0.5, startTime: "2026-12-23T23:00:00.000Z" },
-        { model: "openai/gpt-5.4-mini", spend: "not-a-number", startTime: "2026-12-24T00:30:00.000Z" },
-        { spend: 9, startTime: "2026-12-24T00:40:00.000Z" },
-        { startTime: "2026-12-24", spend: 1, models: { "anthropic/claude-sonnet-5": 1 } },
+        { model: "anthropic/claude-sonnet-5", spend: 0.001, startTime: "2026-12-24T00:10:00.000Z", session_id: "thread-1" },
+        { model: "anthropic/claude-sonnet-5", spend: 0.0025, startTime: "2026-12-24T00:20:00.000Z", metadata: { session_id: "thread-1" } },
+        { model: "anthropic/claude-sonnet-5", spend: 0.5, startTime: "2026-12-24T00:15:00.000Z", session_id: "other-thread" },
+        { model: "anthropic/claude-sonnet-5", spend: 0.25, startTime: "2026-12-24T00:16:00.000Z" },
+        { model: "anthropic/claude-sonnet-5", spend: 0.5, startTime: "2026-12-23T23:00:00.000Z", session_id: "thread-1" },
+        { model: "openai/gpt-5.4-mini", spend: "not-a-number", startTime: "2026-12-24T00:30:00.000Z", session_id: "thread-1" },
+        { spend: 9, startTime: "2026-12-24T00:40:00.000Z", session_id: "thread-1" },
+        { startTime: "2026-12-24", spend: 1, session_id: "thread-1", models: { "anthropic/claude-sonnet-5": 1 } },
       ],
     }));
     vi.stubGlobal("fetch", fetchMock);
@@ -191,6 +194,7 @@ describe("cost report", () => {
         { LITELLM_MASTER_KEY: "k", DECEPTICON_LITELLM_URL: "http://litellm:4000" },
         "2026-12-24T00:00:00.000Z",
         "2026-12-24T01:00:00.000Z",
+        "thread-1",
       );
       expect(spend?.get("anthropic/claude-sonnet-5")).toBeCloseTo(0.0035, 10);
       expect(spend?.size).toBe(1);
@@ -206,7 +210,23 @@ describe("cost report", () => {
   });
 
   it("returns null when the LiteLLM master key is missing", async () => {
-    await expect(fetchLiteLlmSpend({}, "a", "b")).resolves.toBeNull();
+    await expect(fetchLiteLlmSpend({}, "a", "b", "thread-1")).resolves.toBeNull();
+  });
+
+  it("returns null when no session id is available to attribute spend", async () => {
+    await expect(fetchLiteLlmSpend(
+      { LITELLM_MASTER_KEY: "k" },
+      "2026-12-24T00:00:00.000Z",
+      "2026-12-24T01:00:00.000Z",
+      null,
+    )).resolves.toBeNull();
+  });
+
+  it("matches spend recorded under the resolved provider model name", () => {
+    const report = buildCostReport(usageSummary(), new Map([["claude-sonnet-5", 0.0009]]));
+    expect(report.models[0]?.model).toBe("anthropic/claude-sonnet-5");
+    expect(report.models[0]?.estimatedUsd).toBeCloseTo(0.0009, 10);
+    expect(report.totals.unpricedModels).toEqual([]);
   });
 
   it("states the delegated-subagent usage limitation", () => {
@@ -228,6 +248,7 @@ describe("cost report", () => {
           model: "anthropic/claude-sonnet-5",
           spend: 0.0004,
           startTime: summary.spendWindowStartedAt,
+          session_id: "thread-1",
         }],
       })));
       const text = await contextEvents("", summary);

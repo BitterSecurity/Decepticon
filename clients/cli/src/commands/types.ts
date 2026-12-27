@@ -17,6 +17,7 @@ export interface ChoicePickerRequest {
 export interface CommandContext {
   readonly openPicker?: (request: ChoicePickerRequest) => void;
   readonly costUsage?: TokenUsageSummary | null;
+  readonly costThreadId?: string | null;
   readonly runLocalCommand?: (name: "status" | "doctor" | "sessions" | "export" | "queue" | "alerts" | "blue-inbox", args: string) => void | Promise<void>;
   /** Add a system event to the activity stream. */
   addSystemEvent: (content: string) => void;
