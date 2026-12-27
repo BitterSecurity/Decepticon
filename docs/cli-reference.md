@@ -21,6 +21,7 @@
 | `decepticon remove` | Confirm removal and choose whether to preserve workspace data |
 | `decepticon remove --preserve-workspace` | Back up engagement data before removing the installation |
 | `decepticon --version` | Show installed version |
+| `decepticon version` | Show installed version (same output as `--version`) |
 
 ### Scope and workflow selection
 
