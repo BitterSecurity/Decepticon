@@ -163,6 +163,10 @@ impl WorkRuntimeBinding {
         &self.key
     }
 
+    pub(crate) fn approved_roe_sha256(&self) -> &str {
+        &self.source.expected.intent.roe_sha256
+    }
+
     pub fn daemon(&self) -> Arc<SandboxDaemonClient> {
         self.daemon.clone()
     }

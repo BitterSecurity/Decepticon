@@ -837,6 +837,26 @@ async fn local_model_server() -> (String, JoinHandle<()>, Arc<Mutex<Vec<serde_js
     (endpoint, server, requests)
 }
 
+#[cfg(target_os = "linux")]
+fn stage_isolated_host_policy(document: &[u8]) {
+    assert_eq!(
+        std::env::var("DECEPTICON_ISOLATED_WORK_POLICY_TEST").as_deref(),
+        Ok("1")
+    );
+    let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").unwrap();
+    assert!(
+        mountinfo.lines().any(|line| {
+            line.split_whitespace().nth(4) == Some("/") && line.contains(" - tmpfs ")
+        })
+    );
+    assert!(mountinfo.lines().any(|line| {
+        line.split_whitespace().nth(4) == Some("/workspace") && line.contains(" - tmpfs ")
+    }));
+    assert!(!std::path::Path::new("/workspace/plan/roe.json").exists());
+    std::fs::create_dir_all("/workspace/plan").unwrap();
+    std::fs::write("/workspace/plan/roe.json", document).unwrap();
+}
+
 #[tokio::test]
 #[ignore = "requires retained OpenShell 0.1.12 and digest-pinned sandbox image"]
 async fn live_reconciliation_creates_binds_replays_and_cleans_owned_resources() {
@@ -1581,6 +1601,7 @@ async fn live_quantum_invocation_reattaches_binding_runs_graph_and_cleans_owned_
     let intent = store.execution_intent(&id).await.unwrap().unwrap();
     let claimed = claim(&store, &id).await;
     let target = WorkSandboxTarget::from_claim(&claimed).expect("live Quantum target");
+    stage_isolated_host_policy(&claimed.roe_document);
     drop(claimed);
 
     let model_home = tempfile::tempdir().expect("model fixture directory");
@@ -1780,14 +1801,28 @@ async fn live_quantum_invocation_reattaches_binding_runs_graph_and_cleans_owned_
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires isolated OpenShell 0.1.12 and a digest-pinned sandbox image"]
 async fn live_work_graph_refuses_missing_host_roe_before_model_dispatch() {
+    live_work_graph_policy_refusal_before_model_dispatch(false).await;
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires isolated OpenShell 0.1.12 and a digest-pinned sandbox image"]
+async fn live_work_graph_refuses_changed_valid_host_roe_before_model_dispatch() {
+    live_work_graph_policy_refusal_before_model_dispatch(true).await;
+}
+
+#[cfg(target_os = "linux")]
+async fn live_work_graph_policy_refusal_before_model_dispatch(changed_valid_policy: bool) {
     assert_eq!(
         std::env::var("DECEPTICON_OPENSHELL_RECONCILIATION_LIVE_TEST").as_deref(),
         Ok("1")
     );
-    assert!(
-        !std::path::Path::new("/workspace/plan/roe.json").exists(),
-        "this probe requires a missing host-side policy"
-    );
+    if !changed_valid_policy {
+        assert!(
+            !std::path::Path::new("/workspace/plan/roe.json").exists(),
+            "this probe requires a missing host-side policy"
+        );
+    }
     let endpoint = std::env::var("DECEPTICON_OPENSHELL_ENDPOINT").unwrap();
     let image = std::env::var("DECEPTICON_OPENSHELL_IMAGE").unwrap();
     let cleanup_client = OpenShellClient::connect(ClientConfig::new(endpoint.clone()))
@@ -1797,6 +1832,11 @@ async fn live_work_graph_refuses_missing_host_roe_before_model_dispatch() {
     let intent = store.execution_intent(&id).await.unwrap().unwrap();
     let claimed = claim(&store, &id).await;
     let target = WorkSandboxTarget::from_claim(&claimed).unwrap();
+    if changed_valid_policy {
+        let mut changed: serde_json::Value = serde_json::from_slice(&claimed.roe_document).unwrap();
+        changed["isolated_test_marker"] = serde_json::json!("changed-valid-policy");
+        stage_isolated_host_policy(&serde_json::to_vec(&changed).unwrap());
+    }
     drop(claimed);
     let model_home = tempfile::tempdir().unwrap();
     let model_key = model_home.path().join("model.key");
@@ -1920,8 +1960,17 @@ async fn live_work_graph_refuses_missing_host_roe_before_model_dispatch() {
         events.iter().any(|event| event["kind"] == "attempt_failed"),
         "{run}"
     );
+    if changed_valid_policy {
+        assert!(
+            events
+                .iter()
+                .any(|event| event["kind"] == "attempt_dispatched"),
+            "{run}"
+        );
+    }
     println!(
-        "approved WorkV1 missing-policy refusal status={} events={} model_requests=0",
+        "approved WorkV1 policy refusal changed_valid={} status={} events={} model_requests=0",
+        changed_valid_policy,
         run["status"],
         events.len()
     );

@@ -45,15 +45,18 @@ impl GraphBackend {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub enum ApprovedPolicyMode {
     Generic,
-    WorkBound,
+    WorkBound(crate::work_store::Sha256Digest),
 }
 
 impl ApprovedPolicyMode {
-    fn requires_approved_policy(self) -> bool {
-        matches!(self, Self::WorkBound)
+    fn approved_roe_sha256(&self) -> Option<crate::work_store::Sha256Digest> {
+        match self {
+            Self::Generic => None,
+            Self::WorkBound(digest) => Some(digest.clone()),
+        }
     }
 }
 
@@ -136,9 +139,7 @@ impl CoordinatorEnvironment {
             },
             self.ops_notification.clone(),
             observation,
-            self.specialists
-                .approved_policy_mode
-                .requires_approved_policy(),
+            self.specialists.approved_policy_mode.approved_roe_sha256(),
         )
     }
 }
@@ -437,14 +438,14 @@ impl SpecialistEnvironment {
                 name,
                 kg_context,
                 observation,
-                self.approved_policy_mode.requires_approved_policy(),
+                self.approved_policy_mode.approved_roe_sha256(),
             )
         } else {
             build_agent_with_kg_observed(
                 options,
                 kg_context,
                 observation,
-                self.approved_policy_mode.requires_approved_policy(),
+                self.approved_policy_mode.approved_roe_sha256(),
             )
         }
     }
@@ -496,7 +497,7 @@ impl SpecialistEnvironment {
             },
             None,
             GraphObservationPolicy::LegacyWorkspaceFile,
-            self.approved_policy_mode.requires_approved_policy(),
+            self.approved_policy_mode.approved_roe_sha256(),
         )
     }
 }
