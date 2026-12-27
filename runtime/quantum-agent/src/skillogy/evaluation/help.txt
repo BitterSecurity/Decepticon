@@ -1,0 +1,17 @@
+usage: skillogy_evaluation [-h] --skills-root SKILLS_ROOT
+                           --source-revision SOURCE_REVISION [--url URL]
+                           [--api-key API_KEY] [--check-dataset]
+                           dataset
+
+Evaluate OSS Skillogy retrieval
+
+positional arguments:
+  dataset
+
+options:
+  -h, --help            show this help message and exit
+  --skills-root SKILLS_ROOT
+  --source-revision SOURCE_REVISION
+  --url URL
+  --api-key API_KEY
+  --check-dataset

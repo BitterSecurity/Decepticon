@@ -2,6 +2,7 @@
 //! that use the service.
 
 pub mod builder;
+pub mod evaluation;
 pub mod middleware;
 pub mod service;
 

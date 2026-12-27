@@ -1,0 +1,1362 @@
+{
+ "datasets": [
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"positive-1\", \"query\": \"ssrf\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"forbidden_paths\": [\"/skills/standard/exploit/web/sqli/SKILL.md\"]}, {\"id\": \"positive-2\", \"query\": \"xss\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/xss/SKILL.md\"]}, {\"id\": \"negative-\\u00e9\", \"query\": \"wedding\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [], \"abstain\": true}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "positive-1",
+      "query": "ssrf",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [
+       "/skills/standard/exploit/web/sqli/SKILL.md"
+      ],
+      "abstain": false
+     },
+     {
+      "id": "positive-2",
+      "query": "xss",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/xss/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     },
+     {
+      "id": "negative-é",
+      "query": "wedding",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [],
+      "forbidden_paths": [],
+      "abstain": true
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1.0, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": true, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": \"1\", \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "version",
+     "Input should be 1"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 2, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "version",
+     "Input should be 1"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": null, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "version",
+     "Input should be 1"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": false}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": 0}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": 1}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case must either abstain or declare expected paths"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"yes\"}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case must either abstain or declare expected paths"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"no\"}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"OFF\"}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \" no\"}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean, unable to interpret input"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"maybe\"}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean, unable to interpret input"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": 0.0}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": 1.0}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case must either abstain or declare expected paths"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": 2}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean, unable to interpret input"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": 2.0}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean, unable to interpret input"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": 1.5}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": null}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": []}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"n\"}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"F\"}]}",
+   "suite": {
+    "version": 1,
+    "cases": [
+     {
+      "id": "a",
+      "query": "q",
+      "allowed_path_prefixes": [
+       "/skills/standard/exploit/"
+      ],
+      "expected_paths": [
+       "/skills/standard/exploit/web/ssrf/SKILL.md"
+      ],
+      "forbidden_paths": [],
+      "abstain": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"T\"}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case must either abstain or declare expected paths"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"abstain\": \"\"}]}",
+   "errors": [
+    [
+     "cases.0.abstain",
+     "Input should be a valid boolean, unable to interpret input"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": 5, \"query\": null, \"allowed_path_prefixes\": \"abc\", \"expected_paths\": [1, \"a\", null], \"x\": 1}]}",
+   "errors": [
+    [
+     "cases.0.x",
+     "Extra inputs are not permitted"
+    ],
+    [
+     "cases.0.id",
+     "Input should be a valid string"
+    ],
+    [
+     "cases.0.query",
+     "Input should be a valid string"
+    ],
+    [
+     "cases.0.allowed_path_prefixes",
+     "Input should be a valid array"
+    ],
+    [
+     "cases.0.expected_paths.0",
+     "Input should be a valid string"
+    ],
+    [
+     "cases.0.expected_paths.2",
+     "Input should be a valid string"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \" \\u3000\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case id and query must not be empty"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case id and query must not be empty"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case must have /skills/ path prefixes"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\", \"/etc/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case must have /skills/ path prefixes"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": []}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, case must either abstain or declare expected paths"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"forbidden_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, expected and forbidden paths must not overlap"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/etc/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, invalid skill path: /etc/SKILL.md"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"forbidden_paths\": [\"/skills/standard/exploit/web/README.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, invalid skill path: /skills/standard/exploit/web/README.md"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"], \"forbidden_paths\": [\"/skills/standard/recon/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "cases.0",
+     "Value error, skill path outside case allowlist: /skills/standard/recon/SKILL.md"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [{\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}, {\"id\": \"a\", \"query\": \"q\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"], \"expected_paths\": [\"/skills/standard/exploit/web/ssrf/SKILL.md\"]}]}",
+   "errors": [
+    [
+     "",
+     "Value error, suite must contain cases with unique ids"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": []}",
+   "errors": [
+    [
+     "",
+     "Value error, suite must contain cases with unique ids"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": {}}",
+   "errors": [
+    [
+     "cases",
+     "Input should be a valid array"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 1, \"cases\": [1, {\"id\": \"\"}], \"z\": 1}",
+   "errors": [
+    [
+     "z",
+     "Extra inputs are not permitted"
+    ],
+    [
+     "cases.0",
+     "Input should be an object"
+    ],
+    [
+     "cases.1.query",
+     "Field required"
+    ],
+    [
+     "cases.1.allowed_path_prefixes",
+     "Field required"
+    ]
+   ]
+  },
+  {
+   "text": "{\"version\": 2, \"version\": 1, \"cases\": [NaN]}",
+   "errors": [
+    [
+     "cases.0",
+     "Input should be an object"
+    ]
+   ]
+  },
+  {
+   "text": "[]",
+   "errors": [
+    [
+     "",
+     "Input should be an object"
+    ]
+   ]
+  },
+  {
+   "text": "{}",
+   "errors": [
+    [
+     "version",
+     "Field required"
+    ],
+    [
+     "cases",
+     "Field required"
+    ]
+   ]
+  },
+  {
+   "text": "null",
+   "errors": [
+    [
+     "",
+     "Input should be an object"
+    ]
+   ]
+  }
+ ],
+ "invalid_json": [
+  {
+   "text": "",
+   "count": 1
+  },
+  {
+   "text": "{bad",
+   "count": 1
+  },
+  {
+   "text": "{\"version\": 1} x",
+   "count": 1
+  },
+  {
+   "text": "﻿{}",
+   "count": 1
+  }
+ ],
+ "suite": {
+  "version": 1,
+  "cases": [
+   {
+    "id": "positive-1",
+    "query": "ssrf",
+    "allowed_path_prefixes": [
+     "/skills/standard/exploit/"
+    ],
+    "expected_paths": [
+     "/skills/standard/exploit/web/ssrf/SKILL.md"
+    ],
+    "forbidden_paths": [
+     "/skills/standard/exploit/web/sqli/SKILL.md"
+    ]
+   },
+   {
+    "id": "positive-2",
+    "query": "xss",
+    "allowed_path_prefixes": [
+     "/skills/standard/exploit/"
+    ],
+    "expected_paths": [
+     "/skills/standard/exploit/web/xss/SKILL.md"
+    ]
+   },
+   {
+    "id": "negative-é",
+    "query": "wedding",
+    "allowed_path_prefixes": [
+     "/skills/standard/exploit/"
+    ],
+    "expected_paths": [],
+    "abstain": true
+   }
+  ]
+ },
+ "bodies": {
+  "/skills/standard/exploit/web/ssrf/SKILL.md": {
+   "body": "évidence"
+  },
+  "/skills/standard/exploit/web/sqli/SKILL.md": {
+   "body": 7
+  },
+  "/skills/standard/exploit/web/xss/SKILL.md": null
+ },
+ "evaluations": [
+  {
+   "hits": {
+    "ssrf": [
+     {
+      "path": "/skills/standard/exploit/web/sqli/SKILL.md"
+     },
+     {
+      "path": "/skills/standard/exploit/web/ssrf/SKILL.md"
+     }
+    ],
+    "xss": [],
+    "wedding": []
+   },
+   "report": "{\n  \"dataset_version\": 1,\n  \"source_revision\": \"abc123\",\n  \"metrics\": {\n    \"recall_at_1\": 0.0,\n    \"recall_at_3\": 0.5,\n    \"recall_at_10\": 0.5,\n    \"abstention_precision\": 0.5,\n    \"abstention_recall\": 1.0,\n    \"forbidden_at_3_rate\": 0.5,\n    \"p95_latency_ms\": 0.0,\n    \"loaded_skill_bytes\": 0,\n    \"estimated_loaded_tokens\": 0\n  },\n  \"cases\": [\n    {\n      \"id\": \"positive-1\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/sqli/SKILL.md\",\n        \"/skills/standard/exploit/web/ssrf/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": true,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"positive-2\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"negative-é\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    }\n  ]\n}",
+   "calls": [
+    [
+     "find",
+     "ssrf",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "load",
+     "/skills/standard/exploit/web/sqli/SKILL.md",
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "xss",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "wedding",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ]
+   ]
+  },
+  {
+   "hits": {
+    "ssrf": [
+     {
+      "path": "/skills/standard/exploit/web/ssrf/SKILL.md"
+     }
+    ],
+    "xss": [
+     {
+      "path": "/skills/standard/exploit/web/xss/SKILL.md",
+      "score": 1
+     }
+    ],
+    "wedding": [
+     {
+      "path": "/skills/standard/exploit/web/ssrf/SKILL.md"
+     }
+    ]
+   },
+   "report": "{\n  \"dataset_version\": 1,\n  \"source_revision\": \"abc123\",\n  \"metrics\": {\n    \"recall_at_1\": 1.0,\n    \"recall_at_3\": 1.0,\n    \"recall_at_10\": 1.0,\n    \"abstention_precision\": 0.0,\n    \"abstention_recall\": 0.0,\n    \"forbidden_at_3_rate\": 0.0,\n    \"p95_latency_ms\": 0.0,\n    \"loaded_skill_bytes\": 18,\n    \"estimated_loaded_tokens\": 5\n  },\n  \"cases\": [\n    {\n      \"id\": \"positive-1\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/ssrf/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 9\n    },\n    {\n      \"id\": \"positive-2\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/xss/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"negative-é\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/ssrf/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 9\n    }\n  ]\n}",
+   "calls": [
+    [
+     "find",
+     "ssrf",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "load",
+     "/skills/standard/exploit/web/ssrf/SKILL.md",
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "xss",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "load",
+     "/skills/standard/exploit/web/xss/SKILL.md",
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "wedding",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "load",
+     "/skills/standard/exploit/web/ssrf/SKILL.md",
+     [
+      "/skills/standard/exploit/"
+     ]
+    ]
+   ]
+  },
+  {
+   "hits": {
+    "ssrf": [
+     {
+      "path": "/skills/standard/exploit/web/xss/SKILL.md"
+     },
+     {
+      "path": "/skills/standard/exploit/web/xss/SKILL.md"
+     },
+     {
+      "path": "/skills/standard/exploit/web/xss/SKILL.md"
+     },
+     {
+      "path": "/skills/standard/exploit/web/sqli/SKILL.md"
+     },
+     {
+      "path": "/skills/standard/exploit/web/ssrf/SKILL.md"
+     }
+    ],
+    "xss": [
+     {
+      "path": "/skills/standard/exploit/web/xss/SKILL.md"
+     }
+    ]
+   },
+   "report": "{\n  \"dataset_version\": 1,\n  \"source_revision\": \"abc123\",\n  \"metrics\": {\n    \"recall_at_1\": 0.5,\n    \"recall_at_3\": 0.5,\n    \"recall_at_10\": 1.0,\n    \"abstention_precision\": 1.0,\n    \"abstention_recall\": 1.0,\n    \"forbidden_at_3_rate\": 0.0,\n    \"p95_latency_ms\": 0.0,\n    \"loaded_skill_bytes\": 0,\n    \"estimated_loaded_tokens\": 0\n  },\n  \"cases\": [\n    {\n      \"id\": \"positive-1\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/xss/SKILL.md\",\n        \"/skills/standard/exploit/web/xss/SKILL.md\",\n        \"/skills/standard/exploit/web/xss/SKILL.md\",\n        \"/skills/standard/exploit/web/sqli/SKILL.md\",\n        \"/skills/standard/exploit/web/ssrf/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"positive-2\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/xss/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"negative-é\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    }\n  ]\n}",
+   "calls": [
+    [
+     "find",
+     "ssrf",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "load",
+     "/skills/standard/exploit/web/xss/SKILL.md",
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "xss",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "load",
+     "/skills/standard/exploit/web/xss/SKILL.md",
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "wedding",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ]
+   ]
+  },
+  {
+   "hits": {},
+   "report": "{\n  \"dataset_version\": 1,\n  \"source_revision\": \"abc123\",\n  \"metrics\": {\n    \"recall_at_1\": 0.0,\n    \"recall_at_3\": 0.0,\n    \"recall_at_10\": 0.0,\n    \"abstention_precision\": 0.3333333333333333,\n    \"abstention_recall\": 1.0,\n    \"forbidden_at_3_rate\": 0.0,\n    \"p95_latency_ms\": 0.0,\n    \"loaded_skill_bytes\": 0,\n    \"estimated_loaded_tokens\": 0\n  },\n  \"cases\": [\n    {\n      \"id\": \"positive-1\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"positive-2\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"negative-é\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    }\n  ]\n}",
+   "calls": [
+    [
+     "find",
+     "ssrf",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "xss",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "wedding",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ]
+   ]
+  },
+  {
+   "hits": {
+    "ssrf": [
+     {
+      "path": "/skills/private/secret/SKILL.md"
+     }
+    ]
+   },
+   "error": "case positive-1: backend returned invalid or out-of-scope path",
+   "calls": [
+    [
+     "find",
+     "ssrf",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ]
+   ]
+  },
+  {
+   "hits": {
+    "ssrf": [
+     {
+      "path": "/skills/standard/exploit/web/ssrf/SKILL.md"
+     },
+     {}
+    ]
+   },
+   "error": "case positive-1: backend returned invalid or out-of-scope path",
+   "calls": [
+    [
+     "find",
+     "ssrf",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ]
+   ]
+  },
+  {
+   "hits": {
+    "xss": [
+     {
+      "path": 5
+     }
+    ]
+   },
+   "error": "case positive-2: backend returned invalid or out-of-scope path",
+   "calls": [
+    [
+     "find",
+     "ssrf",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ],
+    [
+     "find",
+     "xss",
+     10,
+     [
+      "/skills/standard/exploit/"
+     ]
+    ]
+   ]
+  }
+ ],
+ "percentiles": [
+  [
+   [],
+   0.0
+  ],
+  [
+   [
+    3.5
+   ],
+   3.5
+  ],
+  [
+   [
+    2.0,
+    1.0
+   ],
+   2.0
+  ],
+  [
+   [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0
+   ],
+   18.0
+  ],
+  [
+   [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0,
+    11.0,
+    12.0,
+    13.0,
+    14.0,
+    15.0,
+    16.0,
+    17.0,
+    18.0,
+    19.0,
+    20.0,
+    21.0,
+    22.0,
+    23.0,
+    24.0,
+    25.0,
+    26.0,
+    27.0,
+    28.0,
+    29.0,
+    30.0,
+    31.0,
+    32.0,
+    33.0,
+    34.0,
+    35.0,
+    36.0,
+    37.0,
+    38.0,
+    39.0
+   ],
+   37.0
+  ]
+ ],
+ "commands": [
+  {
+   "args": [
+    "<dataset>",
+    "--skills-root",
+    "<skills>",
+    "--source-revision",
+    "r",
+    "--check"
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\"version\": 1, \"case_count\": 3}\n",
+    "stderr": "",
+    "requests": []
+   }
+  },
+  {
+   "args": [
+    "<dataset>",
+    "--skills-root",
+    "<root>",
+    "--source-revision",
+    "r"
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "ValueError: case positive-1: skill does not exist: /skills/standard/exploit/web/ssrf/SKILL.md\n",
+    "requests": []
+   }
+  },
+  {
+   "args": [
+    "<dataset>"
+   ],
+   "expected": {
+    "code": 2,
+    "stdout": "",
+    "stderr": "usage: skillogy_evaluation [-h] --skills-root SKILLS_ROOT\n                           --source-revision SOURCE_REVISION [--url URL]\n                           [--api-key API_KEY] [--check-dataset]\n                           dataset\nskillogy_evaluation: error: the following arguments are required: --skills-root, --source-revision\n",
+    "requests": []
+   }
+  },
+  {
+   "args": [
+    "<root>/none.json",
+    "--skills-root",
+    "<skills>",
+    "--source-revision",
+    "r"
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "FileNotFoundError: [Errno 2] No such file or directory: '<root>/none.json'\n",
+    "requests": []
+   }
+  },
+  {
+   "args": [
+    "<dataset>",
+    "--skills-root=<skills>",
+    "--source-rev",
+    "ré",
+    "--url",
+    "<url>/"
+   ],
+   "env": {
+    "SKILLOGY_API_KEY": "from-env"
+   },
+   "replies": [
+    [
+     200,
+     "{\"hits\": [{\"path\": \"/skills/standard/exploit/web/ssrf/SKILL.md\"}]}"
+    ],
+    [
+     200,
+     "{\"props\": {\"body\": \"\\u00e9vidence\"}}"
+    ],
+    [
+     404,
+     "{\"detail\": \"none\"}"
+    ],
+    [
+     200,
+     "{\"hits\": [{\"path\": \"/skills/standard/exploit/web/sqli/SKILL.md\"}]}"
+    ],
+    [
+     404,
+     "{\"detail\": \"none\"}"
+    ]
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\n  \"dataset_version\": 1,\n  \"source_revision\": \"ré\",\n  \"metrics\": {\n    \"recall_at_1\": 0.5,\n    \"recall_at_3\": 0.5,\n    \"recall_at_10\": 0.5,\n    \"abstention_precision\": 0.0,\n    \"abstention_recall\": 0.0,\n    \"forbidden_at_3_rate\": 0.0,\n    \"p95_latency_ms\": 0.0,\n    \"loaded_skill_bytes\": 9,\n    \"estimated_loaded_tokens\": 3\n  },\n  \"cases\": [\n    {\n      \"id\": \"positive-1\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/ssrf/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 9\n    },\n    {\n      \"id\": \"positive-2\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"negative-é\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/sqli/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    }\n  ]\n}\n",
+    "stderr": "",
+    "requests": [
+     [
+      "/v1/skills:find",
+      "Bearer from-env",
+      {
+       "limit": 10,
+       "query": "ssrf",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:load",
+      "Bearer from-env",
+      {
+       "name_or_path": "/skills/standard/exploit/web/ssrf/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:find",
+      "Bearer from-env",
+      {
+       "limit": 10,
+       "query": "xss",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:find",
+      "Bearer from-env",
+      {
+       "limit": 10,
+       "query": "wedding",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:load",
+      "Bearer from-env",
+      {
+       "name_or_path": "/skills/standard/exploit/web/sqli/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "args": [
+    "<dataset>",
+    "--skills-root=<skills>",
+    "--source-revision=r",
+    "--api-key",
+    "given"
+   ],
+   "env": {
+    "SKILLOGY_API_KEY": "from-env",
+    "DECEPTICON_SKILLOGY_URL": "<url>"
+   },
+   "replies": [
+    [
+     200,
+     "{\"hits\": null}"
+    ],
+    [
+     200,
+     "{\"hits\": null}"
+    ],
+    [
+     200,
+     "{\"hits\": [{\"path\": \"/skills/standard/exploit/web/ssrf/SKILL.md\"}]}"
+    ],
+    [
+     200,
+     "{\"props\": null}"
+    ]
+   ],
+   "expected": {
+    "code": 0,
+    "stdout": "{\n  \"dataset_version\": 1,\n  \"source_revision\": \"r\",\n  \"metrics\": {\n    \"recall_at_1\": 0.0,\n    \"recall_at_3\": 0.0,\n    \"recall_at_10\": 0.0,\n    \"abstention_precision\": 0.0,\n    \"abstention_recall\": 0.0,\n    \"forbidden_at_3_rate\": 0.0,\n    \"p95_latency_ms\": 0.0,\n    \"loaded_skill_bytes\": 0,\n    \"estimated_loaded_tokens\": 0\n  },\n  \"cases\": [\n    {\n      \"id\": \"positive-1\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"positive-2\",\n      \"returned_paths\": [],\n      \"predicted_abstention\": true,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    },\n    {\n      \"id\": \"negative-é\",\n      \"returned_paths\": [\n        \"/skills/standard/exploit/web/ssrf/SKILL.md\"\n      ],\n      \"predicted_abstention\": false,\n      \"forbidden_at_3\": false,\n      \"latency_ms\": 0.0,\n      \"loaded_skill_bytes\": 0\n    }\n  ]\n}\n",
+    "stderr": "",
+    "requests": [
+     [
+      "/v1/skills:find",
+      "Bearer given",
+      {
+       "limit": 10,
+       "query": "ssrf",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:find",
+      "Bearer given",
+      {
+       "limit": 10,
+       "query": "xss",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:find",
+      "Bearer given",
+      {
+       "limit": 10,
+       "query": "wedding",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:load",
+      "Bearer given",
+      {
+       "name_or_path": "/skills/standard/exploit/web/ssrf/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "args": [
+    "<dataset>",
+    "--skills-root=<skills>",
+    "--source-revision=r",
+    "--url=<url>"
+   ],
+   "replies": [
+    [
+     400,
+     "no query"
+    ]
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "ValueError: POST /v1/skills:find returned HTTP 400: no query\n",
+    "requests": [
+     [
+      "/v1/skills:find",
+      null,
+      {
+       "limit": 10,
+       "query": "ssrf",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "args": [
+    "<dataset>",
+    "--skills-root=<skills>",
+    "--source-revision=r",
+    "--url=<url>"
+   ],
+   "replies": [
+    [
+     200,
+     "{\"hits\": [{\"path\": \"/skills/standard/exploit/web/ssrf/SKILL.md\"}]}"
+    ],
+    [
+     503,
+     "busy"
+    ]
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "SkillogyClientError: POST /v1/skills:load returned HTTP 503: busy\n",
+    "requests": [
+     [
+      "/v1/skills:find",
+      null,
+      {
+       "limit": 10,
+       "query": "ssrf",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ],
+     [
+      "/v1/skills:load",
+      null,
+      {
+       "name_or_path": "/skills/standard/exploit/web/ssrf/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "args": [
+    "<dataset>",
+    "--skills-root=<skills>",
+    "--source-revision=r",
+    "--url=<url>"
+   ],
+   "replies": [
+    [
+     200,
+     "{\"hits\": [\"text\"]}"
+    ]
+   ],
+   "expected": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "AttributeError: 'str' object has no attribute 'get'\n",
+    "requests": [
+     [
+      "/v1/skills:find",
+      null,
+      {
+       "limit": 10,
+       "query": "ssrf",
+       "allowed_path_prefixes": [
+        "/skills/standard/exploit/"
+       ]
+      }
+     ]
+    ]
+   }
+  }
+ ]
+}
