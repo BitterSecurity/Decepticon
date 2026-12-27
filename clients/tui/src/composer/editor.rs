@@ -113,6 +113,9 @@ fn private_temporary_directory(env: &Env, prefix: &str) -> Result<std::path::Pat
     };
     let random = uuid::Uuid::new_v4().simple().to_string();
     let path = base.join(format!("{prefix}{}", &random[..12]));
+    #[cfg(not(unix))]
+    let builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);

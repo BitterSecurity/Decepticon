@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 use crate::host::Host;
 use crate::{js, paths};
 
+#[cfg(unix)]
 const MAX_BOOKMARKS: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
