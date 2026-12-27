@@ -1373,6 +1373,172 @@
  },
  {
   "setup": {
+   "name": "serve with a desktop key and an account of the host",
+   "args": [
+    "serve",
+    "--engagement",
+    "eng"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/note.txt": "x",
+    "home/.claude/.credentials.json": "{}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\ncase \"$*\" in\n  *\" run \"*) printf 'docker, sorted:\\n' >> \"$ROOT/calls\"; printf '  %s\\n' \"$@\" | /usr/bin/sort >> \"$ROOT/calls\"; :;;\n  *) printf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\";;\nesac\ncase \"$*\" in\n  *\" up \"*) /usr/bin/env | /usr/bin/sort | /usr/bin/grep -v '^_=\\|^PWD=\\|^OLDPWD=\\|^SHLVL=' > \"$ROOT/environment\"; :;;\n  \"compose version\") :;;\n  *.Mounts*) echo 'true [{\"Type\":\"bind\",\"Source\":\"$ROOT/home/.decepticon/workspace/eng\",\"Destination\":\"/workspace\",\"RW\":true}]';;\nesac\nexit 0\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{\"ok\":true}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\",\"assistant_id\":\"a\"}]"
+    ]
+   ],
+   "env": {
+    "DECEPTICON_DESKTOP_PROVIDER": "openai",
+    "DECEPTICON_DESKTOP_MODEL": "openai/gpt-5",
+    "DECEPTICON_DESKTOP_API_KEY": "sk-0123456789abcdef0123"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● [1/5] Configuration · checking credentials and settings\n● Added 35 new config key(s) to .env: OPENAI_API_KEY, GEMINI_API_KEY, MINIMAX_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY, DEEPSEEK_API_KEY, XAI_API_KEY, MISTRAL_API_KEY, +27 more (backup at $ROOT/home/.decepticon/.env.bak)\n● Telemetry: turned off. The basic tier now includes the objectives and messages you write; run `decepticon start` in a terminal to choose.\n● [2/5] Check · verifying container runtime and Compose\n⚠ Persisted DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 in $ROOT/home/.decepticon/.env: the OpenShell gateway is reachable only via the internal bridge network and loopback-published ports, and this stack has no OIDC provider for the tokenless SDK client. Set it to 0 in .env to enforce authenticated admission (which fails closed until an OIDC provider is configured).\n\n● [3/5] Engagement · select a workspace\n● Mode: Red · Decepticon\n● No engagement scope: create the engagement with targets, or import plan/roe.json with /scope import <file> --confirm. Optional planning: /mode plan.\n● Sandbox boundary · OpenShell gateway: Docker (unauthenticated local-dev opt-in via DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1)\n● [4/5] Services · starting and waiting for readiness\n● Verifying agent stack...\n✓ Agent stack ready\n✓ Desktop agent service ready for eng\nDECEPTICON_DESKTOP_ASSISTANT=decepticon\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose version\ndocker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker inspect --type container --format {{.State.Running}} {{json .Mounts}} decepticon-sandbox\ndocker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env -f $ROOT/home/.decepticon/.desktop-compose-$N.yml -f $ROOT/home/.decepticon/docker-compose.opscontrol.yml --profile openshell up -d --no-build --wait --wait-timeout 600\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env -f $ROOT/home/.decepticon/.desktop-compose-$N.yml -f $ROOT/home/.decepticon/docker-compose.opscontrol.yml up -d --no-build --wait --wait-timeout 600 langgraph skillogy\n",
+    "environment": "644 CLAUDE_CREDENTIALS_VOLUME=/dev/null\nCODEX_AUTH_VOLUME=/dev/null\nCOMPOSE_ANSI=never\nCOMPOSE_PROFILES=\nDECEPTICON_COMPOSE_PROJECT=\nDECEPTICON_DESKTOP_API_KEY=sk-0123456789abcdef0123\nDECEPTICON_DESKTOP_MODEL=openai/gpt-5\nDECEPTICON_DESKTOP_PROVIDER=openai\nDECEPTICON_ENGAGEMENT_WORKSPACE=$ROOT/home/.decepticon/workspace/eng\nDECEPTICON_HOST_OS=linux\nDECEPTICON_LITELLM_USER=10001:10001\nDECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1\nDECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080\nDECEPTICON_OPSCONTROL_SOCK_HOST=$ROOT/home/.decepticon/run/ops.sock\nDECEPTICON_RUNTIME_ENGAGEMENT=eng\nDECEPTICON_STACK_NAME=\nDECEPTICON_STARTUP_TIMEOUT_SECONDS=600\nGROK_AUTH_VOLUME=/dev/null\nHOME=$ROOT/home\nOPENSHELL_COMPUTE_SOCK=/var/run/docker.sock\nOPENSHELL_DATA_DIR=/var/lib/openshell\nOPENSHELL_GATEWAY_TOML=$ROOT/home/.decepticon/openshell-gateway.toml\nOPENSHELL_GATEWAY_USER=0\nOPENSHELL_GATEWAY_USERNS=host\nOPENSHELL_PODMAN_SOCKET=\nPATH=$ROOT/bin\nTERM=dumb\nTMPDIR=$ROOT/tmp\n",
+    "home/.decepticon/.env": "600 DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n\n# --- Backfilled by `decepticon start` (new keys from this release) ---\nOPENAI_API_KEY=your-openai-key-here\nGEMINI_API_KEY=your-gemini-key-here\nMINIMAX_API_KEY=your-minimax-key-here\nOPENROUTER_API_KEY=your-openrouter-key-here\nNVIDIA_API_KEY=your-nvidia-key-here\nDEEPSEEK_API_KEY=your-deepseek-key-here\nXAI_API_KEY=your-xai-key-here\nMISTRAL_API_KEY=your-mistral-key-here\nGROQ_API_KEY=your-groq-key-here\nTOGETHER_API_KEY=your-together-key-here\nFIREWORKS_API_KEY=your-fireworks-key-here\nCOHERE_API_KEY=your-cohere-key-here\nMOONSHOT_API_KEY=your-moonshot-key-here\nZAI_API_KEY=your-zai-key-here\nDASHSCOPE_API_KEY=your-dashscope-key-here\nGITHUB_TOKEN=your-github-token-here\nAWS_ACCESS_KEY_ID=your-aws-access-key-here\nAWS_SECRET_ACCESS_KEY=your-aws-secret-key-here\nAWS_REGION=us-east-1\nAWS_REGION_NAME=us-east-1\nGOOGLE_APPLICATION_CREDENTIALS=your-gcp-service-account-path-here\nVERTEXAI_PROJECT=your-gcp-project-id-here\nVERTEXAI_LOCATION=us-central1\nAZURE_API_KEY=your-azure-key-here\nAZURE_API_BASE=your-azure-endpoint-here\nAZURE_API_VERSION=2024-08-01-preview\nDECEPTICON_AUTH_CLAUDE_CODE=false\nDECEPTICON_AUTH_CHATGPT=false\nBENCHMARK_MODE=\nLANGSMITH_TRACING=false\nLANGSMITH_API_KEY=your-langsmith-key-here\nLANGSMITH_PROJECT=decepticon\nDECEPTICON_TELEMETRY=off\nDECEPTICON_TELEMETRY_ENDPOINT=https://decepticon-telemetry-gateway.purpleailab.workers.dev/v1/telemetry\nDECEPTICON_LANGUAGE=en\n\nDECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1\nDECEPTICON_LITELLM_USER=10001:10001\nDECEPTICON_HOST_OS=linux",
+    "home/.decepticon/.env.bak": "600 DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "600 {\n  \"telemetry-hold-2026-12\": \"acked\"\n}",
+    "home/.decepticon/docker-compose.opscontrol.yml": "644 # docker-compose.opscontrol.yml — LAUNCHER-MANAGED runtime overlay (ADR-0006).\n# Do NOT hand-edit. The launcher rewrites this file on every `decepticon start`\n# (cmd/infracontrol/supervisor.go:writeComposeOverlay) so any manual edits are\n# erased on the next boot.\n#\n# DECEPTICON_OPSCONTROL_SOCK_HOST is REQUIRED at compose interpolation\n# time. There is no '/dev/null' fallback: a missing socket path means\n# the daemon wiring is broken, and we'd rather fail at boot than mount\n# a character device into the container and surface ECONNREFUSED\n# mid-engagement. EnsureRunning (and compose.go's ArgsFor) only attach\n# this overlay once the env var is exported and non-empty, so that\n# guarantee lives at the call site, not in the mount syntax below.\n\nservices:\n  langgraph:\n    volumes:\n      - ${DECEPTICON_OPSCONTROL_SOCK_HOST}:/var/run/decepticon-ops.sock\n",
+    "home/.decepticon/langgraph": "700 dir",
+    "home/.decepticon/openshell-gateway.toml": "600 # OpenShell gateway — Docker compute driver. Rendered by the launcher\n# (internal/openshell): /var/lib/openshell is replaced with the gateway data dir and\n# true with true only under the explicit local-dev\n# opt-in DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 (default false).\n[openshell]\nversion = 2\n\n[openshell.gateway]\nbind_address        = \"0.0.0.0:8080\"\nhealth_bind_address = \"0.0.0.0:8081\"\nlog_level           = \"info\"\ncompute_driver      = \"docker\"\ndisable_tls         = true\n\n[openshell.gateway.auth]\nallow_unauthenticated_users = true\n\n[openshell.gateway.gateway_jwt]\nsigning_key_path = \"/var/lib/openshell/tls/jwt/signing.pem\"\npublic_key_path  = \"/var/lib/openshell/tls/jwt/public.pem\"\nkid_path         = \"/var/lib/openshell/tls/jwt/kid\"\ngateway_id       = \"decepticon-gateway\"\n\n[openshell.drivers.docker]\ndefault_image         = \"ghcr.io/bittersecurity/decepticon-sandbox:latest\"\nsandbox_runtime_image = \"quay.io/ai-openshell/sandbox:0.1.12\"\nsupervisor_image      = \"quay.io/ai-openshell/supervisor:0.1.12\"\nimage_pull_policy     = \"if_not_present\"\nsandbox_label         = \"decepticon\"\napp_armor_profile     = \"Unconfined\"\n",
+    "home/.decepticon/run": "700 dir",
+    "home/.decepticon/run/engagement-workspaces": "700 dir",
+    "home/.decepticon/run/engagement-workspaces/eng": "600 $ROOT/home/.decepticon/workspace/eng",
+    "home/.decepticon/run/ops.sock": "666 ?",
+    "home/.decepticon/run/opscontrol.pid": "600 ?",
+    "home/.decepticon/run/opscontrol.pid.log": "600 ?",
+    "home/.decepticon/telemetry": "755 dir",
+    "home/.decepticon/workspace/eng/plan": "700 dir",
+    "home/.decepticon/workspace/eng/plan/.started": "600 $TIME\n"
+   },
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "serve with an account of the host",
+   "args": [
+    "serve",
+    "--engagement",
+    "eng"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/note.txt": "x",
+    "home/.claude/.credentials.json": "{}"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\ncase \"$*\" in\n  *\" run \"*) printf 'docker, sorted:\\n' >> \"$ROOT/calls\"; printf '  %s\\n' \"$@\" | /usr/bin/sort >> \"$ROOT/calls\"; :;;\n  *) printf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\";;\nesac\ncase \"$*\" in\n  *\" up \"*) /usr/bin/env | /usr/bin/sort | /usr/bin/grep -v '^_=\\|^PWD=\\|^OLDPWD=\\|^SHLVL=' > \"$ROOT/environment\"; :;;\n  \"compose version\") :;;\n  *.Mounts*) echo 'true [{\"Type\":\"bind\",\"Source\":\"$ROOT/home/.decepticon/workspace/eng\",\"Destination\":\"/workspace\",\"RW\":true}]';;\nesac\nexit 0\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{\"ok\":true}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\",\"assistant_id\":\"a\"}]"
+    ]
+   ]
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● [1/5] Configuration · checking credentials and settings\n● Added 35 new config key(s) to .env: OPENAI_API_KEY, GEMINI_API_KEY, MINIMAX_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY, DEEPSEEK_API_KEY, XAI_API_KEY, MISTRAL_API_KEY, +27 more (backup at $ROOT/home/.decepticon/.env.bak)\n● Telemetry: turned off. The basic tier now includes the objectives and messages you write; run `decepticon start` in a terminal to choose.\n● [2/5] Check · verifying container runtime and Compose\n⚠ Persisted DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 in $ROOT/home/.decepticon/.env: the OpenShell gateway is reachable only via the internal bridge network and loopback-published ports, and this stack has no OIDC provider for the tokenless SDK client. Set it to 0 in .env to enforce authenticated admission (which fails closed until an OIDC provider is configured).\n\n● [3/5] Engagement · select a workspace\n● Mode: Red · Decepticon\n● No engagement scope: create the engagement with targets, or import plan/roe.json with /scope import <file> --confirm. Optional planning: /mode plan.\n● Sandbox boundary · OpenShell gateway: Docker (unauthenticated local-dev opt-in via DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1)\n● [4/5] Services · starting and waiting for readiness\n● Verifying agent stack...\n✓ Agent stack ready\n✓ Desktop agent service ready for eng\nDECEPTICON_DESKTOP_ASSISTANT=decepticon\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose version\ndocker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker inspect --type container --format {{.State.Running}} {{json .Mounts}} decepticon-sandbox\ndocker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env -f $ROOT/home/.decepticon/docker-compose.opscontrol.yml --profile openshell up -d --no-build --wait --wait-timeout 600\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env -f $ROOT/home/.decepticon/docker-compose.opscontrol.yml up -d --no-build --wait --wait-timeout 600 langgraph skillogy\n",
+    "environment": "644 CLAUDE_CREDENTIALS_VOLUME=$ROOT/home/.claude/.credentials.json\nCODEX_AUTH_VOLUME=/dev/null\nCOMPOSE_ANSI=never\nCOMPOSE_PROFILES=\nDECEPTICON_COMPOSE_PROJECT=\nDECEPTICON_ENGAGEMENT_WORKSPACE=$ROOT/home/.decepticon/workspace/eng\nDECEPTICON_HOST_OS=linux\nDECEPTICON_LITELLM_USER=10001:10001\nDECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1\nDECEPTICON_OPENSHELL_ENDPOINT=openshell-gateway:8080\nDECEPTICON_OPSCONTROL_SOCK_HOST=$ROOT/home/.decepticon/run/ops.sock\nDECEPTICON_RUNTIME_ENGAGEMENT=eng\nDECEPTICON_STACK_NAME=\nDECEPTICON_STARTUP_TIMEOUT_SECONDS=600\nGROK_AUTH_VOLUME=/dev/null\nHOME=$ROOT/home\nOPENSHELL_COMPUTE_SOCK=/var/run/docker.sock\nOPENSHELL_DATA_DIR=/var/lib/openshell\nOPENSHELL_GATEWAY_TOML=$ROOT/home/.decepticon/openshell-gateway.toml\nOPENSHELL_GATEWAY_USER=0\nOPENSHELL_GATEWAY_USERNS=host\nOPENSHELL_PODMAN_SOCKET=\nPATH=$ROOT/bin\nTERM=dumb\nTMPDIR=$ROOT/tmp\n",
+    "home/.decepticon/.env": "600 DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n\n# --- Backfilled by `decepticon start` (new keys from this release) ---\nOPENAI_API_KEY=your-openai-key-here\nGEMINI_API_KEY=your-gemini-key-here\nMINIMAX_API_KEY=your-minimax-key-here\nOPENROUTER_API_KEY=your-openrouter-key-here\nNVIDIA_API_KEY=your-nvidia-key-here\nDEEPSEEK_API_KEY=your-deepseek-key-here\nXAI_API_KEY=your-xai-key-here\nMISTRAL_API_KEY=your-mistral-key-here\nGROQ_API_KEY=your-groq-key-here\nTOGETHER_API_KEY=your-together-key-here\nFIREWORKS_API_KEY=your-fireworks-key-here\nCOHERE_API_KEY=your-cohere-key-here\nMOONSHOT_API_KEY=your-moonshot-key-here\nZAI_API_KEY=your-zai-key-here\nDASHSCOPE_API_KEY=your-dashscope-key-here\nGITHUB_TOKEN=your-github-token-here\nAWS_ACCESS_KEY_ID=your-aws-access-key-here\nAWS_SECRET_ACCESS_KEY=your-aws-secret-key-here\nAWS_REGION=us-east-1\nAWS_REGION_NAME=us-east-1\nGOOGLE_APPLICATION_CREDENTIALS=your-gcp-service-account-path-here\nVERTEXAI_PROJECT=your-gcp-project-id-here\nVERTEXAI_LOCATION=us-central1\nAZURE_API_KEY=your-azure-key-here\nAZURE_API_BASE=your-azure-endpoint-here\nAZURE_API_VERSION=2024-08-01-preview\nDECEPTICON_AUTH_CLAUDE_CODE=false\nDECEPTICON_AUTH_CHATGPT=false\nBENCHMARK_MODE=\nLANGSMITH_TRACING=false\nLANGSMITH_API_KEY=your-langsmith-key-here\nLANGSMITH_PROJECT=decepticon\nDECEPTICON_TELEMETRY=off\nDECEPTICON_TELEMETRY_ENDPOINT=https://decepticon-telemetry-gateway.purpleailab.workers.dev/v1/telemetry\nDECEPTICON_LANGUAGE=en\n\nDECEPTICON_HOME=$ROOT/home/.decepticon\n\nDECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1\nDECEPTICON_LITELLM_USER=10001:10001\nDECEPTICON_HOST_OS=linux",
+    "home/.decepticon/.env.bak": "600 DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/.migrations.json": "600 {\n  \"telemetry-hold-2026-12\": \"acked\"\n}",
+    "home/.decepticon/docker-compose.opscontrol.yml": "644 # docker-compose.opscontrol.yml — LAUNCHER-MANAGED runtime overlay (ADR-0006).\n# Do NOT hand-edit. The launcher rewrites this file on every `decepticon start`\n# (cmd/infracontrol/supervisor.go:writeComposeOverlay) so any manual edits are\n# erased on the next boot.\n#\n# DECEPTICON_OPSCONTROL_SOCK_HOST is REQUIRED at compose interpolation\n# time. There is no '/dev/null' fallback: a missing socket path means\n# the daemon wiring is broken, and we'd rather fail at boot than mount\n# a character device into the container and surface ECONNREFUSED\n# mid-engagement. EnsureRunning (and compose.go's ArgsFor) only attach\n# this overlay once the env var is exported and non-empty, so that\n# guarantee lives at the call site, not in the mount syntax below.\n\nservices:\n  langgraph:\n    volumes:\n      - ${DECEPTICON_OPSCONTROL_SOCK_HOST}:/var/run/decepticon-ops.sock\n",
+    "home/.decepticon/langgraph": "700 dir",
+    "home/.decepticon/openshell-gateway.toml": "600 # OpenShell gateway — Docker compute driver. Rendered by the launcher\n# (internal/openshell): /var/lib/openshell is replaced with the gateway data dir and\n# true with true only under the explicit local-dev\n# opt-in DECEPTICON_OPENSHELL_ALLOW_UNAUTHENTICATED=1 (default false).\n[openshell]\nversion = 2\n\n[openshell.gateway]\nbind_address        = \"0.0.0.0:8080\"\nhealth_bind_address = \"0.0.0.0:8081\"\nlog_level           = \"info\"\ncompute_driver      = \"docker\"\ndisable_tls         = true\n\n[openshell.gateway.auth]\nallow_unauthenticated_users = true\n\n[openshell.gateway.gateway_jwt]\nsigning_key_path = \"/var/lib/openshell/tls/jwt/signing.pem\"\npublic_key_path  = \"/var/lib/openshell/tls/jwt/public.pem\"\nkid_path         = \"/var/lib/openshell/tls/jwt/kid\"\ngateway_id       = \"decepticon-gateway\"\n\n[openshell.drivers.docker]\ndefault_image         = \"ghcr.io/bittersecurity/decepticon-sandbox:latest\"\nsandbox_runtime_image = \"quay.io/ai-openshell/sandbox:0.1.12\"\nsupervisor_image      = \"quay.io/ai-openshell/supervisor:0.1.12\"\nimage_pull_policy     = \"if_not_present\"\nsandbox_label         = \"decepticon\"\napp_armor_profile     = \"Unconfined\"\n",
+    "home/.decepticon/run": "700 dir",
+    "home/.decepticon/run/engagement-workspaces": "700 dir",
+    "home/.decepticon/run/engagement-workspaces/eng": "600 $ROOT/home/.decepticon/workspace/eng",
+    "home/.decepticon/run/ops.sock": "666 ?",
+    "home/.decepticon/run/opscontrol.pid": "600 ?",
+    "home/.decepticon/run/opscontrol.pid.log": "600 ?",
+    "home/.decepticon/telemetry": "755 dir",
+    "home/.decepticon/workspace/eng/plan": "700 dir",
+    "home/.decepticon/workspace/eng/plan/.started": "600 $TIME\n"
+   },
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "serve a terminal without a desktop model",
+   "args": [
+    "serve",
+    "--engagement",
+    "eng"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_AUTH_PRIORITY=anthropic_api\nDECEPTICON_MODEL_PROFILE=eco\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\nLITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nLITELLM_SALT_KEY=sk-salt-7c6b5a4d3e2f\nPOSTGRES_PASSWORD=x9k2m4p7q1\nNEO4J_PASSWORD=n8v7c6x5z4\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\nLANGGRAPH_PORT=$PORT\nAUTO_UPDATE=false\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/note.txt": "x"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\ncase \"$*\" in\n  *\" run \"*) printf 'docker, sorted:\\n' >> \"$ROOT/calls\"; printf '  %s\\n' \"$@\" | /usr/bin/sort >> \"$ROOT/calls\"; :;;\n  *) printf 'docker %s\\n' \"$*\" >> \"$ROOT/calls\";;\nesac\ncase \"$*\" in\n  *\" up \"*) /usr/bin/env | /usr/bin/sort | /usr/bin/grep -v '^_=\\|^PWD=\\|^OLDPWD=\\|^SHLVL=' > \"$ROOT/environment\"; :;;\n  \"compose version\") :;;\n  *.Mounts*) echo 'true [{\"Type\":\"bind\",\"Source\":\"$ROOT/home/.decepticon/workspace/eng\",\"Destination\":\"/workspace\",\"RW\":true}]';;\nesac\nexit 0\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     "{\"ok\":true}"
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\",\"assistant_id\":\"a\"}]"
+    ]
+   ],
+   "env": {
+    "DECEPTICON_DESKTOP_RUN_ID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "DECEPTICON_DESKTOP_WORKSPACE_ID": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "DECEPTICON_DESKTOP_ENGAGEMENT_ID": "cccccccccccccccccccccccccccccccc",
+    "DECEPTICON_DESKTOP_TERMINAL_NONCE": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ owned terminal registration requires Desktop service startup\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
    "name": "serve with a missing browser descriptor",
    "args": [
     "serve",

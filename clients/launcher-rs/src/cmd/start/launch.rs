@@ -38,7 +38,7 @@ pub fn select_engagement(request: &Request<'_>, env: &Env, home: &Path) -> Resul
 
 /// The asset inventory in the stack's own Postgres, which Compose publishes on
 /// the loopback interface.
-fn inventory_dsn(env: &Env) -> String {
+pub(super) fn inventory_dsn(env: &Env) -> String {
     let configured = config::get(env, "POSTGRES_PORT", "");
     let port = match configured.trim().parse::<i64>() {
         // No address has such a port, so there is no inventory to ask.

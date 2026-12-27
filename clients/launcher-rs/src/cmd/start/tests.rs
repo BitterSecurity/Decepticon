@@ -2,16 +2,20 @@ use std::cell::Cell;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
+use super::Mode;
 use super::credentials::{EMPTY_CREDENTIAL_FILE, mount_fallback};
-use super::launch::{RUNTIME_ENGAGEMENT, bind_runtime_engagement};
+use super::launch::{RUNTIME_ENGAGEMENT, bind_runtime_engagement, inventory_dsn};
+use super::request::Request;
 use super::services::wait_until_ready;
 use super::settings::{
-    check_default_credentials, ensure_openshell_loopback_opt_in, persist_host_os,
+    check_default_credentials, ensure_openshell_loopback_opt_in, is_missing, persist_host_os,
 };
 use super::updates::check_with;
 use crate::cmd::compose_probe::check_compose_version;
 use crate::cmd::desktop_runtime::parse_desktop_runtime;
 use crate::cmd::onboard::system_check;
+use crate::cmd::testing::desktop_env;
+use crate::cobra::Invocation;
 use crate::internal::compose::Compose;
 use crate::internal::config::{self, Env};
 use crate::internal::infracontrol::litellm_runtime_user_for;
@@ -74,6 +78,54 @@ fn windows_does_not_follow_a_link() {
     std::fs::write(&target, "").unwrap();
     std::os::unix::fs::symlink(&target, home.path().join(EMPTY_CREDENTIAL_FILE)).unwrap();
     assert!(mount_fallback("windows", home.path()).is_err());
+}
+
+#[test]
+fn windows_takes_no_empty_file_that_is_not_regular() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().join(EMPTY_CREDENTIAL_FILE);
+    let _socket = std::os::unix::net::UnixListener::bind(path).unwrap();
+    assert!(mount_fallback("windows", home.path()).is_err());
+}
+
+#[test]
+fn only_an_absent_file_is_missing() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().join("docker-compose.yml");
+    assert!(is_missing(&path));
+    // Following a link to itself fails, but there is something.
+    std::os::unix::fs::symlink(&path, &path).unwrap();
+    assert!(!is_missing(&path));
+}
+
+#[test]
+fn an_existing_engagement_starts_without_an_update() {
+    let _env = desktop_env(&[] as &[(&str, &str)]);
+    let root = crate::cmd::root::command();
+    let call = Invocation::of(&root, &["start"]);
+    for (engagement, skips) in [("", false), ("eng", true)] {
+        let mode = Mode {
+            engagement,
+            ..Mode::default()
+        };
+        let request = Request::read(&call, &[], &mode).unwrap();
+        assert_eq!(request.skip_update, skips, "{engagement:?}");
+    }
+}
+
+#[test]
+fn the_inventory_is_on_the_published_port() {
+    for (port, used) in [
+        ("", "5432"),
+        (" 6000 ", "6000"),
+        ("x", "5432"),
+        ("-1", "5432"),
+    ] {
+        let dsn = inventory_dsn(&env([("POSTGRES_PORT", port), ("POSTGRES_PASSWORD", "pw")]));
+        let expected = format!("postgres://decepticon:pw@127.0.0.1:{used}/litellm?");
+        assert!(dsn.starts_with(&expected), "{port:?}: {dsn}");
+    }
+    assert_eq!(inventory_dsn(&env([("POSTGRES_PORT", "65536")])), "");
 }
 
 #[test]

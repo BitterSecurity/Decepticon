@@ -5,7 +5,7 @@ use super::steps::STEPS;
 use super::*;
 use crate::internal::platform::testenv::TestEnv;
 use crate::internal::ui::form::{self, Field as _, Value};
-use crate::internal::ui::tea::{Key, Msg};
+use crate::internal::ui::tea::{Cmd, Key, Msg};
 
 const REAL_KEY: &str = "sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 
@@ -184,6 +184,48 @@ fn nothing_is_written_before_the_wizard_ends() {
     let call = Invocation::of(&root, &["onboard"]);
     crate::cmd::legacy_credentials::ensure_bhce_for_command(&call);
     assert_eq!(std::fs::read_to_string(path).unwrap(), original);
+}
+
+/// Runs what the form asks for, except what only a terminal can answer.
+fn perform(wizard: &mut form::Form, command: Cmd) {
+    match command {
+        Cmd::Send(msg) => {
+            let next = wizard.update(&msg);
+            perform(wizard, next);
+        }
+        Cmd::Batch(commands) => commands.into_iter().for_each(|next| perform(wizard, next)),
+        _ => {}
+    }
+}
+
+#[test]
+fn only_the_selected_methods_are_asked_for_and_no_key_is_shown() {
+    let answers = Answers::new(None);
+    answers.methods.set(vec!["anthropic_api"]);
+    answers.text("ANTHROPIC_API_KEY").set(REAL_KEY.to_owned());
+    let ollama = crate::cmd::ollama_models::OllamaProbe::default();
+    let mut wizard = super::form::build(&SystemInfo::default(), &answers, &ollama);
+    let start = wizard.init();
+    perform(&mut wizard, start);
+    let size = Msg::WindowSize {
+        width: 100,
+        height: 60,
+    };
+    wizard.update(&size);
+    let mut pages = Vec::new();
+    // An empty view ends the wizard.
+    while pages.last().is_none_or(|page: &String| !page.is_empty()) {
+        assert!(pages.len() < 20, "the wizard does not end");
+        pages.push(wizard.view());
+        let enter = wizard.update(&Msg::Key(Key::named("enter")));
+        perform(&mut wizard, enter);
+    }
+    let asked = pages.iter().filter(|page| page.contains("2 / 5"));
+    assert_eq!(asked.count(), 1, "{pages:#?}");
+    let hidden = "*".repeat(REAL_KEY.len());
+    assert!(pages.iter().any(|page| page.contains(&hidden)));
+    assert!(pages.iter().all(|page| !page.contains(&REAL_KEY[13..])));
+    assert_eq!(answers.text("ANTHROPIC_API_KEY").get(), REAL_KEY);
 }
 
 fn stored(telemetry: &str) -> Value<&'static str> {

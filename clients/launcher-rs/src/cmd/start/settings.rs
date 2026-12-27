@@ -114,7 +114,7 @@ fn restore_config_files(env: &Env, home: &Path) -> Result<()> {
 }
 
 /// Unlike an unreadable file, which stays.
-fn is_missing(path: &Path) -> bool {
+pub(super) fn is_missing(path: &Path) -> bool {
     std::fs::metadata(path).is_err_and(|err| err.kind() == std::io::ErrorKind::NotFound)
 }
 

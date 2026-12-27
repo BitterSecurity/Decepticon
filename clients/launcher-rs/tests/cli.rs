@@ -9,14 +9,29 @@ use serde::Deserialize;
 #[derive(Debug, PartialEq, Deserialize)]
 struct Case {
     args: Vec<String>,
-    code: i32,
+    code: Option<i32>,
     stdout: String,
     stderr: String,
 }
 
+/// The setup wizard asks forever once its input has ended. A mistake that leads
+/// there must not fill the memory, so the system stops the launcher.
+#[cfg(unix)]
+fn launcher() -> Command {
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", "ulimit -t 5; exec \"$0\" \"$@\""]);
+    command.arg(env!("CARGO_BIN_EXE_decepticon"));
+    command
+}
+
+#[cfg(not(unix))]
+fn launcher() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_decepticon"))
+}
+
 fn run(args: &[String]) -> Case {
     let home = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_decepticon"))
+    let output = launcher()
         .args(args)
         .env_clear()
         .env("HOME", home.path())
@@ -28,7 +43,8 @@ fn run(args: &[String]) -> Case {
         .unwrap();
     Case {
         args: args.to_vec(),
-        code: output.status.code().unwrap(),
+        // None, and so different from every recorded run, after a signal.
+        code: output.status.code(),
         stdout: String::from_utf8(output.stdout).unwrap(),
         stderr: String::from_utf8(output.stderr).unwrap(),
     }

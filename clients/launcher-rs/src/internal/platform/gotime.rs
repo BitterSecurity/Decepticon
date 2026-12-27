@@ -22,11 +22,10 @@ pub fn parse_rfc3339(text: &str) -> Option<DateTime<Utc>> {
         part.parse().ok()
     };
     let year = i32::try_from(number(1)?).ok()?;
-    let second = Some(number(6)?).filter(|second| *second < 60)?;
     let digits = parts.get(7).map_or("", |part| part.as_str());
     let nanosecond = format!("{digits:0<9}").get(..9)?.parse().ok()?;
     let time = NaiveDate::from_ymd_opt(year, number(2)?, number(3)?)?
-        .and_hms_nano_opt(number(4)?, number(5)?, second, nanosecond)?
+        .and_hms_nano_opt(number(4)?, number(5)?, number(6)?, nanosecond)?
         .and_utc();
     let (hours, minutes) = (number(9)?, number(10)?);
     if hours > 24 || minutes > 60 {

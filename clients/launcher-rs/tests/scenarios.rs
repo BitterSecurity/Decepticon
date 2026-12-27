@@ -255,7 +255,11 @@ fn run(setup: Setup) -> Outcome {
     let mut before = Files::new();
     list(root, root, &launcher, &mut before);
 
-    let mut child = Command::new(root.join(&launcher))
+    // The setup wizard asks forever once its input has ended. The limit on
+    // processor time keeps such a mistake from filling the memory.
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "ulimit -t 20; exec \"$0\" \"$@\""])
+        .arg(root.join(&launcher))
         .args(setup.args.iter().map(|arg| fill(arg)))
         .current_dir(root)
         .env_clear()

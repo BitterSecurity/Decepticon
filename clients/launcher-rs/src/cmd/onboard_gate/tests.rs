@@ -143,6 +143,18 @@ fn a_selected_ollama_has_to_serve_a_model_that_calls_tools() {
 }
 
 #[test]
+fn a_local_server_that_does_not_work_blocks_and_gives_no_warning() {
+    let settings = env(&[("ANTHROPIC_API_KEY", REAL_KEY)]);
+    let silent = OllamaProbe::default();
+    let verdict = judge(GateInput {
+        ollama_probe: Some(&silent),
+        ..input(&["anthropic_api", "ollama_local"], &settings)
+    });
+    assert_eq!(verdict.problems.len(), 1);
+    assert_eq!(verdict.warnings, [""; 0]);
+}
+
+#[test]
 fn only_a_rejected_key_of_an_endpoint_blocks() {
     let settings = env(&[
         ("CUSTOM_OPENAI_API_BASE", "https://gateway.internal.corp/v1"),
