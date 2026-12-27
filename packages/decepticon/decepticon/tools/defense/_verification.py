@@ -95,6 +95,25 @@ def _finding_records(workspace: Path) -> list[tuple[str, str]]:
     return records
 
 
+def _is_finding_artifact(artifact: dict[str, Any]) -> bool:
+    draft = artifact.get("draft")
+    return isinstance(draft, dict) and str(draft.get("kind") or "") == "finding"
+
+
+def _artifact_identifiers(artifact: dict[str, Any]) -> set[str]:
+    draft = artifact.get("draft") or {}
+    number = artifact.get("number")
+    path = str(artifact.get("path") or artifact.get("current_path") or "")
+    return {
+        str(draft.get("slug", "")) if isinstance(draft, dict) else "",
+        f"FIND-{number:03d}" if isinstance(number, int) else "",
+        path,
+        Path(path).name if path else "",
+        Path(path).stem if path else "",
+        *[str(alias) for alias in artifact.get("aliases") or []],
+    }
+
+
 def _registry_finding_ids(workspace: Path, tokens: set[str]) -> list[str]:
     registry_path = workspace / "plan" / "artifact-registry.json"
     if not registry_path.is_file():
@@ -108,22 +127,14 @@ def _registry_finding_ids(workspace: Path, tokens: set[str]) -> list[str]:
         return []
     matched: list[str] = []
     for artifact in artifacts.values():
-        if not isinstance(artifact, dict):
+        if not isinstance(artifact, dict) or not _is_finding_artifact(artifact):
             continue
         draft = artifact.get("draft") or {}
         number = artifact.get("number")
-        path = str(artifact.get("path") or artifact.get("current_path") or "")
-        candidates = {
-            str(draft.get("slug", "")),
-            f"FIND-{number:03d}" if isinstance(number, int) else "",
-            path,
-            Path(path).name if path else "",
-            Path(path).stem if path else "",
-            *[str(alias) for alias in artifact.get("aliases") or []],
-        }
         metadata = draft.get("metadata") if isinstance(draft, dict) else None
-        blob = json.dumps(artifact, default=str)
-        if tokens & {item for item in candidates if item} or any(token in blob for token in tokens):
+        # Exact identifier matches only: a token merely mentioned somewhere
+        # in a non-finding artifact must not supply a FIND-* identity.
+        if tokens & {item for item in _artifact_identifiers(artifact) if item}:
             if isinstance(number, int):
                 matched.append(f"FIND-{number:03d}")
             elif isinstance(metadata, dict) and str(metadata.get("id", "")).startswith("FIND-"):
@@ -149,9 +160,8 @@ def canonical_finding_id(finding: Node, workspace: Path | None = None) -> str:
     unique = list(dict.fromkeys(item for item in matched if _SAFE_FINDING_ID.match(item)))
     if len(unique) == 1:
         return unique[0]
-    records = _finding_records(resolved)
-    if not unique and len(records) == 1 and _SAFE_FINDING_ID.match(records[0][0]):
-        return records[0][0]
+    # No single-record fallback: resolving to the workspace's only finding
+    # file would let an unrelated finding inherit that file's verdict.
     return hint
 
 
@@ -196,20 +206,10 @@ def _verdict_from_registry(workspace: Path, canonical_id: str) -> str | None:
     if not isinstance(artifacts, dict):
         return None
     for artifact in artifacts.values():
-        if not isinstance(artifact, dict):
+        if not isinstance(artifact, dict) or not _is_finding_artifact(artifact):
             continue
         draft = artifact.get("draft") or {}
-        number = artifact.get("number")
-        path = str(artifact.get("path") or artifact.get("current_path") or "")
-        candidates = {
-            str(draft.get("slug", "")),
-            f"FIND-{number:03d}" if isinstance(number, int) else "",
-            path,
-            Path(path).name if path else "",
-            Path(path).stem if path else "",
-            *[str(alias) for alias in artifact.get("aliases") or []],
-        }
-        if canonical_id not in candidates:
+        if canonical_id not in _artifact_identifiers(artifact):
             continue
         metadata = draft.get("metadata") or {}
         status = metadata.get("verification_status") if isinstance(metadata, dict) else None

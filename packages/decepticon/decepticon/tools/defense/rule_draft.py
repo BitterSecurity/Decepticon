@@ -37,10 +37,21 @@ _LOGS_SOURCES_BY_TECHNIQUE: dict[str, dict[str, str]] = {
     "T1486": {"product": "windows", "category": "file_event"},
 }
 
-# Attacker-side observables only. Generic target-asset fields (url, ip,
-# user, domain) are scanner-recorded target identifiers: copying them into
-# a selection matches the target rather than the attack and leaks target
-# identifiers into the SIEM, so they are deliberately not accepted here.
+# Attacker-side observables only, allowlisted per logsource category. A
+# denylist misses spellings such as DestinationIp / TargetUserName /
+# DestinationHostname / c-uri, which are usually scanner-recorded target
+# identifiers: copying them into a selection matches the target rather
+# than the attack and leaks target identifiers into the SIEM. Fields are
+# also checked against the chosen logsource, so e.g. a file_event rule
+# cannot select on CommandLine (it would never fire).
+_CATEGORY_FIELDS: dict[str, frozenset[str]] = {
+    "process_creation": frozenset(
+        {"Image", "OriginalFileName", "CommandLine", "ParentImage", "ParentCommandLine", "Hashes"}
+    ),
+    "file_event": frozenset({"TargetFilename", "SourceImage", "TargetObject", "Hashes"}),
+}
+_ALL_CATEGORY_FIELDS = frozenset().union(*_CATEGORY_FIELDS.values())
+
 _FLAT_INDICATOR_FIELDS: dict[str, tuple[str, str]] = {
     "command_line": ("CommandLine", "contains"),
     "process_name": ("Image", "endswith"),
@@ -49,11 +60,6 @@ _FLAT_INDICATOR_FIELDS: dict[str, tuple[str, str]] = {
     "filename": ("TargetFilename", "endswith"),
     "sha256": ("Hashes", "contains"),
 }
-
-# Target-asset identifiers. Scanner findings often record these as the
-# host, account, or URL under test; a Sigma selection on them matches the
-# target rather than the attack.
-_TARGET_ASSET_FIELDS = frozenset({"url", "domain", "ip", "ip_address", "user"})
 
 _INDICATOR_CONTAINER_KEYS = ("indicators", "iocs", "evidence_indicators")
 _SUPPORTED_MODIFIERS = frozenset({"", "equals", "contains", "startswith", "endswith"})
@@ -155,7 +161,9 @@ def _as_mapping(raw: Any) -> dict[str, Any] | None:
     return None
 
 
-def _collect_indicators(sources: list[dict[str, Any]]) -> tuple[dict[str, Any], list[str]]:
+def _collect_indicators(
+    sources: list[dict[str, Any]], allowed_fields: frozenset[str], category_label: str
+) -> tuple[dict[str, Any], list[str]]:
     selection: dict[str, Any] = {}
     reasons: list[str] = []
 
@@ -173,13 +181,14 @@ def _collect_indicators(sources: list[dict[str, Any]]) -> tuple[dict[str, Any], 
                     continue
                 field_name = field.strip()
                 base_field, _, modifier = field_name.partition("|")
-                if base_field.strip().lower() in _TARGET_ASSET_FIELDS:
-                    reasons.append(
-                        f"target-asset field is not an attacker-side observable: {field_name}"
-                    )
-                    continue
                 if modifier not in _SUPPORTED_MODIFIERS:
                     reasons.append(f"unsupported Sigma modifier in indicator field: {field_name}")
+                    continue
+                if base_field.strip() not in allowed_fields:
+                    reasons.append(
+                        "indicator field is not an allowlisted attacker-side observable "
+                        f"for logsource category {category_label}: {field_name}"
+                    )
                     continue
                 normalized = _normalize_indicator_value(value)
                 if normalized is None:
@@ -190,6 +199,12 @@ def _collect_indicators(sources: list[dict[str, Any]]) -> tuple[dict[str, Any], 
         for flat_key, (field, modifier) in _FLAT_INDICATOR_FIELDS.items():
             raw = props.get(flat_key)
             if raw is None:
+                continue
+            if field not in allowed_fields:
+                reasons.append(
+                    f"indicator field is not valid for logsource category {category_label}: "
+                    f"{flat_key} ({field})"
+                )
                 continue
             key = f"{field}|{modifier}" if modifier else field
             normalized = _normalize_indicator_value(raw)
@@ -238,15 +253,6 @@ def _logsource(
     return base, []
 
 
-def _first_text(sources: list[dict[str, Any]], keys: tuple[str, ...]) -> str:
-    for props in sources:
-        for key in keys:
-            value = props.get(key)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-    return ""
-
-
 def build_rule_draft(
     graph: KnowledgeGraph,
     finding_id: str,
@@ -285,18 +291,15 @@ def build_rule_draft(
         }
 
     sources = list(_prop_sources(graph, finding))
-    title = (finding.label or "").strip() or _first_text(sources, ("title",))
-    if not title:
-        return {
-            "error": "cannot_draft",
-            "status": "cannot_draft",
-            "finding_id": finding.id,
-            "reasons": ["missing finding title"],
-        }
+    # Fixed template title: finding labels often contain the target URL or
+    # host, which must not leak into the rule (same reason as description).
+    title = f"Detection draft for finding {finding.id}"
 
-    selection, reasons = _collect_indicators(sources)
     techniques = _techniques(sources)
     logsource, logsource_reasons = _logsource(sources, techniques, logsource_service)
+    category = logsource.get("category") if logsource else None
+    allowed_fields = _CATEGORY_FIELDS.get(category or "", _ALL_CATEGORY_FIELDS)
+    selection, reasons = _collect_indicators(sources, allowed_fields, category or "unspecified")
     reasons.extend(logsource_reasons)
     if reasons:
         return {
@@ -380,8 +383,10 @@ def draft_detection_rule(finding_id: str, logsource_service: str = "") -> str:
     ``iocs`` / ``evidence_indicators`` mapping uses Sigma field names and
     modifiers directly, or attacker-side flat fields ``command_line``,
     ``process_name``, ``image``, ``file_name``, ``filename`` and ``sha256``
-    may be used. Target-asset fields ``url``, ``domain``, ``ip`` and
-    ``user`` are rejected.
+    may be used. Indicator fields are allowlisted per logsource category
+    (``process_creation`` / ``file_event``); any other field — including
+    target-asset spellings such as ``url``, ``DestinationIp`` or
+    ``TargetUserName`` — is rejected.
 
     Missing indicators, a finding without a canonical verified verdict or
     PoC validated+output_hash lineage, or an unknown logsource

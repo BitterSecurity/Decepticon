@@ -59,7 +59,7 @@ def test_drafts_sigma_yaml_with_lineage_and_round_trips_converters(
     assert json.loads(lines[0].split("lineage:", 1)[1])["finding_id"] == finding.id
 
     rule = yaml.safe_load(text)
-    assert rule["title"] == "PowerShell download cradle"
+    assert rule["title"] == f"Detection draft for finding {finding.id}"
     assert rule["logsource"] == {"product": "windows", "category": "process_creation"}
     assert rule["detection"]["condition"] == "selection"
     assert rule["detection"]["selection"]["Image|endswith"] == "\\powershell.exe"
@@ -418,7 +418,9 @@ def test_indicator_mapping_rejects_target_asset_fields() -> None:
     result = build_rule_draft(graph, finding.id)
 
     assert result["error"] == "cannot_draft"
-    assert any("target-asset field" in reason for reason in result["reasons"])
+    assert any(
+        "not an allowlisted attacker-side observable" in reason for reason in result["reasons"]
+    )
 
 
 def test_target_asset_fields_alone_do_not_draft() -> None:
@@ -439,6 +441,66 @@ def test_target_asset_fields_alone_do_not_draft() -> None:
 
     assert result["error"] == "cannot_draft"
     assert any("no evidence indicators" in reason for reason in result["reasons"])
+
+
+def test_indicator_allowlist_rejects_target_spellings() -> None:
+    # Denylist misses: these spellings are target identifiers in scanner
+    # findings and must not reach a rule via the indicator mapping.
+    for field in ("DestinationIp", "TargetUserName", "DestinationHostname", "c-uri"):
+        graph, finding = _indicators_finding(indicators={field: "192.0.2.10"})
+        result = build_rule_draft(graph, finding.id)
+        assert result["error"] == "cannot_draft", field
+        assert any(field in reason for reason in result["reasons"]), field
+
+
+def test_fields_are_checked_against_logsource_category() -> None:
+    # T1486 defaults to file_event; CommandLine would never fire there.
+    graph, finding = _indicators_finding(
+        technique="T1486",
+        indicators={"CommandLine|contains": "Invoke-WebRequest"},
+    )
+    result = build_rule_draft(graph, finding.id)
+    assert result["error"] == "cannot_draft"
+    assert any("CommandLine" in reason for reason in result["reasons"])
+
+    # The same field is valid under the process_creation default (T1059.001).
+    graph2, finding2 = _indicators_finding(indicators={"CommandLine|contains": "Invoke-WebRequest"})
+    assert build_rule_draft(graph2, finding2.id)["status"] == "drafted"
+
+
+def test_title_does_not_copy_finding_label() -> None:
+    graph, finding = _graph_with_finding(
+        "PowerShell cradle at https://login.example.com/admin from 192.0.2.10",
+        key="FIND-RULE-TITLE",
+        severity="high",
+        technique="T1059.001",
+        indicators={"CommandLine|contains": "Invoke-WebRequest"},
+        validated=True,
+        output_hash="output-hash-1",
+    )
+
+    result = build_rule_draft(graph, finding.id)
+
+    assert result["status"] == "drafted"
+    assert "login.example.com" not in result["rule"]["title"]
+    assert "192.0.2.10" not in result["rule"]["title"]
+    assert result["rule"]["title"] == f"Detection draft for finding {finding.id}"
+
+
+def test_unrelated_finding_does_not_inherit_single_verified_file(tmp_path) -> None:
+    findings = tmp_path / "findings"
+    findings.mkdir(parents=True)
+    (findings / "FIND-001.md").write_text(
+        "---\nid: FIND-001\nverification_status: verified\n---\n# Other\n",
+        encoding="utf-8",
+    )
+    graph, finding = _indicators_finding(
+        key="finding::dead99", validated=False, output_hash="dead99"
+    )
+
+    result = build_rule_draft(graph, finding.id, workspace=tmp_path)
+
+    assert result["status"] == "cannot_draft"
 
 
 def test_draft_detection_rule_is_registered_in_defense_tools() -> None:
