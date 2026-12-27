@@ -13,16 +13,21 @@ const MAX_INT_DIGITS: usize = 4300;
 /// Python `json.loads(text)`. Fails with `JSONDecodeError`, `ValueError` for a
 /// too long integer, or `RecursionError`.
 pub(crate) fn loads(text: &str) -> Result<Py, Fail> {
-    let decoder = Decoder { text };
-    if text.starts_with('\u{feff}') {
-        return Err(decoder.error("Unexpected UTF-8 BOM (decode using utf-8-sig)", 0));
+    Decoder {
+        text,
+        repeated_key: None,
     }
-    let (value, end) = decoder.value(decoder.skip_blanks(0), 0)?;
-    let end = decoder.skip_blanks(end);
-    if end != text.len() {
-        return Err(decoder.error("Extra data", end));
+    .document()
+}
+
+/// Like [`loads`], but an object that names a key twice fails with the
+/// exception `kind` as soon as the object ends.
+pub(crate) fn loads_unique(text: &str, kind: &'static str) -> Result<Py, Fail> {
+    Decoder {
+        text,
+        repeated_key: Some(kind),
     }
-    Ok(value)
+    .document()
 }
 
 /// Python `json.loads(data)` for bytes in UTF-8, with or without a BOM.
@@ -48,12 +53,26 @@ pub(crate) fn is_decode_error(error: &Fail) -> bool {
 
 struct Decoder<'a> {
     text: &'a str,
+    /// The exception for a repeated key; without one the last value counts.
+    repeated_key: Option<&'static str>,
 }
 
 /// A decoded value and the byte offset after it.
 type Decoded<T> = Result<(T, usize), Fail>;
 
 impl Decoder<'_> {
+    fn document(&self) -> Result<Py, Fail> {
+        if self.text.starts_with('\u{feff}') {
+            return Err(self.error("Unexpected UTF-8 BOM (decode using utf-8-sig)", 0));
+        }
+        let (value, end) = self.value(self.skip_blanks(0), 0)?;
+        let end = self.skip_blanks(end);
+        if end != self.text.len() {
+            return Err(self.error("Extra data", end));
+        }
+        Ok(value)
+    }
+
     fn error(&self, message: &str, offset: usize) -> Fail {
         let before = &self.text[..offset];
         let line = before.matches('\n').count() + 1;
@@ -190,6 +209,7 @@ impl Decoder<'_> {
 
     fn object(&self, offset: usize, depth: usize) -> Decoded<Py> {
         let mut map = Dict::new();
+        let mut repeated = false;
         let mut next = self.skip_blanks(offset + 1);
         if self.peek(next) == Some(b'}') {
             return Ok((Py::Dict(map), next + 1));
@@ -205,9 +225,14 @@ impl Decoder<'_> {
                 return Err(self.error("Expecting ':' delimiter", colon));
             }
             let (item, end) = self.value(self.skip_blanks(colon + 1), depth + 1)?;
-            map.insert(key, item);
+            repeated |= map.insert(key, item).is_some();
             match self.after_item(end, b'}', "object")? {
-                (true, end) => return Ok((Py::Dict(map), end)),
+                (true, end) => {
+                    return match self.repeated_key.filter(|_| repeated) {
+                        Some(kind) => Err(python_error(kind, "")),
+                        None => Ok((Py::Dict(map), end)),
+                    };
+                }
                 (false, start) => next = start,
             }
         }
@@ -329,6 +354,30 @@ pub(crate) fn one_line(value: &Py, ensure_ascii: bool) -> String {
     )
 }
 
+/// Python `json.dumps(value, sort_keys=True)`.
+pub(crate) fn one_line_sorted(value: &Py) -> String {
+    dump(
+        value,
+        Style {
+            layout: Layout::Spaced,
+            ensure_ascii: true,
+            sort_keys: true,
+        },
+    )
+}
+
+/// Python `json.dumps(value, indent=2, sort_keys=True)`.
+pub(crate) fn indented_sorted(value: &Py) -> String {
+    dump(
+        value,
+        Style {
+            layout: Layout::Indented,
+            ensure_ascii: true,
+            sort_keys: true,
+        },
+    )
+}
+
 /// Python `json.dumps(value, separators=(",", ":"), sort_keys=True)`.
 pub(crate) fn compact_sorted(value: &Py) -> String {
     dump(
@@ -352,30 +401,6 @@ pub(crate) fn request_body(value: &Py) -> Result<String, Fail> {
             sort_keys: false,
         },
     ))
-}
-
-/// Python `json.dumps(value, sort_keys=True)`.
-pub(crate) fn one_line_sorted(value: &Py) -> String {
-    dump(
-        value,
-        Style {
-            layout: Layout::Spaced,
-            ensure_ascii: true,
-            sort_keys: true,
-        },
-    )
-}
-
-/// Python `json.dumps(value, indent=2, sort_keys=True)`.
-pub(crate) fn indented_sorted(value: &Py) -> String {
-    dump(
-        value,
-        Style {
-            layout: Layout::Indented,
-            ensure_ascii: true,
-            sort_keys: true,
-        },
-    )
 }
 
 fn refuse_non_finite(value: &Py) -> Result<(), Fail> {

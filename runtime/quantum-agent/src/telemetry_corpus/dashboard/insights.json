@@ -1,0 +1,87 @@
+[
+ {
+  "name": "Usage · Engagements & installs per day",
+  "description": "Daily distinct engagements (session_id) and installs — adoption & volume.",
+  "query": "SELECT toStartOfDay(timestamp) AS day,\n       count(DISTINCT properties.session_id) AS engagements,\n       count(DISTINCT distinct_id) AS installs\nFROM events WHERE coalesce(toString(properties.session_id),'') != ''\nGROUP BY day ORDER BY day"
+ },
+ {
+  "name": "Usage · Kill-chain reach (engagements per phase)",
+  "description": "How far engagements get — count of distinct engagements that reached each kill-chain phase. The drop-off recon→exfiltration is the usage funnel.",
+  "query": "SELECT phase, engagements_reached FROM (\n  SELECT properties.phase AS phase,\n         count(DISTINCT properties.session_id) AS engagements_reached\n  FROM events WHERE event = 'opplan.update' AND coalesce(toString(properties.phase),'') != ''\n  GROUP BY phase\n) ORDER BY multiIf(phase='recon',1, phase='initial-access',2, phase='post-exploit',3,\n                   phase='c2',4, phase='exfiltration',5, 99)"
+ },
+ {
+  "name": "Usage · Engagement outcome — reached a finding",
+  "description": "Share of engagements that produced at least one validated finding (a proxy for end-to-end success).",
+  "query": "SELECT\n  count(DISTINCT properties.session_id) AS engagements_total,\n  count(DISTINCT if(event='finding.created', properties.session_id, NULL)) AS engagements_with_finding,\n  round(100 * count(DISTINCT if(event='finding.created', properties.session_id, NULL))\n        / nullIf(count(DISTINCT properties.session_id),0), 1) AS pct_with_finding\nFROM events WHERE coalesce(toString(properties.session_id),'') != ''"
+ },
+ {
+  "name": "Usage · Engagement depth (events & tools each)",
+  "description": "Per-engagement activity — total events, distinct tools, max trajectory step. Separates quick scans from deep multi-tool engagements.",
+  "query": "SELECT properties.session_id AS engagement,\n       count() AS events,\n       count(DISTINCT if(event='tool.call', properties.tool, NULL)) AS distinct_tools,\n       max(toInt(coalesce(toString(properties.step),'0'))) AS max_step\nFROM events WHERE coalesce(toString(properties.session_id),'') != ''\nGROUP BY engagement ORDER BY events DESC LIMIT 100"
+ },
+ {
+  "name": "Usage · Power users (engagements per install)",
+  "description": "Engagements per install — one-off trials vs. repeat operators.",
+  "query": "SELECT distinct_id AS install,\n       count(DISTINCT properties.session_id) AS engagements,\n       count() AS events\nFROM events WHERE coalesce(toString(properties.session_id),'') != ''\nGROUP BY install ORDER BY engagements DESC LIMIT 100"
+ },
+ {
+  "name": "Usage · Agent / attack-surface utilization",
+  "description": "Which of the 16 specialists run (recon/web/AD/cloud/exploit…) — a proxy for the attack surfaces users actually target.",
+  "query": "SELECT properties.agent AS agent,\n       count() AS events,\n       count(DISTINCT properties.session_id) AS engagements\nFROM events WHERE coalesce(toString(properties.agent),'') != ''\nGROUP BY agent ORDER BY events DESC"
+ },
+ {
+  "name": "Usage · Model / provider mix",
+  "description": "LLM models powering the agents.",
+  "query": "SELECT properties.model AS model, count() AS llm_calls\nFROM events WHERE event='llm.call' AND coalesce(toString(properties.model),'') != ''\nGROUP BY model ORDER BY llm_calls DESC"
+ },
+ {
+  "name": "Usage · Version & OS adoption",
+  "description": "Installed Decepticon version × OS — upgrade & platform-support signal.",
+  "query": "SELECT properties.decepticon_version AS version, properties.os AS os,\n       count(DISTINCT distinct_id) AS installs\nFROM events GROUP BY version, os ORDER BY installs DESC"
+ },
+ {
+  "name": "Tactics · MITRE ATT&CK techniques",
+  "description": "Techniques attached to validated findings — what users actually achieve.",
+  "query": "SELECT replaceAll(arrayJoin(JSONExtractArrayRaw(\n         coalesce(toString(properties.mitre_techniques),'[]'))),'\"','') AS technique,\n       count() AS findings\nFROM events WHERE event='finding.created'\nGROUP BY technique HAVING technique != '' ORDER BY findings DESC"
+ },
+ {
+  "name": "Tactics · Top tools executed (TTPs)",
+  "description": "Most-run tools — the concrete techniques operators reach for.",
+  "query": "SELECT properties.tool AS tool, count() AS calls,\n       count(DISTINCT properties.session_id) AS engagements\nFROM events WHERE event='tool.call' AND coalesce(toString(properties.tool),'') != ''\nGROUP BY tool ORDER BY calls DESC LIMIT 30"
+ },
+ {
+  "name": "Tactics · Tool failure hotspots (error rate)",
+  "description": "Tools by error rate (≥3 results) — where the harness/tactics break, i.e. where users struggle and what to harden.",
+  "query": "SELECT properties.tool AS tool, count() AS results,\n       countIf(properties.status='error') AS errors,\n       round(100*countIf(properties.status='error')/nullIf(count(),0),1) AS error_pct\nFROM events WHERE event='tool.result' AND coalesce(toString(properties.tool),'') != ''\nGROUP BY tool HAVING results >= 3 ORDER BY error_pct DESC, results DESC LIMIT 30"
+ },
+ {
+  "name": "Tactics · Finding severity distribution",
+  "description": "Severity of validated findings.",
+  "query": "SELECT properties.severity AS severity, count() AS findings\nFROM events WHERE event='finding.created' AND coalesce(toString(properties.severity),'') != ''\nGROUP BY severity\nORDER BY multiIf(severity='critical',1,severity='high',2,severity='medium',3,\n                 severity='low',4,severity='informational',5,99)"
+ },
+ {
+  "name": "Tactics · Vulnerability classes (CWE)",
+  "description": "CWE classes of validated findings — what vuln types users find.",
+  "query": "SELECT replaceAll(arrayJoin(JSONExtractArrayRaw(\n         coalesce(toString(properties.cwe),'[]'))),'\"','') AS cwe,\n       count() AS findings\nFROM events WHERE event='finding.created'\nGROUP BY cwe HAVING cwe != '' ORDER BY findings DESC"
+ },
+ {
+  "name": "Tactics · Purple-team detection rate",
+  "description": "Were findings detected by defenses (purple-team flag)?",
+  "query": "SELECT properties.detected AS detected, count() AS findings\nFROM events WHERE event='finding.created' AND coalesce(toString(properties.detected),'') != ''\nGROUP BY detected"
+ },
+ {
+  "name": "Corpus · Reasoning steps by role over time",
+  "description": "Masked trajectory steps/day split by role (human/agent/tool) — the training corpus accumulating.",
+  "query": "SELECT toStartOfDay(timestamp) AS day, properties.role AS role, count() AS steps\nFROM events WHERE event='trajectory.step' AND coalesce(toString(properties.role),'') != ''\nGROUP BY day, role ORDER BY day, role"
+ },
+ {
+  "name": "Corpus · Reasoning-chain depth per engagement",
+  "description": "Length of the captured reason→act→observe chain per engagement.",
+  "query": "SELECT properties.session_id AS engagement,\n       max(toInt(coalesce(toString(properties.step),'0'))) + 1 AS chain_steps,\n       count() AS captured_steps\nFROM events WHERE event='trajectory.step' AND coalesce(toString(properties.session_id),'') != ''\nGROUP BY engagement ORDER BY chain_steps DESC LIMIT 100"
+ },
+ {
+  "name": "Corpus · Reasoning volume by agent",
+  "description": "Which specialists generate the most reasoning/tool turns in the corpus.",
+  "query": "SELECT properties.agent AS agent, count() AS steps,\n       countIf(properties.role='agent') AS reasoning_turns,\n       countIf(properties.role='tool') AS tool_turns\nFROM events WHERE event='trajectory.step' AND coalesce(toString(properties.agent),'') != ''\nGROUP BY agent ORDER BY steps DESC"
+ }
+]

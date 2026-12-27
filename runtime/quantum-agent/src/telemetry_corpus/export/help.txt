@@ -1,0 +1,11 @@
+usage: telemetry_export_corpus [-h] [--out OUT] [--since-hours SINCE_HOURS]
+                               [--self-test]
+
+Export the masked reasoning corpus from PostHog as JSONL.
+
+options:
+  -h, --help            show this help message and exit
+  --out OUT             output JSONL path (default: stdout)
+  --since-hours SINCE_HOURS
+                        only trajectories newer than N hours
+  --self-test           run the offline grouping check and exit
