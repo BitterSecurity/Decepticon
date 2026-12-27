@@ -81,7 +81,7 @@ approval. A merge alone does not declare a deployment or a release.
 | Item | Decision |
 |---|---|
 | Product scope | The Decepticon OSS backend and embedded engines, their execution, packaging, and data boundaries, and the CLI, TUI, and Tauri desktop that use the same contract. |
-| Clients | The CLI, TUI, MCP, skills, and desktop use the same state, event, and error contract on the Rust backend and Quantum Agent. A conversation- and engagement-centered UX refresh of the TUI and desktop is included, but the single Rust + Quantum runtime migration is closed first. |
+| Clients | The CLI, TUI, MCP, skills, and desktop retain their own implementation stacks and consume the same state, event, and error contract on the Rust backend and Quantum Agent. This migration changes clients only as needed for backend connection and existing behavior. New desktop features follow the verified release candidate. |
 | Runtime target | The Quantum Agent is the single owner of agent execution. Rust is the default path for product execution. |
 | Work priority | Complete the Rust backend and embedded-engine port and the single-runtime switch to the Quantum Agent first. Then record the memory, CPU, disk, elapsed time, idle memory, and idle CPU comparison at the product level and disclose it. Those numbers are not a pass gate. |
 | Data policy | Optional compatibility: preserve the originals and keep existing records readable. Resume is supported only for verified combinations. |
