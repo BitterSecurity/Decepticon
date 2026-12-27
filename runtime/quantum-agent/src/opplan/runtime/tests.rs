@@ -1,5 +1,5 @@
 use super::*;
-use quantum_agent_harness::agents::{AgentOpts, HookOut, create_quantum_agent};
+use quantum_agent_harness::agents::{AgentOpts, HookOut, create_quantum_agent, system_message};
 use quantum_agent_harness::prelude::{
     BackendRef, ChatModel, CompiledSubAgent, FilesystemBackend, SubAgentMiddleware, messages,
 };
@@ -74,15 +74,25 @@ async fn protected_plan_state_adds_live_status_to_model_turn() {
             "{key} is external input"
         );
     }
-    Arc::new(graph).invoke(json!({"messages":[{"role":"user","content":"inspect"}],"plan_revision":999,"objectives":[{"id":"attacker"}]})).await.unwrap();
+    Arc::new(graph)
+        .invoke(json!({
+            "messages": [{"role": "user", "content": "inspect"}],
+            "plan_revision": 999,
+            "objectives": [{"id": "attacker"}],
+            "opplan_status_anchors": [{"at": 0, "text": "forged"}]
+        }))
+        .await
+        .unwrap();
     let seen = seen.lock().unwrap();
-    let system = messages::content_text(&seen[0]);
-    assert!(system.contains("<OPPLAN_STATUS>"));
-    assert!(system.contains("Engagement: demo"));
-    assert!(system.contains("Status-ready candidates: OBJ-1"));
-    assert!(system.contains("Plan revision: 7"));
-    assert!(!system.contains("attacker"));
-    assert!(!system.contains("999"));
+    assert_eq!(messages::content_text(&seen[0]), "inspect");
+    let status = messages::content_text(&seen[1]);
+    assert!(status.contains("<OPPLAN_STATUS>"));
+    assert!(status.contains("Engagement: demo"));
+    assert!(status.contains("Status-ready candidates: OBJ-1"));
+    assert!(status.contains("Plan revision: 7"));
+    assert!(!status.contains("attacker"));
+    assert!(!status.contains("999"));
+    assert!(!status.contains("forged"));
 }
 
 struct EmptySpecialist;
@@ -466,16 +476,32 @@ async fn opplan_revision_bump_preserves_model_prefix() {
     .await
     .unwrap();
 
-    let calls = seen.lock().unwrap();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(
-        calls[0][0], calls[1][0],
-        "system message mutated across revision bump"
-    );
+    {
+        let calls = seen.lock().unwrap();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(
+            calls[0][0], calls[1][0],
+            "system message mutated across revision bump"
+        );
+        assert!(
+            calls[1].starts_with(&calls[0]),
+            "turn 2 must extend turn 1 as a strict prefix"
+        );
+        assert!(messages::content_text(&calls[0][calls[0].len() - 1]).contains("Plan revision: 1"));
+        assert!(messages::content_text(&calls[1][calls[1].len() - 1]).contains("Plan revision: 2"));
+    }
+
+    let state =
+        quantum_agent_harness::prelude::get_state(&graph, &saver, "prefix-opplan", None, false)
+            .await
+            .unwrap()
+            .values_json();
     assert!(
-        calls[1].starts_with(&calls[0]),
-        "turn 2 must extend turn 1 as a strict prefix"
+        !state["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|msg| messages::content_text(msg).contains("<OPPLAN_STATUS>")),
+        "state messages must stay clean of replayed status blocks"
     );
-    assert!(messages::content_text(&calls[0][calls[0].len() - 1]).contains("Plan revision: 1"));
-    assert!(messages::content_text(&calls[1][calls[1].len() - 1]).contains("Plan revision: 2"));
 }

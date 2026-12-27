@@ -2,9 +2,7 @@
 
 use std::sync::Arc;
 
-use quantum_agent_harness::agents::{
-    Fut, HookOut, Middleware, ModelCall, ModelResult, Next, content_blocks, system_message,
-};
+use quantum_agent_harness::agents::{Fut, HookOut, Middleware, ModelCall, ModelResult, Next};
 use quantum_agent_harness::backends::BackendCx;
 use quantum_agent_harness::prelude::{BackendRef, CVal, Channel, Fail, StateKey, messages};
 use serde_json::{Map, Value, json};
@@ -21,7 +19,66 @@ const PROTECTED: &[&str] = &[
     "plan_facts",
     "delegation_failure_events",
     "delegation_failure_handled",
+    "opplan_status_anchors",
 ];
+
+const ANCHORS_KEY: &str = "opplan_status_anchors";
+
+fn render_status_block(
+    state: &Map<String, Value>,
+    max_rows: isize,
+) -> Result<Option<String>, Fail> {
+    let Some(objectives) = state
+        .get("objectives")
+        .and_then(Value::as_array)
+        .filter(|rows| !rows.is_empty())
+    else {
+        return Ok(None);
+    };
+    let typed = objectives
+        .iter()
+        .cloned()
+        .map(serde_json::from_value::<Objective>)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| Fail::Py("ValueError", error.to_string()))?;
+    let facts = state
+        .get("plan_facts")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .map(serde_json::from_value::<PlanFact>)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| Fail::Py("ValueError", error.to_string()))?;
+    let inspection = inspect_plan(&typed, &facts);
+    let text = |key| state.get(key).and_then(Value::as_str).unwrap_or("");
+    let mut block = format_status(
+        objectives,
+        text("engagement_name"),
+        text("threat_profile"),
+        Some(&inspection.status_ready_ids),
+        max_rows,
+    );
+    block.push_str(&format!(
+        "\nPlan revision: {}",
+        state
+            .get("plan_revision")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+    ));
+    if !inspection.issues.is_empty() {
+        block.push_str("\nGraph integrity warnings: ");
+        block.push_str(
+            &inspection
+                .issues
+                .iter()
+                .map(|issue| issue.describe())
+                .collect::<Vec<_>>()
+                .join("; "),
+        );
+    }
+    Ok(Some(block))
+}
 
 fn stable_name_path() -> StateKey {
     Channel::BinOp {
@@ -299,6 +356,7 @@ impl Middleware for OpplanStateMiddleware {
                 "delegation_failure_handled".into(),
                 handled_failures_channel(),
             ),
+            (ANCHORS_KEY.into(), crate::prefix_anchor::channel()),
         ]
     }
 
@@ -306,6 +364,7 @@ impl Middleware for OpplanStateMiddleware {
         vec![
             "delegation_failure_events".into(),
             "delegation_failure_handled".into(),
+            ANCHORS_KEY.into(),
         ]
     }
 
@@ -322,7 +381,20 @@ impl Middleware for OpplanStateMiddleware {
         state: &'a Map<String, Value>,
         ctx: &'a quantum_agent_harness::quantum_agent::runtime::NodeCtx,
     ) -> Fut<'a, Result<HookOut, Fail>> {
-        Box::pin(async move { record_delegation_failures(self.backend.as_ref(), state, ctx).await })
+        Box::pin(async move {
+            if let Some(failure_update) =
+                record_delegation_failures(self.backend.as_ref(), state, ctx).await?
+            {
+                return Ok(Some(failure_update));
+            }
+            let Some(block) = render_status_block(state, self.max_rows)? else {
+                return Ok(None);
+            };
+            Ok(
+                crate::prefix_anchor::record_anchor(state, ANCHORS_KEY, block)
+                    .map(|entry| vec![entry]),
+            )
+        })
     }
 
     fn can_jump_to(&self, hook: &str) -> Vec<&'static str> {
@@ -343,61 +415,16 @@ impl Middleware for OpplanStateMiddleware {
         next: Next<'a>,
     ) -> Fut<'a, Result<ModelResult, Fail>> {
         Box::pin(async move {
-            let Some(objectives) = request
-                .state
-                .get("objectives")
-                .and_then(Value::as_array)
-                .filter(|rows| !rows.is_empty())
-            else {
+            let Some(block) = render_status_block(&request.state, self.max_rows)? else {
                 return next.run(request).await;
             };
-            let typed = objectives
-                .iter()
-                .cloned()
-                .map(serde_json::from_value::<Objective>)
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| Fail::Py("ValueError", error.to_string()))?;
-            let facts = request
-                .state
-                .get("plan_facts")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default()
-                .into_iter()
-                .map(serde_json::from_value::<PlanFact>)
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| Fail::Py("ValueError", error.to_string()))?;
-            let inspection = inspect_plan(&typed, &facts);
-            let text = |key| request.state.get(key).and_then(Value::as_str).unwrap_or("");
-            let mut block = format_status(
-                objectives,
-                text("engagement_name"),
-                text("threat_profile"),
-                Some(&inspection.status_ready_ids),
-                self.max_rows,
+            let replayed = crate::prefix_anchor::replay_anchors(
+                &request.state,
+                &request.messages,
+                ANCHORS_KEY,
+                Some(&block),
             );
-            block.push_str(&format!(
-                "\nPlan revision: {}",
-                request
-                    .state
-                    .get("plan_revision")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0)
-            ));
-            if !inspection.issues.is_empty() {
-                block.push_str("\nGraph integrity warnings: ");
-                block.push_str(
-                    &inspection
-                        .issues
-                        .iter()
-                        .map(|issue| issue.describe())
-                        .collect::<Vec<_>>()
-                        .join("; "),
-                );
-            }
-            let mut blocks = content_blocks(request.system.as_ref());
-            blocks.push(json!({"type":"text","text":format!("\n\n{block}")}));
-            request.system = Some(system_message(json!(blocks)));
+            request.messages = Arc::new(replayed);
             next.run(request).await
         })
     }

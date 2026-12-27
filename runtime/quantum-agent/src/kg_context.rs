@@ -5,13 +5,14 @@ use std::sync::{Arc, OnceLock};
 use quantum_agent_harness::agents::{
     Fut, HookOut, Middleware, ModelCall, ModelResult, Next, content_blocks, system_message,
 };
-use quantum_agent_harness::prelude::{Channel, Fail, NodeCtx, StateKey, messages};
+use quantum_agent_harness::prelude::{Fail, NodeCtx, StateKey, messages};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::injection_detector::neutralize_special_tokens;
 use crate::research::kg_summary::{KgSnapshot, KgSummaryStore};
 
+const ANCHORS_KEY: &str = "kg_context_anchors";
 const DIRTY_REVISION: &str = "dirty";
 const MAX_SUMMARY_CHARS: usize = 12_000;
 const KG_WRITE_TOOLS: &[&str] = &[
@@ -64,7 +65,9 @@ impl KgContextMiddleware {
             return (!updates.is_empty()).then_some(updates);
         };
         let mut updates = Vec::new();
-        if state.get("kg_engagement").and_then(Value::as_str) != Some(engagement) {
+        let engagement_changed =
+            state.get("kg_engagement").and_then(Value::as_str) != Some(engagement);
+        if engagement_changed {
             updates.push(("kg_engagement".into(), json!(engagement)));
         }
         let Ok(revision) = self.reader.revision(engagement).await else {
@@ -76,7 +79,14 @@ impl KgContextMiddleware {
             .get("kg_summary")
             .and_then(Value::as_str)
             .unwrap_or("");
-        if prior_revision == Some(revision.as_str()) && !summary.is_empty() {
+        if !engagement_changed && prior_revision == Some(revision.as_str()) && !summary.is_empty() {
+            if let Some(entry) = crate::prefix_anchor::record_anchor(
+                state,
+                ANCHORS_KEY,
+                bounded_untrusted_summary(summary),
+            ) {
+                updates.push(entry);
+            }
             return (!updates.is_empty()).then_some(updates);
         }
         let Ok(snapshot) = self.reader.snapshot(engagement).await else {
@@ -88,8 +98,19 @@ impl KgContextMiddleware {
             return (!updates.is_empty()).then_some(updates);
         }
         let summary = snapshot.render();
+        let bounded = bounded_untrusted_summary(&summary);
         updates.push(("kg_revision".into(), json!(snapshot.revision)));
         updates.push(("kg_summary".into(), json!(summary)));
+        if engagement_changed {
+            updates.push(crate::prefix_anchor::fresh_anchor(
+                state,
+                ANCHORS_KEY,
+                bounded,
+            ));
+        } else if let Some(entry) = crate::prefix_anchor::record_anchor(state, ANCHORS_KEY, bounded)
+        {
+            updates.push(entry);
+        }
         Some(updates)
     }
 }
@@ -111,6 +132,13 @@ fn clear_values(state: &Map<String, Value>) -> Vec<(String, Value)> {
         {
             updates.push((key.into(), json!("")));
         }
+    }
+    if state
+        .get(ANCHORS_KEY)
+        .and_then(Value::as_array)
+        .is_some_and(|rows| !rows.is_empty())
+    {
+        updates.push((ANCHORS_KEY.into(), json!([])));
     }
     updates
 }
@@ -155,10 +183,11 @@ fn inject_context(request: &mut ModelCall) {
         return;
     };
     let expected_prefix = format!("rev-{engagement}-");
-    if !revision
-        .strip_prefix(&expected_prefix)
-        .is_some_and(|suffix| suffix.parse::<i64>().is_ok())
-    {
+    let valid_revision = revision == DIRTY_REVISION
+        || revision
+            .strip_prefix(&expected_prefix)
+            .is_some_and(|suffix| suffix.parse::<i64>().is_ok());
+    if !valid_revision {
         return;
     }
     let Some(summary) = request
@@ -173,10 +202,14 @@ fn inject_context(request: &mut ModelCall) {
     system_blocks
         .push(json!({"type": "text", "text": KG_POLICY, "cache_control": {"type": "ephemeral"}}));
     request.system = Some(system_message(json!(system_blocks)));
-    let mut model_messages = Vec::with_capacity(request.messages.len() + 1);
-    model_messages.push(messages::human(&bounded_untrusted_summary(summary), None));
-    model_messages.extend(request.messages.iter().cloned());
-    request.messages = Arc::new(model_messages);
+    let fallback = bounded_untrusted_summary(summary);
+    let replayed = crate::prefix_anchor::replay_anchors(
+        &request.state,
+        &request.messages,
+        ANCHORS_KEY,
+        Some(&fallback),
+    );
+    request.messages = Arc::new(replayed);
 }
 
 impl Middleware for KgContextMiddleware {
@@ -185,29 +218,22 @@ impl Middleware for KgContextMiddleware {
     }
 
     fn channels(&self) -> Vec<(String, StateKey)> {
-        ["kg_revision", "kg_summary"]
+        ["kg_revision", "kg_summary", ANCHORS_KEY]
             .into_iter()
-            .map(|key| {
-                (
-                    key.into(),
-                    Channel::BinOp {
-                        reducer: Arc::new(|current, update| {
-                            Ok(if update.to_value().is_null() {
-                                current.clone()
-                            } else {
-                                update.clone()
-                            })
-                        }),
-                        init: None,
-                    }
-                    .into(),
-                )
-            })
+            .map(|key| (key.into(), crate::prefix_anchor::channel()))
             .collect()
     }
 
+    fn private_keys(&self) -> Vec<String> {
+        vec![ANCHORS_KEY.into()]
+    }
+
     fn omit_from_input(&self) -> Vec<String> {
-        vec!["kg_revision".into(), "kg_summary".into()]
+        vec![
+            "kg_revision".into(),
+            "kg_summary".into(),
+            ANCHORS_KEY.into(),
+        ]
     }
 
     fn has_before_agent(&self) -> bool {
