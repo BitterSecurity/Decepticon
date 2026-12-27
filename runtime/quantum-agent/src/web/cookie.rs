@@ -1,4 +1,3 @@
-use base64::Engine;
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Map, Value, json};
@@ -166,14 +165,7 @@ pub fn tool() -> ToolRef {
         "cookie_audit",
         COOKIE_AUDIT_DOC,
         json!({
-            "type": "object",
-            "properties": {
-                "name": {},
-                "value": {},
-                "secure": {},
-                "http_only": {},
-                "same_site": {}
-            }
+            "type": "object"
         }),
         |args, _runtime: ToolRuntime| async move {
             match parse_args(&args) {
@@ -380,14 +372,12 @@ fn b64_utf8(segment: &str) -> Result<String, ()> {
 }
 
 fn b64_decode(input: &str) -> Result<Vec<u8>, ()> {
-    let pad = (4 - (input.chars().count() % 4)) % 4;
-    let mut padded = String::with_capacity(input.len() + pad);
-    padded.push_str(input);
-    for _ in 0..pad {
-        padded.push('=');
+    if !input.is_ascii() {
+        return Err(());
     }
-    let mut filtered = Vec::with_capacity(padded.len());
-    for byte in padded.bytes() {
+    let pad = (4 - (input.len() % 4)) % 4;
+    let mut filtered = Vec::with_capacity(input.len() + pad);
+    for byte in input.bytes().chain(std::iter::repeat_n(b'=', pad)) {
         let mapped = match byte {
             b'-' => b'+',
             b'_' => b'/',
@@ -397,9 +387,61 @@ fn b64_decode(input: &str) -> Result<Vec<u8>, ()> {
             filtered.push(mapped);
         }
     }
-    base64::engine::general_purpose::STANDARD
-        .decode(filtered)
-        .map_err(|_| ())
+    decode_base64(&filtered)
+}
+
+fn b64_value(byte: u8) -> Option<u8> {
+    match byte {
+        b'A'..=b'Z' => Some(byte - b'A'),
+        b'a'..=b'z' => Some(byte - b'a' + 26),
+        b'0'..=b'9' => Some(byte - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    }
+}
+
+fn decode_base64(input: &[u8]) -> Result<Vec<u8>, ()> {
+    let mut out = Vec::new();
+    let mut quad = [0u8; 4];
+    let mut qlen = 0usize;
+    let mut index = 0usize;
+    while index < input.len() {
+        let byte = input[index];
+        if byte == b'=' {
+            match qlen {
+                0 => {
+                    if input[index..].iter().all(|item| *item == b'=') {
+                        return Ok(out);
+                    }
+                }
+                1 => {}
+                2 => {
+                    if input.get(index + 1) == Some(&b'=') {
+                        out.push((quad[0] << 2) | (quad[1] >> 4));
+                        return Ok(out);
+                    }
+                }
+                3 => {
+                    out.push((quad[0] << 2) | (quad[1] >> 4));
+                    out.push(((quad[1] & 0x0f) << 4) | (quad[2] >> 2));
+                    return Ok(out);
+                }
+                _ => return Err(()),
+            }
+        } else {
+            quad[qlen] = b64_value(byte).ok_or(())?;
+            qlen += 1;
+            if qlen == 4 {
+                out.push((quad[0] << 2) | (quad[1] >> 4));
+                out.push(((quad[1] & 0x0f) << 4) | (quad[2] >> 2));
+                out.push(((quad[2] & 0x03) << 6) | quad[3]);
+                qlen = 0;
+            }
+        }
+        index += 1;
+    }
+    if qlen == 0 { Ok(out) } else { Err(()) }
 }
 
 fn python_round(value: f64, digits: i32) -> f64 {
@@ -673,14 +715,38 @@ fn python_repr_str(text: &str) -> String {
                 out.push('\\');
                 out.push(ch);
             }
-            ch if (ch as u32) < 0x20 || ch == '\u{007F}' => {
-                out.push_str(&format!("\\x{:02x}", ch as u32));
-            }
-            ch => out.push(ch),
+            ch if python_printable(ch) => out.push(ch),
+            ch => push_python_escape(&mut out, ch),
         }
     }
     out.push(quote);
     out
+}
+
+fn python_printable(ch: char) -> bool {
+    ch == ' '
+        || !matches!(
+            get_general_category(ch),
+            GeneralCategory::Control
+                | GeneralCategory::Format
+                | GeneralCategory::Surrogate
+                | GeneralCategory::PrivateUse
+                | GeneralCategory::Unassigned
+                | GeneralCategory::SpaceSeparator
+                | GeneralCategory::LineSeparator
+                | GeneralCategory::ParagraphSeparator
+        )
+}
+
+fn push_python_escape(out: &mut String, ch: char) {
+    let code = ch as u32;
+    if code <= 0xff {
+        out.push_str(&format!("\\x{code:02x}"));
+    } else if code <= 0xffff {
+        out.push_str(&format!("\\u{code:04x}"));
+    } else {
+        out.push_str(&format!("\\U{code:08x}"));
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1524,10 +1590,10 @@ mod tests {
     }
 
     fn untrusted_payload(text: &str) -> String {
-        text.strip_prefix("<untrusted_tool_output>\n")
-            .and_then(|value| value.strip_suffix("\n</untrusted_tool_output>"))
-            .unwrap_or(text)
-            .to_owned()
+        text.split_once("<untrusted_tool_output>\n")
+            .and_then(|(_, rest)| rest.rsplit_once("\n</untrusted_tool_output>"))
+            .map(|(payload, _)| payload.to_owned())
+            .unwrap_or_else(|| text.to_owned())
     }
 
     #[tokio::test]
@@ -1594,6 +1660,46 @@ mod tests {
                 json!({"name": "a", "value": "b", "same_site": true}),
                 "1 validation error for cookie_audit\nsame_site\n  Input should be a valid string [type=string_type, input_value=True, input_type=bool]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
             ),
+            (
+                json!({"nope": 1}),
+                "2 validation errors for cookie_audit\nname\n  Field required [type=missing, input_value={'nope': 1}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nvalue\n  Field required [type=missing, input_value={'nope': 1}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+            ),
+            (
+                json!({"value": "b", "náme": "a"}),
+                "1 validation error for cookie_audit\nname\n  Field required [type=missing, input_value={'value': 'b', 'náme': 'a'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+            ),
+            (
+                json!({"value": "b", "foo": "bar"}),
+                "1 validation error for cookie_audit\nname\n  Field required [type=missing, input_value={'value': 'b', 'foo': 'bar'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "\u{00a0}true"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='\\xa0true', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "\u{0085}true"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='\\x85true', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "\u{2028}true"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='\\u2028true', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "\u{200b}true"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='\\u200btrue', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "\u{00a0}"}),
+                "1 validation error for cookie_audit\nvalue\n  Field required [type=missing, input_value={'name': '\\xa0'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "\u{feff}true"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='\\ufefftrue', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
+            (
+                json!({"name": "a", "value": "b", "secure": "true\u{200b}"}),
+                "1 validation error for cookie_audit\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='true\\u200b', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+            ),
         ];
         for (args, expected) in cases {
             let text = untrusted_payload(&invoke_tool(args.clone()).await);
@@ -1611,5 +1717,19 @@ mod tests {
             accepted,
             cookie_audit("sessionid", "abcdefghij1234567890abcdef", true, false, "")
         );
+        for value in [
+            "eyJhbGciOiJIUzI1NiJ9. eyJzdWIiOiJhZG1pbiJ9.sig",
+            "eyJhbGciOiJIUzI1NiJ9.\teyJzdWIiOiJhZG1pbiJ9.sig",
+            "eyJhbGciOiJIUzI1NiJ9.\neyJzdWIiOiJhZG1pbiJ9.sig",
+        ] {
+            let text =
+                untrusted_payload(&invoke_tool(json!({"name": "sessionid", "value": value})).await);
+            assert_eq!(
+                text,
+                cookie_audit("sessionid", value, false, false, ""),
+                "{value:?}"
+            );
+            assert!(text.contains("\"format\": \"jwt\""), "{text}");
+        }
     }
 }
