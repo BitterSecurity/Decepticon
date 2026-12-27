@@ -1,5 +1,8 @@
 //! Network-backed CVE intelligence lookup for the Exploit agent.
 
+#[path = "bhce_status.rs"]
+pub mod bhce_status;
+
 use std::path::{Component, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
