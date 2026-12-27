@@ -14,7 +14,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed: Consolidate the single root version history under `CHAGELOG.md` while preserving all entries and updating the generator, release guidance and references ([PR branch](https://github.com/BitterSecurity/Decepticon/compare/main...chore/chagelog-canonical-20261228)).
+- Proposed: Consolidate the single root version history under `CHAGELOG.md` while preserving all entries and updating the generator, release guidance and references ([PR #2052](https://github.com/BitterSecurity/Decepticon/pull/2052)).
 
 - test\(release\): qualify legacy placeholder-only proxy route ([PR #2047](https://github.com/BitterSecurity/Decepticon/pull/2047)).
 - test\(architecture\): scope A1 map assertions to map content ([PR #2048](https://github.com/BitterSecurity/Decepticon/pull/2048)).
