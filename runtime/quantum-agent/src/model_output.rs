@@ -44,7 +44,7 @@ fn exact_route_cap(route: &str) -> Option<u32> {
     }
 }
 
-fn claude_base(model: &str) -> Option<String> {
+pub(crate) fn claude_base(model: &str) -> Option<String> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
         Regex::new(

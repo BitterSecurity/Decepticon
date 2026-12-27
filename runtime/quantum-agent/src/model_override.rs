@@ -17,22 +17,20 @@ pub fn instantiate_openai(
     template: &OpenAiConfig,
     model_id: &str,
 ) -> Result<(ChatOpenAi, ModelInfo), Fail> {
-    let override_value = std::env::var("DECEPTICON_LLM_MAX_TOKENS").ok();
-    instantiate_openai_with_override(template, model_id, override_value.as_deref())
+    instantiate_openai_with_env(template, model_id, &|name| std::env::var(name).ok())
 }
 
-fn instantiate_openai_with_override(
+pub(crate) fn instantiate_openai_with_env(
     template: &OpenAiConfig,
     model_id: &str,
-    override_value: Option<&str>,
+    env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<(ChatOpenAi, ModelInfo), Fail> {
+    let override_value = env("DECEPTICON_LLM_MAX_TOKENS");
+    crate::model_preflight::require_callable_model(model_id)?;
     let mut config = template.clone();
     config.model = model_id.into();
-    if model_id.starts_with("openai/gpt-6-") || model_id.starts_with("openai/gpt-6.1-") {
-        config.use_responses_api = Some(true);
-        config.temperature = None;
-    }
-    let cap = resolve_cap(model_id, template.max_tokens, override_value);
+    crate::model_provider::configure(&mut config, env)?;
+    let cap = resolve_cap(model_id, template.max_tokens, override_value.as_deref());
     configure_cap(&mut config, cap);
     crate::llm_timeout::apply_llm_timeouts(&mut config)?;
     let model = ChatOpenAi::new(config)?;
@@ -151,6 +149,18 @@ mod tests {
     use serde_json::json;
 
     use crate::agent::{AgentBuild, build_agent};
+
+    fn instantiate_openai_with_override(
+        template: &OpenAiConfig,
+        model_id: &str,
+        cap: Option<&str>,
+    ) -> Result<(ChatOpenAi, ModelInfo), Fail> {
+        instantiate_openai_with_env(template, model_id, &|name| {
+            (name == "DECEPTICON_LLM_MAX_TOKENS")
+                .then(|| cap.map(str::to_owned))
+                .flatten()
+        })
+    }
 
     struct CaptureModel(Arc<Mutex<Vec<String>>>);
 

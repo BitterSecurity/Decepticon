@@ -87,7 +87,7 @@ pub(crate) async fn run(
         {
             let target = python::str_repr(target);
             let message = format!("dropping RoE target {target}: no DNS/IP target can match it");
-            log(console, "WARNING decepticon_core.types.roe", &message)?;
+            console.log("WARNING decepticon_core.types.roe", &message)?;
         }
     }
     let workspace = match provisioned {
@@ -129,7 +129,7 @@ fn finish(outcome: Result<Value, String>, console: &mut Console<'_>) -> io::Resu
     match outcome {
         Ok(result) => {
             let message = format!("scan complete: {}", python::repr(&result));
-            log(console, "INFO decepticon.cli.scan", &message)?;
+            console.log("INFO decepticon.cli.scan", &message)?;
             Ok(0)
         }
         Err(message) => {
@@ -137,12 +137,6 @@ fn finish(outcome: Result<Value, String>, console: &mut Console<'_>) -> io::Resu
             Ok(INTERNAL)
         }
     }
-}
-
-/// Writes a line as Python's `logging` does.
-fn log(console: &mut Console<'_>, source: &str, message: &str) -> io::Result<()> {
-    let now = Local::now().format("%Y-%m-%d %H:%M:%S,%3f");
-    writeln!(console.err, "{now} {source}: {message}")
 }
 
 /// The text of Python's exception for `error`.
