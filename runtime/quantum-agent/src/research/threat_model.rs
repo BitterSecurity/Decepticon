@@ -491,11 +491,12 @@ impl Parser<'_> {
     }
 
     fn error(&self, message: &str) -> String {
-        let (line, column) = line_col(self.source, self.index);
-        format!(
-            "{message}: line {line} column {column} (char {})",
-            self.index
-        )
+        self.error_at(message, self.index)
+    }
+
+    fn error_at(&self, message: &str, index: usize) -> String {
+        let (line, column) = line_col(self.source, index);
+        format!("{message}: line {line} column {column} (char {index})")
     }
 
     fn parse_value(&mut self) -> Result<StoreJson, String> {
@@ -543,9 +544,12 @@ impl Parser<'_> {
             self.skip_ws();
             match self.bump()? {
                 b',' => {
+                    let comma = self.index - 1;
                     self.skip_ws();
                     if self.peek() == Some(b']') {
-                        return Err(self.error("Expecting value"));
+                        return Err(
+                            self.error_at("Illegal trailing comma before end of array", comma)
+                        );
                     }
                 }
                 b']' => return Ok(StoreJson::Array(items)),
@@ -581,9 +585,12 @@ impl Parser<'_> {
             self.skip_ws();
             match self.bump()? {
                 b',' => {
+                    let comma = self.index - 1;
                     self.skip_ws();
                     if self.peek() == Some(b'}') {
-                        return Err(self.error("Expecting property name enclosed in double quotes"));
+                        return Err(
+                            self.error_at("Illegal trailing comma before end of object", comma)
+                        );
                     }
                 }
                 b'}' => return Ok(StoreJson::Object(fields)),
@@ -1446,6 +1453,34 @@ mod tests {
         );
         let error = amend_threat_model(workspace.path(), "corrupt-target", "x", "").unwrap_err();
         assert_eq!(error.kind, "JSONDecodeError");
+        let trailing = model_file(workspace.path(), "trailing-comma").unwrap();
+        fs::write(&trailing, r#"{"content": 1,}"#).unwrap();
+        assert_eq!(
+            get_threat_model(workspace.path(), "trailing-comma").unwrap(),
+            "{\n  \"error\": \"Illegal trailing comma before end of object: line 1 column 14 (char 13)\"\n}"
+        );
+        let error = amend_threat_model(workspace.path(), "trailing-comma", "x", "").unwrap_err();
+        assert_eq!(error.kind, "JSONDecodeError");
+        assert_eq!(
+            error.message,
+            "Illegal trailing comma before end of object: line 1 column 14 (char 13)"
+        );
+        let trailing_array = model_file(workspace.path(), "trailing-array").unwrap();
+        fs::write(&trailing_array, "[1,]").unwrap();
+        assert_eq!(
+            get_threat_model(workspace.path(), "trailing-array").unwrap(),
+            "{\n  \"error\": \"Illegal trailing comma before end of array: line 1 column 3 (char 2)\"\n}"
+        );
+        fs::write(&trailing, r#"{"content": 1,"#).unwrap();
+        assert_eq!(
+            get_threat_model(workspace.path(), "trailing-comma").unwrap(),
+            "{\n  \"error\": \"Expecting property name enclosed in double quotes: line 1 column 15 (char 14)\"\n}"
+        );
+        fs::write(&trailing_array, "[1,").unwrap();
+        assert_eq!(
+            get_threat_model(workspace.path(), "trailing-array").unwrap(),
+            "{\n  \"error\": \"Expecting value: line 1 column 4 (char 3)\"\n}"
+        );
         let list = model_file(workspace.path(), "list-target").unwrap();
         fs::write(&list, "[1,2]").unwrap();
         let error = get_threat_model(workspace.path(), "list-target").unwrap_err();
@@ -1633,6 +1668,46 @@ mod tests {
             missing,
             "Error invoking tool 'get_threat_model' with kwargs {} with error:\n target: Field required\n Please fix the error and try again."
         );
+        fs::create_dir_all(models_dir(workspace.path())).unwrap();
+        fs::write(
+            model_file(workspace.path(), "trailing-comma").unwrap(),
+            r#"{"content": 1,}"#,
+        )
+        .unwrap();
+        let trailing = tool_text(
+            &invoke_text(
+                "get_threat_model",
+                json!({"target": "trailing-comma"}),
+                Some(bound),
+            )
+            .await
+            .expect("trailing comma get"),
+        );
+        assert_eq!(
+            trailing,
+            "{\n  \"error\": \"Illegal trailing comma before end of object: line 1 column 14 (char 13)\"\n}"
+        );
+        let amend = invoke_text(
+            "amend_threat_model",
+            json!({"target": "trailing-comma", "addendum": "note"}),
+            Some(bound),
+        )
+        .await
+        .expect_err("trailing comma amend");
+        assert_eq!(
+            format!("{amend}"),
+            "JSONDecodeError: Illegal trailing comma before end of object: line 1 column 14 (char 13)"
+        );
+        let again = tool_text(
+            &invoke_text(
+                "get_threat_model",
+                json!({"target": "trailing-comma"}),
+                Some(bound),
+            )
+            .await
+            .expect("trailing comma get after"),
+        );
+        assert_eq!(again, trailing);
         unfreeze();
     }
 
@@ -1753,6 +1828,7 @@ mod tests {
             "save_exact_max",
             json!({"target": "t-exact", "content": exact.clone()}),
         );
+        dump_get("get_exact_max", json!({"target": "t-exact"}));
         dump_save(
             "save_over_one",
             json!({"target": "t-over", "content": format!("{exact}C")}),
@@ -1779,6 +1855,20 @@ mod tests {
         )
         .unwrap();
         dump_get("get_corrupt", json!({"target": "corrupt-target"}));
+        fs::write(
+            model_file(workspace, "trailing-comma").unwrap(),
+            r#"{"content": 1,}"#,
+        )
+        .unwrap();
+        dump_get("get_trailing-comma", json!({"target": "trailing-comma"}));
+        dump_amend(
+            "amend_trailing-comma",
+            json!({"target": "trailing-comma", "addendum": "note"}),
+        );
+        dump_get(
+            "get_after_trailing-comma",
+            json!({"target": "trailing-comma"}),
+        );
         dump_amend(
             "amend_corrupt",
             json!({"target": "corrupt-target", "addendum": "x"}),
