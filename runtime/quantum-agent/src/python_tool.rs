@@ -12,6 +12,10 @@ use serde_json::{Map, Value, json};
 use crate::python_file::decode_utf8;
 use crate::python_json::loads;
 
+/// Nesting that the hand-written JSON parsers accept. They recurse, and a stack
+/// overflow would end the whole process instead of failing one call.
+pub(crate) const MAX_JSON_DEPTH: usize = 500;
+
 pub(crate) const UNBOUND: &str = "no engagement workspace is bound to this tool call; the run state carries workspace_path and EngagementContextMiddleware binds it per call";
 
 /// One tool body: name, bound workspace, model arguments.

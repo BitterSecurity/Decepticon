@@ -117,6 +117,10 @@ extend-ignore-re = [
 "ghidra" = "ghidra"
 "hashcat" = "hashcat"
 "johnny" = "johnny"
+# Website builder checked for subdomain takeover
+"tilda" = "tilda"
+# Word stem that diff_scope matches (validate, validation)
+"validat" = "validat"
 
 # Security / cloud / legal acronyms typos misreads (it splits the
 # token and flags the prefix — e.g. "NDAs" → suggests "ANDAs" because
@@ -166,6 +170,9 @@ extend-exclude = [
     "packages/decepticon/decepticon/skills/standard/supply-chain/**",
     "packages/decepticon/decepticon/skills/standard/osint/**",
     ".omo/plans/**",
+    # Tool results recorded from Python: base64, truncated and malformed input.
+    "runtime/quantum-agent/fixtures/parity/**",
+    "runtime/quantum-agent/fixtures/parity-units/**",
     # Adversary-emulation playbooks + APT/CTI reference cards: dense with
     # threat-intel jargon typos misreads — "OT" (Operational Technology),
     # "HPE" (Hewlett Packard Enterprise), product names like "MOVEit".

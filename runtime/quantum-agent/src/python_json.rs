@@ -15,9 +15,6 @@ use crate::python_object::{Py, codec, error_text};
 use crate::python_tool::python_error;
 use crate::python_value::python_float;
 
-/// Nesting that `loads` accepts, chosen to fit a 2 MiB worker stack.
-const MAX_DEPTH: usize = 500;
-
 #[derive(Debug, PartialEq)]
 pub(crate) struct JsonError {
     /// The Python exception type.
@@ -56,13 +53,13 @@ type Parsed<T> = Result<T, JsonError>;
 
 /// Python `json.loads(text)`.
 pub(crate) fn loads(text: &str) -> Parsed<Value> {
-    Ok(json_value(codec::loads_nested(text, MAX_DEPTH)?))
+    Ok(json_value(codec::loads(text)?))
 }
 
 /// `loads` that fails with `ValueError` on numbers `json.dumps(allow_nan=False)`
 /// refuses to write.
 pub(crate) fn loads_finite(text: &str) -> Parsed<Value> {
-    let value = codec::loads_nested(text, MAX_DEPTH)?;
+    let value = codec::loads(text)?;
     if has_non_finite(&value) {
         return Err(JsonError {
             kind: "ValueError",

@@ -4,23 +4,16 @@ use quantum_agent_harness::prelude::Fail;
 
 use crate::python_file::decode_utf8;
 use crate::python_object::{Dict, Py};
-use crate::python_tool::python_error;
+use crate::python_tool::{MAX_JSON_DEPTH, python_error};
 use crate::python_value::python_float;
 
 const BLANKS: [char; 4] = [' ', '\t', '\n', '\r'];
-/// CPython stops near 10,000 levels; this keeps the Rust stack safe.
-const MAX_DEPTH: usize = 1000;
 const MAX_INT_DIGITS: usize = 4300;
 
 /// Python `json.loads(text)`. Fails with `JSONDecodeError`, `ValueError` for a
 /// too long integer, or `RecursionError`.
 pub(crate) fn loads(text: &str) -> Result<Py, Fail> {
-    loads_nested(text, MAX_DEPTH)
-}
-
-/// `loads` with its own limit on nesting.
-pub(crate) fn loads_nested(text: &str, max_depth: usize) -> Result<Py, Fail> {
-    let decoder = Decoder { text, max_depth };
+    let decoder = Decoder { text };
     if text.starts_with('\u{feff}') {
         return Err(decoder.error("Unexpected UTF-8 BOM (decode using utf-8-sig)", 0));
     }
@@ -55,7 +48,6 @@ pub(crate) fn is_decode_error(error: &Fail) -> bool {
 
 struct Decoder<'a> {
     text: &'a str,
-    max_depth: usize,
 }
 
 /// A decoded value and the byte offset after it.
@@ -89,7 +81,7 @@ impl Decoder<'_> {
     }
 
     fn value(&self, offset: usize, depth: usize) -> Decoded<Py> {
-        if depth > self.max_depth {
+        if depth > MAX_JSON_DEPTH {
             return Err(python_error(
                 "RecursionError",
                 "maximum recursion depth exceeded while decoding a JSON value",

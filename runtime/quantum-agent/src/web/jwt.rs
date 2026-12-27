@@ -548,6 +548,7 @@ fn parse_json(text: &str) -> Result<Json, String> {
     let mut parser = Parser {
         bytes: text.as_bytes(),
         index: 0,
+        depth: 0,
     };
     parser.skip_ws();
     let value = parser.parse_value()?;
@@ -561,6 +562,7 @@ fn parse_json(text: &str) -> Result<Json, String> {
 struct Parser<'a> {
     bytes: &'a [u8],
     index: usize,
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -596,11 +598,24 @@ impl Parser<'_> {
                 self.parse_literal(b"-Infinity", Json::NegInf)
             }
             Some(b'"') => Ok(Json::String(self.parse_string()?)),
-            Some(b'[') => self.parse_array(),
-            Some(b'{') => self.parse_object(),
+            Some(open @ (b'[' | b'{')) => self.parse_nested(open),
             Some(b'-' | b'0'..=b'9') => self.parse_number(),
             Some(_) | None => Err(self.error("Expecting value")),
         }
+    }
+
+    fn parse_nested(&mut self, open: u8) -> Result<Json, String> {
+        self.depth += 1;
+        if self.depth > crate::python_tool::MAX_JSON_DEPTH {
+            return Err(self.error("maximum recursion depth exceeded"));
+        }
+        let value = if open == b'[' {
+            self.parse_array()
+        } else {
+            self.parse_object()
+        };
+        self.depth -= 1;
+        value
     }
 
     fn starts_with(&self, token: &[u8]) -> bool {
@@ -1030,6 +1045,15 @@ mod tests {
         let bearer = dump_ok(&format!("Bearer {ALICE}"));
         assert!(bearer.contains("header not valid base64url JSON"));
         assert!(bearer.contains("\"sub\": \"alice\""));
+    }
+
+    #[test]
+    fn deeply_nested_segments_do_not_exhaust_the_stack() {
+        for open in ["[", "{\"a\":"] {
+            let nested = open.repeat(200_000);
+            let reply = dump_ok(&token(br#"{"alg":"HS256"}"#, nested.as_bytes(), "AAAA"));
+            assert!(reply.contains("body not valid base64url JSON"), "{reply}");
+        }
     }
 
     #[test]

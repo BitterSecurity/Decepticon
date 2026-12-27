@@ -388,6 +388,7 @@ fn dumps_store(value: &StoreJson, ensure_ascii: bool) -> String {
 struct JsonParser<'a> {
     text: &'a str,
     index: usize,
+    depth: usize,
 }
 
 impl<'a> JsonParser<'a> {
@@ -562,13 +563,24 @@ impl<'a> JsonParser<'a> {
         if self.rest().starts_with('"') {
             return self.parse_string().map(StoreJson::String);
         }
-        if self.rest().starts_with('[') {
-            return self.parse_array();
-        }
-        if self.rest().starts_with('{') {
-            return self.parse_object();
+        if self.rest().starts_with(['[', '{']) {
+            return self.parse_nested();
         }
         self.parse_number()
+    }
+
+    fn parse_nested(&mut self) -> Option<StoreJson> {
+        self.depth += 1;
+        if self.depth > crate::python_tool::MAX_JSON_DEPTH {
+            return None;
+        }
+        let value = if self.rest().starts_with('[') {
+            self.parse_array()
+        } else {
+            self.parse_object()
+        };
+        self.depth -= 1;
+        value
     }
 
     fn parse_array(&mut self) -> Option<StoreJson> {
@@ -618,7 +630,11 @@ impl<'a> JsonParser<'a> {
 }
 
 fn parse_python_json(text: &str) -> Option<StoreJson> {
-    let mut parser = JsonParser { text, index: 0 };
+    let mut parser = JsonParser {
+        text,
+        index: 0,
+        depth: 0,
+    };
     let value = parser.parse_value()?;
     parser.skip_ws();
     if parser.index == parser.text.len() {
@@ -2077,5 +2093,16 @@ mod tests {
                 payload
             );
         }
+    }
+
+    #[test]
+    fn json_nesting_is_limited() {
+        let limit = crate::python_tool::MAX_JSON_DEPTH;
+        let nested = |depth: usize| "[".repeat(depth) + &"]".repeat(depth);
+        assert!(parse_python_json(&nested(limit)).is_some());
+        assert!(parse_python_json(&nested(limit + 1)).is_none());
+        assert!(parse_python_json(&"{\"a\":".repeat(200_000)).is_none());
+        let siblings = format!("[{}]", vec!["[]"; limit + 1].join(","));
+        assert!(parse_python_json(&siblings).is_some());
     }
 }

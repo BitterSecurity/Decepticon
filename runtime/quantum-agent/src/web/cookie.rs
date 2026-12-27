@@ -34,7 +34,7 @@ const FRAMEWORKS: [(&str, &str); 19] = [
     ("remember_token", "Devise / custom"),
 ];
 
-/// Characters outside category Nd that Python's `str.isdigit()` accepts.
+/// Characters other than decimal digits that Python's `str.isdigit()` accepts.
 const OTHER_DIGITS: [std::ops::RangeInclusive<char>; 20] = [
     '\u{b2}'..='\u{b3}',
     '\u{b9}'..='\u{b9}',
