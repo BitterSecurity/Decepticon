@@ -1,0 +1,368 @@
+{
+ "cases": [
+  {
+   "name": "''",
+   "text": "",
+   "expected": {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'  '",
+   "text": "  ",
+   "expected": {
+    "error": "Expecting value: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'{'",
+   "text": "{",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'['",
+   "text": "[",
+   "expected": {
+    "error": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'{\"a\"'",
+   "text": "{\"a\"",
+   "expected": {
+    "error": "Expecting ':' delimiter: line 1 column 5 (char 4)"
+   }
+  },
+  {
+   "name": "'{\"a\":'",
+   "text": "{\"a\":",
+   "expected": {
+    "error": "Expecting value: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "name": "'{\"a\":1'",
+   "text": "{\"a\":1",
+   "expected": {
+    "error": "Expecting ',' delimiter: line 1 column 7 (char 6)"
+   }
+  },
+  {
+   "name": "'{\"a\":1,'",
+   "text": "{\"a\":1,",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "name": "'{\"a\":1,}'",
+   "text": "{\"a\":1,}",
+   "expected": {
+    "error": "Illegal trailing comma before end of object: line 1 column 7 (char 6)"
+   }
+  },
+  {
+   "name": "'{\"a\" 1}'",
+   "text": "{\"a\" 1}",
+   "expected": {
+    "error": "Expecting ':' delimiter: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "name": "'{\"a\":1 \"b\":2}'",
+   "text": "{\"a\":1 \"b\":2}",
+   "expected": {
+    "error": "Expecting ',' delimiter: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "name": "'{a:1}'",
+   "text": "{a:1}",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "\"{'a':1}\"",
+   "text": "{'a':1}",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'{\"a\":1, b}'",
+   "text": "{\"a\":1, b}",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 9 (char 8)"
+   }
+  },
+  {
+   "name": "'[1'",
+   "text": "[1",
+   "expected": {
+    "error": "Expecting ',' delimiter: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'[1,'",
+   "text": "[1,",
+   "expected": {
+    "error": "Expecting value: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "name": "'[1,]'",
+   "text": "[1,]",
+   "expected": {
+    "error": "Illegal trailing comma before end of array: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'[1 , ]'",
+   "text": "[1 , ]",
+   "expected": {
+    "error": "Illegal trailing comma before end of array: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "name": "'[1 2]'",
+   "text": "[1 2]",
+   "expected": {
+    "error": "Expecting ',' delimiter: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "name": "'[1}'",
+   "text": "[1}",
+   "expected": {
+    "error": "Expecting ',' delimiter: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'{} {}'",
+   "text": "{} {}",
+   "expected": {
+    "error": "Extra data: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "name": "'nul'",
+   "text": "nul",
+   "expected": {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'tru'",
+   "text": "tru",
+   "expected": {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'-'",
+   "text": "-",
+   "expected": {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'--1'",
+   "text": "--1",
+   "expected": {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'01'",
+   "text": "01",
+   "expected": {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'1.'",
+   "text": "1.",
+   "expected": {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'1.e5'",
+   "text": "1.e5",
+   "expected": {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'1e'",
+   "text": "1e",
+   "expected": {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'1e+'",
+   "text": "1e+",
+   "expected": {
+    "error": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'[1.]'",
+   "text": "[1.]",
+   "expected": {
+    "error": "Expecting ',' delimiter: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'\"'",
+   "text": "\"",
+   "expected": {
+    "error": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'\"abc'",
+   "text": "\"abc",
+   "expected": {
+    "error": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'\"é'",
+   "text": "\"é",
+   "expected": {
+    "error": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'{\"é\":é}'",
+   "text": "{\"é\":é}",
+   "expected": {
+    "error": "Expecting value: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "name": "'\"a\\tb\"'",
+   "text": "\"a\tb\"",
+   "expected": {
+    "error": "Invalid control character at: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'\"\\\\x\"'",
+   "text": "\"\\x\"",
+   "expected": {
+    "error": "Invalid \\escape: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'\"\\\\'",
+   "text": "\"\\",
+   "expected": {
+    "error": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'\"\\\\u12\"'",
+   "text": "\"\\u12\"",
+   "expected": {
+    "error": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'\"\\\\u12zz\"'",
+   "text": "\"\\u12zz\"",
+   "expected": {
+    "error": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'\"é\\\\q\"'",
+   "text": "\"é\\q\"",
+   "expected": {
+    "error": "Invalid \\escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "name": "'{\"a\":\"b\\nc\"}'",
+   "text": "{\"a\":\"b\nc\"}",
+   "expected": {
+    "error": "Invalid control character at: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "name": "'\\n\\n {\"k\": }'",
+   "text": "\n\n {\"k\": }",
+   "expected": {
+    "error": "Expecting value: line 3 column 8 (char 9)"
+   }
+  },
+  {
+   "name": "'[1,\\n2,\\n]'",
+   "text": "[1,\n2,\n]",
+   "expected": {
+    "error": "Illegal trailing comma before end of array: line 2 column 2 (char 5)"
+   }
+  },
+  {
+   "name": "'\\ufeff{}'",
+   "text": "﻿{}",
+   "expected": {
+    "error": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'{\"a\":}'",
+   "text": "{\"a\":}",
+   "expected": {
+    "error": "Expecting value: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "name": "'{,}'",
+   "text": "{,}",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'[,]'",
+   "text": "[,]",
+   "expected": {
+    "error": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "name": "'}'",
+   "text": "}",
+   "expected": {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'é'",
+   "text": "é",
+   "expected": {
+    "error": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "name": "'{\"a\":1,,}'",
+   "text": "{\"a\":1,,}",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "name": "'{1:2}'",
+   "text": "{1:2}",
+   "expected": {
+    "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  }
+ ]
+}

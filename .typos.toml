@@ -35,6 +35,15 @@ extend-ignore-re = [
     ";;;BA\\)",
     # Unicode decimal-number class in regular expressions.
     "\\\\p\\{Nd\\}",
+    # File flags of open(2).
+    "O_WRONLY",
+    "\\bWRONLY\\b",
+    # Skill folder for operational technology.
+    "\"/?(skills/)?[a-z/]*ot/?\"",
+    "\"ics-ot\"",
+    # Broken JSON and Cypher in tests.
+    "\"tru\"",
+    "RETRUN 1;",
     # Partial and mistyped words in the terminal client's tests.
     "\"(Hel|hlep|abd)\"",
     # Placeholder drawn with its first letter under the cursor.
@@ -185,6 +194,9 @@ extend-exclude = [
     "runtime/quantum-agent/fixtures/parity/**",
     "runtime/quantum-agent/fixtures/parity-units/**",
     "runtime/quantum-agent/fixtures/cli_*.json",
+    "runtime/quantum-agent/fixtures/model_catalog_cases.json",
+    # Copies of the seeds excluded below
+    "runtime/quantum-agent/src/skillogy/builder/seeds/**",
     "clients/launcher-rs/tests/golden/**",
     "clients/tui/tests/golden/**",
     # Emoji short names

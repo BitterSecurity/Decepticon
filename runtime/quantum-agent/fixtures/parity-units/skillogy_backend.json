@@ -1,0 +1,2454 @@
+{
+ "cases": [
+  {
+   "name": "vector index",
+   "operation": "ensure_vector_index",
+   "graph": [
+    [],
+    []
+   ],
+   "dim": 1536,
+   "vector_ready_dim": 8,
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CREATE VECTOR INDEX skill_embedding_1536 IF NOT EXISTS FOR (s:Skill) ON (s.embedding_1536) OPTIONS {indexConfig: {`vector.dimensions`: 1536, `vector.similarity_function`: 'cosine'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_embedding_1536",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "vector index with a bad dimension",
+   "operation": "ensure_vector_index",
+   "graph": [],
+   "dim": 0,
+   "vector_ready_dim": 8,
+   "expected": {
+    "error": "embedding dimension must be positive",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "new full-text index",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    [
+     {
+      "analyzer": "english"
+     },
+     {
+      "analyzer": "standard"
+     },
+     {
+      "analyzer": "cjk"
+     }
+    ],
+    [],
+    [],
+    []
+   ],
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.name, s.description, s.when_to_use] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_text",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": true,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "full-text index with a configured analyzer",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    [
+     {
+      "analyzer": "english"
+     },
+     {
+      "analyzer": "standard"
+     },
+     {
+      "analyzer": "cjk"
+     }
+    ],
+    [],
+    [],
+    []
+   ],
+   "env": {
+    "DECEPTICON_SKILLOGY_FULLTEXT_ANALYZER": " cjk "
+   },
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.name, s.description, s.when_to_use] OPTIONS {indexConfig: {`fulltext.analyzer`: 'cjk'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_text",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": true,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "full-text index with an unknown analyzer",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    [
+     {
+      "analyzer": "english"
+     },
+     {
+      "analyzer": "standard"
+     },
+     {
+      "analyzer": "cjk"
+     }
+    ],
+    [],
+    [],
+    []
+   ],
+   "env": {
+    "DECEPTICON_SKILLOGY_FULLTEXT_ANALYZER": "klingon"
+   },
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.name, s.description, s.when_to_use]",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_text",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": true,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "full-text index with an unsafe analyzer",
+   "operation": "ensure_fulltext_index",
+   "graph": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_FULLTEXT_ANALYZER": "x'}} //"
+   },
+   "expected": {
+    "error": "invalid DECEPTICON_SKILLOGY_FULLTEXT_ANALYZER",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "existing full-text index",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    [
+     {
+      "analyzer": "english"
+     },
+     {
+      "analyzer": "standard"
+     },
+     {
+      "analyzer": "cjk"
+     }
+    ],
+    [
+     {
+      "options": {
+       "indexConfig": {
+        "fulltext.analyzer": "english"
+       },
+       "indexProvider": "fulltext-1.0"
+      }
+     }
+    ],
+    []
+   ],
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_text",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": true,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "existing full-text index with another analyzer",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    [
+     {
+      "analyzer": "english"
+     },
+     {
+      "analyzer": "standard"
+     },
+     {
+      "analyzer": "cjk"
+     }
+    ],
+    [
+     {
+      "options": {
+       "indexConfig": {
+        "fulltext.analyzer": "standard"
+       },
+       "indexProvider": "fulltext-1.0"
+      }
+     }
+    ],
+    []
+   ],
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_text",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": true,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "existing full-text index without an analyzer",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    [
+     {
+      "analyzer": "english"
+     },
+     {
+      "analyzer": "standard"
+     },
+     {
+      "analyzer": "cjk"
+     }
+    ],
+    [
+     {
+      "options": {}
+     }
+    ],
+    []
+   ],
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_text",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": true,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "probes that the server rejects",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    {
+     "error": "server",
+     "message": "x"
+    },
+    {
+     "error": "client",
+     "message": "y"
+    },
+    [],
+    []
+   ],
+   "expected": {
+    "result": null,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.name, s.description, s.when_to_use] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_text",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": true,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "probe with a lost connection",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    {
+     "error": "driver",
+     "message": "gone"
+    }
+   ],
+   "expected": {
+    "error": "gone",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "full-text index that cannot be created",
+   "operation": "ensure_fulltext_index",
+   "graph": [
+    [
+     {
+      "analyzer": "english"
+     },
+     {
+      "analyzer": "standard"
+     },
+     {
+      "analyzer": "cjk"
+     }
+    ],
+    [],
+    {
+     "error": "client",
+     "message": "no"
+    }
+   ],
+   "expected": {
+    "error": "no",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.listAvailableAnalyzers() YIELD analyzer RETURN analyzer",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "SHOW INDEXES YIELD name, type, options WHERE name = $name AND type = 'FULLTEXT' RETURN options AS options",
+      "params": {
+       "name": "skill_text"
+      },
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE FULLTEXT INDEX skill_text IF NOT EXISTS FOR (s:Skill) ON EACH [s.name, s.description, s.when_to_use] OPTIONS {indexConfig: {`fulltext.analyzer`: 'english'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "backfill without a proxy",
+   "operation": "ingest",
+   "graph": [],
+   "expected": {
+    "result": {
+     "embedded": 0,
+     "skipped": 0,
+     "failed": 0
+    },
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "backfill",
+   "operation": "ingest",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "path": "/a",
+      "name": "alpha",
+      "description": "d1",
+      "when_to_use": "w1",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/b",
+      "name": " beta ",
+      "description": "",
+      "when_to_use": "w2",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/c",
+      "name": "",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/d",
+      "name": "done",
+      "description": "d",
+      "when_to_use": "",
+      "embedding_input_sha256": "1798d8b0c84aa664b8dc534a15cde27d1c12db68ffb282a606f843cb6de4b211",
+      "embedded": true
+     },
+     {
+      "path": "/e",
+      "name": "done",
+      "description": "d",
+      "when_to_use": "",
+      "embedding_input_sha256": "1798d8b0c84aa664b8dc534a15cde27d1c12db68ffb282a606f843cb6de4b211",
+      "embedded": false
+     },
+     {
+      "path": "/f",
+      "name": "done",
+      "description": "d",
+      "when_to_use": "",
+      "embedding_input_sha256": "e43e0c604ba2c6dba7e692c655fc71e740e2c3e35b29a5d9956e012242d2cb02",
+      "embedded": true
+     }
+    ],
+    [
+     {
+      "written": 4
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 0], \"index\": 0}, {\"embedding\": [0, 1], \"index\": 1}, {\"embedding\": [1, 1], \"index\": 2}, {\"embedding\": [2, 2], \"index\": 3}]}"
+    }
+   ],
+   "expected": {
+    "result": {
+     "embedded": 4,
+     "skipped": 2,
+     "failed": 0
+    },
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "alpha\nd1\nw1",
+        "beta\nw2",
+        "done\nd",
+        "done\nd"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "1798d8b0c84aa664b8dc534a15cde27d1c12db68ffb282a606f843cb6de4b211.json": "[2.0, 2.0]",
+     "29e23acf23ea87bed5965c6259f1206c172ad8425cce14eca2f8c5e715df4819.json": "[1.0, 0.0]",
+     "d850b70a4c77eec31fe755e4682dd7654cfc21f4446e4b2db5415ee5b61d6459.json": "[0.0, 1.0]"
+    },
+    "statements": [
+     {
+      "cypher": "CREATE VECTOR INDEX skill_embedding_2 IF NOT EXISTS FOR (s:Skill) ON (s.embedding_2) OPTIONS {indexConfig: {`vector.dimensions`: 2, `vector.similarity_function`: 'cosine'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_embedding_2",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill) RETURN s.path AS path, s.name AS name,        coalesce(s.description, '') AS description,        coalesce(s.when_to_use, '') AS when_to_use,        s.embedding_input_sha256 AS embedding_input_sha256,        s.embedding_2 IS NOT NULL AS embedded",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "UNWIND $rows AS row MATCH (s:Skill {path: row.path}) CALL db.create.setNodeVectorProperty(s, $property_name, row.vector) SET s.embedding_input_sha256 = row.sha RETURN count(s) AS written",
+      "params": {
+       "rows": [
+        {
+         "path": "/a",
+         "vector": [
+          1.0,
+          0.0
+         ],
+         "sha": "29e23acf23ea87bed5965c6259f1206c172ad8425cce14eca2f8c5e715df4819"
+        },
+        {
+         "path": "/b",
+         "vector": [
+          0.0,
+          1.0
+         ],
+         "sha": "d850b70a4c77eec31fe755e4682dd7654cfc21f4446e4b2db5415ee5b61d6459"
+        },
+        {
+         "path": "/e",
+         "vector": [
+          1.0,
+          1.0
+         ],
+         "sha": "1798d8b0c84aa664b8dc534a15cde27d1c12db68ffb282a606f843cb6de4b211"
+        },
+        {
+         "path": "/f",
+         "vector": [
+          2.0,
+          2.0
+         ],
+         "sha": "1798d8b0c84aa664b8dc534a15cde27d1c12db68ffb282a606f843cb6de4b211"
+        }
+       ],
+       "property_name": "embedding_2"
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 2
+   }
+  },
+  {
+   "name": "backfill with nothing to do",
+   "operation": "ingest",
+   "graph": [
+    [],
+    [],
+    []
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "expected": {
+    "result": {
+     "embedded": 0,
+     "skipped": 0,
+     "failed": 0
+    },
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "CREATE VECTOR INDEX skill_embedding_2 IF NOT EXISTS FOR (s:Skill) ON (s.embedding_2) OPTIONS {indexConfig: {`vector.dimensions`: 2, `vector.similarity_function`: 'cosine'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_embedding_2",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill) RETURN s.path AS path, s.name AS name,        coalesce(s.description, '') AS description,        coalesce(s.when_to_use, '') AS when_to_use,        s.embedding_input_sha256 AS embedding_input_sha256,        s.embedding_2 IS NOT NULL AS embedded",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 2
+   }
+  },
+  {
+   "name": "backfill with a bad vector",
+   "operation": "ingest",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "path": "/a",
+      "name": "alpha",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/b",
+      "name": "beta",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     }
+    ],
+    [
+     {
+      "written": 1
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 0], \"index\": 0}, {\"embedding\": [0, 0], \"index\": 1}]}"
+    }
+   ],
+   "expected": {
+    "result": {
+     "embedded": 1,
+     "skipped": 0,
+     "failed": 1
+    },
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "alpha",
+        "beta"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "c965f55ea4b8c1d701799b5bd002104c3246a6d839b1cdc038de443e912f437d.json": "[1.0, 0.0]"
+    },
+    "statements": [
+     {
+      "cypher": "CREATE VECTOR INDEX skill_embedding_2 IF NOT EXISTS FOR (s:Skill) ON (s.embedding_2) OPTIONS {indexConfig: {`vector.dimensions`: 2, `vector.similarity_function`: 'cosine'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_embedding_2",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill) RETURN s.path AS path, s.name AS name,        coalesce(s.description, '') AS description,        coalesce(s.when_to_use, '') AS when_to_use,        s.embedding_input_sha256 AS embedding_input_sha256,        s.embedding_2 IS NOT NULL AS embedded",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "UNWIND $rows AS row MATCH (s:Skill {path: row.path}) CALL db.create.setNodeVectorProperty(s, $property_name, row.vector) SET s.embedding_input_sha256 = row.sha RETURN count(s) AS written",
+      "params": {
+       "rows": [
+        {
+         "path": "/a",
+         "vector": [
+          1.0,
+          0.0
+         ],
+         "sha": "c965f55ea4b8c1d701799b5bd002104c3246a6d839b1cdc038de443e912f437d"
+        }
+       ],
+       "property_name": "embedding_2"
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "backfill that writes fewer rows",
+   "operation": "ingest",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "path": "/a",
+      "name": "alpha",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     }
+    ],
+    [
+     {
+      "written": 0
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 0], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "result": {
+     "embedded": 0,
+     "skipped": 0,
+     "failed": 1
+    },
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "alpha"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "c965f55ea4b8c1d701799b5bd002104c3246a6d839b1cdc038de443e912f437d.json": "[1.0, 0.0]"
+    },
+    "statements": [
+     {
+      "cypher": "CREATE VECTOR INDEX skill_embedding_2 IF NOT EXISTS FOR (s:Skill) ON (s.embedding_2) OPTIONS {indexConfig: {`vector.dimensions`: 2, `vector.similarity_function`: 'cosine'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_embedding_2",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill) RETURN s.path AS path, s.name AS name,        coalesce(s.description, '') AS description,        coalesce(s.when_to_use, '') AS when_to_use,        s.embedding_input_sha256 AS embedding_input_sha256,        s.embedding_2 IS NOT NULL AS embedded",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "UNWIND $rows AS row MATCH (s:Skill {path: row.path}) CALL db.create.setNodeVectorProperty(s, $property_name, row.vector) SET s.embedding_input_sha256 = row.sha RETURN count(s) AS written",
+      "params": {
+       "rows": [
+        {
+         "path": "/a",
+         "vector": [
+          1.0,
+          0.0
+         ],
+         "sha": "c965f55ea4b8c1d701799b5bd002104c3246a6d839b1cdc038de443e912f437d"
+        }
+       ],
+       "property_name": "embedding_2"
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "backfill in chunks, the first one fails",
+   "operation": "ingest",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "path": "/s/0",
+      "name": "n0",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/1",
+      "name": "n1",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/2",
+      "name": "n2",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/3",
+      "name": "n3",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/4",
+      "name": "n4",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/5",
+      "name": "n5",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/6",
+      "name": "n6",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/7",
+      "name": "n7",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/8",
+      "name": "n8",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/9",
+      "name": "n9",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/10",
+      "name": "n10",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/11",
+      "name": "n11",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/12",
+      "name": "n12",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/13",
+      "name": "n13",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/14",
+      "name": "n14",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/15",
+      "name": "n15",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/16",
+      "name": "n16",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/17",
+      "name": "n17",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/18",
+      "name": "n18",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/19",
+      "name": "n19",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/20",
+      "name": "n20",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/21",
+      "name": "n21",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/22",
+      "name": "n22",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/23",
+      "name": "n23",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/24",
+      "name": "n24",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/25",
+      "name": "n25",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/26",
+      "name": "n26",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/27",
+      "name": "n27",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/28",
+      "name": "n28",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/29",
+      "name": "n29",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/30",
+      "name": "n30",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/31",
+      "name": "n31",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/32",
+      "name": "n32",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/33",
+      "name": "n33",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/34",
+      "name": "n34",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/35",
+      "name": "n35",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/36",
+      "name": "n36",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/37",
+      "name": "n37",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/38",
+      "name": "n38",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/39",
+      "name": "n39",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/40",
+      "name": "n40",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/41",
+      "name": "n41",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/42",
+      "name": "n42",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/43",
+      "name": "n43",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/44",
+      "name": "n44",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/45",
+      "name": "n45",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/46",
+      "name": "n46",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/47",
+      "name": "n47",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/48",
+      "name": "n48",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/49",
+      "name": "n49",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/50",
+      "name": "n50",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/51",
+      "name": "n51",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/52",
+      "name": "n52",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/53",
+      "name": "n53",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/54",
+      "name": "n54",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/55",
+      "name": "n55",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/56",
+      "name": "n56",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/57",
+      "name": "n57",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/58",
+      "name": "n58",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/59",
+      "name": "n59",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/60",
+      "name": "n60",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/61",
+      "name": "n61",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/62",
+      "name": "n62",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/63",
+      "name": "n63",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     },
+     {
+      "path": "/s/64",
+      "name": "n64",
+      "description": "",
+      "when_to_use": "",
+      "embedding_input_sha256": null,
+      "embedded": false
+     }
+    ],
+    [
+     {
+      "written": 1
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 400,
+     "body": ""
+    },
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 0], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "result": {
+     "embedded": 1,
+     "skipped": 0,
+     "failed": 64
+    },
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "n0",
+        "n1",
+        "n2",
+        "n3",
+        "n4",
+        "n5",
+        "n6",
+        "n7",
+        "n8",
+        "n9",
+        "n10",
+        "n11",
+        "n12",
+        "n13",
+        "n14",
+        "n15",
+        "n16",
+        "n17",
+        "n18",
+        "n19",
+        "n20",
+        "n21",
+        "n22",
+        "n23",
+        "n24",
+        "n25",
+        "n26",
+        "n27",
+        "n28",
+        "n29",
+        "n30",
+        "n31",
+        "n32",
+        "n33",
+        "n34",
+        "n35",
+        "n36",
+        "n37",
+        "n38",
+        "n39",
+        "n40",
+        "n41",
+        "n42",
+        "n43",
+        "n44",
+        "n45",
+        "n46",
+        "n47",
+        "n48",
+        "n49",
+        "n50",
+        "n51",
+        "n52",
+        "n53",
+        "n54",
+        "n55",
+        "n56",
+        "n57",
+        "n58",
+        "n59",
+        "n60",
+        "n61",
+        "n62",
+        "n63"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "n64"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "c4c10a7e56c3e70a5a258e665de8f3bb4f75470f8350c465fc650b4200610c96.json": "[1.0, 0.0]"
+    },
+    "statements": [
+     {
+      "cypher": "CREATE VECTOR INDEX skill_embedding_2 IF NOT EXISTS FOR (s:Skill) ON (s.embedding_2) OPTIONS {indexConfig: {`vector.dimensions`: 2, `vector.similarity_function`: 'cosine'}}",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CALL db.awaitIndex($name, $timeout_seconds)",
+      "params": {
+       "name": "skill_embedding_2",
+       "timeout_seconds": 300
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill) RETURN s.path AS path, s.name AS name,        coalesce(s.description, '') AS description,        coalesce(s.when_to_use, '') AS when_to_use,        s.embedding_input_sha256 AS embedding_input_sha256,        s.embedding_2 IS NOT NULL AS embedded",
+      "params": {},
+      "access": "READ",
+      "timeout": null
+     },
+     {
+      "cypher": "UNWIND $rows AS row MATCH (s:Skill {path: row.path}) CALL db.create.setNodeVectorProperty(s, $property_name, row.vector) SET s.embedding_input_sha256 = row.sha RETURN count(s) AS written",
+      "params": {
+       "rows": [
+        {
+         "path": "/s/64",
+         "vector": [
+          1.0,
+          0.0
+         ],
+         "sha": "c4c10a7e56c3e70a5a258e665de8f3bb4f75470f8350c465fc650b4200610c96"
+        }
+       ],
+       "property_name": "embedding_2"
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "catalog is current",
+   "operation": "reconcile",
+   "graph": [
+    [
+     {
+      "digest": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+     }
+    ]
+   ],
+   "text": "MERGE (n:Tag {name: 'web'});\nMERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md';\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b);\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1;\n",
+   "expected": {
+    "result": false,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     }
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "another replica was faster",
+   "operation": "reconcile",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "digest": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+     }
+    ]
+   ],
+   "text": "MERGE (n:Tag {name: 'web'});\nMERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md';\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b);\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1;\n",
+   "expected": {
+    "result": false,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE CONSTRAINT skillogy_catalog_name IF NOT EXISTS FOR (c:SkillogyCatalog) REQUIRE c.name IS UNIQUE",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "begin": 600
+     },
+     {
+      "cypher": "MERGE (c:SkillogyCatalog {name: $name}) SET c.locked_at = datetime() RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     "rollback"
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "first catalog",
+   "operation": "reconcile",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "digest": null
+     }
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     {
+      "skill_count": 1
+     }
+    ],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "text": "MERGE (n:Tag {name: 'web'});\nMERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md';\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b);\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1;\n",
+   "expected": {
+    "result": true,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE CONSTRAINT skillogy_catalog_name IF NOT EXISTS FOR (c:SkillogyCatalog) REQUIRE c.name IS UNIQUE",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "begin": 600
+     },
+     {
+      "cypher": "MERGE (c:SkillogyCatalog {name: $name}) SET c.locked_at = datetime() RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Tag {name: 'web'})",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md', n.catalog_owner = $catalog_owner, n.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1, r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner, catalog_release: $release}) RETURN count(s) AS skill_count",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill) WHERE s.catalog_owner IS NULL AND s.built_at = $built_at AND s.commit_sha = '' AND s.path STARTS WITH '/skills/' SET s:SkillogyLegacySkill, s.catalog_archive_reason = 'superseded bundle' REMOVE s:Skill",
+      "params": {
+       "built_at": "1970-01-01T00:00:00+00:00"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner})-[r]->() WHERE type(r) IN ['IN_PHASE', 'TAGGED', 'IMPLEMENTS', 'BELONGS_TO'] AND r.catalog_owner IS NULL DELETE r",
+      "params": {
+       "owner": "decepticon-bundle"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner}) WHERE s.catalog_release <> $release DETACH DELETE s",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (:Skill {catalog_owner: $owner})-[r]->() WHERE r.catalog_owner = $owner AND r.catalog_release <> $release DELETE r",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) SET c.digest = $release, c.skill_count = $skill_count, c.published_at = datetime() REMOVE c.locked_at",
+      "params": {
+       "name": "bundled",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0",
+       "skill_count": 1
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     "commit"
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "changed catalog",
+   "operation": "reconcile",
+   "graph": [
+    [
+     {
+      "digest": "old"
+     }
+    ],
+    [],
+    [
+     {
+      "digest": "old"
+     }
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     {
+      "skill_count": 1
+     }
+    ],
+    [],
+    [],
+    []
+   ],
+   "text": "MERGE (n:Tag {name: 'web'});\nMERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md';\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b);\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1;\n",
+   "expected": {
+    "result": true,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE CONSTRAINT skillogy_catalog_name IF NOT EXISTS FOR (c:SkillogyCatalog) REQUIRE c.name IS UNIQUE",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "begin": 600
+     },
+     {
+      "cypher": "MERGE (c:SkillogyCatalog {name: $name}) SET c.locked_at = datetime() RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Tag {name: 'web'})",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md', n.catalog_owner = $catalog_owner, n.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1, r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner, catalog_release: $release}) RETURN count(s) AS skill_count",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner}) WHERE s.catalog_release <> $release DETACH DELETE s",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (:Skill {catalog_owner: $owner})-[r]->() WHERE r.catalog_owner = $owner AND r.catalog_release <> $release DELETE r",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) SET c.digest = $release, c.skill_count = $skill_count, c.published_at = datetime() REMOVE c.locked_at",
+      "params": {
+       "name": "bundled",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0",
+       "skill_count": 1
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     "commit"
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "catalog with a leading comment",
+   "operation": "reconcile",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "digest": "old"
+     }
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     {
+      "skill_count": 1
+     }
+    ],
+    [],
+    [],
+    []
+   ],
+   "text": "// generated\nMERGE (n:Tag {name: 'web'});\nMERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md';\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b);\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1;\n",
+   "expected": {
+    "result": true,
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE CONSTRAINT skillogy_catalog_name IF NOT EXISTS FOR (c:SkillogyCatalog) REQUIRE c.name IS UNIQUE",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "begin": 600
+     },
+     {
+      "cypher": "MERGE (c:SkillogyCatalog {name: $name}) SET c.locked_at = datetime() RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "// generated\nMERGE (n:Tag {name: 'web'})",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md', n.catalog_owner = $catalog_owner, n.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1, r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner, catalog_release: $release}) RETURN count(s) AS skill_count",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner}) WHERE s.catalog_release <> $release DETACH DELETE s",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (:Skill {catalog_owner: $owner})-[r]->() WHERE r.catalog_owner = $owner AND r.catalog_release <> $release DELETE r",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) SET c.digest = $release, c.skill_count = $skill_count, c.published_at = datetime() REMOVE c.locked_at",
+      "params": {
+       "name": "bundled",
+       "release": "10e7fd3f22868a90a0aba0f062681178b6c1f5bb76a4b95f51e078c957c2ccb4",
+       "skill_count": 1
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     "commit"
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "catalog that fails its check",
+   "operation": "reconcile",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "digest": null
+     }
+    ],
+    [],
+    [],
+    [],
+    [],
+    [
+     {
+      "skill_count": 3
+     }
+    ]
+   ],
+   "text": "MERGE (n:Tag {name: 'web'});\nMERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md';\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b);\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1;\n",
+   "expected": {
+    "error": "catalog verification failed: expected 1 skills, found 3",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE CONSTRAINT skillogy_catalog_name IF NOT EXISTS FOR (c:SkillogyCatalog) REQUIRE c.name IS UNIQUE",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "begin": 600
+     },
+     {
+      "cypher": "MERGE (c:SkillogyCatalog {name: $name}) SET c.locked_at = datetime() RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Tag {name: 'web'})",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md', n.catalog_owner = $catalog_owner, n.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1, r.catalog_owner = $catalog_owner, r.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MATCH (s:Skill {catalog_owner: $owner, catalog_release: $release}) RETURN count(s) AS skill_count",
+      "params": {
+       "owner": "decepticon-bundle",
+       "release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     "rollback"
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "catalog with a failed statement",
+   "operation": "reconcile",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "digest": null
+     }
+    ],
+    [],
+    {
+     "error": "server",
+     "message": "boom"
+    }
+   ],
+   "text": "MERGE (n:Tag {name: 'web'});\nMERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md';\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'web'})\nMERGE (a)-[r:TAGGED]->(b);\nMATCH (a:Skill {name: 'a;b'}), (b:Tag {name: 'x'})\nMERGE (a)-[r:TAGGED]->(b)\nSET r.weight = 1;\n",
+   "expected": {
+    "error": "boom",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE CONSTRAINT skillogy_catalog_name IF NOT EXISTS FOR (c:SkillogyCatalog) REQUIRE c.name IS UNIQUE",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "begin": 600
+     },
+     {
+      "cypher": "MERGE (c:SkillogyCatalog {name: $name}) SET c.locked_at = datetime() RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Tag {name: 'web'})",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     {
+      "cypher": "MERGE (n:Skill {name: 'a;b'})\nSET n.path = '/skills/a/SKILL.md', n.catalog_owner = $catalog_owner, n.catalog_release = $catalog_release",
+      "params": {
+       "catalog_owner": "decepticon-bundle",
+       "catalog_release": "35eb760fbbd1c04b16d72f6c043d0bfbb59d215fb49f1aa64519e7472d7f9fe0"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     "rollback"
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "catalog without skills",
+   "operation": "reconcile",
+   "graph": [],
+   "text": "MERGE (n:Tag {name: 'web'});\n",
+   "expected": {
+    "error": "bundled catalog has no Skill nodes; refusing to publish",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  },
+  {
+   "name": "skill without properties",
+   "operation": "reconcile",
+   "graph": [
+    [],
+    [],
+    [
+     {
+      "digest": null
+     }
+    ]
+   ],
+   "text": "MERGE (n:Skill {name: 'a'});\n",
+   "expected": {
+    "error": "builder Skill statement has no SET clause",
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "statements": [
+     {
+      "cypher": "MATCH (c:SkillogyCatalog {name: $name}) RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "cypher": "CREATE CONSTRAINT skillogy_catalog_name IF NOT EXISTS FOR (c:SkillogyCatalog) REQUIRE c.name IS UNIQUE",
+      "params": {},
+      "access": "WRITE",
+      "timeout": null
+     },
+     {
+      "begin": 600
+     },
+     {
+      "cypher": "MERGE (c:SkillogyCatalog {name: $name}) SET c.locked_at = datetime() RETURN c.digest AS digest",
+      "params": {
+       "name": "bundled"
+      },
+      "access": "TRANSACTION",
+      "timeout": null
+     },
+     "rollback"
+    ],
+    "fulltext_ready": false,
+    "vector_ready_dim": 0
+   }
+  }
+ ]
+}

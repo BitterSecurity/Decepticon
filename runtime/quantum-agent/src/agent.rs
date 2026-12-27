@@ -11,7 +11,7 @@ use quantum_agent_harness::agents::{
 use quantum_agent_harness::prelude::*;
 
 use crate::{
-    engagement, event_log, filesystem, hitl, prompt_injection_shield, search, skills, slots,
+    engagement, event_log, filesystem, hitl, prompt_injection_shield, search, skillogy, slots,
     step_budget, subagent_transcript, time_window, tool_call_ids::ToolCallIdSanitizingMiddleware,
     untrusted_output, workflow,
 };
@@ -240,10 +240,11 @@ fn build_agent_named(
                     append_policy_to_system: false,
                 },
             )),
-            "skills" => middleware.push(Arc::new(skills::DecepticonSkillsMiddleware::for_role(
+            "skills" => middleware.push(skillogy::middleware::skills_slot(
                 backend.clone(),
                 &role,
-            )?)),
+                skillogy::middleware::enabled_from_env(),
+            )?),
             "untrusted-output" => middleware.push(Arc::new(
                 untrusted_output::UntrustedOutputMiddleware::default(),
             )),

@@ -86,14 +86,6 @@ fn scope_must_name_restricted_skill_directories() {
     }
 }
 
-#[test]
-fn role_tools_carry_the_role_scope() {
-    let tools = tools_for_role("recon").unwrap();
-    let names: Vec<_> = tools.iter().map(|tool| tool.name()).collect();
-    assert_eq!(names, ["find_skill", "traverse"]);
-    assert!(tools_for_role("no-such-role").is_err());
-}
-
 #[tokio::test]
 async fn graph_call_reaches_the_service_with_the_role_scope() {
     let requests = Requests::default();

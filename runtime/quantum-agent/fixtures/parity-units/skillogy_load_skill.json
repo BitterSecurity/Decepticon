@@ -1,0 +1,518 @@
+{
+ "cases": [
+  {
+   "name": "by path",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"props\": {\"name\": \"web-recon\", \"path\": \"/skills/standard/recon/web-recon/SKILL.md\", \"description\": \" Surface é \", \"body\": \"\\n# Web\\n\\ntext \\n\\n\\u001c\", \"tags\": [\"x\"]}}"
+    }
+   ],
+   "expected": {
+    "output": "Base directory for this skill: /skills/standard/recon/web-recon\nSkill: web-recon — Surface é\n\n\n# Web\n\ntext\n",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "by name",
+   "target": "web-recon",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"count\": 3, \"hits\": [{\"name\": \"web-recon-2\", \"path\": \"/x\"}, {\"name\": \"web-recon\", \"path\": \"/skills/standard/recon/web-recon/SKILL.md\"}, {\"name\": \"web-recon\", \"path\": \"/y\"}]}"
+    },
+    {
+     "status": 200,
+     "body": "{\"props\": {\"name\": \"web-recon\", \"path\": \"/skills/standard/recon/web-recon/SKILL.md\", \"description\": \" Surface é \", \"body\": \"\\n# Web\\n\\ntext \\n\\n\\u001c\", \"tags\": [\"x\"]}}"
+    }
+   ],
+   "expected": {
+    "output": "Base directory for this skill: /skills/standard/recon/web-recon\nSkill: web-recon — Surface é\n\n\n# Web\n\ntext\n",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "web-recon",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     },
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "name without an exact hit",
+   "target": "web",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"count\": 1, \"hits\": [{\"name\": \"web-recon\", \"path\": \"/skills/standard/recon/web-recon/SKILL.md\"}]}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"no Skill with name or path matching 'web'\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "web",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "name with a quote",
+   "target": "it's é",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"count\": 0, \"hits\": []}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"no Skill with name or path matching \\\"it's \\u00e9\\\"\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "it's é",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "name that search rejects",
+   "target": "커버로스",
+   "replies": [
+    {
+     "status": 400,
+     "body": "{\"detail\": \"query has no searchable English terms.\"}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: ValueError('POST /v1/skills:find returned HTTP 400: {\\\"detail\\\": \\\"query has no searchable English terms.\\\"}')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "커버로스",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "path that is not visible",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 404,
+     "body": "{\"detail\": \"no Skill\"}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"no Skill at path '/skills/standard/recon/web-recon/SKILL.md'\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "name whose path is not visible",
+   "target": "web-recon",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"hits\": [{\"name\": \"web-recon\", \"path\": \"/skills/standard/recon/web-recon/SKILL.md\"}]}"
+    },
+    {
+     "status": 404,
+     "body": "{\"detail\": \"no Skill\"}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"no Skill at path 'web-recon'\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "web-recon",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     },
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "search not found",
+   "target": "web-recon",
+   "replies": [
+    {
+     "status": 404,
+     "body": "{\"detail\": \"Not Found\"}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"no Skill with name or path matching 'web-recon'\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "web-recon",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "wrong key",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 401,
+     "body": "{\"detail\": \"invalid or missing API key\"}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: SkillogyClientError('POST /v1/skills:load returned HTTP 401: {\\\"detail\\\": \\\"invalid or missing API key\\\"}')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "service error",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 500,
+     "body": "Internal Server Error"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: SkillogyClientError('POST /v1/skills:load returned HTTP 500: Internal Server Error')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reply that is not json",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 200,
+     "body": "<html>"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: JSONDecodeError('Expecting value: line 1 column 1 (char 0)')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reply that is a list",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: AttributeError(\\\"'list' object has no attribute 'get'\\\")\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reply without properties",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "output": "Base directory for this skill: /skills/standard/recon/web-recon\nSkill: \n\n\n",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "skill without text",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"props\": {\"name\": \"n\", \"body\": null, \"description\": null, \"path\": \"\"}}"
+    }
+   ],
+   "expected": {
+    "output": "Base directory for this skill: /skills/standard/recon/web-recon\nSkill: n\n\n\n",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "properties of other types",
+   "target": "/skills/standard/recon/web-recon/SKILL.md",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"props\": {\"name\": 7, \"body\": [\"a\", \"b\"], \"description\": {\"k\": true}, \"path\": \"SKILL.md\"}}"
+    }
+   ],
+   "expected": {
+    "output": "Base directory for this skill: /\nSkill: 7 — {'k': True}\n\n['a', 'b']\n",
+    "requests": [
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": "/skills/standard/recon/web-recon/SKILL.md",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "hit without a path",
+   "target": "web-recon",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"hits\": [{\"name\": \"web-recon\"}]}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: KeyError('path')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "web-recon",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "hit that is text",
+   "target": "web-recon",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"hits\": [\"x\"]}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: AttributeError(\\\"'str' object has no attribute 'get'\\\")\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "web-recon",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "hit with a null path",
+   "target": "web-recon",
+   "replies": [
+    {
+     "status": 200,
+     "body": "{\"hits\": [{\"name\": \"web-recon\", \"path\": null}]}"
+    },
+    {
+     "status": 422,
+     "body": "{\"detail\": \"bad\"}"
+    }
+   ],
+   "expected": {
+    "output": "{\"error\": \"load_skill failed: SkillogyClientError('POST /v1/skills:load returned HTTP 422: {\\\"detail\\\": \\\"bad\\\"}')\"}",
+    "requests": [
+     {
+      "path": "/v1/skills:find",
+      "body": {
+       "limit": 10,
+       "query": "web-recon",
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     },
+     {
+      "path": "/v1/skills:load",
+      "body": {
+       "name_or_path": null,
+       "allowed_path_prefixes": [
+        "/skills/standard/recon/",
+        "/skills/shared/"
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "specs": {
+  "load_skill": {
+   "description": "Fetch one SKILL.md's body from the skillogy graph.\n\nAccepts either a unique frontmatter ``name`` (e.g. 'kerberoasting')\nor the canonical ``/skills/.../SKILL.md`` path. Returns the skill\nBODY with a minimal name/path header — the other node properties\n(subdomain, when_to_use, tags, MITRE/aatmf, allowed_tools …) exist to\nFIND the skill via ``find_skill``; once it is loaded the agent only\nneeds the content, so they are omitted to keep the reading context\nlean. Mirrors the filesystem ``load_skill`` (which strips frontmatter\nand returns the body) so both backends read identically.",
+   "properties": {
+    "name_or_path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name_or_path"
+   ]
+  }
+ }
+}

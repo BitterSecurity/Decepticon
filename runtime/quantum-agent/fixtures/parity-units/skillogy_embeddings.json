@@ -1,0 +1,1437 @@
+{
+ "cases": [
+  {
+   "name": "batch",
+   "operation": "batch",
+   "texts": [
+    "a",
+    "b é"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [0.1, 2], \"index\": 0}, {\"embedding\": [1e-07, -3], \"index\": 1}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      0.1,
+      2.0
+     ],
+     [
+      1e-07,
+      -3.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a",
+        "b é"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[0.1, 2.0]",
+     "e5cc043980a3d0484279aede5f11bb6ec3a19ad709d9934b926f75b48fa0cd74.json": "[1e-07, -3.0]"
+    }
+   }
+  },
+  {
+   "name": "empty batch",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "reply in another order",
+   "operation": "batch",
+   "texts": [
+    "a",
+    "b"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\":[{\"embedding\":[2,2],\"index\":1},{\"embedding\":[1,1],\"index\":0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      1.0,
+      1.0
+     ],
+     [
+      2.0,
+      2.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a",
+        "b"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[1.0, 1.0]",
+     "5f1f1043ce53761d42a80bedc41e4730e160f3f2e412b13a91b83e4c1d7a9afe.json": "[2.0, 2.0]"
+    }
+   }
+  },
+  {
+   "name": "cached text",
+   "operation": "batch",
+   "texts": [
+    "a",
+    "b"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "files": {
+    "cache/22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[3.5, 4]"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 1], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      3.5,
+      4.0
+     ],
+     [
+      1.0,
+      1.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "b"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[3.5, 4]",
+     "5f1f1043ce53761d42a80bedc41e4730e160f3f2e412b13a91b83e4c1d7a9afe.json": "[1.0, 1.0]"
+    }
+   }
+  },
+  {
+   "name": "only cached text",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "files": {
+    "cache/22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[3.5, 4]"
+   },
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      3.5,
+      4.0
+     ]
+    ],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[3.5, 4]"
+    }
+   }
+  },
+  {
+   "name": "broken cache files",
+   "operation": "batch",
+   "texts": [
+    "a",
+    "b",
+    "c"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "files": {
+    "cache/22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[1]",
+    "cache/5f1f1043ce53761d42a80bedc41e4730e160f3f2e412b13a91b83e4c1d7a9afe.json": "{",
+    "cache/0d6e4ef781c8f0a1bc7dae0f10625f2077e3ed6e1cb194bedac77aeab072d8ba.json": "[true, 1]"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 1], \"index\": 0}, {\"embedding\": [2, 2], \"index\": 1}, {\"embedding\": [3, 3], \"index\": 2}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      1.0,
+      1.0
+     ],
+     [
+      2.0,
+      2.0
+     ],
+     [
+      3.0,
+      3.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a",
+        "b",
+        "c"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "0d6e4ef781c8f0a1bc7dae0f10625f2077e3ed6e1cb194bedac77aeab072d8ba.json": "[3.0, 3.0]",
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[1.0, 1.0]",
+     "5f1f1043ce53761d42a80bedc41e4730e160f3f2e412b13a91b83e4c1d7a9afe.json": "[2.0, 2.0]"
+    }
+   }
+  },
+  {
+   "name": "bad vectors",
+   "operation": "batch",
+   "texts": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1], \"index\": 0}, {\"embedding\": [0, 0], \"index\": 1}, {\"embedding\": [\"1\", 2], \"index\": 2}, {\"embedding\": [true, 1], \"index\": 3}, {\"embedding\": \"x\", \"index\": 4}, {\"embedding\": {\"a\": 1, \"b\": 2}, \"index\": 5}, {\"embedding\": [1, 2], \"index\": 6}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     [
+      1.0,
+      2.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "9aab235ad17c3187c750efb92540640179946f55a98f20b29cd7f2c79e86684e.json": "[1.0, 2.0]"
+    }
+   }
+  },
+  {
+   "name": "vector that is null",
+   "operation": "batch",
+   "texts": [
+    "a",
+    "b"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": null, \"index\": 0}, {\"embedding\": [1, 2], \"index\": 1}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null,
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a",
+        "b"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "too few vectors",
+   "operation": "batch",
+   "texts": [
+    "a",
+    "b"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 2], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null,
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a",
+        "b"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "reply without data",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "reply that is not json",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "<html>"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "retry until it works",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 429,
+     "body": "{}"
+    },
+    {
+     "status": 500,
+     "body": "{}"
+    },
+    {
+     "status": 503,
+     "body": "{}",
+     "retry_after": "2.5"
+    },
+    {
+     "status": 502,
+     "body": "{}",
+     "retry_after": "999"
+    },
+    {
+     "status": 504,
+     "body": "{}",
+     "retry_after": "soon"
+    },
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 2], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      1.0,
+      2.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [
+     1.0,
+     2.0,
+     2.5,
+     30.0,
+     16.0
+    ],
+    "cache": {
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[1.0, 2.0]"
+    }
+   }
+  },
+  {
+   "name": "retry until it gives up",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 429,
+     "body": "{}"
+    },
+    {
+     "status": 429,
+     "body": "{}"
+    },
+    {
+     "status": 429,
+     "body": "{}"
+    },
+    {
+     "status": 429,
+     "body": "{}"
+    },
+    {
+     "status": 429,
+     "body": "{}"
+    },
+    {
+     "status": 429,
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [
+     1.0,
+     2.0,
+     4.0,
+     8.0,
+     16.0
+    ],
+    "cache": {}
+   }
+  },
+  {
+   "name": "retry-after zero and negative",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 429,
+     "body": "{}",
+     "retry_after": "0"
+    },
+    {
+     "status": 429,
+     "body": "{}",
+     "retry_after": "-4"
+    },
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 2], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      1.0,
+      2.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     },
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [
+     1.0,
+     2.0
+    ],
+    "cache": {
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[1.0, 2.0]"
+    }
+   }
+  },
+  {
+   "name": "no retry after a client error",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 401,
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "no retry after a redirect",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 302,
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "query",
+   "operation": "query",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 2], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     [
+      1.0,
+      2.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "22028b1ecc44fb73e1448456495729c6416e6631d406af5ac89a7b5601d56315.json": "[1.0, 2.0]"
+    }
+   }
+  },
+  {
+   "name": "query does not retry",
+   "operation": "query",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 503,
+     "body": "{}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 2,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "no proxy",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {},
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "no proxy key",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>",
+    "DECEPTICON_LLM__PROXY_API_KEY": " "
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "default model with a placeholder key",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_OPENAI_API_KEY": "your-openai-key"
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "default model with an empty key",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_OPENAI_API_KEY": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "default model with a PLACEHOLDER key",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_OPENAI_API_KEY": "x-PLACEHOLDER"
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [
+     null
+    ],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "default model with a key",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_OPENAI_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "1"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 1,
+    "vectors": [
+     [
+      1.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "openai/text-embedding-3-small",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "f1ce88911a4bf0a723e0a43222484f5a79f6411ea0e041bd46305013bcbc0505.json": "[1.0]"
+    }
+   }
+  },
+  {
+   "name": "other model with an empty key",
+   "operation": "batch",
+   "texts": [
+    "a"
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_OPENAI_API_KEY": "",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": " voyage-3-lite ",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "1"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1], \"index\": 0}]}"
+    }
+   ],
+   "expected": {
+    "available": true,
+    "dimension": 1,
+    "vectors": [
+     [
+      1.0
+     ]
+    ],
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "voyage-3-lite",
+       "input": [
+        "a"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "0ef5f2ae12332dc42d1826eea8c0ed1067c8459bb6ee33200e19ccdfbe830ae3.json": "[1.0]"
+    }
+   }
+  },
+  {
+   "name": "dimension of text-embedding-3-large, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "text-embedding-3-large",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 3072,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of openai/text-embedding-3-large, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "openai/text-embedding-3-large",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 3072,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of text-embedding-3-small, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "text-embedding-3-small",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage/voyage-3, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage/voyage-3",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1024,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage/voyage-3-lite, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage/voyage-3-lite",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 512,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage-3, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage-3",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1024,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage-3-lite, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage-3-lite",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 512,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of gemini/gemini-embedding-001, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "gemini/gemini-embedding-001",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 3072,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of gemini-embedding-001, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "gemini-embedding-001",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 3072,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of other, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "other",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage-3, setting ' 77 '",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage-3",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": " 77 "
+   },
+   "expected": {
+    "available": false,
+    "dimension": 77,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage-3, setting '0'",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage-3",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "0"
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1024,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage-3, setting '-5'",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage-3",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "-5"
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1024,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of voyage-3, setting 'x'",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "voyage-3",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "x"
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1024,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  },
+  {
+   "name": "dimension of nothing, setting ''",
+   "operation": "batch",
+   "texts": [],
+   "env": {
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": ""
+   },
+   "expected": {
+    "available": false,
+    "dimension": 1536,
+    "vectors": [],
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {}
+   }
+  }
+ ]
+}
