@@ -1,9 +1,13 @@
 use super::*;
 use crate::agent::{AgentBuild, build_agent_with_ops};
+use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
 use quantum_agent_harness::prelude::{
-    GenericFakeChatModel, Input, ModelInfo, RunOpts, Saver, StateBackend, invoke,
+    ChatModel, GenericFakeChatModel, Input, ModelInfo, RunOpts, Saver, StateBackend, invoke,
 };
-use std::sync::atomic::{AtomicUsize, Ordering};
+use quantum_agent_harness::quantum_agent::checkpoint::value::BoxFut;
+use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixListener;
 
@@ -220,6 +224,190 @@ fn workload_path_cannot_escape_its_catalog_segment() {
     assert_eq!(
         engagement(Some(&json!({"engagement_name":"direct"}))).as_deref(),
         Some("direct")
+    );
+}
+
+struct CapturingModel(Arc<Mutex<Vec<Value>>>);
+
+impl ChatModel for CapturingModel {
+    fn invoke(&self, request: ModelRequest) -> BoxFut<Result<Value, Fail>> {
+        let seen = self.0.clone();
+        Box::pin(async move {
+            seen.lock()
+                .expect("capture lock")
+                .push(json!(request.messages));
+            Ok(messages::ai("ready", None, &[]))
+        })
+    }
+}
+
+async fn read_http_request(stream: &mut tokio::net::UnixStream) -> Vec<u8> {
+    let mut request = Vec::new();
+    let mut buffer = [0; 4096];
+    loop {
+        let size = stream.read(&mut buffer).await.unwrap();
+        if size == 0 {
+            break;
+        }
+        request.extend_from_slice(&buffer[..size]);
+        if request.windows(4).any(|part| part == b"\r\n\r\n") {
+            break;
+        }
+    }
+    request
+}
+
+async fn write_json_response(stream: &mut tokio::net::UnixStream, body: &Value) {
+    let body = body.to_string();
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        body
+    );
+    stream.write_all(response.as_bytes()).await.unwrap();
+}
+
+fn reminder_in_model_input(seen: &Mutex<Vec<Value>>) -> bool {
+    seen.lock()
+        .unwrap()
+        .iter()
+        .any(|messages| messages.to_string().contains("<system-reminder>"))
+}
+
+async fn invoke_notification_turn(
+    notification: Arc<OpsNotificationMiddleware>,
+    seen: Arc<Mutex<Vec<Value>>>,
+    thread: &str,
+) {
+    let graph = create_quantum_agent(
+        Arc::new(CapturingModel(seen)),
+        AgentOpts {
+            middleware: vec![notification],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    invoke(
+        &Arc::new(graph),
+        &Saver::memory(),
+        thread,
+        Input::Value(json!({"messages":[messages::human("status", None)]})),
+        &RunOpts {
+            context: Some(json!({"engagement_name":"eng-1"})),
+            recursion_limit: 20,
+            ..Default::default()
+        },
+        &mut |_| {},
+    )
+    .await
+    .expect("notification turn");
+}
+
+#[tokio::test]
+async fn before_model_injects_reminder_after_profiles_200() {
+    let root = tempfile::tempdir().unwrap();
+    let socket = root.path().join("ops.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let daemon = tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let request = read_http_request(&mut stream).await;
+            if request.is_empty() {
+                continue;
+            }
+            write_json_response(
+                &mut stream,
+                &json!([{"workload":"ad","state":"running","engagement_id":"eng-1","since":"now"}]),
+            )
+            .await;
+        }
+    });
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let notification = Arc::new(OpsNotificationMiddleware::new(Arc::new(
+        OpsClient::new(socket).unwrap(),
+    )));
+    let started = Instant::now();
+    invoke_notification_turn(notification, seen.clone(), "ops-before-model-200").await;
+    let elapsed = started.elapsed();
+    daemon.abort();
+
+    assert!(
+        reminder_in_model_input(&seen),
+        "model input: {:?}",
+        seen.lock().unwrap()
+    );
+    assert!(
+        elapsed < Duration::from_secs(2),
+        "completed GET /v1/profiles 200 should not stall the turn, elapsed={elapsed:?}"
+    );
+}
+
+#[tokio::test]
+async fn before_model_times_out_hung_profiles_poll_and_later_delivers() {
+    assert_eq!(OPS_POLL_TIMEOUT, Duration::from_secs(5));
+
+    let root = tempfile::tempdir().unwrap();
+    let socket = root.path().join("ops.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let respond = Arc::new(AtomicBool::new(false));
+    let respond_flag = respond.clone();
+    let daemon = tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let respond_flag = respond_flag.clone();
+            tokio::spawn(async move {
+                let request = read_http_request(&mut stream).await;
+                if request.is_empty() {
+                    return;
+                }
+                if !respond_flag.load(Ordering::SeqCst) {
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    return;
+                }
+                write_json_response(
+                    &mut stream,
+                    &json!([{"workload":"ad","state":"running","engagement_id":"eng-1","since":"now"}]),
+                )
+                .await;
+            });
+        }
+    });
+
+    let mut middleware = OpsNotificationMiddleware::new(Arc::new(OpsClient::new(socket).unwrap()));
+    middleware.poll_timeout = Duration::from_millis(200);
+    let notification = Arc::new(middleware);
+
+    let hung_seen = Arc::new(Mutex::new(Vec::new()));
+    let started = Instant::now();
+    invoke_notification_turn(
+        notification.clone(),
+        hung_seen.clone(),
+        "ops-before-model-hung",
+    )
+    .await;
+    let hung_elapsed = started.elapsed();
+    assert!(
+        hung_elapsed < Duration::from_secs(2),
+        "hung poll must leave before_model before the 30s client timeout, elapsed={hung_elapsed:?}"
+    );
+    assert!(
+        !reminder_in_model_input(&hung_seen),
+        "timed-out poll must skip the reminder, model input: {:?}",
+        hung_seen.lock().unwrap()
+    );
+
+    respond.store(true, Ordering::SeqCst);
+    let ready_seen = Arc::new(Mutex::new(Vec::new()));
+    invoke_notification_turn(
+        notification,
+        ready_seen.clone(),
+        "ops-before-model-after-timeout",
+    )
+    .await;
+    daemon.abort();
+    assert!(
+        reminder_in_model_input(&ready_seen),
+        "later successful poll must still emit the reminder, model input: {:?}",
+        ready_seen.lock().unwrap()
     );
 }
 

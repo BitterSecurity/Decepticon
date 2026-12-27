@@ -202,3 +202,32 @@ def test_wall_clock_time_is_not_an_ipv6_address() -> None:
     # A real address is still masked.
     v6 = "2001:db8:85a3:8d3:1319:8a2e:370:7348"
     assert v6 not in Redactor().redact(f"pivot via {v6}")
+
+
+def test_scanner_url_forms_are_masked_before_the_fail_closed_scan() -> None:
+    """LangChain's URL detector is case-sensitive and skips bracket hosts.
+
+    The Tier-C scanner matches `https?://` without regard to case, and it
+    matches a bracket IPv6 URL. A masker miss drops the whole trajectory step.
+    """
+    from decepticon.telemetry.redact import Redactor
+    from decepticon.telemetry.sanitizer import scan_tier_c
+
+    samples = (
+        "https://example.com/path",
+        "HTTP://EXAMPLE.COM/A",
+        "HTTPS://example.com",
+        "see HTTPS://Example.COM/x",
+        "https://[2001:db8::1]/foo",
+        "http://[::1]/",
+        "GET HTTP://10.0.0.5/admin",
+    )
+    redactor = Redactor()
+    for text in samples:
+        assert scan_tier_c(text) is not None, text
+        masked = redactor.redact(text)
+        assert scan_tier_c(masked) is None, f"masker left a scanner hit: {text!r} -> {masked!r}"
+        assert "example.com" not in masked.lower()
+        assert "2001:db8::1" not in masked
+        assert "[::1]" not in masked
+        assert "10.0.0.5" not in masked

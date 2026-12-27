@@ -213,7 +213,7 @@ def test_contract_records_gaps_and_does_not_claim_later_stages() -> None:
         "toggle_supported",
         "resolution",
         "/dc/v1",
-        "not implement `/dc/v1`",
+        "does not add `/dc/v1`",
         "No `/dc/v1` server",
         "messages, tool calls, questions, budget, and",
     ):

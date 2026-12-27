@@ -50,23 +50,25 @@ SSH-2.0-OpenSSH_8.4
 </UNTRUSTED_TOOL_OUTPUT>
 ```
 
-The wrapping is done by
-[`UntrustedOutputMiddleware`](../../packages/decepticon/decepticon/middleware/untrusted_output.py)
-in the `UNTRUSTED_OUTPUT` slot of the middleware stack. It runs
-immediately after `EngagementContextMiddleware` and applies to:
-
-- `bash`, `bash_output`, `bash_kill`, `bash_status`
-- `read_file`
-- `kg_query`, `kg_neighbors`, `kg_stats`, `kg_backend_health`
+Source Quantum wraps tool output in
+[`untrusted_output.rs`](../../runtime/quantum-agent/src/untrusted_output.rs).
+The Python package path uses
+[`UntrustedOutputMiddleware`](../../packages/decepticon/decepticon/middleware/untrusted_output.py).
+The `untrusted-output` slot runs after `engagement-context`, `time-window`,
+and `hitl-approval`. Source Quantum wraps the 62 tools listed in
+`runtime/quantum-agent/untrusted_tools.json`, including bash, file, KG, web,
+and browser tools. `task` is a trusted framework tool and is not wrapped.
 
 The `origin`, `tool_call_id`, `risk`, and `categories` attributes give
 the model machine-readable provenance for every byte it reads.
 
 ### 2. Heuristic risk tagging
 
-Before the envelope is built, the raw output is scanned by
-[`detect_injection`](../../packages/decepticon/decepticon/middleware/_injection_detector.py)
-for known prompt-injection signal classes:
+Before the envelope is built, the raw output is scanned for known
+prompt-injection signal classes. Source Quantum uses
+[`injection_detector.rs`](../../runtime/quantum-agent/src/injection_detector.rs).
+The Python package path uses
+[`detect_injection`](../../packages/decepticon/decepticon/middleware/_injection_detector.py):
 
 | Category | Examples caught |
 |----------|-----------------|
@@ -149,18 +151,19 @@ the ledger across the stack. The path is typically inside the
 engagement workspace under `/workspace/audit/untrusted-quarantine.jsonl`
 so it lives with the rest of the engagement deliverables.
 
-The ledger is forensic, not blocking. Tier 2 (RoE enforcement) is what
-actually blocks tool calls; this ledger is the *observation* trail
-that lets the operator reason about what the agent saw and how it
-reacted.
+The ledger is forensic, not blocking. OpenShell policy and the time-window
+slot are what refuse out-of-scope or out-of-window work. This ledger is the
+observation trail that lets the operator reason about what the agent saw and
+how it reacted.
 
 ## What this does NOT do
 
 - It does not parse Cypher / shell / Python. The detector is a regex
   catalog tuned for **conservative** matching (false positives over
   false negatives).
-- It does not block tool calls. Blocking is the RoE middleware's
-  job; quarantine is observation + trust-downgrade.
+- It does not block tool calls. Network scope is OpenShell policy.
+  Time windows are the `time-window` slot. Quarantine is observation
+  and trust-downgrade.
 - It does not replace the structural pattern - if a payload evades the
   detector, the envelope still wraps the body and the model still has
   the system-prompt policy to fall back on.

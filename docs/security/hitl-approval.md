@@ -16,11 +16,12 @@ It is **opt-in and off by default**: the slot factory returns nothing
 unless `DECEPTICON_HITL__ENABLED` is truthy, so default engagements never
 freeze waiting on a human.
 
-Source of record:
+Source of record for source Quantum:
+[`runtime/quantum-agent/src/hitl.rs`](../../runtime/quantum-agent/src/hitl.rs).
+The Python package path still uses
 [`middleware/hitl.py`](../../packages/decepticon/decepticon/middleware/hitl.py)
-(middleware, policy, transports) and
-[`agents/middleware_slots.py`](../../packages/decepticon/decepticon/agents/middleware_slots.py)
-(the opt-in slot factory).
+and
+[`agents/middleware_slots.py`](../../packages/decepticon/decepticon/agents/middleware_slots.py).
 
 ## Enabling it
 
@@ -31,15 +32,16 @@ the gate. When enabled, the factory builds the middleware with
 `DECEPTICON_ENGAGEMENT_ID` (default `default-engagement`), and the
 agent's role as `agent_name`.
 
-With `transport=None`, the middleware resolves a transport **per
+With `transport=None`, the Python middleware resolves a transport **per
 request** from `state["workspace_path"]` (falling back to
-`DECEPTICON_WORKSPACE_PATH`, then `/workspace`). The request's
-`engagement_name` state also takes precedence over the build-time
-`DECEPTICON_ENGAGEMENT_ID` fallback. The resolved transport is
+`DECEPTICON_WORKSPACE_PATH`, then `/workspace`). On that Python path, the
+request's `engagement_name` state also takes precedence over the build-time
+`DECEPTICON_ENGAGEMENT_ID` fallback. Source Quantum `hitl.rs` writes the
+build-time `DECEPTICON_ENGAGEMENT_ID` value only. The resolved transport is
 a [`FileBackedApprovalTransport`](#transports) writing
 `<workspace>/approvals/requests.jsonl` and
-`<workspace>/approvals/decisions.jsonl` — a contract shared with the web
-bridge. Per-request resolution matters because the standard graphs are
+`<workspace>/approvals/decisions.jsonl`. The OSS installer does not ship a
+web dashboard. Per-request resolution matters because the standard graphs are
 built once at import, but a long-lived server serves many engagements.
 
 ## Policy rules
@@ -108,8 +110,8 @@ treat the `approvals/` directory as sensitive.
 
 ### Stack ordering
 
-HITL sits **above** the RoE gate so RoE refusals still fire after
-operator approval — operator approval cannot override RoE. This is
+HITL sits after `engagement-context` and `time-window`. Operator approval
+cannot widen OpenShell network scope or the RoE time windows. This is
 defense in depth: see [RoE Machine Enforcement](./roe-machine-enforcement.md).
 
 ## Transports

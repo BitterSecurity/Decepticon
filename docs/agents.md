@@ -92,7 +92,7 @@ This prevents context window bloat and token accumulation across a long engageme
 
 ## Middleware Stack
 
-Each agent assembles its middleware stack from a fixed set of named **slots** (`MiddlewareSlot`). The enum declaration order is the canonical assembly order — every factory walks the enum top-to-bottom and instantiates only the slots its role opts into via `SLOTS_PER_ROLE`. Plugins replace or disable slots by name (`PluginBundle.replaced_middleware` / `disabled_middleware`); slot definitions and the per-role mapping live in `decepticon_core.contracts.slots`, the langchain-bound factories in `decepticon.agents.middleware_slots`.
+Each agent assembles its middleware stack from a fixed set of named **slots** (`MiddlewareSlot`). The enum declaration order is the canonical assembly order. Source Quantum walks `runtime/quantum-agent/src/slots.rs` and `slot_contract.json`. The Python package walks `SLOTS_PER_ROLE` and instantiates only the slots its role opts into. Plugins replace or disable slots by name (`PluginBundle.replaced_middleware` / `disabled_middleware`) on the Python path. Slot definitions and the per-role mapping live in `decepticon_core.contracts.slots`. The langchain-bound factories live in `decepticon.agents.middleware_slots`.
 
 ### Safety stack (every agent)
 
@@ -100,7 +100,7 @@ These slots are part of the base set every role receives — they are the engage
 
 | Middleware | Slot | Purpose |
 |------------|------|---------|
-| `TimeWindowMiddleware` | `time-window` | Ends a run outside the RoE `authorized_windows` / inside `blackout_windows`: checked before the run starts and before every model call. Orchestrator and target-acting specialists only (not part of the base set). Network scope is enforced by the OpenShell sandbox policy, not by middleware. |
+| `TimeWindowMiddleware` | `time-window` | Pauses a resumable run outside the RoE `authorized_windows` or inside `blackout_windows`. Without a checkpointer, the run ends. Checked before the run starts and before every model call. Orchestrator and target-acting specialists only (not part of the base set). Network scope is enforced by the OpenShell sandbox policy, not by middleware. |
 | `UntrustedOutputMiddleware` | `untrusted-output` | Quarantines attacker-influenceable tool output (bash stdout, file reads, KG queries) inside a `<UNTRUSTED_TOOL_OUTPUT>` envelope so hostile content can't re-author the agent's instructions. |
 | `PromptInjectionShieldMiddleware` | `prompt-injection-shield` | Deny-list wrap of attacker-controlled tool output (HTTP bodies, banners, file reads); dedups against `UNTRUSTED_OUTPUT` and does not re-inject the system policy. |
 | `EventLogMiddleware` | `event-log` | Structured event logging for every model and tool call. |
@@ -118,7 +118,7 @@ Bash-executing agents and the orchestrator additionally get:
 
 | Middleware | Slot | Purpose |
 |------------|------|---------|
-| `SkillsMiddleware` | `skills` | Loads `SKILL.md` frontmatter, filters by agent role, and injects matching skill descriptions into the system prompt. Full skill content is fetched on demand via the `load_skill` tool — `read_file` / `bash cat` **do not** resolve `/skills/*` (that tree is served in-process by a local `FilesystemBackend`, not the sandbox). |
+| `DecepticonSkillsMiddleware` | `skills` | Source Quantum mounts this slot. It loads `SKILL.md` frontmatter, filters by agent role, and injects matching skill descriptions into the system prompt. Full skill content is fetched on demand via the `load_skill` tool. `read_file` and `bash cat` do not resolve `/skills/*`. That tree is served in-process by a local `FilesystemBackend`, not the sandbox. Published `v2.2.2` uses `SkillsMiddleware`. |
 | `DecepticonFilesystemMiddleware` | `filesystem` | Source Quantum mounts this slot. It provides `read_file`, `write_file`, `edit_file`, `ls`, `glob`, and `grep`. It strips `execute` and `delete`. Agents use the dedicated `bash` tool for command execution. Published `v2.2.2` uses `FilesystemMiddleware`. |
 | `SubAgentMiddleware` | `subagent` | Allows orchestrators (Decepticon, Vulnresearch) to delegate objectives to specialist sub-agents via the `task()` tool. |
 | `OPPLANMiddleware` | `opplan` | Injects the current OPPLAN progress table into every LLM call and provides CRUD tools for objective management. |
@@ -130,14 +130,17 @@ Bash-executing agents and the orchestrator additionally get:
 
 ### Safety-critical slots
 
-`SAFETY_CRITICAL_SLOTS` — `engagement-context`, `time-window`, `untrusted-output`, `prompt-injection-shield`, `sandbox-notification`, `opscontrol-notification`, `hitl-approval` — can only be replaced or disabled by a plugin when `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` is set in the environment. The gate is enforced by `build_middleware` in `decepticon.agents.build`; without it, an override raises `SafetyOverrideViolation`. Replacement is fine if the new middleware honours the same contract — the gate exists so an accidentally-installed plugin can't silently subvert the safety story.
+`SAFETY_CRITICAL_SLOTS` lists `engagement-context`, `time-window`, `untrusted-output`, `prompt-injection-shield`, `sandbox-notification`, `opscontrol-notification`, and `hitl-approval`. On the Python package path, a plugin can replace or disable those slots only when `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` is set. `build_middleware` in `decepticon.agents.build` enforces that gate. Without the flag, an override raises `SafetyOverrideViolation`. Source Quantum has no `DECEPTICON_ALLOW_SAFETY_OVERRIDES` reference. Replacement is fine if the new middleware honours the same contract. The gate exists so an accidentally installed plugin cannot silently subvert the safety story.
 
 ### Assembly and role differences
 
-The [slot map](../packages/decepticon-core/decepticon_core/contracts/slots.py)
+Source Quantum reads
+[slots.rs](../runtime/quantum-agent/src/slots.rs) and
+[slot_contract.json](../runtime/quantum-agent/slot_contract.json).
+The Python [slot map](../packages/decepticon-core/decepticon_core/contracts/slots.py)
 and [default factories](../packages/decepticon/decepticon/agents/middleware_slots.py)
-are the current assembly contract. Older diagrams omitted KG, opscontrol
-notifications, proxy-key overrides and model overrides on specialists.
+remain the published and library assembly contract. Older diagrams omitted KG,
+opscontrol notifications, proxy-key overrides and model overrides on specialists.
 
 | Role family | Distinct slots/behavior |
 | --- | --- |
@@ -150,9 +153,10 @@ notifications, proxy-key overrides and model overrides on specialists.
 
 Common tail slots include model override/fallback, per-run proxy-key override,
 summarization, prompt caching and tool-call repair. Individual factories may add
-middleware such as StepBudget beyond slot assembly. Skillogy normally replaces
-the local SkillsMiddleware through `maybe_install_skillogy`; an explicit opt-out
-retains local skill reads. See [Skillogy](skillogy.md).
+middleware such as StepBudget beyond slot assembly. Source Quantum mounts
+`DecepticonSkillsMiddleware` and does not call `maybe_install_skillogy`. The
+Python assembler still substitutes Skillogy for `SkillsMiddleware` unless
+`DECEPTICON_USE_SKILLOGY=0`. See [Skillogy](skillogy.md).
 
 The legacy `blue_cell` slot definition is not proof of an installed Blue graph;
 current Blue runtime ownership is [AutoBot](features/blue-cell.md). Runtime tool

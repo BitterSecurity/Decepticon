@@ -5,19 +5,20 @@ separate candidate; it cannot rewrite that protected scope. See
 [provisioning](../roe-provisioning.md) and the
 [extension contract](../design/extension-contract.md).
 
-The `machine_enforcement` block is enforced by exactly two components for
-sandboxed execution, plus one host-side gate: the research tools that open
-connections from the LangGraph host process (`ai_surface`, `tech_detection`,
-`subdomain_takeover`) evaluate every target — and every redirect hop —
-against the same block through a shared fail-closed gate. A missing,
-malformed, blockless, or empty-`in_scope` RoE refuses their egress with
-`ROE_CONFIG_MISSING`; absent state is never read as configured state
-(`MachineEnforcement()` is unconfigured by construction).
+The `machine_enforcement` block is enforced by OpenShell for sandboxed
+execution, plus time-window middleware. On the Python package path, research
+tools that open connections from the agent host process (`ai_surface`,
+`tech_detection`, `subdomain_takeover`) evaluate every target and every
+redirect hop against the same block through a shared fail-closed gate. A
+missing, malformed, blockless, or empty-`in_scope` RoE refuses their egress
+with `ROE_CONFIG_MISSING`. Absent state is never read as configured state
+(`MachineEnforcement()` is unconfigured by construction). Source Quantum does
+not register those Python research tools.
 
 | Control | Enforced by |
 | --- | --- |
 | Network scope (`in_scope`, `out_of_scope`, `forbidden_destinations`, `allow_cloud_metadata`, `allow_sensitive_tlds`) | The engagement sandbox's OpenShell policy, compiled by [`policy_compiler`](../../packages/decepticon/decepticon/middleware/policy_compiler.py) |
-| Execution time (`authorized_windows`, `blackout_windows`) | [`TimeWindowMiddleware`](../../packages/decepticon/decepticon/middleware/time_window.py) |
+| Execution time (`authorized_windows`, `blackout_windows`) | Source Quantum [`time_window.rs`](../../runtime/quantum-agent/src/time_window.rs). Python package path [`TimeWindowMiddleware`](../../packages/decepticon/decepticon/middleware/time_window.py) |
 
 There is no application-layer target or command check for sandboxed tools. The former RoE guardrail
 middleware (target extraction, `forbidden_command_patterns`, request pacing,
@@ -74,12 +75,13 @@ before every execution; a changed RoE revokes the binding.
 
 ## Execution time windows
 
-`TimeWindowMiddleware` runs right after the engagement context in the
+Time-window middleware runs right after the engagement context in the
 orchestrator and every target-acting specialist (the `time-window` slot). It
-checks the current time at the very start of a run (`before_agent`) and before
-every model call (`before_model`).
+checks the current time at the very start of a run and before every model call.
+Source Quantum implements that slot in `runtime/quantum-agent/src/time_window.rs`.
+The Python package path uses `TimeWindowMiddleware`.
 
-Outside the window the run **pauses** with a LangGraph `interrupt` whose payload
+Outside the window the run **pauses** with an interrupt whose payload
 is `{"kind": "decepticon.time_window", "phase", "code", "detail", "resume_at"}`.
 `resume_at` is the next instant the window allows work: the start of the next
 authorized window or the end of the current blackout. A tool call that is
@@ -99,8 +101,9 @@ be planned and reported outside its testing window.
 
 ## Scheduled engagements
 
-`decepticon-cli schedule` starts engagement runs on the LangGraph server's
-cron (the server owns the scheduler). Two modes:
+`decepticon-cli schedule` starts engagement runs on the agent server cron.
+Source Compose serves that API from `decepticon-quantum-server`. Published
+`v2.2.2` still uses the Python LangGraph server. Two modes:
 
 - `--mode reassess` (default): each tick starts a fresh thread — periodic
   re-assessment / continuous monitoring. Pair it with a baseline diff

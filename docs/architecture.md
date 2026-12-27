@@ -1,6 +1,6 @@
 # Architecture
 
-This guide describes source at remote main `6c511e48`. Installation and releases
+This guide describes source at remote main `0fc3de26`. Installation and releases
 are separate; compare the deployed revision with [CHANGELOG.md](../CHANGELOG.md).
 For capability, knowledge, workflow and client ownership, use the
 [extension contract](design/extension-contract.md).
@@ -72,12 +72,15 @@ from proposed per-engagement containers.
 ## Knowledge and tools
 
 Runtime knowledge is authored in
-`packages/decepticon/decepticon/skills/**/SKILL.md`. The normal middleware
-assembler substitutes Skillogy for the local SkillsMiddleware; explicit opt-out
-uses `DECEPTICON_USE_SKILLOGY=0`. Skillogy exposes `find_skill`, `load_skill` and
-`traverse` through REST, and the default Compose service uses the same engagement
-Neo4j service, not a second Skillogy-only database container. See
-[Skillogy](skillogy.md) for catalog synchronization and role path restrictions.
+`packages/decepticon/decepticon/skills/**/SKILL.md`. Source Quantum mounts
+`DecepticonSkillsMiddleware` and reads that tree in process. It does not call
+`maybe_install_skillogy`. The Python package assembler still substitutes
+Skillogy for `SkillsMiddleware` unless `DECEPTICON_USE_SKILLOGY=0`. Skillogy
+exposes `find_skill`, `load_skill` and `traverse` through REST, and the Compose
+Skillogy service uses the same engagement Neo4j service, not a second
+Skillogy-only database container. Source Compose `langgraph` does not depend on
+Skillogy. See [Skillogy](skillogy.md) for catalog synchronization and role path
+restrictions.
 
 [Knowledge graph](knowledge-graph.md) documents the actual research tools and
 the optional KG middleware. Tool names in a design proposal do not establish

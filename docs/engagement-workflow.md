@@ -22,11 +22,9 @@ rewritten by creation. For an existing workspace with missing scope, use the
 create-only [operator importer](roe-provisioning.md). Changing an existing
 scope remains a separate operator task; switching mode does not broaden it.
 
-The web form has its own root-HTTP(S)-URL/default-port or IP/CIDR validator and
-writes a minimal machine scope. Its generated document does not include the
-launcher's seven-day window. Do not describe the CLI and web creation schemas
-as identical. The runtime refuses missing machine configuration regardless of
-which surface created the thread.
+The OSS installer does not ship a web dashboard. Scope creation for the
+installed product goes through the CLI and launcher. The runtime refuses
+missing machine configuration.
 
 ## Optional Plan
 

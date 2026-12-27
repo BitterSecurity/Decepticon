@@ -12,8 +12,10 @@ Three trust planes:
 1. **Operator plane.** The human running Decepticon, their workstation,
    their Claude/OpenAI/Codex OAuth tokens, the `.env` file with API
    keys.
-2. **Management plane.** Everything on `decepticon-net`: LangGraph,
-   LiteLLM, PostgreSQL, Neo4j.
+2. **Management plane.** Everything on `decepticon-net`: the historical
+   `langgraph` service, LiteLLM, PostgreSQL, Neo4j. Source Compose runs
+   `decepticon-quantum-server` on that service. Published `v2.2.2` still runs
+   Python LangGraph.
 3. **Operational plane.** Everything on `sandbox-net`: the Kali
    sandbox, Sliver C2 server (when active), target infrastructure.
 
@@ -60,9 +62,9 @@ The following bridges are relevant to the threat model (not a proof of current i
 | **LiteLLM** | OAuth files + provider API keys | full LLM-provider compromise; engagement spend; cross-customer cred theft |
 | **Plugin entry-points** | Arbitrary Python on `import decepticon` | `pip install` of one malicious bundle → agent-startup RCE |
 
-LangGraph also joins `sandbox-net` to reach the HTTP daemon. The diagram above
-omits that direct network membership; Neo4j is not the only cross-plane network
-surface. The operator CLI still mounts Docker's socket for service control.
+The `langgraph` service also joins `sandbox-net`. The diagram above omits that
+direct network membership. Neo4j is not the only cross-plane network surface.
+The operator CLI still mounts Docker's socket for service control.
 Use [current architecture](../architecture.md) and the actual Compose networks,
 ports, authentication and mounts when assessing reachability. “Done” labels in
 this historical STRIDE table refer to individual changes, not proof that a threat
@@ -78,8 +80,8 @@ Per-asset analysis.
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
 | **Spoofing** | Shared single-user Cypher creds across sandbox + mgmt | Per-engagement Cypher user (planned, see "Future hardening" below) | Open |
-| **Tampering** | Cypher injection via interpolated label | `_apoc_safety.ensure_safe` + parameter-bound queries | Done ([apoc-safety](../../packages/decepticon/decepticon/tools/research/_apoc_safety.py)) |
-| **Repudiation** | No audit of Cypher writes per engagement | RoE audit ledger covers tool calls; KG-internal writes not yet logged | Partial |
+| **Tampering** | Cypher injection via interpolated label | Server APOC allowlist. Python package path also uses `_apoc_safety.ensure_safe`. Source Quantum has no `_apoc_safety` module. | Done ([hardening](./neo4j-hardening.md)) |
+| **Repudiation** | No audit of Cypher writes per engagement | Engagement `events.jsonl` records tool calls. The former RoE decision ledger was removed. KG-internal writes are not yet logged. | Partial |
 | **Information disclosure** | `apoc.cypher.runFile('file:///proc/self/environ')` reads mgmt env | APOC allowlist + file-I/O procedures disabled | Done ([hardening](./neo4j-hardening.md)) |
 | **Denial of service** | Heavy `MATCH (n)` traversal | `cypher.statistics_divergence` heuristic + query timeouts | Partial — Neo4j's default tx timeout applies; no per-tool timeout |
 | **Elevation of privilege** | `apoc.systemdb.execute` reaches system DB | Procedure denylist | Done |
@@ -101,22 +103,22 @@ Per-asset analysis.
 |--------|--------|-----------|--------|
 | **Spoofing** | Sandbox HTTP daemon has no auth by default | `SANDBOX_TOKEN` env enables Bearer auth; loopback-only deploys are fine without | Partial |
 | **Tampering** | Agent's command rewritten by hostile banner | UntrustedOutputMiddleware + injection detector | Done ([prompt-injection-defense](./prompt-injection-defense.md)) |
-| **Tampering** | Out-of-scope target reached | RoEEnforcementMiddleware refuses + chained audit log | Done ([RoE schema + middleware](../../packages/decepticon-core/decepticon_core/types/roe.py)) |
+| **Tampering** | Out-of-scope target reached | OpenShell policy compiled from `plan/roe.json` refuses out-of-scope connections. The former RoE guardrail middleware was removed. | Done ([RoE machine enforcement](./roe-machine-enforcement.md)) |
 | **Repudiation** | Operator denies engagement actions | Engagement event log (`events.jsonl`), OpenShell supervisor OCSF records and the HMAC-chained evidence chain-of-custody manifest | Done |
 | **Information disclosure** | One Kali container shared across engagements | Per-engagement sandbox containers (planned, see Tier 3) | Open |
 | **Denial of service** | Tool processes can exhaust resources within their limits | Compose enforces `mem_limit: 4g` and `pids_limit: 4096` for the sandbox | Bounded, not eliminated |
 | **Elevation of privilege** | Sandbox kernel exploit → host | Firecracker microVM per objective (planned, multi-tenant deployments only) | Open |
 
-### Asset: LangGraph orchestrator
+### Asset: agent orchestrator
 
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
 | **Spoofing** | Plugin entry-point hijack | `DECEPTICON_PLUGINS` env explicit allowlist; signed bundles (planned) | Partial |
-| **Tampering** | Prompt-injection in subagent output reaches orchestrator | UntrustedOutputMiddleware wraps every `task()` result | Done |
-| **Repudiation** | OPPLAN object reordered post-hoc | OPPLAN edits via tool calls land in the RoE audit ledger as decision records | Done |
-| **Information disclosure** | OPPLAN dumped to a tool that reads `/workspace` content | EngagementFilesystemBackend scopes paths to engagement workspace | Done |
+| **Tampering** | Prompt-injection in subagent output reaches orchestrator | Untrusted-output wrapping covers listed attacker-influenceable tools. `task` is a trusted framework tool and is not wrapped. | Done |
+| **Repudiation** | OPPLAN object reordered post-hoc | OPPLAN edits land in `events.jsonl`. The former RoE decision ledger was removed. | Done |
+| **Information disclosure** | OPPLAN dumped to a tool that reads `/workspace` content | Source Quantum `EngagementBackend` scopes paths to the engagement workspace. Published `v2.2.2` uses `EngagementFilesystemBackend`. | Done |
 | **Denial of service** | Infinite recursion via `task()` -> orchestrator -> `task()` | Per-agent `recursion_limit` defaults (200-1000 depending on role) | Done |
-| **Elevation of privilege** | Compromised orchestrator dispatches arbitrary subagents | SubAgent allowlist via `decepticon.subagents` entry-point group | Partial — relies on operator trust of installed plugins |
+| **Elevation of privilege** | Compromised orchestrator dispatches arbitrary subagents | Source Quantum registers plugin graphs from `runtime_bundles.rs` when the plugins bundle is selected and OpenShell is admitted. The Python package path uses the `decepticon.subagents` entry-point group. | Partial. Relies on operator trust of installed plugins |
 
 ### Asset: Web dashboard (removed)
 
@@ -131,7 +133,7 @@ assessed under its own threat model.
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
 | **Spoofing** | `pip install decepticon-plugin-evil` typosquat | Operator-explicit `DECEPTICON_PLUGINS` allowlist; no auto-enable | Done |
-| **Tampering** | PluginBundle replaces ENGAGEMENT_CONTEXT or RoE middleware | `SAFETY_CRITICAL_SLOTS` gate requires `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` | Done |
+| **Tampering** | PluginBundle replaces ENGAGEMENT_CONTEXT or time-window middleware | Python `SAFETY_CRITICAL_SLOTS` gate requires `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1`. Source Quantum has no such override env. | Done on the Python package path |
 | **Repudiation** | Plugin issues tool calls without audit | All tool calls flow through middleware stack; ledger captures them | Done |
 | **Information disclosure** | Plugin reads `~/.config/decepticon/` | Plugin code runs in agent process; no FS sandboxing | Open |
 | **Denial of service** | Plugin import hangs | Entry-point loading timeout (planned) | Open |
@@ -145,11 +147,11 @@ The chains that matter, ranked by realistic damage:
 
 2. **Cross-engagement data leak via web dashboard (historical — dashboard removed).** Any authenticated user opens `engagements/<their-id>/graph`; the route ran `MATCH (n) OPTIONAL MATCH (n)-[r]->(m)` against the shared Neo4j. Hostile customer reads competitor's findings. **Closed** by Prisma ownership + per-engagement label scoping (Tier 4b).
 
-3. **Operator workstation → LiteLLM OAuth file read.** Operator's `~/.claude/.credentials.json` is bind-mounted RO into LiteLLM. Compromised host with read on that file gets the OAuth token. **Mitigation**: the file is RO mounted into LiteLLM and LangGraph, not into the sandbox; standard OS file perms (600) apply to operator host. **Status**: partial — relies on operator host hygiene.
+3. **Operator workstation → LiteLLM OAuth file read.** Operator's `~/.claude/.credentials.json` is bind-mounted RO into LiteLLM. Compromised host with read on that file gets the OAuth token. **Mitigation**: the file is RO mounted into LiteLLM, not into the sandbox or the `langgraph` service. Standard OS file perms (600) apply to the operator host. **Status**: partial. Relies on operator host hygiene.
 
 4. **Plugin entry-point poisoning.** Operator runs `pip install decepticon-plugin-foo` from a typosquat. Bundle's `__init__.py` exfiltrates `.env` at agent startup. **Not closed by bundle activation filtering**: installed Python entry-point code can execute during loading, and unlabelled contributions can be always-load. Treat plugin installation as trusted code; signed-bundle verification remains separate.
 
-5. **Prompt-injection-driven RCE via docker socket.** The old `DockerSandbox` transport mounted `/var/run/docker.sock` into the LangGraph container; any agent-controlled command could escape to the host. The LangGraph socket mount was removed by the HTTP-only sandbox transport rewrite (predates this PR; see [`backends/factory.py`](../../packages/decepticon/decepticon/backends/factory.py)).
+5. **Prompt-injection-driven RCE via docker socket.** The old `DockerSandbox` transport mounted `/var/run/docker.sock` into the agent container. Any agent-controlled command could escape to the host. Source Compose gives the `langgraph` service no Docker socket. The operator CLI container still mounts the host Docker socket for service control.
 
 ## Future hardening
 
@@ -160,7 +162,7 @@ Tracked in this PR's roadmap, in order of priority:
 3. ~~**Per-engagement budget cap**~~ — **shipped.** `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) soft-warns at a configurable fraction of the cap and hard-pauses the run at 100%, scoped per-engagement and per-agent. Enable via `DECEPTICON_BUDGET__ENGAGEMENT_USD` / `DECEPTICON_BUDGET__PER_AGENT_USD`; see [security-controls](./security-controls.md). Automatic model-tier downgrade at threshold is not implemented.
 4. **Plugin bundle signature** (PluginBundle ships an Ed25519 signature; operator pins trust set; `pip install` of an unpinned bundle is rejected at boot).
 5. **Firecracker microVM sandbox** (one ~125ms-boot microVM per objective). Kernel boundary instead of namespace boundary. Multi-tenant deployments only; OSS keeps Docker.
-6. **Sigstore-style transparent log** for the RoE audit ledger. Today the ledger lives next to the engagement workspace; the HMAC key is operator-held. For paid engagements, ship the chain hash to a third-party transparency log (Rekor) so even the operator can't rewrite history.
+6. **Sigstore-style transparent log** for the evidence HMAC chain. Today that chain lives next to the engagement workspace. The HMAC key is operator-held. For paid engagements, ship the chain hash to a third-party transparency log (Rekor) so even the operator cannot rewrite history.
 
 ## Out of scope
 
