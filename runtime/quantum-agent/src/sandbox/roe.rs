@@ -7,10 +7,11 @@ use std::str::FromStr;
 
 use data_encoding::BASE32_NOPAD;
 use ipnet::IpNet;
-use regex::RegexBuilder;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use url::Url;
+
+use crate::roe::{MachineEnforcement, matches_domain_glob, parse_address, parse_network};
 
 const DEFAULT_PORTS: &[u16] = &[80, 443, 8000, 8080, 8443];
 const FORBIDDEN_METADATA: &[&str] = &[
@@ -180,6 +181,19 @@ impl ScopeRule {
             return "domain-glob";
         }
         "host"
+    }
+
+    /// Every reading of a denial: as this compiler reads it, and as the shared
+    /// evaluator does, which also takes a netmask and an IPv6 host in a URL.
+    fn denials(&self, deny: bool) -> Vec<(String, String)> {
+        let shared = crate::roe::ScopeRule::new(&self.pattern, &self.kind);
+        let shared = shared.identity(deny).map(|(kind, pattern)| {
+            let pattern = pattern.trim_end_matches('.').to_lowercase();
+            (kind.to_owned(), pattern)
+        });
+        let mut readings: Vec<_> = self.identity(deny).into_iter().chain(shared).collect();
+        readings.dedup();
+        readings
     }
 
     fn identity(&self, deny: bool) -> Option<(String, String)> {
@@ -362,22 +376,11 @@ fn network_scope_pattern(rule: &ScopeRule, deny: bool) -> Option<String> {
     parsed.host_str().map(str::to_string)
 }
 
-pub(crate) fn matches_domain_glob(pattern: &str, candidate: &str) -> bool {
-    let escaped = regex::escape(pattern)
-        .replace(r"\*", "[^.]+")
-        .replace(r"\?", "[^.]");
-    RegexBuilder::new(&format!("^(?:{escaped})$"))
-        .case_insensitive(true)
-        .build()
-        .is_ok_and(|regex| regex.is_match(candidate))
-}
-
 fn covers(kind: &str, pattern: &str, host: &str) -> bool {
     let target = host.trim_end_matches('.').to_lowercase();
     match kind {
-        "cidr" => IpAddr::from_str(&target)
-            .ok()
-            .zip(network(pattern))
+        "cidr" => parse_address(&target)
+            .zip(parse_network(pattern))
             .is_some_and(|(ip, net)| net.contains(&ip)),
         "domain-glob" => matches_domain_glob(pattern.trim_end_matches('.'), &target),
         _ => pattern.trim_end_matches('.').eq_ignore_ascii_case(&target),
@@ -385,8 +388,9 @@ fn covers(kind: &str, pattern: &str, host: &str) -> bool {
 }
 
 fn rule_covers_host(rule: &ScopeRule, host: &str, deny: bool) -> bool {
-    rule.identity(deny)
-        .is_some_and(|(kind, pattern)| covers(&kind, &pattern, host))
+    rule.denials(deny)
+        .iter()
+        .any(|(kind, pattern)| covers(kind, pattern, host))
 }
 
 fn intersects(allow: &(String, String), deny: &(String, String)) -> bool {
@@ -395,7 +399,9 @@ fn intersects(allow: &(String, String), deny: &(String, String)) -> bool {
     if ak == "ip" || ak == "cidr" {
         let Some(a) = network(ap) else { return true };
         if dk == "ip" || dk == "cidr" {
-            let Some(d) = network(dp) else { return true };
+            let Some(d) = parse_network(dp) else {
+                return true;
+            };
             return a.addr().is_ipv4() == d.addr().is_ipv4()
                 && (a.contains(&d.network()) || d.contains(&a.network()));
         }
@@ -414,7 +420,7 @@ fn intersects(allow: &(String, String), deny: &(String, String)) -> bool {
     }
     if ak == "domain-glob" {
         if dk == "ip" || dk == "cidr" {
-            let alphabet = if network(dp).is_some_and(|net| net.addr().is_ipv4()) {
+            let alphabet = if parse_network(dp).is_some_and(|net| net.addr().is_ipv4()) {
                 "0123456789.*?"
             } else {
                 "0123456789abcdef:*?"
@@ -510,6 +516,9 @@ pub(crate) fn verify_compiled_hash(compiled: &CompiledRoePolicy) -> Result<(), S
 pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> CompiledRoePolicy {
     let rules = Machine::parse(machine);
     let mut errors = Vec::new();
+    if let Some(Err(error)) = machine.as_object().map(MachineEnforcement::from_block) {
+        errors.push(error);
+    }
     if rules.in_scope.is_empty() {
         errors.push("in_scope is empty: a compiled kernel policy would deny all network egress; scope entries are required (explicit operator decision)".into());
     }
@@ -529,9 +538,8 @@ pub fn compile_openshell_policy(machine: &Value, options: &PolicyOptions) -> Com
             }
         }
         for (label, deny_rule, is_deny) in &denied {
-            if let Some(deny) = deny_rule.identity(*is_deny)
-                && intersects(&allow, &deny)
-            {
+            let readings = deny_rule.denials(*is_deny);
+            if readings.iter().any(|deny| intersects(&allow, deny)) {
                 errors.push(format!("in_scope '{pattern}' kernel-covers {label}; narrow the scope so the kernel is never wider than the parser"));
             }
         }

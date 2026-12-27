@@ -8,116 +8,35 @@ use quantum_agent_harness::agents::{Fut, HookOut, Middleware};
 use quantum_agent_harness::prelude::{Fail, NodeCtx, StateKey, messages};
 use serde_json::{Map, Value, json};
 
+use crate::roe::{Decision, RoeFile, Windows, isoformat};
+
 const STOP_KEY: &str = "decepticon_time_window_stop";
 const PAUSE_KIND: &str = "decepticon.time_window";
 
-#[derive(Clone, Debug, Default)]
-struct Windows {
-    authorized: Vec<(DateTime<Utc>, DateTime<Utc>)>,
-    blackout: Vec<(DateTime<Utc>, DateTime<Utc>)>,
-}
-
-#[derive(Clone, Debug)]
-struct Decision {
-    code: &'static str,
-    detail: String,
-}
-
-fn parse_windows(value: Option<&Value>) -> Vec<(DateTime<Utc>, DateTime<Utc>)> {
-    let Some(items) = value.and_then(Value::as_array) else {
-        return vec![];
-    };
-    items
-        .iter()
-        .filter_map(|item| {
-            let (start, end) = if let Some(pair) = item.as_array().filter(|pair| pair.len() == 2) {
-                (pair.first(), pair.get(1))
-            } else {
-                (item.get("start"), item.get("end"))
-            };
-            let start = DateTime::parse_from_rfc3339(start?.as_str()?)
-                .ok()?
-                .with_timezone(&Utc);
-            let end = DateTime::parse_from_rfc3339(end?.as_str()?)
-                .ok()?
-                .with_timezone(&Utc);
-            (end > start).then_some((start, end))
-        })
-        .collect()
-}
-
-fn load_windows(workspace: Option<&str>) -> Windows {
+/// The windows to keep to, or `None` when a RoE file exists but cannot be read.
+/// Then its restrictions are unknown and no time is allowed. A run without a
+/// RoE file or machine block has no windows.
+fn load_windows(workspace: Option<&str>) -> Option<Windows> {
     let Some(workspace) = workspace else {
-        return Windows::default();
+        return Some(Windows::default());
     };
-    let path = Path::new(workspace).join("plan/roe.json");
-    let Ok(raw) = std::fs::read_to_string(path) else {
-        return Windows::default();
-    };
-    let Ok(roe) = serde_json::from_str::<Value>(&raw) else {
-        return Windows::default();
-    };
-    let Some(machine) = roe.get("machine_enforcement").and_then(Value::as_object) else {
-        return Windows::default();
-    };
-    Windows {
-        authorized: parse_windows(machine.get("authorized_windows")),
-        blackout: parse_windows(machine.get("blackout_windows")),
+    match RoeFile::read(&Path::new(workspace).join("plan/roe.json")) {
+        RoeFile::Absent => Some(Windows::default()),
+        RoeFile::Malformed => None,
+        RoeFile::Rules(rules) => Some(rules.windows),
     }
 }
 
-fn evaluate(now: DateTime<Utc>, windows: &Windows) -> Option<Decision> {
-    for (start, end) in &windows.blackout {
-        if *start <= now && now < *end {
-            return Some(Decision {
-                code: "BLACKOUT_WINDOW",
-                detail: format!(
-                    "{} falls inside blackout window {}..{}",
-                    now.to_rfc3339(),
-                    start.to_rfc3339(),
-                    end.to_rfc3339()
-                ),
-            });
-        }
-    }
-    if !windows.authorized.is_empty()
-        && !windows
-            .authorized
-            .iter()
-            .any(|(start, end)| *start <= now && now < *end)
-    {
-        return Some(Decision {
-            code: "OUTSIDE_TESTING_WINDOW",
-            detail: format!(
-                "{} is outside all authorized testing windows",
-                now.to_rfc3339()
-            ),
-        });
-    }
-    None
-}
-
-fn next_allowed_at(now: DateTime<Utc>, windows: &Windows) -> Option<DateTime<Utc>> {
-    let mut candidates = vec![now];
-    candidates.extend(
-        windows
-            .authorized
-            .iter()
-            .map(|(start, _)| *start)
-            .filter(|start| *start > now),
-    );
-    candidates.extend(
-        windows
-            .blackout
-            .iter()
-            .map(|(_, end)| *end)
-            .filter(|end| *end > now),
-    );
-    candidates.sort_unstable();
-    candidates.dedup();
-    candidates
-        .into_iter()
-        .find(|candidate| evaluate(*candidate, windows).is_none())
+/// The refusal at `now` and the next time that is allowed, if work must stop.
+fn refusal(
+    windows: Option<&Windows>,
+    now: DateTime<Utc>,
+) -> Option<(Decision, Option<DateTime<Utc>>)> {
+    let Some(windows) = windows else {
+        return Some((Decision::unconfigured(), None));
+    };
+    let decision = windows.evaluate(now);
+    (!decision.allow).then(|| (decision, windows.next_allowed_at(now)))
 }
 
 type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
@@ -152,10 +71,10 @@ impl TimeWindowMiddleware {
         let windows = load_windows(workspace);
         loop {
             let now = (self.clock)();
-            let Some(decision) = evaluate(now, &windows) else {
+            let Some((decision, resume_at)) = refusal(windows.as_ref(), now) else {
                 return Ok(None);
             };
-            let resume_at = next_allowed_at(now, &windows).map(|when| when.to_rfc3339());
+            let resume_at = resume_at.map(|when| isoformat(&when));
             let details = json!({
                 "kind": PAUSE_KIND,
                 "phase": phase,
@@ -254,11 +173,9 @@ mod tests {
                 now + chrono::Duration::minutes(5),
             )],
         };
-        assert_eq!(evaluate(now, &windows).unwrap().code, "BLACKOUT_WINDOW");
-        assert_eq!(
-            next_allowed_at(now, &windows),
-            Some(now + chrono::Duration::minutes(5))
-        );
+        let (decision, resume_at) = refusal(Some(&windows), now).unwrap();
+        assert_eq!(decision.code, "BLACKOUT_WINDOW");
+        assert_eq!(resume_at, Some(now + chrono::Duration::minutes(5)));
     }
 
     #[test]
@@ -271,14 +188,58 @@ mod tests {
             .with_ymd_and_hms(2026, 11, 12, 12, 0, 0)
             .single()
             .unwrap();
-        assert_eq!(
-            evaluate(now, &windows).unwrap().code,
-            "OUTSIDE_TESTING_WINDOW"
-        );
-        assert_eq!(
-            next_allowed_at(now, &windows),
-            Some(now + chrono::Duration::hours(1))
-        );
+        let (decision, resume_at) = refusal(windows.as_ref(), now).unwrap();
+        assert_eq!(decision.code, "OUTSIDE_TESTING_WINDOW");
+        assert_eq!(resume_at, Some(now + chrono::Duration::hours(1)));
+    }
+
+    #[tokio::test]
+    async fn a_malformed_restriction_stops_the_run_and_a_missing_roe_does_not() {
+        let run = async |roe: Option<&str>| {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir(dir.path().join("plan")).unwrap();
+            if let Some(roe) = roe {
+                std::fs::write(dir.path().join("plan/roe.json"), roe).unwrap();
+            }
+            let graph = create_quantum_agent(
+                Arc::new(GenericFakeChatModel::new([json!("ran")])),
+                AgentOpts {
+                    middleware: vec![Arc::new(TimeWindowMiddleware::default())],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let input = json!({
+                "messages": [{"role": "user", "content": "go"}],
+                "workspace_path": dir.path().to_str().unwrap()
+            });
+            let result = Arc::new(graph).invoke(input).await.unwrap();
+            let last = result.value["messages"].as_array().unwrap().last().unwrap();
+            messages::content_text(last)
+        };
+        for open in [
+            None,
+            Some("{}"),
+            Some(r#"{"in_scope": []}"#),
+            Some(r#"{"machine_enforcement": {}}"#),
+            Some(r#"{"machine_enforcement": {"in_scope": []}}"#),
+        ] {
+            assert_eq!(run(open).await, "ran", "{open:?}");
+        }
+        for malformed in [
+            "{not json",
+            r#"{"machine_enforcement": "enforce"}"#,
+            r#"{"machine_enforcement": {"blackout_windows": "always"}}"#,
+            r#"{"machine_enforcement": {"blackout_windows": [["2026-01-01", "2027-01-01"]]}}"#,
+            r#"{"machine_enforcement": {"allow_cloud_metadata": 1}}"#,
+        ] {
+            let stop = run(Some(malformed)).await;
+            assert!(stop.starts_with("[TIME_WINDOW] Run stopped before it started: ROE_CONFIG_MISSING. machine RoE is not configured"), "{stop}");
+            assert!(
+                stop.ends_with(" No future authorized window is configured."),
+                "{stop}"
+            );
+        }
     }
 
     #[tokio::test]

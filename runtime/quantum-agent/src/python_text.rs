@@ -15,21 +15,43 @@ const DOTTED_I: &str = "\u{130}\u{131}";
 /// Compiles a fixed Python pattern so that it matches the same text. A Python
 /// search never gives up, so the backtracking limit is off.
 pub(crate) fn regex(pattern: &str) -> Regex {
+    builder(pattern)
+        .backtrack_limit(usize::MAX)
+        .build()
+        .expect("valid pattern")
+}
+
+/// Compiles a Python pattern that an operator wrote. It keeps the backtracking
+/// limit, so a search can fail but not hang.
+pub(crate) fn try_regex(pattern: &str) -> fancy_regex::Result<Regex> {
+    builder(pattern).build()
+}
+
+fn builder(pattern: &str) -> RegexBuilder {
     let (pattern, ignore_case) = match pattern.strip_prefix("(?i)") {
         Some(rest) => (rest, true),
         None => (pattern, false),
     };
-    RegexBuilder::new(&translate(pattern, ignore_case))
-        .case_insensitive(ignore_case)
-        .backtrack_limit(usize::MAX)
-        .build()
-        .expect("valid pattern")
+    let mut builder = RegexBuilder::new(&translate(pattern, ignore_case));
+    builder.case_insensitive(ignore_case);
+    builder
+}
+
+/// Whether the pattern starts with global flags that make `$` match at each line.
+fn is_multiline(pattern: &str) -> bool {
+    let flags = pattern
+        .strip_prefix("(?")
+        .and_then(|rest| rest.split_once(')'));
+    flags.is_some_and(|(flags, _)| {
+        flags.contains('m') && flags.bytes().all(|flag| flag.is_ascii_lowercase())
+    })
 }
 
 fn translate(pattern: &str, ignore_case: bool) -> String {
     let mut out = String::new();
     let mut class_start = None;
     let mut chars = pattern.chars();
+    let multiline = is_multiline(pattern);
     while let Some(ch) = chars.next() {
         match (ch, class_start) {
             ('\\', _) => push_escape(&mut out, chars.next(), class_start.is_some()),
@@ -47,7 +69,7 @@ fn translate(pattern: &str, ignore_case: bool) -> String {
                 out.push(']');
                 class_start = None;
             }
-            ('$', None) => out.push_str(r"(?=\n?\z)"),
+            ('$', None) if !multiline => out.push_str(r"(?=\n?\z)"),
             ('i' | 'I', None) if ignore_case => out.push_str(&format!("[i{DOTTED_I}]")),
             _ => out.push(ch),
         }
@@ -64,6 +86,7 @@ fn push_escape(out: &mut String, escaped: Option<char>, in_class: bool) {
         (Some('b'), false) => out.push_str(&format!(
             "(?:(?<=[{WORD}])(?![{WORD}])|(?<![{WORD}])(?=[{WORD}]))"
         )),
+        (Some('Z'), false) => out.push_str(r"\z"),
         (Some(other), _) => {
             out.push('\\');
             out.push(other);
