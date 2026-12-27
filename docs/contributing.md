@@ -38,7 +38,9 @@ make dogfood
 ## Project Structure
 
 ```
-packages/decepticon/decepticon/  # Framework Python package (LangGraph agents, middleware, tools)
+runtime/quantum-agent/   # Quantum Agent server, work_server, and MCP binary
+
+packages/decepticon/decepticon/  # Python package kept for the published path and library use
 ├── agents/          # Agent factory functions (create_*_agent)
 ├── core/            # Legacy compatibility paths; canonical shared types/utils are in core package
 ├── llm/             # Model profiles, LiteLLM configuration
@@ -50,10 +52,12 @@ packages/decepticon/decepticon/skills/  # Reusable capability knowledge
 clients/
 ├── launcher/        # Installed Go launcher
 ├── cli/             # TypeScript/Ink terminal UI
+├── desktop/         # Tauri work shell; not in the OSS installer
 └── shared/          # Shared streaming utilities (@decepticon/streaming)
 
 config/              # LiteLLM proxy config (litellm.yaml)
-containers/          # Dockerfile per service
+containers/          # Dockerfile per service. Source Compose builds
+                     # containers/quantum-agent.Dockerfile for the langgraph service.
 ```
 
 ---
@@ -100,10 +104,9 @@ Decepticon defaults to the lean `standard` bundle. To activate additional
 bundles (e.g. the `plugins` bundle that ships `vulnresearch`), use the
 4-tier hierarchy (highest precedence wins):
 
-1. **`DECEPTICON_PLUGINS` env var** — runtime override:
-   ```bash
-   DECEPTICON_PLUGINS=standard,plugins langgraph dev   # or "*" for all
-   ```
+1. **`DECEPTICON_PLUGINS` env var** — runtime override. Source Compose reads
+   this value and starts `decepticon-quantum-server`. Plugin graphs register
+   only when OpenShell admission is present.
 2. **`.decepticon.toml` in CWD** — per-checkout opt-in:
    ```toml
    [plugins]
@@ -116,23 +119,15 @@ bundles (e.g. the `plugins` bundle that ships `vulnresearch`), use the
    ```
 4. **Hardcoded default** — `["standard"]`.
 
-The OSS repo itself ships with both bundles enabled via the project-level
-`pyproject.toml` (so `make dev` / `make benchmark` work out of the box).
-End-user installs that just `pip install decepticon` get the lean
-`standard`-only default (neo4j and other heavy features are opt-in extras,
-e.g. `decepticon[neo4j]`). Downstream Docker images override via
-`ENV DECEPTICON_PLUGINS=standard,vendor` to activate their own bundle.
+Source Compose sets `DECEPTICON_PLUGINS` to `standard` unless the operator
+overrides it. Quantum reads that environment value before `.decepticon.toml`
+or `pyproject.toml`. The repo `pyproject.toml` still lists `standard` and
+`plugins` for the Python package path. End-user `pip install decepticon`
+keeps the lean `standard` default.
 
-The OSS-shipped `langgraph.json` matches the lean default — it only
-lists the 10 `standard` graphs. To expose plugin graphs to LangGraph
-Platform, emit the manifest dynamically:
-
-```bash
-LANGSERVE_GRAPHS="$(python -m decepticon.graph_registry)" langgraph dev
-```
-
-That CLI emits the merged manifest of every active bundle plus any
-external `decepticon.agents` entry-points.
+Source Quantum registers the selected bundles in process. The leftover
+`langgraph.json` and `python -m decepticon.graph_registry` path belong to the
+published Python image. Do not start source Compose with `langgraph dev`.
 
 ---
 

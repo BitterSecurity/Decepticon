@@ -21,12 +21,16 @@ Decepticon combines stable specialist capabilities with selected business workfl
 - `finding_verifier` independently adjudicates findings using reproduction and
   equivalent negative controls. `finding_reporter` writes the canonical report
   after verification; it has no shell tool.
-- Blue mode selects the external AutoBot `autobot` graph when its package and
-  sensor are configured. It is not a built-in Decepticon blue_cell factory.
+- Blue mode selects the `autobot` graph. Source Quantum registers that graph
+  when `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. It is not a
+  built-in Decepticon blue_cell factory. Published `v2.2.2` still loads AutoBot
+  from the optional package.
 
-The current [graph registry](../packages/decepticon/decepticon/graph_registry.py)
-and package entry points define availability; a fixed historical agent count is
-not a discovery API.
+Source Quantum registers graphs in
+[runtime/quantum-agent/src/bin/server.rs](../runtime/quantum-agent/src/bin/server.rs).
+The Python [graph registry](../packages/decepticon/decepticon/graph_registry.py)
+remains the published `v2.2.2` catalog. A fixed historical agent count is not a
+discovery API.
 
 ### Reconnaissance
 
