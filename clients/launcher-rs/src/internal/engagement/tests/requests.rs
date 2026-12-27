@@ -9,7 +9,7 @@ use super::{golden, strings};
 use crate::internal::platform::go::{Context, ErrorKind};
 use crate::internal::platform::http::HttpClient;
 use crate::internal::platform::testenv::TestEnv;
-use crate::internal::platform::testserver::{Reply, Request, reply, serve};
+use crate::internal::platform::testserver::{Reply, Request, refusing, reply, serve};
 
 const THREAD: &str = "01a16679-e6af-4d09-a238-57ae6af4e79c";
 
@@ -60,9 +60,8 @@ fn requests_match_go() {
 fn failed_requests_read_as_in_go() {
     let expected = &golden("requests.json")["errors"];
     let (ctx, client) = (Context::background(), HttpClient::default());
-    let closed = TcpListener::bind("127.0.0.1:0").unwrap();
+    let closed = refusing();
     let address = closed.local_addr().unwrap().to_string();
-    drop(closed);
     let base = format!("http://{address}");
     let search = |base: &str| find_busy_thread(&ctx, &client, base).map(drop);
     for (name, found) in [
