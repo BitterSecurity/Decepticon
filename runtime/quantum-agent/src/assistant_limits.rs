@@ -50,7 +50,7 @@ pub fn spawn_seed(limits: BTreeMap<String, usize>) {
 
 async fn seed_once(limits: &BTreeMap<String, usize>) -> Result<(), String> {
     let base = dc_v1::loopback_base();
-    let client = reqwest::Client::builder()
+    let client = crate::api_auth::with_client_token(reqwest::Client::builder())
         .timeout(Duration::from_secs(5))
         .build()
         .map_err(|error| error.to_string())?;

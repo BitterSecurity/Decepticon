@@ -18,6 +18,7 @@
  */
 
 import type { Command } from "./types.js";
+import { apiAuthHeaders } from "../utils/apiAuth.js";
 import {
   getAssistantOverride,
   setAssistantOverride,
@@ -46,7 +47,7 @@ async function listOrchestrators(): Promise<string[]> {
   for (let offset = 0; ; offset += CATALOG_PAGE_SIZE) {
     const res = await fetch(`${apiBase()}/assistants/search`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...apiAuthHeaders() },
       body: JSON.stringify({ limit: CATALOG_PAGE_SIZE, offset }),
       signal,
     });

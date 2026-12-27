@@ -133,7 +133,10 @@ DECEPTICON_SKIP_BOOT=1 decepticon-mcp --transport stdio
 > RoE is enforced inside that server, not in this process.
 
 The bridge connects to `DECEPTICON_API_URL` (default `http://localhost:2024`).
-Override with `--langgraph-url` or the env var.
+Override with `--langgraph-url` or the env var. If the agent server was started
+with `DECEPTICON_QUANTUM_API_TOKEN`, pass the same value to the bridge as
+`DECEPTICON_QUANTUM_API_TOKEN` (or `LANGGRAPH_API_KEY`); it sends the key as
+`x-api-key` on every request.
 
 ## 3. OpenClaw
 

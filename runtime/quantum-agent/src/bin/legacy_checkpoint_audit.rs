@@ -299,7 +299,7 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
 }
 
 fn audit_client_builder() -> reqwest::ClientBuilder {
-    Client::builder()
+    decepticon_quantum_runtime::api_auth::with_client_token(Client::builder())
         .timeout(Duration::from_secs(20))
         .redirect(reqwest::redirect::Policy::none())
 }

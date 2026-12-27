@@ -297,8 +297,14 @@ func TestUpdateCommandBoundary(t *testing.T) {
 					}
 				}
 			}
-			if got, err := os.ReadFile(envPath); err != nil || string(got) != fixtureEnv {
+			if got, err := os.ReadFile(envPath); err != nil || !strings.HasPrefix(string(got), fixtureEnv) {
 				t.Fatalf("operator environment changed: %q, %v", got, err)
+			} else {
+				healed := strings.Trim(strings.TrimPrefix(string(got), fixtureEnv), "\r\n")
+				token := strings.TrimPrefix(healed, "DECEPTICON_QUANTUM_API_TOKEN=")
+				if healed == token || len(token) != 64 {
+					t.Fatalf("expected a generated Quantum API token appended to the operator environment, got %q", healed)
+				}
 			}
 			if got, err := os.ReadFile(data); err != nil || string(got) != "keep me" {
 				t.Fatalf("operator data changed: %q, %v", got, err)

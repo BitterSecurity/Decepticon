@@ -1040,23 +1040,24 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 		}
 
 		values = map[string]string{
-			"DECEPTICON_MODEL_PROFILE":    profile,
-			"DECEPTICON_LANGUAGE":         language,
-			"DECEPTICON_AUTH_PRIORITY":    strings.Join(priority, ","),
-			"DECEPTICON_AUTH_CLAUDE_CODE": boolStr(contains(methods, methodAnthropicOAuth)),
-			"DECEPTICON_AUTH_CHATGPT":     boolStr(contains(methods, methodOpenAIOAuth)),
-			"DECEPTICON_AUTH_GEMINI":      boolStr(contains(methods, methodGoogleOAuth)),
-			"DECEPTICON_AUTH_GROK":        boolStr(contains(methods, methodGrokOAuth)),
-			"DECEPTICON_AUTH_COPILOT":     boolStr(contains(methods, methodCopilotOAuth)),
-			"DECEPTICON_AUTH_PERPLEXITY":  boolStr(contains(methods, methodPerplexityOAuth)),
-			"LITELLM_MASTER_KEY":          installationSecrets.LiteLLMMasterKey,
-			"LITELLM_SALT_KEY":            installationSecrets.LiteLLMSaltKey,
-			"POSTGRES_PASSWORD":           installationSecrets.PostgresPassword,
-			"NEO4J_PASSWORD":              installationSecrets.Neo4jPassword,
-			"BHCE_POSTGRES_PASSWORD":      installationSecrets.BhcePostgresPassword,
-			"BHCE_NEO4J_PASSWORD":         installationSecrets.BhceNeo4jPassword,
-			"BHCE_DEFAULT_ADMIN_PASSWORD": installationSecrets.BhceDefaultAdminPassword,
-			"BHCE_JWT_SIGNING_KEY":        installationSecrets.BhceJWTSigningKey,
+			"DECEPTICON_MODEL_PROFILE":     profile,
+			"DECEPTICON_LANGUAGE":          language,
+			"DECEPTICON_AUTH_PRIORITY":     strings.Join(priority, ","),
+			"DECEPTICON_AUTH_CLAUDE_CODE":  boolStr(contains(methods, methodAnthropicOAuth)),
+			"DECEPTICON_AUTH_CHATGPT":      boolStr(contains(methods, methodOpenAIOAuth)),
+			"DECEPTICON_AUTH_GEMINI":       boolStr(contains(methods, methodGoogleOAuth)),
+			"DECEPTICON_AUTH_GROK":         boolStr(contains(methods, methodGrokOAuth)),
+			"DECEPTICON_AUTH_COPILOT":      boolStr(contains(methods, methodCopilotOAuth)),
+			"DECEPTICON_AUTH_PERPLEXITY":   boolStr(contains(methods, methodPerplexityOAuth)),
+			"LITELLM_MASTER_KEY":           installationSecrets.LiteLLMMasterKey,
+			"LITELLM_SALT_KEY":             installationSecrets.LiteLLMSaltKey,
+			"DECEPTICON_QUANTUM_API_TOKEN": installationSecrets.QuantumAPIToken,
+			"POSTGRES_PASSWORD":            installationSecrets.PostgresPassword,
+			"NEO4J_PASSWORD":               installationSecrets.Neo4jPassword,
+			"BHCE_POSTGRES_PASSWORD":       installationSecrets.BhcePostgresPassword,
+			"BHCE_NEO4J_PASSWORD":          installationSecrets.BhceNeo4jPassword,
+			"BHCE_DEFAULT_ADMIN_PASSWORD":  installationSecrets.BhceDefaultAdminPassword,
+			"BHCE_JWT_SIGNING_KEY":         installationSecrets.BhceJWTSigningKey,
 		}
 
 		if anthropicKey != "" {
@@ -1314,6 +1315,9 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 	}
 	if value := strings.TrimSpace(existing["LITELLM_SALT_KEY"]); value != "" {
 		secrets.LiteLLMSaltKey = value
+	}
+	if value := strings.TrimSpace(existing["DECEPTICON_QUANTUM_API_TOKEN"]); value != "" {
+		secrets.QuantumAPIToken = value
 	}
 	if value := strings.TrimSpace(existing["POSTGRES_PASSWORD"]); value != "" {
 		secrets.PostgresPassword = value

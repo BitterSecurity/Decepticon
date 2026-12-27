@@ -213,6 +213,20 @@ func ensureBHCEForCommand(cmd *cobra.Command) {
 	_ = ensureBHCECredentialsAnnounce(env, false)
 }
 
+// ensureQuantumAPITokenForCommand heals a missing local agent API token on
+// upgraded installs for every command that renders Compose. Best-effort and
+// silent, like ensureBHCEForCommand; start re-runs it strictly.
+func ensureQuantumAPITokenForCommand(cmd *cobra.Command) {
+	if cmd == onboardCmd || !config.EnvExists() {
+		return
+	}
+	env, err := config.LoadEnv(config.EnvPath())
+	if err != nil {
+		return
+	}
+	_ = ensureQuantumAPIToken(env)
+}
+
 func needsLegacyCredentialMigration(env map[string]string) bool {
 	for key := range legacyCredentialDefaults {
 		if key == "LITELLM_SALT_KEY" && env[legacySaltMarker] == "true" && strings.TrimSpace(env[key]) != "" {

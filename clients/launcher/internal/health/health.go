@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
@@ -93,6 +94,7 @@ func ProbeLangGraph(ctx context.Context, env map[string]string) error {
 		return fmt.Errorf("LangGraph invalid LANGGRAPH_PORT %q: expected an integer from 1 to 65535", port)
 	}
 	baseURL := "http://127.0.0.1:" + strconv.Itoa(portNumber)
+	apiToken := strings.TrimSpace(config.Get(env, "DECEPTICON_QUANTUM_API_TOKEN", ""))
 	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
@@ -107,6 +109,9 @@ func ProbeLangGraph(ctx context.Context, env map[string]string) error {
 		}
 		if probe.body != "" {
 			request.Header.Set("Content-Type", "application/json")
+		}
+		if apiToken != "" {
+			request.Header.Set("x-api-key", apiToken)
 		}
 		response, err := client.Do(request)
 		if err != nil {
