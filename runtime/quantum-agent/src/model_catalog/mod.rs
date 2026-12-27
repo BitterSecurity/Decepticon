@@ -1,11 +1,10 @@
 //! Generates model routes and picker lists from the reviewed public catalog
 //! and the local product overlay. It reads local files only.
 
-mod node;
+mod patch;
 mod reader;
 mod render;
 mod schema;
-mod yaml;
 
 use std::fmt;
 use std::fs;

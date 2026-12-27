@@ -1,35 +1,15 @@
-//! The block-style output of PyYAML 6.0.3's `yaml.dump(value, sort_keys=False,
-//! allow_unicode=True)` with indented sequences.
+//! The block-style output of PyYAML 6.0.3's `yaml.dump(value, sort_keys=False)`.
 
 use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
-use std::sync::LazyLock;
 
-use regex::Regex;
 use serde_json::Value;
 
-use super::node::{Fields, Node};
+use super::node::{Fields, Key, Node};
+use super::resolve::{float_text, is_not_text};
 
 const WIDTH: usize = 80;
 /// Longest key, less the length of its `!!str` tag, that needs no `? ` marker.
 const SIMPLE_KEY: usize = 128 - "!!str".len();
-
-/// Plain text that YAML 1.1 reads as something other than a string.
-static NOT_TEXT: LazyLock<Regex> = LazyLock::new(|| {
-    let patterns = [
-        "yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF",
-        r"[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?",
-        r"\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?",
-        r"[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*",
-        r"[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)",
-        "[-+]?0b[0-1_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)",
-        "[-+]?0x[0-9a-fA-F_]+|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+",
-        "<<|=|~|null|Null|NULL|",
-        "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]",
-        r"[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \t]+)[0-9][0-9]?:[0-9][0-9]:[0-9][0-9](?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?",
-    ];
-    Regex::new(&format!("^(?:{})$", patterns.join("|"))).expect("fixed pattern")
-});
 
 fn is_break(ch: char) -> bool {
     matches!(ch, '\n' | '\u{85}' | '\u{2028}' | '\u{2029}')
@@ -39,8 +19,21 @@ fn is_separator(ch: Option<&char>) -> bool {
     ch.is_none_or(|ch| is_break(*ch) || matches!(ch, '\0' | ' ' | '\t' | '\r'))
 }
 
+/// The options of `yaml.dump` that the ported programs use.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) enum Style {
+    /// `yaml.safe_dump(value, sort_keys=False)`.
+    #[default]
+    Safe,
+    /// With `allow_unicode=True` and a dumper that indents lists in maps.
+    Indented,
+}
+
 /// Whether PyYAML writes `ch` as itself when it analyzes a scalar.
-fn is_plain_character(ch: char) -> bool {
+fn is_plain_character(ch: char, style: Style) -> bool {
+    if style == Style::Safe {
+        return matches!(ch, '\n' | ' '..='~');
+    }
     matches!(ch, '\n' | ' '..='~' | '\u{85}' | '\u{a0}'..='\u{fffd}' | '\u{10000}'..='\u{10fffe}')
         && ch != '\u{feff}'
 }
@@ -68,7 +61,7 @@ fn has_indicator(text: &[char]) -> bool {
     })
 }
 
-fn analyze(text: &[char]) -> Analysis {
+fn analyze(text: &[char], style: Style) -> Analysis {
     let edge = |ch: Option<&char>| ch.is_some_and(|ch| *ch == ' ' || is_break(*ch));
     let follows = |first: fn(char) -> bool, second: fn(char) -> bool| {
         text.windows(2)
@@ -76,7 +69,7 @@ fn analyze(text: &[char]) -> Analysis {
     };
     let is_space = |ch| ch == ' ';
     let multiline = text.iter().any(|ch| is_break(*ch));
-    let escaped = !text.iter().all(|ch| is_plain_character(*ch));
+    let escaped = !text.iter().all(|ch| is_plain_character(*ch, style));
     let single_quoted = !escaped && !follows(is_break, is_space) && !follows(is_space, is_break);
     Analysis {
         multiline,
@@ -90,7 +83,7 @@ fn analyze(text: &[char]) -> Analysis {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Style {
+enum Quotes {
     Plain,
     Single,
     Double,
@@ -99,6 +92,7 @@ enum Style {
 /// The position flags of PyYAML's `Emitter`.
 #[derive(Default)]
 struct Emitter {
+    style: Style,
     out: String,
     column: usize,
     /// The last character was white space.
@@ -116,17 +110,9 @@ struct Anchors {
     count: usize,
 }
 
-fn identity(node: &Node) -> Option<usize> {
-    match node {
-        Node::Scalar(_) => None,
-        Node::List(items) => Some(Rc::as_ptr(items) as usize),
-        Node::Map(fields) => Some(Rc::as_ptr(fields) as usize),
-    }
-}
-
 impl Anchors {
     fn collect(&mut self, node: &Node) {
-        let Some(id) = identity(node) else {
+        let Some(id) = node.identity() else {
             return;
         };
         if let Some(name) = self.names.get_mut(&id) {
@@ -138,7 +124,7 @@ impl Anchors {
         }
         self.names.insert(id, None);
         match node {
-            Node::Scalar(_) => {}
+            Node::Scalar(_) | Node::Plain { .. } => {}
             Node::List(items) => items.iter().for_each(|item| self.collect(item)),
             Node::Map(fields) => fields.values().for_each(|item| self.collect(item)),
         }
@@ -146,7 +132,7 @@ impl Anchors {
 
     /// The `&name` of a first use or the `*name` of a later one.
     fn mark(&mut self, node: &Node) -> Option<(String, bool)> {
-        let id = identity(node)?;
+        let id = node.identity()?;
         let name = self.names.get(&id)?.clone()?;
         let again = !self.written.insert(id);
         let sigil = if again { '*' } else { '&' };
@@ -199,7 +185,9 @@ impl Emitter {
     }
 
     /// Writes `node`, whose nested collections are indented by `indent`.
-    fn node(&mut self, node: &Node, indent: usize) {
+    ///
+    /// `safe_dump` does not indent a list that follows the key of a map.
+    fn node(&mut self, node: &Node, indent: usize, in_map: bool) {
         if let Some((mark, again)) = self.anchors.mark(node) {
             self.indicator(&mark, true);
             if again {
@@ -208,13 +196,16 @@ impl Emitter {
         }
         match node {
             Node::Scalar(value) => self.scalar(value, indent),
+            Node::Plain { yaml, .. } => self.indicator(yaml, true),
             Node::List(items) if items.is_empty() => self.indicator("[]", true),
             Node::Map(fields) if fields.is_empty() => self.indicator("{}", true),
             Node::List(items) => {
+                let flush = in_map && self.style == Style::Safe && !self.indention;
+                let indent = if flush { indent - 2 } else { indent };
                 for item in items.iter() {
                     self.indent(indent);
                     self.marker("-");
-                    self.node(item, indent + 2);
+                    self.node(item, indent + 2, false);
                 }
             }
             Node::Map(fields) => self.map(fields, indent),
@@ -224,6 +215,15 @@ impl Emitter {
     fn map(&mut self, fields: &Fields, indent: usize) {
         for (name, item) in fields {
             self.indent(indent);
+            let name = match name {
+                Key::Text(text) => text,
+                Key::Other { yaml, .. } => {
+                    self.indicator(yaml, true);
+                    self.indicator(":", false);
+                    self.node(item, indent + 2, true);
+                    continue;
+                }
+            };
             let key: Vec<char> = name.chars().collect();
             let simple =
                 !key.is_empty() && key.len() < SIMPLE_KEY && !key.iter().any(|ch| is_break(*ch));
@@ -236,7 +236,7 @@ impl Emitter {
                 self.indent(indent);
                 self.marker(":");
             }
-            self.node(item, indent + 2);
+            self.node(item, indent + 2, true);
         }
     }
 
@@ -254,22 +254,22 @@ impl Emitter {
 
     /// Writes a string, folded to lines at `fold` unless it is a simple key.
     fn string(&mut self, text: &[char], fold: Option<usize>) {
-        let found = analyze(text);
-        let not_text = NOT_TEXT.is_match(&text.iter().collect::<String>());
-        let style = if found.plain && !not_text {
-            Style::Plain
+        let found = analyze(text, self.style);
+        let not_text = is_not_text(&text.iter().collect::<String>());
+        let quotes = if found.plain && !not_text {
+            Quotes::Plain
         } else if found.single_quoted && (fold.is_some() || !found.multiline) {
-            Style::Single
+            Quotes::Single
         } else {
-            Style::Double
+            Quotes::Double
         };
-        match style {
-            Style::Double => self.double_quoted(text, fold),
-            Style::Plain => {
+        match quotes {
+            Quotes::Double => self.double_quoted(text, fold),
+            Quotes::Plain => {
                 self.indicator("", true);
                 self.words(text, fold, false);
             }
-            Style::Single => {
+            Quotes::Single => {
                 self.indicator("'", true);
                 self.words(text, fold, true);
                 self.indicator("'", false);
@@ -315,7 +315,7 @@ impl Emitter {
         self.indicator("\"", true);
         let mut start = 0;
         for (end, ch) in text.iter().enumerate() {
-            let escape = double_quoted_escape(*ch);
+            let escape = double_quoted_escape(*ch, self.style);
             if let Some(escape) = &escape {
                 self.write_chars(&text[start..end]);
                 self.write(escape);
@@ -342,7 +342,7 @@ impl Emitter {
     }
 }
 
-fn double_quoted_escape(ch: char) -> Option<String> {
+fn double_quoted_escape(ch: char, style: Style) -> Option<String> {
     let name = match ch {
         '\0' => '0',
         '\u{7}' => 'a',
@@ -358,8 +358,9 @@ fn double_quoted_escape(ch: char) -> Option<String> {
         '\u{85}' => 'N',
         '\u{2028}' => 'L',
         '\u{2029}' => 'P',
+        '\u{a0}' if style == Style::Safe => '_',
         ' '..='~' => return None,
-        '\u{a0}'..='\u{fffd}' if ch != '\u{feff}' => return None,
+        '\u{a0}'..='\u{fffd}' if ch != '\u{feff}' && style == Style::Indented => return None,
         _ => {
             return Some(match u32::from(ch) {
                 code @ 0..=0xff => format!("\\x{code:02X}"),
@@ -371,23 +372,19 @@ fn double_quoted_escape(ch: char) -> Option<String> {
     Some(format!("\\{name}"))
 }
 
-/// Adds the fraction that YAML 1.1 floats need before an exponent.
-fn float_text(number: &str) -> String {
-    if number.contains('.') {
-        return number.to_owned();
-    }
-    number.replacen('e', ".0e", 1)
-}
-
-pub(super) fn dump(fields: Fields) -> String {
-    let root = Node::map(fields);
+pub(crate) fn dump(root: &Node, style: Style) -> String {
     let mut emitter = Emitter {
+        style,
         whitespace: true,
         indention: true,
         ..Emitter::default()
     };
-    emitter.anchors.collect(&root);
-    emitter.node(&root, 0);
+    emitter.anchors.collect(root);
+    emitter.node(root, 0, false);
     emitter.indent(0);
+    // PyYAML ends a document that is only a plain scalar with a marker.
+    if root.identity().is_none() && !emitter.out.starts_with(['\'', '"']) {
+        emitter.out.push_str("...\n");
+    }
     emitter.out
 }

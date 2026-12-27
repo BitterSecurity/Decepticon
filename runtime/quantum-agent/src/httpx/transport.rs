@@ -110,7 +110,7 @@ async fn in_time<T>(
     options: &Options,
     work: impl Future<Output = Result<T, Fail>>,
 ) -> Result<T, Fail> {
-    match tokio::time::timeout(options.timeout, work).await {
+    match tokio::time::timeout(options.connect_timeout, work).await {
         Ok(result) => result,
         Err(_) => Err(python_error("ConnectTimeout", timeout_text(options.flavor))),
     }
@@ -128,7 +128,7 @@ async fn connect(options: &Options, url: &Url, verify: bool) -> Result<Box<dyn S
 }
 
 /// The libc number that Python puts in front of a resolver error.
-fn resolver_error(error: &std::io::Error) -> Fail {
+pub(super) fn resolver_error(error: &std::io::Error) -> Fail {
     let text = error.to_string();
     let reason = text.rsplit(": ").next().unwrap_or(&text);
     let number = match reason {

@@ -11,8 +11,8 @@ use indexmap::IndexMap;
 use regex::Regex;
 use serde_json::{Map, Value};
 
-use super::node::{Fields, Node, fields};
 use super::reader::{Invalid, Issues, Reader, members, validate};
+use crate::python_yaml::{Fields, Node, fields};
 
 const PRIVATE: [&str; 4] = ["auth/", "subscription/", "admin/", "runyour/"];
 const EFFORTS: [&str; 6] = ["none", "low", "medium", "high", "xhigh", "max"];
@@ -121,9 +121,9 @@ impl Presentation {
     /// The fields that the catalog sets.
     pub(super) fn fields(&self) -> Fields {
         let mut fields = Fields::from([
-            ("id".to_owned(), Node::text(&self.id)),
-            ("label".to_owned(), Node::text(&self.label)),
-            ("provider".to_owned(), Node::text(&self.provider)),
+            ("id".into(), Node::text(&self.id)),
+            ("label".into(), Node::text(&self.label)),
+            ("provider".into(), Node::text(&self.provider)),
         ]);
         if let Some(efforts) = &self.reasoning_efforts {
             let efforts = efforts.iter().map(|effort| Node::text(*effort)).collect();

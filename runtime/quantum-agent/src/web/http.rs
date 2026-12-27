@@ -78,6 +78,7 @@ impl Session {
             .find(|(name, _)| name == "DECEPTICON_HTTP_VERIFY_TLS")
             .map(|(_, value)| value.as_str());
         let options = Options {
+            connect_timeout: TIMEOUT,
             timeout: TIMEOUT,
             verify: verify_tls(setting),
             follow_redirects: true,
