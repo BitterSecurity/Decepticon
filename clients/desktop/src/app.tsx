@@ -10,7 +10,7 @@ import { workspaceChrome } from "./workspace-chrome";
 import { DesktopMenubar } from "./desktop-menubar";
 import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
-import { nativeWindows, WindowCaption } from "./window-caption";
+import { nativeMac, nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
 import { ChatComposer, useChatDock } from "./chat-workspace";
 import { ArrowLeft, ArrowRight, PanelLeft } from "lucide-react";
@@ -354,7 +354,7 @@ export function App() {
       <div className="desktop-habitat-tone" data-habitat-phase="dusk" />
       <div className="desktop-habitat-tone" data-habitat-phase="night" />
     </div>
-    <header className="desktop-toolbar" data-custom-caption={nativeWindows} aria-label="Workspace navigation">
+    <header className="desktop-toolbar" data-custom-caption={nativeWindows || nativeMac} data-overlay-titlebar={nativeMac || undefined} aria-label="Workspace navigation">
       <div className="desktop-toolbar-glass" role="group" aria-label="Workspace controls">
         <WorkGlassUnderlay radius={17} surface="control" />
         <button type="button" aria-label="Go back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}><ArrowLeft /></button>
@@ -374,9 +374,9 @@ export function App() {
           canGoForward={canGoForward}
         /> : null}
       </div>
-      {nativeWindows ? <>
-        <div className="desktop-titlebar-drag" data-tauri-drag-region aria-hidden="true" />
-        <WindowCaption notificationRef={setNotificationHost} onError={setError} />
+      {nativeWindows || nativeMac ? <>
+        <div className="desktop-titlebar-drag" data-tauri-drag-region={nativeWindows || nativeMac ? true : undefined} aria-hidden="true" />
+        {nativeWindows ? <WindowCaption notificationRef={setNotificationHost} onError={setError} /> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
       </> : <div className="desktop-toolbar-glass desktop-titlebar-notifications" ref={setNotificationHost} />}
     </header>
     <div className="desktop-layout">
