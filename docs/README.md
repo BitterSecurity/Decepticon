@@ -32,7 +32,9 @@ in the root [CHANGELOG.md](../CHANGELOG.md).
 | Qualify a release | [Release policy](../RELEASE.md), [release evidence](releases/) |
 
 Runtime knowledge lives under
-`packages/decepticon/decepticon/skills/**/SKILL.md` and is indexed by Skillogy.
+`packages/decepticon/decepticon/skills/**/SKILL.md`. Source Quantum reads that
+tree in process through `DecepticonSkillsMiddleware`. The Python package path
+can index the same tree with Skillogy.
 The external-agent skill teaches a host coding agent to operate the installed
 CLI; it is a separate distribution surface, documented in the integration guide.
 Business processes use `WORKFLOW.md` under the framework workflow catalog.
@@ -44,8 +46,10 @@ Business processes use `WORKFLOW.md` under the framework workflow catalog.
 | `packages/decepticon-core/` | Shared types and contracts |
 | `packages/decepticon/` | Agent framework, tools, runtime knowledge, workflow catalog |
 | `packages/decepticon-sdk/` | Client SDK |
+| `runtime/quantum-agent/` | Quantum Agent server, `work_server`, and MCP binary |
 | `clients/launcher/` | Installed Go launcher |
 | `clients/cli/` | Interactive Ink terminal UI |
+| `clients/desktop/` | Tauri work shell; not in the OSS installer |
 | `clients/shared/` | Shared client libraries |
 | `skills/` | External coding-agent wrapper skills; separate from runtime Skillogy knowledge |
 | `benchmark/` | Benchmarks, including the canonical `benchmark.terminal_bench` adapter |

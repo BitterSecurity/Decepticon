@@ -21,8 +21,8 @@ path and the defense-in-depth checks layered on top of them.
 |-------|----------------|-----------------------------------|
 | Neo4j container filesystem (`/var/lib/neo4j/conf/neo4j.conf`, `/proc/self/environ`) | Reveals Neo4j auth, container env, mounted secrets | Yes, via `apoc.cypher.runFile` / `apoc.export.csv.query(..., 'file:///...')` if unrestricted |
 | LiteLLM container (holds Anthropic / OpenAI / Codex tokens) | Full LLM-provider compromise | Indirect - via Neo4j filesystem -> env leak -> credentials lateral move |
-| PostgreSQL container | Engagement state, LiteLLM spend, web users | Same indirect path |
-| The orchestrator's own LangGraph process | Tool calls, OPPLAN edits | Same indirect path |
+| PostgreSQL container | Engagement state and LiteLLM spend | Same indirect path |
+| The orchestrator process on the historical `langgraph` service | Tool calls, OPPLAN edits | Same indirect path |
 
 A prompt-injection-driven payload that influences the agent's Cypher
 strings is the realistic delivery vector. The agent reads hostile bytes
@@ -124,11 +124,12 @@ least one tool in `packages/decepticon/decepticon/tools/research/`:
 
 ## Client-level controls
 
-The server-side allowlist is the actual enforcement boundary. The
-client-side `_apoc_safety.py` module is **defense in depth** that
-catches obviously dangerous Cypher strings before they leave the
-Python process, so the failure mode is loud (Python exception with a
-useful message) instead of silent (driver error deep inside Neo4j).
+The server-side allowlist is the actual enforcement boundary. On the Python
+package path, `_apoc_safety.py` is defense in depth that catches obviously
+dangerous Cypher strings before they leave the Python process. Source Quantum
+has no `_apoc_safety` module. The failure mode on the Python path is loud
+(Python exception with a useful message) instead of silent (driver error deep
+inside Neo4j).
 
 Two functions:
 

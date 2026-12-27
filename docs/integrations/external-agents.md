@@ -180,8 +180,10 @@ Restart Hermes; the `decepticon` skill and `decepticon_*` tools become available
 
 The conventional `skills/<name>/SKILL.md` path makes the CLI wrapper
 discoverable by skill tooling. Runtime knowledge used inside Decepticon lives
-separately under `packages/decepticon/decepticon/skills/` and uses Skillogy;
-it is not installed into the host coding agent by this command.
+separately under `packages/decepticon/decepticon/skills/`. Source Quantum
+reads that tree in process through `DecepticonSkillsMiddleware`. The Python
+package path can index the same tree with Skillogy. It is not installed into
+the host coding agent by this command.
 
 The skill at `skills/decepticon/` is one canonical AgentSkill
 that loads in **both** OpenClaw and Hermes (same `SKILL.md` format), using

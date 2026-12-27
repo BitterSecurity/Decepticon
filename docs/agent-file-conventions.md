@@ -68,11 +68,15 @@ bound directory.
 Two side-channel logs live alongside the workspace and are written by
 middleware, not agents:
 
-- `events.jsonl` — append-only structured event log (`EventLogMiddleware`,
-  `runtime/event_log.py`): engagement start, agent turns, LLM/tool calls,
-  findings, OPPLAN updates. Failures here never break the agent.
-  Every RoE pass/refuse is stamped with `seq`, `hash`, `prev_hash`, `hmac`;
-  tampering with record N invalidates all later records.
+- `events.jsonl` — append-only structured event log. Source Quantum writes it
+  from `EventLogMiddleware` in `runtime/quantum-agent/src/event_log.rs`. The
+  Python package path uses `EventLogMiddleware` in
+  `packages/decepticon/decepticon/middleware/event_logging.py`. The log records
+  engagement start, agent turns, LLM/tool calls, findings, and OPPLAN updates.
+  Failures here never break the agent.
+  Source Quantum writes `ts`, `type`, `payload`, and optional `agent`.
+  The HMAC chain with `prev_hash`, `hash`, and `hmac` is on the evidence
+  manifest in `runtime/quantum-agent/src/evidence.rs`, not on `events.jsonl`.
 
 ---
 
@@ -352,10 +356,11 @@ The host-mounted workspace tree is what the clients render.
 - **Survival across summarization** — agents write SUMMARY/credentials/probe
   logs to disk *before* anything else precisely so the next cold-context
   cycle can resume from files rather than memory.
-- **Shutdown helper** — `runtime/shutdown.py` provides bounded best-effort
-  flushing for callers that explicitly install its handler/state provider. It
-  is not wired into the current server startup; do not assume every SIGINT or
-  SIGTERM produces a partial report or flushes in-flight evidence.
+- **Shutdown helper** — `packages/decepticon/decepticon/runtime/shutdown.py`
+  provides bounded best-effort flushing for callers that explicitly install its
+  handler and state provider. It is not wired into the current server startup.
+  Do not assume every SIGINT or SIGTERM produces a partial report or flushes
+  in-flight evidence.
 - **Orphan reaping** — on daemon startup, decepticon-named tmux sockets from
   a crashed prior run are reaped before new sessions start.
 
@@ -363,9 +368,12 @@ The host-mounted workspace tree is what the clients render.
 
 ## 14. Writing a plugin agent that fits the contract
 
-A community/downstream plugin agent (registered under the `decepticon.subagents`
-entry-point group, declaring `parent_agents=("decepticon",)`) inherits the
-file contract for free if it:
+Source Quantum registers plugin graphs from
+`runtime/quantum-agent/src/runtime_bundles.rs` when the plugins bundle is
+selected and OpenShell admission is present. A community or downstream plugin
+agent on the Python package path registers under the `decepticon.subagents`
+entry-point group and declares `parent_agents=("decepticon",)`. That agent
+inherits the file contract for free if it:
 
 1. **Mounts the filesystem slot** so it gets the scoped `/workspace`
    tools — never write outside `/workspace`. Source Quantum mounts

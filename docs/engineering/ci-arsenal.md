@@ -11,7 +11,7 @@ style-only checks run locally in pre-commit instead of burning CI minutes.
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | PR + push to `main` | Build/test gate: lint, types, tests, web build, CLI/launcher smoke, Docker builds, workflow lint. The five required checks live here. |
+| `ci.yml` | PR + push to `main` | Build/test gate: lint, types, tests, Rust, sandbox-scanner, telemetry, CLI/launcher smoke, Docker builds, workflow lint, and qualification jobs. The required aggregator lives here. |
 | `security.yml` | PR + push + weekly | Consolidated security: CodeQL, Semgrep, Trivy, TruffleHog, dependency review. All findings land in the Security tab as SARIF. |
 | `scorecard.yml` | Weekly + push | OpenSSF Scorecard — supply-chain posture. |
 | `release.yml` | Tag `v*`, then manual dispatch on the tag | Build the draft candidate, then verify and publish the approved artifacts. |
@@ -20,19 +20,22 @@ style-only checks run locally in pre-commit instead of burning CI minutes.
 ## `ci.yml` — the gate
 
 Change-detection (`dorny/paths-filter`) skips work for areas a PR doesn't
-touch, but the five **required** status checks always report (a no-op success
-step stands in when their area is untouched) so a PR is never left
-indefinitely "pending":
+touch. `main` requires the aggregator **`CI OK (required status)`**. That job
+accepts only success or intentional skip from the jobs it needs:
 
 | Check | Surface | Hard-gate |
 |-------|---------|-----------|
 | **Python (lint + typecheck + test)** | Ruff lint + format, basedpyright (errors), pytest | yes |
 | **CLI (ubuntu / macOS)** | TypeScript CLI typecheck + tests | yes |
 | **Launcher (ubuntu / macOS / windows)** | `go vet` + `go test` | yes |
-| **Security (pip-audit + gitleaks)** | Python dependency + secret sweep | report |
-| **Docker build (per image)** | Buildx build + Trivy image scan (SARIF) | build hard-gates |
+| **Rust** | `runtime/quantum-agent` fmt, check, test, clippy | yes |
+| **sandbox-scanner** | `runtime/sandbox-scanner` fmt, check, test, clippy | yes |
+| **telemetry** | `make quality-telemetry` | yes |
+| **Security (pip-audit)** | Python dependency sweep | yes |
+| **Docker build (per image)** | Buildx build | yes |
 | **Compose YAML validate** | `docker compose config` drift | yes |
 | **actionlint (workflows)** | Workflow + composite-action syntax / shell-in-YAML | yes |
+| **desktop / security / work-store / work-attach qualification** | Path-gated qualification workflows | yes |
 
 ## `security.yml` — consolidated security
 

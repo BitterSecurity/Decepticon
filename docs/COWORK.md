@@ -76,12 +76,12 @@ the same way regardless.
    [Makefile](../Makefile) before you push — at minimum the lane that
    matches what you changed:
    ```bash
-   make quality        # PR-gate mirror: Python + CLI + Web lint/typecheck/test
+   make quality        # PR-gate mirror: Python + CLI + telemetry lint/typecheck/test
    make ci-lint        # just lint + typecheck
    make ci-test        # just tests
    ```
-   These mirror the GitHub Actions CI lane exactly; the Makefile is the
-   single source of truth.
+   These are the local PR gates. Hosted CI also runs Rust, sandbox-scanner,
+   telemetry, and the qualification jobs listed in `.github/workflows/ci.yml`.
 3. Open the PR against `main`. Use a Conventional-Commit-style title
    (`type(scope): description`) — this is what CONTRIBUTING.md and the
    commit log already follow.
@@ -99,10 +99,12 @@ of the lanes it needs failed or was cancelled:
 - **CLI (ubuntu-latest)** / **CLI (macos-latest)** — typecheck + build +
   test for the Ink CLI
 - **Launcher** — `go vet` + `go test`
+- **Rust**, **sandbox-scanner**, **telemetry**
 - **Compose validate**, **Docker build** (amd64 + arm64)
-- **Security (pip-audit + gitleaks)** — dependency CVE scan + leaked
-  secret detection
+- **Security (pip-audit)** — dependency CVE scan
 - **actionlint** — workflow syntax
+- **desktop-qualification**, **security-qualification**,
+  **work-store-qualification**, **work-attach-qualification**
 
 Adding a new CI job means adding it to `ci-ok`'s `needs:` list; the
 ruleset itself does not need to change. If a lane fails, the PR cannot

@@ -26,22 +26,25 @@ the common `vulnerability-research` workflow does not rewrite that plugin.
 
 ## Discovery and publishing
 
-The standard middleware source configuration is in
+Source Quantum mounts `DecepticonSkillsMiddleware` from
+[runtime/quantum-agent/src/skills.rs](../runtime/quantum-agent/src/skills.rs).
+The Python package source configuration is in
 [agents/middleware_slots.py](../packages/decepticon/decepticon/agents/middleware_slots.py).
-Explicit plugin/factory sources may override the default role path. Check actual
-source routing when adding a skill; a directory alone does not guarantee access.
-`SkillsMiddleware` exposes descriptions and loads full knowledge on demand through
-`load_skill`. Virtual `/skills/` paths are resolved by the skill backend, not by
-shelling into the sandbox. Exact paths avoid ambiguous slugs.
+Explicit plugin or factory sources may override the default role path. Check
+actual source routing when adding a skill. A directory alone does not guarantee
+access. Both middleware classes expose descriptions and load full knowledge on
+demand through `load_skill`. Virtual `/skills/` paths are resolved by the skill
+backend, not by shelling into the sandbox. Exact paths avoid ambiguous slugs.
 
-[Skillogy](skillogy.md) provides graph-backed discovery by default through the
-standard assembler’s middleware substitution. `DECEPTICON_USE_SKILLOGY=0`
-retains the in-process skill path (unless the legacy skillogy_brain selector is
-explicitly set). A local file edit or restart is not proof that a
-serving graph has updated. Audit the corpus, rebuild the graph/catalog, publish
-through the deployment's synchronization path, and verify identity, body hash,
-role access and actual retrieval. Keep source and generated catalog changes in
-the same review when that catalog is shipped.
+On the Python package path, [Skillogy](skillogy.md) provides graph-backed
+discovery by default through middleware substitution.
+`DECEPTICON_USE_SKILLOGY=0` retains the in-process skill path unless the legacy
+`skillogy_brain` selector is explicitly set. Source Quantum keeps the in-process
+skill path and does not call `maybe_install_skillogy`. A local file edit or
+restart is not proof that a serving graph has updated. Audit the corpus, rebuild
+the graph or catalog, publish through the deployment's synchronization path, and
+verify identity, body hash, role access and actual retrieval. Keep source and
+generated catalog changes in the same review when that catalog is shipped.
 
 ## Writing a custom skill
 
