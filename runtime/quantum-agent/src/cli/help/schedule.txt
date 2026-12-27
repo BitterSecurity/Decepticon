@@ -1,0 +1,14 @@
+usage: decepticon-cli schedule [-h] [--url URL] {create,list,delete} ...
+
+Schedule engagement runs via the LangGraph server's cron.
+
+positional arguments:
+  {create,list,delete}
+    create              Create a schedule
+    list                List schedules created by this tool
+    delete              Delete a schedule
+
+options:
+  -h, --help            show this help message and exit
+  --url URL             LangGraph server URL (default: $DECEPTICON_API_URL or
+                        http://localhost:2024)

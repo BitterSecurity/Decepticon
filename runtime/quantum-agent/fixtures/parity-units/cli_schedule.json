@@ -1,0 +1,2098 @@
+{
+ "cases": [
+  {
+   "name": "reassess has no thread",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--engagement",
+    "acme",
+    "--workspace",
+    "/workspace/acme"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": null,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "374",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}],\"workspace_path\":\"/workspace/acme\"},\"config\":{\"configurable\":{\"workspace_path\":\"/workspace/acme\",\"engagement_name\":\"acme\"}},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":\"acme\",\"workspace_path\":\"/workspace/acme\"}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "campaign makes a thread",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign",
+    "--engagement",
+    "acme",
+    "--workspace",
+    "/workspace/acme"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"thread_id\": \"t-new\"}"
+    },
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"campaign\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": \"t-new\",\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "111",
+      "accept": "*/*"
+     },
+     "body": "{\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":\"acme\",\"workspace_path\":\"/workspace/acme\"}}}"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/t-new/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "374",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}],\"workspace_path\":\"/workspace/acme\"},\"config\":{\"configurable\":{\"workspace_path\":\"/workspace/acme\",\"engagement_name\":\"acme\"}},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":\"acme\",\"workspace_path\":\"/workspace/acme\"}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "campaign keeps a thread",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign",
+    "--thread",
+    "t-old"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"campaign\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": \"t-old\",\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads/t-old/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "reassess ignores a thread",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--thread",
+    "t-old"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": null,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "thread is quoted",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign",
+    "--thread",
+    "a/b ü?"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"campaign\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": \"a/b \\u00fc?\",\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads/a%2Fb%20%C3%BC%3F/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "thread of dots",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign",
+    "--thread",
+    ".."
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"campaign\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": \"..\",\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads/%2E%2E/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "empty thread",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign",
+    "--thread",
+    ""
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"campaign\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": \"\",\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads//runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "thread id is a number",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"thread_id\": 7}"
+    },
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"campaign\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": 7,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "96",
+      "accept": "*/*"
+     },
+     "body": "{\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}}}"
+    },
+    {
+     "method": "POST",
+     "path": "/threads/7/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "no thread id",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "KeyError: 'thread_id'\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "96",
+      "accept": "*/*"
+     },
+     "body": "{\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}}}"
+    }
+   ]
+  },
+  {
+   "name": "multitask",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--multitask",
+    "enqueue"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": null,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "237",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"enqueue\"}"
+    }
+   ]
+  },
+  {
+   "name": "empty options",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--engagement",
+    "",
+    "--workspace",
+    ""
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": null,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "232",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":\"\",\"workspace_path\":\"\"}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "engagement only",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--engagement",
+    "acme"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": null,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "291",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"config\":{\"configurable\":{\"engagement_name\":\"acme\"}},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":\"acme\",\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "other letters",
+   "args": [
+    "create",
+    "--assistant",
+    "ré",
+    "--schedule",
+    "* * * * *",
+    "--prompt",
+    "ü\"\n😀"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"r\\u00e9\",\n  \"thread_id\": null,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "233",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"* * * * *\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"ü\\\"\\n😀\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"ré\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "end time",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--end-time",
+    "2027-01-01T00:00:00Z"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 1,
+   "out": "",
+   "err": "AttributeError: 'str' object has no attribute 'isoformat'\n",
+   "requests": []
+  },
+  {
+   "name": "end time of a campaign",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "campaign",
+    "--end-time",
+    "2027-01-01"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"thread_id\": \"t-new\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "AttributeError: 'str' object has no attribute 'isoformat'\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/threads",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "96",
+      "accept": "*/*"
+     },
+     "body": "{\"metadata\":{\"decepticon_schedule\":{\"mode\":\"campaign\",\"engagement\":null,\"workspace_path\":null}}}"
+    }
+   ]
+  },
+  {
+   "name": "empty end time",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--end-time",
+    ""
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": null,\n  \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "no next run",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"cron_id\": \"c-1\"}"
+    }
+   ],
+   "code": 0,
+   "out": "{\n  \"cron_id\": \"c-1\",\n  \"mode\": \"reassess\",\n  \"assistant_id\": \"recon\",\n  \"thread_id\": null,\n  \"next_run_date\": null\n}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "no cron id",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"next_run_date\": \"2026-11-16T02:00:00+00:00\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "KeyError: 'cron_id'\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "cron is a list",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "AttributeError: 'list' object has no attribute 'get'\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "reply is not JSON",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "<html>"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "JSONDecodeError: <text>\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "236",
+      "accept": "*/*"
+     },
+     "body": "{\"schedule\":\"0 2 * * 1\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"weekly recon\"}]},\"metadata\":{\"decepticon_schedule\":{\"mode\":\"reassess\",\"engagement\":null,\"workspace_path\":null}},\"assistant_id\":\"recon\",\"multitask_strategy\":\"reject\"}"
+    }
+   ]
+  },
+  {
+   "name": "list",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[{\"cron_id\": \"c-0\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-0\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-1\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-2\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-2\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}]"
+    }
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"cron_id\": \"c-0\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-0\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  }\n]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "list nothing",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "list pages",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[{\"cron_id\": \"c-0\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-0\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-1\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-2\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-2\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-3\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-3\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-4\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-4\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-5\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-5\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-6\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-6\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-7\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-7\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-8\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-8\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-9\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-9\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-10\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-10\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-11\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-11\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-12\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-12\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-13\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-13\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-14\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-14\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-15\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-15\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-16\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-16\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-17\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-17\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-18\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-18\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-19\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-19\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-20\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-20\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-21\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-21\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-22\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-22\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-23\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-23\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-24\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-24\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-25\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-25\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-26\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-26\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-27\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-27\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-28\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-28\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-29\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-29\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-30\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-30\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-31\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-31\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-32\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-32\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-33\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-33\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-34\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-34\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-35\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-35\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-36\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-36\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-37\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-37\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-38\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-38\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-39\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-39\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-40\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-40\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-41\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-41\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-42\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-42\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-43\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-43\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-44\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-44\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-45\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-45\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-46\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-46\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-47\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-47\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-48\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-48\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-49\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-49\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-50\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-50\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-51\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-51\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-52\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-52\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-53\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-53\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-54\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-54\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-55\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-55\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-56\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-56\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-57\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-57\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-58\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-58\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-59\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-59\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-60\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-60\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-61\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-61\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-62\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-62\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-63\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-63\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-64\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-64\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-65\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-65\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-66\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-66\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-67\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-67\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-68\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-68\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-69\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-69\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-70\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-70\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-71\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-71\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-72\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-72\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-73\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-73\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-74\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-74\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-75\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-75\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-76\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-76\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-77\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-77\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-78\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-78\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-79\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-79\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-80\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-80\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-81\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-81\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-82\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-82\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-83\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-83\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-84\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-84\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-85\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-85\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-86\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-86\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-87\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-87\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-88\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-88\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-89\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-89\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-90\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-90\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-91\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-91\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-92\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-92\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-93\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-93\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-94\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-94\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-95\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-95\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-96\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-96\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-97\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-97\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-98\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-98\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-99\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-99\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}]"
+    },
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[{\"cron_id\": \"c-100\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-100\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-101\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-101\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-102\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-102\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-103\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-103\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-104\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-104\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-105\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-105\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-106\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-106\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-107\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-107\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-108\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-108\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-109\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-109\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-110\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-110\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-111\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-111\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-112\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-112\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-113\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-113\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-114\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-114\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-115\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-115\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-116\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-116\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-117\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-117\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-118\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-118\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-119\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-119\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-120\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-120\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-121\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-121\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-122\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-122\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-123\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-123\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-124\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-124\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-125\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-125\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-126\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-126\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-127\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-127\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-128\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-128\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-129\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-129\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}]"
+    }
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"cron_id\": \"c-0\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-0\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  },\n  {\n    \"cron_id\": \"c-40\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-40\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  },\n  {\n    \"cron_id\": \"c-80\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-80\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  },\n  {\n    \"cron_id\": \"c-120\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-120\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  }\n]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    },
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "26",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":100}"
+    }
+   ]
+  },
+  {
+   "name": "list full page",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[{\"cron_id\": \"c-0\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-0\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-1\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-1\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-2\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-2\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-3\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-3\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-4\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-4\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-5\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-5\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-6\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-6\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-7\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-7\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-8\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-8\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-9\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-9\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-10\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-10\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-11\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-11\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-12\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-12\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-13\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-13\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-14\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-14\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-15\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-15\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-16\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-16\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-17\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-17\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-18\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-18\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-19\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-19\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-20\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-20\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-21\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-21\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-22\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-22\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-23\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-23\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-24\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-24\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-25\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-25\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-26\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-26\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-27\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-27\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-28\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-28\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-29\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-29\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-30\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-30\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-31\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-31\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-32\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-32\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-33\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-33\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-34\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-34\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-35\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-35\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-36\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-36\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-37\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-37\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-38\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-38\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-39\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-39\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-40\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-40\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-41\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-41\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-42\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-42\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-43\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-43\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-44\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-44\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-45\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-45\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-46\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-46\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-47\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-47\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-48\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-48\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-49\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-49\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-50\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-50\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-51\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-51\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-52\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-52\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-53\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-53\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-54\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-54\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-55\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-55\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-56\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-56\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-57\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-57\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-58\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-58\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-59\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-59\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-60\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-60\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-61\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-61\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-62\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-62\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-63\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-63\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-64\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-64\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-65\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-65\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-66\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-66\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-67\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-67\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-68\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-68\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-69\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-69\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-70\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-70\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-71\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-71\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-72\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-72\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-73\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-73\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-74\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-74\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-75\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-75\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-76\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-76\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-77\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-77\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-78\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-78\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-79\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-79\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-80\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-80\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {\"decepticon_schedule\": {\"mode\": \"campaign\", \"engagement\": \"acme\", \"workspace_path\": null}}}, {\"cron_id\": \"c-81\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-81\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-82\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-82\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-83\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-83\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-84\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-84\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-85\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-85\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-86\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-86\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-87\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-87\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-88\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-88\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-89\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-89\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-90\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-90\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-91\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-91\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-92\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-92\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-93\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-93\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-94\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-94\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-95\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-95\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-96\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-96\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-97\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-97\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-98\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-98\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}, {\"cron_id\": \"c-99\", \"assistant_id\": \"recon\", \"schedule\": \"0 2 * * 1\", \"thread_id\": \"t-99\", \"next_run_date\": \"2026-11-16T02:00:00+00:00\", \"metadata\": {}}]"
+    },
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"cron_id\": \"c-0\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-0\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  },\n  {\n    \"cron_id\": \"c-40\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-40\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  },\n  {\n    \"cron_id\": \"c-80\",\n    \"assistant_id\": \"recon\",\n    \"schedule\": \"0 2 * * 1\",\n    \"mode\": \"campaign\",\n    \"engagement\": \"acme\",\n    \"thread_id\": \"t-80\",\n    \"next_run_date\": \"2026-11-16T02:00:00+00:00\"\n  }\n]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    },
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "26",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":100}"
+    }
+   ]
+  },
+  {
+   "name": "list odd crons",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[{\"cron_id\": \"bare\", \"metadata\": {\"decepticon_schedule\": {}}}, {\"cron_id\": \"null\", \"assistant_id\": null, \"metadata\": {\"decepticon_schedule\": {\"mode\": null}}}, {\"cron_id\": \"text\", \"metadata\": {\"decepticon_schedule\": \"reassess\"}}, {\"cron_id\": \"none\", \"metadata\": null}, {\"cron_id\": \"absent\"}]"
+    }
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"cron_id\": \"bare\",\n    \"assistant_id\": \"\",\n    \"schedule\": \"\",\n    \"mode\": \"\",\n    \"engagement\": null,\n    \"thread_id\": null,\n    \"next_run_date\": null\n  },\n  {\n    \"cron_id\": \"null\",\n    \"assistant_id\": null,\n    \"schedule\": \"\",\n    \"mode\": null,\n    \"engagement\": null,\n    \"thread_id\": null,\n    \"next_run_date\": null\n  }\n]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "list without an id",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[{\"metadata\": {\"decepticon_schedule\": {}}}]"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "KeyError: 'cron_id'\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "list metadata is a list",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[{\"metadata\": [1]}]"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "AttributeError: 'list' object has no attribute 'get'\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "list of numbers",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[1]"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "AttributeError: 'int' object has no attribute 'get'\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "list is null",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "null"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "TypeError: 'NoneType' object is not iterable\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "delete",
+   "args": [
+    "delete",
+    "c-1"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 204,
+     "reason": "Told",
+     "body": ""
+    }
+   ],
+   "code": 0,
+   "out": "{\"deleted\": \"c-1\"}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "DELETE",
+     "path": "/runs/crons/c-1",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "delete quoted",
+   "args": [
+    "delete",
+    "a/ü"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "{\"ok\": true}"
+    }
+   ],
+   "code": 0,
+   "out": "{\"deleted\": \"a/\\u00fc\"}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "DELETE",
+     "path": "/runs/crons/a%2F%C3%BC",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "delete dots",
+   "args": [
+    "delete",
+    "."
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 204,
+     "reason": "Told",
+     "body": ""
+    }
+   ],
+   "code": 0,
+   "out": "{\"deleted\": \".\"}\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "DELETE",
+     "path": "/runs/crons/%2E",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "accept": "*/*"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "status 400",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 400,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 400\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "BadRequestError: told 400\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 401",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 401,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 401\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "AuthenticationError: told 401\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 403",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 403,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 403\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "PermissionDeniedError: told 403\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 404",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 404,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 404\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "NotFoundError: told 404\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 409",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 409,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 409\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "ConflictError: told 409\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 418",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 418,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 418\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "APIStatusError: told 418\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 422",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 422\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: told 422\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 429",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 429,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 429\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "RateLimitError: told 429\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 500",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 500,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 500\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "InternalServerError: told 500\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "status 503",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 503,
+     "reason": "Told",
+     "body": "{\"detail\": \"told 503\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "InternalServerError: told 503\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body message",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "{\"message\": \"m\", \"detail\": \"d\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: m\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body empty message",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "{\"message\": \"\", \"error\": \"e\"}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: e\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body nested",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "{\"error\": {\"message\": \"inner\"}}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: inner\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body nested detail",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "{\"error\": {\"detail\": \"inner\"}}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: inner\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body number",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "{\"detail\": 7}"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: 422 Told\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body list",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "[\"x\"]"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: 422 Told\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body text",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": "plain text"
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: 422 Told\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "error body empty",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "Told",
+     "body": ""
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: 422 Told\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "no reason",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 422,
+     "reason": "",
+     "body": ""
+    }
+   ],
+   "code": 1,
+   "out": "",
+   "err": "UnprocessableEntityError: 422 HTTP Error\n",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "redirect",
+   "args": [
+    "list"
+   ],
+   "env": {},
+   "replies": [
+    {
+     "status": 302,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "url option",
+   "args": [
+    "--url",
+    "{url}/base/",
+    "list"
+   ],
+   "env": {
+    "DECEPTICON_API_URL": "http://127.0.0.1:1"
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/base/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "url without a scheme",
+   "args": [
+    "--url",
+    "",
+    "list"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 1,
+   "out": "",
+   "err": "UnsupportedProtocol: Request URL is missing an 'http://' or 'https://' protocol.\n",
+   "requests": []
+  },
+  {
+   "name": "api key",
+   "args": [
+    "list"
+   ],
+   "env": {
+    "LANGGRAPH_API_KEY": "",
+    "LANGSMITH_API_KEY": " \"'key-b'\" ",
+    "LANGCHAIN_API_KEY": "key-c"
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "x-api-key": "key-b",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "api key of spaces",
+   "args": [
+    "list"
+   ],
+   "env": {
+    "LANGGRAPH_API_KEY": "  "
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "proxies are ignored",
+   "args": [
+    "list"
+   ],
+   "env": {
+    "HTTP_PROXY": "http://127.0.0.1:1"
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "usage ",
+   "args": [],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule [-h] [--url URL] {create,list,delete} ...\ndecepticon-cli schedule: error: the following arguments are required: command\n",
+   "requests": []
+  },
+  {
+   "name": "usage --help",
+   "args": [
+    "--help"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 0,
+   "out": "usage: decepticon-cli schedule [-h] [--url URL] {create,list,delete} ...\n\nSchedule engagement runs via the LangGraph server's cron.\n\npositional arguments:\n  {create,list,delete}\n    create              Create a schedule\n    list                List schedules created by this tool\n    delete              Delete a schedule\n\noptions:\n  -h, --help            show this help message and exit\n  --url URL             LangGraph server URL (default: $DECEPTICON_API_URL or\n                        http://localhost:2024)\n",
+   "err": "",
+   "requests": []
+  },
+  {
+   "name": "usage create --help",
+   "args": [
+    "create",
+    "--help"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 0,
+   "out": "usage: decepticon-cli schedule create [-h] --assistant ASSISTANT\n                                      --schedule SCHEDULE --prompt PROMPT\n                                      [--mode {reassess,campaign}]\n                                      [--engagement ENGAGEMENT]\n                                      [--workspace WORKSPACE]\n                                      [--thread THREAD]\n                                      [--multitask {reject,enqueue,interrupt,rollback}]\n                                      [--end-time END_TIME]\n\noptions:\n  -h, --help            show this help message and exit\n  --assistant ASSISTANT\n                        Graph / assistant id (e.g. recon)\n  --schedule SCHEDULE   Cron expression, e.g. '0 2 * * 1'\n  --prompt PROMPT       Task prompt sent on each run\n  --mode {reassess,campaign}\n                        reassess = fresh thread per run; campaign = continue\n                        one thread\n  --engagement ENGAGEMENT\n                        Engagement slug (recorded on the schedule)\n  --workspace WORKSPACE\n                        Engagement workspace path (e.g. /workspace/<slug>)\n  --thread THREAD       Existing thread id for campaign mode\n  --multitask {reject,enqueue,interrupt,rollback}\n                        What to do when a run is still active at the next tick\n                        (default: reject)\n  --end-time END_TIME   ISO timestamp after which the schedule stops\n",
+   "err": "",
+   "requests": []
+  },
+  {
+   "name": "usage list -h",
+   "args": [
+    "list",
+    "-h"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 0,
+   "out": "usage: decepticon-cli schedule list [-h]\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "err": "",
+   "requests": []
+  },
+  {
+   "name": "usage delete -h",
+   "args": [
+    "delete",
+    "-h"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 0,
+   "out": "usage: decepticon-cli schedule delete [-h] cron_id\n\npositional arguments:\n  cron_id\n\noptions:\n  -h, --help  show this help message and exit\n",
+   "err": "",
+   "requests": []
+  },
+  {
+   "name": "usage nope",
+   "args": [
+    "nope"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule [-h] [--url URL] {create,list,delete} ...\ndecepticon-cli schedule: error: argument command: invalid choice: 'nope' (choose from 'create', 'list', 'delete')\n",
+   "requests": []
+  },
+  {
+   "name": "usage create",
+   "args": [
+    "create"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule create [-h] --assistant ASSISTANT\n                                      --schedule SCHEDULE --prompt PROMPT\n                                      [--mode {reassess,campaign}]\n                                      [--engagement ENGAGEMENT]\n                                      [--workspace WORKSPACE]\n                                      [--thread THREAD]\n                                      [--multitask {reject,enqueue,interrupt,rollback}]\n                                      [--end-time END_TIME]\ndecepticon-cli schedule create: error: the following arguments are required: --assistant, --schedule, --prompt\n",
+   "requests": []
+  },
+  {
+   "name": "usage create --assistant a",
+   "args": [
+    "create",
+    "--assistant",
+    "a"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule create [-h] --assistant ASSISTANT\n                                      --schedule SCHEDULE --prompt PROMPT\n                                      [--mode {reassess,campaign}]\n                                      [--engagement ENGAGEMENT]\n                                      [--workspace WORKSPACE]\n                                      [--thread THREAD]\n                                      [--multitask {reject,enqueue,interrupt,rollback}]\n                                      [--end-time END_TIME]\ndecepticon-cli schedule create: error: the following arguments are required: --schedule, --prompt\n",
+   "requests": []
+  },
+  {
+   "name": "usage create --assistant recon --schedule 0 2 * * 1 --prompt weekly recon --mode x",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--mode",
+    "x"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule create [-h] --assistant ASSISTANT\n                                      --schedule SCHEDULE --prompt PROMPT\n                                      [--mode {reassess,campaign}]\n                                      [--engagement ENGAGEMENT]\n                                      [--workspace WORKSPACE]\n                                      [--thread THREAD]\n                                      [--multitask {reject,enqueue,interrupt,rollback}]\n                                      [--end-time END_TIME]\ndecepticon-cli schedule create: error: argument --mode: invalid choice: 'x' (choose from 'reassess', 'campaign')\n",
+   "requests": []
+  },
+  {
+   "name": "usage create --assistant recon --schedule 0 2 * * 1 --prompt weekly recon --multitask x",
+   "args": [
+    "create",
+    "--assistant",
+    "recon",
+    "--schedule",
+    "0 2 * * 1",
+    "--prompt",
+    "weekly recon",
+    "--multitask",
+    "x"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule create [-h] --assistant ASSISTANT\n                                      --schedule SCHEDULE --prompt PROMPT\n                                      [--mode {reassess,campaign}]\n                                      [--engagement ENGAGEMENT]\n                                      [--workspace WORKSPACE]\n                                      [--thread THREAD]\n                                      [--multitask {reject,enqueue,interrupt,rollback}]\n                                      [--end-time END_TIME]\ndecepticon-cli schedule create: error: argument --multitask: invalid choice: 'x' (choose from 'reject', 'enqueue', 'interrupt', 'rollback')\n",
+   "requests": []
+  },
+  {
+   "name": "usage delete",
+   "args": [
+    "delete"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule delete [-h] cron_id\ndecepticon-cli schedule delete: error: the following arguments are required: cron_id\n",
+   "requests": []
+  },
+  {
+   "name": "usage list extra",
+   "args": [
+    "list",
+    "extra"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule [-h] [--url URL] {create,list,delete} ...\ndecepticon-cli schedule: error: unrecognized arguments: extra\n",
+   "requests": []
+  },
+  {
+   "name": "usage --url",
+   "args": [
+    "--url"
+   ],
+   "env": {},
+   "replies": [],
+   "code": 2,
+   "out": "",
+   "err": "usage: decepticon-cli schedule [-h] [--url URL] {create,list,delete} ...\ndecepticon-cli schedule: error: argument --url: expected one argument\n",
+   "requests": []
+  }
+ ]
+}

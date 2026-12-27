@@ -1,8 +1,9 @@
-//! The `decepticon-cli` commands that need no running service.
+//! The `decepticon-cli` commands other than `scan`.
 
 pub mod argparse;
 mod blue_engagement;
 pub mod python;
+mod schedule;
 mod transcript;
 mod usage_telemetry;
 mod view;
@@ -84,8 +85,9 @@ pub async fn run(args: &[String], console: &mut Console<'_>) -> io::Result<u8> {
         "telemetry" => usage_telemetry::run(rest, console),
         "view" => view::run(rest, console).await,
         "blue-engagement" => blue_engagement::run(rest, console),
-        name @ ("schedule" | "auth") => {
-            let message = format!("{name} is only available in the Python decepticon-cli");
+        "schedule" => schedule::run(rest, console).await,
+        "auth" => {
+            let message = "auth is only available in the Python decepticon-cli";
             console.fail(message, USAGE)
         }
         "time-window-resume" => {
