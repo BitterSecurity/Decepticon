@@ -181,8 +181,8 @@ Ruff format and `git diff --check` passed.
 
 The launcher must still be tested with this exact image.
 This does not qualify a real user volume, a native Windows upgrade, custom
-assistants or crons, or a real model. The source is retained unchanged and
-the merged Work graph pin compatibility fix #2044 is a separate dependency.
+assistants or crons, or a real model. The source is retained unchanged.
+Issue #2044 remains open; old Work graph pin resume is unverified.
 Two measured fork paths (state update from the parent and a run configured with
 the parent ID) did not add writes to the original parent checkpoint. A future
 runtime path that legitimately adds such rows would fail this conservative
