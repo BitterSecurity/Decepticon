@@ -320,6 +320,16 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     refuse_live(&open_source(&store.dir)?)?;
     let decoded = decode_copy(&work)?;
+    let unsupported = decoded
+        .threads
+        .iter()
+        .filter(|thread| matches!(classify(thread), ThreadDisposition::Unsupported { .. }))
+        .count();
+    if unsupported != 0 {
+        return Err(io::Error::other(format!(
+            "{unsupported} unsupported thread(s); migration refused before target writes"
+        )));
+    }
     write_target(target, &decoded)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
