@@ -1323,6 +1323,12 @@ impl<'a> PickleReader<'a> {
                 }
                 b'2' => {
                     let top = self.stack.last().cloned().ok_or("DUP empty")?;
+                    if matches!(
+                        top,
+                        PickleValue::Dict(_) | PickleValue::List(_) | PickleValue::Set(_)
+                    ) {
+                        return Err("mutable pickle DUP cannot preserve aliases".into());
+                    }
                     self.stack.push(top);
                 }
                 other => return Err(format!("unsupported pickle opcode {other:#04x}")),
@@ -2341,6 +2347,26 @@ mod tests {
         assert_eq!(
             unpickle(pickle),
             Err("mutable pickle alias changed after reference".into())
+        );
+    }
+
+    #[test]
+    fn memoized_runs_list_appended_through_alias_is_refused() {
+        // CPython loads this as {"runs": ["unmapped"]}. A stale outer
+        // clone could otherwise make the migration preflight see runs=[].
+        let pickle = b"\x80\x02}q\x00X\x04\x00\x00\x00runs]q\x01sh\x01X\x08\x00\x00\x00unmappeda0.";
+        assert_eq!(
+            unpickle(pickle),
+            Err("mutable pickle alias changed after reference".into())
+        );
+    }
+
+    #[test]
+    fn mutable_dup_is_refused() {
+        let pickle = b"\x80\x02]2.";
+        assert_eq!(
+            unpickle(pickle),
+            Err("mutable pickle DUP cannot preserve aliases".into())
         );
     }
 

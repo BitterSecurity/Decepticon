@@ -125,7 +125,11 @@ strict comparison deliberately rejects records if they cannot be decoded.
 It also refuses a mutable pickle object changed after a memo reference was
 read: a clone-based reader cannot update values already inserted elsewhere.
 A disposable protocol-4 pickle that CPython loads as a list containing a
-later-modified dictionary is rejected by a focused Rust regression test.
+later-modified dictionary is rejected by a focused Rust regression test. A
+second protocol-2 regression loads as `{"runs": ["unmapped"]}` in CPython;
+the reader rejects it instead of letting a stale outer dictionary appear to
+contain an empty runs list. A mutable-object `DUP` opcode is refused for the
+same reason; none of the seven official positive-store files uses it.
 
 The debug helper SHA-256 `f7ceb1e69090e6bbac700f8eacd6e0981525b716922bb881715576c93ed4e94f`
 passed the focused Rust integration tests (7/7) and isolated PostgreSQL E2E
