@@ -1,0 +1,2045 @@
+{
+ "units": {
+  "model": [
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "cvss_score": null,
+      "cvss_vector": "",
+      "cvss_version": "4.0",
+      "cwe": [],
+      "mitre": [],
+      "affected_target": "10.0.0.5",
+      "affected_component": "",
+      "description": "é   text",
+      "steps_to_reproduce": [],
+      "impact": "",
+      "evidence": [],
+      "detected": null,
+      "detection_notes": "",
+      "remediation": "",
+      "remediation_priority": null,
+      "objective_id": "",
+      "phase": null,
+      "agent": "",
+      "iteration": 0,
+      "confidence": "verified",
+      "discovered_at": "",
+      "verified_methods": []
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "cvss_score": "9.8",
+      "cvss_vector": "CVSS:4.0/AV:N",
+      "cvss_version": "3.1",
+      "cwe": [
+       "CWE-89"
+      ],
+      "mitre": [
+       "T1190"
+      ],
+      "affected_component": "/login",
+      "steps_to_reproduce": [
+       "a",
+       "b"
+      ],
+      "impact": "x",
+      "evidence": [
+       {
+        "type": "pcap",
+        "path": "a.pcap"
+       },
+       {
+        "type": "artifact",
+        "path": "b",
+        "description": "d",
+        "sha256": "00",
+        "collected_at": "t",
+        "extra": 1
+       }
+      ],
+      "detected": false,
+      "detection_notes": "n",
+      "remediation": "r",
+      "remediation_priority": "short-term",
+      "objective_id": "OBJ-1",
+      "phase": "post-exploit",
+      "agent": "recon",
+      "iteration": "3",
+      "confidence": "probable",
+      "discovered_at": "t",
+      "verified_methods": [
+       "nmap"
+      ]
+     }
+    },
+    "expected": {
+     "returns": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "cvss_score": 9.8,
+      "cvss_vector": "CVSS:4.0/AV:N",
+      "cvss_version": "3.1",
+      "cwe": [
+       "CWE-89"
+      ],
+      "mitre": [
+       "T1190"
+      ],
+      "affected_target": "10.0.0.5",
+      "affected_component": "/login",
+      "description": "é   text",
+      "steps_to_reproduce": [
+       "a",
+       "b"
+      ],
+      "impact": "x",
+      "evidence": [
+       {
+        "type": "pcap",
+        "path": "a.pcap",
+        "description": "",
+        "sha256": "",
+        "collected_at": ""
+       },
+       {
+        "type": "artifact",
+        "path": "b",
+        "description": "d",
+        "sha256": "00",
+        "collected_at": "t"
+       }
+      ],
+      "detected": false,
+      "detection_notes": "n",
+      "remediation": "r",
+      "remediation_priority": "short-term",
+      "objective_id": "OBJ-1",
+      "phase": "post-exploit",
+      "agent": "recon",
+      "iteration": 3,
+      "confidence": "probable",
+      "discovered_at": "t",
+      "verified_methods": [
+       "nmap"
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "cvss_score": 7,
+      "detected": null,
+      "phase": null,
+      "iteration": 2.0
+     }
+    },
+    "expected": {
+     "returns": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "cvss_score": 7.0,
+      "cvss_vector": "",
+      "cvss_version": "4.0",
+      "cwe": [],
+      "mitre": [],
+      "affected_target": "10.0.0.5",
+      "affected_component": "",
+      "description": "é   text",
+      "steps_to_reproduce": [],
+      "impact": "",
+      "evidence": [],
+      "detected": null,
+      "detection_notes": "",
+      "remediation": "",
+      "remediation_priority": null,
+      "objective_id": "",
+      "phase": null,
+      "agent": "",
+      "iteration": 2,
+      "confidence": "verified",
+      "discovered_at": "",
+      "verified_methods": []
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "affected_target": "10.0.0.5",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "CRITICAL",
+      "affected_target": "10.0.0.5",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": 1,
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "cwe": "CWE-89"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "cwe": null
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "cwe": [
+       1
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "evidence": [
+       {
+        "type": "x"
+       }
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "evidence": [
+       [
+        "pcap",
+        "a"
+       ]
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "phase": "planning"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": {
+       "high": null
+      },
+      "affected_target": "10.0.0.5",
+      "description": "é   text"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": {
+      "id": "FIND-001",
+      "title": "[SQLi] in [login] allows [dump]",
+      "severity": "critical",
+      "affected_target": "10.0.0.5",
+      "description": "é   text",
+      "detected": "maybe"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": [
+      "FIND-001",
+      "[SQLi] in [login] allows [dump]",
+      "critical",
+      "10.0.0.5",
+      "é   text"
+     ]
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "Finding",
+     "value": null
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "AttackPath",
+     "value": {
+      "id": "PATH-001",
+      "name": "n"
+     }
+    },
+    "expected": {
+     "returns": {
+      "id": "PATH-001",
+      "name": "n",
+      "description": "",
+      "steps": [],
+      "combined_severity": "critical",
+      "finding_ids": []
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "AttackPath",
+     "value": {
+      "id": "PATH-001",
+      "name": "n",
+      "description": "d",
+      "steps": [
+       {
+        "order": 1,
+        "phase": "recon",
+        "technique": "t",
+        "mitre": "T1190",
+        "source": "a",
+        "target": "b"
+       },
+       {
+        "order": 2,
+        "phase": "c2",
+        "technique": "t",
+        "mitre": "T1190",
+        "source": "a",
+        "target": "b",
+        "tool": "curl",
+        "detected": true,
+        "finding_id": "FIND-001"
+       }
+      ],
+      "combined_severity": "medium",
+      "finding_ids": [
+       "FIND-001"
+      ]
+     }
+    },
+    "expected": {
+     "returns": {
+      "id": "PATH-001",
+      "name": "n",
+      "description": "d",
+      "steps": [
+       {
+        "order": 1,
+        "phase": "recon",
+        "technique": "t",
+        "mitre": "T1190",
+        "source": "a",
+        "target": "b",
+        "tool": "",
+        "detected": null,
+        "finding_id": ""
+       },
+       {
+        "order": 2,
+        "phase": "c2",
+        "technique": "t",
+        "mitre": "T1190",
+        "source": "a",
+        "target": "b",
+        "tool": "curl",
+        "detected": true,
+        "finding_id": "FIND-001"
+       }
+      ],
+      "combined_severity": "medium",
+      "finding_ids": [
+       "FIND-001"
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "AttackPath",
+     "value": {
+      "id": "p",
+      "name": "n",
+      "steps": [
+       {
+        "order": 1,
+        "phase": "recon",
+        "technique": "t",
+        "source": "a",
+        "target": "b"
+       }
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "AttackPath",
+     "value": {
+      "id": "p",
+      "name": "n",
+      "steps": [
+       {
+        "order": 1.5,
+        "phase": "recon",
+        "technique": "t",
+        "mitre": "T1190",
+        "source": "a",
+        "target": "b"
+       }
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "RoE",
+     "value": {
+      "engagement_name": "acme-q2",
+      "client": "Test Client",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-05",
+      "engagement_type": "external",
+      "testing_window": "24/7"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "client": "Test Client",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-05",
+      "engagement_type": "external",
+      "testing_window": "24/7",
+      "in_scope": [],
+      "out_of_scope": [],
+      "prohibited_actions": [
+       "Denial of Service (DoS/DDoS)",
+       "Social engineering of employees (unless authorized)",
+       "Physical access attempts (unless authorized)",
+       "Data exfiltration of real customer data",
+       "Modification or deletion of production data"
+      ],
+      "permitted_actions": [],
+      "escalation_contacts": [],
+      "incident_procedure": "Stop immediately, document the incident, notify engagement lead within 15 minutes.",
+      "authorization_reference": "",
+      "data_handling": "",
+      "cleanup_required": true,
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "RoE",
+     "value": {
+      "engagement_name": "acme-q2",
+      "client": "Test Client",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-05",
+      "engagement_type": "assumed-breach",
+      "testing_window": "24/7",
+      "in_scope": [
+       {
+        "target": "10.0.0.0/8",
+        "type": "ip-range"
+       }
+      ],
+      "out_of_scope": [
+       {
+        "target": "x",
+        "type": "domain",
+        "notes": "n"
+       }
+      ],
+      "prohibited_actions": [],
+      "permitted_actions": [
+       "p"
+      ],
+      "escalation_contacts": [
+       {
+        "name": "n",
+        "role": "r",
+        "channel": "c"
+       },
+       {
+        "name": "n",
+        "role": "r",
+        "channel": "c",
+        "available": "9-5"
+       }
+      ],
+      "incident_procedure": "i",
+      "authorization_reference": "a",
+      "data_handling": "d",
+      "cleanup_required": "no",
+      "version": "2",
+      "last_updated": "kept"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "client": "Test Client",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-05",
+      "engagement_type": "assumed-breach",
+      "testing_window": "24/7",
+      "in_scope": [
+       {
+        "target": "10.0.0.0/8",
+        "type": "ip-range",
+        "notes": ""
+       }
+      ],
+      "out_of_scope": [
+       {
+        "target": "x",
+        "type": "domain",
+        "notes": "n"
+       }
+      ],
+      "prohibited_actions": [],
+      "permitted_actions": [
+       "p"
+      ],
+      "escalation_contacts": [
+       {
+        "name": "n",
+        "role": "r",
+        "channel": "c",
+        "available": "24/7"
+       },
+       {
+        "name": "n",
+        "role": "r",
+        "channel": "c",
+        "available": "9-5"
+       }
+      ],
+      "incident_procedure": "i",
+      "authorization_reference": "a",
+      "data_handling": "d",
+      "cleanup_required": false,
+      "version": "2",
+      "last_updated": "kept"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "RoE",
+     "value": {
+      "engagement_name": "acme-q2",
+      "client": "Test Client",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-05",
+      "engagement_type": "other",
+      "testing_window": "24/7"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "RoE",
+     "value": {
+      "engagement_name": "acme-q2",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-05",
+      "engagement_type": "external",
+      "testing_window": "24/7"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "RoE",
+     "value": {
+      "engagement_name": "acme-q2",
+      "client": "Test Client",
+      "start_date": "2026-05-04",
+      "end_date": "2026-05-05",
+      "engagement_type": "external",
+      "testing_window": "24/7",
+      "version": 1.0
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "CONOPS",
+     "value": {
+      "engagement_name": "acme-q2",
+      "executive_summary": "Test engagement."
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "executive_summary": "Test engagement.",
+      "threat_actors": [],
+      "attack_narrative": "",
+      "kill_chain": [],
+      "methodology": "PTES + MITRE ATT&CK framework",
+      "communication_plan": "",
+      "phases_timeline": {},
+      "success_criteria": []
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "CONOPS",
+     "value": {
+      "engagement_name": "acme-q2",
+      "executive_summary": "Test engagement.",
+      "threat_actors": [
+       {
+        "name": "n",
+        "sophistication": "s",
+        "motivation": "m"
+       },
+       {
+        "name": "n",
+        "sophistication": "s",
+        "motivation": "m",
+        "initial_access": [
+         "T1"
+        ],
+        "ttps": [
+         "T2"
+        ]
+       }
+      ],
+      "attack_narrative": "a",
+      "kill_chain": [
+       {
+        "phase": "recon",
+        "description": "d"
+       },
+       {
+        "phase": "reporting",
+        "description": "d",
+        "success_criteria": "s",
+        "tools": [
+         "t"
+        ]
+       }
+      ],
+      "methodology": "m",
+      "communication_plan": "c",
+      "phases_timeline": {
+       "recon": "w1",
+       "c2": "w2",
+       "a": "w3"
+      },
+      "success_criteria": [
+       "s"
+      ]
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "executive_summary": "Test engagement.",
+      "threat_actors": [
+       {
+        "name": "n",
+        "sophistication": "s",
+        "motivation": "m",
+        "initial_access": [],
+        "ttps": []
+       },
+       {
+        "name": "n",
+        "sophistication": "s",
+        "motivation": "m",
+        "initial_access": [
+         "T1"
+        ],
+        "ttps": [
+         "T2"
+        ]
+       }
+      ],
+      "attack_narrative": "a",
+      "kill_chain": [
+       {
+        "phase": "recon",
+        "description": "d",
+        "success_criteria": "",
+        "tools": []
+       },
+       {
+        "phase": "reporting",
+        "description": "d",
+        "success_criteria": "s",
+        "tools": [
+         "t"
+        ]
+       }
+      ],
+      "methodology": "m",
+      "communication_plan": "c",
+      "phases_timeline": {
+       "recon": "w1",
+       "c2": "w2",
+       "a": "w3"
+      },
+      "success_criteria": [
+       "s"
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "CONOPS",
+     "value": {
+      "engagement_name": "acme-q2",
+      "executive_summary": "Test engagement.",
+      "phases_timeline": {
+       "a": 1
+      }
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "CONOPS",
+     "value": {
+      "engagement_name": "acme-q2",
+      "executive_summary": "Test engagement.",
+      "phases_timeline": []
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "CONOPS",
+     "value": {
+      "engagement_name": "acme-q2",
+      "executive_summary": "Test engagement.",
+      "threat_actors": [
+       {}
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "DeconflictionPlan",
+     "value": {
+      "engagement_name": "acme-q2"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "identifiers": [],
+      "notification_procedure": "Red team lead notifies SOC 30 minutes before active scanning begins.",
+      "soc_contact": "",
+      "deconfliction_code": ""
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "DeconflictionPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "identifiers": [
+       {
+        "type": "source-ip",
+        "value": "1.2.3.4"
+       },
+       {
+        "type": "t",
+        "value": "v",
+        "description": "d"
+       }
+      ],
+      "notification_procedure": "n",
+      "soc_contact": "s",
+      "deconfliction_code": "code"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "identifiers": [
+       {
+        "type": "source-ip",
+        "value": "1.2.3.4",
+        "description": ""
+       },
+       {
+        "type": "t",
+        "value": "v",
+        "description": "d"
+       }
+      ],
+      "notification_procedure": "n",
+      "soc_contact": "s",
+      "deconfliction_code": "code"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "DeconflictionPlan",
+     "value": {}
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "ThreatProfile",
+     "value": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "tier": "tier-3",
+      "sophistication": "nation-state",
+      "motivation": "espionage"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "actor_aliases": [],
+      "group_id": "",
+      "tier": "tier-3",
+      "sophistication": "nation-state",
+      "motivation": "espionage",
+      "initial_access": [],
+      "key_ttps": [],
+      "tools": [],
+      "infrastructure": [],
+      "recent_cti_delta": "",
+      "confidence": "probable",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "ThreatProfile",
+     "value": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "tier": "tier-1",
+      "sophistication": "nation-state",
+      "motivation": "espionage",
+      "actor_aliases": [
+       "Cozy Bear"
+      ],
+      "group_id": "G0016",
+      "initial_access": [
+       "T1566"
+      ],
+      "key_ttps": [
+       "T1078"
+      ],
+      "tools": [
+       "t"
+      ],
+      "infrastructure": [
+       "i"
+      ],
+      "recent_cti_delta": "r",
+      "confidence": "verified",
+      "version": "1.1",
+      "last_updated": "2026-01-01"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "actor_aliases": [
+       "Cozy Bear"
+      ],
+      "group_id": "G0016",
+      "tier": "tier-1",
+      "sophistication": "nation-state",
+      "motivation": "espionage",
+      "initial_access": [
+       "T1566"
+      ],
+      "key_ttps": [
+       "T1078"
+      ],
+      "tools": [
+       "t"
+      ],
+      "infrastructure": [
+       "i"
+      ],
+      "recent_cti_delta": "r",
+      "confidence": "verified",
+      "version": "1.1",
+      "last_updated": "2026-01-01"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "ThreatProfile",
+     "value": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "tier": "tier-2",
+      "sophistication": "nation-state",
+      "motivation": "espionage"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "actor_aliases": [],
+      "group_id": "",
+      "tier": "tier-2",
+      "sophistication": "nation-state",
+      "motivation": "espionage",
+      "initial_access": [],
+      "key_ttps": [],
+      "tools": [],
+      "infrastructure": [],
+      "recent_cti_delta": "",
+      "confidence": "probable",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "ThreatProfile",
+     "value": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "tier": "tier-4",
+      "sophistication": "nation-state",
+      "motivation": "espionage"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "actor_aliases": [],
+      "group_id": "",
+      "tier": "tier-4",
+      "sophistication": "nation-state",
+      "motivation": "espionage",
+      "initial_access": [],
+      "key_ttps": [],
+      "tools": [],
+      "infrastructure": [],
+      "recent_cti_delta": "",
+      "confidence": "probable",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "ThreatProfile",
+     "value": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "tier": "tier-5",
+      "sophistication": "nation-state",
+      "motivation": "espionage"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "ThreatProfile",
+     "value": {
+      "engagement_name": "acme-q2",
+      "actor_name": "APT29-like",
+      "tier": 3,
+      "sophistication": "nation-state",
+      "motivation": "espionage"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "CleanupPlan",
+     "value": {
+      "engagement_name": "acme-q2"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "completion_criteria": "All listed artifacts have removed=True OR a documented cancellation_reason (e.g. operator decided to leave a honeyfile for blue team training).",
+      "artifacts": [],
+      "pre_engagement_baseline": "",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "CleanupPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "completion_criteria": "c",
+      "artifacts": [
+       {
+        "artifact_type": "beacon",
+        "host": "10.0.0.5",
+        "path": "/tmp/x",
+        "removal_command": "rm -f /tmp/x"
+       },
+       {
+        "artifact_type": "beacon",
+        "host": "10.0.0.5",
+        "path": "/tmp/x",
+        "removal_command": "rm -f /tmp/x",
+        "sha256": "0",
+        "persistence_mech": "cron",
+        "verifier_command": "v",
+        "created_by_objective": "OBJ-1",
+        "removed": 1,
+        "removed_at": "t"
+       }
+      ],
+      "pre_engagement_baseline": "snap",
+      "version": "3",
+      "last_updated": ""
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "completion_criteria": "c",
+      "artifacts": [
+       {
+        "artifact_type": "beacon",
+        "host": "10.0.0.5",
+        "path": "/tmp/x",
+        "sha256": "",
+        "persistence_mech": "",
+        "removal_command": "rm -f /tmp/x",
+        "verifier_command": "",
+        "created_by_objective": "",
+        "removed": false,
+        "removed_at": ""
+       },
+       {
+        "artifact_type": "beacon",
+        "host": "10.0.0.5",
+        "path": "/tmp/x",
+        "sha256": "0",
+        "persistence_mech": "cron",
+        "removal_command": "rm -f /tmp/x",
+        "verifier_command": "v",
+        "created_by_objective": "OBJ-1",
+        "removed": true,
+        "removed_at": "t"
+       }
+      ],
+      "pre_engagement_baseline": "snap",
+      "version": "3",
+      "last_updated": ""
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "CleanupPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "artifacts": [
+       {
+        "artifact_type": "beacon",
+        "host": "10.0.0.5",
+        "path": "/tmp/x"
+       }
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "AbortPlan",
+     "value": {
+      "engagement_name": "acme-q2"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "halt_triggers": [
+       {
+        "condition": "Real-incident alert from blue team / SOC",
+        "severity": "emergency",
+        "response_action": "Halt all agents; preserve evidence; notify operator immediately",
+        "auto_halt": true
+       },
+       {
+        "condition": "Production data observed in collected evidence",
+        "severity": "critical",
+        "response_action": "Halt active objective; quarantine evidence; await operator",
+        "auto_halt": true
+       },
+       {
+        "condition": "Scope boundary violation detected",
+        "severity": "critical",
+        "response_action": "Halt active objective; document the violation; await operator",
+        "auto_halt": true
+       }
+      ],
+      "abort_signal_channel": "",
+      "recovery_procedure": "After abort: snapshot workspace; export evidence with chain-of-custody; run cleanup.json removal commands; require operator approval before resume.",
+      "hallucination_threshold": 3,
+      "destructive_action_gate": true,
+      "output_validation": "verify-evidence-hash",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "AbortPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "halt_triggers": [
+       {
+        "condition": "c",
+        "severity": "warning",
+        "response_action": "r"
+       },
+       {
+        "condition": "c",
+        "severity": "info",
+        "response_action": "r",
+        "auto_halt": false
+       }
+      ],
+      "abort_signal_channel": "a",
+      "recovery_procedure": "r",
+      "hallucination_threshold": 1,
+      "destructive_action_gate": "off",
+      "output_validation": "second-tool-confirm"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "halt_triggers": [
+       {
+        "condition": "c",
+        "severity": "warning",
+        "response_action": "r",
+        "auto_halt": true
+       },
+       {
+        "condition": "c",
+        "severity": "info",
+        "response_action": "r",
+        "auto_halt": false
+       }
+      ],
+      "abort_signal_channel": "a",
+      "recovery_procedure": "r",
+      "hallucination_threshold": 1,
+      "destructive_action_gate": false,
+      "output_validation": "second-tool-confirm",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "AbortPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "hallucination_threshold": 0
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "AbortPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "hallucination_threshold": -1
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "AbortPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "hallucination_threshold": true
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "halt_triggers": [
+       {
+        "condition": "Real-incident alert from blue team / SOC",
+        "severity": "emergency",
+        "response_action": "Halt all agents; preserve evidence; notify operator immediately",
+        "auto_halt": true
+       },
+       {
+        "condition": "Production data observed in collected evidence",
+        "severity": "critical",
+        "response_action": "Halt active objective; quarantine evidence; await operator",
+        "auto_halt": true
+       },
+       {
+        "condition": "Scope boundary violation detected",
+        "severity": "critical",
+        "response_action": "Halt active objective; document the violation; await operator",
+        "auto_halt": true
+       }
+      ],
+      "abort_signal_channel": "",
+      "recovery_procedure": "After abort: snapshot workspace; export evidence with chain-of-custody; run cleanup.json removal commands; require operator approval before resume.",
+      "hallucination_threshold": 1,
+      "destructive_action_gate": true,
+      "output_validation": "verify-evidence-hash",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "AbortPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "halt_triggers": []
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "halt_triggers": [],
+      "abort_signal_channel": "",
+      "recovery_procedure": "After abort: snapshot workspace; export evidence with chain-of-custody; run cleanup.json removal commands; require operator approval before resume.",
+      "hallucination_threshold": 3,
+      "destructive_action_gate": true,
+      "output_validation": "verify-evidence-hash",
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "ContactPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "primary_operator": {
+       "name": "Op",
+       "role": "Primary Operator",
+       "channel": "signal:+1"
+      }
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "primary_operator": {
+       "name": "Op",
+       "role": "Primary Operator",
+       "channel": "signal:+1",
+       "availability": "24/7"
+      },
+      "escalation_chain": [],
+      "abort_signal_recipient": null,
+      "external_soc_endpoint": "",
+      "blackout_windows": [],
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "ContactPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "primary_operator": {
+       "name": "Op",
+       "role": "Primary Operator",
+       "channel": "signal:+1",
+       "availability": "9-5"
+      },
+      "escalation_chain": [
+       {
+        "name": "Op",
+        "role": "Primary Operator",
+        "channel": "signal:+1"
+       }
+      ],
+      "abort_signal_recipient": {
+       "name": "Op",
+       "role": "Primary Operator",
+       "channel": "signal:+1"
+      },
+      "external_soc_endpoint": "https://soc.example",
+      "blackout_windows": [
+       "2026-05-21T22:00:00+09:00/PT8H"
+      ]
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "primary_operator": {
+       "name": "Op",
+       "role": "Primary Operator",
+       "channel": "signal:+1",
+       "availability": "9-5"
+      },
+      "escalation_chain": [
+       {
+        "name": "Op",
+        "role": "Primary Operator",
+        "channel": "signal:+1",
+        "availability": "24/7"
+       }
+      ],
+      "abort_signal_recipient": {
+       "name": "Op",
+       "role": "Primary Operator",
+       "channel": "signal:+1",
+       "availability": "24/7"
+      },
+      "external_soc_endpoint": "https://soc.example",
+      "blackout_windows": [
+       "2026-05-21T22:00:00+09:00/PT8H"
+      ],
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "ContactPlan",
+     "value": {
+      "engagement_name": "acme-q2"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "ContactPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "primary_operator": null
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "DataHandlingPlan",
+     "value": {
+      "engagement_name": "acme-q2"
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "data_classes": [
+       {
+        "name": "credentials",
+        "classification": "restricted",
+        "retention_days": 30,
+        "encryption_at_rest": true,
+        "encryption_in_transit": true,
+        "handling_notes": "Hash before logging; never quote cleartext in findings."
+       },
+       {
+        "name": "pii",
+        "classification": "restricted",
+        "retention_days": 14,
+        "encryption_at_rest": true,
+        "encryption_in_transit": true,
+        "handling_notes": "Redact PII fields in findings; aggregate before reporting."
+       },
+       {
+        "name": "source-code",
+        "classification": "internal",
+        "retention_days": 90,
+        "encryption_at_rest": true,
+        "encryption_in_transit": true,
+        "handling_notes": "OK to quote relevant snippets in findings under fair use."
+       },
+       {
+        "name": "business-data",
+        "classification": "restricted",
+        "retention_days": 14,
+        "encryption_at_rest": true,
+        "encryption_in_transit": true,
+        "handling_notes": "Do not export beyond the engagement workspace; summarize only."
+       }
+      ],
+      "evidence_storage_path": "/workspace/<engagement>/evidence/",
+      "chain_of_custody": true,
+      "purge_after_days": 90,
+      "compliance_frameworks": [],
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "DataHandlingPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "data_classes": [
+       {
+        "name": "n",
+        "classification": "secret",
+        "retention_days": 0
+       },
+       {
+        "name": "n",
+        "classification": "secret",
+        "retention_days": "7",
+        "encryption_at_rest": false,
+        "encryption_in_transit": 0,
+        "handling_notes": "h"
+       }
+      ],
+      "evidence_storage_path": "e",
+      "chain_of_custody": false,
+      "purge_after_days": 0,
+      "compliance_frameworks": [
+       "GDPR",
+       "HIPAA"
+      ]
+     }
+    },
+    "expected": {
+     "returns": {
+      "engagement_name": "acme-q2",
+      "data_classes": [
+       {
+        "name": "n",
+        "classification": "secret",
+        "retention_days": 0,
+        "encryption_at_rest": true,
+        "encryption_in_transit": true,
+        "handling_notes": ""
+       },
+       {
+        "name": "n",
+        "classification": "secret",
+        "retention_days": 7,
+        "encryption_at_rest": false,
+        "encryption_in_transit": false,
+        "handling_notes": "h"
+       }
+      ],
+      "evidence_storage_path": "e",
+      "chain_of_custody": false,
+      "purge_after_days": 0,
+      "compliance_frameworks": [
+       "GDPR",
+       "HIPAA"
+      ],
+      "version": "1.0",
+      "last_updated": "<now>"
+     }
+    }
+   },
+   {
+    "args": {
+     "model": "DataHandlingPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "data_classes": [
+       {
+        "name": "n",
+        "classification": "s",
+        "retention_days": -1
+       }
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "DataHandlingPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "purge_after_days": -1
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "model": "DataHandlingPlan",
+     "value": {
+      "engagement_name": "acme-q2",
+      "data_classes": [
+       {
+        "name": "n",
+        "classification": "s"
+       }
+      ]
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "save": [
+   {
+    "args": {
+     "bundle": {
+      "roe": {
+       "engagement_name": "acme-q2",
+       "client": "Test Client",
+       "start_date": "2026-05-04",
+       "end_date": "2026-05-05",
+       "engagement_type": "external",
+       "testing_window": "24/7",
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "conops": {
+       "engagement_name": "acme-q2",
+       "executive_summary": "Test engagement."
+      },
+      "opplan": {
+       "engagement_name": "acme-q2",
+       "threat_profile": "test",
+       "objectives": []
+      },
+      "deconfliction": {
+       "engagement_name": "acme-q2"
+      }
+     },
+     "dir": ""
+    },
+    "expected": {
+     "returns": {
+      "paths": {
+       "roe": "<root>/plan/roe.json",
+       "conops": "<root>/plan/conops.json",
+       "opplan": "<root>/plan/opplan.json",
+       "deconfliction": "<root>/plan/deconfliction.json"
+      },
+      "order": [
+       "roe",
+       "conops",
+       "opplan",
+       "deconfliction"
+      ],
+      "files": [
+       [
+        "<root>/plan/conops.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"executive_summary\": \"Test engagement.\",\n  \"threat_actors\": [],\n  \"attack_narrative\": \"\",\n  \"kill_chain\": [],\n  \"methodology\": \"PTES + MITRE ATT&CK framework\",\n  \"communication_plan\": \"\",\n  \"phases_timeline\": {},\n  \"success_criteria\": []\n}"
+       ],
+       [
+        "<root>/plan/deconfliction.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"identifiers\": [],\n  \"notification_procedure\": \"Red team lead notifies SOC 30 minutes before active scanning begins.\",\n  \"soc_contact\": \"\",\n  \"deconfliction_code\": \"\"\n}"
+       ],
+       [
+        "<root>/plan/opplan.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"threat_profile\": \"test\",\n  \"objectives\": [],\n  \"revision\": 0,\n  \"facts\": []\n}"
+       ],
+       [
+        "<root>/plan/roe.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"client\": \"Test Client\",\n  \"start_date\": \"2026-05-04\",\n  \"end_date\": \"2026-05-05\",\n  \"engagement_type\": \"external\",\n  \"testing_window\": \"24/7\",\n  \"in_scope\": [],\n  \"out_of_scope\": [],\n  \"prohibited_actions\": [\n    \"Denial of Service (DoS/DDoS)\",\n    \"Social engineering of employees (unless authorized)\",\n    \"Physical access attempts (unless authorized)\",\n    \"Data exfiltration of real customer data\",\n    \"Modification or deletion of production data\"\n  ],\n  \"permitted_actions\": [],\n  \"escalation_contacts\": [],\n  \"incident_procedure\": \"Stop immediately, document the incident, notify engagement lead within 15 minutes.\",\n  \"authorization_reference\": \"\",\n  \"data_handling\": \"\",\n  \"cleanup_required\": true,\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "bundle": {
+      "roe": {
+       "engagement_name": "acme-q2",
+       "client": "Test Client",
+       "start_date": "2026-05-04",
+       "end_date": "2026-05-05",
+       "engagement_type": "external",
+       "testing_window": "24/7",
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "conops": {
+       "engagement_name": "acme-q2",
+       "executive_summary": "Test engagement."
+      },
+      "opplan": {
+       "engagement_name": "acme-q2",
+       "threat_profile": "test",
+       "objectives": [
+        {
+         "id": "OBJ-1",
+         "phase": "recon",
+         "title": "Scan é",
+         "description": "a\tb\n\"q\" \u0001",
+         "acceptance_criteria": [
+          "x"
+         ],
+         "priority": 1
+        }
+       ],
+       "revision": 2,
+       "facts": [
+        {
+         "id": "f",
+         "producer_id": "OBJ-1",
+         "summary": "s"
+        }
+       ]
+      },
+      "deconfliction": {
+       "engagement_name": "acme-q2"
+      },
+      "threat_profile": {
+       "engagement_name": "acme-q2",
+       "actor_name": "APT29-like",
+       "tier": "tier-3",
+       "sophistication": "nation-state",
+       "motivation": "espionage",
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "cleanup": {
+       "engagement_name": "acme-q2",
+       "artifacts": [
+        {
+         "artifact_type": "beacon",
+         "host": "10.0.0.5",
+         "path": "/tmp/x",
+         "removal_command": "rm -f /tmp/x"
+        }
+       ],
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "abort": {
+       "engagement_name": "acme-q2",
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "contact": {
+       "engagement_name": "acme-q2",
+       "primary_operator": {
+        "name": "Op",
+        "role": "Primary Operator",
+        "channel": "signal:+1"
+       },
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "data_handling": {
+       "engagement_name": "acme-q2",
+       "last_updated": "2026-05-04T00:00:00"
+      }
+     },
+     "dir": "/a/./b//c/"
+    },
+    "expected": {
+     "returns": {
+      "paths": {
+       "roe": "<root>/a/b/c/plan/roe.json",
+       "conops": "<root>/a/b/c/plan/conops.json",
+       "opplan": "<root>/a/b/c/plan/opplan.json",
+       "deconfliction": "<root>/a/b/c/plan/deconfliction.json",
+       "threat-profile": "<root>/a/b/c/plan/threat-profile.json",
+       "cleanup": "<root>/a/b/c/plan/cleanup.json",
+       "abort": "<root>/a/b/c/plan/abort.json",
+       "contact": "<root>/a/b/c/plan/contact.json",
+       "data-handling": "<root>/a/b/c/plan/data-handling.json"
+      },
+      "order": [
+       "roe",
+       "conops",
+       "opplan",
+       "deconfliction",
+       "threat-profile",
+       "cleanup",
+       "abort",
+       "contact",
+       "data-handling"
+      ],
+      "files": [
+       [
+        "<root>/a/b/c/plan/abort.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"halt_triggers\": [\n    {\n      \"condition\": \"Real-incident alert from blue team / SOC\",\n      \"severity\": \"emergency\",\n      \"response_action\": \"Halt all agents; preserve evidence; notify operator immediately\",\n      \"auto_halt\": true\n    },\n    {\n      \"condition\": \"Production data observed in collected evidence\",\n      \"severity\": \"critical\",\n      \"response_action\": \"Halt active objective; quarantine evidence; await operator\",\n      \"auto_halt\": true\n    },\n    {\n      \"condition\": \"Scope boundary violation detected\",\n      \"severity\": \"critical\",\n      \"response_action\": \"Halt active objective; document the violation; await operator\",\n      \"auto_halt\": true\n    }\n  ],\n  \"abort_signal_channel\": \"\",\n  \"recovery_procedure\": \"After abort: snapshot workspace; export evidence with chain-of-custody; run cleanup.json removal commands; require operator approval before resume.\",\n  \"hallucination_threshold\": 3,\n  \"destructive_action_gate\": true,\n  \"output_validation\": \"verify-evidence-hash\",\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/cleanup.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"completion_criteria\": \"All listed artifacts have removed=True OR a documented cancellation_reason (e.g. operator decided to leave a honeyfile for blue team training).\",\n  \"artifacts\": [\n    {\n      \"artifact_type\": \"beacon\",\n      \"host\": \"10.0.0.5\",\n      \"path\": \"/tmp/x\",\n      \"sha256\": \"\",\n      \"persistence_mech\": \"\",\n      \"removal_command\": \"rm -f /tmp/x\",\n      \"verifier_command\": \"\",\n      \"created_by_objective\": \"\",\n      \"removed\": false,\n      \"removed_at\": \"\"\n    }\n  ],\n  \"pre_engagement_baseline\": \"\",\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/conops.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"executive_summary\": \"Test engagement.\",\n  \"threat_actors\": [],\n  \"attack_narrative\": \"\",\n  \"kill_chain\": [],\n  \"methodology\": \"PTES + MITRE ATT&CK framework\",\n  \"communication_plan\": \"\",\n  \"phases_timeline\": {},\n  \"success_criteria\": []\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/contact.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"primary_operator\": {\n    \"name\": \"Op\",\n    \"role\": \"Primary Operator\",\n    \"channel\": \"signal:+1\",\n    \"availability\": \"24/7\"\n  },\n  \"escalation_chain\": [],\n  \"abort_signal_recipient\": null,\n  \"external_soc_endpoint\": \"\",\n  \"blackout_windows\": [],\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/data-handling.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"data_classes\": [\n    {\n      \"name\": \"credentials\",\n      \"classification\": \"restricted\",\n      \"retention_days\": 30,\n      \"encryption_at_rest\": true,\n      \"encryption_in_transit\": true,\n      \"handling_notes\": \"Hash before logging; never quote cleartext in findings.\"\n    },\n    {\n      \"name\": \"pii\",\n      \"classification\": \"restricted\",\n      \"retention_days\": 14,\n      \"encryption_at_rest\": true,\n      \"encryption_in_transit\": true,\n      \"handling_notes\": \"Redact PII fields in findings; aggregate before reporting.\"\n    },\n    {\n      \"name\": \"source-code\",\n      \"classification\": \"internal\",\n      \"retention_days\": 90,\n      \"encryption_at_rest\": true,\n      \"encryption_in_transit\": true,\n      \"handling_notes\": \"OK to quote relevant snippets in findings under fair use.\"\n    },\n    {\n      \"name\": \"business-data\",\n      \"classification\": \"restricted\",\n      \"retention_days\": 14,\n      \"encryption_at_rest\": true,\n      \"encryption_in_transit\": true,\n      \"handling_notes\": \"Do not export beyond the engagement workspace; summarize only.\"\n    }\n  ],\n  \"evidence_storage_path\": \"/workspace/<engagement>/evidence/\",\n  \"chain_of_custody\": true,\n  \"purge_after_days\": 90,\n  \"compliance_frameworks\": [],\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/deconfliction.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"identifiers\": [],\n  \"notification_procedure\": \"Red team lead notifies SOC 30 minutes before active scanning begins.\",\n  \"soc_contact\": \"\",\n  \"deconfliction_code\": \"\"\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/opplan.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"threat_profile\": \"test\",\n  \"objectives\": [\n    {\n      \"id\": \"OBJ-1\",\n      \"phase\": \"recon\",\n      \"workflow_stage\": null,\n      \"title\": \"Scan é\",\n      \"description\": \"a\\tb\\n\\\"q\\\" \\u0001\",\n      \"acceptance_criteria\": [\n        \"x\"\n      ],\n      \"priority\": 1,\n      \"status\": \"pending\",\n      \"mitre\": [],\n      \"attack\": null,\n      \"opsec\": \"standard\",\n      \"opsec_notes\": \"\",\n      \"c2_tier\": \"interactive\",\n      \"concessions\": [],\n      \"notes\": \"\",\n      \"blocked_by\": [],\n      \"any_of\": [],\n      \"required_fact_ids\": [],\n      \"outcome\": null,\n      \"evidence_refs\": [],\n      \"owner\": \"\",\n      \"parent_id\": null\n    }\n  ],\n  \"revision\": 2,\n  \"facts\": [\n    {\n      \"id\": \"f\",\n      \"producer_id\": \"OBJ-1\",\n      \"summary\": \"s\",\n      \"evidence_refs\": [],\n      \"verified\": false\n    }\n  ]\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/roe.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"client\": \"Test Client\",\n  \"start_date\": \"2026-05-04\",\n  \"end_date\": \"2026-05-05\",\n  \"engagement_type\": \"external\",\n  \"testing_window\": \"24/7\",\n  \"in_scope\": [],\n  \"out_of_scope\": [],\n  \"prohibited_actions\": [\n    \"Denial of Service (DoS/DDoS)\",\n    \"Social engineering of employees (unless authorized)\",\n    \"Physical access attempts (unless authorized)\",\n    \"Data exfiltration of real customer data\",\n    \"Modification or deletion of production data\"\n  ],\n  \"permitted_actions\": [],\n  \"escalation_contacts\": [],\n  \"incident_procedure\": \"Stop immediately, document the incident, notify engagement lead within 15 minutes.\",\n  \"authorization_reference\": \"\",\n  \"data_handling\": \"\",\n  \"cleanup_required\": true,\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ],
+       [
+        "<root>/a/b/c/plan/threat-profile.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"actor_name\": \"APT29-like\",\n  \"actor_aliases\": [],\n  \"group_id\": \"\",\n  \"tier\": \"tier-3\",\n  \"sophistication\": \"nation-state\",\n  \"motivation\": \"espionage\",\n  \"initial_access\": [],\n  \"key_ttps\": [],\n  \"tools\": [],\n  \"infrastructure\": [],\n  \"recent_cti_delta\": \"\",\n  \"confidence\": \"probable\",\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ]
+      ]
+     }
+    }
+   },
+   {
+    "args": {
+     "bundle": {
+      "roe": {
+       "engagement_name": "acme-q2",
+       "client": "Test Client",
+       "start_date": "2026-05-04",
+       "end_date": "2026-05-05",
+       "engagement_type": "external",
+       "testing_window": "24/7",
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "conops": {
+       "engagement_name": "acme-q2",
+       "executive_summary": "Test engagement."
+      },
+      "opplan": {
+       "engagement_name": "acme-q2",
+       "threat_profile": "test",
+       "objectives": []
+      },
+      "deconfliction": {
+       "engagement_name": "acme-q2"
+      },
+      "abort": {
+       "engagement_name": "acme-q2",
+       "last_updated": "2026-05-04T00:00:00"
+      },
+      "contact": null
+     },
+     "dir": "/new"
+    },
+    "expected": {
+     "returns": {
+      "paths": {
+       "roe": "<root>/new/plan/roe.json",
+       "conops": "<root>/new/plan/conops.json",
+       "opplan": "<root>/new/plan/opplan.json",
+       "deconfliction": "<root>/new/plan/deconfliction.json",
+       "abort": "<root>/new/plan/abort.json"
+      },
+      "order": [
+       "roe",
+       "conops",
+       "opplan",
+       "deconfliction",
+       "abort"
+      ],
+      "files": [
+       [
+        "<root>/new/plan/abort.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"halt_triggers\": [\n    {\n      \"condition\": \"Real-incident alert from blue team / SOC\",\n      \"severity\": \"emergency\",\n      \"response_action\": \"Halt all agents; preserve evidence; notify operator immediately\",\n      \"auto_halt\": true\n    },\n    {\n      \"condition\": \"Production data observed in collected evidence\",\n      \"severity\": \"critical\",\n      \"response_action\": \"Halt active objective; quarantine evidence; await operator\",\n      \"auto_halt\": true\n    },\n    {\n      \"condition\": \"Scope boundary violation detected\",\n      \"severity\": \"critical\",\n      \"response_action\": \"Halt active objective; document the violation; await operator\",\n      \"auto_halt\": true\n    }\n  ],\n  \"abort_signal_channel\": \"\",\n  \"recovery_procedure\": \"After abort: snapshot workspace; export evidence with chain-of-custody; run cleanup.json removal commands; require operator approval before resume.\",\n  \"hallucination_threshold\": 3,\n  \"destructive_action_gate\": true,\n  \"output_validation\": \"verify-evidence-hash\",\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ],
+       [
+        "<root>/new/plan/conops.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"executive_summary\": \"Test engagement.\",\n  \"threat_actors\": [],\n  \"attack_narrative\": \"\",\n  \"kill_chain\": [],\n  \"methodology\": \"PTES + MITRE ATT&CK framework\",\n  \"communication_plan\": \"\",\n  \"phases_timeline\": {},\n  \"success_criteria\": []\n}"
+       ],
+       [
+        "<root>/new/plan/deconfliction.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"identifiers\": [],\n  \"notification_procedure\": \"Red team lead notifies SOC 30 minutes before active scanning begins.\",\n  \"soc_contact\": \"\",\n  \"deconfliction_code\": \"\"\n}"
+       ],
+       [
+        "<root>/new/plan/opplan.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"threat_profile\": \"test\",\n  \"objectives\": [],\n  \"revision\": 0,\n  \"facts\": []\n}"
+       ],
+       [
+        "<root>/new/plan/roe.json",
+        "{\n  \"engagement_name\": \"acme-q2\",\n  \"client\": \"Test Client\",\n  \"start_date\": \"2026-05-04\",\n  \"end_date\": \"2026-05-05\",\n  \"engagement_type\": \"external\",\n  \"testing_window\": \"24/7\",\n  \"in_scope\": [],\n  \"out_of_scope\": [],\n  \"prohibited_actions\": [\n    \"Denial of Service (DoS/DDoS)\",\n    \"Social engineering of employees (unless authorized)\",\n    \"Physical access attempts (unless authorized)\",\n    \"Data exfiltration of real customer data\",\n    \"Modification or deletion of production data\"\n  ],\n  \"permitted_actions\": [],\n  \"escalation_contacts\": [],\n  \"incident_procedure\": \"Stop immediately, document the incident, notify engagement lead within 15 minutes.\",\n  \"authorization_reference\": \"\",\n  \"data_handling\": \"\",\n  \"cleanup_required\": true,\n  \"version\": \"1.0\",\n  \"last_updated\": \"2026-05-04T00:00:00\"\n}"
+       ]
+      ]
+     }
+    }
+   }
+  ]
+ }
+}

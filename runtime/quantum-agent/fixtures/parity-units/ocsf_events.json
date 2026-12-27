@@ -1,0 +1,2057 @@
+{
+ "units": {
+  "OcsfEvent": [
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "http",
+     "class_uid": 4002,
+     "category_uid": "4",
+     "activity_id": 1.0,
+     "type_uid": 400201,
+     "occurred_at": "2026-10-23T01:02:03+00:00",
+     "observed_at": "2026-10-23 01:02:03.5",
+     "severity_id": 4,
+     "severity_text": "High",
+     "request_id": "r",
+     "trace_id": "t",
+     "span_id": "s",
+     "actor_user": "alice",
+     "src_ip": "10.0.0.1",
+     "dst_ip": "10.0.0.2",
+     "device_host": "web",
+     "message": "m",
+     "observables": [
+      {
+       "name": "src_endpoint.ip",
+       "type": "ip",
+       "value": "10.0.0.1"
+      }
+     ],
+     "attributes": {
+      "b": [
+       1,
+       2.5,
+       null
+      ],
+      "a": {
+       "x": true
+      }
+     },
+     "metadata": {
+      "schema_version": 2,
+      "product_name": "p",
+      "vendor_name": "v",
+      "source_id": "wazuh",
+      "sensor_file": "/f",
+      "sensor_offset": 9,
+      "source_event_id": "app-xyz",
+      "original_time": "then",
+      "labels": {
+       "z": "1",
+       "a": "2"
+      }
+     },
+     "raw_data": "{\"weird_vendor_field\": 1, \"msg\": \"hi\"}",
+     "unmapped": {
+      "weird_vendor_field": 1
+     },
+     "seq": 7
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "http",
+      "source": "blue-ingress-proxy",
+      "class_uid": 4002,
+      "category_uid": 4,
+      "activity_id": 1,
+      "type_uid": 400201,
+      "occurred_at": "2026-10-23T01:02:03Z",
+      "observed_at": "2026-10-23T01:02:03.500000",
+      "severity_id": 4,
+      "severity_text": "High",
+      "request_id": "r",
+      "trace_id": "t",
+      "span_id": "s",
+      "actor_user": "alice",
+      "src_ip": "10.0.0.1",
+      "dst_ip": "10.0.0.2",
+      "device_host": "web",
+      "message": "m",
+      "observables": [
+       {
+        "name": "src_endpoint.ip",
+        "type": "ip",
+        "value": "10.0.0.1"
+       }
+      ],
+      "attributes": {
+       "b": [
+        1,
+        2.5,
+        null
+       ],
+       "a": {
+        "x": true
+       }
+      },
+      "metadata": {
+       "schema_version": 2,
+       "product_name": "p",
+       "vendor_name": "v",
+       "source_id": "wazuh",
+       "sensor_file": "/f",
+       "sensor_offset": 9,
+       "source_event_id": "app-xyz",
+       "original_time": "then",
+       "labels": {
+        "z": "1",
+        "a": "2"
+       }
+      },
+      "raw_data": "{\"weird_vendor_field\": 1, \"msg\": \"hi\"}",
+      "unmapped": {
+       "weird_vendor_field": 1
+      },
+      "seq": 7
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "extra": 1
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy"
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "source": "blue-ingress-proxy"
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access"
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "log"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "log",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "process"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "process",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "auth"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "auth",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "network"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "network",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "dns"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "dns",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "file"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "file",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "audit"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "audit",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "cloud"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "cloud",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "edr"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "edr",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "email"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "email",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "other"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "HTTP"
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 0
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 1
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 1,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 2
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 2,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 3
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 3,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 5
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 5,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 6
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 6,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 99
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 99,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 7
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": "4"
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 4,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": 4.0
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 4,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": true
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": null,
+      "observed_at": null,
+      "severity_id": 1,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": "high"
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "severity_id": null
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "occurred_at": "soon"
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "occurred_at": 1761181323
+    },
+    "expected": {
+     "returns": {
+      "event_id": "abc123",
+      "event_type": "http_access",
+      "signal_type": "other",
+      "source": "blue-ingress-proxy",
+      "class_uid": null,
+      "category_uid": null,
+      "activity_id": null,
+      "type_uid": null,
+      "occurred_at": "2025-10-23T01:02:03Z",
+      "observed_at": null,
+      "severity_id": 0,
+      "severity_text": null,
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "actor_user": null,
+      "src_ip": null,
+      "dst_ip": null,
+      "device_host": null,
+      "message": null,
+      "observables": [],
+      "attributes": {},
+      "metadata": {
+       "schema_version": 1,
+       "product_name": null,
+       "vendor_name": null,
+       "source_id": null,
+       "sensor_file": null,
+       "sensor_offset": null,
+       "source_event_id": null,
+       "original_time": null,
+       "labels": {}
+      },
+      "raw_data": null,
+      "unmapped": {},
+      "seq": null
+     }
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "metadata": null
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "metadata": {
+      "labels": {
+       "a": 1
+      }
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "observables": [
+      {
+       "name": "n"
+      }
+     ]
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "attributes": []
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "unmapped": null
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "message": 5
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "seq": "x"
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "promoted": [
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy"
+    },
+    "expected": {
+     "returns": [
+      [
+       "event_id",
+       "abc123"
+      ],
+      [
+       "event_type",
+       "http_access"
+      ],
+      [
+       "signal_type",
+       "other"
+      ],
+      [
+       "source",
+       "blue-ingress-proxy"
+      ],
+      [
+       "occurred_at",
+       null
+      ],
+      [
+       "observed_at",
+       null
+      ],
+      [
+       "severity_id",
+       0
+      ],
+      [
+       "class_uid",
+       null
+      ],
+      [
+       "category_uid",
+       null
+      ],
+      [
+       "activity_id",
+       null
+      ],
+      [
+       "request_id",
+       null
+      ],
+      [
+       "trace_id",
+       null
+      ],
+      [
+       "span_id",
+       null
+      ],
+      [
+       "actor_user",
+       null
+      ],
+      [
+       "src_ip",
+       null
+      ],
+      [
+       "dst_ip",
+       null
+      ],
+      [
+       "device_host",
+       null
+      ]
+     ]
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "signal_type": "http",
+     "class_uid": 4002,
+     "category_uid": "4",
+     "activity_id": 1.0,
+     "type_uid": 400201,
+     "occurred_at": "2026-10-23T01:02:03+00:00",
+     "observed_at": "2026-10-23 01:02:03.5",
+     "severity_id": 4,
+     "severity_text": "High",
+     "request_id": "r",
+     "trace_id": "t",
+     "span_id": "s",
+     "actor_user": "alice",
+     "src_ip": "10.0.0.1",
+     "dst_ip": "10.0.0.2",
+     "device_host": "web",
+     "message": "m",
+     "observables": [
+      {
+       "name": "src_endpoint.ip",
+       "type": "ip",
+       "value": "10.0.0.1"
+      }
+     ],
+     "attributes": {
+      "b": [
+       1,
+       2.5,
+       null
+      ],
+      "a": {
+       "x": true
+      }
+     },
+     "metadata": {
+      "schema_version": 2,
+      "product_name": "p",
+      "vendor_name": "v",
+      "source_id": "wazuh",
+      "sensor_file": "/f",
+      "sensor_offset": 9,
+      "source_event_id": "app-xyz",
+      "original_time": "then",
+      "labels": {
+       "z": "1",
+       "a": "2"
+      }
+     },
+     "raw_data": "{\"weird_vendor_field\": 1, \"msg\": \"hi\"}",
+     "unmapped": {
+      "weird_vendor_field": 1
+     },
+     "seq": 7
+    },
+    "expected": {
+     "returns": [
+      [
+       "event_id",
+       "abc123"
+      ],
+      [
+       "event_type",
+       "http_access"
+      ],
+      [
+       "signal_type",
+       "http"
+      ],
+      [
+       "source",
+       "blue-ingress-proxy"
+      ],
+      [
+       "occurred_at",
+       "2026-10-23T01:02:03+00:00"
+      ],
+      [
+       "observed_at",
+       "2026-10-23T01:02:03.500000"
+      ],
+      [
+       "severity_id",
+       4
+      ],
+      [
+       "class_uid",
+       4002
+      ],
+      [
+       "category_uid",
+       4
+      ],
+      [
+       "activity_id",
+       1
+      ],
+      [
+       "request_id",
+       "r"
+      ],
+      [
+       "trace_id",
+       "t"
+      ],
+      [
+       "span_id",
+       "s"
+      ],
+      [
+       "actor_user",
+       "alice"
+      ],
+      [
+       "src_ip",
+       "10.0.0.1"
+      ],
+      [
+       "dst_ip",
+       "10.0.0.2"
+      ],
+      [
+       "device_host",
+       "web"
+      ]
+     ]
+    }
+   },
+   {
+    "args": {
+     "event_id": "abc123",
+     "event_type": "http_access",
+     "source": "blue-ingress-proxy",
+     "occurred_at": "2026-10-23T01:02:03-00:30"
+    },
+    "expected": {
+     "returns": [
+      [
+       "event_id",
+       "abc123"
+      ],
+      [
+       "event_type",
+       "http_access"
+      ],
+      [
+       "signal_type",
+       "other"
+      ],
+      [
+       "source",
+       "blue-ingress-proxy"
+      ],
+      [
+       "occurred_at",
+       "2026-10-23T01:02:03-00:30"
+      ],
+      [
+       "observed_at",
+       null
+      ],
+      [
+       "severity_id",
+       0
+      ],
+      [
+       "class_uid",
+       null
+      ],
+      [
+       "category_uid",
+       null
+      ],
+      [
+       "activity_id",
+       null
+      ],
+      [
+       "request_id",
+       null
+      ],
+      [
+       "trace_id",
+       null
+      ],
+      [
+       "span_id",
+       null
+      ],
+      [
+       "actor_user",
+       null
+      ],
+      [
+       "src_ip",
+       null
+      ],
+      [
+       "dst_ip",
+       null
+      ],
+      [
+       "device_host",
+       null
+      ]
+     ]
+    }
+   }
+  ],
+  "IngestResult": [
+   {
+    "args": {
+     "accepted": 2
+    },
+    "expected": {
+     "returns": {
+      "accepted": 2,
+      "rejected": 0
+     }
+    }
+   },
+   {
+    "args": {
+     "accepted": "2",
+     "rejected": 1
+    },
+    "expected": {
+     "returns": {
+      "accepted": 2,
+      "rejected": 1
+     }
+    }
+   },
+   {
+    "args": {},
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "accepted": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "accepted": 1,
+     "rejected": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "EventPage": [
+   {
+    "args": {},
+    "expected": {
+     "returns": {
+      "events": [],
+      "next_cursor": null,
+      "has_more": false
+     }
+    }
+   },
+   {
+    "args": {
+     "events": [
+      {
+       "event_id": "abc123",
+       "event_type": "http_access",
+       "source": "blue-ingress-proxy"
+      }
+     ],
+     "next_cursor": 3,
+     "has_more": true
+    },
+    "expected": {
+     "returns": {
+      "events": [
+       {
+        "event_id": "abc123",
+        "event_type": "http_access",
+        "signal_type": "other",
+        "source": "blue-ingress-proxy",
+        "class_uid": null,
+        "category_uid": null,
+        "activity_id": null,
+        "type_uid": null,
+        "occurred_at": null,
+        "observed_at": null,
+        "severity_id": 0,
+        "severity_text": null,
+        "request_id": null,
+        "trace_id": null,
+        "span_id": null,
+        "actor_user": null,
+        "src_ip": null,
+        "dst_ip": null,
+        "device_host": null,
+        "message": null,
+        "observables": [],
+        "attributes": {},
+        "metadata": {
+         "schema_version": 1,
+         "product_name": null,
+         "vendor_name": null,
+         "source_id": null,
+         "sensor_file": null,
+         "sensor_offset": null,
+         "source_event_id": null,
+         "original_time": null,
+         "labels": {}
+        },
+        "raw_data": null,
+        "unmapped": {},
+        "seq": null
+       }
+      ],
+      "next_cursor": 3,
+      "has_more": true
+     }
+    }
+   },
+   {
+    "args": {
+     "events": [
+      {}
+     ]
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "next_cursor": null
+    },
+    "expected": {
+     "returns": {
+      "events": [],
+      "next_cursor": null,
+      "has_more": false
+     }
+    }
+   }
+  ],
+  "SourceInfo": [
+   {
+    "args": {
+     "source": "wazuh"
+    },
+    "expected": {
+     "returns": {
+      "source": "wazuh",
+      "signal_type": null,
+      "events_retained": 0,
+      "latest_seq": null,
+      "last_received_at": null
+     }
+    }
+   },
+   {
+    "args": {
+     "source": "s",
+     "signal_type": "anything",
+     "events_retained": 2,
+     "latest_seq": 9,
+     "last_received_at": "t"
+    },
+    "expected": {
+     "returns": {
+      "source": "s",
+      "signal_type": "anything",
+      "events_retained": 2,
+      "latest_seq": 9,
+      "last_received_at": "t"
+     }
+    }
+   },
+   {
+    "args": {},
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "source": "s",
+     "events_retained": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "StoreMetrics": [
+   {
+    "args": {},
+    "expected": {
+     "returns": {
+      "events_total": 0,
+      "latest_seq": 0,
+      "oldest_seq": 0,
+      "events_ingested_total": 0,
+      "events_evicted_total": 0,
+      "rejected_total": 0,
+      "per_source": {}
+     }
+    }
+   },
+   {
+    "args": {
+     "events_total": 3,
+     "latest_seq": 3,
+     "oldest_seq": 1,
+     "events_ingested_total": 4,
+     "events_evicted_total": 1,
+     "rejected_total": 2,
+     "per_source": {
+      "wazuh": 2,
+      "syslog": -1
+     }
+    },
+    "expected": {
+     "returns": {
+      "events_total": 3,
+      "latest_seq": 3,
+      "oldest_seq": 1,
+      "events_ingested_total": 4,
+      "events_evicted_total": 1,
+      "rejected_total": 2,
+      "per_source": {
+       "wazuh": 2,
+       "syslog": -1
+      }
+     }
+    }
+   },
+   {
+    "args": {
+     "events_total": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "latest_seq": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "oldest_seq": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "events_ingested_total": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "events_evicted_total": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "rejected_total": -1
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   },
+   {
+    "args": {
+     "per_source": {
+      "a": "x"
+     }
+    },
+    "expected": {
+     "returns": "<ValidationError>"
+    }
+   }
+  ],
+  "searchable": [
+   {
+    "args": null,
+    "expected": {
+     "returns": [
+      "source",
+      "request_id",
+      "trace_id",
+      "span_id",
+      "actor_user",
+      "src_ip",
+      "dst_ip",
+      "device_host"
+     ]
+    }
+   }
+  ]
+ }
+}
