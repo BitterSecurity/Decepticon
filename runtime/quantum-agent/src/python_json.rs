@@ -410,10 +410,14 @@ fn write_json(value: &Value, separators: (&str, &str), ascii: bool, out: &mut St
 
 fn write_scalar(value: &Value, ascii: bool, out: &mut String) {
     let text = value.to_string();
-    if !ascii {
+    if ascii {
+        escape_non_ascii(&text, out);
+    } else {
         out.push_str(&text);
-        return;
     }
+}
+
+fn escape_non_ascii(text: &str, out: &mut String) {
     for ch in text.chars() {
         if ch.is_ascii() && ch != '\u{7f}' {
             out.push(ch);
@@ -424,6 +428,13 @@ fn write_scalar(value: &Value, ascii: bool, out: &mut String) {
             }
         }
     }
+}
+
+/// Python `json.dumps(value, indent=2)`.
+pub(crate) fn pretty_ascii(value: &Value) -> String {
+    let mut out = String::new();
+    escape_non_ascii(&format!("{value:#}"), &mut out);
+    out
 }
 
 /// Python `str(value)`.

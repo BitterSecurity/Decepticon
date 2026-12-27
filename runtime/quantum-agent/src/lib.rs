@@ -9,6 +9,7 @@ pub mod bash;
 pub mod blue;
 pub mod browser;
 pub mod budget;
+mod click;
 pub mod cloud;
 pub mod contracts;
 pub mod dc_v1;
@@ -25,6 +26,7 @@ pub mod kg_context;
 pub(crate) mod llm_timeout;
 #[cfg(any(unix, windows))]
 pub mod local_attach;
+pub mod model_catalog;
 pub mod model_inventory;
 pub mod model_output;
 pub mod model_override;
