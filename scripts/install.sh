@@ -485,7 +485,10 @@ install_launcher_and_marker() (
     old_binary="$bin_dir/decepticon"
     if [[ -e "$old_binary" || -L "$old_binary" ]]; then
         backup_dir=$(mktemp -d "$bin_dir/.decepticon.rollback.XXXXXX")
-        cp -Pp "$old_binary" "$backup_dir/decepticon" || exit 1
+        if ! cp -Pp "$old_binary" "$backup_dir/decepticon"; then
+            rm -rf "$backup_dir"
+            exit 1
+        fi
     fi
     if ! create_launcher "$bin_dir"; then
         [[ -z "$backup_dir" ]] || rm -rf "$backup_dir"
