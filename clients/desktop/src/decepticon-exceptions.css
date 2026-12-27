@@ -10,7 +10,7 @@
 }
 
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: "Geist Variable", sans-serif;
   font-synthesis: none;
   --window-close-hover: #c42b1c;
   --window-close-foreground: #fff;
