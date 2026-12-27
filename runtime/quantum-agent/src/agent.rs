@@ -40,7 +40,7 @@ pub(crate) enum GraphObservationPolicy {
 
 struct GraphBuildMode {
     observation: GraphObservationPolicy,
-    require_approved_policy: bool,
+    approved_roe_sha256: Option<crate::work_store::Sha256Digest>,
 }
 
 pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
@@ -54,7 +54,7 @@ pub fn build_agent(options: AgentBuild) -> Result<Graph, Fail> {
         None,
         GraphBuildMode {
             observation: GraphObservationPolicy::LegacyWorkspaceFile,
-            require_approved_policy: false,
+            approved_roe_sha256: None,
         },
     )
 }
@@ -67,7 +67,7 @@ pub fn build_agent_with_kg(
         options,
         kg_context,
         GraphObservationPolicy::LegacyWorkspaceFile,
-        false,
+        None,
     )
 }
 
@@ -75,7 +75,7 @@ pub(crate) fn build_agent_with_kg_observed(
     options: AgentBuild,
     kg_context: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
-    require_approved_policy: bool,
+    approved_roe_sha256: Option<crate::work_store::Sha256Digest>,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
     build_agent_named(
@@ -87,7 +87,7 @@ pub(crate) fn build_agent_with_kg_observed(
         None,
         GraphBuildMode {
             observation,
-            require_approved_policy,
+            approved_roe_sha256,
         },
     )
 }
@@ -101,7 +101,7 @@ pub fn build_agent_with_ops(
         options,
         notification,
         GraphObservationPolicy::LegacyWorkspaceFile,
-        false,
+        None,
     )
 }
 
@@ -109,7 +109,7 @@ pub(crate) fn build_agent_with_ops_observed(
     options: AgentBuild,
     notification: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
-    require_approved_policy: bool,
+    approved_roe_sha256: Option<crate::work_store::Sha256Digest>,
 ) -> Result<Graph, Fail> {
     let name = options.role.clone();
     build_agent_named(
@@ -121,7 +121,7 @@ pub(crate) fn build_agent_with_ops_observed(
         notification,
         GraphBuildMode {
             observation,
-            require_approved_policy,
+            approved_roe_sha256,
         },
     )
 }
@@ -141,7 +141,7 @@ pub fn build_delegated_agent_with_kg(
         name,
         kg_context,
         GraphObservationPolicy::LegacyWorkspaceFile,
-        false,
+        None,
     )
 }
 
@@ -150,7 +150,7 @@ pub(crate) fn build_delegated_agent_with_kg_observed(
     name: &str,
     kg_context: Option<MiddlewareRef>,
     observation: GraphObservationPolicy,
-    require_approved_policy: bool,
+    approved_roe_sha256: Option<crate::work_store::Sha256Digest>,
 ) -> Result<Graph, Fail> {
     let role = options.role.clone();
     let mut graph = build_agent_named(
@@ -162,7 +162,7 @@ pub(crate) fn build_delegated_agent_with_kg_observed(
         None,
         GraphBuildMode {
             observation,
-            require_approved_policy,
+            approved_roe_sha256,
         },
     )?;
 
@@ -193,7 +193,7 @@ pub fn build_autohunt_agent(options: AgentBuild) -> Result<Graph, Fail> {
         None,
         GraphBuildMode {
             observation: GraphObservationPolicy::LegacyWorkspaceFile,
-            require_approved_policy: false,
+            approved_roe_sha256: None,
         },
     )
 }
@@ -271,11 +271,13 @@ fn build_agent_named(
             "engagement-context" => {
                 middleware.push(Arc::new(engagement::EngagementContextMiddleware))
             }
-            "time-window" => middleware.push(Arc::new(if mode.require_approved_policy {
-                time_window::TimeWindowMiddleware::requiring_approved_policy()
-            } else {
-                time_window::TimeWindowMiddleware::default()
-            })),
+            "time-window" => {
+                middleware.push(Arc::new(if let Some(digest) = &mode.approved_roe_sha256 {
+                    time_window::TimeWindowMiddleware::requiring_approved_policy(digest.clone())
+                } else {
+                    time_window::TimeWindowMiddleware::default()
+                }))
+            }
             "hitl-approval" if hitl::enabled_from_env() => {
                 middleware.push(Arc::new(hitl::HitlApprovalMiddleware::new(role.clone())))
             }
