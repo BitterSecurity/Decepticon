@@ -35,6 +35,9 @@ extend-ignore-re = [
     # the real Neo4j daemon emits this with the typo; quoted in
     # docs/security/neo4j-hardening.md.
     "procedures\\.unrestriced",
+    # Windows access rules name accounts by two letters, such as BA for the
+    # built-in administrators.
+    ";;;[A-Z]{2}\\)",
 ]
 
 [default.extend-words]
@@ -173,6 +176,8 @@ extend-exclude = [
     # Tool results recorded from Python: base64, truncated and malformed input.
     "runtime/quantum-agent/fixtures/parity/**",
     "runtime/quantum-agent/fixtures/parity-units/**",
+    # Output recorded from the Go launcher: cut-off words and screens.
+    "clients/launcher-rs/tests/golden/**",
     # Adversary-emulation playbooks + APT/CTI reference cards: dense with
     # threat-intel jargon typos misreads — "OT" (Operational Technology),
     # "HPE" (Hewlett Packard Enterprise), product names like "MOVEit".
