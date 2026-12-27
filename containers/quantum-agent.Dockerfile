@@ -4,7 +4,9 @@ FROM rust:1.100-bookworm AS builder
 
 WORKDIR /app
 COPY runtime/quantum-agent/ runtime/quantum-agent/
+COPY runtime/python-checkpoint-migrate/ runtime/python-checkpoint-migrate/
 ENV CARGO_BUILD_JOBS=2
+ENV CARGO_TARGET_DIR=/app/runtime/quantum-agent/target
 
 # Registry dependencies are locked; local Quantum patches ship in the copied runtime tree.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-registry \
@@ -12,7 +14,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-r
     --mount=type=cache,target=/app/runtime/quantum-agent/target,id=quantum-agent-release-target \
     cargo build --locked --release \
       --manifest-path runtime/quantum-agent/Cargo.toml \
-      --bin server --bin time_window_resume --bin decepticon-mcp --bin python_checkpoint_migrate \
+      --bin server --bin time_window_resume --bin decepticon-mcp \
+    && cargo build --locked --release \
+      --manifest-path runtime/python-checkpoint-migrate/Cargo.toml \
+      --bin python_checkpoint_migrate \
     && install -Dm755 runtime/quantum-agent/target/release/server /out/decepticon-quantum-server \
     && install -Dm755 runtime/quantum-agent/target/release/time_window_resume /out/decepticon-time-window-resume \
     && install -Dm755 runtime/quantum-agent/target/release/decepticon-mcp /out/decepticon-mcp \
