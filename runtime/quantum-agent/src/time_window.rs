@@ -282,6 +282,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn missing_policy_stops_graph_before_model_dispatch() {
+        let dir = tempfile::tempdir().unwrap();
+        let graph = create_quantum_agent(
+            Arc::new(GenericFakeChatModel::new([json!("model ran")])),
+            AgentOpts {
+                middleware: vec![Arc::new(TimeWindowMiddleware::default())],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let error = Arc::new(graph)
+            .invoke(json!({
+                "messages": [{"role": "user", "content": "go"}],
+                "workspace_path": dir.path().to_str().unwrap()
+            }))
+            .await
+            .unwrap_err();
+        assert!(format!("{error:?}").contains("ROE_CONFIG_MISSING"));
+    }
+
+    #[tokio::test]
     async fn graph_stops_before_model_without_checkpointer() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("plan")).unwrap();
