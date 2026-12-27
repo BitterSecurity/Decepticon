@@ -14,6 +14,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed source-faithful sandbox image builds: Obscura and the Rust scanner no longer share compiled Cargo targets across builds, while downloaded crates remain cached. Sandbox release candidates require packaged binary and pinned-source verification ([draft PR](https://github.com/BitterSecurity/Decepticon/pull/new/fix/sandbox-image-source-fidelity-20261228)).
 - Proposed isolation and restoration of report test environment variables across awaited calls so parallel Rust verification cannot change a test's selected engagement or Neo4j connection ([PR #2062](https://github.com/BitterSecurity/Decepticon/pull/2062)).
 - Proposed exact-source Quantum image builds by keeping compiled Cargo outputs within each source build layer; downloaded dependencies remain cached, and release builds no longer reuse binaries from another worktree ([PR #2061](https://github.com/BitterSecurity/Decepticon/pull/2061)).
 - Proposed isolation of parallel Rust reference pause fixtures so one test cannot replace or clear another test's active pause during local and hosted validation ([PR #2060](https://github.com/BitterSecurity/Decepticon/pull/2060)).
