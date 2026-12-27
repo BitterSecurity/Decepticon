@@ -58,6 +58,14 @@ been verified: SHA-256
 Its focused synthetic historical-write case passed, and it migrated and
 separately verified the published two-update source in another fresh database.
 The final combined image must include this guard as well.
+After rebasing onto #2041's mutable pickle-alias guard, the debug helper
+SHA-256 `0ca564d48d1dd3b3a5637154e87d3a7bb1438a1d00f6a723ef026265069af836`
+passed binary unit tests 4/4, Rust integration tests 7/7 and the isolated
+PostgreSQL Python suite 7/7 in 146.585 seconds. That suite includes original
+write field mutations, an extra target row, source ops/auxiliary coverage and
+orphan refusals. This is a pre-crate-split debug measurement; the exact
+combined image and published-source replay still need reruns after the helper
+is moved to its own Cargo package.
 The earlier #2041 image's bundled helper was
 `39cb26baa95b46f1f296289952d9d3ea374fe866e977c7257cb55a6078d516a4`;
 it refused this two-update source. The source inventory record
@@ -141,4 +149,6 @@ Receipt PR #2041 now refuses custom assistant, cron and run records in
 `.langgraph_ops.pckl`, populated auxiliary stores and mutable pickle alias
 shapes that its decoder cannot prove faithful. This stacked branch has been
 rebased onto that guard, but the combined exact image run is still required
-before this historical-write PR can be marked ready.
+before this historical-write PR can be marked ready. A separate migrator Cargo
+package is also being prepared on main; this branch must be rebased onto that
+package before its final image is built.
