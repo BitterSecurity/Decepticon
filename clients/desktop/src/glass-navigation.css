@@ -6,12 +6,12 @@
   --nav-glass-depth: rgb(21 18 14 / .17);
   position: relative;
 }
-.desktop-companion[data-backdrop=habitat] .glass-navigation {
-  --nav-glass-top: color-mix(in srgb, rgb(255 255 255 / .36), rgb(222 233 246 / .16) var(--habitat-night-mix));
-  --nav-glass-bottom: color-mix(in srgb, rgb(255 255 255 / .13), rgb(188 207 233 / .07) var(--habitat-night-mix));
-  --nav-glass-edge: color-mix(in srgb, rgb(255 255 255 / .34), rgb(225 235 255 / .16) var(--habitat-night-mix));
-  --nav-glass-glint: color-mix(in srgb, rgb(255 255 255 / .56), rgb(237 244 255 / .30) var(--habitat-night-mix));
-  --nav-glass-depth: color-mix(in srgb, rgb(21 18 14 / .17), rgb(0 0 0 / .34) var(--habitat-night-mix));
+.dark .desktop-companion .glass-navigation {
+  --nav-glass-top: rgb(222 233 246 / .16);
+  --nav-glass-bottom: rgb(188 207 233 / .07);
+  --nav-glass-edge: rgb(225 235 255 / .16);
+  --nav-glass-glint: rgb(237 244 255 / .30);
+  --nav-glass-depth: rgb(0 0 0 / .34);
 }
 .desktop-companion .glass-navigation-plate {
   position: absolute;
@@ -30,17 +30,16 @@
   opacity: 0;
 }
 .desktop-companion .glass-navigation-plate[data-selected] { opacity: 1; }
-.desktop-companion .desktop-rail[data-expanded=false] .glass-navigation-plate { display: none; }
-.desktop-companion .desktop-rail[data-expanded=false] .glass-navigation > button[aria-current="page"] { background: transparent; }
 .desktop-companion .glass-navigation > button {
   position: relative;
   border-radius: 11px;
-  color: var(--ink);
+  color: var(--scene-ink);
   background: transparent;
   transition: background-color 120ms ease-out;
+  translate: none;
 }
 .desktop-companion .glass-navigation > button:not([aria-current]):hover {
-  background-color: color-mix(in srgb, var(--ink) 8%, transparent);
+  background-color: color-mix(in srgb, var(--scene-ink) 8%, transparent);
 }
 .desktop-companion .glass-navigation > button[aria-current="page"] { font-weight: 600; }
 
@@ -50,10 +49,10 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .desktop-companion .glass-navigation-plate { display: none; }
   .desktop-companion .glass-navigation > button[aria-current="page"] {
-    background: var(--hover-surface);
-    outline: 1px solid currentColor;
+    background: var(--accent);
+    border-color: currentColor;
   }
 }
 @media (forced-colors: active) {
-  .desktop-companion .glass-navigation > button[aria-current="page"] { outline-color: Highlight; }
+  .desktop-companion .glass-navigation > button[aria-current="page"] { border-color: Highlight; }
 }

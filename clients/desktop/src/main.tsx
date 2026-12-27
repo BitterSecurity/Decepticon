@@ -1,7 +1,9 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
+import "./geist-font.css";
 import "./design-system.css";
+import "./flat-theme.css";
 import "./glass/glass.css";
 import "./atmosphere.css";
 import "./desktop.css";
