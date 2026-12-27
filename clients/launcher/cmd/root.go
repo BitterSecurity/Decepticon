@@ -20,7 +20,6 @@ var rootCmd = &cobra.Command{
 	// not just on `start`. Quiet and best-effort; see ensureBHCEForCommand.
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		ensureBHCEForCommand(cmd)
-		ensureQuantumAPITokenForCommand(cmd)
 		return nil
 	},
 	Short: "Decepticon — Autonomous Hacking Agent for Red Team",

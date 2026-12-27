@@ -74,8 +74,8 @@ function formatList(data: ListResponse): string {
 }
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const headers = { ...((init?.headers as Record<string, string> | undefined) ?? {}), ...apiAuthHeaders() };
-  const res = await fetch(url, { ...init, headers });
+  const headers = { ...((init?.headers as Record<string, string> | undefined) ?? {}), ...apiAuthHeaders(url) };
+  const res = await fetch(url, { ...init, headers, redirect: "manual" });
   const text = await res.text();
   if (!res.ok) {
     let detail = text;

@@ -265,5 +265,7 @@ func ReplayLimit(messages []TranscriptMessage, limit int) []TranscriptMessage {
 // DefaultLogsClient is the HTTP client used by the logs command (bounded so
 // a stalled API cannot hang the CLI).
 func DefaultLogsClient() *http.Client {
-	return &http.Client{Timeout: 30 * time.Second}
+	return &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
 }

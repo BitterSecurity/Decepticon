@@ -21,6 +21,7 @@ use subtle::ConstantTimeEq;
 
 pub const TOKEN_ENV: &str = "DECEPTICON_QUANTUM_API_TOKEN";
 pub const TOKEN_FILE_ENV: &str = "DECEPTICON_QUANTUM_API_TOKEN_FILE";
+pub const REMOTE_TOKEN_ENV: &str = "DECEPTICON_QUANTUM_REMOTE_API_TOKEN";
 pub const ALLOW_UNAUTHENTICATED_ENV: &str = "DECEPTICON_QUANTUM_ALLOW_UNAUTHENTICATED";
 
 fn nonempty(value: Option<String>) -> Option<String> {
@@ -245,6 +246,9 @@ pub fn configure_http_defaults(auth_enabled: bool) -> Result<(), String> {
 
 /// Attach the client token (when configured) to a reqwest client builder.
 pub fn with_client_token(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    // reqwest can forward default custom headers across redirects. A local
+    // installation credential must never follow a response to another origin.
+    let builder = builder.redirect(reqwest::redirect::Policy::none());
     let Some(token) = client_token() else {
         return builder;
     };
@@ -254,6 +258,57 @@ pub fn with_client_token(builder: reqwest::ClientBuilder) -> reqwest::ClientBuil
     let mut headers = reqwest::header::HeaderMap::new();
     headers.insert(reqwest::header::HeaderName::from_static("x-api-key"), value);
     builder.default_headers(headers)
+}
+
+/// The installation credential belongs only to the local Quantum API.
+/// A bridge deliberately pointed at a remote server needs a separate,
+/// explicitly configured credential for that server.
+pub fn with_client_token_for_url(
+    builder: reqwest::ClientBuilder,
+    base: &str,
+) -> reqwest::ClientBuilder {
+    let builder = builder.redirect(reqwest::redirect::Policy::none());
+    let Some(token) = client_token_for_url(base) else {
+        return builder;
+    };
+    let Ok(value) = reqwest::header::HeaderValue::from_str(&token) else {
+        return builder;
+    };
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert(reqwest::header::HeaderName::from_static("x-api-key"), value);
+    builder.default_headers(headers)
+}
+
+pub fn client_token_for_url(base: &str) -> Option<String> {
+    client_token_for_url_from(
+        base,
+        |key| std::env::var(key).ok(),
+        |path| std::fs::read_to_string(path).map_err(|error| error.to_string()),
+    )
+}
+
+pub fn client_token_for_url_from(
+    base: &str,
+    env: impl Fn(&str) -> Option<String>,
+    read_file: impl Fn(&str) -> Result<String, String>,
+) -> Option<String> {
+    if is_local_quantum_url(base) {
+        client_token_from(env, read_file)
+    } else {
+        nonempty(env(REMOTE_TOKEN_ENV))
+    }
+}
+
+pub fn is_local_quantum_url(base: &str) -> bool {
+    reqwest::Url::parse(base).ok().is_some_and(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.host_str().is_some_and(|host| {
+                (host.eq_ignore_ascii_case("langgraph") && url.port() == Some(2024))
+                    || is_loopback_host(host)
+            })
+    })
 }
 
 #[cfg(test)]
@@ -424,5 +479,50 @@ mod tests {
             "0"
         )])));
         assert!(!allow_unauthenticated_from(env_of(&[])));
+    }
+
+    #[test]
+    fn installation_token_targets_only_local_quantum_origins() {
+        for base in [
+            "http://127.0.0.1:2024",
+            "http://[::1]:2024",
+            "http://localhost:2024",
+            "http://langgraph:2024",
+        ] {
+            assert!(is_local_quantum_url(base), "{base}");
+        }
+        for base in [
+            "https://remote.example:2024",
+            "http://langgraph.evil.example:2024",
+            "http://langgraph:2025",
+            "http://operator@localhost:2024",
+            "file:///tmp/api",
+            "http://10.0.0.2:2024",
+        ] {
+            assert!(!is_local_quantum_url(base), "{base}");
+        }
+        let env = &[
+            (TOKEN_ENV, "installation-token"),
+            ("LANGGRAPH_API_KEY", "compose-alias"),
+            (REMOTE_TOKEN_ENV, "remote-token"),
+        ];
+        assert_eq!(
+            client_token_for_url_from("http://langgraph:2024", env_of(env), |_| Err(
+                "unused".into()
+            )),
+            Some("installation-token".into())
+        );
+        assert_eq!(
+            client_token_for_url_from("https://remote.example", env_of(env), |_| Err(
+                "unused".into()
+            )),
+            Some("remote-token".into())
+        );
+        assert_eq!(
+            client_token_for_url_from("https://remote.example", env_of(&env[..2]), |_| Err(
+                "unused".into()
+            )),
+            None
+        );
     }
 }

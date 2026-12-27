@@ -24,10 +24,13 @@ pub(crate) struct GraphInfo {
 
 impl QuantumClient {
     pub(crate) fn new(config: &ServerConfig) -> Result<Self, McpError> {
-        let http = decepticon_quantum_runtime::api_auth::with_client_token(Client::builder())
-            .timeout(Duration::from_secs_f64(config.request_timeout_seconds))
-            .build()
-            .map_err(|error| McpError::startup(format!("http client: {error}")))?;
+        let http = decepticon_quantum_runtime::api_auth::with_client_token_for_url(
+            Client::builder(),
+            &config.langgraph_url,
+        )
+        .timeout(Duration::from_secs_f64(config.request_timeout_seconds))
+        .build()
+        .map_err(|error| McpError::startup(format!("http client: {error}")))?;
         Ok(Self {
             http,
             base: config.langgraph_url.trim_end_matches('/').to_owned(),

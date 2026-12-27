@@ -8,7 +8,7 @@ export async function validateRoe(raw: Buffer): Promise<string> {
   const response = await fetch(`${process.env.DECEPTICON_API_URL || "http://localhost:2024"}/_decepticon/roe/validate`, {
     method: "POST",
     redirect: "manual",
-    headers: { "Content-Type": "application/json", ...apiAuthHeaders() },
+    headers: { "Content-Type": "application/json", ...apiAuthHeaders(process.env.DECEPTICON_API_URL || "http://localhost:2024") },
     body: new Uint8Array(raw),
     signal: AbortSignal.timeout(10_000),
   });

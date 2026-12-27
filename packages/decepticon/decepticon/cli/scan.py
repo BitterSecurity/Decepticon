@@ -230,7 +230,9 @@ def _dispatch_scan_via_sdk(
             "Install with: pip install langgraph-sdk"
         ) from exc
 
-    client = get_client(url=langgraph_url)
+    from decepticon.runtime.quantum_api_auth import quantum_api_key
+
+    client = get_client(url=langgraph_url, api_key=quantum_api_key(langgraph_url))
 
     scope_payload = {
         "targets": targets,

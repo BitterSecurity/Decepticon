@@ -206,7 +206,6 @@ func TestUpdateCommandBoundary(t *testing.T) {
 				"DECEPTICON_STACK_NAME=",
 				"DECEPTICON_COMPOSE_PROJECT=",
 				"DECEPTICON_OPSCONTROL_SOCK_HOST=",
-				"DECEPTICON_QUANTUM_API_TOKEN=",
 				"DECEPTICON_UPDATE_TEST_URL="+base,
 				"DECEPTICON_UPDATE_TEST_VERSION="+initialVersion,
 				fmt.Sprintf("DECEPTICON_UPDATE_TEST_FORCE=%t", tc.force),
@@ -298,14 +297,8 @@ func TestUpdateCommandBoundary(t *testing.T) {
 					}
 				}
 			}
-			if got, err := os.ReadFile(envPath); err != nil || !strings.HasPrefix(string(got), fixtureEnv) {
+			if got, err := os.ReadFile(envPath); err != nil || string(got) != fixtureEnv {
 				t.Fatalf("operator environment changed: %q, %v", got, err)
-			} else {
-				healed := strings.Trim(strings.TrimPrefix(string(got), fixtureEnv), "\r\n")
-				token := strings.TrimPrefix(healed, "DECEPTICON_QUANTUM_API_TOKEN=")
-				if healed == token || len(token) != 64 {
-					t.Fatalf("expected a generated Quantum API token appended to the operator environment, got %q", healed)
-				}
 			}
 			if got, err := os.ReadFile(data); err != nil || string(got) != "keep me" {
 				t.Fatalf("operator data changed: %q, %v", got, err)

@@ -4,6 +4,8 @@ from typing import Any
 
 import httpx
 
+from decepticon.runtime.quantum_api_auth import quantum_api_headers
+
 
 class PluginClient:
     def __init__(
@@ -19,11 +21,16 @@ class PluginClient:
 
     async def request(self, method: str, path: str) -> dict[str, Any]:
         url = self._base_url + "/_decepticon/bundles" + path
+        headers = quantum_api_headers(self._base_url)
         if self._client is not None:
-            response = await self._client.request(method, url)
+            response = await self._client.request(
+                method, url, headers=headers, follow_redirects=False
+            )
         else:
             async with httpx.AsyncClient(timeout=self._timeout) as client:
-                response = await client.request(method, url)
+                response = await client.request(
+                    method, url, headers=headers, follow_redirects=False
+                )
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict):
