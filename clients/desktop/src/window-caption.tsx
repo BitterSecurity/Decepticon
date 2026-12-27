@@ -5,7 +5,6 @@ import { WorkGlassUnderlay } from "./glass/underlay";
 import { IconCopyRestore, IconMinus, IconSquare, IconX } from "./toolbar-icons";
 
 export const nativeWindows = isTauri() && navigator.userAgent.includes("Windows");
-export const nativeMac = isTauri() && navigator.userAgent.includes("Mac");
 
 export function WindowCaption({
   notificationRef,

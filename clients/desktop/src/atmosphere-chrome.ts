@@ -1,5 +1,4 @@
 import { useLayoutEffect } from "react";
-import { nativeMac } from "./window-caption";
 
 export type HabitatAtmosphere = "day" | "dusk" | "night";
 
@@ -17,7 +16,6 @@ export function useAtmosphereChrome(atmosphere: HabitatAtmosphere) {
     el.classList.toggle("dark", dark);
     el.classList.toggle("light", !dark);
     el.style.colorScheme = appearance;
-    el.dataset.nativeMac = nativeMac ? "true" : "false";
     el.dataset.habitatPhase = atmosphere;
   }, [appearance, atmosphere, dark]);
 }
