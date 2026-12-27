@@ -241,7 +241,7 @@ Enter gönderir; Shift+Enter, Alt+Enter veya Ctrl+J yeni satır ekler. Yukarı/A
 
 `/new` kayıtlı görüşmeleri ve terminal kaydırmasını korur; yeni bir angajman oluşturmaz veya hedef yetkilendirmesini değiştirmez. `/plan` ve `/new` argüman almaz.
 
-Yukarıdaki yeni kısayollar ve eğik çizgi kolaylıkları, yayınlanmamış değişiklikler dahil olmak üzere mevcut `main` dalını anlatır. Kaynak birleştirme, kurulu imajları güncellemez. [Sürüm geçmişine](CHANGELOG.md), [eksiksiz CLI başvurusuna](docs/cli-reference.md#slash-commands) ve [yükseltme davranışına](docs/cli-experience.md#upgrade-behavior) bakın.
+Yukarıdaki yeni kısayollar ve eğik çizgi kolaylıkları, yayınlanmamış değişiklikler dahil olmak üzere mevcut `main` dalını anlatır. Kaynak birleştirme, kurulu imajları güncellemez. [Sürüm geçmişine](CHAGELOG.md), [eksiksiz CLI başvurusuna](docs/cli-reference.md#slash-commands) ve [yükseltme davranışına](docs/cli-experience.md#upgrade-behavior) bakın.
 
 ### Claude Code veya Codex'ten kullanma
 
@@ -371,7 +371,7 @@ Katman tabanlı, kimlik bilgilerini dikkate alan yedekleme zinciri. Hangi kimlik
 | Neo4j bilgi grafiği | [Bilgi Grafiği](docs/knowledge-graph.md) |
 | Uçtan uca angajman iş akışı | [Angajman İş Akışı](docs/engagement-workflow.md) |
 | Offensive Vaccine döngüsü | [Offensive Vaccine](docs/offensive-vaccine.md) |
-| Yayın geçmişi | [Değişiklik günlüğü](CHANGELOG.md) |
+| Yayın geçmişi | [Değişiklik günlüğü](CHAGELOG.md) |
 | Decepticon'a katkı | [Katkı](docs/contributing.md) |
 
 ---

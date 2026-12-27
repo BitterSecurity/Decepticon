@@ -6,13 +6,15 @@ follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
 design spec, §13.4).
 
-Do not hand-edit this file in feature PRs. Generate missing **Unreleased**
-entries from merged PR metadata with `python3 scripts/changelog/sync.py` in an
-ordinary changelog sync or release PR. Existing entries and dated release
-history are preserved; at release, move merged entries into a dated version
-section and add a comparison link.
+Each PR adds a concise **Proposed** entry with its link under Unreleased.
+`python3 scripts/changelog/sync.py` corrects merged status and generates any
+missing merged entries in a protected sync PR. Existing entries and dated
+release history are preserved; at release, move included merged entries into a
+dated version section and add a comparison link.
 
 ## [Unreleased]
+
+- Proposed consolidation of the single root version history under `CHAGELOG.md`, preserving all entries and updating the generator, release guidance and references ([PR #2052](https://github.com/BitterSecurity/Decepticon/pull/2052)).
 
 - test\(release\): qualify legacy placeholder-only proxy route ([PR #2047](https://github.com/BitterSecurity/Decepticon/pull/2047)).
 - test\(architecture\): scope A1 map assertions to map content ([PR #2048](https://github.com/BitterSecurity/Decepticon/pull/2048)).

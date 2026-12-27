@@ -99,7 +99,7 @@ split milestones. A new additive API can warrant a minor release; removing a
 public contract requires compatibility assessment and migration guidance. A patch
 number is not an example of a SemVer minor bump.
 
-The changelog is generated from merged PR metadata by
-`scripts/changelog/sync.py` in a dedicated sync or release PR. Contributors do
-not edit [CHANGELOG.md](../CHANGELOG.md) in feature PRs. A merged change is not
-automatically released.
+Contributors add a Proposed entry with its PR link to
+[CHAGELOG.md](../CHAGELOG.md). A dedicated sync or release PR uses
+`scripts/changelog/sync.py` to correct merged status and fill missing merged
+entries. A merged change is not automatically released.
