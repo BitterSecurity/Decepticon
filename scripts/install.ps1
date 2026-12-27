@@ -191,6 +191,9 @@ function Install-LauncherBinary {
     $markerStage = Join-Path $InstallDir ('.version.tmp.' + [guid]::NewGuid().ToString('N'))
     $markerBackup = Join-Path $InstallDir ('.version.backup.' + [guid]::NewGuid().ToString('N'))
     $sumsPath = Join-Path $InstallDir ('.checksums.tmp.' + [guid]::NewGuid().ToString('N'))
+    if (Test-Path -LiteralPath $binaryPath -PathType Container) {
+        throw "Launcher path is a directory: $binaryPath"
+    }
     $hadBinary = Test-Path -LiteralPath $binaryPath
     $committed = $false
     Write-Info "Downloading launcher binary ($binaryName)..."

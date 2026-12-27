@@ -55,7 +55,15 @@ try {
     Install-LauncherBinary '3.0.0-rc' 'amd64' $fixture $bin
     if ([IO.File]::ReadAllText($binary) -ne 'candidate-binary') { throw 'candidate binary not committed' }
     if (([IO.File]::ReadAllText($marker)).Trim() -ne '3.0.0-rc') { throw 'candidate version not committed' }
-    Write-Host 'PASS: Windows installer preserves prior binary and marker across download, checksum and commit failures'
+    Remove-Item -LiteralPath $binary
+    New-Item -ItemType Directory -Path $binary | Out-Null
+    [IO.File]::WriteAllText((Join-Path $binary 'user-file'), 'keep')
+    $failed = $false
+    try { Install-LauncherBinary '3.0.0-rc' 'amd64' $fixture $bin } catch { $failed = $true }
+    if (-not $failed) { throw 'directory at launcher path was accepted' }
+    if ([IO.File]::ReadAllText((Join-Path $binary 'user-file')) -ne 'keep') { throw 'directory data changed' }
+    if (([IO.File]::ReadAllText($marker)).Trim() -ne '3.0.0-rc') { throw 'marker changed for invalid path' }
+    Write-Host 'PASS: Windows installer preserves prior binary and marker across download, checksum and commit failures; refuses a directory at launcher path'
 } finally {
     $env:DECEPTICON_SKIP_VERIFY = $priorSkip
     Remove-Item -LiteralPath $fixture -Recurse -Force -ErrorAction SilentlyContinue
