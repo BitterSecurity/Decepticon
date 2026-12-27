@@ -433,7 +433,10 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
                 self.assertIn(reason, refused.stderr)
                 self.assertEqual(
-                    psql(db_uri(database), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"),
+                    psql(
+                        db_uri(database),
+                        "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+                    ),
                     "0",
                 )
                 self.assertEqual(file_hashes(self.source), changed)
