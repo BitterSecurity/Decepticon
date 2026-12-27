@@ -201,7 +201,7 @@ struct DecodedThread {
     interrupts: Option<Value>,
     error: Option<Value>,
     checkpoints: Vec<DecodedCheckpoint>,
-    pending_writes: bool,
+    pending_leaf_writes: bool,
     messages_readable: bool,
 }
 
@@ -213,6 +213,17 @@ struct DecodedCheckpoint {
     checkpoint: Value,
     metadata: Value,
     blobs: BTreeMap<String, DecodedBlob>,
+    writes: Vec<DecodedWrite>,
+}
+
+#[derive(Deserialize)]
+struct DecodedWrite {
+    task_id: String,
+    idx: i32,
+    task_path: String,
+    channel: String,
+    kind: String,
+    data_b64: String,
 }
 
 #[derive(Deserialize)]
@@ -456,6 +467,11 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
             .await
             .map_err(io::Error::other)?;
         let saver = Saver::new(pg);
+        let (write_client, connection) =
+            tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+                .await
+                .map_err(io::Error::other)?;
+        tokio::spawn(async move { let _ = connection.await; });
         for thread in &decoded.threads {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
                 return Err(io::Error::other("SOURCE has an unsupported thread"));
@@ -500,6 +516,45 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 {
                     return Err(io::Error::other(
                         "migrated target checkpoint differs from SOURCE",
+                    ));
+                }
+                for write in &item.writes {
+                    let row = write_client
+                        .query_opt(
+                            "SELECT task_path, channel, type, blob FROM checkpoint_writes WHERE thread_id=$1 AND checkpoint_ns=$2 AND checkpoint_id=$3 AND task_id=$4 AND idx=$5",
+                            &[&thread.thread_id, &item.ns, &item.checkpoint_id, &write.task_id, &write.idx],
+                        )
+                        .await
+                        .map_err(io::Error::other)?
+                        .ok_or_else(|| io::Error::other("migrated historical write is missing"))?;
+                    let original = base64::engine::general_purpose::STANDARD
+                        .decode(&write.data_b64)
+                        .map_err(io::Error::other)?;
+                    let path: String = row.get(0);
+                    let channel: String = row.get(1);
+                    let kind: Option<String> = row.get(2);
+                    let data: Vec<u8> = row.get(3);
+                    if path != write.task_path
+                        || channel != write.channel
+                        || kind.as_deref() != Some(write.kind.as_str())
+                        || data != original
+                    {
+                        return Err(io::Error::other(
+                            "migrated historical write differs from SOURCE",
+                        ));
+                    }
+                }
+                let count: i64 = write_client
+                    .query_one(
+                        "SELECT count(*) FROM checkpoint_writes WHERE thread_id=$1 AND checkpoint_ns=$2 AND checkpoint_id=$3",
+                        &[&thread.thread_id, &item.ns, &item.checkpoint_id],
+                    )
+                    .await
+                    .map_err(io::Error::other)?
+                    .get(0);
+                if count != i64::try_from(item.writes.len()).map_err(io::Error::other)? {
+                    return Err(io::Error::other(
+                        "migrated historical write set differs from SOURCE",
                     ));
                 }
             }
@@ -982,7 +1037,6 @@ fn decode_thread(
         return Ok(malformed_thread());
     };
     let mut checkpoints = Vec::new();
-    let mut pending_writes = false;
     let mut messages_readable = false;
     if let Some(ns_map) = dict_get_value(storage, &thread_id) {
         let ns_map = pickle_dict(ns_map)
@@ -1043,9 +1097,11 @@ fn decode_thread(
                 }
                 let write_key = write_key(&thread_id, ns, checkpoint_id);
                 consumed_writes.insert(write_key.clone());
-                if writes_map.get(&write_key).is_some_and(pickle_truthy) {
-                    pending_writes = true;
-                }
+                let writes = writes_map
+                    .get(&write_key)
+                    .map(decode_writes)
+                    .transpose()?
+                    .unwrap_or_default();
                 checkpoints.push(DecodedCheckpoint {
                     ns: ns_text(ns),
                     checkpoint_id: hashable_text(checkpoint_id),
@@ -1053,10 +1109,24 @@ fn decode_thread(
                     checkpoint,
                     metadata,
                     blobs: channel_blobs,
+                    writes,
                 });
             }
         }
     }
+    let parents = checkpoints
+        .iter()
+        .filter_map(|checkpoint| {
+            checkpoint
+                .parent_checkpoint_id
+                .as_ref()
+                .map(|parent| (checkpoint.ns.clone(), parent.clone()))
+        })
+        .collect::<BTreeSet<_>>();
+    let pending_leaf_writes = checkpoints.iter().any(|checkpoint| {
+        !checkpoint.writes.is_empty()
+            && !parents.contains(&(checkpoint.ns.clone(), checkpoint.checkpoint_id.clone()))
+    });
     let metadata = match dict_get(record, "metadata") {
         None | Some(PickleValue::None) => Map::new(),
         Some(value) => match jsonable(value)? {
@@ -1080,9 +1150,60 @@ fn decode_thread(
         interrupts: optional_json(dict_get(record, "interrupts"))?,
         error: optional_json(dict_get(record, "error"))?,
         checkpoints,
-        pending_writes,
+        pending_leaf_writes,
         messages_readable,
     })
+}
+
+fn decode_writes(value: &PickleValue) -> io::Result<Vec<DecodedWrite>> {
+    let writes =
+        pickle_dict(value).ok_or_else(|| decode_error("checkpoint writes are not a dict"))?;
+    if writes.is_empty() {
+        return Err(decode_error(
+            "empty checkpoint write group has unverified semantics",
+        ));
+    }
+    let mut decoded = Vec::with_capacity(writes.len());
+    for (key, value) in writes {
+        let HashableValue::Tuple(key) = key else {
+            return Err(decode_error("checkpoint write key is not a tuple"));
+        };
+        let [HashableValue::String(task_id), index] = key.as_slice() else {
+            return Err(decode_error("checkpoint write key has the wrong shape"));
+        };
+        let idx = match index {
+            HashableValue::I64(value) => i32::try_from(*value).ok(),
+            HashableValue::Int(value) => value.parse::<i32>().ok(),
+            _ => return Err(decode_error("checkpoint write index is not an integer")),
+        }
+        .ok_or_else(|| decode_error("checkpoint write index exceeds PostgreSQL integer"))?;
+        let PickleValue::Tuple(parts) = value else {
+            return Err(decode_error("checkpoint write is not a tuple"));
+        };
+        let [
+            PickleValue::String(value_task_id),
+            PickleValue::String(channel),
+            typed,
+            PickleValue::String(task_path),
+        ] = parts.as_slice()
+        else {
+            return Err(decode_error("checkpoint write has the wrong shape"));
+        };
+        if value_task_id != task_id {
+            return Err(decode_error("checkpoint write task ID differs from key"));
+        }
+        let (kind, data) = typed_pair(typed)?;
+        loads_typed_parts(&kind, &data)?;
+        decoded.push(DecodedWrite {
+            task_id: task_id.clone(),
+            idx,
+            task_path: task_path.clone(),
+            channel: channel.clone(),
+            kind,
+            data_b64: base64::engine::general_purpose::STANDARD.encode(data),
+        });
+    }
+    Ok(decoded)
 }
 
 fn malformed_thread() -> DecodedThread {
@@ -1098,7 +1219,7 @@ fn malformed_thread() -> DecodedThread {
         interrupts: None,
         error: None,
         checkpoints: Vec::new(),
-        pending_writes: false,
+        pending_leaf_writes: false,
         messages_readable: false,
     }
 }
@@ -1950,17 +2071,6 @@ fn pickle_truthy_string(value: &PickleValue) -> Option<String> {
     }
 }
 
-fn pickle_truthy(value: &PickleValue) -> bool {
-    match value {
-        PickleValue::None | PickleValue::Bool(false) => false,
-        PickleValue::I64(0) => false,
-        PickleValue::List(items) | PickleValue::Tuple(items) => !items.is_empty(),
-        PickleValue::Dict(map) => !map.is_empty(),
-        PickleValue::String(text) => !text.is_empty(),
-        _ => true,
-    }
-}
-
 fn pickle_i64(value: &PickleValue) -> Option<i64> {
     match value {
         PickleValue::I64(number) => Some(*number),
@@ -2044,9 +2154,9 @@ fn classify(thread: &DecodedThread) -> ThreadDisposition {
             };
         }
     }
-    if thread.pending_writes {
+    if thread.pending_leaf_writes {
         return ThreadDisposition::Unsupported {
-            reason: "unverified pending writes".to_owned(),
+            reason: "unverified writes on a leaf checkpoint".to_owned(),
         };
     }
     if thread.checkpoints.is_empty() && values_empty(thread.values.as_ref()) {
@@ -2139,10 +2249,35 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
             }
             ThreadDisposition::MigratedReadable => {
                 write_checkpoints(&saver, thread).await?;
+                write_historical_writes(&target.uri, thread).await?;
                 meta.thread_put(quantum_thread(thread, false))
                     .await
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
+        }
+    }
+    Ok(())
+}
+
+async fn write_historical_writes(uri: &str, thread: &DecodedThread) -> io::Result<()> {
+    let (client, connection) = tokio_postgres::connect(uri, tokio_postgres::NoTls)
+        .await
+        .map_err(io::Error::other)?;
+    tokio::spawn(async move {
+        let _ = connection.await;
+    });
+    for checkpoint in &thread.checkpoints {
+        for write in &checkpoint.writes {
+            let data = base64::engine::general_purpose::STANDARD
+                .decode(&write.data_b64)
+                .map_err(io::Error::other)?;
+            client
+                .execute(
+                    "INSERT INTO checkpoint_writes (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, blob) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+                    &[&thread.thread_id, &checkpoint.ns, &checkpoint.checkpoint_id, &write.task_id, &write.task_path, &write.idx, &write.channel, &write.kind, &data],
+                )
+                .await
+                .map_err(io::Error::other)?;
         }
     }
     Ok(())

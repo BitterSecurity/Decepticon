@@ -495,6 +495,127 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("receipt", missing_receipt.stderr)
         self.assertEqual(file_hashes(self.source), self.before)
 
+    def test_historical_writes_keep_raw_task_metadata_and_verify_bytes(self) -> None:
+        child_id = self.checkpoint_id + "1"
+        fixture = r"""
+import pickle, sys
+from pathlib import Path
+from langchain_core.messages import HumanMessage
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+root, thread_id, parent_id, child_id = Path(sys.argv[1]), *sys.argv[2:]
+serde = JsonPlusSerializer()
+storage_path = root / '.langgraph_checkpoint.1.pckl'
+storage = pickle.loads(storage_path.read_bytes())
+checkpoint, metadata, _ = storage[thread_id][''][parent_id]
+child = dict(serde.loads_typed(checkpoint), id=child_id)
+storage[thread_id][''][child_id] = (serde.dumps_typed(child), metadata, parent_id)
+storage_path.write_bytes(pickle.dumps(storage))
+writes = {(thread_id, '', parent_id): {
+    ('historical-task', 0): ('historical-task', 'messages',
+        serde.dumps_typed(HumanMessage(content='historical write')),
+        '~__interrupt__, 0000000000')
+}}
+(root / '.langgraph_checkpoint.2.pckl').write_bytes(pickle.dumps(writes))
+"""
+        subprocess.run(
+            [PYTHON, "-c", fixture, str(self.source), self.thread_id, self.checkpoint_id, child_id],
+            check=True,
+        )
+        before = file_hashes(self.source)
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertEqual(file_hashes(self.source), before)
+        row = psql(
+            db_uri(self.dst),
+            "SELECT task_id, idx, task_path, channel, type, encode(blob, 'hex') "
+            "FROM checkpoint_writes",
+        ).split("|")
+        source_writes = pickle.loads((self.source / ".langgraph_checkpoint.2.pckl").read_bytes())
+        task_id, channel, (kind, raw), task_path = next(
+            iter(next(iter(source_writes.values())).values())
+        )
+        self.assertEqual(row, [task_id, "0", task_path, channel, kind, raw.hex()])
+        for changed, restored in (
+            ("task_id = 'changed'", "task_id = 'historical-task'"),
+            ("idx = 77", "idx = 0"),
+            ("task_path = 'changed'", "task_path = '~__interrupt__, 0000000000'"),
+            ("channel = 'changed'", "channel = 'messages'"),
+            ("type = 'bytes'", f"type = '{kind}'"),
+            ("blob = decode('00', 'hex')", f"blob = decode('{raw.hex()}', 'hex')"),
+        ):
+            with self.subTest(changed=changed):
+                psql(db_uri(self.dst), f"UPDATE checkpoint_writes SET {changed}")
+                self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+                psql(db_uri(self.dst), f"UPDATE checkpoint_writes SET {restored}")
+                self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoint_writes "
+            "(thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, blob) "
+            "SELECT thread_id, checkpoint_ns, checkpoint_id, 'extra-task', '', 99, channel, type, blob "
+            "FROM checkpoint_writes LIMIT 1",
+        )
+        extra = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("write set differs", extra.stderr)
+        psql(db_uri(self.dst), "DELETE FROM checkpoint_writes WHERE task_id = 'extra-task'")
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        storage_path = self.source / ".langgraph_checkpoint.1.pckl"
+        storage = pickle.loads(storage_path.read_bytes())
+        del storage[self.thread_id][""][child_id]
+        storage_path.write_bytes(pickle.dumps(storage))
+        create_database(self.busy)
+        refused = self.cli("migrate", str(self.source), db_uri(self.busy), status=1)
+        self.assertIn("leaf checkpoint", refused.stderr)
+        self.assertEqual(
+            psql(db_uri(self.busy), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"),
+            "0",
+        )
+        writes_path = self.source / ".langgraph_checkpoint.2.pckl"
+        writes = pickle.loads(writes_path.read_bytes())
+        entries = next(iter(writes.values()))
+        key = next(iter(entries))
+        _, write_channel, typed, write_path = entries[key]
+        entries[key] = ("different-task", write_channel, typed, write_path)
+        writes_path.write_bytes(pickle.dumps(writes))
+        malformed_db = f"{self.dst}_bad_write"
+        create_database(malformed_db)
+        self.addCleanup(drop_database, malformed_db)
+        malformed = self.cli("migrate", str(self.source), db_uri(malformed_db), status=1)
+        self.assertIn("task ID differs", malformed.stderr)
+        self.assertEqual(
+            psql(
+                db_uri(malformed_db),
+                "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+            ),
+            "0",
+        )
+        entries[key] = (key[0], write_channel, ("unsupported-write-kind", typed[1]), write_path)
+        writes_path.write_bytes(pickle.dumps(writes))
+        unknown_db = f"{self.dst}_unknown_kind"
+        create_database(unknown_db)
+        self.addCleanup(drop_database, unknown_db)
+        unknown = self.cli("migrate", str(self.source), db_uri(unknown_db), status=1)
+        self.assertIn("typed checkpoint kind unsupported-write-kind", unknown.stderr)
+        self.assertEqual(
+            psql(db_uri(unknown_db), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"),
+            "0",
+        )
+        entries.clear()
+        writes_path.write_bytes(pickle.dumps(writes))
+        empty_group_db = f"{self.dst}_empty_write_group"
+        create_database(empty_group_db)
+        self.addCleanup(drop_database, empty_group_db)
+        empty_group = self.cli("migrate", str(self.source), db_uri(empty_group_db), status=1)
+        self.assertIn("empty checkpoint write group", empty_group.stderr)
+        self.assertEqual(
+            psql(
+                db_uri(empty_group_db),
+                "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+            ),
+            "0",
+        )
+
     def test_receipt_loss_keeps_partial_target_for_inspection(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
