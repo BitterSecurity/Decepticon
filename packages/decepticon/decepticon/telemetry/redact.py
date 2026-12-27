@@ -107,7 +107,11 @@ _IP = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?
 # nothing real is lost.
 _IP6 = re.compile(r"\b(?:[A-Fa-f0-9]{1,4}:){3,7}[A-Fa-f0-9]{1,4}\b")
 _MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")
-_URL = re.compile(r"\bhttps?://[^\s)\]\"'<>]+", re.IGNORECASE)
+# Allow `[` and `]` so a bracket IPv6 host is consumed whole. LangChain's
+# detector skips those hosts, and it matches `https?://` only in lowercase.
+# The local pattern stays IGNORECASE so a leftover scheme cannot survive
+# into the fail-closed scan.
+_URL = re.compile(r"\bhttps?://[^\s)\"'<>]+", re.IGNORECASE)
 _EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 
 
@@ -213,6 +217,9 @@ class Redactor:
             ("BLOB", _regex_detector(_BLOB)),
             ("IP6", _regex_detector(_IP6)),
             *_builtin_detectors(),
+            # Always run the local URL regex. LangChain's detector misses
+            # uppercase schemes and bracket IPv6 hosts that scan_tier_c rejects.
+            ("URL", _regex_detector(_URL)),
             ("DOMAIN", _regex_detector(_DOMAIN)),
         ]
 
