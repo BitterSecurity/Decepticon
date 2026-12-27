@@ -1,6 +1,6 @@
-//! The web exploitation tools: JWT, GraphQL and cookie analysers, and an
-//! HTTP client that remembers its requests. `web::jwt` holds `jwt_parse`
-//! and `web::oauth` holds `oauth_audit`.
+//! The web exploitation tools: JWT and GraphQL analysers, and an HTTP client
+//! that remembers its requests. `web::jwt` holds `jwt_parse`, `web::oauth`
+//! holds `oauth_audit` and `web::cookie` holds `cookie_audit`.
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -9,7 +9,7 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
 use super::http::{Call, SharedSession};
-use super::{cookie, graphql, jwt_token};
+use super::{graphql, jwt_token};
 use crate::python_object::codec::{self, pretty};
 use crate::python_object::{Dict, Py, dict, error_line, error_text};
 use crate::python_text::splitlines;
@@ -17,10 +17,6 @@ use crate::python_tool::{parameters_schema, python_error, python_tool, text_arg}
 
 /// Characters of a response body that a reply shows.
 const MAX_BODY: usize = 4000;
-
-fn flag(args: &Map<String, Value>, name: &str) -> bool {
-    args.get(name).and_then(Value::as_bool).unwrap_or(false)
-}
 
 fn error(message: impl Into<String>) -> String {
     pretty(&dict([("error", Py::Str(message.into()))]))
@@ -97,23 +93,11 @@ fn graphql_plan(introspection: &str) -> Result<String, Fail> {
     ])))
 }
 
-fn cookie_audit(args: &Map<String, Value>) -> Result<String, Fail> {
-    let flags = cookie::Flags {
-        secure: flag(args, "secure"),
-        http_only: flag(args, "http_only"),
-        same_site: text_arg(args, "same_site", ""),
-    };
-    let name = text_arg(args, "name", "");
-    let analysis = cookie::analyze_cookie(name, text_arg(args, "value", ""), &flags)?;
-    Ok(pretty(&analysis.to_dict()?))
-}
-
 fn call(name: &str, _workspace: Option<&Path>, args: &Map<String, Value>) -> Result<String, Fail> {
     match name {
         "jwt_forge" => jwt_forge(args),
         "jwt_crack" => jwt_crack(text_arg(args, "token", ""), text_arg(args, "wordlist", "")),
         "graphql_plan" => graphql_plan(text_arg(args, "introspection_json", "")),
-        "cookie_audit" => cookie_audit(args),
         _ => Err(python_error("ValueError", format!("unknown tool: {name}"))),
     }
 }
@@ -226,18 +210,6 @@ fn offline_tools() -> Vec<ToolRef> {
             "graphql_plan",
             "Parse a GraphQL introspection blob, list IDOR candidates, and\nauto-generate a baseline query for each.\n\n``introspection_json`` should be the full JSON body returned by the\nserver for the introspection query.",
             &[("introspection_json", None)],
-            call,
-        ),
-        python_tool(
-            "cookie_audit",
-            "Classify a cookie and flag framework + entropy + transport issues.",
-            &[
-                ("name", None),
-                ("value", None),
-                ("secure", Some(json!(false))),
-                ("http_only", Some(json!(false))),
-                ("same_site", Some(json!(""))),
-            ],
             call,
         ),
     ]

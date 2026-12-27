@@ -33,6 +33,10 @@ extend-ignore-re = [
     "iz~",
     # Windows security descriptor entry for the built-in Administrators group.
     ";;;BA\\)",
+    # Unicode decimal-number class in regular expressions.
+    "\\\\p\\{Nd\\}",
+    # Partial and mistyped words in the terminal client's tests.
+    "\"(Hel|hlep|abd)\"",
     # Placeholder drawn with its first letter under the cursor.
     "\"ype your answer\"",
     # Neo4j error message ``dbms.security.procedures.unrestriced`` --
@@ -124,6 +128,8 @@ extend-ignore-re = [
 # Website builder checked for subdomain takeover
 "tilda" = "tilda"
 "ratatui" = "ratatui"
+# Mistyped command in the terminal client's completion test
+"modle" = "modle"
 # Word stem that diff_scope matches (validate, validation)
 "validat" = "validat"
 
@@ -182,6 +188,8 @@ extend-exclude = [
     "clients/tui/tests/golden/**",
     # Emoji short names
     "clients/tui/src/utils/markdown/emoji.rs",
+    # Generated emoji pattern
+    "clients/tui/src/utils/markdown/rules.rs",
     # Adversary-emulation playbooks + APT/CTI reference cards: dense with
     # threat-intel jargon typos misreads — "OT" (Operational Technology),
     # "HPE" (Hewlett Packard Enterprise), product names like "MOVEit".

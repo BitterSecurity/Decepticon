@@ -11,7 +11,7 @@ use crate::python_json::json_value;
 use crate::python_object::{Dict, Py};
 use crate::python_url::SplitUrl;
 use crate::reporting::kg::KnowledgeGraph;
-use crate::web::cookie::{Analysis, Flags, analyze_cookie};
+use crate::web::cookie_engine::{Analysis, Flags, analyze_cookie};
 use crate::web::jwt_token::{Token, parse_token};
 use crate::web::oauth::{OAuthFinding, analyze_oauth_callback};
 

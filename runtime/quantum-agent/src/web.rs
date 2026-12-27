@@ -1,6 +1,6 @@
 //! Web tools: the public-web sandbox engine, and the ported offline analysers.
 
-pub(crate) mod cookie;
+pub(crate) mod cookie_engine;
 pub(crate) mod graphql;
 mod http;
 pub(crate) mod jwt_token;
@@ -357,6 +357,7 @@ pub fn public_web_tools(sandbox: PublicWebSandboxRef) -> Vec<ToolRef> {
     web_tools_with_executor(executor)
 }
 
+pub mod cookie;
 pub mod jwt;
 pub mod oauth;
 
