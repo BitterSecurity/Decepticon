@@ -654,30 +654,15 @@ mod tests {
 
     struct WorkspaceEnv {
         _guard: ReportEnvGuard,
-        previous: Option<String>,
         dir: tempfile::TempDir,
     }
 
     impl WorkspaceEnv {
         fn new() -> Self {
             let guard = env_lock();
-            let previous = std::env::var("DECEPTICON_WORKSPACE_PATH").ok();
             let dir = tempfile::tempdir().unwrap();
             unsafe { std::env::set_var("DECEPTICON_WORKSPACE_PATH", dir.path()) };
-            Self {
-                _guard: guard,
-                previous,
-                dir,
-            }
-        }
-    }
-
-    impl Drop for WorkspaceEnv {
-        fn drop(&mut self) {
-            match &self.previous {
-                Some(value) => unsafe { std::env::set_var("DECEPTICON_WORKSPACE_PATH", value) },
-                None => unsafe { std::env::remove_var("DECEPTICON_WORKSPACE_PATH") },
-            }
+            Self { _guard: guard, dir }
         }
     }
 
