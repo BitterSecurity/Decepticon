@@ -235,7 +235,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// changes reach them: env-key backfill (every start) + one-time
 	// interactive re-consent prompts (deferred on non-TTY). New steps plug
 	// into internal/migrate.Registry — no wiring needed here.
-	migrate.RunAll(env)
+	if err := migrate.RunAll(env); err != nil {
+		return err
+	}
 	if err := migrate.RequirePythonCheckpointDecision(env); err != nil {
 		return err
 	}

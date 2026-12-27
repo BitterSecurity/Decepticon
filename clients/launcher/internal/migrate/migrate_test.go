@@ -2,10 +2,14 @@ package migrate
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BitterSecurity/Decepticon/clients/launcher/internal/config"
 )
@@ -817,7 +821,7 @@ func TestFreshInstallHasNoPythonCheckpointStartGate(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DECEPTICON_HOME", home)
 	t.Setenv("DECEPTICON_STACK_NAME", "fresh-gate-test")
-	t.Setenv("DECEPTICON_PYTHON_CHECKPOINT_SOURCE", filepath.Join(home, "missing"))
+	t.Setenv("DECEPTICON_PYTHON_CHECKPOINT_SOURCE", "")
 	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
 		t.Fatalf("fresh install blocked: %v", err)
 	}
@@ -836,6 +840,36 @@ func TestUnreadablePythonStoreBlocksStartAndMigrate(t *testing.T) {
 	}
 	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil {
 		t.Fatal("migrate treated an unreadable Python store as absent")
+	}
+}
+
+func TestMissingExplicitPythonStoreBlocksStartAndMigrate(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, filepath.Join(home, "missing"))
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start treated a missing explicit Python store as absent")
+	}
+	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil {
+		t.Fatal("migrate treated a missing explicit Python store as success")
+	}
+}
+
+func TestPythonVolumeProbeCannotReadIsNotAbsence(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires Unix symlinks and sh")
+	}
+	store := t.TempDir()
+	loop := filepath.Join(store, ".langgraph_api")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("sh", "-c", pythonVolumeProbeScript, "probe", store).CombinedOutput()
+	if err == nil {
+		t.Fatalf("unreadable volume probe succeeded: %q", out)
+	}
+	if strings.TrimSpace(string(out)) == "absent" {
+		t.Fatal("unreadable volume was reported absent")
 	}
 }
 
@@ -875,6 +909,40 @@ func TestFailedDockerVolumeListIsNotAbsence(t *testing.T) {
 	found, err := inspectPythonVolume(bin, "synthetic")
 	if err == nil || found {
 		t.Fatalf("failed Docker probe = (%v, %v), want error", found, err)
+	}
+}
+
+func TestVolumeMigrationSourceUsesReadonlyMount(t *testing.T) {
+	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
+		t.Skip("requires a disposable Docker volume")
+	}
+	volume := fmt.Sprintf("decepticon-migration-source-%d", time.Now().UnixNano())
+	if out, err := exec.Command("docker", "volume", "create", volume).CombinedOutput(); err != nil {
+		t.Fatalf("create disposable volume: %v: %s", err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "volume", "rm", volume).Run() })
+	seed := func(script string) {
+		t.Helper()
+		if out, err := exec.Command("docker", "run", "--rm", "-v", volume+":/store", "alpine:3.20", "sh", "-c", script).CombinedOutput(); err != nil {
+			t.Fatalf("seed disposable volume: %v: %s", err, out)
+		}
+	}
+	seed("printf ops > /store/.langgraph_ops.pckl; printf one > /store/.langgraph_checkpoint.1.pckl")
+	source := "volume:" + volume
+	found, err := inspectPythonVolume("docker", volume)
+	if err != nil || !found {
+		t.Fatalf("synthetic source volume not found: %v", err)
+	}
+	direct, err := sourceForMigration(source, false)
+	if err != nil || direct != source {
+		t.Fatalf("container source = %q, %v", direct, err)
+	}
+	args, err := checkpointContainerArgs(&Ctx{Env: map[string]string{}}, direct, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
+	if err != nil || !strings.Contains(strings.Join(args, " "), "type=volume,src="+volume+",dst=/source,readonly") {
+		t.Fatalf("container source mount = %v, %v", args, err)
+	}
+	if _, err := sourceForMigration(source, true); err == nil {
+		t.Fatal("external migrator accepted a Docker volume without a consistent source")
 	}
 }
 
@@ -976,5 +1044,44 @@ func TestNeutralizeStockPlaceholders_RealModelUntouched(t *testing.T) {
 	after, _ := os.ReadFile(envPath)
 	if string(after) != content {
 		t.Errorf("file changed:\n%s", after)
+	}
+}
+
+func TestCorruptAcknowledgmentsBlockStartAndMigrate(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	ackPath := filepath.Join(home, ackFileName)
+	if err := os.WriteFile(ackPath, []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunAll(map[string]string{}); err == nil {
+		t.Fatal("start accepted corrupt migration acknowledgments")
+	}
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("checkpoint decision accepted corrupt acknowledgments")
+	}
+	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil {
+		t.Fatal("migrate accepted corrupt acknowledgments")
+	}
+	if err := MarkAcked(home, PythonCheckpointMigratedID); err == nil {
+		t.Fatal("MarkAcked replaced corrupt acknowledgments")
+	}
+	after, err := os.ReadFile(ackPath)
+	if err != nil || string(after) != "{broken" {
+		t.Fatalf("corrupt record changed: %q, %v", after, err)
+	}
+}
+
+func TestFailedAckDoesNotClaimSuccessInMemory(t *testing.T) {
+	c := newTestCtx(t, map[string]string{}, true)
+	c.ackPath = filepath.Join(c.Home, "blocked", ackFileName)
+	if err := os.WriteFile(filepath.Join(c.Home, "blocked"), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ack(PythonCheckpointMigratedID); err == nil {
+		t.Fatal("ack unexpectedly succeeded")
+	}
+	if c.Acked(PythonCheckpointMigratedID) {
+		t.Fatal("failed disk write claimed migration success in memory")
 	}
 }

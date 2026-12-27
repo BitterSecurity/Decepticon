@@ -15,38 +15,10 @@ import (
 )
 
 func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
-	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
-		t.Skip("set DECEPTICON_DATA_GUARD_ISOLATED=YES for disposable Postgres")
-	}
-	out, err := exec.Command("docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432",
-		"-e", "POSTGRES_USER=decepticon", "-e", "POSTGRES_PASSWORD=synthetic-only",
-		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").CombinedOutput()
-	if err != nil {
-		t.Fatalf("start test Postgres: %v: %s", err, out)
-	}
-	id := strings.TrimSpace(string(out))
-	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
-	out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
-	if err != nil {
-		t.Fatalf("read test Postgres port: %v: %s", err, out)
-	}
-	_, port, err := net.SplitHostPort(strings.TrimSpace(string(out)))
+	c := startIsolatedPostgres(t)
+	_, targetURI, err := quantumURIs(c)
 	if err != nil {
 		t.Fatal(err)
-	}
-	c := &Ctx{Home: t.TempDir(), Env: map[string]string{
-		"POSTGRES_PORT": port, "POSTGRES_PASSWORD": "synthetic-only",
-	}}
-	adminURI, targetURI, err := quantumURIs(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(15 * time.Second)
-	for !postgresReady(adminURI) {
-		if time.Now().After(deadline) {
-			t.Fatal("test Postgres did not become ready")
-		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	source := seedPythonStore(t, c.Home)
 	before := map[string]string{}
@@ -74,7 +46,7 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 			<-done
 		}
 	}()
-	deadline = time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		if _, err := os.Stat(ready); err == nil {
 			break
@@ -135,5 +107,96 @@ func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
 	var exists bool
 	if err := target.QueryRow(ctx, "SELECT to_regclass('public.concurrent_record') IS NOT NULL").Scan(&exists); err != nil || !exists {
 		t.Errorf("existing empty table was deleted: exists=%v err=%v", exists, err)
+	}
+}
+
+func startIsolatedPostgres(t *testing.T) *Ctx {
+	t.Helper()
+	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
+		t.Skip("set DECEPTICON_DATA_GUARD_ISOLATED=YES for disposable Postgres")
+	}
+	out, err := exec.Command("docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432",
+		"-e", "POSTGRES_USER=decepticon", "-e", "POSTGRES_PASSWORD=synthetic-only",
+		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").CombinedOutput()
+	if err != nil {
+		t.Fatalf("start test Postgres: %v: %s", err, out)
+	}
+	id := strings.TrimSpace(string(out))
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
+	out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
+	if err != nil {
+		t.Fatalf("read test Postgres port: %v: %s", err, out)
+	}
+	_, port, err := net.SplitHostPort(strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Ctx{Home: t.TempDir(), Env: map[string]string{
+		"POSTGRES_PORT": port, "POSTGRES_PASSWORD": "synthetic-only",
+	}}
+	adminURI, _, err := quantumURIs(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for !postgresReady(adminURI) {
+		if time.Now().After(deadline) {
+			t.Fatal("test Postgres did not become ready")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return c
+}
+
+func TestMigratedAckWithMissingTargetBlocksStartAndMigrate(t *testing.T) {
+	c := startIsolatedPostgres(t)
+	t.Setenv("DECEPTICON_HOME", c.Home)
+	source := seedPythonStore(t, c.Home)
+	t.Setenv(pythonCheckpointSourceEnv, source)
+	before := map[string]string{}
+	for _, name := range []string{pythonStoreOpsFile, ".langgraph_checkpoint.1.pckl"} {
+		data, err := os.ReadFile(filepath.Join(source, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[name] = string(data)
+	}
+	if err := MarkAcked(c.Home, PythonCheckpointMigratedID); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequirePythonCheckpointDecision(c.Env); err == nil {
+		t.Error("start accepted migrated ack with missing target database")
+	}
+	if _, err := RunPythonCheckpointMigration(c.Env); err == nil {
+		t.Error("migrate accepted migrated ack with missing target database")
+	}
+	adminURI, _, err := quantumURIs(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, adminURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close(ctx)
+	var targetExists bool
+	if err := admin.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'decepticon_quantum')").Scan(&targetExists); err != nil {
+		t.Fatal(err)
+	}
+	if targetExists {
+		t.Fatal("ack verification created the missing target database")
+	}
+	if _, err := admin.Exec(ctx, "CREATE DATABASE decepticon_quantum"); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequirePythonCheckpointDecision(c.Env); err == nil {
+		t.Error("start accepted migrated ack with an empty target database")
+	}
+	for name, original := range before {
+		after, err := os.ReadFile(filepath.Join(source, name))
+		if err != nil || string(after) != original {
+			t.Errorf("source %s changed while checking ack: %v", name, err)
+		}
 	}
 }
