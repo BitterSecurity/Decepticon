@@ -741,6 +741,7 @@ mod tests {
             },
             None,
             GraphObservationPolicy::RuntimeEventsOnly,
+            false,
         )
         .unwrap();
         runtime_with_graph(fixture, keys, Arc::new(graph), resolve_calls)
@@ -1256,6 +1257,7 @@ mod tests {
             },
             None,
             GraphObservationPolicy::RuntimeEventsOnly,
+            false,
         )
         .unwrap();
         let quantum = runtime_with_graph(
@@ -1682,6 +1684,7 @@ mod tests {
             },
             None,
             GraphObservationPolicy::RuntimeEventsOnly,
+            false,
         )
         .unwrap();
         let quantum = runtime_with_graph(

@@ -7,7 +7,6 @@ use crate::{
     },
     attack_lookup,
     budget::{BudgetLimits, BudgetMiddleware, proxy::ProxyBudgetClient},
-    build_agent,
     kg_context::KgContextMiddleware,
     model_override::ModelOverrideMiddleware,
     research::{
@@ -43,6 +42,10 @@ impl GraphBackend {
             Self::Development(_) => None,
             Self::Admitted(backend) => Some(backend.clone()),
         }
+    }
+
+    fn requires_approved_policy(&self) -> bool {
+        matches!(self, Self::Admitted(_))
     }
 }
 
@@ -124,6 +127,7 @@ impl CoordinatorEnvironment {
             },
             self.ops_notification.clone(),
             observation,
+            self.specialists.backend.requires_approved_policy(),
         )
     }
 }
@@ -417,9 +421,20 @@ impl SpecialistEnvironment {
             ))),
         };
         if delegated {
-            build_delegated_agent_with_kg_observed(options, name, kg_context, observation)
+            build_delegated_agent_with_kg_observed(
+                options,
+                name,
+                kg_context,
+                observation,
+                self.backend.requires_approved_policy(),
+            )
         } else {
-            build_agent_with_kg_observed(options, kg_context, observation)
+            build_agent_with_kg_observed(
+                options,
+                kg_context,
+                observation,
+                self.backend.requires_approved_policy(),
+            )
         }
     }
 
@@ -446,27 +461,32 @@ impl SpecialistEnvironment {
             assignment.primary.clone(),
             assignment.fallbacks.clone(),
         );
-        build_agent(AgentBuild {
-            model,
-            role: role.into(),
-            system_prompt,
-            backend: self.backend.backend(),
-            subagents,
-            tools: Vec::new(),
-            model_info,
-            step_budget: roles::default_step_budget(role),
-            budget,
-            sandbox_notification: None,
-            model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
-                role.into(),
-                model_config.clone(),
-            ))),
-            run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
-                role.into(),
-                model_config,
-                assignment.fallbacks,
-            ))),
-        })
+        build_agent_with_kg_observed(
+            AgentBuild {
+                model,
+                role: role.into(),
+                system_prompt,
+                backend: self.backend.backend(),
+                subagents,
+                tools: Vec::new(),
+                model_info,
+                step_budget: roles::default_step_budget(role),
+                budget,
+                sandbox_notification: None,
+                model_override: Some(Arc::new(ModelOverrideMiddleware::openai(
+                    role.into(),
+                    model_config.clone(),
+                ))),
+                run_controls: Some(Arc::new(RunControlsMiddleware::openai_with_defaults(
+                    role.into(),
+                    model_config,
+                    assignment.fallbacks,
+                ))),
+            },
+            None,
+            GraphObservationPolicy::LegacyWorkspaceFile,
+            self.backend.requires_approved_policy(),
+        )
     }
 }
 
