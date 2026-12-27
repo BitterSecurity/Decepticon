@@ -151,9 +151,9 @@ external services is not retracted. See [TELEMETRY.md](../TELEMETRY.md).
 
 ```bash
 decepticon status        # Show running services
-decepticon logs          # Follow LangGraph logs (default)
+decepticon logs          # Follow the langgraph service logs (default)
 decepticon logs litellm  # Follow a specific service's logs
-decepticon kg-health     # Diagnose the Neo4j knowledge graph
+decepticon kg-health     # Diagnose the Quantum runtime and knowledge graph
 ```
 
 ---

@@ -16,8 +16,10 @@ Coding agent  ──MCP stdio──▶  decepticon mcp serve  ──container ex
 ```
 
 The bridge is a thin control plane. The red-team work runs inside the
-Decepticon LangGraph server. The MCP layer translates tool calls into
-LangGraph runs (`decepticon.mcp_server`) and reads persisted transcript/state.
+agent server on port 2024. Source Compose execs `decepticon-mcp` in the
+`langgraph` service. That service runs `decepticon-quantum-server`. The MCP
+layer translates tool calls into compatible thread and run requests and reads
+persisted transcript/state.
 Its findings tool summarizes the canonical `findings/{severity}_{number}_{slug}.md`
 artifacts (and legacy `FIND-NNN.md`) from the engagement workspace, and falls back
 to the legacy `graph.json` (with full SARIF export) when that file exists. The
@@ -115,21 +117,18 @@ run is dispatched with it. The MCP tool can also observe the CLI thread through
 # Install Decepticon with the MCP server extra
 pip install 'decepticon[mcp]'        # or: uv sync --extra mcp
 
-# Start the Decepticon LangGraph server (one of):
-langgraph dev                        # dev server on http://localhost:2024
-# or the Docker stack — see docs/deployment
+# Start the source Docker stack. See docs/getting-started.md.
+# Source Compose starts decepticon-quantum-server on port 2024.
+# Published v2.2.2 still runs langgraph dev.
 
 # Smoke-test the bridge over stdio (Ctrl-C to exit):
 DECEPTICON_SKIP_BOOT=1 decepticon-mcp --transport stdio
 ```
 
-> **`DECEPTICON_SKIP_BOOT=1`** — always set this for the bridge. It drives a
-> *separate* LangGraph server and never builds agents in-process, so the eager
-> framework boot is pure cold-start overhead. With it, the server starts in a
-> few seconds instead of ~30s; the wiring below sets it for you. It does **not**
-> weaken Rules-of-Engagement: RoE is enforced inside the LangGraph server the
-> bridge talks to, not in this process, so skipping the in-process boot leaves
-> scope enforcement untouched.
+> **`DECEPTICON_SKIP_BOOT=1`** — always set this for the bridge. The launcher
+> sets it when it execs `decepticon-mcp` in the `langgraph` service. The bridge
+> talks to the agent server on port 2024 and does not build agents in-process.
+> RoE is enforced inside that server, not in this process.
 
 The bridge connects to `DECEPTICON_API_URL` (default `http://localhost:2024`).
 Override with `--langgraph-url` or the env var.

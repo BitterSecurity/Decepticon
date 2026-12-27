@@ -7,19 +7,15 @@ Decepticon source retains operator/client integration, not a built-in
 
 ## Installation and graph ownership
 
-`decepticon[blue]` declares the optional `bs-autobot` dependency. AutoBot supplies
-its agent graph through plugin entry points; `/mode blue` selects `autobot`.
-Graph discovery must find that installed graph before a client can use it.
-The base Decepticon installation alone is not evidence that Blue is available.
+`/mode blue` selects `autobot`. Source Quantum registers that graph when
+`DECEPTICON_ENABLE_BLUE=1` and `DECEPTICON_BLUE_MODEL` or `AUTOBOT_MODEL` is set.
+Source Compose does not install `bs-autobot`. Startup fails if Blue is enabled
+and no model name is set.
 
-The Compose LangGraph startup has an opt-in `DECEPTICON_ENABLE_BLUE=1` branch
-that installs AutoBot and rebuilds the graph manifest. This is a startup install
-path, not a claim that every published default image already includes the extra.
-Consumers should verify their exact package/image versions and graph catalog.
-Set `DECEPTICON_BLUE_MODEL` to an available LiteLLM model alias before enabling
-Blue. AutoBot then uses the shared proxy and key. Standalone AutoBot can use
-`AUTOBOT_MODEL` with its provider integration installed. Startup fails if no
-model is configured or the AutoBot graph cannot be loaded.
+Published `v2.2.2` still uses the Python path. That release installs
+`bs-autobot` when `DECEPTICON_ENABLE_BLUE=1`. `decepticon[blue]` still declares
+the optional `bs-autobot` dependency for that Python package path. The local
+sensor stack stays with AutoBot.
 
 ## Sensor and CLI integration
 

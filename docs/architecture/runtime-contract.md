@@ -2,8 +2,8 @@
 
 Status: first A2 unit. Grounding revision
 `141315b8ebf6723ca9b10aab1224d9182064b785`. This document records the
-LangGraph-compatible API that the default-path switch must keep. It does
-not implement `/dc/v1`, rewrite clients, or switch the default runtime.
+LangGraph-compatible API that clients keep on port 2024. Live source Compose
+already starts Quantum on that port. This record does not rewrite clients.
 
 The migration design names this stage
 [A2 Runtime contract](rust-quantum-migration-design.md): first close the
@@ -26,9 +26,8 @@ and runs `decepticon-quantum-server` on port 2024. Published `v2.2.2`
 still ships the Python LangGraph image and runs `langgraph dev`. Source
 Compose starting Quantum is not A5 completion.
 
-A later default-path switch may replace that image with
-`decepticon-quantum-server` only while the clients keep this same
-LangGraph-compatible API on the same client port. Client rewrites wait
+Source Compose already starts `decepticon-quantum-server` on that client
+port. Clients keep this same LangGraph-compatible API. Client rewrites wait
 for the later `/dc/v1` stages.
 
 The Quantum server already speaks a LangGraph SDK HTTP contract on
@@ -233,7 +232,7 @@ reports `default_path: false`.
 
 ## What this unit does not do
 
-- No default Compose switch, launcher change, or client rewrite.
+- No client rewrite in this unit.
 - No `/dc/v1` server, schema, or client adapter.
 - No A3 graph, tool, or middleware port.
 - No A4 migrate-on-consent implementation.
