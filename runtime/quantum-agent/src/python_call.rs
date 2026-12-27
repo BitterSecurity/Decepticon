@@ -116,7 +116,7 @@ impl<'a> Args<'a> {
 }
 
 /// Text that pydantic reads as an integer: digits with an optional `.000` tail.
-fn integer_text(text: &str) -> Option<i64> {
+pub(crate) fn integer_text(text: &str) -> Option<i64> {
     let digits = match text.split_once('.') {
         Some((digits, zeros)) if zeros.bytes().all(|byte| byte == b'0') => digits,
         Some(_) => return None,

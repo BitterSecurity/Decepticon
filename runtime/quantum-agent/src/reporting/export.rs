@@ -673,11 +673,40 @@ impl Parser<'_> {
     }
 
     fn error(&self, message: &str) -> String {
-        let (line, column) = line_col(self.source, self.index);
-        format!(
-            "{message}: line {line} column {column} (char {})",
-            self.index
-        )
+        self.error_at(message, self.index)
+    }
+
+    /// The text of Python's `JSONDecodeError` for the byte at `index`.
+    fn error_at(&self, message: &str, index: usize) -> String {
+        let (line, column) = line_col(self.source, index);
+        let before = self.source.bytes().take(index);
+        let chars = before.filter(|byte| byte & 0xC0 != 0x80).count();
+        format!("{message}: line {line} column {column} (char {chars})")
+    }
+
+    /// Takes `expected`, or reports the byte that stands in its place.
+    fn expect(&mut self, expected: u8, message: &str) -> Result<(), String> {
+        if self.peek() != Some(expected) {
+            return Err(self.error(message));
+        }
+        self.index += 1;
+        Ok(())
+    }
+
+    /// Takes `close` and gives `true`, or takes a comma before another item.
+    fn closes(&mut self, close: u8, trailing: &str) -> Result<bool, String> {
+        self.skip_ws();
+        if self.peek() == Some(close) {
+            self.index += 1;
+            return Ok(true);
+        }
+        let comma = self.index;
+        self.expect(b',', "Expecting ',' delimiter")?;
+        self.skip_ws();
+        if self.peek() == Some(close) {
+            return Err(self.error_at(trailing, comma));
+        }
+        Ok(false)
     }
 
     fn parse_value(&mut self) -> Result<Json, String> {
@@ -723,16 +752,8 @@ impl Parser<'_> {
         }
         loop {
             items.push(self.parse_value()?);
-            self.skip_ws();
-            match self.bump()? {
-                b',' => {
-                    self.skip_ws();
-                    if self.peek() == Some(b']') {
-                        return Err(self.error("Expecting value"));
-                    }
-                }
-                b']' => return Ok(Json::Array(items)),
-                _ => return Err(self.error("Expecting ',' delimiter")),
+            if self.closes(b']', "Illegal trailing comma before end of array")? {
+                return Ok(Json::Array(items));
             }
         }
     }
@@ -752,42 +773,33 @@ impl Parser<'_> {
             }
             let key = self.parse_string()?;
             self.skip_ws();
-            if self.bump()? != b':' {
-                return Err(self.error("Expecting ':' delimiter"));
-            }
+            self.expect(b':', "Expecting ':' delimiter")?;
             let value = self.parse_value()?;
             if let Some((_, existing)) = fields.iter_mut().find(|(name, _)| name == &key) {
                 *existing = value;
             } else {
                 fields.push((key, value));
             }
-            self.skip_ws();
-            match self.bump()? {
-                b',' => {
-                    self.skip_ws();
-                    if self.peek() == Some(b'}') {
-                        return Err(self.error("Expecting property name enclosed in double quotes"));
-                    }
-                }
-                b'}' => return Ok(Json::Object(fields)),
-                _ => return Err(self.error("Expecting ',' delimiter")),
+            if self.closes(b'}', "Illegal trailing comma before end of object")? {
+                return Ok(Json::Object(fields));
             }
         }
     }
 
     fn parse_string(&mut self) -> Result<String, String> {
-        if self.bump()? != b'"' {
-            return Err(self.error("Expecting value"));
-        }
+        let opening = self.index;
+        let unterminated = self.error_at("Unterminated string starting at", opening);
+        self.expect(b'"', "Expecting value")?;
         let mut out = String::new();
         loop {
-            let byte = self
-                .bump()
-                .map_err(|_| self.error("Unterminated string starting at"))?;
+            let byte = self.bump().map_err(|_| unterminated.clone())?;
             match byte {
                 b'"' => return Ok(out),
+                b'\\' if self.peek().is_none() => return Err(unterminated),
                 b'\\' => out.push(self.parse_escape()?),
-                0x00..=0x1F => return Err(self.error("Invalid control character at")),
+                0x00..=0x1F => {
+                    return Err(self.error_at("Invalid control character at", self.index - 1));
+                }
                 _ => {
                     let start = self.index - 1;
                     let width = utf8_width(byte).map_err(|_| self.error("Expecting value"))?;
@@ -804,6 +816,7 @@ impl Parser<'_> {
     }
 
     fn parse_escape(&mut self) -> Result<char, String> {
+        let escape = self.index - 1;
         match self.bump()? {
             b'"' => Ok('"'),
             b'\\' => Ok('\\'),
@@ -814,7 +827,7 @@ impl Parser<'_> {
             b'r' => Ok('\r'),
             b't' => Ok('\t'),
             b'u' => self.parse_unicode_escape(),
-            _ => Err(self.error("Invalid \\escape")),
+            _ => Err(self.error_at("Invalid \\escape", escape)),
         }
     }
 
@@ -838,18 +851,30 @@ impl Parser<'_> {
     }
 
     fn parse_hex_unit(&mut self) -> Result<u16, String> {
+        let start = self.index - 1;
+        let invalid = |parser: &Self| parser.error_at("Invalid \\uXXXX escape", start);
         let mut value = 0u16;
         for _ in 0..4 {
-            let byte = self.bump()?;
+            let byte = self.bump().map_err(|_| invalid(self))?;
             let digit = match byte {
                 b'0'..=b'9' => byte - b'0',
                 b'a'..=b'f' => byte - b'a' + 10,
                 b'A'..=b'F' => byte - b'A' + 10,
-                _ => return Err(self.error("Invalid \\uXXXX escape")),
+                _ => return Err(invalid(self)),
             };
             value = (value << 4) | u16::from(digit);
         }
         Ok(value)
+    }
+
+    /// Moves past the digits at `index`, if there are any.
+    fn digits_at(&mut self, index: usize) -> bool {
+        let digits = self.bytes.iter().skip(index);
+        let count = digits.take_while(|byte| byte.is_ascii_digit()).count();
+        if count > 0 {
+            self.index = index + count;
+        }
+        count > 0
     }
 
     fn parse_number(&mut self) -> Result<Json, String> {
@@ -865,32 +890,14 @@ impl Parser<'_> {
                     self.index += 1;
                 }
             }
-            _ => return Err(self.error("Expecting value")),
+            _ => return Err(self.error_at("Expecting value", start)),
         }
-        let mut is_float = false;
-        if self.peek() == Some(b'.') {
-            is_float = true;
-            self.index += 1;
-            if !matches!(self.peek(), Some(b'0'..=b'9')) {
-                return Err(self.error("Expecting value"));
-            }
-            while matches!(self.peek(), Some(b'0'..=b'9')) {
-                self.index += 1;
-            }
-        }
-        if matches!(self.peek(), Some(b'e' | b'E')) {
-            is_float = true;
-            self.index += 1;
-            if matches!(self.peek(), Some(b'+' | b'-')) {
-                self.index += 1;
-            }
-            if !matches!(self.peek(), Some(b'0'..=b'9')) {
-                return Err(self.error("Expecting value"));
-            }
-            while matches!(self.peek(), Some(b'0'..=b'9')) {
-                self.index += 1;
-            }
-        }
+        // A point or exponent without digits is not part of the number.
+        let point = self.peek() == Some(b'.') && self.digits_at(self.index + 1);
+        let signed = matches!(self.bytes.get(self.index + 1), Some(b'+' | b'-'));
+        let exponent = self.index + 1 + usize::from(signed);
+        let exponent = matches!(self.peek(), Some(b'e' | b'E')) && self.digits_at(exponent);
+        let is_float = point || exponent;
         let token = std::str::from_utf8(&self.bytes[start..self.index])
             .map_err(|_| self.error("Expecting value"))?;
         if is_float {

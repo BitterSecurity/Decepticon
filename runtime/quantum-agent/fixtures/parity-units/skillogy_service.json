@@ -1,0 +1,2469 @@
+{
+ "cases": [
+  {
+   "name": "health",
+   "request": {
+    "method": "GET",
+    "path": "/v1/health",
+    "headers": {}
+   },
+   "graph": [
+    [
+     {
+      "skill_count": 311
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"status\":\"ok\",\"skill_count\":311,\"uptime_seconds\":0}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) RETURN count(s) AS skill_count",
+      "params": {},
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "health without rows",
+   "request": {
+    "method": "GET",
+    "path": "/v1/health",
+    "headers": {}
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"status\":\"ok\",\"skill_count\":0,\"uptime_seconds\":0}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) RETURN count(s) AS skill_count",
+      "params": {},
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "health needs no key",
+   "request": {
+    "method": "GET",
+    "path": "/v1/health",
+    "headers": {}
+   },
+   "graph": [
+    [
+     {
+      "skill_count": 1
+     }
+    ]
+   ],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"status\":\"ok\",\"skill_count\":1,\"uptime_seconds\":0}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) RETURN count(s) AS skill_count",
+      "params": {},
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "health with a failed query",
+   "request": {
+    "method": "GET",
+    "path": "/v1/health",
+    "headers": {}
+   },
+   "graph": [
+    {
+     "error": "driver",
+     "message": "connection refused"
+    }
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"status\":\"degraded\",\"skill_count\":0,\"uptime_seconds\":0,\"error\":\"connection refused\"}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) RETURN count(s) AS skill_count",
+      "params": {},
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "health by post",
+   "request": {
+    "method": "POST",
+    "path": "/v1/health",
+    "headers": {}
+   },
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 405,
+    "content_type": "application/json",
+    "allow": "GET",
+    "body": "{\"detail\":\"Method Not Allowed\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "find by get",
+   "request": {
+    "method": "GET",
+    "path": "/v1/skills:find",
+    "headers": {}
+   },
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 405,
+    "content_type": "application/json",
+    "allow": "POST",
+    "body": "{\"detail\":\"Method Not Allowed\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "health by head",
+   "request": {
+    "method": "HEAD",
+    "path": "/v1/health",
+    "headers": {}
+   },
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 405,
+    "content_type": "application/json",
+    "allow": "GET",
+    "body": "",
+    "statements": []
+   }
+  },
+  {
+   "name": "unknown path",
+   "request": {
+    "method": "GET",
+    "path": "/v1/skills:list",
+    "headers": {}
+   },
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 404,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"Not Found\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "schema",
+   "request": {
+    "method": "GET",
+    "path": "/openapi.json",
+    "headers": {}
+   },
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"Skillogy\",\"description\":\"Decepticon skill catalog service (Phase 1a, Neo4j-backed). Three relationship-aware operations plus a per-phase MoC summary; see /openapi.json for the wire schema.\",\"version\":\"0.2.0\"},\"paths\":{\"/v1/health\":{\"get\":{\"summary\":\"Health\",\"operationId\":\"health_v1_health_get\",\"responses\":{\"200\":{\"description\":\"Successful Response\",\"content\":{\"application/json\":{\"schema\":{\"additionalProperties\":true,\"type\":\"object\",\"title\":\"Response Health V1 Health Get\"}}}}}}},\"/v1/skills:find\":{\"post\":{\"summary\":\"Find Skill\",\"operationId\":\"find_skill_v1_skills_find_post\",\"parameters\":[{\"name\":\"authorization\",\"in\":\"header\",\"required\":false,\"schema\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Authorization\"}}],\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/FindReq\"}}}},\"responses\":{\"200\":{\"description\":\"Successful Response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true,\"title\":\"Response Find Skill V1 Skills Find Post\"}}}},\"422\":{\"description\":\"Validation Error\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}}}}}},\"/v1/skills:load\":{\"post\":{\"summary\":\"Load Skill\",\"operationId\":\"load_skill_v1_skills_load_post\",\"parameters\":[{\"name\":\"authorization\",\"in\":\"header\",\"required\":false,\"schema\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Authorization\"}}],\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/LoadReq\"}}}},\"responses\":{\"200\":{\"description\":\"Successful Response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true,\"title\":\"Response Load Skill V1 Skills Load Post\"}}}},\"422\":{\"description\":\"Validation Error\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}}}}}},\"/v1/skills:traverse\":{\"post\":{\"summary\":\"Traverse\",\"operationId\":\"traverse_v1_skills_traverse_post\",\"parameters\":[{\"name\":\"authorization\",\"in\":\"header\",\"required\":false,\"schema\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Authorization\"}}],\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/TraverseReq\"}}}},\"responses\":{\"200\":{\"description\":\"Successful Response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true,\"title\":\"Response Traverse V1 Skills Traverse Post\"}}}},\"422\":{\"description\":\"Validation Error\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}}}}}},\"/v1/skills:moc\":{\"post\":{\"summary\":\"Moc Summary\",\"operationId\":\"moc_summary_v1_skills_moc_post\",\"parameters\":[{\"name\":\"authorization\",\"in\":\"header\",\"required\":false,\"schema\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Authorization\"}}],\"requestBody\":{\"required\":true,\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/MocReq\"}}}},\"responses\":{\"200\":{\"description\":\"Successful Response\",\"content\":{\"application/json\":{\"schema\":{\"type\":\"object\",\"additionalProperties\":true,\"title\":\"Response Moc Summary V1 Skills Moc Post\"}}}},\"422\":{\"description\":\"Validation Error\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/HTTPValidationError\"}}}}}}}},\"components\":{\"schemas\":{\"FindReq\":{\"properties\":{\"query\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Query\"},\"subdomain\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Subdomain\"},\"mitre_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Mitre Id\"},\"tag\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Tag\"},\"tactic_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}],\"title\":\"Tactic Id\"},\"limit\":{\"type\":\"integer\",\"title\":\"Limit\",\"default\":20},\"allowed_path_prefixes\":{\"anyOf\":[{\"items\":{\"type\":\"string\"},\"type\":\"array\"},{\"type\":\"null\"}],\"title\":\"Allowed Path Prefixes\"}},\"type\":\"object\",\"title\":\"FindReq\"},\"HTTPValidationError\":{\"properties\":{\"detail\":{\"items\":{\"$ref\":\"#/components/schemas/ValidationError\"},\"type\":\"array\",\"title\":\"Detail\"}},\"type\":\"object\",\"title\":\"HTTPValidationError\"},\"LoadReq\":{\"properties\":{\"name_or_path\":{\"type\":\"string\",\"title\":\"Name Or Path\"},\"allowed_path_prefixes\":{\"anyOf\":[{\"items\":{\"type\":\"string\"},\"type\":\"array\"},{\"type\":\"null\"}],\"title\":\"Allowed Path Prefixes\"}},\"type\":\"object\",\"required\":[\"name_or_path\"],\"title\":\"LoadReq\"},\"MocReq\":{\"properties\":{\"phase\":{\"type\":\"string\",\"title\":\"Phase\"},\"limit\":{\"type\":\"integer\",\"title\":\"Limit\",\"default\":25}},\"type\":\"object\",\"required\":[\"phase\"],\"title\":\"MocReq\"},\"TraverseReq\":{\"properties\":{\"from_path\":{\"type\":\"string\",\"title\":\"From Path\"},\"edge_types\":{\"anyOf\":[{\"items\":{\"type\":\"string\"},\"type\":\"array\"},{\"type\":\"null\"}],\"title\":\"Edge Types\"},\"depth\":{\"type\":\"integer\",\"title\":\"Depth\",\"default\":2},\"allowed_path_prefixes\":{\"anyOf\":[{\"items\":{\"type\":\"string\"},\"type\":\"array\"},{\"type\":\"null\"}],\"title\":\"Allowed Path Prefixes\"}},\"type\":\"object\",\"required\":[\"from_path\"],\"title\":\"TraverseReq\"},\"ValidationError\":{\"properties\":{\"loc\":{\"items\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"integer\"}]},\"type\":\"array\",\"title\":\"Location\"},\"msg\":{\"type\":\"string\",\"title\":\"Message\"},\"type\":{\"type\":\"string\",\"title\":\"Error Type\"},\"input\":{\"title\":\"Input\"},\"ctx\":{\"type\":\"object\",\"title\":\"Context\"}},\"type\":\"object\",\"required\":[\"loc\",\"msg\",\"type\"],\"title\":\"ValidationError\"}}}}",
+    "statements": []
+   }
+  },
+  {
+   "name": "missing key",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\"}"
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "wrong key",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\"}",
+    "headers": {
+     "Content-Type": "application/json",
+     "Authorization": "Bearer synthetic-keys"
+    }
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "right key",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\"}",
+    "headers": {
+     "Content-Type": "application/json",
+     "Authorization": "Bearer  synthetic-key "
+    }
+   },
+   "graph": [
+    []
+   ],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"hits\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "key without the scheme",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\"}",
+    "headers": {
+     "Content-Type": "application/json",
+     "Authorization": "synthetic-key"
+    }
+   },
+   "graph": [
+    []
+   ],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"hits\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "scheme in another case",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\"}",
+    "headers": {
+     "Content-Type": "application/json",
+     "Authorization": "bearer synthetic-key"
+    }
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "empty configured key, no header",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\"}"
+   },
+   "graph": [
+    []
+   ],
+   "api_key": "",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"hits\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "empty configured key, some header",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\"}",
+    "headers": {
+     "Content-Type": "application/json",
+     "Authorization": "Bearer x"
+    }
+   },
+   "graph": [],
+   "api_key": "",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "broken json is reported before a missing key",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{"
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",1],\"msg\":\"JSON decode error\",\"input\":{},\"ctx\":{\"error\":\"Expecting property name enclosed in double quotes\"}}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "missing key is reported before a wrong field",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"limit\": \"x\"}"
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "load needs the key",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"name_or_path\": \"x\"}"
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "traverse needs the key",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:traverse",
+    "body": "{\"from_path\": \"x\"}"
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "moc needs the key",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"x\"}"
+   },
+   "graph": [],
+   "api_key": "synthetic-key",
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 401,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"invalid or missing API key\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "find without a filter",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 400,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"find_skill requires at least one of: query, subdomain, mitre_id, tag, tactic_id\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "find with blank text",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \" \\t\", \"subdomain\": \"\", \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 400,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"find_skill requires at least one of: query, subdomain, mitre_id, tag, tactic_id\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "find with text that has no latin letter",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"커버로스 123\"}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 400,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"query has no searchable English terms. The skill corpus — names, descriptions and when_to_use trigger lists — is English, so a non-English query matches nothing. Re-issue with English domain vocabulary, e.g. 'lsass dump credential memory minidump'.\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "find with unusable text and a filter",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"커버로스\", \"tag\": \"kerberos\"}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"structured\"]}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "kerberos",
+       "cand_n": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with every filter and a scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"subdomain\": \"cloud\", \"mitre_id\": \"T1078\", \"tag\": \"iam\", \"tactic_id\": \"TA0001\", \"limit\": 500, \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     },
+     {
+      "name": "asrep",
+      "path": "/skills/standard/ad/asrep/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "asrep é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":2,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"structured\"]},{\"name\":\"asrep\",\"path\":\"/skills/standard/ad/asrep/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"asrep é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"structured\"]}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:IN_PHASE]->(:Phase {name: $subdomain}) AND (s)-[:TAGGED]->(:Tag {name: $tag}) AND (s)-[:IMPLEMENTS]->(:Technique {id: $mitre_id}) AND (s)-[:IMPLEMENTS]->(:Technique)<-[:HAS_TECHNIQUE]-(:Tactic {id: $tactic_id}) AND ANY(p IN $allowed_path_prefixes WHERE s.path STARTS WITH p) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "subdomain": "cloud",
+       "tag": "iam",
+       "mitre_id": "T1078",
+       "tactic_id": "TA0001",
+       "allowed_path_prefixes": [
+        "/skills/standard/ad/",
+        "/skills/shared/"
+       ],
+       "cand_n": 100
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find cuts at the limit",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\", \"limit\": 1}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     },
+     {
+      "name": "asrep",
+      "path": "/skills/standard/ad/asrep/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "asrep é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"structured\"]}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 30
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with limit zero",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\", \"limit\": 0}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     },
+     {
+      "name": "asrep",
+      "path": "/skills/standard/ad/asrep/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "asrep é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"structured\"]}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 30
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with an empty scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\", \"allowed_path_prefixes\": []}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"hits\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find by text",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \" port-scan T1558.003 (a|b) \\\"c\\\" d:e/f\\\\g \"}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     },
+     {
+      "name": "asrep",
+      "path": "/skills/standard/ad/asrep/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "asrep é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":2,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]},{\"name\":\"asrep\",\"path\":\"/skills/standard/ad/asrep/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"asrep é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "port\\-scan T1558.003 \\(a\\|b\\) \\\"c\\\" d\\:e\\/f\\\\g",
+       "k": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find by text with a filter and a scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"lsass\", \"tag\": \"ad\", \"limit\": 40, \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) AND ANY(p IN $allowed_path_prefixes WHERE s.path STARTS WITH p) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "tag": "ad",
+       "allowed_path_prefixes": [
+        "/skills/standard/ad/",
+        "/skills/shared/"
+       ],
+       "cand_n": 100,
+       "index_name": "skill_text",
+       "lucene": "lsass",
+       "k": 500
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find by text before the index is ready",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"Kerberoast it\", \"tag\": \"ad\", \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) AND (toLower(s.name) CONTAINS toLower($query) OR toLower(coalesce(s.description, '')) CONTAINS toLower($query) OR toLower(coalesce(s.when_to_use, '')) CONTAINS toLower($query)) AND ANY(p IN $allowed_path_prefixes WHERE s.path STARTS WITH p) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "ad",
+       "allowed_path_prefixes": [
+        "/skills/standard/ad/",
+        "/skills/shared/"
+       ],
+       "cand_n": 60,
+       "query": "Kerberoast it"
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find by text without the index",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"lsass\"}"
+   },
+   "graph": [
+    {
+     "error": "client",
+     "message": "Failed to invoke procedure: There is No such fulltext schema index: skill_text"
+    },
+    [
+     {
+      "name": "asrep",
+      "path": "/skills/standard/ad/asrep/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "asrep é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"asrep\",\"path\":\"/skills/standard/ad/asrep/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"asrep é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "lsass",
+       "k": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     },
+     {
+      "cypher": "MATCH (s:Skill) WHERE (toLower(s.name) CONTAINS toLower($query) OR toLower(coalesce(s.description, '')) CONTAINS toLower($query) OR toLower(coalesce(s.when_to_use, '')) CONTAINS toLower($query)) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "query": "lsass"
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with another client error",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"lsass\"}"
+   },
+   "graph": [
+    {
+     "error": "client",
+     "message": "syntax"
+    }
+   ],
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 500,
+    "content_type": "text/plain; charset=utf-8",
+    "allow": null,
+    "body": "Internal Server Error",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "lsass",
+       "k": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with the index message from the driver",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"lsass\"}"
+   },
+   "graph": [
+    {
+     "error": "driver",
+     "message": "Failed to invoke procedure: There is No such fulltext schema index: skill_text"
+    }
+   ],
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 500,
+    "content_type": "text/plain; charset=utf-8",
+    "allow": null,
+    "body": "Internal Server Error",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "lsass",
+       "k": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with both legs",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"kerberoast\", \"limit\": 3}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     },
+     {
+      "name": "asrep",
+      "path": "/skills/standard/ad/asrep/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "asrep é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     },
+     {
+      "name": "zz",
+      "path": "/skills/standard/ad/zz/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "zz é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ],
+    [
+     {
+      "name": "dcsync",
+      "path": "/skills/standard/ad/dcsync/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "dcsync é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": [],
+      "score": 0.9
+     },
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": [],
+      "score": 0.8
+     },
+     {
+      "name": "aa",
+      "path": "/skills/standard/ad/aa/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "aa é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": [],
+      "score": 0.7
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [0.25, -1], \"index\": 0}]}"
+    }
+   ],
+   "vector_ready_dim": 2,
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "kerberoast"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "65ddc91379c77f4bcbbdd15dab74706d53cb28df7ddc18eec0fd4c4a5465d16c.json": "[0.25, -1.0]"
+    },
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":3,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\",\"semantic\"]},{\"name\":\"dcsync\",\"path\":\"/skills/standard/ad/dcsync/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"dcsync é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"semantic\"]},{\"name\":\"asrep\",\"path\":\"/skills/standard/ad/asrep/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"asrep é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 30,
+       "index_name": "skill_text",
+       "lucene": "kerberoast",
+       "k": 30
+      },
+      "access": "READ",
+      "timeout": 5.0
+     },
+     {
+      "cypher": "CALL db.index.vector.queryNodes($index_name, $k, $qvec) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags, score ORDER BY score DESC LIMIT $cand_n",
+      "params": {
+       "index_name": "skill_embedding_2",
+       "k": 30,
+       "qvec": [
+        0.25,
+        -1.0
+       ],
+       "cand_n": 30
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with both legs, a filter and a tie",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"kerberoast\", \"tag\": \"t\", \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "name": "asrep",
+      "path": "/skills/standard/ad/asrep/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "asrep é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ],
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": [],
+      "score": 0.9
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 0], \"index\": 0}]}"
+    }
+   ],
+   "vector_ready_dim": 2,
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "kerberoast"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "65ddc91379c77f4bcbbdd15dab74706d53cb28df7ddc18eec0fd4c4a5465d16c.json": "[1.0, 0.0]"
+    },
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":2,\"hits\":[{\"name\":\"asrep\",\"path\":\"/skills/standard/ad/asrep/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"asrep é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]},{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"semantic\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) AND ANY(p IN $allowed_path_prefixes WHERE s.path STARTS WITH p) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "tag": "t",
+       "allowed_path_prefixes": [
+        "/skills/standard/ad/",
+        "/skills/shared/"
+       ],
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "kerberoast",
+       "k": 300
+      },
+      "access": "READ",
+      "timeout": 5.0
+     },
+     {
+      "cypher": "CALL db.index.vector.queryNodes($index_name, $k, $qvec) YIELD node AS s, score WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) AND ANY(p IN $allowed_path_prefixes WHERE s.path STARTS WITH p) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags, score ORDER BY score DESC LIMIT $cand_n",
+      "params": {
+       "tag": "t",
+       "allowed_path_prefixes": [
+        "/skills/standard/ad/",
+        "/skills/shared/"
+       ],
+       "index_name": "skill_embedding_2",
+       "k": 300,
+       "qvec": [
+        1.0,
+        0.0
+       ],
+       "cand_n": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find before the backfill is complete",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"kerberoast\"}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 0], \"index\": 0}]}"
+    }
+   ],
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "kerberoast"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "65ddc91379c77f4bcbbdd15dab74706d53cb28df7ddc18eec0fd4c4a5465d16c.json": "[1.0, 0.0]"
+    },
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "kerberoast",
+       "k": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find after a backfill of another dimension",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"kerberoast\"}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 200,
+     "body": "{\"data\": [{\"embedding\": [1, 0], \"index\": 0}]}"
+    }
+   ],
+   "vector_ready_dim": 3,
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "kerberoast"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {
+     "65ddc91379c77f4bcbbdd15dab74706d53cb28df7ddc18eec0fd4c4a5465d16c.json": "[1.0, 0.0]"
+    },
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "kerberoast",
+       "k": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find while the proxy fails",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": \"kerberoast\"}"
+   },
+   "graph": [
+    [
+     {
+      "name": "kerberoasting",
+      "path": "/skills/standard/ad/kerberoasting/SKILL.md",
+      "subdomain": "active-directory",
+      "description": "kerberoasting é",
+      "matched_mitre": [
+       "T1558.003"
+      ],
+      "matched_tags": []
+     }
+    ]
+   ],
+   "env": {
+    "DECEPTICON_LLM__PROXY_URL": "<proxy>/",
+    "DECEPTICON_LLM__PROXY_API_KEY": "sk-synthetic",
+    "DECEPTICON_SKILLOGY_EMBED_DIM": "2",
+    "DECEPTICON_SKILLOGY_EMBED_MODEL": "test-model"
+   },
+   "proxy": [
+    {
+     "status": 429,
+     "body": "{}"
+    }
+   ],
+   "vector_ready_dim": 2,
+   "fulltext_ready": true,
+   "expected": {
+    "proxy_requests": [
+     {
+      "path": "/v1/embeddings",
+      "authorization": "Bearer sk-synthetic",
+      "body": {
+       "model": "test-model",
+       "input": [
+        "kerberoast"
+       ]
+      }
+     }
+    ],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"hits\":[{\"name\":\"kerberoasting\",\"path\":\"/skills/standard/ad/kerberoasting/SKILL.md\",\"subdomain\":\"active-directory\",\"description\":\"kerberoasting é\",\"matched_mitre\":[\"T1558.003\"],\"matched_tags\":[],\"matched_by\":[\"lexical\"]}]}",
+    "statements": [
+     {
+      "cypher": "CALL db.index.fulltext.queryNodes($index_name, $lucene, {limit: $k}) YIELD node AS s, score OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, score, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY score DESC, name LIMIT $cand_n",
+      "params": {
+       "cand_n": 60,
+       "index_name": "skill_text",
+       "lucene": "kerberoast",
+       "k": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with wrong field types",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": 5, \"tag\": [\"x\"], \"limit\": \"many\", \"allowed_path_prefixes\": [\"/skills/a/\", 7, null]}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"string_type\",\"loc\":[\"body\",\"query\"],\"msg\":\"Input should be a valid string\",\"input\":5},{\"type\":\"string_type\",\"loc\":[\"body\",\"tag\"],\"msg\":\"Input should be a valid string\",\"input\":[\"x\"]},{\"type\":\"int_parsing\",\"loc\":[\"body\",\"limit\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"many\"},{\"type\":\"string_type\",\"loc\":[\"body\",\"allowed_path_prefixes\",1],\"msg\":\"Input should be a valid string\",\"input\":7},{\"type\":\"string_type\",\"loc\":[\"body\",\"allowed_path_prefixes\",2],\"msg\":\"Input should be a valid string\",\"input\":null}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "find with null fields",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"query\": null, \"tag\": \"x\", \"allowed_path_prefixes\": null}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"hits\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 60
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "find with a text limit and an extra field",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:find",
+    "body": "{\"tag\": \"x\", \"limit\": \" 5.0 \", \"other\": 1}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"hits\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE (s)-[:TAGGED]->(:Tag {name: $tag}) OPTIONAL MATCH (s)-[:IMPLEMENTS]->(t:Technique) OPTIONAL MATCH (s)-[:TAGGED]->(tg:Tag) WITH s, collect(DISTINCT t.id) AS matched_mitre,      collect(DISTINCT tg.name) AS matched_tags RETURN s.name AS name, s.path AS path, s.subdomain AS subdomain, s.description AS description, matched_mitre, matched_tags ORDER BY name LIMIT $cand_n",
+      "params": {
+       "tag": "x",
+       "cand_n": 30
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "load by path",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"name_or_path\": \"/skills/standard/exploit/web/oauth/SKILL.md\"}"
+   },
+   "graph": [
+    [
+     {
+      "props": {
+       "body": "# B\n",
+       "commit_sha": "",
+       "description": "d",
+       "name": "oauth",
+       "path": "/skills/standard/exploit/web/oauth/SKILL.md",
+       "size_bytes": 3,
+       "tags_raw": [
+        "a",
+        "\"é\""
+       ]
+      }
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"props\":{\"body\":\"# B\\n\",\"commit_sha\":\"\",\"description\":\"d\",\"name\":\"oauth\",\"path\":\"/skills/standard/exploit/web/oauth/SKILL.md\",\"size_bytes\":3,\"tags_raw\":[\"a\",\"\\\"é\\\"\"]}}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE s.path = $arg OR s.name = $arg RETURN properties(s) AS props ORDER BY CASE WHEN s.path = $arg THEN 0 ELSE 1 END LIMIT 1",
+      "params": {
+       "arg": "/skills/standard/exploit/web/oauth/SKILL.md"
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "load by name inside the scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"name_or_path\": \"oauth\", \"allowed_path_prefixes\": [\"/skills/standard/exploit/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "props": {
+       "body": "# B\n",
+       "commit_sha": "",
+       "description": "d",
+       "name": "oauth",
+       "path": "/skills/standard/exploit/web/oauth/SKILL.md",
+       "size_bytes": 3,
+       "tags_raw": [
+        "a",
+        "\"é\""
+       ]
+      }
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"props\":{\"body\":\"# B\\n\",\"commit_sha\":\"\",\"description\":\"d\",\"name\":\"oauth\",\"path\":\"/skills/standard/exploit/web/oauth/SKILL.md\",\"size_bytes\":3,\"tags_raw\":[\"a\",\"\\\"é\\\"\"]}}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE s.path = $arg OR s.name = $arg RETURN properties(s) AS props ORDER BY CASE WHEN s.path = $arg THEN 0 ELSE 1 END LIMIT 1",
+      "params": {
+       "arg": "oauth"
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "load by name outside the scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"name_or_path\": \"oauth\", \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "props": {
+       "body": "# B\n",
+       "commit_sha": "",
+       "description": "d",
+       "name": "oauth",
+       "path": "/skills/standard/exploit/web/oauth/SKILL.md",
+       "size_bytes": 3,
+       "tags_raw": [
+        "a",
+        "\"é\""
+       ]
+      }
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 404,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"no Skill with name or path matching 'oauth'\"}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE s.path = $arg OR s.name = $arg RETURN properties(s) AS props ORDER BY CASE WHEN s.path = $arg THEN 0 ELSE 1 END LIMIT 1",
+      "params": {
+       "arg": "oauth"
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "load without a path in the scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"name_or_path\": \"oauth\", \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "props": {
+       "name": "oauth"
+      }
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 404,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"no Skill with name or path matching 'oauth'\"}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE s.path = $arg OR s.name = $arg RETURN properties(s) AS props ORDER BY CASE WHEN s.path = $arg THEN 0 ELSE 1 END LIMIT 1",
+      "params": {
+       "arg": "oauth"
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "load of an unknown skill",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"name_or_path\": \"it's\\n\\\"é\\\"\"}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 404,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"no Skill with name or path matching 'it\\\\'s\\\\n\\\"é\\\"'\"}",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE s.path = $arg OR s.name = $arg RETURN properties(s) AS props ORDER BY CASE WHEN s.path = $arg THEN 0 ELSE 1 END LIMIT 1",
+      "params": {
+       "arg": "it's\n\"é\""
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "load with a failed query",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"name_or_path\": \"x\"}"
+   },
+   "graph": [
+    {
+     "error": "server",
+     "message": "secret detail"
+    }
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 500,
+    "content_type": "text/plain; charset=utf-8",
+    "allow": null,
+    "body": "Internal Server Error",
+    "statements": [
+     {
+      "cypher": "MATCH (s:Skill) WHERE s.path = $arg OR s.name = $arg RETURN properties(s) AS props ORDER BY CASE WHEN s.path = $arg THEN 0 ELSE 1 END LIMIT 1",
+      "params": {
+       "arg": "x"
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "load without a name",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:load",
+    "body": "{\"allowed_path_prefixes\": \"x\"}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"name_or_path\"],\"msg\":\"Field required\",\"input\":{\"allowed_path_prefixes\":\"x\"}},{\"type\":\"list_type\",\"loc\":[\"body\",\"allowed_path_prefixes\"],\"msg\":\"Input should be a valid list\",\"input\":\"x\"}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "traverse",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:traverse",
+    "body": "{\"from_path\": \"/skills/standard/ad/a/SKILL.md\"}"
+   },
+   "graph": [
+    [
+     {
+      "labels": [
+       "Tag"
+      ],
+      "key": "web",
+      "neighbour_path": null,
+      "hop_depth": 1,
+      "edge_chain": [
+       "TAGGED"
+      ]
+     },
+     {
+      "labels": [
+       "Skill"
+      ],
+      "key": "ok",
+      "neighbour_path": "/skills/standard/ad/ok/SKILL.md",
+      "hop_depth": 2,
+      "edge_chain": [
+       "TAGGED",
+       "TAGGED"
+      ]
+     },
+     {
+      "labels": [
+       "Skill"
+      ],
+      "key": "out",
+      "neighbour_path": "/skills/standard/cloud/out/SKILL.md",
+      "hop_depth": 2,
+      "edge_chain": [
+       "IN_PHASE",
+       "IN_PHASE"
+      ]
+     },
+     {
+      "labels": [
+       "Skill"
+      ],
+      "key": null,
+      "neighbour_path": null,
+      "hop_depth": 1,
+      "edge_chain": [
+       "REQUIRES"
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":4,\"rows\":[{\"labels\":[\"Tag\"],\"key\":\"web\",\"depth\":1,\"edge_chain\":[\"TAGGED\"]},{\"labels\":[\"Skill\"],\"key\":\"ok\",\"depth\":2,\"edge_chain\":[\"TAGGED\",\"TAGGED\"]},{\"labels\":[\"Skill\"],\"key\":\"out\",\"depth\":2,\"edge_chain\":[\"IN_PHASE\",\"IN_PHASE\"]},{\"labels\":[\"Skill\"],\"key\":null,\"depth\":1,\"edge_chain\":[\"REQUIRES\"]}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (seed:Skill {path: $from_path}) MATCH path = (seed)-[r:IN_PHASE|IMPLEMENTS|TAGGED|BELONGS_TO|RELATED_TO|HAS_TECHNIQUE|HAS_SUBTECHNIQUE|REQUIRES|VALIDATED_BY|COMPOSES_WITH|SPECIALIZES|ALTERNATIVE_TO|CONFLICTS_WITH*1..2]-(neighbour) RETURN labels(neighbour) AS labels,        coalesce(neighbour.name, neighbour.id, neighbour.path) AS key,        neighbour.path AS neighbour_path,        length(path) AS hop_depth,        [rel IN relationships(path) | type(rel)] AS edge_chain LIMIT $cap",
+      "params": {
+       "from_path": "/skills/standard/ad/a/SKILL.md",
+       "cap": 200
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "traverse inside a scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:traverse",
+    "body": "{\"from_path\": \"/skills/standard/ad/a/SKILL.md\", \"edge_types\": [\"TAGGED\", \"IN_PHASE\"], \"depth\": 9, \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [
+    [
+     {
+      "labels": [
+       "Tag"
+      ],
+      "key": "web",
+      "neighbour_path": null,
+      "hop_depth": 1,
+      "edge_chain": [
+       "TAGGED"
+      ]
+     },
+     {
+      "labels": [
+       "Skill"
+      ],
+      "key": "ok",
+      "neighbour_path": "/skills/standard/ad/ok/SKILL.md",
+      "hop_depth": 2,
+      "edge_chain": [
+       "TAGGED",
+       "TAGGED"
+      ]
+     },
+     {
+      "labels": [
+       "Skill"
+      ],
+      "key": "out",
+      "neighbour_path": "/skills/standard/cloud/out/SKILL.md",
+      "hop_depth": 2,
+      "edge_chain": [
+       "IN_PHASE",
+       "IN_PHASE"
+      ]
+     },
+     {
+      "labels": [
+       "Skill"
+      ],
+      "key": null,
+      "neighbour_path": null,
+      "hop_depth": 1,
+      "edge_chain": [
+       "REQUIRES"
+      ]
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":2,\"rows\":[{\"labels\":[\"Tag\"],\"key\":\"web\",\"depth\":1,\"edge_chain\":[\"TAGGED\"]},{\"labels\":[\"Skill\"],\"key\":\"ok\",\"depth\":2,\"edge_chain\":[\"TAGGED\",\"TAGGED\"]}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (seed:Skill {path: $from_path}) MATCH path = (seed)-[r:TAGGED|IN_PHASE*1..5]-(neighbour) RETURN labels(neighbour) AS labels,        coalesce(neighbour.name, neighbour.id, neighbour.path) AS key,        neighbour.path AS neighbour_path,        length(path) AS hop_depth,        [rel IN relationships(path) | type(rel)] AS edge_chain LIMIT $cap",
+      "params": {
+       "from_path": "/skills/standard/ad/a/SKILL.md",
+       "cap": 200
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "traverse from outside the scope",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:traverse",
+    "body": "{\"from_path\": \"/skills/standard/cloud/a/SKILL.md\", \"allowed_path_prefixes\": [\"/skills/standard/ad/\", \"/skills/shared/\"]}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"rows\":[]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "traverse with no edge types and depth zero",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:traverse",
+    "body": "{\"from_path\": \"x\", \"edge_types\": [], \"depth\": 0}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"rows\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (seed:Skill {path: $from_path}) MATCH path = (seed)-[r:IN_PHASE|IMPLEMENTS|TAGGED|BELONGS_TO|RELATED_TO|HAS_TECHNIQUE|HAS_SUBTECHNIQUE|REQUIRES|VALIDATED_BY|COMPOSES_WITH|SPECIALIZES|ALTERNATIVE_TO|CONFLICTS_WITH*1..1]-(neighbour) RETURN labels(neighbour) AS labels,        coalesce(neighbour.name, neighbour.id, neighbour.path) AS key,        neighbour.path AS neighbour_path,        length(path) AS hop_depth,        [rel IN relationships(path) | type(rel)] AS edge_chain LIMIT $cap",
+      "params": {
+       "from_path": "x",
+       "cap": 200
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "traverse with an unsupported edge type",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:traverse",
+    "body": "{\"from_path\": \"x\", \"edge_types\": [\"TAGGED\", \"X]-(n) DELETE n //\"]}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 500,
+    "content_type": "text/plain; charset=utf-8",
+    "allow": null,
+    "body": "Internal Server Error",
+    "statements": []
+   }
+  },
+  {
+   "name": "traverse with wrong fields",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:traverse",
+    "body": "{\"edge_types\": {}, \"depth\": 1.5}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"from_path\"],\"msg\":\"Field required\",\"input\":{\"edge_types\":{},\"depth\":1.5}},{\"type\":\"list_type\",\"loc\":[\"body\",\"edge_types\"],\"msg\":\"Input should be a valid list\",\"input\":{}},{\"type\":\"int_from_float\",\"loc\":[\"body\",\"depth\"],\"msg\":\"Input should be a valid integer, got a number with a fractional part\",\"input\":1.5}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "moc",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\"}"
+   },
+   "graph": [
+    [
+     {
+      "name": "cloud-pivot",
+      "description": "",
+      "parent_phase": "cloud"
+     }
+    ]
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":1,\"mocs\":[{\"name\":\"cloud-pivot\",\"description\":\"\",\"parent_phase\":\"cloud\"}]}",
+    "statements": [
+     {
+      "cypher": "MATCH (m:MoC)-[:BELONGS_TO_PHASE]->(:Phase {name: $phase}) RETURN m.name AS name,        coalesce(m.description, '') AS description,        coalesce(m.parent_phase, $phase) AS parent_phase ORDER BY name LIMIT $limit",
+      "params": {
+       "phase": "cloud",
+       "limit": 25
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "moc with a large limit",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\", \"limit\": 123456789012345678901234567890}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"mocs\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (m:MoC)-[:BELONGS_TO_PHASE]->(:Phase {name: $phase}) RETURN m.name AS name,        coalesce(m.description, '') AS description,        coalesce(m.parent_phase, $phase) AS parent_phase ORDER BY name LIMIT $limit",
+      "params": {
+       "phase": "cloud",
+       "limit": 100
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "moc with a negative limit",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\", \"limit\": -3}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"mocs\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (m:MoC)-[:BELONGS_TO_PHASE]->(:Phase {name: $phase}) RETURN m.name AS name,        coalesce(m.description, '') AS description,        coalesce(m.parent_phase, $phase) AS parent_phase ORDER BY name LIMIT $limit",
+      "params": {
+       "phase": "cloud",
+       "limit": 1
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "moc with a boolean limit",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\", \"limit\": true}"
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"mocs\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (m:MoC)-[:BELONGS_TO_PHASE]->(:Phase {name: $phase}) RETURN m.name AS name,        coalesce(m.description, '') AS description,        coalesce(m.parent_phase, $phase) AS parent_phase ORDER BY name LIMIT $limit",
+      "params": {
+       "phase": "cloud",
+       "limit": 1
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "moc with a null limit",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\", \"limit\": null}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"int_type\",\"loc\":[\"body\",\"limit\"],\"msg\":\"Input should be a valid integer\",\"input\":null}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "body list",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "[]"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"model_attributes_type\",\"loc\":[\"body\"],\"msg\":\"Input should be a valid dictionary or object to extract fields from\",\"input\":[]}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "body null",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "null"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\"],\"msg\":\"Field required\",\"input\":null}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "no body",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": ""
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\"],\"msg\":\"Field required\",\"input\":null}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "trailing comma",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"a\":1,}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",6],\"msg\":\"JSON decode error\",\"input\":{},\"ctx\":{\"error\":\"Illegal trailing comma before end of object\"}}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "two values",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{} {}"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",3],\"msg\":\"JSON decode error\",\"input\":{},\"ctx\":{\"error\":\"Extra data\"}}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "body that is not utf-8",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "é",
+    "encoding": "latin-1"
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 400,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":\"There was an error parsing the body\"}",
+    "statements": []
+   }
+  },
+  {
+   "name": "no content type",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\"}",
+    "headers": {}
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"model_attributes_type\",\"loc\":[\"body\"],\"msg\":\"Input should be a valid dictionary or object to extract fields from\",\"input\":\"{\\\"phase\\\": \\\"cloud\\\"}\"}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "other content type",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\"}",
+    "headers": {
+     "Content-Type": "text/plain"
+    }
+   },
+   "graph": [],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 422,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"detail\":[{\"type\":\"model_attributes_type\",\"loc\":[\"body\"],\"msg\":\"Input should be a valid dictionary or object to extract fields from\",\"input\":\"{\\\"phase\\\": \\\"cloud\\\"}\"}]}",
+    "statements": []
+   }
+  },
+  {
+   "name": "json subtype",
+   "request": {
+    "method": "POST",
+    "path": "/v1/skills:moc",
+    "body": "{\"phase\": \"cloud\"}",
+    "headers": {
+     "Content-Type": "Application/vnd.x+JSON; charset=utf-8"
+    }
+   },
+   "graph": [
+    []
+   ],
+   "expected": {
+    "proxy_requests": [],
+    "pauses": [],
+    "cache": {},
+    "status": 200,
+    "content_type": "application/json",
+    "allow": null,
+    "body": "{\"count\":0,\"mocs\":[]}",
+    "statements": [
+     {
+      "cypher": "MATCH (m:MoC)-[:BELONGS_TO_PHASE]->(:Phase {name: $phase}) RETURN m.name AS name,        coalesce(m.description, '') AS description,        coalesce(m.parent_phase, $phase) AS parent_phase ORDER BY name LIMIT $limit",
+      "params": {
+       "phase": "cloud",
+       "limit": 25
+      },
+      "access": "READ",
+      "timeout": 5.0
+     }
+    ]
+   }
+  }
+ ]
+}

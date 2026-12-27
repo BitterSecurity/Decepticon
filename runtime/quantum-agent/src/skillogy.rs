@@ -3,6 +3,7 @@
 
 pub mod builder;
 pub mod middleware;
+pub mod service;
 
 use std::sync::Arc;
 use std::time::Duration;
