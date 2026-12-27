@@ -1,0 +1,681 @@
+{
+ "cases": [
+  {
+   "name": "decepticon",
+   "role": "decepticon",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/decepticon/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n\n\n[Skillogy quick reference]\n- /skills/standard/decepticon/kill-chain-analysis/SKILL.md — Analyze supported attack paths\nThese are examples, not required startup calls. Use find_skill for other specialist knowledge.\nTo find a skill by objective, expand the objective into domain terms — find_skill(query=\"<tools, technique names, protocols, artefacts>\", subdomain=\"orchestration\"). Terms are matched and stemmed individually against each skill's curated trigger list, so you need the domain's vocabulary, not the corpus's. ATT&CK ids go in mitre_id, never in query.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "soundwave",
+   "role": "soundwave",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/soundwave/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n\n\n[Skillogy quick reference]\n- /skills/standard/soundwave/threat-profile/emulation/SKILL.md — Adversary emulation profiles\nThese are examples, not required startup calls. Use find_skill for other specialist knowledge.\nTo find a skill by objective, expand the objective into domain terms — find_skill(query=\"<tools, technique names, protocols, artefacts>\", subdomain=\"planning\"). Terms are matched and stemmed individually against each skill's curated trigger list, so you need the domain's vocabulary, not the corpus's. ATT&CK ids go in mitre_id, never in query.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "recon",
+   "role": "recon",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/recon/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n\n\n[Skillogy quick reference]\n- /skills/standard/recon/passive-recon/SKILL.md — Public-source reconnaissance\n- /skills/standard/recon/web-recon/SKILL.md — Web surface discovery\n- /skills/standard/recon/active-recon/SKILL.md — Bounded active reconnaissance\nThese are examples, not required startup calls. Use find_skill for other specialist knowledge.\nTo find a skill by objective, expand the objective into domain terms — find_skill(query=\"<tools, technique names, protocols, artefacts>\", subdomain=\"reconnaissance\"). Terms are matched and stemmed individually against each skill's curated trigger list, so you need the domain's vocabulary, not the corpus's. ATT&CK ids go in mitre_id, never in query.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exploit",
+   "role": "exploit",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/exploit/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n\n\n[Skillogy quick reference]\n- /skills/standard/exploit/web/SKILL.md — Web technique routing\n- /skills/standard/exploit/ad/SKILL.md — Active Directory exploitation\nThese are examples, not required startup calls. Use find_skill for other specialist knowledge.\nTo find a skill by objective, expand the objective into domain terms — find_skill(query=\"<tools, technique names, protocols, artefacts>\", subdomain=\"web-exploitation\"). Terms are matched and stemmed individually against each skill's curated trigger list, so you need the domain's vocabulary, not the corpus's. ATT&CK ids go in mitre_id, never in query.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "postexploit",
+   "role": "postexploit",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/postexploit/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "analyst",
+   "role": "analyst",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/analyst/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reverser",
+   "role": "reverser",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/reverser/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n\n\n[Skillogy quick reference]\n- /skills/standard/reverser/triage/SKILL.md — Binary triage\n- /skills/standard/reverser/ghidra/SKILL.md — Ghidra analysis\nThese are examples, not required startup calls. Use find_skill for other specialist knowledge.\nTo find a skill by objective, expand the objective into domain terms — find_skill(query=\"<tools, technique names, protocols, artefacts>\", subdomain=\"reverse-engineering\"). Terms are matched and stemmed individually against each skill's curated trigger list, so you need the domain's vocabulary, not the corpus's. ATT&CK ids go in mitre_id, never in query.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "contract_auditor",
+   "role": "contract_auditor",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/contracts/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "cloud_hunter",
+   "role": "cloud_hunter",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/cloud_hunter/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ad_operator",
+   "role": "ad_operator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/ad/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n\n\n[Skillogy quick reference]\n- /skills/standard/ad/netexec/SKILL.md — AD service assessment\n- /skills/standard/ad/adcs-esc1/SKILL.md — ADCS ESC1 validation\nThese are examples, not required startup calls. Use find_skill for other specialist knowledge.\nTo find a skill by objective, expand the objective into domain terms — find_skill(query=\"<tools, technique names, protocols, artefacts>\", subdomain=\"active-directory\"). Terms are matched and stemmed individually against each skill's curated trigger list, so you need the domain's vocabulary, not the corpus's. ATT&CK ids go in mitre_id, never in query.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "phisher",
+   "role": "phisher",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/phisher/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "mobile_operator",
+   "role": "mobile_operator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/mobile/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "wireless_operator",
+   "role": "wireless_operator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/wireless/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "osint_operator",
+   "role": "osint_operator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/osint/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "iot_operator",
+   "role": "iot_operator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/iot/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ics_operator",
+   "role": "ics_operator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/ics/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "forensicator",
+   "role": "forensicator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/dfir/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "supply_chain_operator",
+   "role": "supply_chain_operator",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/supply-chain/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "vulnresearch",
+   "role": "vulnresearch",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/plugins/vulnresearch/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "detector",
+   "role": "detector",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/plugins/detector/",
+    "/skills/standard/analyst/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "verifier",
+   "role": "verifier",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/plugins/verifier/",
+    "/skills/standard/analyst/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "finding_reporter",
+   "role": "finding_reporter",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/standard/finding_reporter/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "patcher",
+   "role": "patcher",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/plugins/patcher/",
+    "/skills/standard/analyst/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "scanner",
+   "role": "scanner",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/plugins/scanner/",
+    "/skills/standard/analyst/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "exploiter",
+   "role": "exploiter",
+   "system": "Base prompt.",
+   "sources": [
+    "/skills/plugins/exploiter/",
+    "/skills/standard/analyst/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "Base prompt."
+     },
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n"
+     }
+    ]
+   }
+  },
+  {
+   "name": "no system prompt",
+   "role": "recon",
+   "system": "",
+   "sources": [
+    "/skills/standard/recon/",
+    "/skills/shared/"
+   ],
+   "expected": {
+    "tools": [
+     "find_skill",
+     "load_skill",
+     "traverse"
+    ],
+    "system": [
+     {
+      "type": "text",
+      "text": "\n\n[Skillogy access]\nSkillogy is optional specialist knowledge for the current task. Engagement\nstartup, authorization, OPPLAN, finding rules, and role procedures come from\nthe system prompt and workflows. Do not retrieve a skill merely to start a run.\nContinue with the available instructions when no specialist skill is needed.\n\nGraph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,\ndescription, when_to_use, and body. They connect to Phase via IN_PHASE, Tag\nvia TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect\nto Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include\nREQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and\nCONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;\na relation never overrides the role's skill path allowlist.\n\nThree tools:\n  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)\n      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS\n      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).\n      `query` is a TERM search over name/description/when_to_use/tags: it is\n      split into terms matched independently, ranked by distinct-term hits.\n      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,\n      protocols, artefacts — instead of a prose sentence; function words are\n      ignored and terms are stemmed (\"kerberoast\" finds \"kerberoasting\"):\n        good: \"kerberoast kerberos TGS service ticket SPN\"\n        bad:  \"how do I steal credentials from the machine\"\n      ENGLISH ONLY — a query with no English words matches nothing and is\n      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique\n      nodes, not indexed text); pass it as `mitre_id`.\n      Returns matched_by per hit: [\"lexical\"], [\"semantic\"], both, or\n      [\"structured\"] (query was unusable; only filters applied).\n      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's\n      `description` and choose by fit, not by rank. Term-shaped queries rank\n      far better than described-objective prose. Re-query with different\n      terms or `traverse` from the closest hit if nothing fits.\n  • load_skill(name_or_path)\n      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical\n      '/skills/.../SKILL.md' path.\n  • traverse(from_path, edge_types?, depth=2)\n      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,\n      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.\n\nWorkflow: find_skill to narrow candidates → load_skill on the chosen match.\nUse traverse for \"what is related to this skill\" questions.\n\n\n[Skillogy quick reference]\n- /skills/standard/recon/passive-recon/SKILL.md — Public-source reconnaissance\n- /skills/standard/recon/web-recon/SKILL.md — Web surface discovery\n- /skills/standard/recon/active-recon/SKILL.md — Bounded active reconnaissance\nThese are examples, not required startup calls. Use find_skill for other specialist knowledge.\nTo find a skill by objective, expand the objective into domain terms — find_skill(query=\"<tools, technique names, protocols, artefacts>\", subdomain=\"reconnaissance\"). Terms are matched and stemmed individually against each skill's curated trigger list, so you need the domain's vocabulary, not the corpus's. ATT&CK ids go in mitre_id, never in query.\n"
+     }
+    ]
+   }
+  }
+ ]
+}

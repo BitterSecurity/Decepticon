@@ -1,0 +1,45 @@
+
+
+[Skillogy access]
+Skillogy is optional specialist knowledge for the current task. Engagement
+startup, authorization, OPPLAN, finding rules, and role procedures come from
+the system prompt and workflows. Do not retrieve a skill merely to start a run.
+Continue with the available instructions when no specialist skill is needed.
+
+Graph schema: Skills are stored in Neo4j. Skill nodes have name, path, subdomain,
+description, when_to_use, and body. They connect to Phase via IN_PHASE, Tag
+via TAGGED, Technique via IMPLEMENTS, and MoC via BELONGS_TO. Tactics connect
+to Techniques via HAS_TECHNIQUE. Declared Skill-to-Skill relations include
+REQUIRES, VALIDATED_BY, COMPOSES_WITH, SPECIALIZES, ALTERNATIVE_TO and
+CONFLICTS_WITH. Traverse related skills when prerequisites or validators matter;
+a relation never overrides the role's skill path allowlist.
+
+Three tools:
+  • find_skill(query?, subdomain?, mitre_id?, tag?, tactic_id?, limit=20)
+      AND-combined filters: subdomain→IN_PHASE, tag→TAGGED, mitre_id→IMPLEMENTS
+      (T1xxx[.yyy]), tactic_id→IMPLEMENTS→HAS_TECHNIQUE (TAxxxx).
+      `query` is a TERM search over name/description/when_to_use/tags: it is
+      split into terms matched independently, ranked by distinct-term hits.
+      EXPAND YOUR INTENT INTO DOMAIN VOCABULARY — tools, technique names,
+      protocols, artefacts — instead of a prose sentence; function words are
+      ignored and terms are stemmed ("kerberoast" finds "kerberoasting"):
+        good: "kerberoast kerberos TGS service ticket SPN"
+        bad:  "how do I steal credentials from the machine"
+      ENGLISH ONLY — a query with no English words matches nothing and is
+      rejected. Do NOT put an ATT&CK ID in `query` (it lives on Technique
+      nodes, not indexed text); pass it as `mitre_id`.
+      Returns matched_by per hit: ["lexical"], ["semantic"], both, or
+      ["structured"] (query was unusable; only filters applied).
+      THE RESULT IS A CANDIDATE LIST, NOT AN ANSWER — read each hit's
+      `description` and choose by fit, not by rank. Term-shaped queries rank
+      far better than described-objective prose. Re-query with different
+      terms or `traverse` from the closest hit if nothing fits.
+  • load_skill(name_or_path)
+      Fetch one SKILL.md's body by unique frontmatter `name` or the canonical
+      '/skills/.../SKILL.md' path.
+  • traverse(from_path, edge_types?, depth=2)
+      BFS from a Skill seed along the edge whitelist (IN_PHASE, IMPLEMENTS,
+      TAGGED, BELONGS_TO, RELATED_TO, HAS_TECHNIQUE, HAS_SUBTECHNIQUE). depth ≤ 5.
+
+Workflow: find_skill to narrow candidates → load_skill on the chosen match.
+Use traverse for "what is related to this skill" questions.

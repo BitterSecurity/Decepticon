@@ -1,9 +1,8 @@
-//! `find_skill` and `traverse` over the Skillogy REST service.
-//!
-//! `skills.rs` keeps the catalog and `load_skill` on the filesystem. The graph
-//! search itself runs in the Skillogy service, which stays Python.
+//! The Skillogy skill graph: its builder, its REST service, and the agent tools
+//! that use the service.
 
 pub mod builder;
+pub mod middleware;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -66,8 +65,12 @@ impl SkillogyClient {
         Self::new(&url, std::env::var("DECEPTICON_SKILLOGY_API_KEY").ok())
     }
 
-    /// Posts one query and gives the list under `key`; a 404 gives none.
-    async fn list(&self, path: &str, payload: &Value, key: &str) -> Result<Vec<Value>, Raised> {
+    /// Posts one query and gives the reply object; a 404 gives nothing.
+    async fn post(
+        &self,
+        path: &str,
+        payload: &Value,
+    ) -> Result<Option<Map<String, Value>>, Raised> {
         let mut request = self.http.post(format!("{}{path}", self.base)).json(payload);
         if let Some(api_key) = &self.api_key {
             request = request.bearer_auth(api_key);
@@ -84,9 +87,15 @@ impl SkillogyClient {
                 ));
             }
             object(&parse(&body)?)?;
-            return Ok(Vec::new());
+            return Ok(None);
         }
-        match object(&parse(&body)?)?.get(key) {
+        object(&parse(&body)?).cloned().map(Some)
+    }
+
+    /// The list under `key` of the reply; a 404 gives none.
+    async fn list(&self, path: &str, payload: &Value, key: &str) -> Result<Vec<Value>, Raised> {
+        let reply = self.post(path, payload).await?;
+        match reply.as_ref().and_then(|reply| reply.get(key)) {
             Some(rows) if truthy(rows) => rows_of(rows),
             _ => Ok(Vec::new()),
         }
@@ -235,13 +244,8 @@ async fn walk(
     )
 }
 
-/// `find_skill` and `traverse` limited to the skills a role may see.
-pub fn tools_for_role(role: &str) -> Result<Vec<ToolRef>, Fail> {
-    let scope = SkillScope::new(crate::skills::sources_for_role(role)?, role)?;
-    Ok(tools(SkillogyClient::from_env()?, scope))
-}
-
-pub fn tools(client: SkillogyClient, scope: SkillScope) -> Vec<ToolRef> {
+/// `find_skill` and `traverse` limited to `scope`.
+fn tools(client: SkillogyClient, scope: SkillScope) -> Vec<ToolRef> {
     let bound = Arc::new((client, scope));
     let optional = json!({"anyOf": [{"type": "string"}, {"type": "null"}], "default": null});
     let find_bound = bound.clone();

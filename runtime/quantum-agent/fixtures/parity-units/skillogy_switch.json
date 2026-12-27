@@ -1,0 +1,130 @@
+{
+ "cases": [
+  {
+   "name": "unset",
+   "env": {},
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "blank",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "  "
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "use '1'",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "1"
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "use 'true'",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "true"
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "use ' YES '",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": " YES "
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "use 'on'",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "on"
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "use 'x'",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "x"
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "use '0'",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "0"
+   },
+   "expected": {
+    "enabled": false
+   }
+  },
+  {
+   "name": "use 'false'",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "false"
+   },
+   "expected": {
+    "enabled": false
+   }
+  },
+  {
+   "name": "use ' No '",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": " No "
+   },
+   "expected": {
+    "enabled": false
+   }
+  },
+  {
+   "name": "use 'OFF'",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "OFF"
+   },
+   "expected": {
+    "enabled": false
+   }
+  },
+  {
+   "name": "backend",
+   "env": {
+    "DECEPTICON_SKILL_BACKEND": " Skillogy_Brain "
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "backend wins",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "0",
+    "DECEPTICON_SKILL_BACKEND": "skillogy_brain"
+   },
+   "expected": {
+    "enabled": true
+   }
+  },
+  {
+   "name": "other backend",
+   "env": {
+    "DECEPTICON_USE_SKILLOGY": "0",
+    "DECEPTICON_SKILL_BACKEND": "filesystem"
+   },
+   "expected": {
+    "enabled": false
+   }
+  }
+ ]
+}

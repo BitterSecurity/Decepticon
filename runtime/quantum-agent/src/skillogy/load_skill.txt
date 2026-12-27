@@ -1,0 +1,10 @@
+Fetch one SKILL.md's body from the skillogy graph.
+
+Accepts either a unique frontmatter ``name`` (e.g. 'kerberoasting')
+or the canonical ``/skills/.../SKILL.md`` path. Returns the skill
+BODY with a minimal name/path header — the other node properties
+(subdomain, when_to_use, tags, MITRE/aatmf, allowed_tools …) exist to
+FIND the skill via ``find_skill``; once it is loaded the agent only
+needs the content, so they are omitted to keep the reading context
+lean. Mirrors the filesystem ``load_skill`` (which strips frontmatter
+and returns the body) so both backends read identically.

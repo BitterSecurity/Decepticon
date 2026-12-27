@@ -3,8 +3,8 @@
   "state_contract_version": "sha256:2b8ac5853fed3fb00eb375dff22d9da2b0e931a8c448aca77fafa8fd705fd996",
   "prompt_revision": "sha256:0d00e748acc62d3000880d4092fd87879fb9aa153c8d91763e4f1b637cd3590c",
   "tool_contract_revision": "sha256:3ea6f6a05a69241190167eea607698b00f1ad7955077848b4f75cbbd482fe537",
-  "middleware_revision": "sha256:12c8e61b464aada820cc275778798096ad25d2e62f61bacc5d15424d6b4c54f0",
+  "middleware_revision": "sha256:46411271adf0ab0ff15b5a0a0a604cbe30ca82efa2202e882a2224547caf0beb",
   "role_roster_revision": "sha256:b9538603c184763245da269ec5dc189ad07aeb558cb220ed946b57774df9c39a",
   "quantum_api_contract_version": "0.0.1@sha256:d454961626ba13fa744dcd53f96355965cb4865326660ecc0861bd4c9de212ea",
-  "observation_policy_revision": "sha256:7fda734f20b2a8aeecb48056bb88a6f9d75dfecedcc12c62c1bd2cda8beb6c10"
+  "observation_policy_revision": "sha256:e9d1936a79326bddeff41607c4a5297bcd03e3a8051f41c85bc3a67db738a24b"
 }
