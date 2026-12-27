@@ -34,6 +34,7 @@ const (
 
 var (
 	findPythonCheckpointStore  = locatePythonCheckpointStore
+	probePythonVolume          = dockerVolumeHasPythonStore
 	migratePythonCheckpoints   = migratePythonCheckpointsLive
 	askPythonCheckpointConsent = askPythonCheckpointConsentLive
 )
@@ -42,19 +43,19 @@ func applyPythonCheckpointMigrateConsent(c *Ctx) (string, error) {
 	if c.Acked(PythonCheckpointMigratedID) || c.Acked(PythonCheckpointDeclinedID) {
 		return "", nil
 	}
-	store, ok := findPythonCheckpointStore(c)
-	if !ok {
+	store, err := findPythonCheckpointStore(c)
+	if err != nil {
+		return "", err
+	}
+	if store == "" {
 		return "", nil
 	}
 	if !c.IsTTY {
-		return "", nil
-	}
-	if _, err := pythonCheckpointMigrateBin(); err != nil {
-		return err.Error(), nil
+		return "", fmt.Errorf("run decepticon migrate in an interactive terminal")
 	}
 	yes, err := askPythonCheckpointConsent()
 	if err != nil {
-		return "", nil
+		return "", fmt.Errorf("Python checkpoint migration choice: %w", err)
 	}
 	if !yes {
 		if err := c.ack(PythonCheckpointDeclinedID); err != nil {
@@ -71,55 +72,130 @@ func applyPythonCheckpointMigrateConsent(c *Ctx) (string, error) {
 	return "Migrated Python checkpoints into Postgres. Originals were not modified. Resume remains unsupported.", nil
 }
 
+// RequirePythonCheckpointDecision keeps an old install from opening an empty
+// Quantum history before its operator has handled the legacy store.
+func RequirePythonCheckpointDecision(env map[string]string) error {
+	c := newCtx(env)
+	if c.Acked(PythonCheckpointMigratedID) || c.Acked(PythonCheckpointDeclinedID) {
+		return nil
+	}
+	store, err := findPythonCheckpointStore(c)
+	if err != nil {
+		return err
+	}
+	if store != "" {
+		return fmt.Errorf("existing Python checkpoints need an upgrade choice; run decepticon migrate")
+	}
+	return nil
+}
+
+// RunPythonCheckpointMigration makes the one-time upgrade an explicit launcher
+// command. The source remains untouched, including when migration fails.
+func RunPythonCheckpointMigration(env map[string]string) (string, error) {
+	return applyPythonCheckpointMigrateConsent(newCtx(env))
+}
+
 func askPythonCheckpointConsentLive() (bool, error) {
 	yes := false
 	err := ui.RunField(huh.NewConfirm().Title(pythonCheckpointConsentTitle).Description(pythonCheckpointConsentBlurb).Affirmative("Yes, migrate").Negative("No, start fresh").Value(&yes))
 	return yes, err
 }
 
-func locatePythonCheckpointStore(c *Ctx) (string, bool) {
+func locatePythonCheckpointStore(c *Ctx) (string, error) {
 	if override := strings.TrimSpace(os.Getenv(pythonCheckpointSourceEnv)); override != "" {
-		dir, ok := resolvePythonStore(override)
-		return dir, ok
+		return resolvePythonStore(override)
 	}
 	for _, candidate := range []string{filepath.Join(c.Home, ".langgraph_api"), filepath.Join(c.Home, "langgraph_data"), filepath.Join(c.Home, "python-checkpoint-migrate", "source")} {
-		if dir, ok := resolvePythonStore(candidate); ok {
-			return dir, true
+		dir, err := resolvePythonStore(candidate)
+		if err != nil || dir != "" {
+			return dir, err
 		}
 	}
 	volume := infracontrol.ComposeProjectName() + "_langgraph_data"
-	if dockerVolumeHasPythonStore(volume) {
-		return "volume:" + volume, true
+	found, err := probePythonVolume(volume)
+	if err != nil {
+		return "", err
 	}
-	return "", false
+	if found {
+		return "volume:" + volume, nil
+	}
+	return "", nil
 }
 
-func resolvePythonStore(path string) (string, bool) {
-	if looksLikePythonStore(path) {
-		return path, true
+func resolvePythonStore(path string) (string, error) {
+	found, err := looksLikePythonStore(path)
+	if err != nil || found {
+		return path, err
 	}
 	nested := filepath.Join(path, ".langgraph_api")
-	if looksLikePythonStore(nested) {
-		return nested, true
+	found, err = looksLikePythonStore(nested)
+	if err != nil || found {
+		return nested, err
 	}
-	return "", false
+	return "", nil
 }
 
-func looksLikePythonStore(dir string) bool {
-	if _, err := os.Stat(filepath.Join(dir, pythonStoreOpsFile)); err != nil {
-		return false
+func looksLikePythonStore(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("read Python checkpoint store %s: %w", dir, err)
 	}
-	matches, err := filepath.Glob(filepath.Join(dir, ".langgraph_checkpoint.*.pckl"))
-	return err == nil && len(matches) > 0
+	ops, shard := false, false
+	for _, entry := range entries {
+		name := entry.Name()
+		if name == pythonStoreOpsFile {
+			ops = true
+		}
+		if strings.HasPrefix(name, ".langgraph_checkpoint.") && strings.HasSuffix(name, ".pckl") {
+			shard = true
+		}
+	}
+	if ops != shard {
+		return false, fmt.Errorf("incomplete Python checkpoint store %s", dir)
+	}
+	return ops, nil
 }
 
-func dockerVolumeHasPythonStore(volume string) bool {
+func dockerVolumeHasPythonStore(volume string) (bool, error) {
 	engine := containerEngine()
-	if engine == "" || exec.Command(engine, "volume", "inspect", volume).Run() != nil {
-		return false
+	if engine == "" {
+		return false, fmt.Errorf("cannot inspect Python checkpoint volume: container runtime unavailable")
 	}
-	return exec.Command(engine, "run", "--rm", "-v", volume+":/store:ro", "alpine:3.20", "sh", "-c",
-		`for d in /store /store/.langgraph_api; do test -f "$d/.langgraph_ops.pckl" || continue; set -- "$d"/.langgraph_checkpoint.*.pckl; test -f "$1" && exit 0; done; exit 1`).Run() == nil
+	return inspectPythonVolume(engine, volume)
+}
+
+func inspectPythonVolume(engine, volume string) (bool, error) {
+	out, err := exec.Command(engine, "volume", "ls", "--filter", "name="+volume, "--format", "{{.Name}}").CombinedOutput()
+	if err != nil {
+		return false, fmt.Errorf("inspect Python checkpoint volume: %w", err)
+	}
+	foundVolume := false
+	for _, name := range strings.Fields(string(out)) {
+		if name == volume {
+			foundVolume = true
+		}
+	}
+	if !foundVolume {
+		return false, nil
+	}
+	out, err = exec.Command(engine, "run", "--rm", "-v", volume+":/store:ro", "alpine:3.20", "sh", "-c",
+		`for d in /store /store/.langgraph_api; do ops=0; shard=0; test -f "$d/.langgraph_ops.pckl" && ops=1; set -- "$d"/.langgraph_checkpoint.*.pckl; test -f "$1" && shard=1; if [ "$ops" = 1 ] && [ "$shard" = 1 ]; then echo found; exit 0; fi; if [ "$ops" != "$shard" ]; then echo incomplete; exit 0; fi; done; echo absent`).CombinedOutput()
+	if err != nil {
+		return false, fmt.Errorf("read Python checkpoint volume: %w", err)
+	}
+	switch strings.TrimSpace(string(out)) {
+	case "found":
+		return true, nil
+	case "absent":
+		return false, nil
+	case "incomplete":
+		return false, fmt.Errorf("incomplete Python checkpoint volume %s", volume)
+	default:
+		return false, fmt.Errorf("unexpected Python checkpoint volume inspection result")
+	}
 }
 
 func copyDockerVolume(volume, dest string) error {
@@ -142,19 +218,15 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err != nil {
 		return err
 	}
-	bin, err := pythonCheckpointMigrateBin()
-	if err != nil {
-		return err
-	}
 	target, err := prepareQuantumTarget(c)
 	if err != nil {
 		return err
 	}
 	restore := leaveStoreCwd()
 	defer restore()
-	out, runErr := exec.Command(bin, "migrate", hostStore, target).CombinedOutput()
+	out, runErr := runPythonCheckpointMigrate(c, hostStore, target)
 	fail := runErr
-	if fail == nil && !looksLikePythonStore(hostStore) {
+	if found, checkErr := looksLikePythonStore(hostStore); fail == nil && (checkErr != nil || !found) {
 		fail = fmt.Errorf("python checkpoint source disappeared during migrate")
 	}
 	if fail == nil {
@@ -176,8 +248,11 @@ func materializePythonStore(c *Ctx, store string) (string, error) {
 		}
 		store = dest
 	}
-	dir, ok := resolvePythonStore(store)
-	if !ok {
+	dir, err := resolvePythonStore(store)
+	if err != nil {
+		return "", err
+	}
+	if dir == "" {
 		return "", fmt.Errorf("SOURCE is not a stopped .langgraph_api store")
 	}
 	return dir, nil
@@ -201,6 +276,55 @@ func pythonCheckpointMigrateBin() (string, error) {
 		}
 	}
 	return "", missing
+}
+
+func runPythonCheckpointMigrate(c *Ctx, source, target string) ([]byte, error) {
+	if strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "" {
+		bin, err := pythonCheckpointMigrateBin()
+		if err != nil {
+			return nil, err
+		}
+		return exec.Command(bin, "migrate", source, target).CombinedOutput()
+	}
+	cmd, err := checkpointContainerCommand(c, source, target)
+	if err != nil {
+		return nil, err
+	}
+	return cmd.CombinedOutput()
+}
+
+func checkpointContainerCommand(c *Ctx, source, target string) (*exec.Cmd, error) {
+	engine := containerEngine()
+	if engine == "" {
+		return nil, fmt.Errorf("container runtime is required for Python checkpoint migration")
+	}
+	args, err := checkpointContainerArgs(c, source, target)
+	if err != nil {
+		return nil, err
+	}
+	return exec.Command(engine, args...), nil
+}
+
+func checkpointContainerArgs(c *Ctx, source, target string) ([]string, error) {
+	absSource, err := filepath.Abs(source)
+	if err != nil {
+		return nil, err
+	}
+	uri, err := url.Parse(target)
+	if err != nil || uri.Scheme != "postgresql" {
+		return nil, fmt.Errorf("invalid Quantum Postgres target")
+	}
+	uri.Host = "127.0.0.1:5432"
+	postgres := "decepticon"
+	if stack := infracontrol.StackName(); stack != "" {
+		postgres += "-" + stack
+	}
+	postgres += "-postgres"
+	version := strings.TrimPrefix(config.Get(c.Env, "DECEPTICON_VERSION", "latest"), "v")
+	image := "ghcr.io/bittersecurity/decepticon-quantum-agent:" + version
+	return []string{"run", "--rm", "--network", "container:" + postgres,
+		"--user", "0:0", "--mount", "type=bind,src=" + absSource + ",dst=/source,readonly",
+		"--entrypoint", "python_checkpoint_migrate", image, "migrate", "/source", uri.String()}, nil
 }
 
 func prepareQuantumTarget(c *Ctx) (string, error) {

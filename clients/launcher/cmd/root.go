@@ -37,6 +37,7 @@ Manage the stack and installation:
   decepticon logs langgraph         Follow the agent service logs
   decepticon doctor                 Diagnose the installation (--json for CI)
   decepticon update                 Check for updates and apply them
+  decepticon migrate                Move existing Python checkpoints to Quantum
   decepticon stop                   Stop all services (a CLI exit keeps them
                                     running so the next start is fast)
 

@@ -71,6 +71,11 @@ var (
 // registered steps. env is the already-loaded .env map; steps may mutate
 // it so the rest of `start` sees post-migration values.
 func RunAll(env map[string]string) {
+	c := newCtx(env)
+	Run(c, Registry())
+}
+
+func newCtx(env map[string]string) *Ctx {
 	home := config.DecepticonHome()
 	c := &Ctx{
 		EnvPath: config.EnvPath(),
@@ -80,7 +85,7 @@ func RunAll(env map[string]string) {
 		ackPath: filepath.Join(home, ackFileName),
 	}
 	c.loadAcks()
-	Run(c, Registry())
+	return c
 }
 
 // Run applies steps in order against c. Errors are surfaced as warnings

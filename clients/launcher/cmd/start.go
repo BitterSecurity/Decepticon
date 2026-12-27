@@ -236,6 +236,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// interactive re-consent prompts (deferred on non-TTY). New steps plug
 	// into internal/migrate.Registry — no wiring needed here.
 	migrate.RunAll(env)
+	if err := migrate.RequirePythonCheckpointDecision(env); err != nil {
+		return err
+	}
 
 	if desktopRuntime == nil {
 		if err := config.ValidateAuth(env); err != nil {

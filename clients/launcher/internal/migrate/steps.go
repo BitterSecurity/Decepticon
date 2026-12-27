@@ -58,12 +58,6 @@ func Registry() []Step {
 			Apply:       applyNeutralizeStockLocalPlaceholders,
 		},
 		{
-			ID:          PythonCheckpointMigratedID,
-			Description: "Ask whether to migrate an existing Python checkpoint store into Quantum Postgres",
-			Interactive: false,
-			Apply:       applyPythonCheckpointMigrateConsent,
-		},
-		{
 			ID:          "telemetry-consent-hold",
 			Description: "Stop sharing until a basic user can be asked about message text",
 			Interactive: false,

@@ -508,11 +508,8 @@ func swapPythonCheckpointHooks(t *testing.T, store string, migrateErr error) (as
 	restoreFind := findPythonCheckpointStore
 	restoreMigrate := migratePythonCheckpoints
 	restoreAsk := askPythonCheckpointConsent
-	findPythonCheckpointStore = func(_ *Ctx) (string, bool) {
-		if store == "" {
-			return "", false
-		}
-		return store, true
+	findPythonCheckpointStore = func(_ *Ctx) (string, error) {
+		return store, nil
 	}
 	migratePythonCheckpoints = func(_ *Ctx, got string) error {
 		*migrated++
@@ -548,32 +545,40 @@ func TestPythonCheckpointConsent_NoStoreDoesNotAsk(t *testing.T) {
 	}
 }
 
-func TestPythonCheckpointConsent_MissingBinaryDoesNotAsk(t *testing.T) {
+func TestPythonCheckpointExplicitBinaryOverrideFailsIfMissing(t *testing.T) {
 	c := newTestCtx(t, map[string]string{}, true)
-	store := seedPythonStore(t, c.Home)
-	asked, migrated := swapPythonCheckpointHooks(t, store, nil)
 	t.Setenv(pythonCheckpointBinEnv, filepath.Join(t.TempDir(), "missing-python-checkpoint-migrate"))
-	note, err := applyPythonCheckpointMigrateConsent(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(note, "not installed") {
-		t.Fatalf("note = %q", note)
-	}
-	if *asked || *migrated != 0 {
-		t.Fatalf("asked=%v migrated=%d", *asked, *migrated)
-	}
-	if c.Acked(PythonCheckpointDeclinedID) || c.Acked(PythonCheckpointMigratedID) {
-		t.Fatal("missing binary recorded a consent ack")
+	if _, err := runPythonCheckpointMigrate(c, c.Home, "postgresql://test@127.0.0.1:5432/decepticon_quantum"); err == nil || !strings.Contains(err.Error(), "not installed") {
+		t.Fatalf("missing binary = %v", err)
 	}
 }
 
-func TestPythonCheckpointConsent_NonTTYDefers(t *testing.T) {
+func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
+	t.Setenv("DECEPTICON_STACK_NAME", "migration-test")
+	c := newTestCtx(t, map[string]string{"DECEPTICON_VERSION": "3.0.0-rc.1"}, true)
+	args, err := checkpointContainerArgs(c, c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(args, " ")
+	for _, want := range []string{
+		"--network container:decepticon-migration-test-postgres",
+		"type=bind,src=" + c.Home + ",dst=/source,readonly",
+		"ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1",
+		"migrate /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("container command missing %q: %s", want, joined)
+		}
+	}
+}
+
+func TestPythonCheckpointConsent_NonTTYRequiresCommand(t *testing.T) {
 	c := newTestCtx(t, map[string]string{}, false)
 	store := seedPythonStore(t, c.Home)
 	asked, migrated := swapPythonCheckpointHooks(t, store, nil)
-	if _, err := applyPythonCheckpointMigrateConsent(c); err != nil {
-		t.Fatal(err)
+	if _, err := applyPythonCheckpointMigrateConsent(c); err == nil || !strings.Contains(err.Error(), "decepticon migrate") {
+		t.Fatalf("non-TTY migrate = %v", err)
 	}
 	if *asked || *migrated != 0 {
 		t.Fatalf("non-TTY asked=%v migrated=%d", *asked, *migrated)
@@ -674,8 +679,8 @@ func TestPythonCheckpointConsent_AbortDoesNotAck(t *testing.T) {
 		return false, os.ErrClosed
 	}
 	note, err := applyPythonCheckpointMigrateConsent(c)
-	if err != nil || note != "" {
-		t.Fatalf("abort = (%q, %v), want skip", note, err)
+	if err == nil || note != "" {
+		t.Fatalf("abort = (%q, %v), want error", note, err)
 	}
 	if !*asked || *migrated != 0 {
 		t.Fatalf("asked=%v migrated=%d", *asked, *migrated)
@@ -729,19 +734,19 @@ func samePath(t *testing.T, a, b string) bool {
 
 func TestLooksLikePythonStore(t *testing.T) {
 	home := t.TempDir()
-	if looksLikePythonStore(home) {
+	if found, err := looksLikePythonStore(home); err != nil || found {
 		t.Fatal("empty dir counted as a store")
 	}
 	store := seedPythonStore(t, home)
-	if !looksLikePythonStore(store) {
+	if found, err := looksLikePythonStore(store); err != nil || !found {
 		t.Fatal("seeded store was not detected")
 	}
-	if dir, ok := resolvePythonStore(home); !ok || dir != store {
-		t.Fatalf("parent resolve = (%q, %v)", dir, ok)
+	if dir, err := resolvePythonStore(home); err != nil || dir != store {
+		t.Fatalf("parent resolve = (%q, %v)", dir, err)
 	}
 }
 
-func TestRunAll_PythonCheckpointConsentOnRealRegistry(t *testing.T) {
+func TestPythonCheckpointCommandClearsStartGate(t *testing.T) {
 	home := t.TempDir()
 	envPath := filepath.Join(home, ".env")
 	if err := os.WriteFile(envPath, []byte("DECEPTICON_TELEMETRY=off\n"), 0o600); err != nil {
@@ -788,30 +793,96 @@ func TestRunAll_PythonCheckpointConsentOnRealRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	RunAll(env)
+	if err := RequirePythonCheckpointDecision(env); err == nil || !strings.Contains(err.Error(), "decepticon migrate") {
+		t.Fatalf("start gate = %v", err)
+	}
+	if _, err := RunPythonCheckpointMigration(env); err != nil {
+		t.Fatal(err)
+	}
 	if !asked {
-		t.Fatal("RunAll did not ask to migrate the Python store")
+		t.Fatal("migrate command did not ask about the Python store")
 	}
 	if migrated != 0 {
 		t.Fatal("No still invoked migrate")
 	}
 	if !ackRecorded(t, home, PythonCheckpointDeclinedID) {
-		t.Fatal("RunAll did not record the decline")
+		t.Fatal("migrate command did not record the decline")
+	}
+	if err := RequirePythonCheckpointDecision(env); err != nil {
+		t.Fatalf("start after explicit choice: %v", err)
 	}
 }
 
-func TestRegistryIncludesPythonCheckpointConsent(t *testing.T) {
-	found := false
+func TestFreshInstallHasNoPythonCheckpointStartGate(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv("DECEPTICON_STACK_NAME", "fresh-gate-test")
+	t.Setenv("DECEPTICON_PYTHON_CHECKPOINT_SOURCE", filepath.Join(home, "missing"))
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
+		t.Fatalf("fresh install blocked: %v", err)
+	}
+}
+
+func TestUnreadablePythonStoreBlocksStartAndMigrate(t *testing.T) {
+	home := t.TempDir()
+	loop := filepath.Join(home, "loop")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, loop)
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start accepted an unreadable Python store")
+	}
+	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil {
+		t.Fatal("migrate treated an unreadable Python store as absent")
+	}
+}
+
+func TestIncompletePythonStoreBlocksStart(t *testing.T) {
+	home := t.TempDir()
+	store := filepath.Join(home, ".langgraph_api")
+	if err := os.Mkdir(store, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(store, pythonStoreOpsFile), []byte("synthetic"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, store)
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start treated an incomplete Python store as absent")
+	}
+}
+
+func TestPythonVolumeProbeFailureBlocksStart(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	t.Setenv(pythonCheckpointSourceEnv, "")
+	old := probePythonVolume
+	probePythonVolume = func(string) (bool, error) { return false, os.ErrPermission }
+	t.Cleanup(func() { probePythonVolume = old })
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil {
+		t.Fatal("start treated a failed volume inspection as no store")
+	}
+}
+
+func TestFailedDockerVolumeListIsNotAbsence(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "fake-docker")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	found, err := inspectPythonVolume(bin, "synthetic")
+	if err == nil || found {
+		t.Fatalf("failed Docker probe = (%v, %v), want error", found, err)
+	}
+}
+
+func TestRegistryDoesNotMigratePythonCheckpointsOnStart(t *testing.T) {
 	for _, step := range Registry() {
 		if step.ID == PythonCheckpointMigratedID {
-			found = true
-			if step.Interactive {
-				t.Fatal("consent step must run on every start so a missing store is not acked")
-			}
+			t.Fatal("Python checkpoint migration must require the explicit migrate command")
 		}
-	}
-	if !found {
-		t.Fatal("Registry is missing the Python checkpoint consent step")
 	}
 }
 
