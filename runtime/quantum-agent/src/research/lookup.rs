@@ -3,6 +3,9 @@
 #[path = "bhce_status.rs"]
 pub mod bhce_status;
 
+#[path = "bhce_cypher.rs"]
+pub mod bhce_cypher;
+
 use std::path::{Component, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
