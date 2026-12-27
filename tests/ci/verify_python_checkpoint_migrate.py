@@ -472,11 +472,17 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         )
         self.assertTrue(assistant_id)
         self.assertEqual(
-            psql(db_uri(self.dst), f"SELECT count(*) FROM lgs_assistant WHERE assistant_id='{assistant_id}'"),
+            psql(
+                db_uri(self.dst),
+                f"SELECT count(*) FROM lgs_assistant WHERE assistant_id='{assistant_id}'",
+            ),
             "1",
         )
         self.assertEqual(
-            psql(db_uri(self.dst), f"SELECT count(*) FROM lgs_assistant_version WHERE assistant_id='{assistant_id}'"),
+            psql(
+                db_uri(self.dst),
+                f"SELECT count(*) FROM lgs_assistant_version WHERE assistant_id='{assistant_id}'",
+            ),
             "2",
         )
         psql(
@@ -507,7 +513,11 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             ("custom_non_json", ".langgraph_ops.pckl", "non-JSON config"),
             ("custom_missing_version", ".langgraph_ops.pckl", "version history is incomplete"),
             ("custom_v5", ".langgraph_ops.pckl", "not a v2 auto-created UUIDv4"),
-            ("unsupported_custom_graph", ".langgraph_ops.pckl", "malformed or duplicate custom assistant"),
+            (
+                "unsupported_custom_graph",
+                ".langgraph_ops.pckl",
+                "malformed or duplicate custom assistant",
+            ),
             ("modified_default", ".langgraph_ops.pckl", "system seed"),
             ("modified_version", ".langgraph_ops.pckl", "system seed"),
             ("cron", ".langgraph_ops.pckl", "ops crons"),
