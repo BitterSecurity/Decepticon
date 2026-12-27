@@ -1,5 +1,8 @@
 # Versioned change tracking
 
+For PR and issue work, inspect the full diff, discussion, review comments, and
+verification evidence. Trace the root cause before declaring a fix complete.
+
 The user reported GitHub Actions account billing/spending limits and requires
 local verification. Run applicable checks locally and record actual results and
 limitations. Inspect exact-head hosted checks when available; claim CI success
