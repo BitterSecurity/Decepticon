@@ -15,7 +15,7 @@ use quantum_agent_checkpoint::base::{Checkpoint, CheckpointConfig, Saver};
 use quantum_agent_checkpoint::indexmap::IndexMap;
 use quantum_agent_checkpoint::serde::Typed;
 use quantum_agent_checkpoint_postgres::{PgSaver, PostgresStore};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -91,7 +91,8 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,migrate} SOURCE [TARGET]";
+const USAGE: &str =
+    "usage: python_checkpoint_migrate [-h] {inspect,migrate,verify} SOURCE [TARGET]";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -135,6 +136,7 @@ const QUANTUM_KEYS: &[&str] = &[
 enum Action {
     Inspect(OsString),
     Migrate(OsString, OsString),
+    Verify(OsString, OsString),
 }
 
 struct SourceStore {
@@ -142,6 +144,7 @@ struct SourceStore {
     files: Vec<SourceFile>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 struct SourceFile {
     name: String,
     bytes: u64,
@@ -240,6 +243,7 @@ fn parse_args() -> Result<Option<Action>, String> {
     match operands.as_slice() {
         [a, s] if a == "inspect" => Ok(Some(Action::Inspect(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
+        [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
         [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
         [a, ..] => Err(format!("invalid operands for {a:?}")),
     }
@@ -255,6 +259,7 @@ fn run(action: Action) -> io::Result<()> {
     match action {
         Action::Inspect(source) => inspect(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
+        Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
     }
 }
 
@@ -334,6 +339,8 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
     }
+    verify_target(target, &decoded)?;
+    write_receipt(target, &store.files)?;
     let mut readable = 0usize;
     let mut empty = 0usize;
     let mut unsupported = 0usize;
@@ -355,6 +362,111 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     println!("default Compose not switched");
     println!("resume uses Quantum POST /threads/{{thread_id}}/runs");
     Ok(())
+}
+
+fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
+    let store = open_source(source)?;
+    refuse_missing(&store)?;
+    refuse_live(&store)?;
+    let recorded = read_receipt(target)?;
+    if recorded != store.files {
+        return Err(io::Error::other("SOURCE differs from migration receipt"));
+    }
+    let work = WorkDir::create()?;
+    copy_store(&store.dir, &work.source)?;
+    if open_source(&store.dir)?.files != recorded {
+        return Err(io::Error::other("SOURCE changed during verification"));
+    }
+    let decoded = decode_copy(&work)?;
+    verify_target(target, &decoded)?;
+    if open_source(&store.dir)?.files != recorded {
+        return Err(io::Error::other("SOURCE changed during verification"));
+    }
+    println!("migration receipt verified");
+    Ok(())
+}
+
+fn verify_target(target: &TargetDb, decoded: &DecodedStore) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let meta = PgMeta::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        let pg = PgSaver::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        let saver = Saver::new(pg);
+        for thread in &decoded.threads {
+            if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
+                return Err(io::Error::other("SOURCE has an unsupported thread"));
+            }
+            if meta
+                .thread_get(&thread.thread_id)
+                .await
+                .map_err(io::Error::other)?
+                .is_none()
+            {
+                return Err(io::Error::other("migrated target thread is missing"));
+            }
+            if matches!(classify(thread), ThreadDisposition::EmptyWritten) {
+                continue;
+            }
+            for item in &thread.checkpoints {
+                let config =
+                    CheckpointConfig::new(&thread.thread_id, &item.ns, Some(&item.checkpoint_id));
+                let stored = saver
+                    .get_tuple(&config)
+                    .await
+                    .map_err(io::Error::other)?
+                    .ok_or_else(|| io::Error::other("migrated target checkpoint is missing"))?;
+                let expected = checkpoint_from(item)?;
+                if stored.checkpoint != expected
+                    || stored.metadata != item.metadata
+                    || stored
+                        .parent_config
+                        .as_ref()
+                        .and_then(|p| p.checkpoint_id.as_deref())
+                        != item.parent_checkpoint_id.as_deref()
+                {
+                    return Err(io::Error::other(
+                        "migrated target checkpoint differs from SOURCE",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
+fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {
+    let encoded = hex(&serde_json::to_vec(files).map_err(io::Error::other)?);
+    psql(
+        &target.uri,
+        "CREATE TABLE decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)",
+        false,
+    )?;
+    psql(
+        &target.uri,
+        &format!(
+            "INSERT INTO decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, convert_from(decode('{encoded}', 'hex'), 'UTF8')::jsonb)"
+        ),
+        false,
+    )?;
+    Ok(())
+}
+
+fn read_receipt(target: &TargetDb) -> io::Result<Vec<SourceFile>> {
+    let body = psql_text(
+        &target.uri,
+        "SELECT source_files::text FROM decepticon_python_migration_receipt WHERE id = 1 AND format_version = 1",
+    )
+    .map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?;
+    if body.is_empty() {
+        return Err(io::Error::other("migration receipt is missing"));
+    }
+    serde_json::from_str(&body).map_err(io::Error::other)
 }
 
 fn open_source(source: &Path) -> io::Result<SourceStore> {

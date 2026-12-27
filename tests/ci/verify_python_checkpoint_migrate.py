@@ -198,7 +198,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 path = stub / name
                 path.write_text("#!/bin/sh\necho python started >&2\nexit 99\n")
                 path.chmod(0o755)
-            env["PATH"] = f"{stub}:/usr/bin:/bin"
+            env["PATH"] = f"{stub}:{env['PATH']}"
             env["PYTHON_CHECKPOINT_MIGRATE_PYTHON"] = str(stub / "python3")
         result = subprocess.run(
             [self.bin, *args], capture_output=True, text=True, timeout=60, check=False, env=env
@@ -222,6 +222,8 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_migrate_keeps_ids_and_refuses_unsafe_targets(self) -> None:
         create_database(self.dst)
+        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("receipt", missing_receipt.stderr)
         migrated = self.cli("migrate", str(self.source), db_uri(self.dst), hide_python=True)
         self.assertIn(f"migrated database {self.dst}", migrated.stdout)
         self.assertIn("migrated-readable 1", migrated.stdout)
@@ -239,6 +241,25 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             psql(db_uri(self.dst), "SELECT checkpoint_id FROM checkpoints"),
             self.checkpoint_id,
         )
+        self.assertFalse((self.source.parent / ".migrations.json").exists())
+        self.assertIn(
+            "migration receipt verified",
+            self.cli("verify", str(self.source), db_uri(self.dst), hide_python=True).stdout,
+        )
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO lgs_thread (thread_id, data, vals) "
+            "SELECT 'later-quantum-thread', data, vals FROM lgs_thread LIMIT 1",
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        auxiliary_path = self.source / ".langgraph_retry_counter.pckl"
+        original_auxiliary = auxiliary_path.read_bytes()
+        auxiliary_path.write_bytes(original_auxiliary + b"changed")
+        changed_source = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("SOURCE differs", changed_source.stderr)
+        auxiliary_path.write_bytes(original_auxiliary)
+        self.assertEqual(file_hashes(self.source), self.before)
+        self.cli("verify", str(self.source), db_uri(self.dst))
         again = self.cli("migrate", str(self.source), db_uri(self.dst), status=1)
         self.assertIn("already has tables", again.stderr)
         create_database(self.busy)
@@ -270,6 +291,38 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("live", running.stderr)
         holder.kill()
         holder.wait(timeout=5)
+
+    def test_verify_refuses_missing_blob_and_thread(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        psql(db_uri(self.dst), "UPDATE checkpoint_blobs SET blob = decode('00', 'hex') WHERE channel = 'messages'")
+        changed_blob = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("checkpoint", changed_blob.stderr)
+        psql(db_uri(self.dst), "DELETE FROM checkpoint_blobs WHERE channel = 'messages'")
+        missing_blob = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("checkpoint", missing_blob.stderr)
+        psql(db_uri(self.dst), "DELETE FROM checkpoints")
+        missing_checkpoint = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("checkpoint", missing_checkpoint.stderr)
+        psql(db_uri(self.dst), "DELETE FROM lgs_thread")
+        missing_thread = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("thread", missing_thread.stderr)
+        psql(db_uri(self.dst), "DELETE FROM decepticon_python_migration_receipt")
+        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("receipt", missing_receipt.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_receipt_loss_keeps_partial_target_for_inspection(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        psql(db_uri(self.dst), "DELETE FROM decepticon_python_migration_receipt")
+        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("receipt", missing_receipt.stderr)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT checkpoint_id FROM checkpoints"),
+            self.checkpoint_id,
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
 
 
 if __name__ == "__main__":
