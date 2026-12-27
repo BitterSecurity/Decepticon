@@ -9,10 +9,12 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 use tokio::process::Command;
 
-use crate::evidence::python_repr_str;
-use crate::python_tool::{argument_schema, os_error, python_error, strip, text_arg};
-use crate::python_value::codec::{self, decode_utf8, pretty};
-use crate::python_value::{Dict, Py, dict, python_int};
+use crate::python_file::decode_utf8;
+use crate::python_object::codec::{self, pretty};
+use crate::python_object::{Dict, Py, dict};
+use crate::python_tool::{os_error, parameters_schema, python_error, strip, text_arg};
+use crate::python_value::int_text;
+use crate::python_value::python_repr_str;
 
 const DEFAULT_CLI: &str = "caido";
 const DEFAULT_TIMEOUT_SECONDS: i64 = 30;
@@ -70,7 +72,7 @@ impl Caido {
         Self {
             cli: get("CAIDO_CLI").unwrap_or_else(|| DEFAULT_CLI.into()),
             timeout_seconds: get("CAIDO_TIMEOUT_SECONDS")
-                .and_then(|text| python_int(&text))
+                .and_then(|text| int_text(&text).ok())
                 .unwrap_or(DEFAULT_TIMEOUT_SECONDS),
         }
     }
@@ -216,7 +218,7 @@ fn proxy_tool(
     tool_fn(
         name,
         description,
-        argument_schema(parameters),
+        parameters_schema(parameters),
         move |args, _runtime| async move {
             let caido = Caido::from_env(setting);
             call(&caido, name, &args).await.map(Value::String)

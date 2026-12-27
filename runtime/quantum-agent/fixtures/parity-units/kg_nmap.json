@@ -1,0 +1,1532 @@
+{
+ "specs": {
+  "kg_ingest_nmap_xml": {
+   "description": "Ingest Nmap XML output into the knowledge graph.\n\nThis creates host/service nodes and adds entrypoint nodes for common web\nports so chain planning can start from externally reachable surfaces.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "scanner_hint": {
+     "type": "string",
+     "default": "nmap"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "full scan",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE nmaprun>\n<?xml-stylesheet href=\"file:///usr/share/nmap/nmap.xsl\" type=\"text/xsl\"?>\n<!-- Nmap scan -->\n<nmaprun scanner=\"nmap\">\n<host><status state=\"up\"/><address addr=\"00:00:5E:00:53:01\" addrtype=\"mac\"/><address addr=\"192.0.2.10\" addrtype=\"ipv4\"/>\n<hostnames><hostname name=\"a.example.test\" type=\"PTR\"/><hostname name=\"b.example.test\"/></hostnames>\n<ports>\n<port protocol=\"tcp\" portid=\"80\"><state state=\"open\"/><service name=\"http\" product=\"nginx &amp; co\" version=\"1.18\"><cpe> cpe:/a:nginx:nginx:1.18 </cpe><cpe></cpe><cpe/><cpe>cpe:/o:linux</cpe></service>\n<script id=\"http-vuln-cve2021\" output=\"State: VULNERABLE&#10;IDs: CVE-2021-41773 CVE-2021-42013 CVE-21-1\"/>\n<script id=\"http-title\" output=\"Site\"/>\n<script id=\"other\" output=\"cve CVE-2020-12345 critical\"/></port>\n<port protocol=\"tcp\" portid=\"443\"><state state=\"open\"/><service name=\"https\"/><script id=\"ssl-cert\" output=\"low\"/></port>\n<port protocol=\"tcp\" portid=\"8443\"><state state=\"open\"/></port>\n<port protocol=\"tcp\" portid=\"8080\"><state state=\"open\"/><script id=\"VULNERS\" output=\"medium\"/><script output=\"x\"/></port>\n<port protocol=\"udp\" portid=\"53\"><state state=\"open\"/><service/></port>\n<port portid=\"22\"><state state=\"open\"/><script id=\"sslv2-drown\" output=\"plain\"/></port>\n<port protocol=\"tcp\" portid=\"23\"><state state=\"closed\"/></port>\n<port protocol=\"tcp\" portid=\"24\"/>\n<port protocol=\"tcp\" portid=\"abc\"><state state=\"open\"/></port>\n<port protocol=\"tcp\" portid=\" 8_1 \"><state state=\"open\"/></port>\n<port protocol=\"tcp\"><state state=\"open\"/></port>\n</ports></host>\n<host><status state=\"down\"/><address addr=\"192.0.2.11\" addrtype=\"ipv4\"/></host>\n<host><status/><address addr=\"2001:db8::1\" addrtype=\"ipv6\"/><ports><port protocol=\"tcp\" portid=\"80\"><state state=\"open\"/></port></ports></host>\n<host><address addr=\"192.0.2.13\" addrtype=\"ipv4\"/><hostnames><hostname type=\"PTR\"/></hostnames></host>\n<host><status state=\"up\"/></host>\n<host><status state=\"up\"/><address addrtype=\"ipv4\"/></host>\n<host><status state=\"up\"/><address addr=\"\" addrtype=\"ipv4\"/></host>\n</nmaprun>\n"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": {\n    \"hosts\": 3,\n    \"services\": 9,\n    \"entrypoints\": 6,\n    \"cpes\": 2,\n    \"vulns\": 5\n  },\n  \"stats\": {\n    \"nodes\": 26,\n    \"edges\": 38,\n    \"node.Host\": 3,\n    \"node.Service\": 9,\n    \"node.Entrypoint\": 6,\n    \"node.Vulnerability\": 5,\n    \"node.CVE\": 3,\n    \"edge.EXPOSES\": 15,\n    \"edge.HOSTS\": 15,\n    \"edge.HAS_VULN\": 5,\n    \"edge.MAPS_TO\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.10",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.10",
+          "hostname": "a.example.test",
+          "source": "nmap",
+          "_legacy_id": "83866da4a4c6a18b"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::2001:db8::1",
+         "label": "2001:db8::1",
+         "props": {
+          "ip": "2001:db8::1",
+          "hostname": "",
+          "source": "nmap",
+          "_legacy_id": "937f20fba9c0db24"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.13",
+         "label": "192.0.2.13",
+         "props": {
+          "ip": "192.0.2.13",
+          "hostname": null,
+          "source": "nmap",
+          "_legacy_id": "30dc8ed102b41e7e"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:80/tcp",
+         "label": "a.example.test:80/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "http",
+          "product": "nginx & co",
+          "version": "1.18",
+          "cpe": [
+           "cpe:/a:nginx:nginx:1.18",
+           "cpe:/o:linux"
+          ],
+          "_legacy_id": "e751fe7add8afd4d"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:443/tcp",
+         "label": "a.example.test:443/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "https",
+          "product": null,
+          "version": null,
+          "_legacy_id": "0a2df397af7ce21d"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:8443/tcp",
+         "label": "a.example.test:8443/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 8443,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "5e25f6e6a14d4e10"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:8080/tcp",
+         "label": "a.example.test:8080/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 8080,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "cb13635d47133864"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:53/udp",
+         "label": "a.example.test:53/udp",
+         "props": {
+          "host": "a.example.test",
+          "port": 53,
+          "protocol": "udp",
+          "source": "nmap",
+          "service": null,
+          "product": null,
+          "version": null,
+          "_legacy_id": "947e9661a575ec36"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:22/tcp",
+         "label": "a.example.test:22/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 22,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "c20fa8715db773c0"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:81/tcp",
+         "label": "a.example.test:81/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 81,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "886e1b1e683c85bb"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:0/tcp",
+         "label": "a.example.test:0/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 0,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "162710e7dbda5e4c"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::2001:db8::1:80/tcp",
+         "label": "2001:db8::1:80/tcp",
+         "props": {
+          "host": "2001:db8::1",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "2b70a823da84331b"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "nmap",
+          "host": "a.example.test",
+          "port": 80,
+          "scheme": "http",
+          "_legacy_id": "3449d15d52ad3752"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://a.example.test/",
+         "label": "https://a.example.test/",
+         "props": {
+          "source": "nmap",
+          "host": "a.example.test",
+          "port": 443,
+          "scheme": "https",
+          "_legacy_id": "16300f922e3339ef"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://a.example.test:8443/",
+         "label": "https://a.example.test:8443/",
+         "props": {
+          "source": "nmap",
+          "host": "a.example.test",
+          "port": 8443,
+          "scheme": "https",
+          "_legacy_id": "cfb2a7ef6c1ffd0a"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test:8080/",
+         "label": "http://a.example.test:8080/",
+         "props": {
+          "source": "nmap",
+          "host": "a.example.test",
+          "port": 8080,
+          "scheme": "http",
+          "_legacy_id": "cb9bf2e5dbc00fc9"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test:81/",
+         "label": "http://a.example.test:81/",
+         "props": {
+          "source": "nmap",
+          "host": "a.example.test",
+          "port": 81,
+          "scheme": "http",
+          "_legacy_id": "ed7d8eb2bfd5158e"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://2001:db8::1/",
+         "label": "http://2001:db8::1/",
+         "props": {
+          "source": "nmap",
+          "host": "2001:db8::1",
+          "port": 80,
+          "scheme": "http",
+          "_legacy_id": "e8303c12e87c6a24"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "nmap::nse::http-vuln-cve2021::a.example.test:80/tcp",
+         "label": "[nmap:nse:http-vuln-cve2021] a.example.test:80",
+         "props": {
+          "scanner": "nmap",
+          "rule_id": "http-vuln-cve2021",
+          "severity": "high",
+          "output": "State: VULNERABLE\nIDs: CVE-2021-41773 CVE-2021-42013 CVE-21-1",
+          "_legacy_id": "639c1c14db221a68"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nmap::nse::other::a.example.test:80/tcp",
+         "label": "[nmap:nse:other] a.example.test:80",
+         "props": {
+          "scanner": "nmap",
+          "rule_id": "other",
+          "severity": "critical",
+          "output": "cve CVE-2020-12345 critical",
+          "_legacy_id": "9f875ff47693aa68"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nmap::nse::ssl-cert::a.example.test:443/tcp",
+         "label": "[nmap:nse:ssl-cert] a.example.test:443",
+         "props": {
+          "scanner": "nmap",
+          "rule_id": "ssl-cert",
+          "severity": "low",
+          "output": "low",
+          "_legacy_id": "0bd1d6f7882db189"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nmap::nse::VULNERS::a.example.test:8080/tcp",
+         "label": "[nmap:nse:VULNERS] a.example.test:8080",
+         "props": {
+          "scanner": "nmap",
+          "rule_id": "VULNERS",
+          "severity": "medium",
+          "output": "medium",
+          "_legacy_id": "97fe2aaf42312d2e"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nmap::nse::sslv2-drown::a.example.test:22/tcp",
+         "label": "[nmap:nse:sslv2-drown] a.example.test:22",
+         "props": {
+          "scanner": "nmap",
+          "rule_id": "sslv2-drown",
+          "severity": "medium",
+          "output": "plain",
+          "_legacy_id": "45b6ba3140764250"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CVE",
+         "key": "cve::CVE-2021-41773",
+         "label": "CVE-2021-41773",
+         "props": {
+          "source": "nmap",
+          "_legacy_id": "e468e7a438ba7d00"
+         }
+        },
+        {
+         "kind": "CVE",
+         "key": "cve::CVE-2021-42013",
+         "label": "CVE-2021-42013",
+         "props": {
+          "source": "nmap",
+          "_legacy_id": "b9cc676c655834ef"
+         }
+        },
+        {
+         "kind": "CVE",
+         "key": "cve::CVE-2020-12345",
+         "label": "CVE-2020-12345",
+         "props": {
+          "source": "nmap",
+          "_legacy_id": "18da9754e4a01a22"
+         }
+        }
+       ],
+       "kind": "CVE"
+      }
+     ],
+     "edges": [
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "e751fe7add8afd4d",
+       "edge_key": "4375e6864a247d05",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "4215c7e8d6371bb8",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "924451f97fff22e5",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "e751fe7add8afd4d",
+       "edge_key": "56bf47bdd00656ec",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "639c1c14db221a68",
+       "edge_key": "b17df5b384eaef8b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "639c1c14db221a68",
+       "dst": "e468e7a438ba7d00",
+       "edge_key": "ea4930e9a7891675",
+       "weight": 1.0,
+       "props": {},
+       "kind": "MAPS_TO"
+      },
+      {
+       "src": "639c1c14db221a68",
+       "dst": "b9cc676c655834ef",
+       "edge_key": "32ddf7e6a6bf67d1",
+       "weight": 1.0,
+       "props": {},
+       "kind": "MAPS_TO"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "9f875ff47693aa68",
+       "edge_key": "16cc3efb656406a2",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "9f875ff47693aa68",
+       "dst": "18da9754e4a01a22",
+       "edge_key": "5ab871255614dccb",
+       "weight": 1.0,
+       "props": {},
+       "kind": "MAPS_TO"
+      },
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "0a2df397af7ce21d",
+       "edge_key": "c70f9193a8839e2b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0a2df397af7ce21d",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "35cb4c7635a01a35",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "0a2df397af7ce21d",
+       "dst": "16300f922e3339ef",
+       "edge_key": "518650ecaa87614a",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "16300f922e3339ef",
+       "dst": "0a2df397af7ce21d",
+       "edge_key": "dc373eaff2e97f3e",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "0a2df397af7ce21d",
+       "dst": "0bd1d6f7882db189",
+       "edge_key": "c774faa04caf521b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "5e25f6e6a14d4e10",
+       "edge_key": "bc91333b934f2134",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "5e25f6e6a14d4e10",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "17f5aa06b8ef92e5",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "5e25f6e6a14d4e10",
+       "dst": "cfb2a7ef6c1ffd0a",
+       "edge_key": "a23f7847d36004c1",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "cfb2a7ef6c1ffd0a",
+       "dst": "5e25f6e6a14d4e10",
+       "edge_key": "d3794b9b7eda265b",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "cb13635d47133864",
+       "edge_key": "12842702f6da6eb7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "cb13635d47133864",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "c7b68a02630ef092",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "cb13635d47133864",
+       "dst": "cb9bf2e5dbc00fc9",
+       "edge_key": "da41beecdace5836",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "cb9bf2e5dbc00fc9",
+       "dst": "cb13635d47133864",
+       "edge_key": "bff3edda93f38046",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "cb13635d47133864",
+       "dst": "97fe2aaf42312d2e",
+       "edge_key": "324896167d9e8111",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "947e9661a575ec36",
+       "edge_key": "b8a2a305d5bb1762",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "947e9661a575ec36",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "bb1b58a2bc205eb0",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "c20fa8715db773c0",
+       "edge_key": "16568bcceba2f15f",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "c20fa8715db773c0",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "d41eaefd13d10742",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "c20fa8715db773c0",
+       "dst": "45b6ba3140764250",
+       "edge_key": "39fc9c278ab6077a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "886e1b1e683c85bb",
+       "edge_key": "9c0764ec5a093352",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "886e1b1e683c85bb",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "2cc36b88bd29ef16",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "886e1b1e683c85bb",
+       "dst": "ed7d8eb2bfd5158e",
+       "edge_key": "6a81de2a63baef51",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "ed7d8eb2bfd5158e",
+       "dst": "886e1b1e683c85bb",
+       "edge_key": "dda500bd38e4112b",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "83866da4a4c6a18b",
+       "dst": "162710e7dbda5e4c",
+       "edge_key": "1bbf5d6c5d47a2fb",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "162710e7dbda5e4c",
+       "dst": "83866da4a4c6a18b",
+       "edge_key": "5858f6ffcd49d7cd",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "937f20fba9c0db24",
+       "dst": "2b70a823da84331b",
+       "edge_key": "c9f1c06d479a617c",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2b70a823da84331b",
+       "dst": "937f20fba9c0db24",
+       "edge_key": "c100e17fe43bebad",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2b70a823da84331b",
+       "dst": "e8303c12e87c6a24",
+       "edge_key": "f460c075a9c76a94",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "e8303c12e87c6a24",
+       "dst": "2b70a823da84331b",
+       "edge_key": "c38919c3b51b4743",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "scanner hint, engagement and an earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "scanner_hint": "masscan"
+   },
+   "files": {
+    "in.txt": "<nmaprun><host><address addr=\"192.0.2.20\"/><ports><port protocol=\"tcp\" portid=\"443\"><state state=\"open\"/><script id=\"cve-x\" output=\"HIGH risk éxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"/></port></ports></host></nmaprun>"
+   },
+   "engagement": "acme-1",
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": {\n    \"hosts\": 1,\n    \"services\": 1,\n    \"entrypoints\": 1,\n    \"cpes\": 0,\n    \"vulns\": 1\n  },\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 6,\n    \"node.Host\": 2,\n    \"node.Service\": 2,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.EXPOSES\": 3,\n    \"edge.HOSTS\": 2,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.20",
+         "label": "192.0.2.20",
+         "props": {
+          "ip": "192.0.2.20",
+          "hostname": "",
+          "source": "masscan",
+          "_legacy_id": "79b5094bc3fc237e"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.20:443/tcp",
+         "label": "192.0.2.20:443/tcp",
+         "props": {
+          "host": "192.0.2.20",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "4ad82d1052899507"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://192.0.2.20/",
+         "label": "https://192.0.2.20/",
+         "props": {
+          "source": "masscan",
+          "host": "192.0.2.20",
+          "port": 443,
+          "scheme": "https",
+          "_legacy_id": "29ff1a4b8b3697c2"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "masscan::nse::cve-x::192.0.2.20:443/tcp",
+         "label": "[masscan:nse:cve-x] 192.0.2.20:443",
+         "props": {
+          "scanner": "masscan",
+          "rule_id": "cve-x",
+          "severity": "high",
+          "output": "HIGH risk éxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "_legacy_id": "6745ac55ec171fb8"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "79b5094bc3fc237e",
+       "dst": "4ad82d1052899507",
+       "edge_key": "3245c8c51df61c95",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "4ad82d1052899507",
+       "dst": "79b5094bc3fc237e",
+       "edge_key": "378b68192d3cf0ad",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "4ad82d1052899507",
+       "dst": "29ff1a4b8b3697c2",
+       "edge_key": "2fc1c18df2447e30",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "29ff1a4b8b3697c2",
+       "dst": "4ad82d1052899507",
+       "edge_key": "3dcc2c28dcccce1f",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "4ad82d1052899507",
+       "dst": "6745ac55ec171fb8",
+       "edge_key": "c3f26f791f04aa3c",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "acme-1"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "no hosts",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<nmaprun/>"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": {\n    \"hosts\": 0,\n    \"services\": 0,\n    \"entrypoints\": 0,\n    \"cpes\": 0,\n    \"vulns\": 0\n  },\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "other root element",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<other><host><address addr=\"192.0.2.1\"/></host></other>"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": {\n    \"hosts\": 1,\n    \"services\": 0,\n    \"entrypoints\": 0,\n    \"cpes\": 0,\n    \"vulns\": 0\n  },\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.Host\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "ip": "192.0.2.1",
+          "hostname": "",
+          "source": "nmap",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        }
+       ],
+       "kind": "Host"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "truncated",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<nmaprun>\n<host><address addr=\"192.0.2.1\"/>\n"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: no element found: line 3, column 0\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "mismatched tag",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<nmaprun>\n <host></hosts></nmaprun>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: mismatched tag: line 2, column 9\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "plain text",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "Starting Nmap"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: syntax error: line 1, column 0\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "two roots",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a/>\n<b/>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: junk after document element: line 2, column 0\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "text after the root",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a/>\nxx"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: junk after document element: line 2, column 0\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "unknown entity",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a>&foo;</a>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: undefined entity: line 1, column 3\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "bare ampersand",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a>x & y</a>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: not well-formed (invalid token): line 1, column 6\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "attribute without quotes",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a b=c/>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: not well-formed (invalid token): line 1, column 5\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "unfinished reference",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a>x &amp y</a>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: not well-formed (invalid token): line 1, column 9\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "duplicate attribute",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a b=\"1\" b=\"2\"/>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: duplicate attribute: line 1, column 9\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "attribute without a value",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<a>\n<c b/></a>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: not well-formed (invalid token): line 2, column 4\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "text before the root",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "\n  xx <a/>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: syntax error: line 2, column 2\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "word against a tag",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": " xx<a/>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: not well-formed (invalid token): line 1, column 3\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "invalid byte in an attribute",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "<nmaprun>\n<host x=\"ÿ\"/></nmaprun>"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: not well-formed (invalid token): line 2, column 9\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "doctype with a bare name",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<!DOCTYPE nmaprun SYSTEM \"x.dtd\">\n<nmaprun/>"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": {\n    \"hosts\": 0,\n    \"services\": 0,\n    \"entrypoints\": 0,\n    \"cpes\": 0,\n    \"vulns\": 0\n  },\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "cdata text",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<nmaprun><host><address addr=\"192.0.2.1\"/><ports><port portid=\"21\"><state state=\"open\"/><service name=\"ftp\"><cpe><![CDATA[cpe:/a:x]]>y<!--c-->z<b/>w</cpe></service></port></ports></host></nmaprun>"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": {\n    \"hosts\": 1,\n    \"services\": 1,\n    \"entrypoints\": 0,\n    \"cpes\": 1,\n    \"vulns\": 0\n  },\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 2,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HOSTS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "ip": "192.0.2.1",
+          "hostname": "",
+          "source": "nmap",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:21/tcp",
+         "label": "192.0.2.1:21/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 21,
+          "protocol": "tcp",
+          "source": "nmap",
+          "service": "ftp",
+          "product": null,
+          "version": null,
+          "cpe": [
+           "cpe:/a:xyz"
+          ],
+          "_legacy_id": "b36ffe14a069a0a0"
+         }
+        }
+       ],
+       "kind": "Service"
+      }
+     ],
+     "edges": [
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "b36ffe14a069a0a0",
+       "edge_key": "a322e4ec3da632e7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "b36ffe14a069a0a0",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "f71d2445f6a7fd84",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "declared entity is refused",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<!DOCTYPE a [<!ENTITY x \"y\">]>\n<a>&x;</a>"
+   },
+   "expected": {
+    "raises": "EntitiesForbidden",
+    "message": "EntitiesForbidden(name='x', system_id=None, public_id=None)",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: [Errno 2] No such file or directory: '<workspace>/none/./x'\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "<nmaprun/>"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: no element found: line 1, column 0\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: [Errno 21] Is a directory: '<workspace>'\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse nmap xml: not well-formed (invalid token): line 1, column 0\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_nmap_xml\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nmap_xml",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_nmap_xml\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}

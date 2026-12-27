@@ -5,7 +5,7 @@ use std::io::Read;
 use quantum_agent_harness::prelude::Fail;
 use serde_json::{Value, json};
 
-use crate::python_text::{ReadError, path_text};
+use crate::python_file::{caught, os_fail, path_text};
 use crate::python_tool::python_error;
 
 /// Only this much of the file is read, so large images stay cheap.
@@ -219,12 +219,12 @@ pub(crate) fn identify_binary(path: &str) -> Result<BinaryInfo, Fail> {
     };
     let data = match read_header(&mut info) {
         Ok(data) => data,
-        Err(error) => match ReadError::new(&error, &info.path) {
-            ReadError::Os(message) => {
+        Err(error) => match caught(os_fail(&error, info.path.as_ref()), &[]) {
+            Ok(message) => {
                 info.notes.push(format!("read error: {message}"));
                 return Ok(info);
             }
-            ReadError::Other(_) => {
+            Err(_) => {
                 return Err(python_error(
                     "ValueError",
                     "stat: embedded null character in path",

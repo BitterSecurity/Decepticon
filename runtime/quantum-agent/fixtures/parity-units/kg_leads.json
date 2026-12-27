@@ -1,0 +1,1687 @@
+{
+ "specs": {
+  "kg_ingest_testssl": {
+   "description": "Ingest testssl.sh JSON output as TLS vulnerability nodes.\n\ntestssl.sh emits an array of findings with ``id``, ``severity``,\n``finding`` fields. We map the severity labels onto the graph's\n``Severity`` enum and create a VULNERABILITY node per HIGH/CRIT\nfinding, linked to a HOST node derived from ``target`` (``host`` or\n``host:port``) so the chain planner can follow testssl findings.\n\nIf ``target`` is empty, we try to read it from the testssl JSON\nenvelope (``targetHost``/``target``). Vulnerability nodes are still\ncreated when no host is resolvable, but they won't participate in\nattack-chain traversal — prefer to pass ``target`` explicitly.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "target": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "kg_ingest_crackmapexec": {
+   "description": "Ingest a crackmapexec / netexec log file as credential leads.\n\nCME log format is loose, so we use line regexes to find ``[+]``\nsuccess rows carrying ``DOMAIN\\user:pass`` or NTLM hashes, then\ncreate ``CREDENTIAL`` nodes + optional ``USER`` nodes in the graph.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "protocol": {
+     "type": "string",
+     "default": "smb"
+    },
+    "target": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "kg_ingest_asrep_hashes": {
+   "description": "Ingest an ``impacket-GetNPUsers`` output file as credential leads.\n\nAS-REP hashes look like ``$krb5asrep$23$user@DOMAIN:...``. Each\nline creates a CREDENTIAL node tagged for hashcat mode 18200.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "domain": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "list with target",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "target": " A.example.test:443 "
+   },
+   "files": {
+    "in.txt": "[{\"id\": \"heartbleed\", \"severity\": \"CRITICAL\", \"finding\": \" VULNERABLE \\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\"}, {\"id\": \"b\", \"severity\": \"high\", \"finding\": \"x\"}, {\"severity\": \"MEDIUM\"}, {\"severity\": \"LOW\"}, {\"severity\": \"WARN\"}, {\"severity\": \"OK\"}, {\"severity\": \"odd\"}, {}, 5, {\"id\": 5, \"severity\": \"HIGH\", \"finding\": [\"l\"]}]"
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 4,\n  \"linked_to_host\": 4,\n  \"host\": \"A.example.test:443\",\n  \"stats\": {\n    \"nodes\": 5,\n    \"edges\": 4,\n    \"node.Host\": 1,\n    \"node.Vulnerability\": 4,\n    \"edge.HAS_VULN\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "source": "testssl",
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::A.example.test:443::heartbleed::VULNERABLE ééééééééééééééééééééééééééééééééééééé",
+         "label": "[testssl:heartbleed] VULNERABLE ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "heartbleed",
+          "severity": "critical",
+          "description": "VULNERABLE éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "target": "A.example.test:443",
+          "_legacy_id": "a1aa609ded593ba4"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::A.example.test:443::b::x",
+         "label": "[testssl:b] x",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "b",
+          "severity": "high",
+          "description": "x",
+          "target": "A.example.test:443",
+          "_legacy_id": "506562de7b8bac90"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::A.example.test:443::testssl.finding::",
+         "label": "[testssl:testssl.finding] ",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "testssl.finding",
+          "severity": "medium",
+          "description": "",
+          "target": "A.example.test:443",
+          "_legacy_id": "b78e50843689cecd"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::A.example.test:443::5::['l']",
+         "label": "[testssl:5] ['l']",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "5",
+          "severity": "high",
+          "description": "['l']",
+          "target": "A.example.test:443",
+          "_legacy_id": "348c8c7402c89805"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "a1aa609ded593ba4",
+       "edge_key": "307eac055340e64f",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "506562de7b8bac90",
+       "edge_key": "c7224cd8d16901e6",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "b78e50843689cecd",
+       "edge_key": "bc4a25fa101b359b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "348c8c7402c89805",
+       "edge_key": "287dd83f39b8def8",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "list without target",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"id\": \"heartbleed\", \"severity\": \"CRITICAL\", \"finding\": \" VULNERABLE \\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\"}, {\"id\": \"b\", \"severity\": \"high\", \"finding\": \"x\"}, {\"severity\": \"MEDIUM\"}]"
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 3,\n  \"linked_to_host\": 0,\n  \"host\": \"\",\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 0,\n    \"node.Vulnerability\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::unscoped::heartbleed::VULNERABLE ééééééééééééééééééééééééééééééééééééé",
+         "label": "[testssl:heartbleed] VULNERABLE ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "heartbleed",
+          "severity": "critical",
+          "description": "VULNERABLE éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "target": "",
+          "_legacy_id": "c643f9f80ca5bc7e"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::unscoped::b::x",
+         "label": "[testssl:b] x",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "b",
+          "severity": "high",
+          "description": "x",
+          "target": "",
+          "_legacy_id": "407f219da92af608"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::unscoped::testssl.finding::",
+         "label": "[testssl:testssl.finding] ",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "testssl.finding",
+          "severity": "medium",
+          "description": "",
+          "target": "",
+          "_legacy_id": "6263296df4654f29"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "envelope target",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"targetHost\": \"b.example.test\", \"scanResult\": [{\"vulnerabilities\": [{\"id\": \"heartbleed\", \"severity\": \"CRITICAL\", \"finding\": \" VULNERABLE \\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\"}, {\"id\": \"b\", \"severity\": \"high\", \"finding\": \"x\"}]}, {\"serverDefaults\": [{\"id\": \"b\", \"severity\": \"high\", \"finding\": \"x\"}]}, 5, {\"vulnerabilities\": \"x\"}, {\"targetHost\": \"c\"}]}"
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 3,\n  \"linked_to_host\": 3,\n  \"host\": \"b.example.test\",\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Host\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::b.example.test",
+         "label": "b.example.test",
+         "props": {
+          "source": "testssl",
+          "_legacy_id": "47f12d2dfe8ea324"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::b.example.test::heartbleed::VULNERABLE ééééééééééééééééééééééééééééééééééééé",
+         "label": "[testssl:heartbleed] VULNERABLE ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "heartbleed",
+          "severity": "critical",
+          "description": "VULNERABLE éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "target": "b.example.test",
+          "_legacy_id": "b83d2f0e8da55830"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::b.example.test::b::x",
+         "label": "[testssl:b] x",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "b",
+          "severity": "high",
+          "description": "x",
+          "target": "b.example.test",
+          "_legacy_id": "6ece9d02d4fcc2d2"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "b83d2f0e8da55830",
+       "edge_key": "c3cf833d0f2abe5f",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "6ece9d02d4fcc2d2",
+       "edge_key": "bae56216844d07e9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "entry target",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"scanResult\": [{\"target\": \"\"}, {\"target\": \"d.example.test:8443\", \"vulnerabilities\": [], \"serverDefaults\": [{\"id\": \"heartbleed\", \"severity\": \"CRITICAL\", \"finding\": \" VULNERABLE \\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\"}]}]}"
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 1,\n  \"linked_to_host\": 1,\n  \"host\": \"d.example.test:8443\",\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Host\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::d.example.test",
+         "label": "d.example.test",
+         "props": {
+          "source": "testssl",
+          "_legacy_id": "71f402469a430772"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::d.example.test:8443::heartbleed::VULNERABLE ééééééééééééééééééééééééééééééééééééé",
+         "label": "[testssl:heartbleed] VULNERABLE ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "heartbleed",
+          "severity": "critical",
+          "description": "VULNERABLE éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "target": "d.example.test:8443",
+          "_legacy_id": "947eff2b1c48afc7"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "71f402469a430772",
+       "dst": "947eff2b1c48afc7",
+       "edge_key": "320b31070f969fd2",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "argument wins over the envelope",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "target": "c"
+   },
+   "files": {
+    "in.txt": "{\"target\": \"b\", \"scanResult\": null}"
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 0,\n  \"linked_to_host\": 0,\n  \"host\": \"c\",\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.Host\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::c",
+         "label": "c",
+         "props": {
+          "source": "testssl",
+          "_legacy_id": "fe118526102829ff"
+         }
+        }
+       ],
+       "kind": "Host"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "top level string",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "\"x\""
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 0,\n  \"linked_to_host\": 0,\n  \"host\": \"\",\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "broken json",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"id\":}]"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse testssl json: Expecting value: line 1 column 8 (char 7)\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "blank target argument",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "target": " "
+   },
+   "files": {
+    "in.txt": "{\"target\": \"b\"}"
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 0,\n  \"linked_to_host\": 0,\n  \"host\": \"\",\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "target": "a.example.test"
+   },
+   "files": {
+    "in.txt": "[{\"id\": \"heartbleed\", \"severity\": \"CRITICAL\", \"finding\": \" VULNERABLE \\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\"}]"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"vulns_added\": 1,\n  \"linked_to_host\": 1,\n  \"host\": \"a.example.test\",\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "testssl",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "testssl::a.example.test::heartbleed::VULNERABLE ééééééééééééééééééééééééééééééééééééé",
+         "label": "[testssl:heartbleed] VULNERABLE ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+         "props": {
+          "scanner": "testssl",
+          "rule_id": "heartbleed",
+          "severity": "critical",
+          "description": "VULNERABLE éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "target": "a.example.test",
+          "_legacy_id": "5367f9505e0246f5"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "5367f9505e0246f5",
+       "edge_key": "620e882c827c7ef8",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[]"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse testssl json: Expecting value: line 1 column 1 (char 0)\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse testssl json: [Errno 21] Is a directory: '<workspace>'\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_testssl\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_testssl",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_testssl\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "log",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "SMB 192.0.2.1 445 DC [*] Windows\nSMB 192.0.2.1 445 DC [+] CORP\\alice:Passw0rd (Pwn3d!)\nSMB [+] corp/bob:aad3b435b51404eeaad3b435b51404ee:31d6cfe0d16ae931b73c59d7e0c089c0\nSMB [-] CORP\\carol:x\nSMB [+] no creds\nSMB [+] a\\b:c d (Pwn3d)\n"
+   },
+   "expected": {
+    "reply": "{\n  \"creds_added\": 3,\n  \"admin_creds_added\": 2,\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 3,\n    \"node.Credential\": 3,\n    \"node.User\": 3,\n    \"edge.AUTHENTICATES_TO\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Credential",
+         "key": "cred::CORP\\alice",
+         "label": "CORP\\alice",
+         "props": {
+          "source": "crackmapexec",
+          "protocol": "smb",
+          "target": "",
+          "secret_type": "password",
+          "admin": true,
+          "_legacy_id": "5bf23007a2e5d5ee"
+         }
+        },
+        {
+         "kind": "Credential",
+         "key": "cred::corp\\bob",
+         "label": "corp\\bob",
+         "props": {
+          "source": "crackmapexec",
+          "protocol": "smb",
+          "target": "",
+          "secret_type": "ntlm",
+          "admin": false,
+          "_legacy_id": "851f9e81b908d544"
+         }
+        },
+        {
+         "kind": "Credential",
+         "key": "cred::a\\b",
+         "label": "a\\b",
+         "props": {
+          "source": "crackmapexec",
+          "protocol": "smb",
+          "target": "",
+          "secret_type": "password",
+          "admin": true,
+          "_legacy_id": "6ca3dfab1848e21d"
+         }
+        }
+       ],
+       "kind": "Credential"
+      },
+      {
+       "rows": [
+        {
+         "kind": "User",
+         "key": "user::CORP\\alice",
+         "label": "CORP\\alice",
+         "props": {
+          "source": "crackmapexec",
+          "domain": "CORP",
+          "_legacy_id": "d6293c5805d69e57"
+         }
+        },
+        {
+         "kind": "User",
+         "key": "user::corp\\bob",
+         "label": "corp\\bob",
+         "props": {
+          "source": "crackmapexec",
+          "domain": "corp",
+          "_legacy_id": "e5c6247c1ffa5d76"
+         }
+        },
+        {
+         "kind": "User",
+         "key": "user::a\\b",
+         "label": "a\\b",
+         "props": {
+          "source": "crackmapexec",
+          "domain": "a",
+          "_legacy_id": "efd1d16bb2ee8df6"
+         }
+        }
+       ],
+       "kind": "User"
+      }
+     ],
+     "edges": [
+      {
+       "src": "5bf23007a2e5d5ee",
+       "dst": "d6293c5805d69e57",
+       "edge_key": "a07a5f0ccab3f254",
+       "weight": 0.5,
+       "props": {},
+       "kind": "AUTHENTICATES_TO"
+      },
+      {
+       "src": "851f9e81b908d544",
+       "dst": "e5c6247c1ffa5d76",
+       "edge_key": "6e3e4bdb3196462d",
+       "weight": 0.5,
+       "props": {},
+       "kind": "AUTHENTICATES_TO"
+      },
+      {
+       "src": "6ca3dfab1848e21d",
+       "dst": "efd1d16bb2ee8df6",
+       "edge_key": "0b2c1a38051f4157",
+       "weight": 0.5,
+       "props": {},
+       "kind": "AUTHENTICATES_TO"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "protocol and target",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "protocol": "winrm",
+    "target": "192.0.2.1"
+   },
+   "files": {
+    "in.txt": "[+] X\\y:z"
+   },
+   "expected": {
+    "reply": "{\n  \"creds_added\": 1,\n  \"admin_creds_added\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Credential\": 1,\n    \"node.User\": 1,\n    \"edge.AUTHENTICATES_TO\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Credential",
+         "key": "cred::X\\y",
+         "label": "X\\y",
+         "props": {
+          "source": "crackmapexec",
+          "protocol": "winrm",
+          "target": "192.0.2.1",
+          "secret_type": "password",
+          "admin": false,
+          "_legacy_id": "512a2c960b373c8c"
+         }
+        }
+       ],
+       "kind": "Credential"
+      },
+      {
+       "rows": [
+        {
+         "kind": "User",
+         "key": "user::X\\y",
+         "label": "X\\y",
+         "props": {
+          "source": "crackmapexec",
+          "domain": "X",
+          "_legacy_id": "b9506977c970cb41"
+         }
+        }
+       ],
+       "kind": "User"
+      }
+     ],
+     "edges": [
+      {
+       "src": "512a2c960b373c8c",
+       "dst": "b9506977c970cb41",
+       "edge_key": "be75d454b107c407",
+       "weight": 0.5,
+       "props": {},
+       "kind": "AUTHENTICATES_TO"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "broken bytes",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "[+] X\\y:ÿâz\n"
+   },
+   "expected": {
+    "reply": "{\n  \"creds_added\": 1,\n  \"admin_creds_added\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Credential\": 1,\n    \"node.User\": 1,\n    \"edge.AUTHENTICATES_TO\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Credential",
+         "key": "cred::X\\y",
+         "label": "X\\y",
+         "props": {
+          "source": "crackmapexec",
+          "protocol": "smb",
+          "target": "",
+          "secret_type": "password",
+          "admin": false,
+          "_legacy_id": "512a2c960b373c8c"
+         }
+        }
+       ],
+       "kind": "Credential"
+      },
+      {
+       "rows": [
+        {
+         "kind": "User",
+         "key": "user::X\\y",
+         "label": "X\\y",
+         "props": {
+          "source": "crackmapexec",
+          "domain": "X",
+          "_legacy_id": "b9506977c970cb41"
+         }
+        }
+       ],
+       "kind": "User"
+      }
+     ],
+     "edges": [
+      {
+       "src": "512a2c960b373c8c",
+       "dst": "b9506977c970cb41",
+       "edge_key": "be75d454b107c407",
+       "weight": 0.5,
+       "props": {},
+       "kind": "AUTHENTICATES_TO"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[+] X\\y:z\r[+] X\\y:z"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"creds_added\": 2,\n  \"admin_creds_added\": 0,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 2,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Credential\": 1,\n    \"node.User\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.AUTHENTICATES_TO\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Credential",
+         "key": "cred::X\\y",
+         "label": "X\\y",
+         "props": {
+          "source": "crackmapexec",
+          "protocol": "smb",
+          "target": "",
+          "secret_type": "password",
+          "admin": false,
+          "_legacy_id": "512a2c960b373c8c"
+         }
+        }
+       ],
+       "kind": "Credential"
+      },
+      {
+       "rows": [
+        {
+         "kind": "User",
+         "key": "user::X\\y",
+         "label": "X\\y",
+         "props": {
+          "source": "crackmapexec",
+          "domain": "X",
+          "_legacy_id": "b9506977c970cb41"
+         }
+        }
+       ],
+       "kind": "User"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "512a2c960b373c8c",
+       "dst": "b9506977c970cb41",
+       "edge_key": "be75d454b107c407",
+       "weight": 0.5,
+       "props": {},
+       "kind": "AUTHENTICATES_TO"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"creds_added\": 0,\n  \"admin_creds_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "raises": "IsADirectoryError",
+    "message": "[Errno 21] Is a directory: '<workspace>'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "reply": "{\n  \"creds_added\": 0,\n  \"admin_creds_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_crackmapexec\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_crackmapexec",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_crackmapexec\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "hashes",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": " $krb5asrep$23$alice@CORP.TEST:salt$aabb$cc\n$krb5asrep$23$bob:salt$aa\n$krb5asrep$23$x\nnoise\n$krb5asrep$$@:$\n"
+   },
+   "expected": {
+    "reply": "{\n  \"asrep_hashes_added\": 3,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 0,\n    \"node.Credential\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Credential",
+         "key": "cred-asrep::CORP.TEST\\alice",
+         "label": "CORP.TEST\\alice",
+         "props": {
+          "source": "impacket-GetNPUsers",
+          "secret_type": "krb5asrep",
+          "hashcat_mode": 18200,
+          "hash": "$krb5asrep$23$alice@CORP.TEST:salt$aabb$cc",
+          "_legacy_id": "ea6d09a6f200c221"
+         }
+        },
+        {
+         "kind": "Credential",
+         "key": "cred-asrep::bob",
+         "label": "bob",
+         "props": {
+          "source": "impacket-GetNPUsers",
+          "secret_type": "krb5asrep",
+          "hashcat_mode": 18200,
+          "hash": "$krb5asrep$23$bob:salt$aa",
+          "_legacy_id": "d6b895ef2a7bf576"
+         }
+        },
+        {
+         "kind": "Credential",
+         "key": "cred-asrep::",
+         "label": "cred-asrep::",
+         "props": {
+          "source": "impacket-GetNPUsers",
+          "secret_type": "krb5asrep",
+          "hashcat_mode": 18200,
+          "hash": "$krb5asrep$$@:$",
+          "_legacy_id": "3f2055ce8ed67655"
+         }
+        }
+       ],
+       "kind": "Credential"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "default domain",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "domain": "CORP"
+   },
+   "files": {
+    "in.txt": "$krb5asrep$23$bob:salt$aa\n$krb5asrep$23$carol@:s$aa\n"
+   },
+   "expected": {
+    "reply": "{\n  \"asrep_hashes_added\": 2,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Credential\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Credential",
+         "key": "cred-asrep::CORP\\bob",
+         "label": "CORP\\bob",
+         "props": {
+          "source": "impacket-GetNPUsers",
+          "secret_type": "krb5asrep",
+          "hashcat_mode": 18200,
+          "hash": "$krb5asrep$23$bob:salt$aa",
+          "_legacy_id": "ea128d8411d0d81b"
+         }
+        },
+        {
+         "kind": "Credential",
+         "key": "cred-asrep::carol",
+         "label": "carol",
+         "props": {
+          "source": "impacket-GetNPUsers",
+          "secret_type": "krb5asrep",
+          "hashcat_mode": 18200,
+          "hash": "$krb5asrep$23$carol@:s$aa",
+          "_legacy_id": "bca8ccd038ce0db6"
+         }
+        }
+       ],
+       "kind": "Credential"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "$krb5asrep$23$bob@C:salt$aa"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"asrep_hashes_added\": 1,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 1,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Credential\": 1,\n    \"edge.EXPOSES\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Credential",
+         "key": "cred-asrep::C\\bob",
+         "label": "C\\bob",
+         "props": {
+          "source": "impacket-GetNPUsers",
+          "secret_type": "krb5asrep",
+          "hashcat_mode": 18200,
+          "hash": "$krb5asrep$23$bob@C:salt$aa",
+          "_legacy_id": "e5c8ccf422b8d253"
+         }
+        }
+       ],
+       "kind": "Credential"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"asrep_hashes_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "raises": "IsADirectoryError",
+    "message": "[Errno 21] Is a directory: '<workspace>'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "reply": "{\n  \"asrep_hashes_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_asrep_hashes\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_asrep_hashes",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_asrep_hashes\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}

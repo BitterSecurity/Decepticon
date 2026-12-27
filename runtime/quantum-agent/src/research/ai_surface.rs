@@ -12,11 +12,11 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 
 use super::probe_host::{HttpRequest, HttpResponse, ProbeCall, ProbeHost, probe_roots, probe_tool};
-use super::python_text::{prefix, regex, regex_error, search, split_lines};
-use super::python_url::SplitUrl;
 use super::roe_gate::{GateError, RoeRules, gated_get, refusal};
-use crate::evidence::python_repr_str;
+use crate::python_text::{prefix, regex, regex_error, search, splitlines};
 use crate::python_tool::{error_json, pretty, strip, text_arg};
+use crate::python_url::SplitUrl;
+use crate::python_value::python_repr_str;
 
 const TIMEOUT: f64 = 8.0;
 const CONNECT_TIMEOUT: f64 = 3.0;
@@ -175,7 +175,7 @@ fn scan_keys(content: &str) -> Result<Vec<Map<String, Value>>, Fail> {
     static PATTERNS: LazyLock<Vec<Pattern>> = LazyLock::new(|| compile(KEYS));
     let chars: Vec<char> = content.chars().collect();
     let mut found = Vec::new();
-    for (number, line) in (1..).zip(split_lines(content)) {
+    for (number, line) in (1..).zip(splitlines(content)) {
         for (pattern, name, provider) in PATTERNS.iter() {
             for key in pattern.find_iter(line) {
                 let key = key.map_err(regex_error)?;

@@ -13,10 +13,10 @@ use tokio::sync::Mutex;
 use super::bounty::{Neo4jGraphStore, graph_fail};
 use super::kg_candidate::engagement;
 use super::kg_record::flatten_props;
-use super::python_text::{get_or, iterate, to_text};
 use crate::python_tool::{
     error_json, now_seconds, object, pretty, python_error, text_arg, truthy, type_name,
 };
+use crate::python_value::{get_or, iterate, text};
 use crate::reporting::kg::{Edge, KnowledgeGraph, Node, load_engagement_graph};
 
 /// Keeps the reads and writes of parallel calls apart.
@@ -82,7 +82,7 @@ fn node_query(engagement: &str, node: &Node) -> Result<Query, String> {
              n.source_episode_id = 'legacy', n += $props, n._legacy_id = $id",
         node.kind
     ))
-    .param("key", key.map_or_else(|| node.label.clone(), to_text))
+    .param("key", key.map_or_else(|| node.label.clone(), text))
     .param("engagement", engagement)
     .param("now", now_seconds())
     .param("label", node.label.as_str())
@@ -187,7 +187,7 @@ fn secret_node(secret: &Value) -> Result<Node, Fail> {
         Some("dead") => ("Secret", "info"),
         _ => ("Secret", "medium"),
     };
-    let label = format!("{}:{}", to_text(&pattern), to_text(&redacted));
+    let label = format!("{}:{}", text(&pattern), text(&redacted));
     let mut props = Map::new();
     props.insert("secret_type".into(), pattern);
     props.insert("confidence".into(), confidence);

@@ -1,0 +1,1174 @@
+{
+ "loads": [
+  {
+   "text": "",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "x",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "{",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "{\"a\"",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting ':' delimiter: line 1 column 5 (char 4)"
+   }
+  },
+  {
+   "text": "{\"a\":",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "text": "{\"a\":1",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting ',' delimiter: line 1 column 7 (char 6)"
+   }
+  },
+  {
+   "text": "{\"a\":1,}",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Illegal trailing comma before end of object: line 1 column 7 (char 6)"
+   }
+  },
+  {
+   "text": "{\"a\":1 , }",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Illegal trailing comma before end of object: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "text": "[1,]",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Illegal trailing comma before end of array: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "text": "[1 2]",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting ',' delimiter: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "text": "\"ab",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "\"a\tb\"",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Invalid control character at: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "text": "\"\\x\"",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Invalid \\escape: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "\"\\u12\"",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "text": "\"\\u12zz\"",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "text": "\"\\",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "1 2",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "text": "-",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "[-]",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "\ufeff1",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "{a:1}",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "{\"a\" 1}",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting ':' delimiter: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "text": "tru",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "[1,",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "text": "{\"a\":1,",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting property name enclosed in double quotes: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "text": "01",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "1.",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "\"\\ud83d\\ude00\"",
+   "expected": {
+    "dumps": "\"\\ud83d\\ude00\""
+   }
+  },
+  {
+   "text": "\"\\ud800\\u00\"",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+   }
+  },
+  {
+   "text": "[",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "\"\\u",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "text": "\"\\u1234",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "\n\n  x",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 3 column 3 (char 4)"
+   }
+  },
+  {
+   "text": "\u00e9 x",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "{\"a\":1,\"b\":2,\"a\":3}",
+   "expected": {
+    "dumps": "{\"a\": 3, \"b\": 2}"
+   }
+  },
+  {
+   "text": "[1.0,1e3,-0.0,1E+2,-0,1e22,1e-7,123456789012345678901234567890,0.1]",
+   "expected": {
+    "dumps": "[1.0, 1000.0, -0.0, 100.0, 0, 1e+22, 1e-07, 123456789012345678901234567890, 0.1]"
+   }
+  },
+  {
+   "text": "{\"\u00e9\\n\\\"\\\\\\/\\b\\f\\r\\t\":[true,false,null,{},[]]}",
+   "expected": {
+    "dumps": "{\"\\u00e9\\n\\\"\\\\/\\b\\f\\r\\t\": [true, false, null, {}, []]}"
+   }
+  },
+  {
+   "text": " [ 1 , 2 ] ",
+   "expected": {
+    "dumps": "[1, 2]"
+   }
+  },
+  {
+   "text": "1e5x",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "text": "1e",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "text": "{\"a\":1}}",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "text": "[1,\n 2,\n x]",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 3 column 2 (char 9)"
+   }
+  },
+  {
+   "text": "\"\u007f\u2028\ud83d\ude00\"",
+   "expected": {
+    "dumps": "\"\\u007f\\u2028\\ud83d\\ude00\""
+   }
+  },
+  {
+   "text": "[[[]]",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting ',' delimiter: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "text": "nul",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "+1",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": ".5",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "\"a\" \"b\"",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 5 (char 4)"
+   }
+  },
+  {
+   "text": "\u00a01",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "text": "1.5e400x",
+   "expected": {
+    "raises": "JSONDecodeError",
+    "message": "Extra data: line 1 column 8 (char 7)"
+   }
+  }
+ ],
+ "read_text": [
+  {
+   "bytes": [
+    255
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+   }
+  },
+  {
+   "bytes": [
+    97,
+    195
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xc3 in position 1: unexpected end of data"
+   }
+  },
+  {
+   "bytes": [
+    195,
+    97
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xc3 in position 0: invalid continuation byte"
+   }
+  },
+  {
+   "bytes": [
+    226,
+    130
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode bytes in position 0-1: unexpected end of data"
+   }
+  },
+  {
+   "bytes": [
+    226,
+    130,
+    97
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode bytes in position 0-1: invalid continuation byte"
+   }
+  },
+  {
+   "bytes": [
+    245,
+    97
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xf5 in position 0: invalid start byte"
+   }
+  },
+  {
+   "bytes": [
+    237,
+    160,
+    128
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte"
+   }
+  },
+  {
+   "bytes": [
+    240,
+    159,
+    152
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode bytes in position 0-2: unexpected end of data"
+   }
+  },
+  {
+   "bytes": [
+    128
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0x80 in position 0: invalid start byte"
+   }
+  },
+  {
+   "bytes": [
+    192,
+    128
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xc0 in position 0: invalid start byte"
+   }
+  },
+  {
+   "bytes": [
+    240,
+    128,
+    128,
+    128
+   ],
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xf0 in position 0: invalid continuation byte"
+   }
+  },
+  {
+   "bytes": [
+    97,
+    13,
+    10,
+    98,
+    13,
+    99,
+    10,
+    100
+   ],
+   "expected": {
+    "lines": [
+     "a",
+     "b",
+     "c",
+     "d"
+    ]
+   }
+  },
+  {
+   "bytes": [
+    97,
+    11,
+    98,
+    12,
+    99,
+    28,
+    100,
+    29,
+    101,
+    30,
+    102,
+    194,
+    133,
+    103,
+    226,
+    128,
+    168,
+    104,
+    226,
+    128,
+    169,
+    105,
+    31,
+    106
+   ],
+   "expected": {
+    "lines": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "f",
+     "g",
+     "h",
+     "i\u001fj"
+    ]
+   }
+  },
+  {
+   "bytes": [],
+   "expected": {
+    "lines": []
+   }
+  },
+  {
+   "bytes": [
+    10
+   ],
+   "expected": {
+    "lines": [
+     ""
+    ]
+   }
+  },
+  {
+   "bytes": [
+    10,
+    10,
+    97
+   ],
+   "expected": {
+    "lines": [
+     "",
+     "",
+     "a"
+    ]
+   }
+  },
+  {
+   "bytes": [
+    97,
+    13,
+    10,
+    13,
+    10
+   ],
+   "expected": {
+    "lines": [
+     "a",
+     ""
+    ]
+   }
+  }
+ ],
+ "tool_args": [
+  {
+   "args": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": null
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": 5
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": "7",
+    "score": "2.5",
+    "flag": "yes"
+   },
+   "expected": {
+    "values": [
+     "a",
+     7,
+     2.5,
+     true
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": 2.0,
+    "score": 3,
+    "flag": 1
+   },
+   "expected": {
+    "values": [
+     "a",
+     2,
+     3.0,
+     true
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": 2.5
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": "x"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": "2.0"
+   },
+   "expected": {
+    "values": [
+     "a",
+     2,
+     1.5,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": "2.5"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": true,
+    "score": true,
+    "flag": "off"
+   },
+   "expected": {
+    "values": [
+     "a",
+     1,
+     1.0,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": null
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": " 8 ",
+    "score": " 1 "
+   },
+   "expected": {
+    "values": [
+     "a",
+     8,
+     1.0,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": "1_0"
+   },
+   "expected": {
+    "values": [
+     "a",
+     10,
+     1.5,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": "+4"
+   },
+   "expected": {
+    "values": [
+     "a",
+     4,
+     1.5,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": "1e3"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "score": "x"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "score": []
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": 2
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": "maybe"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": "T"
+   },
+   "expected": {
+    "values": [
+     "a",
+     3,
+     1.5,
+     true
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": "N"
+   },
+   "expected": {
+    "values": [
+     "a",
+     3,
+     1.5,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": 0.0
+   },
+   "expected": {
+    "values": [
+     "a",
+     3,
+     1.5,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": null
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": "on"
+   },
+   "expected": {
+    "values": [
+     "a",
+     3,
+     1.5,
+     true
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": " true"
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": ""
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "score": ""
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": {}
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "count": [
+     1
+    ]
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "score": "1_0.5"
+   },
+   "expected": {
+    "values": [
+     "a",
+     3,
+     10.5,
+     false
+    ]
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": ""
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  },
+  {
+   "args": {
+    "text": "a",
+    "flag": []
+   },
+   "expected": {
+    "raises": "ValidationError",
+    "message": ""
+   }
+  }
+ ],
+ "repr": [
+  {
+   "value": "",
+   "expected": {
+    "text": "''"
+   }
+  },
+  {
+   "value": "a'b",
+   "expected": {
+    "text": "\"a'b\""
+   }
+  },
+  {
+   "value": "a\"b",
+   "expected": {
+    "text": "'a\"b'"
+   }
+  },
+  {
+   "value": "a'b\"c",
+   "expected": {
+    "text": "'a\\'b\"c'"
+   }
+  },
+  {
+   "value": "\\",
+   "expected": {
+    "text": "'\\\\'"
+   }
+  },
+  {
+   "value": null,
+   "expected": {
+    "text": "None"
+   }
+  },
+  {
+   "value": true,
+   "expected": {
+    "text": "True"
+   }
+  },
+  {
+   "value": [
+    1,
+    -0.0,
+    1e+16,
+    1e-05,
+    123456789.125
+   ],
+   "expected": {
+    "text": "[1, -0.0, 1e+16, 1e-05, 123456789.125]"
+   }
+  },
+  {
+   "value": {
+    "k": [
+     null,
+     {
+      "x'": "y"
+     }
+    ]
+   },
+   "expected": {
+    "text": "{'k': [None, {\"x'\": 'y'}]}"
+   }
+  },
+  {
+   "value": 123456789012345678901234567890,
+   "expected": {
+    "text": "123456789012345678901234567890"
+   }
+  },
+  {
+   "value": "a\u0000b",
+   "expected": {
+    "text": "'a\\x00b'"
+   }
+  },
+  {
+   "value": "a\tb",
+   "expected": {
+    "text": "'a\\tb'"
+   }
+  },
+  {
+   "value": "a\nb",
+   "expected": {
+    "text": "'a\\nb'"
+   }
+  },
+  {
+   "value": "a\rb",
+   "expected": {
+    "text": "'a\\rb'"
+   }
+  },
+  {
+   "value": "a\u001bb",
+   "expected": {
+    "text": "'a\\x1bb'"
+   }
+  },
+  {
+   "value": "a b",
+   "expected": {
+    "text": "'a b'"
+   }
+  },
+  {
+   "value": "a\u007fb",
+   "expected": {
+    "text": "'a\\x7fb'"
+   }
+  },
+  {
+   "value": "a\u0085b",
+   "expected": {
+    "text": "'a\\x85b'"
+   }
+  },
+  {
+   "value": "a\u00a0b",
+   "expected": {
+    "text": "'a\\xa0b'"
+   }
+  },
+  {
+   "value": "a\u00adb",
+   "expected": {
+    "text": "'a\\xadb'"
+   }
+  },
+  {
+   "value": "a\u00e9b",
+   "expected": {
+    "text": "'a\u00e9b'"
+   }
+  },
+  {
+   "value": "a\u0301b",
+   "expected": {
+    "text": "'a\u0301b'"
+   }
+  },
+  {
+   "value": "a\u0378b",
+   "expected": {
+    "text": "'a\\u0378b'"
+   }
+  },
+  {
+   "value": "a\u0600b",
+   "expected": {
+    "text": "'a\\u0600b'"
+   }
+  },
+  {
+   "value": "a\u200bb",
+   "expected": {
+    "text": "'a\\u200bb'"
+   }
+  },
+  {
+   "value": "a\u200db",
+   "expected": {
+    "text": "'a\\u200db'"
+   }
+  },
+  {
+   "value": "a\u2028b",
+   "expected": {
+    "text": "'a\\u2028b'"
+   }
+  },
+  {
+   "value": "a\u2060b",
+   "expected": {
+    "text": "'a\\u2060b'"
+   }
+  },
+  {
+   "value": "a\u3000b",
+   "expected": {
+    "text": "'a\\u3000b'"
+   }
+  },
+  {
+   "value": "a\u3042b",
+   "expected": {
+    "text": "'a\u3042b'"
+   }
+  },
+  {
+   "value": "a\ue000b",
+   "expected": {
+    "text": "'a\\ue000b'"
+   }
+  },
+  {
+   "value": "a\ufeffb",
+   "expected": {
+    "text": "'a\\ufeffb'"
+   }
+  },
+  {
+   "value": "a\ufffeb",
+   "expected": {
+    "text": "'a\\ufffeb'"
+   }
+  },
+  {
+   "value": "a\ud83d\ude00b",
+   "expected": {
+    "text": "'a\ud83d\ude00b'"
+   }
+  },
+  {
+   "value": "a\udb40\udc01b",
+   "expected": {
+    "text": "'a\\U000e0001b'"
+   }
+  },
+  {
+   "value": "a\udbff\udfffb",
+   "expected": {
+    "text": "'a\\U0010ffffb'"
+   }
+  }
+ ]
+}

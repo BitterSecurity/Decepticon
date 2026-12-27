@@ -3,8 +3,9 @@
 use quantum_agent_harness::prelude::Fail;
 use serde_json::{Map, Value, json};
 
-use crate::python_json::{items, iterate, loads, text};
+use crate::python_json::loads;
 use crate::python_tool::{object, python_error, truthy, type_name};
+use crate::python_value::{items, iterate_or_empty, text};
 
 const SECRET_KEYS: &[&str] = &[
     "password",
@@ -150,7 +151,7 @@ pub(crate) fn analyze_tfstate(state: &str) -> Result<Value, Fail> {
             audit_output(name, object(output)?, &mut report);
         }
     }
-    for resource in iterate(payload.get("resources"))? {
+    for resource in iterate_or_empty(payload.get("resources"))? {
         audit_resource(object(&resource)?, &mut report)?;
     }
     report.into_json()
@@ -176,7 +177,7 @@ fn audit_resource(resource: &Map<String, Value>, report: &mut Report) -> Result<
     let part = |key| resource.get(key).map_or_else(|| "?".into(), text);
     let name = format!("{}.{}.{}", part("mode"), part("type"), part("name"));
     report.resources += 1;
-    for instance in iterate(resource.get("instances"))? {
+    for instance in iterate_or_empty(resource.get("instances"))? {
         if let Some(attributes) = given(object(&instance)?, "attributes") {
             report.walk_secrets(attributes, &name, "");
         }

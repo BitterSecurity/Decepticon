@@ -3,8 +3,8 @@
 use indexmap::IndexMap;
 use quantum_agent_harness::prelude::Fail;
 
+use crate::python_object::{Dict, Py, or_default, type_error};
 use crate::python_tool::python_error;
-use crate::python_value::{Dict, Py, or_default, type_error};
 
 const PLACEHOLDER_DEPTH: usize = 4;
 const BUILTIN_SCALARS: [&str; 5] = ["String", "Int", "Float", "Boolean", "ID"];

@@ -8,9 +8,9 @@ use regex::Regex;
 use unicode_general_category::{GeneralCategory, get_general_category};
 
 use super::jwt_token::b64url_decode;
+use crate::python_object::codec;
+use crate::python_object::{Py, dict};
 use crate::python_tool::python_error;
-use crate::python_value::codec;
-use crate::python_value::{Py, dict};
 
 const FRAMEWORKS: [(&str, &str); 19] = [
     ("sessionid", "Django"),

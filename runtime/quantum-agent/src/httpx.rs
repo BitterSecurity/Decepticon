@@ -19,8 +19,8 @@ use base64::Engine;
 use quantum_agent_harness::prelude::Fail;
 
 use self::url::Url;
+use crate::python_object::{Py, encode_ascii, type_error};
 use crate::python_tool::python_error;
-use crate::python_value::{Py, encode_ascii, type_error};
 use cookies::Jar;
 use proxy::Proxies;
 
@@ -362,7 +362,7 @@ fn redirect_url(from: &Url, location: &str) -> Result<Url, Fail> {
             "RemoteProtocolError",
             format!(
                 "Invalid URL in location header: {}.",
-                crate::python_value::error_text(&error)
+                crate::python_object::error_text(&error)
             ),
         )
     })?;

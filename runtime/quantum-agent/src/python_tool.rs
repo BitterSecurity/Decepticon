@@ -9,6 +9,9 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Map, Value, json};
 
+use crate::python_file::decode_utf8;
+use crate::python_json::loads;
+
 /// Nesting that the hand-written JSON parsers accept. They recurse, and a stack
 /// overflow would end the whole process instead of failing one call.
 pub(crate) const MAX_JSON_DEPTH: usize = 500;
@@ -26,11 +29,11 @@ pub(crate) fn python_tool(
     parameters: &[(&str, Option<Value>)],
     body: ToolBody,
 ) -> ToolRef {
-    tool_with_schema(name, description, argument_schema(parameters), body)
+    tool_with_schema(name, description, parameters_schema(parameters), body)
 }
 
-/// The argument schema `python_tool` gives these parameters.
-pub(crate) fn argument_schema(parameters: &[(&str, Option<Value>)]) -> Value {
+/// The argument schema for `(name, default)` parameters.
+pub(crate) fn parameters_schema(parameters: &[(&str, Option<Value>)]) -> Value {
     let mut properties = Map::new();
     let mut required = Vec::new();
     for (parameter, default) in parameters {
@@ -166,9 +169,7 @@ pub(crate) fn read_json(path: &Path) -> Result<Option<Value>, Fail> {
     let Ok(bytes) = fs::read(path) else {
         return Ok(None);
     };
-    let text = String::from_utf8(bytes)
-        .map_err(|error| python_error("UnicodeDecodeError", error.to_string()))?;
-    Ok(serde_json::from_str(&text).ok())
+    Ok(loads(decode_utf8(&bytes)?).ok())
 }
 
 #[cfg(test)]
@@ -319,6 +320,17 @@ pub(crate) mod parity {
         args: Value,
         workspace: Option<&Path>,
     ) -> String {
+        let state = workspace.map(|path| json!({"workspace_path": path.to_str().unwrap()}));
+        invoke_with_state(tools, name, args, state.unwrap_or_else(|| json!({}))).await
+    }
+
+    /// The same with these keys added to the run state.
+    pub(crate) async fn invoke_with_state(
+        tools: Vec<ToolRef>,
+        name: &str,
+        args: Value,
+        extra: Value,
+    ) -> String {
         let graph = build_agent(AgentBuild {
             model: Arc::new(GenericFakeChatModel::new([
                 messages::ai("", None, &[messages::ToolCall::new(name, args, "call-1")]),
@@ -338,8 +350,8 @@ pub(crate) mod parity {
         })
         .expect("graph");
         let mut state = json!({"messages":[{"role":"user","content":"go"}]});
-        if let Some(workspace) = workspace {
-            state["workspace_path"] = json!(workspace.to_str().unwrap());
+        for (key, value) in extra.as_object().unwrap() {
+            state[key] = value.clone();
         }
         let output = Arc::new(graph).invoke(state).await.expect("invoke").value;
         let message = output["messages"]

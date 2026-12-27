@@ -10,9 +10,9 @@ use hmac::{Hmac, Mac};
 use quantum_agent_harness::prelude::Fail;
 use sha2::{Sha256, Sha384, Sha512};
 
+use crate::python_object::codec;
+use crate::python_object::{Dict, Py, encode_ascii, type_error};
 use crate::python_tool::{now_seconds, python_error, strip};
-use crate::python_value::codec;
-use crate::python_value::{Dict, Py, encode_ascii, type_error};
 
 /// The weak secrets scanners try first.
 pub(crate) const DEFAULT_WEAK_SECRETS: [&str; 17] = [
@@ -41,13 +41,13 @@ const HEADER_NAMES: [&str; 5] = ["alg", "typ", "kid", "jku", "x5u"];
 /// A parsed token. `header` and `claims` hold the known fields first, in the order
 /// the tools print them.
 #[derive(Debug)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the knowledge graph tools read the findings")
-)]
 pub(crate) struct Token {
     pub(crate) header: Dict,
     pub(crate) claims: Dict,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "tools read the finding instead")
+    )]
     pub(crate) expired: bool,
     pub(crate) findings: Vec<String>,
     signature: Vec<u8>,

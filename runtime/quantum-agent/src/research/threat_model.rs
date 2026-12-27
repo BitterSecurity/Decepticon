@@ -8,12 +8,12 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::evidence::python_repr;
 use crate::python_tool::{
     UNBOUND, error_json, now_seconds, object, os_error, pretty, python_error, python_tool, strip,
     text_arg, type_name,
 };
-use crate::python_url::{UrlParts, urlsplit};
+use crate::python_url::SplitUrl;
+use crate::python_value::python_repr;
 
 const MAX_SIZE: usize = 512 * 1024;
 const MIN_LENGTH: usize = 400;
@@ -42,12 +42,12 @@ fn value_error(message: &str) -> Fail {
 
 /// Splits a URL as Python's `urlparse` does; gives `(netloc, path)`.
 fn split_url(target: &str) -> Result<(String, String), Fail> {
-    let UrlParts {
+    let SplitUrl {
         scheme,
         netloc,
         path,
         ..
-    } = urlsplit(target)?;
+    } = SplitUrl::parse(target)?;
     let mut path = path.as_str();
     if PARAMS_SCHEMES.contains(&scheme.as_str()) {
         let last_segment = path.rfind('/').unwrap_or(0);

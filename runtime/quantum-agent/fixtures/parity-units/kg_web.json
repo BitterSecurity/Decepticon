@@ -1,0 +1,4618 @@
+{
+ "specs": {
+  "kg_analyze_jwt": {
+   "description": "Parse a JWT and lift suspicious indicators into graph vulnerabilities.",
+   "properties": {
+    "token": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "token"
+   ]
+  },
+  "kg_analyze_oauth_callback": {
+   "description": "Analyze OAuth/OIDC callback flow and ingest findings.",
+   "properties": {
+    "callback_url": {
+     "type": "string"
+    },
+    "initial_request_url": {
+     "type": "string",
+     "default": ""
+    },
+    "public_client": {
+     "type": "boolean",
+     "default": false
+    },
+    "source": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "callback_url"
+   ]
+  },
+  "kg_analyze_cookie_value": {
+   "description": "Analyze a cookie/session token and persist suspicious findings.",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "value": {
+     "type": "string"
+    },
+    "secure": {
+     "type": "boolean",
+     "default": false
+    },
+    "http_only": {
+     "type": "boolean",
+     "default": false
+    },
+    "same_site": {
+     "type": "string",
+     "default": ""
+    },
+    "source": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "name",
+    "value"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "alg none",
+   "args": {
+    "token": "eyJhbGciOiAibm9uZSJ9.eyJzdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln",
+    "source": "https://App.example.test:8443/login"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"834ad9a83e4d\",\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"sub\": \"u\",\n    \"exp\": 1,\n    \"role\": \"é\"\n  },\n  \"findings\": [\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"5598ed37fbf39988\",\n      \"severity\": \"critical\",\n      \"finding\": \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n    },\n    {\n      \"id\": \"2b1782ae868f5ee9\",\n      \"severity\": \"medium\",\n      \"finding\": \"token already expired — test whether server enforces exp\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://App.example.test:8443/login",
+         "label": "https://App.example.test:8443/login",
+         "props": {
+          "source": "jwt-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": 8443,
+          "_legacy_id": "658f4b7009ea672c"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::834ad9a83e4d::1",
+         "label": "[jwt] alg=none — server MAY accept unsigned tokens (CVE class)",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "critical",
+          "finding": "alg=none — server MAY accept unsigned tokens (CVE class)",
+          "source": "https://App.example.test:8443/login",
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "5598ed37fbf39988"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::834ad9a83e4d::2",
+         "label": "[jwt] token already expired — test whether server enforces exp",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "token already expired — test whether server enforces exp",
+          "source": "https://App.example.test:8443/login",
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "2b1782ae868f5ee9"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "5598ed37fbf39988",
+       "edge_key": "e447ed038a7f9fb3",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "2b1782ae868f5ee9",
+       "edge_key": "333a887e8f6a43f0",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "clean",
+   "args": {
+    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"a2ef1da81db4\",\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"sub\": \"u\",\n    \"exp\": 4102444800\n  },\n  \"findings\": [],\n  \"ingested_vulnerabilities\": 0,\n  \"nodes\": [],\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "every header finding",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "ctx"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Finding\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Finding",
+         "key": "context::ctx",
+         "label": "ctx",
+         "props": {
+          "source": "jwt-analysis",
+          "_legacy_id": "dc8a737eaf5f2dc7"
+         }
+        }
+       ],
+       "kind": "Finding"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "ctx",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "ctx",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "ctx",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "ctx",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "ctx",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dc8a737eaf5f2dc7",
+       "dst": "577e59c300992db7",
+       "edge_key": "4190871487dbd0c9",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "dc8a737eaf5f2dc7",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "ae0c8287a9a97948",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "dc8a737eaf5f2dc7",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "2a1692f6f020059f",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "dc8a737eaf5f2dc7",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "ac42e8635c97706c",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "dc8a737eaf5f2dc7",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "863349d510756dc7",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "source https://App.example.test:8443/login",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "https://App.example.test:8443/login"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://App.example.test:8443/login",
+         "label": "https://App.example.test:8443/login",
+         "props": {
+          "source": "jwt-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": 8443,
+          "_legacy_id": "658f4b7009ea672c"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "577e59c300992db7",
+       "edge_key": "881d4d9726662ae8",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "4a61ff0184a8f88d",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "bd016f93eaedc3bf",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "9acf14c5e7f413de",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "dfa46df1da63a61c",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "source //no.scheme/x",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "//no.scheme/x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Finding\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Finding",
+         "key": "context:://no.scheme/x",
+         "label": "//no.scheme/x",
+         "props": {
+          "source": "jwt-analysis",
+          "_legacy_id": "614962c9a8f76c60"
+         }
+        }
+       ],
+       "kind": "Finding"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "//no.scheme/x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "//no.scheme/x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "//no.scheme/x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "//no.scheme/x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "//no.scheme/x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "614962c9a8f76c60",
+       "dst": "577e59c300992db7",
+       "edge_key": "960e9b751ebd725a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "614962c9a8f76c60",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "2df59149b7300c70",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "614962c9a8f76c60",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "531a3874da8dc5e7",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "614962c9a8f76c60",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "c1397e8663937780",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "614962c9a8f76c60",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "8a46b16b9d426204",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "source plain context",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "plain context"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Finding\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Finding",
+         "key": "context::plain context",
+         "label": "plain context",
+         "props": {
+          "source": "jwt-analysis",
+          "_legacy_id": "bbcd3072dc350fca"
+         }
+        }
+       ],
+       "kind": "Finding"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "plain context",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "plain context",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "plain context",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "plain context",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "plain context",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "bbcd3072dc350fca",
+       "dst": "577e59c300992db7",
+       "edge_key": "c7e646ccb0e23a86",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "bbcd3072dc350fca",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "d238769748c620f3",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "bbcd3072dc350fca",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "13ad3bec15fa5d80",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "bbcd3072dc350fca",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "68683bc097f55b04",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "bbcd3072dc350fca",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "5fa33e644c920dfc",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "source http://h.example.test",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "http://h.example.test"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://h.example.test",
+         "label": "http://h.example.test",
+         "props": {
+          "source": "jwt-analysis",
+          "scheme": "http",
+          "host": "h.example.test",
+          "port": null,
+          "_legacy_id": "c40905f15effb596"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "http://h.example.test",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "http://h.example.test",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "http://h.example.test",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "http://h.example.test",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "http://h.example.test",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "c40905f15effb596",
+       "dst": "577e59c300992db7",
+       "edge_key": "8cdc32e37bbc77a8",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "c40905f15effb596",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "a56670bb70432044",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "c40905f15effb596",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "a5d9a8383bacc066",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "c40905f15effb596",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "d6283e6dd1a11ac1",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "c40905f15effb596",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "7622200dcfabb2fc",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "source mailto:x",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "mailto:x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Finding\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Finding",
+         "key": "context::mailto:x",
+         "label": "mailto:x",
+         "props": {
+          "source": "jwt-analysis",
+          "_legacy_id": "6360fc70a8a85800"
+         }
+        }
+       ],
+       "kind": "Finding"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "mailto:x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "mailto:x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "mailto:x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "mailto:x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "mailto:x",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "6360fc70a8a85800",
+       "dst": "577e59c300992db7",
+       "edge_key": "79a81036c67d4149",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "6360fc70a8a85800",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "fdde05e801719deb",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "6360fc70a8a85800",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "9366ac3f13f3c447",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "6360fc70a8a85800",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "dbec3b2a11a7f84e",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "6360fc70a8a85800",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "214724da3de2c746",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "source http://[::1]:80/",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "http://[::1]:80/"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://[::1]:80/",
+         "label": "http://[::1]:80/",
+         "props": {
+          "source": "jwt-analysis",
+          "scheme": "http",
+          "host": "::1",
+          "port": 80,
+          "_legacy_id": "418f60a789985087"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "http://[::1]:80/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "http://[::1]:80/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "http://[::1]:80/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "http://[::1]:80/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "http://[::1]:80/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "418f60a789985087",
+       "dst": "577e59c300992db7",
+       "edge_key": "6cfec22a196dee4e",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "418f60a789985087",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "5044c6f13908ca3b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "418f60a789985087",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "2cc5ad4a06185af6",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "418f60a789985087",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "2438d0807289fb64",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "418f60a789985087",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "0df7bc759c00b04f",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "source http://u:p@h.example.test/",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "http://u:p@h.example.test/"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://u:p@h.example.test/",
+         "label": "http://u:p@h.example.test/",
+         "props": {
+          "source": "jwt-analysis",
+          "scheme": "http",
+          "host": "h.example.test",
+          "port": null,
+          "_legacy_id": "fafcf97bdef56ae8"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "http://u:p@h.example.test/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "http://u:p@h.example.test/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "http://u:p@h.example.test/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "http://u:p@h.example.test/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "http://u:p@h.example.test/",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "fafcf97bdef56ae8",
+       "dst": "577e59c300992db7",
+       "edge_key": "42f354ae08627a63",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "fafcf97bdef56ae8",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "851618a2ef50937c",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "fafcf97bdef56ae8",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "a81502c01a954b27",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "fafcf97bdef56ae8",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "39743b7d507a5eb0",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "fafcf97bdef56ae8",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "4f12b8f5a8a26a0d",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "malformed",
+   "args": {
+    "token": "abc"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"a9993e364706\",\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"malformed: expected 3 segments, got 1\",\n    \"header not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"f85a53fd720c9582\",\n      \"severity\": \"low\",\n      \"finding\": \"malformed: expected 3 segments, got 1\"\n    },\n    {\n      \"id\": \"5cd59b0f7378d104\",\n      \"severity\": \"low\",\n      \"finding\": \"header not valid base64url JSON\"\n    },\n    {\n      \"id\": \"096f3e1948ad4470\",\n      \"severity\": \"critical\",\n      \"finding\": \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n    },\n    {\n      \"id\": \"36db8ed853c8f7e0\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 0,\n    \"node.Vulnerability\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::a9993e364706::1",
+         "label": "[jwt] malformed: expected 3 segments, got 1",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "low",
+          "finding": "malformed: expected 3 segments, got 1",
+          "source": null,
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "f85a53fd720c9582"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::a9993e364706::2",
+         "label": "[jwt] header not valid base64url JSON",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "low",
+          "finding": "header not valid base64url JSON",
+          "source": null,
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "5cd59b0f7378d104"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::a9993e364706::3",
+         "label": "[jwt] alg=none — server MAY accept unsigned tokens (CVE class)",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "critical",
+          "finding": "alg=none — server MAY accept unsigned tokens (CVE class)",
+          "source": null,
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "096f3e1948ad4470"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::a9993e364706::4",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": null,
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "36db8ed853c8f7e0"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "empty",
+   "args": {
+    "token": ""
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"da39a3ee5e6b\",\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"malformed: expected 3 segments, got 1\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 3,\n  \"nodes\": [\n    {\n      \"id\": \"87a2e06e161501cc\",\n      \"severity\": \"low\",\n      \"finding\": \"malformed: expected 3 segments, got 1\"\n    },\n    {\n      \"id\": \"ad2ebe2c8b3f821c\",\n      \"severity\": \"critical\",\n      \"finding\": \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n    },\n    {\n      \"id\": \"ad6ec4cbce372422\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 0,\n    \"node.Vulnerability\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::da39a3ee5e6b::1",
+         "label": "[jwt] malformed: expected 3 segments, got 1",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "low",
+          "finding": "malformed: expected 3 segments, got 1",
+          "source": null,
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "87a2e06e161501cc"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::da39a3ee5e6b::2",
+         "label": "[jwt] alg=none — server MAY accept unsigned tokens (CVE class)",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "critical",
+          "finding": "alg=none — server MAY accept unsigned tokens (CVE class)",
+          "source": null,
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "ad2ebe2c8b3f821c"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::da39a3ee5e6b::3",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": null,
+          "alg": "none",
+          "kid": null,
+          "jku": null,
+          "_legacy_id": "ad6ec4cbce372422"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "surrounding space is hashed",
+   "args": {
+    "token": "  eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln\n"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"15308cb41ee6\",\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"sub\": \"u\",\n    \"exp\": 4102444800\n  },\n  \"findings\": [],\n  \"ingested_vulnerabilities\": 0,\n  \"nodes\": [],\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "not an object",
+   "args": {
+    "token": "WzFd.e30.c2ln"
+   },
+   "files": {},
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'list' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "expiry is text",
+   "args": {
+    "token": "e30.eyJleHAiOiAieCJ9.c2ln"
+   },
+   "files": {},
+   "expected": {
+    "raises": "TypeError",
+    "message": "'<' not supported between instances of 'str' and 'int'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "header values of odd types",
+   "args": {
+    "token": "eyJhbGciOiBudWxsLCAia2lkIjogNSwgImprdSI6IFsiYSJdfQ.eyJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"7615cc647fdf\",\n  \"header\": {\n    \"alg\": null,\n    \"typ\": \"JWT\",\n    \"kid\": 5,\n    \"jku\": [\n      \"a\"\n    ]\n  },\n  \"claims\": {\n    \"exp\": 4102444800\n  },\n  \"findings\": [\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"jku points at an attacker-influenced host — key confusion\"\n  ],\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"2ab3d2ba0185f718\",\n      \"severity\": \"critical\",\n      \"finding\": \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n    },\n    {\n      \"id\": \"99d2c38497012e31\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Vulnerability\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::7615cc647fdf::1",
+         "label": "[jwt] alg=none — server MAY accept unsigned tokens (CVE class)",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "critical",
+          "finding": "alg=none — server MAY accept unsigned tokens (CVE class)",
+          "source": null,
+          "alg": null,
+          "kid": 5,
+          "jku": [
+           "a"
+          ],
+          "_legacy_id": "2ab3d2ba0185f718"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::7615cc647fdf::2",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": null,
+          "alg": null,
+          "kid": 5,
+          "jku": [
+           "a"
+          ],
+          "_legacy_id": "99d2c38497012e31"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "bad port",
+   "args": {
+    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "source": "http://h:x/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "message": "Port could not be cast to integer value as 'x'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "port out of range",
+   "args": {
+    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "source": "http://h:70000/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "message": "Port out of range 0-65535",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "bad address",
+   "args": {
+    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "source": "http://[::1/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "seeded",
+   "args": {
+    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "https://App.example.test:8443/login"
+   },
+   "files": {},
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"token_hash\": \"43995694b94d\",\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../k\",\n    \"jku\": \"https://k.example.test/\",\n    \"x5u\": \"u\",\n    \"z\": [\n      1\n    ]\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"n\": 1.5e+20\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"577e59c300992db7\",\n      \"severity\": \"high\",\n      \"finding\": \"alg=HS256 with jku header — key confusion candidate\"\n    },\n    {\n      \"id\": \"b4555f909fbdda75\",\n      \"severity\": \"high\",\n      \"finding\": \"kid contains path traversal — file read / SQLi candidate\"\n    },\n    {\n      \"id\": \"f39995ad96eb814a\",\n      \"severity\": \"high\",\n      \"finding\": \"jku points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"7cb81f9961588e25\",\n      \"severity\": \"high\",\n      \"finding\": \"x5u points at an attacker-influenced host — key confusion\"\n    },\n    {\n      \"id\": \"4aa85e216f37f2f1\",\n      \"severity\": \"medium\",\n      \"finding\": \"no exp claim — server MAY accept forever-valid tokens\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 8,\n    \"edges\": 6,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://App.example.test:8443/login",
+         "label": "https://App.example.test:8443/login",
+         "props": {
+          "source": "jwt-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": 8443,
+          "_legacy_id": "658f4b7009ea672c"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::1",
+         "label": "[jwt] alg=HS256 with jku header — key confusion candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "alg=HS256 with jku header — key confusion candidate",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "577e59c300992db7"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::2",
+         "label": "[jwt] kid contains path traversal — file read / SQLi candidate",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "kid contains path traversal — file read / SQLi candidate",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "b4555f909fbdda75"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::3",
+         "label": "[jwt] jku points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "jku points at an attacker-influenced host — key confusion",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "f39995ad96eb814a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::4",
+         "label": "[jwt] x5u points at an attacker-influenced host — key confusion",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "high",
+          "finding": "x5u points at an attacker-influenced host — key confusion",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "7cb81f9961588e25"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "jwt::43995694b94d::5",
+         "label": "[jwt] no exp claim — server MAY accept forever-valid tokens",
+         "props": {
+          "scanner": "jwt-analysis",
+          "severity": "medium",
+          "finding": "no exp claim — server MAY accept forever-valid tokens",
+          "source": "https://App.example.test:8443/login",
+          "alg": "HS256",
+          "kid": "../../k",
+          "jku": "https://k.example.test/",
+          "_legacy_id": "4aa85e216f37f2f1"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "577e59c300992db7",
+       "edge_key": "881d4d9726662ae8",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "b4555f909fbdda75",
+       "edge_key": "4a61ff0184a8f88d",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "f39995ad96eb814a",
+       "edge_key": "bd016f93eaedc3bf",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "7cb81f9961588e25",
+       "edge_key": "9acf14c5e7f413de",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "4aa85e216f37f2f1",
+       "edge_key": "dfa46df1da63a61c",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "acme"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "backend not configured",
+   "args": {
+    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
+   },
+   "files": {},
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "parse error before backend",
+   "args": {
+    "token": "MQ.e30.c2ln"
+   },
+   "files": {},
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+   ],
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'int' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "no token",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_analyze_jwt\ntoken\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_jwt",
+   "name": "wrong type",
+   "args": {
+    "token": 1
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_analyze_jwt\ntoken\n  Input should be a valid string [type=string_type, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "short state",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=xyz\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\",\n      \"detail\": \"state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\",\n      \"detail\": \"entropy=1.58 bits/char — may be predictable.\",\n      \"recommendation\": \"\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"6759355a32e9214e\",\n      \"rule_id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\"\n    },\n    {\n      \"id\": \"31f54b533490be43\",\n      \"rule_id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "https://app.example.test/cb?code=abc&state=xyz",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "be4e74fd597d53f9"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-short::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-short] state parameter is too short",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-short",
+          "severity": "medium",
+          "description": "state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.",
+          "recommendation": "",
+          "_legacy_id": "6759355a32e9214e"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-low-entropy::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-low-entropy] state parameter has low Shannon entropy",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-low-entropy",
+          "severity": "medium",
+          "description": "entropy=1.58 bits/char — may be predictable.",
+          "recommendation": "",
+          "_legacy_id": "31f54b533490be43"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "6759355a32e9214e",
+       "edge_key": "235a31fbf2f584cc",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "31f54b533490be43",
+       "edge_key": "339d098660d2fc4a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "no state",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\",\n      \"detail\": \"CSRF protection requires state. RFC 6749 §10.12.\",\n      \"recommendation\": \"Always generate and validate a per-session state value.\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"d46b12dcff2ac77a\",\n      \"rule_id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?code=abc",
+         "label": "https://app.example.test/cb?code=abc",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "d09093bf654a8eb5"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-missing::https://app.example.test/cb?code=abc",
+         "label": "[oauth:oauth.state-missing] Callback has no state parameter",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-missing",
+          "severity": "high",
+          "description": "CSRF protection requires state. RFC 6749 §10.12.",
+          "recommendation": "Always generate and validate a per-session state value.",
+          "_legacy_id": "d46b12dcff2ac77a"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "d09093bf654a8eb5",
+       "dst": "d46b12dcff2ac77a",
+       "edge_key": "d43c11f647a305cd",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "token in the fragment",
+   "args": {
+    "callback_url": "https://app.example.test/cb#access_token=t&token_type=bearer"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb#access_token=t&token_type=bearer\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\",\n      \"detail\": \"CSRF protection requires state. RFC 6749 §10.12.\",\n      \"recommendation\": \"Always generate and validate a per-session state value.\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"d93b2e96934043d3\",\n      \"rule_id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb#access_token=t&token_type=bearer",
+         "label": "https://app.example.test/cb#access_token=t&token_type=bearer",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "98fdabd939c4cafb"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-missing::https://app.example.test/cb#access_token=t&token_type=bearer",
+         "label": "[oauth:oauth.state-missing] Callback has no state parameter",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-missing",
+          "severity": "high",
+          "description": "CSRF protection requires state. RFC 6749 §10.12.",
+          "recommendation": "Always generate and validate a per-session state value.",
+          "_legacy_id": "d93b2e96934043d3"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "98fdabd939c4cafb",
+       "dst": "d93b2e96934043d3",
+       "edge_key": "9c64b100edcac813",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "token in the query",
+   "args": {
+    "callback_url": "https://app.example.test/cb?access_token=t&id_token=u"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?access_token=t&id_token=u\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\",\n      \"detail\": \"CSRF protection requires state. RFC 6749 §10.12.\",\n      \"recommendation\": \"Always generate and validate a per-session state value.\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"c9f89d704e1a0703\",\n      \"rule_id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?access_token=t&id_token=u",
+         "label": "https://app.example.test/cb?access_token=t&id_token=u",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "d198b6363189f9cd"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-missing::https://app.example.test/cb?access_token=t&id_token=u",
+         "label": "[oauth:oauth.state-missing] Callback has no state parameter",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-missing",
+          "severity": "high",
+          "description": "CSRF protection requires state. RFC 6749 §10.12.",
+          "recommendation": "Always generate and validate a per-session state value.",
+          "_legacy_id": "c9f89d704e1a0703"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "d198b6363189f9cd",
+       "dst": "c9f89d704e1a0703",
+       "edge_key": "22094b9b16298794",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "state mismatch",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz",
+    "initial_request_url": "https://idp.example.test/auth?client_id=c&state=other&redirect_uri=https%3A%2F%2F*.example.test%2Fcb&response_type=code&scope=openid+admin+offline_access"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=xyz\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\",\n      \"detail\": \"state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\",\n      \"detail\": \"entropy=1.58 bits/char — may be predictable.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-mismatch\",\n      \"severity\": \"critical\",\n      \"title\": \"state returned by AS does not match initial value\",\n      \"detail\": \"initial='other' callback='xyz'. Authorisation server is not echoing the client's state.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oidc.nonce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"OIDC flow without nonce\",\n      \"detail\": \"nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).\",\n      \"recommendation\": \"Generate a per-request nonce and verify it in the ID token.\"\n    },\n    {\n      \"id\": \"oauth.scope-wildcard\",\n      \"severity\": \"medium\",\n      \"title\": \"Scope contains wildcard / admin token\",\n      \"detail\": \"scope='openid admin offline_access' — least-privilege violation.\",\n      \"recommendation\": \"\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"6759355a32e9214e\",\n      \"rule_id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\"\n    },\n    {\n      \"id\": \"31f54b533490be43\",\n      \"rule_id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\"\n    },\n    {\n      \"id\": \"b25cc4411633be08\",\n      \"rule_id\": \"oauth.state-mismatch\",\n      \"severity\": \"critical\",\n      \"title\": \"state returned by AS does not match initial value\"\n    },\n    {\n      \"id\": \"e07b16245b3b83a1\",\n      \"rule_id\": \"oidc.nonce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"OIDC flow without nonce\"\n    },\n    {\n      \"id\": \"88bc579b94140538\",\n      \"rule_id\": \"oauth.scope-wildcard\",\n      \"severity\": \"medium\",\n      \"title\": \"Scope contains wildcard / admin token\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "https://app.example.test/cb?code=abc&state=xyz",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "be4e74fd597d53f9"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-short::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-short] state parameter is too short",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-short",
+          "severity": "medium",
+          "description": "state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.",
+          "recommendation": "",
+          "_legacy_id": "6759355a32e9214e"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-low-entropy::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-low-entropy] state parameter has low Shannon entropy",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-low-entropy",
+          "severity": "medium",
+          "description": "entropy=1.58 bits/char — may be predictable.",
+          "recommendation": "",
+          "_legacy_id": "31f54b533490be43"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-mismatch::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-mismatch] state returned by AS does not match initial value",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-mismatch",
+          "severity": "critical",
+          "description": "initial='other' callback='xyz'. Authorisation server is not echoing the client's state.",
+          "recommendation": "",
+          "_legacy_id": "b25cc4411633be08"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oidc.nonce-missing::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oidc.nonce-missing] OIDC flow without nonce",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oidc.nonce-missing",
+          "severity": "high",
+          "description": "nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).",
+          "recommendation": "Generate a per-request nonce and verify it in the ID token.",
+          "_legacy_id": "e07b16245b3b83a1"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.scope-wildcard::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.scope-wildcard] Scope contains wildcard / admin token",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.scope-wildcard",
+          "severity": "medium",
+          "description": "scope='openid admin offline_access' — least-privilege violation.",
+          "recommendation": "",
+          "_legacy_id": "88bc579b94140538"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "6759355a32e9214e",
+       "edge_key": "235a31fbf2f584cc",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "31f54b533490be43",
+       "edge_key": "339d098660d2fc4a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "b25cc4411633be08",
+       "edge_key": "e673197d846c1564",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "e07b16245b3b83a1",
+       "edge_key": "162dd5419f8ae148",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "88bc579b94140538",
+       "edge_key": "a15eebdbb66584e9",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "public client",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz",
+    "initial_request_url": "https://idp.example.test/auth?client_id=c&state=xyz&redirect_uri=http%3A%2F%2Fapp.example.test%2Fcb&response_type=code&scope=openid",
+    "public_client": true
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=xyz\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\",\n      \"detail\": \"state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\",\n      \"detail\": \"entropy=1.58 bits/char — may be predictable.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oidc.nonce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"OIDC flow without nonce\",\n      \"detail\": \"nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).\",\n      \"recommendation\": \"Generate a per-request nonce and verify it in the ID token.\"\n    },\n    {\n      \"id\": \"oauth.pkce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Public client without PKCE\",\n      \"detail\": \"RFC 9700 requires PKCE for all OAuth clients, especially public ones.\",\n      \"recommendation\": \"Send code_challenge + code_challenge_method=S256.\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"6759355a32e9214e\",\n      \"rule_id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\"\n    },\n    {\n      \"id\": \"31f54b533490be43\",\n      \"rule_id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\"\n    },\n    {\n      \"id\": \"e07b16245b3b83a1\",\n      \"rule_id\": \"oidc.nonce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"OIDC flow without nonce\"\n    },\n    {\n      \"id\": \"a5e6fa87106ba96f\",\n      \"rule_id\": \"oauth.pkce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Public client without PKCE\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 5,\n    \"edges\": 4,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 4,\n    \"edge.HAS_VULN\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "https://app.example.test/cb?code=abc&state=xyz",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "be4e74fd597d53f9"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-short::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-short] state parameter is too short",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-short",
+          "severity": "medium",
+          "description": "state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.",
+          "recommendation": "",
+          "_legacy_id": "6759355a32e9214e"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-low-entropy::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-low-entropy] state parameter has low Shannon entropy",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-low-entropy",
+          "severity": "medium",
+          "description": "entropy=1.58 bits/char — may be predictable.",
+          "recommendation": "",
+          "_legacy_id": "31f54b533490be43"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oidc.nonce-missing::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oidc.nonce-missing] OIDC flow without nonce",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oidc.nonce-missing",
+          "severity": "high",
+          "description": "nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).",
+          "recommendation": "Generate a per-request nonce and verify it in the ID token.",
+          "_legacy_id": "e07b16245b3b83a1"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.pkce-missing::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.pkce-missing] Public client without PKCE",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.pkce-missing",
+          "severity": "high",
+          "description": "RFC 9700 requires PKCE for all OAuth clients, especially public ones.",
+          "recommendation": "Send code_challenge + code_challenge_method=S256.",
+          "_legacy_id": "a5e6fa87106ba96f"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "6759355a32e9214e",
+       "edge_key": "235a31fbf2f584cc",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "31f54b533490be43",
+       "edge_key": "339d098660d2fc4a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "e07b16245b3b83a1",
+       "edge_key": "162dd5419f8ae148",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "a5e6fa87106ba96f",
+       "edge_key": "07cb1bfc88f32136",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "plain challenge",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz",
+    "initial_request_url": "https://idp.example.test/auth?client_id=c&state=xyz&redirect_uri=x&response_type=code&scope=openid&code_challenge=c&code_challenge_method=plain",
+    "public_client": "yes"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=xyz\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\",\n      \"detail\": \"state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\",\n      \"detail\": \"entropy=1.58 bits/char — may be predictable.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oidc.nonce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"OIDC flow without nonce\",\n      \"detail\": \"nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).\",\n      \"recommendation\": \"Generate a per-request nonce and verify it in the ID token.\"\n    },\n    {\n      \"id\": \"oauth.pkce-plain\",\n      \"severity\": \"medium\",\n      \"title\": \"PKCE using plain method\",\n      \"detail\": \"code_challenge_method=plain is weaker than S256 and forbidden for public clients.\",\n      \"recommendation\": \"\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"6759355a32e9214e\",\n      \"rule_id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\"\n    },\n    {\n      \"id\": \"31f54b533490be43\",\n      \"rule_id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\"\n    },\n    {\n      \"id\": \"e07b16245b3b83a1\",\n      \"rule_id\": \"oidc.nonce-missing\",\n      \"severity\": \"high\",\n      \"title\": \"OIDC flow without nonce\"\n    },\n    {\n      \"id\": \"41da6296d9d87651\",\n      \"rule_id\": \"oauth.pkce-plain\",\n      \"severity\": \"medium\",\n      \"title\": \"PKCE using plain method\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 5,\n    \"edges\": 4,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 4,\n    \"edge.HAS_VULN\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "https://app.example.test/cb?code=abc&state=xyz",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "be4e74fd597d53f9"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-short::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-short] state parameter is too short",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-short",
+          "severity": "medium",
+          "description": "state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.",
+          "recommendation": "",
+          "_legacy_id": "6759355a32e9214e"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-low-entropy::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-low-entropy] state parameter has low Shannon entropy",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-low-entropy",
+          "severity": "medium",
+          "description": "entropy=1.58 bits/char — may be predictable.",
+          "recommendation": "",
+          "_legacy_id": "31f54b533490be43"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oidc.nonce-missing::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oidc.nonce-missing] OIDC flow without nonce",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oidc.nonce-missing",
+          "severity": "high",
+          "description": "nonce is required for OIDC implicit / hybrid flows (OIDC Core §3.1.2).",
+          "recommendation": "Generate a per-request nonce and verify it in the ID token.",
+          "_legacy_id": "e07b16245b3b83a1"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.pkce-plain::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.pkce-plain] PKCE using plain method",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.pkce-plain",
+          "severity": "medium",
+          "description": "code_challenge_method=plain is weaker than S256 and forbidden for public clients.",
+          "recommendation": "",
+          "_legacy_id": "41da6296d9d87651"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "6759355a32e9214e",
+       "edge_key": "235a31fbf2f584cc",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "31f54b533490be43",
+       "edge_key": "339d098660d2fc4a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "e07b16245b3b83a1",
+       "edge_key": "162dd5419f8ae148",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "41da6296d9d87651",
+       "edge_key": "3ab74ce74983c559",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "named source",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz",
+    "source": "https://portal.example.test:9443/"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=xyz\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\",\n      \"detail\": \"state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\",\n      \"detail\": \"entropy=1.58 bits/char — may be predictable.\",\n      \"recommendation\": \"\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"ec9a8553dc744adf\",\n      \"rule_id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\"\n    },\n    {\n      \"id\": \"7029f835c279027f\",\n      \"rule_id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://portal.example.test:9443/",
+         "label": "https://portal.example.test:9443/",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "portal.example.test",
+          "port": 9443,
+          "_legacy_id": "48221e2f3fb173a1"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-short::https://portal.example.test:9443/",
+         "label": "[oauth:oauth.state-short] state parameter is too short",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-short",
+          "severity": "medium",
+          "description": "state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.",
+          "recommendation": "",
+          "_legacy_id": "ec9a8553dc744adf"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-low-entropy::https://portal.example.test:9443/",
+         "label": "[oauth:oauth.state-low-entropy] state parameter has low Shannon entropy",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-low-entropy",
+          "severity": "medium",
+          "description": "entropy=1.58 bits/char — may be predictable.",
+          "recommendation": "",
+          "_legacy_id": "7029f835c279027f"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "48221e2f3fb173a1",
+       "dst": "ec9a8553dc744adf",
+       "edge_key": "0f90edd631f4dcf2",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "48221e2f3fb173a1",
+       "dst": "7029f835c279027f",
+       "edge_key": "831dcc0261402fd1",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "source is text",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz",
+    "source": "portal"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=xyz\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\",\n      \"detail\": \"state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\",\n      \"detail\": \"entropy=1.58 bits/char — may be predictable.\",\n      \"recommendation\": \"\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"daaf5a42e0085d41\",\n      \"rule_id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\"\n    },\n    {\n      \"id\": \"e63900e925f655a3\",\n      \"rule_id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::portal",
+         "label": "portal",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": null,
+          "host": null,
+          "port": null,
+          "_legacy_id": "3c1b7d134057a1b4"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-short::portal",
+         "label": "[oauth:oauth.state-short] state parameter is too short",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-short",
+          "severity": "medium",
+          "description": "state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.",
+          "recommendation": "",
+          "_legacy_id": "daaf5a42e0085d41"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-low-entropy::portal",
+         "label": "[oauth:oauth.state-low-entropy] state parameter has low Shannon entropy",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-low-entropy",
+          "severity": "medium",
+          "description": "entropy=1.58 bits/char — may be predictable.",
+          "recommendation": "",
+          "_legacy_id": "e63900e925f655a3"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "3c1b7d134057a1b4",
+       "dst": "daaf5a42e0085d41",
+       "edge_key": "496daa9e0807c0d2",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "3c1b7d134057a1b4",
+       "dst": "e63900e925f655a3",
+       "edge_key": "d873ae2569af4c30",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "nothing found",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=0123456789abcdef0123456789abcdef"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=0123456789abcdef0123456789abcdef\",\n  \"findings\": [],\n  \"ingested_vulnerabilities\": 0,\n  \"nodes\": [],\n  \"stats\": {\n    \"nodes\": 1,\n    \"edges\": 0,\n    \"node.Entrypoint\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?code=abc&state=0123456789abcdef0123456789abcdef",
+         "label": "https://app.example.test/cb?code=abc&state=0123456789abcdef0123456789abcdef",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "0761155b1152045d"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "error callback",
+   "args": {
+    "callback_url": "https://app.example.test/cb?error=access_denied"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?error=access_denied\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\",\n      \"detail\": \"CSRF protection requires state. RFC 6749 §10.12.\",\n      \"recommendation\": \"Always generate and validate a per-session state value.\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"562aba31915bcb80\",\n      \"rule_id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?error=access_denied",
+         "label": "https://app.example.test/cb?error=access_denied",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "defae562cf21e0fe"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-missing::https://app.example.test/cb?error=access_denied",
+         "label": "[oauth:oauth.state-missing] Callback has no state parameter",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-missing",
+          "severity": "high",
+          "description": "CSRF protection requires state. RFC 6749 §10.12.",
+          "recommendation": "Always generate and validate a per-session state value.",
+          "_legacy_id": "562aba31915bcb80"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "defae562cf21e0fe",
+       "dst": "562aba31915bcb80",
+       "edge_key": "47088df606a2ef91",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "empty url",
+   "args": {
+    "callback_url": ""
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\",\n      \"detail\": \"CSRF protection requires state. RFC 6749 §10.12.\",\n      \"recommendation\": \"Always generate and validate a per-session state value.\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"1e30686089da3da0\",\n      \"rule_id\": \"oauth.state-missing\",\n      \"severity\": \"high\",\n      \"title\": \"Callback has no state parameter\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::",
+         "label": "entrypoint::",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": null,
+          "host": null,
+          "port": null,
+          "_legacy_id": "42fe31e773b259d4"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-missing::",
+         "label": "[oauth:oauth.state-missing] Callback has no state parameter",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-missing",
+          "severity": "high",
+          "description": "CSRF protection requires state. RFC 6749 §10.12.",
+          "recommendation": "Always generate and validate a per-session state value.",
+          "_legacy_id": "1e30686089da3da0"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "42fe31e773b259d4",
+       "dst": "1e30686089da3da0",
+       "edge_key": "9504b2f4eb4a23bd",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "bad port",
+   "args": {
+    "callback_url": "http://h:x/cb"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "message": "Port could not be cast to integer value as 'x'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "seeded",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz"
+   },
+   "files": {},
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"callback_url\": \"https://app.example.test/cb?code=abc&state=xyz\",\n  \"findings\": [\n    {\n      \"id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\",\n      \"detail\": \"state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.\",\n      \"recommendation\": \"\"\n    },\n    {\n      \"id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\",\n      \"detail\": \"entropy=1.58 bits/char — may be predictable.\",\n      \"recommendation\": \"\"\n    }\n  ],\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"6759355a32e9214e\",\n      \"rule_id\": \"oauth.state-short\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter is too short\"\n    },\n    {\n      \"id\": \"31f54b533490be43\",\n      \"rule_id\": \"oauth.state-low-entropy\",\n      \"severity\": \"medium\",\n      \"title\": \"state parameter has low Shannon entropy\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 5,\n    \"edges\": 3,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 2,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "https://app.example.test/cb?code=abc&state=xyz",
+         "props": {
+          "source": "oauth-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": null,
+          "_legacy_id": "be4e74fd597d53f9"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-short::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-short] state parameter is too short",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-short",
+          "severity": "medium",
+          "description": "state='xyz' (3 chars). Below the RFC 6819 recommended 128-bit equivalent.",
+          "recommendation": "",
+          "_legacy_id": "6759355a32e9214e"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "oauth::oauth.state-low-entropy::https://app.example.test/cb?code=abc&state=xyz",
+         "label": "[oauth:oauth.state-low-entropy] state parameter has low Shannon entropy",
+         "props": {
+          "scanner": "oauth-analysis",
+          "rule_id": "oauth.state-low-entropy",
+          "severity": "medium",
+          "description": "entropy=1.58 bits/char — may be predictable.",
+          "recommendation": "",
+          "_legacy_id": "31f54b533490be43"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "6759355a32e9214e",
+       "edge_key": "235a31fbf2f584cc",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "be4e74fd597d53f9",
+       "dst": "31f54b533490be43",
+       "edge_key": "339d098660d2fc4a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "acme"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "backend not configured",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz"
+   },
+   "files": {},
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "no url",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_analyze_oauth_callback\ncallback_url\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_oauth_callback",
+   "name": "wrong flag",
+   "args": {
+    "callback_url": "https://app.example.test/cb?code=abc&state=xyz",
+    "public_client": "maybe"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_analyze_oauth_callback\npublic_client\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='maybe', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "jwt",
+   "args": {
+    "name": "session",
+    "value": "eyJhbGciOiAibm9uZSJ9.eyJzdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln",
+    "source": "https://App.example.test:8443/login"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"session\",\n    \"value\": \"eyJhbGciOiAibm9uZSJ9.eyJzdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln\",\n    \"framework\": \"Flask\",\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"none\"\n      },\n      \"body\": {\n        \"sub\": \"u\",\n        \"exp\": 1,\n        \"role\": \"é\"\n      }\n    },\n    \"shannon_entropy\": 4.732,\n    \"char_classes\": {\n      \"lower\": 38,\n      \"upper\": 35,\n      \"digit\": 5,\n      \"base64\": 0,\n      \"hex\": 27,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"72367fa3301fc937\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    },\n    {\n      \"id\": \"009edd915fafa2c2\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"12e65ca54e7e9084\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"e1b415b67c3d48d4\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 4,\n    \"node.Secret\": 1,\n    \"edge.HAS_VULN\": 4,\n    \"edge.LEAKS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://App.example.test:8443/login",
+         "label": "https://App.example.test:8443/login",
+         "props": {
+          "source": "cookie-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": 8443,
+          "_legacy_id": "658f4b7009ea672c"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2de0d7beb853::1",
+         "label": "[cookie:session] cookie is a JWT — run parse_token for deep analysis",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "low",
+          "cookie_name": "session",
+          "framework": "Flask",
+          "cookie_format": "jwt",
+          "source": "https://App.example.test:8443/login",
+          "_legacy_id": "72367fa3301fc937"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2de0d7beb853::2",
+         "label": "[cookie:session] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "session",
+          "framework": "Flask",
+          "cookie_format": "jwt",
+          "source": "https://App.example.test:8443/login",
+          "_legacy_id": "009edd915fafa2c2"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2de0d7beb853::3",
+         "label": "[cookie:session] HttpOnly not set on a session cookie — XSS can steal it",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "session",
+          "framework": "Flask",
+          "cookie_format": "jwt",
+          "source": "https://App.example.test:8443/login",
+          "_legacy_id": "12e65ca54e7e9084"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2de0d7beb853::4",
+         "label": "[cookie:session] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "session",
+          "framework": "Flask",
+          "cookie_format": "jwt",
+          "source": "https://App.example.test:8443/login",
+          "_legacy_id": "e1b415b67c3d48d4"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Secret",
+         "key": "cookie-secret::2de0d7beb853",
+         "label": "cookie::session",
+         "props": {
+          "source": "cookie-analysis",
+          "format": "jwt",
+          "decoded": "{\"header\": {\"alg\": \"none\"}, \"body\": {\"sub\": \"u\", \"exp\": 1, \"role\": \"\\u00e9\"}}",
+          "_legacy_id": "988e70994d5384f1"
+         }
+        }
+       ],
+       "kind": "Secret"
+      }
+     ],
+     "edges": [
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "72367fa3301fc937",
+       "edge_key": "c077ddff66545589",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "009edd915fafa2c2",
+       "edge_key": "10d80199e165b480",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "12e65ca54e7e9084",
+       "edge_key": "88674a1cf73cc5cd",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "e1b415b67c3d48d4",
+       "edge_key": "98c2e134d72dd246",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "988e70994d5384f1",
+       "edge_key": "ba4b342e67a3f873",
+       "weight": 0.5,
+       "props": {},
+       "kind": "LEAKS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "jwt without a source",
+   "args": {
+    "name": "s",
+    "value": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "secure": true,
+    "http_only": true,
+    "same_site": "Strict"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"s\",\n    \"value\": \"eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln\",\n    \"framework\": null,\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"RS256\",\n        \"typ\": \"JWT\"\n      },\n      \"body\": {\n        \"sub\": \"u\",\n        \"exp\": 4102444800\n      }\n    },\n    \"shannon_entropy\": 4.974,\n    \"char_classes\": {\n      \"lower\": 39,\n      \"upper\": 43,\n      \"digit\": 4,\n      \"base64\": 0,\n      \"hex\": 26,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"166848bdfe46f3e9\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Vulnerability\": 1,\n    \"node.Secret\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::f16c778b8520::1",
+         "label": "[cookie:s] cookie is a JWT — run parse_token for deep analysis",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "low",
+          "cookie_name": "s",
+          "framework": null,
+          "cookie_format": "jwt",
+          "source": null,
+          "_legacy_id": "166848bdfe46f3e9"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Secret",
+         "key": "cookie-secret::f16c778b8520",
+         "label": "cookie::s",
+         "props": {
+          "source": "cookie-analysis",
+          "format": "jwt",
+          "decoded": "{\"header\": {\"alg\": \"RS256\", \"typ\": \"JWT\"}, \"body\": {\"sub\": \"u\", \"exp\": 4102444800}}",
+          "_legacy_id": "6c03db7c828f5ba6"
+         }
+        }
+       ],
+       "kind": "Secret"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "weak session",
+   "args": {
+    "name": "PHPSESSID",
+    "value": "aaaa",
+    "source": "http://h.example.test/"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"PHPSESSID\",\n    \"value\": \"aaaa\",\n    \"framework\": \"PHP\",\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 0.0,\n    \"char_classes\": {\n      \"lower\": 4,\n      \"upper\": 0,\n      \"digit\": 0,\n      \"base64\": 0,\n      \"hex\": 4,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"low Shannon entropy (0.00) — predictable session ID candidate\",\n      \"cookie value too short (4 chars)\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 5,\n  \"nodes\": [\n    {\n      \"id\": \"32fc3bd74b6ec6b2\",\n      \"severity\": \"high\",\n      \"finding\": \"low Shannon entropy (0.00) — predictable session ID candidate\"\n    },\n    {\n      \"id\": \"26c8fc0588be2a14\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie value too short (4 chars)\"\n    },\n    {\n      \"id\": \"2d1d503ccf920ba3\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"febed2102950c2d0\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"c7f5decd5be05da2\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 5,\n    \"edge.HAS_VULN\": 5\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://h.example.test/",
+         "label": "http://h.example.test/",
+         "props": {
+          "source": "cookie-analysis",
+          "scheme": "http",
+          "host": "h.example.test",
+          "port": null,
+          "_legacy_id": "2075b8019f045de4"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2cc2449f4a30::1",
+         "label": "[cookie:PHPSESSID] low Shannon entropy (0.00) — predictable session ID candidate",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "high",
+          "cookie_name": "PHPSESSID",
+          "framework": "PHP",
+          "cookie_format": "opaque",
+          "source": "http://h.example.test/",
+          "_legacy_id": "32fc3bd74b6ec6b2"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2cc2449f4a30::2",
+         "label": "[cookie:PHPSESSID] cookie value too short (4 chars)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "low",
+          "cookie_name": "PHPSESSID",
+          "framework": "PHP",
+          "cookie_format": "opaque",
+          "source": "http://h.example.test/",
+          "_legacy_id": "26c8fc0588be2a14"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2cc2449f4a30::3",
+         "label": "[cookie:PHPSESSID] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "PHPSESSID",
+          "framework": "PHP",
+          "cookie_format": "opaque",
+          "source": "http://h.example.test/",
+          "_legacy_id": "2d1d503ccf920ba3"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2cc2449f4a30::4",
+         "label": "[cookie:PHPSESSID] HttpOnly not set on a session cookie — XSS can steal it",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "PHPSESSID",
+          "framework": "PHP",
+          "cookie_format": "opaque",
+          "source": "http://h.example.test/",
+          "_legacy_id": "febed2102950c2d0"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2cc2449f4a30::5",
+         "label": "[cookie:PHPSESSID] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "PHPSESSID",
+          "framework": "PHP",
+          "cookie_format": "opaque",
+          "source": "http://h.example.test/",
+          "_legacy_id": "c7f5decd5be05da2"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "2075b8019f045de4",
+       "dst": "32fc3bd74b6ec6b2",
+       "edge_key": "1657ded76812bae6",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "2075b8019f045de4",
+       "dst": "26c8fc0588be2a14",
+       "edge_key": "96070c6c286fca7d",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "2075b8019f045de4",
+       "dst": "2d1d503ccf920ba3",
+       "edge_key": "b39953438bcdf252",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "2075b8019f045de4",
+       "dst": "febed2102950c2d0",
+       "edge_key": "936897ff7d28c4e9",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "2075b8019f045de4",
+       "dst": "c7f5decd5be05da2",
+       "edge_key": "fa47bf238410dca6",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "source is not a url",
+   "args": {
+    "name": "sid",
+    "value": "aaaa",
+    "source": "text"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"sid\",\n    \"value\": \"aaaa\",\n    \"framework\": null,\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 0.0,\n    \"char_classes\": {\n      \"lower\": 4,\n      \"upper\": 0,\n      \"digit\": 0,\n      \"base64\": 0,\n      \"hex\": 4,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"low Shannon entropy (0.00) — predictable session ID candidate\",\n      \"cookie value too short (4 chars)\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"6a145e67af1a9c38\",\n      \"severity\": \"high\",\n      \"finding\": \"low Shannon entropy (0.00) — predictable session ID candidate\"\n    },\n    {\n      \"id\": \"a3abbc92e799b1d3\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie value too short (4 chars)\"\n    },\n    {\n      \"id\": \"e39a09cd6e2e8a20\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"63a5c9883c863897\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 0,\n    \"node.Vulnerability\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::aad55f2ae7d6::1",
+         "label": "[cookie:sid] low Shannon entropy (0.00) — predictable session ID candidate",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "high",
+          "cookie_name": "sid",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": "text",
+          "_legacy_id": "6a145e67af1a9c38"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::aad55f2ae7d6::2",
+         "label": "[cookie:sid] cookie value too short (4 chars)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "low",
+          "cookie_name": "sid",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": "text",
+          "_legacy_id": "a3abbc92e799b1d3"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::aad55f2ae7d6::3",
+         "label": "[cookie:sid] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "sid",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": "text",
+          "_legacy_id": "e39a09cd6e2e8a20"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::aad55f2ae7d6::4",
+         "label": "[cookie:sid] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "sid",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": "text",
+          "_legacy_id": "63a5c9883c863897"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "base64 json",
+   "args": {
+    "name": "connect.sid",
+    "value": "eyJ1c2VyIjoiYSIsIm4iOjEuMH0="
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"connect.sid\",\n    \"value\": \"eyJ1c2VyIjoiYSIsIm4iOjEuMH0=\",\n    \"framework\": \"Express (connect)\",\n    \"format\": \"base64-json\",\n    \"decoded\": {\n      \"user\": \"a\",\n      \"n\": 1.0\n    },\n    \"shannon_entropy\": 4.423,\n    \"char_classes\": {\n      \"lower\": 12,\n      \"upper\": 11,\n      \"digit\": 4,\n      \"base64\": 1,\n      \"hex\": 7,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"cookie is base64-encoded JSON — signed-cookie candidate\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"8eaac7a258b0e0a5\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is base64-encoded JSON — signed-cookie candidate\"\n    },\n    {\n      \"id\": \"9857a86898ea4a39\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"53a910244e4c9fed\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"63ae240d9066cf38\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 0,\n    \"node.Vulnerability\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::1b753aac5f62::1",
+         "label": "[cookie:connect.sid] cookie is base64-encoded JSON — signed-cookie candidate",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "low",
+          "cookie_name": "connect.sid",
+          "framework": "Express (connect)",
+          "cookie_format": "base64-json",
+          "source": null,
+          "_legacy_id": "8eaac7a258b0e0a5"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::1b753aac5f62::2",
+         "label": "[cookie:connect.sid] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "connect.sid",
+          "framework": "Express (connect)",
+          "cookie_format": "base64-json",
+          "source": null,
+          "_legacy_id": "9857a86898ea4a39"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::1b753aac5f62::3",
+         "label": "[cookie:connect.sid] HttpOnly not set on a session cookie — XSS can steal it",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "connect.sid",
+          "framework": "Express (connect)",
+          "cookie_format": "base64-json",
+          "source": null,
+          "_legacy_id": "53a910244e4c9fed"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::1b753aac5f62::4",
+         "label": "[cookie:connect.sid] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "connect.sid",
+          "framework": "Express (connect)",
+          "cookie_format": "base64-json",
+          "source": null,
+          "_legacy_id": "63ae240d9066cf38"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "base64 opaque",
+   "args": {
+    "name": "x",
+    "value": "QUJDREVGR0hJSktMTU5PUA=="
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"x\",\n    \"value\": \"QUJDREVGR0hJSktMTU5PUA==\",\n    \"framework\": null,\n    \"format\": \"base64-opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 4.137,\n    \"char_classes\": {\n      \"lower\": 3,\n      \"upper\": 17,\n      \"digit\": 2,\n      \"base64\": 2,\n      \"hex\": 5,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"cd72a91431e70ffb\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"9b110c69244859a0\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Vulnerability\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2c4c99971e41::1",
+         "label": "[cookie:x] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "x",
+          "framework": null,
+          "cookie_format": "base64-opaque",
+          "source": null,
+          "_legacy_id": "cd72a91431e70ffb"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::2c4c99971e41::2",
+         "label": "[cookie:x] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "x",
+          "framework": null,
+          "cookie_format": "base64-opaque",
+          "source": null,
+          "_legacy_id": "9b110c69244859a0"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "same site None",
+   "args": {
+    "name": "JSESSIONID",
+    "value": "0123456789abcdef-long-value!",
+    "same_site": "None"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"JSESSIONID\",\n    \"value\": \"0123456789abcdef-long-value!\",\n    \"framework\": \"Java Servlet\",\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 4.522,\n    \"char_classes\": {\n      \"lower\": 15,\n      \"upper\": 0,\n      \"digit\": 10,\n      \"base64\": 2,\n      \"hex\": 18,\n      \"other\": 1\n    },\n    \"findings\": [\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 3,\n  \"nodes\": [\n    {\n      \"id\": \"ed32b4a05d739a4c\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"53ab56618d9c2514\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"1b4e0cc0f8bda55a\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 0,\n    \"node.Vulnerability\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::afb87c32c07e::1",
+         "label": "[cookie:JSESSIONID] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "JSESSIONID",
+          "framework": "Java Servlet",
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "ed32b4a05d739a4c"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::afb87c32c07e::2",
+         "label": "[cookie:JSESSIONID] HttpOnly not set on a session cookie — XSS can steal it",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "JSESSIONID",
+          "framework": "Java Servlet",
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "53ab56618d9c2514"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::afb87c32c07e::3",
+         "label": "[cookie:JSESSIONID] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "JSESSIONID",
+          "framework": "Java Servlet",
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "1b4e0cc0f8bda55a"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "same site lax",
+   "args": {
+    "name": "JSESSIONID",
+    "value": "0123456789abcdef-long-value!",
+    "same_site": "lax"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"JSESSIONID\",\n    \"value\": \"0123456789abcdef-long-value!\",\n    \"framework\": \"Java Servlet\",\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 4.522,\n    \"char_classes\": {\n      \"lower\": 15,\n      \"upper\": 0,\n      \"digit\": 10,\n      \"base64\": 2,\n      \"hex\": 18,\n      \"other\": 1\n    },\n    \"findings\": [\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"ed32b4a05d739a4c\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"53ab56618d9c2514\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Vulnerability\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::afb87c32c07e::1",
+         "label": "[cookie:JSESSIONID] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "JSESSIONID",
+          "framework": "Java Servlet",
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "ed32b4a05d739a4c"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::afb87c32c07e::2",
+         "label": "[cookie:JSESSIONID] HttpOnly not set on a session cookie — XSS can steal it",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "JSESSIONID",
+          "framework": "Java Servlet",
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "53ab56618d9c2514"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "same site odd",
+   "args": {
+    "name": "JSESSIONID",
+    "value": "0123456789abcdef-long-value!",
+    "same_site": "odd"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"JSESSIONID\",\n    \"value\": \"0123456789abcdef-long-value!\",\n    \"framework\": \"Java Servlet\",\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 4.522,\n    \"char_classes\": {\n      \"lower\": 15,\n      \"upper\": 0,\n      \"digit\": 10,\n      \"base64\": 2,\n      \"hex\": 18,\n      \"other\": 1\n    },\n    \"findings\": [\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 2,\n  \"nodes\": [\n    {\n      \"id\": \"ed32b4a05d739a4c\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"53ab56618d9c2514\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Vulnerability\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::afb87c32c07e::1",
+         "label": "[cookie:JSESSIONID] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "JSESSIONID",
+          "framework": "Java Servlet",
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "ed32b4a05d739a4c"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::afb87c32c07e::2",
+         "label": "[cookie:JSESSIONID] HttpOnly not set on a session cookie — XSS can steal it",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "JSESSIONID",
+          "framework": "Java Servlet",
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "53ab56618d9c2514"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "clean",
+   "args": {
+    "name": "x",
+    "value": "q8#Zk2!mW9@xT4$vB7%n",
+    "secure": true,
+    "http_only": true,
+    "same_site": "Lax"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"x\",\n    \"value\": \"q8#Zk2!mW9@xT4$vB7%n\",\n    \"framework\": null,\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 4.322,\n    \"char_classes\": {\n      \"lower\": 6,\n      \"upper\": 4,\n      \"digit\": 5,\n      \"base64\": 0,\n      \"hex\": 6,\n      \"other\": 5\n    },\n    \"findings\": []\n  },\n  \"ingested_vulnerabilities\": 0,\n  \"nodes\": [],\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "empty",
+   "args": {
+    "name": "",
+    "value": ""
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"\",\n    \"value\": \"\",\n    \"framework\": null,\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 0.0,\n    \"char_classes\": {\n      \"lower\": 0,\n      \"upper\": 0,\n      \"digit\": 0,\n      \"base64\": 0,\n      \"hex\": 0,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"low Shannon entropy (0.00) — predictable session ID candidate\",\n      \"cookie value too short (0 chars)\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"dfc795a20bd59489\",\n      \"severity\": \"high\",\n      \"finding\": \"low Shannon entropy (0.00) — predictable session ID candidate\"\n    },\n    {\n      \"id\": \"000acec72ac6ab79\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie value too short (0 chars)\"\n    },\n    {\n      \"id\": \"5ce3c39340395071\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"40eac0c9975e8d1f\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 0,\n    \"node.Vulnerability\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::05a79f06cf3f::1",
+         "label": "[cookie:] low Shannon entropy (0.00) — predictable session ID candidate",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "high",
+          "cookie_name": "",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "dfc795a20bd59489"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::05a79f06cf3f::2",
+         "label": "[cookie:] cookie value too short (0 chars)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "low",
+          "cookie_name": "",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "000acec72ac6ab79"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::05a79f06cf3f::3",
+         "label": "[cookie:] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "5ce3c39340395071"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::05a79f06cf3f::4",
+         "label": "[cookie:] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "40eac0c9975e8d1f"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "non-ascii",
+   "args": {
+    "name": "naïve",
+    "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"naïve\",\n    \"value\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé...\",\n    \"framework\": null,\n    \"format\": \"opaque\",\n    \"decoded\": null,\n    \"shannon_entropy\": 0.0,\n    \"char_classes\": {\n      \"lower\": 130,\n      \"upper\": 0,\n      \"digit\": 0,\n      \"base64\": 0,\n      \"hex\": 0,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"low Shannon entropy (0.00) — predictable session ID candidate\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 3,\n  \"nodes\": [\n    {\n      \"id\": \"2cfb8d47e5ecd37b\",\n      \"severity\": \"high\",\n      \"finding\": \"low Shannon entropy (0.00) — predictable session ID candidate\"\n    },\n    {\n      \"id\": \"dbb146b9a9444ab6\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"826b9b76d89c1028\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 0,\n    \"node.Vulnerability\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::531e9b3e7e8e::1",
+         "label": "[cookie:naïve] low Shannon entropy (0.00) — predictable session ID candidate",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "high",
+          "cookie_name": "naïve",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "2cfb8d47e5ecd37b"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::531e9b3e7e8e::2",
+         "label": "[cookie:naïve] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "naïve",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "dbb146b9a9444ab6"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::531e9b3e7e8e::3",
+         "label": "[cookie:naïve] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "naïve",
+          "framework": null,
+          "cookie_format": "opaque",
+          "source": null,
+          "_legacy_id": "826b9b76d89c1028"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "bad port",
+   "args": {
+    "name": "a",
+    "value": "aaaa",
+    "source": "http://h:x/"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValueError",
+    "message": "Port could not be cast to integer value as 'x'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "seeded",
+   "args": {
+    "name": "a",
+    "value": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "source": "https://App.example.test:8443/login"
+   },
+   "files": {},
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"a\",\n    \"value\": \"eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19...\",\n    \"framework\": null,\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"HS256\",\n        \"kid\": \"../../k\",\n        \"jku\": \"https://k.example.test/\",\n        \"x5u\": \"u\",\n        \"z\": [\n          1\n        ]\n      },\n      \"body\": {\n        \"iss\": \"i\",\n        \"n\": 1.5e+20\n      }\n    },\n    \"shannon_entropy\": 5.293,\n    \"char_classes\": {\n      \"lower\": 80,\n      \"upper\": 60,\n      \"digit\": 19,\n      \"base64\": 0,\n      \"hex\": 47,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 3,\n  \"nodes\": [\n    {\n      \"id\": \"e3f5fb54abf6fd32\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    },\n    {\n      \"id\": \"908aafa28ffea391\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"e220834478b620ba\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 7,\n    \"edges\": 5,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 3,\n    \"node.Secret\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 3,\n    \"edge.LEAKS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://App.example.test:8443/login",
+         "label": "https://App.example.test:8443/login",
+         "props": {
+          "source": "cookie-analysis",
+          "scheme": "https",
+          "host": "app.example.test",
+          "port": 8443,
+          "_legacy_id": "658f4b7009ea672c"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::0283c1d1b1d3::1",
+         "label": "[cookie:a] cookie is a JWT — run parse_token for deep analysis",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "low",
+          "cookie_name": "a",
+          "framework": null,
+          "cookie_format": "jwt",
+          "source": "https://App.example.test:8443/login",
+          "_legacy_id": "e3f5fb54abf6fd32"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::0283c1d1b1d3::2",
+         "label": "[cookie:a] Secure flag not set — cookie can be sent over plain HTTP",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "a",
+          "framework": null,
+          "cookie_format": "jwt",
+          "source": "https://App.example.test:8443/login",
+          "_legacy_id": "908aafa28ffea391"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "cookie::0283c1d1b1d3::3",
+         "label": "[cookie:a] SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)",
+         "props": {
+          "scanner": "cookie-analysis",
+          "severity": "medium",
+          "cookie_name": "a",
+          "framework": null,
+          "cookie_format": "jwt",
+          "source": "https://App.example.test:8443/login",
+          "_legacy_id": "e220834478b620ba"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Secret",
+         "key": "cookie-secret::0283c1d1b1d3",
+         "label": "cookie::a",
+         "props": {
+          "source": "cookie-analysis",
+          "format": "jwt",
+          "decoded": "{\"header\": {\"alg\": \"HS256\", \"kid\": \"../../k\", \"jku\": \"https://k.example.test/\", \"x5u\": \"u\", \"z\": [1]}, \"body\": {\"iss\": \"i\", \"n\": 1.5e+20}}",
+          "_legacy_id": "deefcd3c30e9aaf9"
+         }
+        }
+       ],
+       "kind": "Secret"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "e3f5fb54abf6fd32",
+       "edge_key": "e8c79dd08c04d7e1",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "908aafa28ffea391",
+       "edge_key": "87f15d938c9cf893",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "e220834478b620ba",
+       "edge_key": "5f684510c8e6396c",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "658f4b7009ea672c",
+       "dst": "deefcd3c30e9aaf9",
+       "edge_key": "3f1c88ccf826b4af",
+       "weight": 0.5,
+       "props": {},
+       "kind": "LEAKS"
+      }
+     ],
+     "engagements": [
+      "acme"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "backend not configured",
+   "args": {
+    "name": "a",
+    "value": "b"
+   },
+   "files": {},
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "no value",
+   "args": {
+    "name": "a"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_analyze_cookie_value\nvalue\n  Field required [type=missing, input_value={'name': 'a'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_analyze_cookie_value",
+   "name": "wrong flag",
+   "args": {
+    "name": "a",
+    "value": "b",
+    "secure": "maybe"
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_analyze_cookie_value\nsecure\n  Input should be a valid boolean, unable to interpret input [type=bool_parsing, input_value='maybe', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/bool_parsing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}

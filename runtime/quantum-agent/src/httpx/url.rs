@@ -5,10 +5,10 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use quantum_agent_harness::prelude::Fail;
 
-use crate::evidence::python_repr_str;
 use crate::python_tool::python_error;
-use crate::python_url::{unquote, urljoin};
-use crate::python_value::python_int;
+use crate::python_url::{unquote, url_join};
+use crate::python_value::int_text;
+use crate::python_value::python_repr_str;
 
 const MAX_LENGTH: usize = 65_536;
 const QUERY_UNSAFE: &str = " \"#<>";
@@ -152,7 +152,8 @@ fn normalize_port(port: &str, scheme: &str) -> Result<Option<i64>, Fail> {
     if port.is_empty() {
         return Ok(None);
     }
-    let number = python_int(port)
+    let number = int_text(port)
+        .ok()
         .ok_or_else(|| invalid(format!("Invalid port: {}", python_repr_str(port))))?;
     Ok((Some(number) != default_port(scheme)).then_some(number))
 }
@@ -243,7 +244,7 @@ impl Url {
     }
 
     pub(super) fn join(&self, other: &Self) -> Result<Self, Fail> {
-        Self::parse(&urljoin(&self.to_string(), &other.to_string())?)
+        Self::parse(&url_join(&self.to_string(), &other.to_string())?)
     }
 
     pub(super) fn port_or_default(&self) -> Option<i64> {

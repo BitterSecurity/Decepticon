@@ -6,9 +6,10 @@ use fancy_regex::Regex;
 use quantum_agent_harness::prelude::Fail;
 use serde_json::{Map, Value, json};
 
-use crate::python_json::{loads, string, text};
-use crate::python_text::{python_regex, regex_error};
+use crate::python_json::loads;
+use crate::python_text::{regex, regex_error};
 use crate::python_tool::{object, truthy};
+use crate::python_value::{string, text};
 
 /// Action, severity, title, explanation.
 const PRIVESC_PRIMITIVES: &[(&str, &str, &str, &str)] = &[
@@ -226,7 +227,7 @@ static BUCKETS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
         r"(?i)(?<![A-Za-z0-9ıİ.-])([a-z0-9ıİ][a-z0-9ıİ.\-]{1,61}[a-z0-9ıİ])\.s3(?:[-.][a-z0-9ıİ-]+)?\.amazonaws\.com",
         r"(?i)(?<![A-Za-z0-9ıİ.-])s3(?:[-.][a-z0-9ıİ-]+)?\.amazonaws\.com/([a-z0-9ıİ][a-z0-9ıİ.\-]{1,61}[a-z0-9ıİ])(?:/|$)",
     ]
-    .map(python_regex)
+    .map(regex)
 });
 
 /// Every distinct S3 bucket name in `text`, in pattern then text order.
@@ -263,7 +264,7 @@ static SECRETS: LazyLock<[(&str, Regex); 6]> = LazyLock::new(|| {
             r#"(?i)(password|passwd|pwd)\s*[:=]\s*[^\s"']{6,}"#,
         ),
     ]
-    .map(|(kind, pattern)| (kind, python_regex(pattern)))
+    .map(|(kind, pattern)| (kind, regex(pattern)))
 });
 
 /// Embedded secrets in user-data, as `{"kind", "snippet"}` with 80 characters

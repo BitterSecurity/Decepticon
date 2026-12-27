@@ -13,7 +13,25 @@ const EXACT: &str = include_str!("../../fixtures/parity-units/contracts.json");
 type Write = (Vec<Value>, [String; 3]);
 
 #[derive(Default)]
-struct RecordingWriter(Mutex<Vec<Write>>);
+pub(crate) struct RecordingWriter(Mutex<Vec<Write>>, Option<String>);
+
+impl RecordingWriter {
+    pub(crate) fn failing(failure: Option<&str>) -> Self {
+        Self(Mutex::default(), failure.map(String::from))
+    }
+
+    /// Provenance and observation keys of every write.
+    pub(crate) fn summary(&self) -> Value {
+        let writes = self.0.lock().expect("writes");
+        writes
+            .iter()
+            .map(|(observations, provenance)| {
+                let keys: Vec<_> = observations.iter().map(|item| &item["key"]).collect();
+                json!({"provenance": provenance, "keys": keys})
+            })
+            .collect()
+    }
+}
 
 impl IngestWriter for RecordingWriter {
     fn record_parsed<'a>(
@@ -24,6 +42,9 @@ impl IngestWriter for RecordingWriter {
         episode: &'a str,
     ) -> Fut<'a, Result<Value, String>> {
         Box::pin(async move {
+            if let Some(failure) = &self.1 {
+                return Err(failure.clone());
+            }
             let provenance = [engagement, created_by, episode].map(String::from);
             let mut writes = self.0.lock().expect("writes");
             writes.push((observations.to_vec(), provenance));

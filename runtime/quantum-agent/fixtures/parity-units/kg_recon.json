@@ -1,0 +1,3230 @@
+{
+ "specs": {
+  "kg_ingest_nuclei_jsonl": {
+   "description": "Ingest Nuclei JSONL output into the knowledge graph.\n\nExpected format is one JSON object per line (`nuclei -jsonl` output).",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "scanner_hint": {
+     "type": "string",
+     "default": "nuclei"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "kg_ingest_subfinder": {
+   "description": "Ingest subfinder plaintext output (one subdomain per line).\n\nCreates host nodes and HTTP/HTTPS entrypoints so chain planning can\ntarget internet-exposed surfaces directly.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "root_domain": {
+     "type": "string",
+     "default": ""
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "kg_ingest_httpx_jsonl": {
+   "description": "Ingest httpx JSONL output into host/service/entrypoint graph nodes.",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "scanner_hint": {
+     "type": "string",
+     "default": "httpx"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "full report",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"template-id\": \"CVE-2021-41773\", \"info\": {\"severity\": \" Critical \", \"tags\": [\"cve\", \"rce\"], \"classification\": {\"cve-id\": [\"cve-2021-41773 \", \"CWE-1\", 5, \"CVE-2021-42013\"]}}, \"type\": \"http\", \"matched-at\": \"https://User@A.example.test:8443/x?y=1\", \"matcher-name\": \"m\", \"host\": \"a.example.test\"}\n\nnot json\n{\"a\":1,}\n{\"template-id\": \"dns\", \"info\": {\"severity\": \"informational\", \"tags\": \"a,b\", \"classification\": {\"cve-id\": \"CVE-2020-1111\"}}, \"host\": \"b.example.test:53\"}\n{\"template-id\": 7, \"info\": [], \"host\": \"http://[2001:db8::1]/\", \"type\": null}\n{\"info\": {\"severity\": \"weird\", \"classification\": {\"cve-id\": null}}, \"matched-at\": \"mailto:x\"}\n{\"info\": {\"severity\": \"low\", \"classification\": \"none\"}, \"matched-at\": \"\", \"host\": \"http://a.example.test\"}\n{\"info\": {\"severity\": \"high\"}}\n{\"info\": {\"severity\": \"info\"}, \"host\": [\"l\", 1]}\n{}\n"
+   },
+   "expected": {
+    "reply": "{\n  \"parsed\": 8,\n  \"skipped\": 2,\n  \"stats\": {\n    \"nodes\": 20,\n    \"edges\": 16,\n    \"node.Vulnerability\": 7,\n    \"node.URL\": 3,\n    \"node.Entrypoint\": 3,\n    \"node.CVE\": 3,\n    \"node.Host\": 4,\n    \"edge.HOSTS\": 3,\n    \"edge.EXPOSES\": 3,\n    \"edge.HAS_VULN\": 7,\n    \"edge.MAPS_TO\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::CVE-2021-41773::https://User@A.example.test:8443/x?y=1",
+         "label": "[nuclei:CVE-2021-41773] https://User@A.example.test:8443/x?y=1",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "CVE-2021-41773",
+          "severity": "critical",
+          "type": "http",
+          "matcher_name": "m",
+          "message": "https://User@A.example.test:8443/x?y=1",
+          "tags": [
+           "cve",
+           "rce"
+          ],
+          "_legacy_id": "63a5b54cb1166dff"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::dns::b.example.test:53",
+         "label": "[nuclei:dns] b.example.test:53",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "dns",
+          "severity": "info",
+          "type": null,
+          "matcher_name": null,
+          "message": "b.example.test:53",
+          "tags": [],
+          "_legacy_id": "4549afb47b891f8a"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::7::http://[2001:db8::1]/",
+         "label": "[nuclei:7] http://[2001:db8::1]/",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "7",
+          "severity": "medium",
+          "type": null,
+          "matcher_name": null,
+          "message": "http://[2001:db8::1]/",
+          "tags": [],
+          "_legacy_id": "cc6d8bd02915f730"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::unknown-template::mailto:x",
+         "label": "[nuclei:unknown-template] mailto:x",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "unknown-template",
+          "severity": "medium",
+          "type": null,
+          "matcher_name": null,
+          "message": "mailto:x",
+          "tags": [],
+          "_legacy_id": "9bd1b8b3cf994016"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::unknown-template::http://a.example.test",
+         "label": "[nuclei:unknown-template] http://a.example.test",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "unknown-template",
+          "severity": "low",
+          "type": null,
+          "matcher_name": null,
+          "message": "http://a.example.test",
+          "tags": [],
+          "_legacy_id": "171e5674db31f05b"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::unknown-template::unknown-target",
+         "label": "[nuclei:unknown-template] unknown-target",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "unknown-template",
+          "severity": "medium",
+          "type": null,
+          "matcher_name": null,
+          "message": "unknown-target",
+          "tags": [],
+          "_legacy_id": "0da705482501d127"
+         }
+        },
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::unknown-template::['l', 1]",
+         "label": "[nuclei:unknown-template] ['l', 1]",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "unknown-template",
+          "severity": "info",
+          "type": null,
+          "matcher_name": null,
+          "message": "['l', 1]",
+          "tags": [],
+          "_legacy_id": "26f5f689849159fc"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::https://User@A.example.test:8443/x?y=1",
+         "label": "https://User@A.example.test:8443/x?y=1",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "64928b6896b70bed"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://[2001:db8::1]/",
+         "label": "http://[2001:db8::1]/",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "e0ad57fca9bdbdec"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://a.example.test",
+         "label": "http://a.example.test",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "2dfbfdf8ce46eecd"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://User@A.example.test:8443/x?y=1",
+         "label": "https://User@A.example.test:8443/x?y=1",
+         "props": {
+          "source": "nuclei",
+          "scheme": "https",
+          "host": "a.example.test",
+          "port": 8443,
+          "_legacy_id": "52f009d8e538cb8d"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://[2001:db8::1]/",
+         "label": "http://[2001:db8::1]/",
+         "props": {
+          "source": "nuclei",
+          "scheme": "http",
+          "host": "2001:db8::1",
+          "port": null,
+          "_legacy_id": "8a3e400f456341e0"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test",
+         "label": "http://a.example.test",
+         "props": {
+          "source": "nuclei",
+          "scheme": "http",
+          "host": "a.example.test",
+          "port": null,
+          "_legacy_id": "2078244e23648d4e"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "CVE",
+         "key": "cve::CVE-2021-41773",
+         "label": "CVE-2021-41773",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "e468e7a438ba7d00"
+         }
+        },
+        {
+         "kind": "CVE",
+         "key": "cve::CVE-2021-42013",
+         "label": "CVE-2021-42013",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "b9cc676c655834ef"
+         }
+        },
+        {
+         "kind": "CVE",
+         "key": "cve::CVE-2020-1111",
+         "label": "CVE-2020-1111",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "12afadcea0455749"
+         }
+        }
+       ],
+       "kind": "CVE"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::b.example.test",
+         "label": "b.example.test",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "47f12d2dfe8ea324"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::mailto",
+         "label": "mailto",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "3ad7e5dc7e248f55"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::unknown-target",
+         "label": "unknown-target",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "9b1139d04452725a"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::['l', 1]",
+         "label": "['l', 1]",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "bf37b3d973a2db44"
+         }
+        }
+       ],
+       "kind": "Host"
+      }
+     ],
+     "edges": [
+      {
+       "src": "52f009d8e538cb8d",
+       "dst": "64928b6896b70bed",
+       "edge_key": "da568c12782cebde",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "64928b6896b70bed",
+       "dst": "52f009d8e538cb8d",
+       "edge_key": "01e49197c6dc5dd7",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "52f009d8e538cb8d",
+       "dst": "63a5b54cb1166dff",
+       "edge_key": "01adcb2a9cf7088d",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "63a5b54cb1166dff",
+       "dst": "e468e7a438ba7d00",
+       "edge_key": "397ca8ab687f0a82",
+       "weight": 1.0,
+       "props": {},
+       "kind": "MAPS_TO"
+      },
+      {
+       "src": "63a5b54cb1166dff",
+       "dst": "b9cc676c655834ef",
+       "edge_key": "4efe4bdc115671d7",
+       "weight": 1.0,
+       "props": {},
+       "kind": "MAPS_TO"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "4549afb47b891f8a",
+       "edge_key": "31dde57491a891c1",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "4549afb47b891f8a",
+       "dst": "12afadcea0455749",
+       "edge_key": "9651f72d59f87c41",
+       "weight": 1.0,
+       "props": {},
+       "kind": "MAPS_TO"
+      },
+      {
+       "src": "8a3e400f456341e0",
+       "dst": "e0ad57fca9bdbdec",
+       "edge_key": "a7fd8b3936a8f0d1",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "e0ad57fca9bdbdec",
+       "dst": "8a3e400f456341e0",
+       "edge_key": "018ca725952fe950",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "8a3e400f456341e0",
+       "dst": "cc6d8bd02915f730",
+       "edge_key": "2ae70b429ba253d6",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "3ad7e5dc7e248f55",
+       "dst": "9bd1b8b3cf994016",
+       "edge_key": "827c2cde8f0a421b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "2dfbfdf8ce46eecd",
+       "edge_key": "d642d152e27a8fd4",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2dfbfdf8ce46eecd",
+       "dst": "2078244e23648d4e",
+       "edge_key": "4b75ca3f519f90f0",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "171e5674db31f05b",
+       "edge_key": "158d336dbaf22a68",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "9b1139d04452725a",
+       "dst": "0da705482501d127",
+       "edge_key": "4fb29e98de352365",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "bf37b3d973a2db44",
+       "dst": "26f5f689849159fc",
+       "edge_key": "c36fa678eb8dfbf6",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "hint and earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "scanner_hint": "nuc"
+   },
+   "files": {
+    "in.txt": "{\"host\": \"a.example.test\"}\n"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "engagement": "eng.2",
+   "expected": {
+    "reply": "{\n  \"parsed\": 1,\n  \"skipped\": 0,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "nuc",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "nuc::unknown-template::a.example.test",
+         "label": "[nuc:unknown-template] a.example.test",
+         "props": {
+          "scanner": "nuc",
+          "rule_id": "unknown-template",
+          "severity": "medium",
+          "type": null,
+          "matcher_name": null,
+          "message": "a.example.test",
+          "tags": [],
+          "_legacy_id": "e9b6340e1bc36b97"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "e9b6340e1bc36b97",
+       "edge_key": "c5f0823b96f5fbf2",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "eng.2"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "severity is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"info\": {\"severity\": 3}}\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'int' object has no attribute 'strip'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "row is a list",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[1]\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'list' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "invalid port",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"host\": \"http://a.example.test:99999/\"}\n"
+   },
+   "expected": {
+    "raises": "ValueError",
+    "message": "Port out of range 0-65535",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "port is not a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"host\": \"http://a.example.test:x/\"}\n"
+   },
+   "expected": {
+    "raises": "ValueError",
+    "message": "Port could not be cast to integer value as 'x'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "invalid ipv6",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"host\": \"http://[::1/\"}\n"
+   },
+   "expected": {
+    "raises": "ValueError",
+    "message": "Invalid IPv6 URL",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "windows newlines",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"host\": \"a\"}\r\n "
+   },
+   "expected": {
+    "reply": "{\n  \"parsed\": 1,\n  \"skipped\": 0,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 1,\n    \"node.Vulnerability\": 1,\n    \"node.Host\": 1,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "nuclei::unknown-template::a",
+         "label": "[nuclei:unknown-template] a",
+         "props": {
+          "scanner": "nuclei",
+          "rule_id": "unknown-template",
+          "severity": "medium",
+          "type": null,
+          "matcher_name": null,
+          "message": "a",
+          "tags": [],
+          "_legacy_id": "7b8963f6030313a3"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a",
+         "label": "a",
+         "props": {
+          "source": "nuclei",
+          "_legacy_id": "f97d25dc56584369"
+         }
+        }
+       ],
+       "kind": "Host"
+      }
+     ],
+     "edges": [
+      {
+       "src": "f97d25dc56584369",
+       "dst": "7b8963f6030313a3",
+       "edge_key": "11dfc000e26959de",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"parsed\": 0,\n  \"skipped\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "raises": "IsADirectoryError",
+    "message": "[Errno 21] Is a directory: '<workspace>'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_nuclei_jsonl\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_nuclei_jsonl",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_nuclei_jsonl\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "domains",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": " A.example.test. \n\nb.example.test\nwith space\nc.other.test\n.\n"
+   },
+   "expected": {
+    "reply": "{\n  \"domains_added\": 3,\n  \"entrypoints_added\": 6,\n  \"stats\": {\n    \"nodes\": 9,\n    \"edges\": 12,\n    \"node.Host\": 3,\n    \"node.Entrypoint\": 6,\n    \"edge.EXPOSES\": 6,\n    \"edge.HOSTS\": 6\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "source": "subfinder",
+          "root_domain": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::b.example.test",
+         "label": "b.example.test",
+         "props": {
+          "source": "subfinder",
+          "root_domain": null,
+          "_legacy_id": "47f12d2dfe8ea324"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::c.other.test",
+         "label": "c.other.test",
+         "props": {
+          "source": "subfinder",
+          "root_domain": null,
+          "_legacy_id": "a1e806d9f4f5bd64"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://a.example.test/",
+         "label": "https://a.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "a.example.test",
+          "scheme": "https",
+          "_legacy_id": "16300f922e3339ef"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "a.example.test",
+          "scheme": "http",
+          "_legacy_id": "3449d15d52ad3752"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://b.example.test/",
+         "label": "https://b.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "b.example.test",
+          "scheme": "https",
+          "_legacy_id": "3f6206371d9ce36b"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://b.example.test/",
+         "label": "http://b.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "b.example.test",
+          "scheme": "http",
+          "_legacy_id": "3786d37043386a2e"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://c.other.test/",
+         "label": "https://c.other.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "c.other.test",
+          "scheme": "https",
+          "_legacy_id": "95a4122d6235ecb3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://c.other.test/",
+         "label": "http://c.other.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "c.other.test",
+          "scheme": "http",
+          "_legacy_id": "27eec8bd520fd871"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "16300f922e3339ef",
+       "edge_key": "2d697140182ac253",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "16300f922e3339ef",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "5bddf281f741bccd",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "f075a9fcde18239b",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "c6ce82b693925ca9",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "3f6206371d9ce36b",
+       "edge_key": "6b3a0ea906330922",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3f6206371d9ce36b",
+       "dst": "47f12d2dfe8ea324",
+       "edge_key": "6e175da2e41a798c",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "3786d37043386a2e",
+       "edge_key": "5d548135526eb0bf",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3786d37043386a2e",
+       "dst": "47f12d2dfe8ea324",
+       "edge_key": "a12e9abf5b7e5039",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "a1e806d9f4f5bd64",
+       "dst": "95a4122d6235ecb3",
+       "edge_key": "b46d53244d85c23b",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "95a4122d6235ecb3",
+       "dst": "a1e806d9f4f5bd64",
+       "edge_key": "b71f57027fbd1847",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "a1e806d9f4f5bd64",
+       "dst": "27eec8bd520fd871",
+       "edge_key": "19458bee5cbc8a39",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "27eec8bd520fd871",
+       "dst": "a1e806d9f4f5bd64",
+       "edge_key": "34c82cba66a7fb74",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "root domain",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "root_domain": " Example.TEST "
+   },
+   "files": {
+    "in.txt": "a.example.test\nb.other.test\nnotexample.test\n"
+   },
+   "expected": {
+    "reply": "{\n  \"domains_added\": 2,\n  \"entrypoints_added\": 4,\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 8,\n    \"node.Host\": 2,\n    \"node.Entrypoint\": 4,\n    \"edge.EXPOSES\": 4,\n    \"edge.HOSTS\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "source": "subfinder",
+          "root_domain": "example.test",
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::notexample.test",
+         "label": "notexample.test",
+         "props": {
+          "source": "subfinder",
+          "root_domain": "example.test",
+          "_legacy_id": "ce58cfbe8b5401eb"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://a.example.test/",
+         "label": "https://a.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "a.example.test",
+          "scheme": "https",
+          "_legacy_id": "16300f922e3339ef"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "a.example.test",
+          "scheme": "http",
+          "_legacy_id": "3449d15d52ad3752"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://notexample.test/",
+         "label": "https://notexample.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "notexample.test",
+          "scheme": "https",
+          "_legacy_id": "c08cf9bba13f8850"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://notexample.test/",
+         "label": "http://notexample.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "notexample.test",
+          "scheme": "http",
+          "_legacy_id": "5997476bcb21c94a"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "16300f922e3339ef",
+       "edge_key": "2d697140182ac253",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "16300f922e3339ef",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "5bddf281f741bccd",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "f075a9fcde18239b",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "c6ce82b693925ca9",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "ce58cfbe8b5401eb",
+       "dst": "c08cf9bba13f8850",
+       "edge_key": "8f0fabf345a57c84",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "c08cf9bba13f8850",
+       "dst": "ce58cfbe8b5401eb",
+       "edge_key": "a71d5c586ffa7099",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "ce58cfbe8b5401eb",
+       "dst": "5997476bcb21c94a",
+       "edge_key": "e0e7397ab4939e4e",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "5997476bcb21c94a",
+       "dst": "ce58cfbe8b5401eb",
+       "edge_key": "0440df747912cae9",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "a.example.test"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"domains_added\": 1,\n  \"entrypoints_added\": 2,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 5,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Entrypoint\": 2,\n    \"edge.EXPOSES\": 3,\n    \"edge.HOSTS\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "subfinder",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "root_domain": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://a.example.test/",
+         "label": "https://a.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "a.example.test",
+          "scheme": "https",
+          "_legacy_id": "16300f922e3339ef"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "subfinder",
+          "host": "a.example.test",
+          "scheme": "http",
+          "_legacy_id": "3449d15d52ad3752"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "16300f922e3339ef",
+       "edge_key": "2d697140182ac253",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "16300f922e3339ef",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "5bddf281f741bccd",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "f075a9fcde18239b",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "c6ce82b693925ca9",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"domains_added\": 0,\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "raises": "IsADirectoryError",
+    "message": "[Errno 21] Is a directory: '<workspace>'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_subfinder\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_subfinder",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_subfinder\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "full report",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"url\": \"https://A.example.test/\", \"host\": \"192.0.2.1\", \"port\": \"8443\", \"status-code\": 200, \"title\": \"T\", \"webserver\": \"nginx\", \"tech\": [\"PHP\"]}\n{\"input\": \"a.example.test:443\", \"port\": 443, \"status-code\": 503}\n{\"url\": \"http://b.example.test:8080/x\", \"status-code\": 500.0, \"tech\": \"x\"}\n{\"url\": \"https://c.example.test\", \"port\": \"abc\", \"status-code\": true}\n{\"url\": \"https://d.example.test\", \"port\": [1]}\n{\"url\": \"http://d.example.test:0/\", \"port\": 0}\n{\"url\": \"plain\", \"port\": 8443}\n{\"url\": \"plain\"}\n{\"url\": \"/path\"}\n{\"url\": \" \"}\n{}\nbad json\n{\"input\": 9, \"port\": 80.9}\n{\"url\": \"HTTPS://e.example.test\", \"host\": \" Mixed.Example.Test \"}\n"
+   },
+   "expected": {
+    "reply": "{\n  \"parsed\": 11,\n  \"skipped\": 6,\n  \"entrypoints\": 8,\n  \"service_links\": 8,\n  \"stats\": {\n    \"nodes\": 32,\n    \"edges\": 65,\n    \"node.Host\": 7,\n    \"node.Service\": 8,\n    \"node.Entrypoint\": 8,\n    \"node.URL\": 8,\n    \"node.Vulnerability\": 1,\n    \"edge.EXPOSES\": 32,\n    \"edge.HOSTS\": 32,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::a.example.test:443",
+         "label": "a.example.test:443",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "ec582ed912dbd38a"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::b.example.test",
+         "label": "b.example.test",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "47f12d2dfe8ea324"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::c.example.test",
+         "label": "c.example.test",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "81b3ac73df4171fe"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::d.example.test",
+         "label": "d.example.test",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "71f402469a430772"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::9",
+         "label": "9",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "57cbfe383cdb3e20"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::mixed.example.test",
+         "label": "mixed.example.test",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "e9806c70291a31d0"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:8443/tcp",
+         "label": "192.0.2.1:8443/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 8443,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "https",
+          "status_code": 200,
+          "webserver": "nginx",
+          "technologies": [
+           "PHP"
+          ],
+          "_legacy_id": "345b45fb7476a7c1"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:443:443/tcp",
+         "label": "a.example.test:443:443/tcp",
+         "props": {
+          "host": "a.example.test:443",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "a.example.test",
+          "status_code": 503,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "2a7914f7c2058ca8"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::b.example.test:8080/tcp",
+         "label": "b.example.test:8080/tcp",
+         "props": {
+          "host": "b.example.test",
+          "port": 8080,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "http",
+          "status_code": 500.0,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "27e63a0b838eaf85"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::c.example.test:443/tcp",
+         "label": "c.example.test:443/tcp",
+         "props": {
+          "host": "c.example.test",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "https",
+          "status_code": true,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "2161ebb3fc7ced69"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::d.example.test:443/tcp",
+         "label": "d.example.test:443/tcp",
+         "props": {
+          "host": "d.example.test",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "https",
+          "status_code": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "1ffbae2766dcac1d"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::d.example.test:0/tcp",
+         "label": "d.example.test:0/tcp",
+         "props": {
+          "host": "d.example.test",
+          "port": 0,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "http",
+          "status_code": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "2a30988035a8741f"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::9:80/tcp",
+         "label": "9:80/tcp",
+         "props": {
+          "host": "9",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "http",
+          "status_code": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "c1d5d9e61680a4cd"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::mixed.example.test:443/tcp",
+         "label": "mixed.example.test:443/tcp",
+         "props": {
+          "host": "mixed.example.test",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "https",
+          "status_code": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "f60ac9f68a28300e"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://A.example.test/",
+         "label": "https://A.example.test/",
+         "props": {
+          "source": "httpx",
+          "host": "192.0.2.1",
+          "scheme": "https",
+          "port": 8443,
+          "status_code": 200,
+          "title": "T",
+          "webserver": "nginx",
+          "technologies": [
+           "PHP"
+          ],
+          "_legacy_id": "ae2408b3d943a161"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::a.example.test:443",
+         "label": "a.example.test:443",
+         "props": {
+          "source": "httpx",
+          "host": "a.example.test:443",
+          "scheme": "a.example.test",
+          "port": 443,
+          "status_code": 503,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "72c4e6a7ca763e20"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://b.example.test:8080/x",
+         "label": "http://b.example.test:8080/x",
+         "props": {
+          "source": "httpx",
+          "host": "b.example.test",
+          "scheme": "http",
+          "port": 8080,
+          "status_code": 500.0,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "270125df910b192b"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://c.example.test",
+         "label": "https://c.example.test",
+         "props": {
+          "source": "httpx",
+          "host": "c.example.test",
+          "scheme": "https",
+          "port": 443,
+          "status_code": true,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "5df2254c434e9dd3"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://d.example.test",
+         "label": "https://d.example.test",
+         "props": {
+          "source": "httpx",
+          "host": "d.example.test",
+          "scheme": "https",
+          "port": 443,
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "764de82156441989"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://d.example.test:0/",
+         "label": "http://d.example.test:0/",
+         "props": {
+          "source": "httpx",
+          "host": "d.example.test",
+          "scheme": "http",
+          "port": 0,
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "41a5171b6a1a67af"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::9",
+         "label": "9",
+         "props": {
+          "source": "httpx",
+          "host": "9",
+          "scheme": "http",
+          "port": 80,
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "71075aa2882b9c16"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::HTTPS://e.example.test",
+         "label": "HTTPS://e.example.test",
+         "props": {
+          "source": "httpx",
+          "host": "mixed.example.test",
+          "scheme": "https",
+          "port": 443,
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "1efe9f754add5546"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::https://A.example.test/",
+         "label": "https://A.example.test/",
+         "props": {
+          "source": "httpx",
+          "status_code": 200,
+          "title": "T",
+          "webserver": "nginx",
+          "technologies": [
+           "PHP"
+          ],
+          "_legacy_id": "9d93636893e43f13"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::a.example.test:443",
+         "label": "a.example.test:443",
+         "props": {
+          "source": "httpx",
+          "status_code": 503,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "0783acd183127779"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://b.example.test:8080/x",
+         "label": "http://b.example.test:8080/x",
+         "props": {
+          "source": "httpx",
+          "status_code": 500.0,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "ec778eb77712fb67"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://c.example.test",
+         "label": "https://c.example.test",
+         "props": {
+          "source": "httpx",
+          "status_code": true,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "b7ea7b97e0a1d4ce"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::https://d.example.test",
+         "label": "https://d.example.test",
+         "props": {
+          "source": "httpx",
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "9dbbff559b84326f"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://d.example.test:0/",
+         "label": "http://d.example.test:0/",
+         "props": {
+          "source": "httpx",
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "0eb3111de72c6bbc"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::9",
+         "label": "9",
+         "props": {
+          "source": "httpx",
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "bac4fcf464850297"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::HTTPS://e.example.test",
+         "label": "HTTPS://e.example.test",
+         "props": {
+          "source": "httpx",
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "054dea8654632072"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "httpx::http-5xx::a.example.test:443",
+         "label": "[httpx] unstable endpoint a.example.test:443",
+         "props": {
+          "scanner": "httpx",
+          "rule_id": "http-5xx",
+          "severity": "low",
+          "status_code": 503,
+          "_legacy_id": "79ae55f58cfb7a1b"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "345b45fb7476a7c1",
+       "edge_key": "21dcb1b43ad38943",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "345b45fb7476a7c1",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "a49707e0cac6b88d",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "ae2408b3d943a161",
+       "edge_key": "602f8ed62037148f",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "ae2408b3d943a161",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "67b11a0a96ecb86a",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "345b45fb7476a7c1",
+       "dst": "ae2408b3d943a161",
+       "edge_key": "5e33244491cadce4",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "ae2408b3d943a161",
+       "dst": "345b45fb7476a7c1",
+       "edge_key": "258a46cb4fab0ba2",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "ae2408b3d943a161",
+       "dst": "9d93636893e43f13",
+       "edge_key": "dc3cbae91f4b633a",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "9d93636893e43f13",
+       "dst": "ae2408b3d943a161",
+       "edge_key": "4032d5559cb64a04",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "ec582ed912dbd38a",
+       "dst": "2a7914f7c2058ca8",
+       "edge_key": "1f8f054a75f7f81d",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2a7914f7c2058ca8",
+       "dst": "ec582ed912dbd38a",
+       "edge_key": "b7566358972e87e1",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "ec582ed912dbd38a",
+       "dst": "72c4e6a7ca763e20",
+       "edge_key": "b9d7427b8483a0cb",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "72c4e6a7ca763e20",
+       "dst": "ec582ed912dbd38a",
+       "edge_key": "16fbc41431c2835d",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2a7914f7c2058ca8",
+       "dst": "72c4e6a7ca763e20",
+       "edge_key": "58d8bdb30b4920c7",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "72c4e6a7ca763e20",
+       "dst": "2a7914f7c2058ca8",
+       "edge_key": "c49495e8ef2b838b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "72c4e6a7ca763e20",
+       "dst": "0783acd183127779",
+       "edge_key": "b845ae22ae3612f0",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0783acd183127779",
+       "dst": "72c4e6a7ca763e20",
+       "edge_key": "b4862fbe7b594888",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "72c4e6a7ca763e20",
+       "dst": "79ae55f58cfb7a1b",
+       "edge_key": "13348792eca663e7",
+       "weight": 0.7,
+       "props": {},
+       "kind": "HAS_VULN"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "27e63a0b838eaf85",
+       "edge_key": "550d76c43a24742d",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "27e63a0b838eaf85",
+       "dst": "47f12d2dfe8ea324",
+       "edge_key": "0b47a81a997cb1c1",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "270125df910b192b",
+       "edge_key": "0bab692a98d22234",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "270125df910b192b",
+       "dst": "47f12d2dfe8ea324",
+       "edge_key": "aee4f20d499b221a",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "27e63a0b838eaf85",
+       "dst": "270125df910b192b",
+       "edge_key": "7ee44a331761143f",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "270125df910b192b",
+       "dst": "27e63a0b838eaf85",
+       "edge_key": "7f6b71560e03b1e4",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "270125df910b192b",
+       "dst": "ec778eb77712fb67",
+       "edge_key": "5ebd2a9a243f13c7",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "ec778eb77712fb67",
+       "dst": "270125df910b192b",
+       "edge_key": "e480887d9f63a45c",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "81b3ac73df4171fe",
+       "dst": "2161ebb3fc7ced69",
+       "edge_key": "2aa21db492db9fc0",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2161ebb3fc7ced69",
+       "dst": "81b3ac73df4171fe",
+       "edge_key": "ec5f65ba6e341f40",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "81b3ac73df4171fe",
+       "dst": "5df2254c434e9dd3",
+       "edge_key": "d38474b42d5a01d5",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "5df2254c434e9dd3",
+       "dst": "81b3ac73df4171fe",
+       "edge_key": "8a482c26fb5b5853",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2161ebb3fc7ced69",
+       "dst": "5df2254c434e9dd3",
+       "edge_key": "aec84b2be3d68c23",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "5df2254c434e9dd3",
+       "dst": "2161ebb3fc7ced69",
+       "edge_key": "d1239199c8ff3fd0",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "5df2254c434e9dd3",
+       "dst": "b7ea7b97e0a1d4ce",
+       "edge_key": "0a9ad8e2fc286bdf",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "b7ea7b97e0a1d4ce",
+       "dst": "5df2254c434e9dd3",
+       "edge_key": "0ae0a67f4fb20905",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "71f402469a430772",
+       "dst": "1ffbae2766dcac1d",
+       "edge_key": "a42897571493126b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "1ffbae2766dcac1d",
+       "dst": "71f402469a430772",
+       "edge_key": "d8890fca945172fa",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "71f402469a430772",
+       "dst": "764de82156441989",
+       "edge_key": "d63c81b69f1f255d",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "764de82156441989",
+       "dst": "71f402469a430772",
+       "edge_key": "6a0070d88107756e",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "1ffbae2766dcac1d",
+       "dst": "764de82156441989",
+       "edge_key": "94115d8ad5a64eec",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "764de82156441989",
+       "dst": "1ffbae2766dcac1d",
+       "edge_key": "c4510a5d09a8aa22",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "764de82156441989",
+       "dst": "9dbbff559b84326f",
+       "edge_key": "a32767cefe3c87b4",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "9dbbff559b84326f",
+       "dst": "764de82156441989",
+       "edge_key": "5900f0264f9f7374",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "71f402469a430772",
+       "dst": "2a30988035a8741f",
+       "edge_key": "1f55cde33e6884bc",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2a30988035a8741f",
+       "dst": "71f402469a430772",
+       "edge_key": "373db9161f757071",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "71f402469a430772",
+       "dst": "41a5171b6a1a67af",
+       "edge_key": "bacc17574fcf8b54",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "41a5171b6a1a67af",
+       "dst": "71f402469a430772",
+       "edge_key": "388c11005ee74149",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2a30988035a8741f",
+       "dst": "41a5171b6a1a67af",
+       "edge_key": "8d1c7bee7748217a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "41a5171b6a1a67af",
+       "dst": "2a30988035a8741f",
+       "edge_key": "ca0572aa17b3ad2f",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "41a5171b6a1a67af",
+       "dst": "0eb3111de72c6bbc",
+       "edge_key": "eef8a620e9a58479",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0eb3111de72c6bbc",
+       "dst": "41a5171b6a1a67af",
+       "edge_key": "570d34b6d5202e69",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "57cbfe383cdb3e20",
+       "dst": "c1d5d9e61680a4cd",
+       "edge_key": "74236e9b1694db13",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "c1d5d9e61680a4cd",
+       "dst": "57cbfe383cdb3e20",
+       "edge_key": "e830a5f57f9f699b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "57cbfe383cdb3e20",
+       "dst": "71075aa2882b9c16",
+       "edge_key": "8cf9fc152ed41854",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "71075aa2882b9c16",
+       "dst": "57cbfe383cdb3e20",
+       "edge_key": "1fc0183b0bff668a",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "c1d5d9e61680a4cd",
+       "dst": "71075aa2882b9c16",
+       "edge_key": "fa77ca30d869a701",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "71075aa2882b9c16",
+       "dst": "c1d5d9e61680a4cd",
+       "edge_key": "f343de420b1c3470",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "71075aa2882b9c16",
+       "dst": "bac4fcf464850297",
+       "edge_key": "864ebd5902470b0d",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "bac4fcf464850297",
+       "dst": "71075aa2882b9c16",
+       "edge_key": "04eddecda8fb70a8",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "e9806c70291a31d0",
+       "dst": "f60ac9f68a28300e",
+       "edge_key": "1581eb89fff45674",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "f60ac9f68a28300e",
+       "dst": "e9806c70291a31d0",
+       "edge_key": "8907bf051f205b2b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "e9806c70291a31d0",
+       "dst": "1efe9f754add5546",
+       "edge_key": "575ffbba5eddb2df",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "1efe9f754add5546",
+       "dst": "e9806c70291a31d0",
+       "edge_key": "618c62646ef00db2",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "f60ac9f68a28300e",
+       "dst": "1efe9f754add5546",
+       "edge_key": "18ef81c2aa55588c",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "1efe9f754add5546",
+       "dst": "f60ac9f68a28300e",
+       "edge_key": "5cf6937e005319c5",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "1efe9f754add5546",
+       "dst": "054dea8654632072",
+       "edge_key": "04c81f279d324e45",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "054dea8654632072",
+       "dst": "1efe9f754add5546",
+       "edge_key": "e789d88d456490a3",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "hint and earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt",
+    "scanner_hint": "probe"
+   },
+   "files": {
+    "in.txt": "{\"url\": \"http://a.example.test\", \"status-code\": 502}\n"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"parsed\": 1,\n  \"skipped\": 0,\n  \"entrypoints\": 1,\n  \"service_links\": 1,\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 10,\n    \"node.Host\": 1,\n    \"node.Service\": 2,\n    \"node.Entrypoint\": 1,\n    \"node.URL\": 1,\n    \"node.Vulnerability\": 1,\n    \"edge.EXPOSES\": 5,\n    \"edge.HOSTS\": 4,\n    \"edge.HAS_VULN\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "probe",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:80/tcp",
+         "label": "a.example.test:80/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "probe",
+          "service": "http",
+          "scheme": "http",
+          "status_code": 502,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "e751fe7add8afd4d"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test",
+         "label": "http://a.example.test",
+         "props": {
+          "source": "probe",
+          "host": "a.example.test",
+          "scheme": "http",
+          "port": 80,
+          "status_code": 502,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "2078244e23648d4e"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::http://a.example.test",
+         "label": "http://a.example.test",
+         "props": {
+          "source": "probe",
+          "status_code": 502,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "2dfbfdf8ce46eecd"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Vulnerability",
+         "key": "probe::http-5xx::http://a.example.test",
+         "label": "[probe] unstable endpoint http://a.example.test",
+         "props": {
+          "scanner": "probe",
+          "rule_id": "http-5xx",
+          "severity": "low",
+          "status_code": 502,
+          "_legacy_id": "7a74ac31f1af1490"
+         }
+        }
+       ],
+       "kind": "Vulnerability"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "e751fe7add8afd4d",
+       "edge_key": "83d425b0d61aee8e",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "bda40610137d591b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "2078244e23648d4e",
+       "edge_key": "e318b2cfd8ff15e7",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "a59256e579daf74a",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "2078244e23648d4e",
+       "edge_key": "df1d87b9e4177921",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "e751fe7add8afd4d",
+       "edge_key": "cb56bad9828f3126",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "2dfbfdf8ce46eecd",
+       "edge_key": "61db36c59583b690",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2dfbfdf8ce46eecd",
+       "dst": "2078244e23648d4e",
+       "edge_key": "7e93fdeafaf1b164",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "7a74ac31f1af1490",
+       "edge_key": "84eee51ecf36696c",
+       "weight": 0.7,
+       "props": {},
+       "kind": "HAS_VULN"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "invalid port in the url",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"url\": \"http://a.example.test:99999\"}\n"
+   },
+   "expected": {
+    "raises": "ValueError",
+    "message": "Port out of range 0-65535",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "invalid port hidden by a stated port",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"url\": \"http://a.example.test:99999\", \"port\": 80}\n"
+   },
+   "expected": {
+    "reply": "{\n  \"parsed\": 1,\n  \"skipped\": 0,\n  \"entrypoints\": 1,\n  \"service_links\": 1,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 8,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.URL\": 1,\n    \"edge.EXPOSES\": 4,\n    \"edge.HOSTS\": 4\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "source": "httpx",
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::a.example.test:80/tcp",
+         "label": "a.example.test:80/tcp",
+         "props": {
+          "host": "a.example.test",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "httpx",
+          "service": "http",
+          "scheme": "http",
+          "status_code": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "e751fe7add8afd4d"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test:99999",
+         "label": "http://a.example.test:99999",
+         "props": {
+          "source": "httpx",
+          "host": "a.example.test",
+          "scheme": "http",
+          "port": 80,
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "0d7beaf4c99f5fc9"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::http://a.example.test:99999",
+         "label": "http://a.example.test:99999",
+         "props": {
+          "source": "httpx",
+          "status_code": null,
+          "title": null,
+          "webserver": null,
+          "technologies": [],
+          "_legacy_id": "0d775e626662b715"
+         }
+        }
+       ],
+       "kind": "URL"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "e751fe7add8afd4d",
+       "edge_key": "83d425b0d61aee8e",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "bda40610137d591b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "0d7beaf4c99f5fc9",
+       "edge_key": "97d0478ace4d955a",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0d7beaf4c99f5fc9",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "e38ac27c83cf6df1",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "e751fe7add8afd4d",
+       "dst": "0d7beaf4c99f5fc9",
+       "edge_key": "32b67d0f4a1849a9",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0d7beaf4c99f5fc9",
+       "dst": "e751fe7add8afd4d",
+       "edge_key": "e5a128dcf1180da6",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "0d7beaf4c99f5fc9",
+       "dst": "0d775e626662b715",
+       "edge_key": "1ee3ae1849f7d9dc",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0d775e626662b715",
+       "dst": "0d7beaf4c99f5fc9",
+       "edge_key": "5e83311c4c712b97",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "row is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "5\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'int' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"parsed\": 0,\n  \"skipped\": 0,\n  \"entrypoints\": 0,\n  \"service_links\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "raises": "IsADirectoryError",
+    "message": "[Errno 21] Is a directory: '<workspace>'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_httpx_jsonl\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_httpx_jsonl",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_httpx_jsonl\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}

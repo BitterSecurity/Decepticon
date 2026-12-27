@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use quantum_agent_harness::prelude::Fail;
 
 use crate::httpx::{Body, Client, Flavor, Options, header_list};
-use crate::python_value::Py;
+use crate::python_object::Py;
 use crate::web::jwt_token::python_dict;
 
 const MAX_HISTORY: usize = 512;

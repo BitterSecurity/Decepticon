@@ -9,12 +9,13 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use crate::evidence::python_repr;
-use crate::python_call::{Args, dump_line};
+use crate::python_call::Args;
+use crate::python_json::dumps_ascii;
 use crate::python_tool::{
     UNBOUND, error_json, item, list, now_seconds, object, pretty, python_error, python_tool, strip,
     truthy, type_name,
 };
+use crate::python_value::python_repr;
 use crate::reporting::export::{decode_utf8, mkdir_p, os_error};
 use crate::research::traces::python_ensure_ascii;
 
@@ -59,7 +60,7 @@ fn append(path: &Path, record: &Value) -> Result<(), Fail> {
         .create(true)
         .append(true)
         .open(path)
-        .and_then(|mut file| file.write_all((dump_line(record) + "\n").as_bytes()))
+        .and_then(|mut file| file.write_all((dumps_ascii(record) + "\n").as_bytes()))
         .map_err(|error| os_error(path, error))?;
     Ok(())
 }
@@ -309,7 +310,7 @@ fn post_report(workspace: &Path, parent: &str, id: &str, report: &Value) -> Resu
         "from": id,
         "type": "completion_report",
         "priority": "high",
-        "message": dump_line(report),
+        "message": dumps_ascii(report),
         "sent_at": now_seconds(),
     });
     append(&inbox_path(workspace, parent), &record)

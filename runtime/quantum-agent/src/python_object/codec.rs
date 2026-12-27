@@ -2,13 +2,12 @@
 
 use quantum_agent_harness::prelude::Fail;
 
-use crate::evidence::python_float;
-use crate::python_tool::python_error;
-use crate::python_value::{Dict, Py};
+use crate::python_file::decode_utf8;
+use crate::python_object::{Dict, Py};
+use crate::python_tool::{MAX_JSON_DEPTH, python_error};
+use crate::python_value::python_float;
 
 const BLANKS: [char; 4] = [' ', '\t', '\n', '\r'];
-/// CPython stops near 10,000 levels; this keeps the Rust stack safe.
-const MAX_DEPTH: usize = 1000;
 const MAX_INT_DIGITS: usize = 4300;
 
 /// Python `json.loads(text)`. Fails with `JSONDecodeError`, `ValueError` for a
@@ -30,29 +29,6 @@ pub(crate) fn loads(text: &str) -> Result<Py, Fail> {
 pub(crate) fn loads_bytes(data: &[u8]) -> Result<Py, Fail> {
     let data = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
     loads(decode_utf8(data)?)
-}
-
-/// Python `data.decode("utf-8")`.
-pub(crate) fn decode_utf8(data: &[u8]) -> Result<&str, Fail> {
-    std::str::from_utf8(data).map_err(|error| utf8_error(data, error))
-}
-
-fn utf8_error(data: &[u8], error: std::str::Utf8Error) -> Fail {
-    let start = error.valid_up_to();
-    let (length, reason) = match error.error_len() {
-        None => (data.len() - start, "unexpected end of data"),
-        Some(length) if matches!(data[start], 0xc2..=0xf4) => (length, "invalid continuation byte"),
-        Some(length) => (length, "invalid start byte"),
-    };
-    let place = if length == 1 {
-        format!("byte 0x{:02x} in position {start}", data[start])
-    } else {
-        format!("bytes in position {start}-{}", start + length - 1)
-    };
-    python_error(
-        "UnicodeDecodeError",
-        format!("'utf-8' codec can't decode {place}: {reason}"),
-    )
 }
 
 /// True for the errors that Python's `except ValueError` catches.
@@ -105,7 +81,7 @@ impl Decoder<'_> {
     }
 
     fn value(&self, offset: usize, depth: usize) -> Decoded<Py> {
-        if depth > MAX_DEPTH {
+        if depth > MAX_JSON_DEPTH {
             return Err(python_error(
                 "RecursionError",
                 "maximum recursion depth exceeded while decoding a JSON value",
@@ -305,11 +281,21 @@ impl Decoder<'_> {
     }
 }
 
+/// The `indent` and `separators` options of Python `json.dumps`.
+#[derive(Clone, Copy, PartialEq)]
+enum Layout {
+    /// The defaults: `", "` and `": "` on one line.
+    Spaced,
+    /// `separators=(",", ":")`.
+    Compact,
+    /// `indent=2`.
+    Indented,
+}
+
 /// Options of Python `json.dumps`.
 #[derive(Clone, Copy)]
 struct Style {
-    /// `indent=2` instead of `separators=(",", ":")`.
-    indent: bool,
+    layout: Layout,
     ensure_ascii: bool,
     sort_keys: bool,
 }
@@ -319,8 +305,20 @@ pub(crate) fn pretty(value: &Py) -> String {
     dump(
         value,
         Style {
-            indent: true,
+            layout: Layout::Indented,
             ensure_ascii: false,
+            sort_keys: false,
+        },
+    )
+}
+
+/// Python `json.dumps(value, ensure_ascii=ensure_ascii)`.
+pub(crate) fn one_line(value: &Py, ensure_ascii: bool) -> String {
+    dump(
+        value,
+        Style {
+            layout: Layout::Spaced,
+            ensure_ascii,
             sort_keys: false,
         },
     )
@@ -331,7 +329,7 @@ pub(crate) fn compact_sorted(value: &Py) -> String {
     dump(
         value,
         Style {
-            indent: false,
+            layout: Layout::Compact,
             ensure_ascii: true,
             sort_keys: true,
         },
@@ -344,7 +342,7 @@ pub(crate) fn request_body(value: &Py) -> Result<String, Fail> {
     Ok(dump(
         value,
         Style {
-            indent: false,
+            layout: Layout::Compact,
             ensure_ascii: false,
             sort_keys: false,
         },
@@ -398,7 +396,11 @@ fn write_value(out: &mut String, value: &Py, style: Style, depth: usize) {
             for (index, (key, item)) in entries.into_iter().enumerate() {
                 separate(out, index, style, depth + 1);
                 write_string(out, key, style.ensure_ascii);
-                out.push_str(if style.indent { ": " } else { ":" });
+                out.push_str(if style.layout == Layout::Compact {
+                    ":"
+                } else {
+                    ": "
+                });
                 write_value(out, item, style, depth + 1);
             }
             close(out, '}', style, depth);
@@ -408,7 +410,11 @@ fn write_value(out: &mut String, value: &Py, style: Style, depth: usize) {
 
 fn separate(out: &mut String, index: usize, style: Style, depth: usize) {
     if index > 0 {
-        out.push(',');
+        out.push_str(if style.layout == Layout::Spaced {
+            ", "
+        } else {
+            ","
+        });
     }
     new_line(out, style, depth);
 }
@@ -419,7 +425,7 @@ fn close(out: &mut String, bracket: char, style: Style, depth: usize) {
 }
 
 fn new_line(out: &mut String, style: Style, depth: usize) {
-    if style.indent {
+    if style.layout == Layout::Indented {
         out.push('\n');
         out.push_str(&"  ".repeat(depth));
     }

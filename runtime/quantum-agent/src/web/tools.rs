@@ -10,9 +10,10 @@ use serde_json::{Map, Value, json};
 
 use super::http::{Call, SharedSession};
 use super::{cookie, graphql, jwt_token};
-use crate::python_tool::{argument_schema, python_error, python_tool, text_arg};
-use crate::python_value::codec::{self, pretty};
-use crate::python_value::{Dict, Py, dict, error_line, error_text, split_lines};
+use crate::python_object::codec::{self, pretty};
+use crate::python_object::{Dict, Py, dict, error_line, error_text};
+use crate::python_text::splitlines;
+use crate::python_tool::{parameters_schema, python_error, python_tool, text_arg};
 
 /// Characters of a response body that a reply shows.
 const MAX_BODY: usize = 4000;
@@ -53,7 +54,7 @@ fn jwt_crack(token: &str, wordlist: &str) -> Result<String, Fail> {
     let candidates = if wordlist.is_empty() {
         jwt_token::DEFAULT_WEAK_SECRETS.to_vec()
     } else {
-        split_lines(wordlist)
+        splitlines(wordlist)
     };
     let secret = jwt_token::crack_hs_secret(&token, &candidates)?;
     Ok(pretty(&dict([
@@ -248,7 +249,7 @@ fn http_tools(session: &SharedSession) -> Vec<ToolRef> {
         tool_fn(
             "http_request",
             "Send an HTTP request and return the response.\n\nArgs:\n    method: HTTP method (GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS)\n    url: Target URL\n    headers_json: JSON string of headers dict\n    body: Request body (for POST/PUT/PATCH)\n    tag: Optional tag for organizing requests in history\n\nReturns:\n    JSON with status, headers, body (truncated), elapsed_ms, request_id",
-            argument_schema(&[
+            parameters_schema(&[
                 ("method", None),
                 ("url", None),
                 ("headers_json", Some(json!("{}"))),
@@ -264,7 +265,7 @@ fn http_tools(session: &SharedSession) -> Vec<ToolRef> {
         tool_fn(
             "http_history",
             "Search or list recent HTTP request/response history.\n\nArgs:\n    query: Search term (matches URL, method, status, tag). Empty = list recent.\n    last_n: Number of recent entries to return (default 10)\n\nReturns:\n    JSON list of {id, method, url, status, tag, elapsed_ms}",
-            argument_schema(&[("query", Some(json!(""))), ("last_n", Some(json!(10)))]),
+            parameters_schema(&[("query", Some(json!(""))), ("last_n", Some(json!(10)))]),
             move |args, _runtime| {
                 let session = history.clone();
                 async move { http_history(&session, &args).map(Value::String) }

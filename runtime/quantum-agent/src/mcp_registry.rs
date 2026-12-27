@@ -9,9 +9,10 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
 use crate::httpx::{Body, Client, Flavor, Options};
-use crate::python_tool::{argument_schema, python_error, strip, text_arg};
-use crate::python_value::codec::{self, decode_utf8, pretty};
-use crate::python_value::{Dict, Py, dict, error_line};
+use crate::python_file::decode_utf8;
+use crate::python_object::codec::{self, pretty};
+use crate::python_object::{Dict, Py, dict, error_line};
+use crate::python_tool::{parameters_schema, python_error, strip, text_arg};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_DESCRIPTION: usize = 200;
@@ -321,7 +322,7 @@ fn registry_tool(
     tool_fn(
         name,
         description,
-        argument_schema(parameters),
+        parameters_schema(parameters),
         move |args, _runtime| async move { call(&REGISTRY, name, &args).await.map(Value::String) },
     )
     .into_ref()

@@ -8,10 +8,10 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 
 use super::probe_host::{HttpRequest, ProbeCall, ProbeHost, probe_roots, probe_tool};
-use super::python_text::{prefix, split_lines, to_text};
 use super::roe_gate::{Decision, GateError, RoeRules, gated_get, refusal};
-use crate::evidence::{python_repr, python_repr_str};
+use crate::python_text::{prefix, splitlines};
 use crate::python_tool::{pretty, strip, text_arg};
+use crate::python_value::{python_repr, python_repr_str, text};
 
 const TIMEOUT: f64 = 10.0;
 const MAX_BODY_CHARS: usize = 100_000;
@@ -112,7 +112,7 @@ const SERVICES: &[(&str, &[&str], &str)] = &[
 
 async fn resolve_cname(host: &dyn ProbeHost, subdomain: &str) -> Vec<String> {
     if let Some(output) = host.dig_cname(subdomain).await {
-        return split_lines(strip(&output))
+        return splitlines(strip(&output))
             .into_iter()
             .map(|line| strip(line).trim_end_matches('.').to_lowercase())
             .filter(|line| !line.is_empty())
@@ -272,9 +272,9 @@ async fn check(call: &ProbeCall, subdomain: &str) -> Result<Value, Fail> {
 fn parse_names(raw: &str) -> Option<Vec<String>> {
     let names: Vec<String> = if raw.starts_with('[') {
         let parsed: Vec<Value> = serde_json::from_str(raw).ok()?;
-        parsed.iter().map(to_text).collect()
+        parsed.iter().map(text).collect()
     } else {
-        split_lines(raw).into_iter().map(str::to_owned).collect()
+        splitlines(raw).into_iter().map(str::to_owned).collect()
     };
     let names = names.iter().map(|name| strip(name).to_owned());
     Some(names.filter(|name| !name.is_empty()).collect())

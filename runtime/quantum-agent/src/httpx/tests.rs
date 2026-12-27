@@ -207,7 +207,7 @@ async fn failure(options: Options, url: &str) -> String {
     let reply = client
         .request("GET", url, Ok(Vec::new()), Body::Raw(Vec::new()))
         .await;
-    crate::python_value::error_line(&reply.err().unwrap())
+    crate::python_object::error_line(&reply.err().unwrap())
 }
 
 #[tokio::test]

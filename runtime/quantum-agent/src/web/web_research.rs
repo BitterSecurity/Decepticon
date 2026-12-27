@@ -6,9 +6,9 @@ use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
 use serde_json::{Map, Value, json};
 
 use crate::httpx::{Body, Client, Flavor, Header, Options, Response};
-use crate::python_tool::{argument_schema, text_arg};
-use crate::python_value::codec::{self, pretty};
-use crate::python_value::{Py, dict, encode_ascii, error_text};
+use crate::python_object::codec::{self, pretty};
+use crate::python_object::{Py, dict, encode_ascii, error_text};
+use crate::python_tool::{parameters_schema, text_arg};
 
 const SEARCH_CONTEXT: &str = "You are a security researcher searching for: CVE details, exploit techniques, WAF/IDS bypass methods, vulnerability PoCs, tool documentation, security advisories, and attack methodology. Prioritize technical accuracy and version-specific information.";
 const MAX_URLS: usize = 10;
@@ -217,7 +217,7 @@ async fn exa_contents(providers: &Providers, key: &str, urls: &[Py]) -> Result<O
 
 async fn fetch_page(client: &Client, url: &Py) -> Result<Py, Fail> {
     let Py::Str(address) = url else {
-        return Err(crate::python_value::type_error(&format!(
+        return Err(crate::python_object::type_error(&format!(
             "Invalid type for url.  Expected str or httpx.URL, got <class '{}'>: {}",
             url.type_name(),
             url.repr()
@@ -274,7 +274,7 @@ pub fn tools() -> Vec<ToolRef> {
         tool_fn(
             "web_research",
             "Search the web for security-relevant information.\n\nWHEN TO USE: When you need external knowledge during an engagement:\nCVE details, exploit techniques, WAF bypass methods, tool usage,\nor security documentation not in your training data.\n\nThis uses available search providers (Exa, Perplexity, or DuckDuckGo).\n\nArgs:\n    query: Search query (be specific: include CVE IDs, tool names, versions)\n    max_results: Maximum results to return (default 5)",
-            argument_schema(&[("query", None), ("max_results", Some(json!(5)))]),
+            parameters_schema(&[("query", None), ("max_results", Some(json!(5)))]),
             |args, _runtime| async move {
                 let reply = web_research(&Providers::from_environment(), &args).await;
                 Ok::<_, Fail>(Value::String(reply))
@@ -284,7 +284,7 @@ pub fn tools() -> Vec<ToolRef> {
         tool_fn(
             "web_get_contents",
             "Fetch and extract text content from up to 10 URLs.\n\nWHEN TO USE: After web_research returns URLs, fetch the full page\ncontent for detailed analysis.\n\nArgs:\n    urls_json: JSON array of URLs to fetch (max 10)",
-            argument_schema(&[("urls_json", None)]),
+            parameters_schema(&[("urls_json", None)]),
             |args, _runtime| async move {
                 let urls = text_arg(&args, "urls_json", "");
                 web_get_contents(&Providers::from_environment(), urls)

@@ -6,7 +6,7 @@ use fancy_regex::Regex;
 use quantum_agent_harness::prelude::Fail;
 use serde::Serialize;
 
-use crate::python_text::{python_regex, regex_error, splitlines};
+use crate::python_text::{regex, regex_error, splitlines};
 use crate::python_tool::strip;
 
 /// One pattern match, serialized in Python's key order.
@@ -125,7 +125,7 @@ const PATTERNS: &[Pattern] = &[
 static REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     PATTERNS
         .iter()
-        .map(|pattern| python_regex(pattern.regex))
+        .map(|pattern| regex(pattern.regex))
         .collect()
 });
 

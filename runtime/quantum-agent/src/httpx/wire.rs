@@ -6,8 +6,8 @@ use quantum_agent_harness::prelude::Fail;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use super::{Flavor, Header};
+use crate::python_object::bytes_repr;
 use crate::python_tool::python_error;
-use crate::python_value::bytes_repr;
 
 const MAX_INCOMPLETE: usize = 100 * 1024;
 

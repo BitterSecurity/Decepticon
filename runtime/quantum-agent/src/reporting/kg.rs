@@ -291,7 +291,7 @@ pub fn node_id(kind: &str, key: &str) -> String {
     sha1_16(&format!("{kind}::{key}"))
 }
 
-fn edge_id(src: &str, dst: &str, kind: &str, key: &str) -> String {
+pub(crate) fn edge_id(src: &str, dst: &str, kind: &str, key: &str) -> String {
     sha1_16(&format!("{src}->{kind}->{dst}::{key}"))
 }
 
@@ -445,10 +445,16 @@ pub async fn load_engagement_graph(engagement: &str) -> Result<KnowledgeGraph, S
             "invalid engagement label {engagement:?}; must match [A-Za-z0-9][A-Za-z0-9._-]{{0,127}}"
         ));
     }
-    let graph = connect(config).await?;
+    load_connected(&connect(config).await?, engagement).await
+}
+
+pub(crate) async fn load_connected(
+    graph: &Graph,
+    engagement: &str,
+) -> Result<KnowledgeGraph, String> {
     let mut loaded = KnowledgeGraph::default();
-    load_nodes(&graph, engagement, &mut loaded).await?;
-    load_edges(&graph, engagement, &mut loaded).await?;
+    load_nodes(graph, engagement, &mut loaded).await?;
+    load_edges(graph, engagement, &mut loaded).await?;
     Ok(loaded)
 }
 
@@ -487,7 +493,7 @@ async fn connect(config: Neo4jConfig) -> Result<Graph, String> {
         .map_err(|error| format!("Neo4j connection failed: {error}"))
 }
 
-async fn rows(graph: &Graph, statement: neo4rs::Query) -> Result<Vec<Row>, String> {
+pub(crate) async fn rows(graph: &Graph, statement: neo4rs::Query) -> Result<Vec<Row>, String> {
     let mut stream = graph
         .execute(statement)
         .await

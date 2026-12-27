@@ -8,10 +8,10 @@ use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use crate::evidence::{python_repr, python_repr_str};
 use crate::python_tool::{
     UNBOUND, now_seconds, object, python_error, python_tool, strip, text_arg,
 };
+use crate::python_value::{python_repr, python_repr_str};
 use crate::research::traces::python_ensure_ascii;
 
 const KINDS: [&str; 6] = [

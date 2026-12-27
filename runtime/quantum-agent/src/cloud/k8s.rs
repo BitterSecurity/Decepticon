@@ -3,8 +3,9 @@
 use quantum_agent_harness::prelude::Fail;
 use serde_json::{Map, Value, json};
 
-use crate::python_json::{contains, iterate, loads, string, text};
+use crate::python_json::loads;
 use crate::python_tool::{object, python_error, truthy, type_name};
+use crate::python_value::{contains, given, iterate_or_empty, string, text};
 
 const DANGEROUS_CAPS: &[&str] = &[
     "SYS_ADMIN",
@@ -60,10 +61,6 @@ impl Audit<'_> {
 }
 
 /// Python `map.get(key) or None`.
-fn given<'a>(map: &'a Object, key: &str) -> Option<&'a Value> {
-    map.get(key).filter(|value| truthy(value))
-}
-
 /// Python `(map.get(key) or {}).get(inner)`.
 fn nested<'a>(map: &'a Object, key: &str, inner: &str) -> Result<Option<&'a Value>, Fail> {
     match given(map, key) {
@@ -102,7 +99,7 @@ fn documents(parsed: Value) -> Result<Vec<Value>, Fail> {
     match parsed {
         Value::Array(items) => Ok(items),
         Value::Object(map) if map.get("kind").is_some_and(|kind| kind == "List") => {
-            iterate(map.get("items"))
+            iterate_or_empty(map.get("items"))
         }
         other => Ok(vec![other]),
     }
@@ -123,7 +120,7 @@ fn audit_document(document: &Object, findings: &mut Vec<Value>) -> Result<(), Fa
         findings,
     };
     if matches!(audit.kind.as_str(), Some("ClusterRole" | "Role")) {
-        for rule in iterate(document.get("rules"))? {
+        for rule in iterate_or_empty(document.get("rules"))? {
             audit_rule(object(&rule)?, &mut audit)?;
         }
     }
@@ -132,8 +129,8 @@ fn audit_document(document: &Object, findings: &mut Vec<Value>) -> Result<(), Fa
     };
     let spec = object(spec)?;
     audit_host(spec, &mut audit)?;
-    let mut containers = iterate(spec.get("containers"))?;
-    containers.extend(iterate(spec.get("initContainers"))?);
+    let mut containers = iterate_or_empty(spec.get("containers"))?;
+    containers.extend(iterate_or_empty(spec.get("initContainers"))?);
     for container in &containers {
         if let Value::Object(container) = container {
             audit_container(container, &mut audit)?;
@@ -144,7 +141,7 @@ fn audit_document(document: &Object, findings: &mut Vec<Value>) -> Result<(), Fa
 
 fn audit_rule(rule: &Object, audit: &mut Audit) -> Result<(), Fail> {
     let mut verbs = Vec::new();
-    for verb in iterate(rule.get("verbs"))? {
+    for verb in iterate_or_empty(rule.get("verbs"))? {
         verbs.push(string(&verb, "lower")?.to_lowercase());
     }
     let none = json!([]);
@@ -209,7 +206,7 @@ fn audit_host(spec: &Object, audit: &mut Audit) -> Result<(), Fail> {
             );
         }
     }
-    for volume in iterate(spec.get("volumes"))? {
+    for volume in iterate_or_empty(spec.get("volumes"))? {
         let host_path = volume
             .as_object()
             .and_then(|volume| given(volume, "hostPath"));
@@ -291,7 +288,7 @@ fn audit_container(container: &Object, audit: &mut Audit) -> Result<(), Fail> {
             "No runAsNonRoot enforcement — default root inside container.",
         );
     }
-    let dangerous: Vec<_> = iterate(nested(context, "capabilities", "add")?)?
+    let dangerous: Vec<_> = iterate_or_empty(nested(context, "capabilities", "add")?)?
         .iter()
         .map(text)
         .filter(|cap| DANGEROUS_CAPS.contains(&cap.to_uppercase().as_str()))
@@ -307,7 +304,7 @@ fn audit_container(container: &Object, audit: &mut Audit) -> Result<(), Fail> {
 }
 
 fn audit_env(container: &Object, audit: &mut Audit) -> Result<(), Fail> {
-    for variable in iterate(container.get("env"))? {
+    for variable in iterate_or_empty(container.get("env"))? {
         let Value::Object(variable) = variable else {
             continue;
         };

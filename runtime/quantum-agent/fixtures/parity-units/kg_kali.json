@@ -1,0 +1,3987 @@
+{
+ "specs": {
+  "kg_ingest_dnsx": {
+   "description": "Ingest dnsx JSONL output (one resolution record per line).\n\nCreates host nodes for each resolved name and adds a short note on\nthe record type (A / AAAA / CNAME) when present.",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "kg_ingest_katana": {
+   "description": "Ingest katana JSONL crawl output as URL / entrypoint nodes.",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "kg_ingest_masscan": {
+   "description": "Ingest masscan JSON output into host + service nodes.\n\nMasscan writes a JSON array where each entry has ``ip`` and\n``ports: [{port, proto, status}]``. State is usually ``open``.",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "kg_ingest_ffuf": {
+   "description": "Ingest ffuf JSON output as URL nodes anchored to a host.\n\nEach hit becomes an ENTRYPOINT/URL pair with the matched status\ncode recorded as a property.",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "cypher": {
+  "nodes": "UNWIND $rows AS row MERGE (n:{kind} {key: row.key, engagement: $engagement}) ON CREATE SET n.firstseen = $now, n._jc = true ON MATCH SET n._jc = false SET n.label = row.label,     n.lastupdated = $now,     n.created_by = $created_by,     n.source_episode_id = $source_episode_id,     n += row.props WITH n, n._jc AS just_created REMOVE n._jc RETURN sum(CASE WHEN just_created THEN 1 ELSE 0 END) AS created,        sum(CASE WHEN just_created THEN 0 ELSE 1 END) AS merged",
+  "edges": "MATCH (s) WHERE s.engagement = $engagement AND s._legacy_id = $src MATCH (d) WHERE d.engagement = $engagement AND d._legacy_id = $dst MERGE (s)-[r:{kind} {key: $edge_key, engagement: $engagement}]->(d) ON CREATE SET r.firstseen = $now, r.lastupdated = $now,   r.weight = $weight, r.created_by = $created_by,   r.source_episode_id = $sep, r += $props ON MATCH SET r.lastupdated = $now, r.weight = $weight"
+ },
+ "cases": [
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "records",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"host\": \"WWW.example.test.\", \"a\": [\"192.0.2.1\"], \"aaaa\": [\"2001:db8::1\"], \"cname\": [\"Edge.example.test.\", \".\", 5]}\nbad\n{\"name\": \"b.example.test\", \"a\": \"192.0.2.2\", \"cname\": \"x\"}\n{\"host\": \" \"}\n{}\n{\"host\": 3, \"a\": null}\n"
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 3,\n  \"stats\": {\n    \"nodes\": 5,\n    \"edges\": 4,\n    \"node.Host\": 5,\n    \"edge.EXPOSES\": 2,\n    \"edge.HOSTS\": 2\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::www.example.test",
+         "label": "www.example.test",
+         "props": {
+          "source": "dnsx",
+          "a_records": [
+           "192.0.2.1"
+          ],
+          "aaaa_records": [
+           "2001:db8::1"
+          ],
+          "cname_records": [
+           "Edge.example.test.",
+           ".",
+           5
+          ],
+          "_legacy_id": "143384495bf0c46f"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::edge.example.test",
+         "label": "edge.example.test",
+         "props": {
+          "source": "dnsx-cname",
+          "_legacy_id": "6b925b1dc0b35dfe"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::5",
+         "label": "5",
+         "props": {
+          "source": "dnsx-cname",
+          "_legacy_id": "417e21043173d0c3"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::b.example.test",
+         "label": "b.example.test",
+         "props": {
+          "source": "dnsx",
+          "a_records": [],
+          "aaaa_records": [],
+          "cname_records": [],
+          "_legacy_id": "47f12d2dfe8ea324"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::3",
+         "label": "3",
+         "props": {
+          "source": "dnsx",
+          "a_records": [],
+          "aaaa_records": [],
+          "cname_records": [],
+          "_legacy_id": "ba280b5c98f02046"
+         }
+        }
+       ],
+       "kind": "Host"
+      }
+     ],
+     "edges": [
+      {
+       "src": "143384495bf0c46f",
+       "dst": "6b925b1dc0b35dfe",
+       "edge_key": "4996b2543f6c6823",
+       "weight": 0.5,
+       "props": {
+        "key": "cname::www.example.test->edge.example.test"
+       },
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "6b925b1dc0b35dfe",
+       "dst": "143384495bf0c46f",
+       "edge_key": "bcb68d6e91945ba2",
+       "weight": 0.5,
+       "props": {
+        "key": "cname-rev::edge.example.test->www.example.test"
+       },
+       "kind": "HOSTS"
+      },
+      {
+       "src": "143384495bf0c46f",
+       "dst": "417e21043173d0c3",
+       "edge_key": "3d0ed3aea0ee5881",
+       "weight": 0.5,
+       "props": {
+        "key": "cname::www.example.test->5"
+       },
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "417e21043173d0c3",
+       "dst": "143384495bf0c46f",
+       "edge_key": "22d4dd014e7c595d",
+       "weight": 0.5,
+       "props": {
+        "key": "cname-rev::5->www.example.test"
+       },
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "repeated and earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"host\": \"a.example.test\", \"cname\": [\"b.example.test\"]}\n{\"host\": \"a.example.test\", \"cname\": [\"b.example.test\"]}\n"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 2,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 3,\n    \"node.Host\": 2,\n    \"node.Service\": 1,\n    \"edge.EXPOSES\": 2,\n    \"edge.HOSTS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "dnsx",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "a_records": [],
+          "aaaa_records": [],
+          "cname_records": [
+           "b.example.test"
+          ],
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::b.example.test",
+         "label": "b.example.test",
+         "props": {
+          "source": "dnsx-cname",
+          "_legacy_id": "47f12d2dfe8ea324"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "47f12d2dfe8ea324",
+       "edge_key": "ad523e23cac62149",
+       "weight": 0.5,
+       "props": {
+        "key": "cname::a.example.test->b.example.test"
+       },
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "ead37393909b5f52",
+       "weight": 0.5,
+       "props": {
+        "key": "cname-rev::b.example.test->a.example.test"
+       },
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "row is a string",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "\"x\"\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'str' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "raises": "IsADirectoryError",
+    "message": "[Errno 21] Is a directory: '<workspace>'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_dnsx\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_dnsx",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_dnsx\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "crawl",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"endpoint\": \"https://A.example.test/x\", \"method\": \"POST\"}\n{\"request\": {\"endpoint\": \"http://b.example.test/\", \"method\": \"PUT\"}}\n{\"url\": \"http://c.example.test\"}\n{\"request\": {}, \"url\": \"\"}\n{\"endpoint\": \"/relative\"}\nbad\n{}\n{\"request\": {\"endpoint\": \"\"}, \"url\": \"http://d.example.test/\", \"method\": 0}\n"
+   },
+   "expected": {
+    "reply": "{\n  \"urls_added\": 4,\n  \"stats\": {\n    \"nodes\": 12,\n    \"edges\": 24,\n    \"node.Host\": 4,\n    \"node.URL\": 4,\n    \"node.Entrypoint\": 4,\n    \"edge.EXPOSES\": 12,\n    \"edge.HOSTS\": 12\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "source": "katana",
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::b.example.test",
+         "label": "b.example.test",
+         "props": {
+          "source": "katana",
+          "_legacy_id": "47f12d2dfe8ea324"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::c.example.test",
+         "label": "c.example.test",
+         "props": {
+          "source": "katana",
+          "_legacy_id": "81b3ac73df4171fe"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::d.example.test",
+         "label": "d.example.test",
+         "props": {
+          "source": "katana",
+          "_legacy_id": "71f402469a430772"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::https://A.example.test/x",
+         "label": "https://A.example.test/x",
+         "props": {
+          "source": "katana",
+          "method": "POST",
+          "_legacy_id": "8a8aa2bc07fe1ae6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://b.example.test/",
+         "label": "http://b.example.test/",
+         "props": {
+          "source": "katana",
+          "method": "PUT",
+          "_legacy_id": "f21e98d7e31ae121"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://c.example.test",
+         "label": "http://c.example.test",
+         "props": {
+          "source": "katana",
+          "method": "GET",
+          "_legacy_id": "d79b979ceebaecc0"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://d.example.test/",
+         "label": "http://d.example.test/",
+         "props": {
+          "source": "katana",
+          "method": "GET",
+          "_legacy_id": "8eadcd669079f69f"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://A.example.test/x",
+         "label": "https://A.example.test/x",
+         "props": {
+          "source": "katana",
+          "host": "a.example.test",
+          "_legacy_id": "b820af8f655464dc"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://b.example.test/",
+         "label": "http://b.example.test/",
+         "props": {
+          "source": "katana",
+          "host": "b.example.test",
+          "_legacy_id": "3786d37043386a2e"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://c.example.test",
+         "label": "http://c.example.test",
+         "props": {
+          "source": "katana",
+          "host": "c.example.test",
+          "_legacy_id": "a4a512841a87f420"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://d.example.test/",
+         "label": "http://d.example.test/",
+         "props": {
+          "source": "katana",
+          "host": "d.example.test",
+          "_legacy_id": "5ab8770f5e4eb4c6"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8a8aa2bc07fe1ae6",
+       "edge_key": "8288b69e90409b1d",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "8a8aa2bc07fe1ae6",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "8ac58462e79cf0fc",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "b820af8f655464dc",
+       "edge_key": "32eeccd4fa1c1441",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "b820af8f655464dc",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "376bd154c08b6d97",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "b820af8f655464dc",
+       "dst": "8a8aa2bc07fe1ae6",
+       "edge_key": "a872cf707f93f00e",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "8a8aa2bc07fe1ae6",
+       "dst": "b820af8f655464dc",
+       "edge_key": "31e3fcb97104407c",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "f21e98d7e31ae121",
+       "edge_key": "0801165cf802f7ec",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "f21e98d7e31ae121",
+       "dst": "47f12d2dfe8ea324",
+       "edge_key": "c111bc15a9448ec2",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "47f12d2dfe8ea324",
+       "dst": "3786d37043386a2e",
+       "edge_key": "5d548135526eb0bf",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3786d37043386a2e",
+       "dst": "47f12d2dfe8ea324",
+       "edge_key": "a12e9abf5b7e5039",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "3786d37043386a2e",
+       "dst": "f21e98d7e31ae121",
+       "edge_key": "1f42e1c53aaf819b",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "f21e98d7e31ae121",
+       "dst": "3786d37043386a2e",
+       "edge_key": "3e09fb3fb640b38c",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "81b3ac73df4171fe",
+       "dst": "d79b979ceebaecc0",
+       "edge_key": "2aa84946d3681820",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "d79b979ceebaecc0",
+       "dst": "81b3ac73df4171fe",
+       "edge_key": "b7fd54cea18b3a87",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "81b3ac73df4171fe",
+       "dst": "a4a512841a87f420",
+       "edge_key": "02c94ad0207c905b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "a4a512841a87f420",
+       "dst": "81b3ac73df4171fe",
+       "edge_key": "b265406bbd5b1a9a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "a4a512841a87f420",
+       "dst": "d79b979ceebaecc0",
+       "edge_key": "1c91691baf961583",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "d79b979ceebaecc0",
+       "dst": "a4a512841a87f420",
+       "edge_key": "5497b1a4d11e781f",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "71f402469a430772",
+       "dst": "8eadcd669079f69f",
+       "edge_key": "c705aa86ce7fc7bd",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "8eadcd669079f69f",
+       "dst": "71f402469a430772",
+       "edge_key": "068a5038ba75120e",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "71f402469a430772",
+       "dst": "5ab8770f5e4eb4c6",
+       "edge_key": "eed21eb87119f99a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "5ab8770f5e4eb4c6",
+       "dst": "71f402469a430772",
+       "edge_key": "5dd165495c265a73",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "5ab8770f5e4eb4c6",
+       "dst": "8eadcd669079f69f",
+       "edge_key": "060840814648ebe4",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "8eadcd669079f69f",
+       "dst": "5ab8770f5e4eb4c6",
+       "edge_key": "3b7e860787a33f40",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "request is null",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"request\": null, \"url\": \"http://a.example.test\"}\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'NoneType' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "request is null after an endpoint",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"request\": null, \"endpoint\": \"http://a.example.test\"}\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'NoneType' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "endpoint is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"endpoint\": 5}\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'int' object has no attribute 'decode'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "endpoint is a list",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"endpoint\": [\"http://a.example.test\"]}\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'list' object has no attribute 'decode'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "row is null",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "null\n"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'NoneType' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"url\": \"http://a.example.test/\"}\n"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "engagement": "x",
+   "expected": {
+    "reply": "{\n  \"urls_added\": 1,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 7,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.URL\": 1,\n    \"node.Entrypoint\": 1,\n    \"edge.EXPOSES\": 4,\n    \"edge.HOSTS\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "katana",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "katana",
+          "method": "GET",
+          "_legacy_id": "0bb22169cd247495"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "katana",
+          "host": "a.example.test",
+          "_legacy_id": "3449d15d52ad3752"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "0bb22169cd247495",
+       "edge_key": "081664467698fbb0",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0bb22169cd247495",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "dee49aa067608afd",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "f075a9fcde18239b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "c6ce82b693925ca9",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "0bb22169cd247495",
+       "edge_key": "db318a8ad82675a4",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0bb22169cd247495",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "57c1ec1b8c440244",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "x"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"urls_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "raises": "IsADirectoryError",
+    "message": "[Errno 21] Is a directory: '<workspace>'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_katana\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_katana",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_katana\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "array",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\": \"192.0.2.1\", \"ports\": [{\"port\": 80, \"proto\": \"tcp\", \"status\": \"open\"}, {\"port\": 80, \"proto\": \"udp\"}, {\"port\": \"443\"}, {\"port\": 9999}, {\"port\": 22, \"status\": \"closed\"}, {\"port\": 0}, {\"port\": \"x\"}, {\"port\": null}, {}, {\"port\": 6379, \"status\": \"\", \"service\": {\"name\": \" redis7 \", \"banner\": \"b\"}}, {\"port\": 21, \"service\": {\"name\": \"\", \"banner\": \"\"}}, {\"port\": 8888, \"service\": \"x\"}, {\"port\": 9300.7}, {\"port\": true, \"proto\": null}]}, {\"ip\": \"\"}, {\"ip\": null}, 5, {\"ip\": \" 192.0.2.2 \"}, {\"ip\": \"192.0.2.3\", \"ports\": null}]"
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 3,\n  \"services_added\": 9,\n  \"stats\": {\n    \"nodes\": 12,\n    \"edges\": 18,\n    \"node.Host\": 3,\n    \"node.Service\": 9,\n    \"edge.EXPOSES\": 9,\n    \"edge.HOSTS\": 9\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "ip": "192.0.2.1",
+          "source": "masscan",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.2",
+         "label": "192.0.2.2",
+         "props": {
+          "ip": "192.0.2.2",
+          "source": "masscan",
+          "_legacy_id": "9344ec19eaf1d616"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.3",
+         "label": "192.0.2.3",
+         "props": {
+          "ip": "192.0.2.3",
+          "source": "masscan",
+          "_legacy_id": "471d8863b8fb84ea"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:80/tcp",
+         "label": "192.0.2.1:80/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http",
+          "product": "",
+          "version": "",
+          "_legacy_id": "863f28ceb06e70ee"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:80/udp",
+         "label": "192.0.2.1:80/udp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 80,
+          "protocol": "udp",
+          "source": "masscan",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "cadfcd980e8a4225"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:443/tcp",
+         "label": "192.0.2.1:443/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "https",
+          "product": "",
+          "version": "",
+          "_legacy_id": "76360cfff8bf0063"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:9999/tcp",
+         "label": "192.0.2.1:9999/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 9999,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "3c4ef8a13b7e3fbf"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:6379/tcp",
+         "label": "192.0.2.1:6379/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 6379,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "redis7",
+          "product": "",
+          "version": "",
+          "banner": "b",
+          "_legacy_id": "4bfbe1cf74b97645"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:21/tcp",
+         "label": "192.0.2.1:21/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 21,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "ftp",
+          "product": "",
+          "version": "",
+          "_legacy_id": "b36ffe14a069a0a0"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:8888/tcp",
+         "label": "192.0.2.1:8888/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 8888,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http-alt",
+          "product": "",
+          "version": "",
+          "_legacy_id": "eb45daef349bb4e4"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:9300/tcp",
+         "label": "192.0.2.1:9300/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 9300,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "elasticsearch",
+          "product": "",
+          "version": "",
+          "_legacy_id": "91677a29d1e90bd7"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:1/None",
+         "label": "192.0.2.1:1/None",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 1,
+          "protocol": null,
+          "source": "masscan",
+          "service": "unknown",
+          "product": "",
+          "version": "",
+          "_legacy_id": "4ba07e480ca8a279"
+         }
+        }
+       ],
+       "kind": "Service"
+      }
+     ],
+     "edges": [
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "863f28ceb06e70ee",
+       "edge_key": "6d167ac9c0ca9aa9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "863f28ceb06e70ee",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "7d0e559b1951f785",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "cadfcd980e8a4225",
+       "edge_key": "e59e5e838a710499",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "cadfcd980e8a4225",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "433d66b4041270cb",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "76360cfff8bf0063",
+       "edge_key": "40f2d080435d6b4d",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "76360cfff8bf0063",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "830c90279ddcfbc6",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "3c4ef8a13b7e3fbf",
+       "edge_key": "ca9dd1fad84b1cfe",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3c4ef8a13b7e3fbf",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "65f3239d26da3688",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "4bfbe1cf74b97645",
+       "edge_key": "cf97bb14284dfae2",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "4bfbe1cf74b97645",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "47bf6912791d8d6a",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "b36ffe14a069a0a0",
+       "edge_key": "a322e4ec3da632e7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "b36ffe14a069a0a0",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "f71d2445f6a7fd84",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "eb45daef349bb4e4",
+       "edge_key": "571b1933257cc477",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "eb45daef349bb4e4",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "cb2f752476997ab2",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "91677a29d1e90bd7",
+       "edge_key": "0551985306bfd475",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "91677a29d1e90bd7",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "733103fd0d05fd43",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "4ba07e480ca8a279",
+       "edge_key": "7e7749b92104b07e",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "4ba07e480ca8a279",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "925dfa1fe4e9ae8e",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "open array with trailing comma",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[\n{\"ip\":\"192.0.2.1\",\"ports\":[{\"port\":5900}]},\n"
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 1,\n  \"services_added\": 1,\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 2,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HOSTS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "ip": "192.0.2.1",
+          "source": "masscan",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:5900/tcp",
+         "label": "192.0.2.1:5900/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 5900,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "vnc",
+          "product": "",
+          "version": "",
+          "_legacy_id": "440b8753458b7841"
+         }
+        }
+       ],
+       "kind": "Service"
+      }
+     ],
+     "edges": [
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "440b8753458b7841",
+       "edge_key": "e74d06402ed7d7ce",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "440b8753458b7841",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "f2df1be6033aa6d9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "closed array with trailing comma",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\":\"192.0.2.1\"},]"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse masscan json: Illegal trailing comma before end of array: line 1 column 20 (char 19)\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "one object per line",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"ip\":\"192.0.2.1\",\"ports\":[{\"port\":27017}]},\n\n{\"ip\":\"192.0.2.2\"}\n5"
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 2,\n  \"services_added\": 1,\n  \"stats\": {\n    \"nodes\": 3,\n    \"edges\": 2,\n    \"node.Host\": 2,\n    \"node.Service\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HOSTS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "ip": "192.0.2.1",
+          "source": "masscan",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.2",
+         "label": "192.0.2.2",
+         "props": {
+          "ip": "192.0.2.2",
+          "source": "masscan",
+          "_legacy_id": "9344ec19eaf1d616"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:27017/tcp",
+         "label": "192.0.2.1:27017/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 27017,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "mongod",
+          "product": "",
+          "version": "",
+          "_legacy_id": "099680691f4ad85e"
+         }
+        }
+       ],
+       "kind": "Service"
+      }
+     ],
+     "edges": [
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "099680691f4ad85e",
+       "edge_key": "d4ba3a10c299c5c7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "099680691f4ad85e",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "2cb242dbc99ef418",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "broken line",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"ip\":\"192.0.2.1\"}\n{\"ip\""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse masscan json: Expecting ':' delimiter: line 1 column 6 (char 5)\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "broken array",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\" 5}"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse masscan json: Expecting ':' delimiter: line 1 column 8 (char 7)\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "only spaces",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": " \n\t"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"masscan output empty\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "ports is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\": \"192.0.2.1\", \"ports\": 5}]"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "'int' object is not iterable",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "port row is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\": \"192.0.2.1\", \"ports\": [5]}]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'int' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "port row is a string",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\": \"192.0.2.1\", \"ports\": \"80\"}]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'str' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "service name is null",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\": \"192.0.2.1\", \"ports\": [{\"port\": 1, \"service\": {\"name\": null}}]}]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'NoneType' object has no attribute 'strip'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\": \"192.0.2.1\", \"ports\": [{\"port\": 80}]}]"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 1,\n  \"services_added\": 1,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 3,\n    \"node.Host\": 2,\n    \"node.Service\": 2,\n    \"edge.EXPOSES\": 2,\n    \"edge.HOSTS\": 1\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "old",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "seed",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        },
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "ip": "192.0.2.1",
+          "source": "masscan",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:80/tcp",
+         "label": "192.0.2.1:80/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http",
+          "product": "",
+          "version": "",
+          "_legacy_id": "863f28ceb06e70ee"
+         }
+        }
+       ],
+       "kind": "Service"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "863f28ceb06e70ee",
+       "edge_key": "6d167ac9c0ca9aa9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "863f28ceb06e70ee",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "7d0e559b1951f785",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[]"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"masscan output empty\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse masscan json: [Errno 21] Is a directory: '<workspace>'\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_masscan\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_masscan\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_masscan",
+   "name": "every guessed service",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[{\"ip\": \"192.0.2.1\", \"ports\": [{\"port\": 21}, {\"port\": 22}, {\"port\": 23}, {\"port\": 25}, {\"port\": 53}, {\"port\": 80}, {\"port\": 110}, {\"port\": 111}, {\"port\": 135}, {\"port\": 139}, {\"port\": 143}, {\"port\": 443}, {\"port\": 445}, {\"port\": 465}, {\"port\": 587}, {\"port\": 993}, {\"port\": 995}, {\"port\": 1433}, {\"port\": 1521}, {\"port\": 2049}, {\"port\": 3306}, {\"port\": 3389}, {\"port\": 5432}, {\"port\": 5900}, {\"port\": 5985}, {\"port\": 6379}, {\"port\": 8000}, {\"port\": 8008}, {\"port\": 8080}, {\"port\": 8443}, {\"port\": 8888}, {\"port\": 9200}, {\"port\": 9300}, {\"port\": 27017}]}]"
+   },
+   "expected": {
+    "reply": "{\n  \"hosts_added\": 1,\n  \"services_added\": 34,\n  \"stats\": {\n    \"nodes\": 35,\n    \"edges\": 68,\n    \"node.Host\": 1,\n    \"node.Service\": 34,\n    \"edge.EXPOSES\": 34,\n    \"edge.HOSTS\": 34\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::192.0.2.1",
+         "label": "192.0.2.1",
+         "props": {
+          "ip": "192.0.2.1",
+          "source": "masscan",
+          "_legacy_id": "9cf617ccbf6453b2"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:21/tcp",
+         "label": "192.0.2.1:21/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 21,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "ftp",
+          "product": "",
+          "version": "",
+          "_legacy_id": "b36ffe14a069a0a0"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:22/tcp",
+         "label": "192.0.2.1:22/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 22,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "ssh",
+          "product": "",
+          "version": "",
+          "_legacy_id": "32769e9ee7b24d81"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:23/tcp",
+         "label": "192.0.2.1:23/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 23,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "telnet",
+          "product": "",
+          "version": "",
+          "_legacy_id": "3b33ac80e98e81d0"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:25/tcp",
+         "label": "192.0.2.1:25/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 25,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "smtp",
+          "product": "",
+          "version": "",
+          "_legacy_id": "fb21529a1ee5384a"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:53/tcp",
+         "label": "192.0.2.1:53/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 53,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "dns",
+          "product": "",
+          "version": "",
+          "_legacy_id": "d109e5894100f79f"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:80/tcp",
+         "label": "192.0.2.1:80/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 80,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http",
+          "product": "",
+          "version": "",
+          "_legacy_id": "863f28ceb06e70ee"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:110/tcp",
+         "label": "192.0.2.1:110/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 110,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "pop3",
+          "product": "",
+          "version": "",
+          "_legacy_id": "c9df3e55eee90afc"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:111/tcp",
+         "label": "192.0.2.1:111/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 111,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "rpcbind",
+          "product": "",
+          "version": "",
+          "_legacy_id": "3586c4e362a07174"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:135/tcp",
+         "label": "192.0.2.1:135/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 135,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "msrpc",
+          "product": "",
+          "version": "",
+          "_legacy_id": "122f01be473ccbee"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:139/tcp",
+         "label": "192.0.2.1:139/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 139,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "netbios-ssn",
+          "product": "",
+          "version": "",
+          "_legacy_id": "c8cc57f4a4fbdfab"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:143/tcp",
+         "label": "192.0.2.1:143/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 143,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "imap",
+          "product": "",
+          "version": "",
+          "_legacy_id": "6ddd62e82a3cf79b"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:443/tcp",
+         "label": "192.0.2.1:443/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 443,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "https",
+          "product": "",
+          "version": "",
+          "_legacy_id": "76360cfff8bf0063"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:445/tcp",
+         "label": "192.0.2.1:445/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 445,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "microsoft-ds",
+          "product": "",
+          "version": "",
+          "_legacy_id": "914a9b42e48eb02c"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:465/tcp",
+         "label": "192.0.2.1:465/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 465,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "smtps",
+          "product": "",
+          "version": "",
+          "_legacy_id": "59ae4de555bde33c"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:587/tcp",
+         "label": "192.0.2.1:587/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 587,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "submission",
+          "product": "",
+          "version": "",
+          "_legacy_id": "abab3b1f845198b7"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:993/tcp",
+         "label": "192.0.2.1:993/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 993,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "imaps",
+          "product": "",
+          "version": "",
+          "_legacy_id": "c75dd859a816ee02"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:995/tcp",
+         "label": "192.0.2.1:995/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 995,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "pop3s",
+          "product": "",
+          "version": "",
+          "_legacy_id": "ee1e9b09816b6906"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:1433/tcp",
+         "label": "192.0.2.1:1433/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 1433,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "ms-sql-s",
+          "product": "",
+          "version": "",
+          "_legacy_id": "7ecb2aab2b681c99"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:1521/tcp",
+         "label": "192.0.2.1:1521/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 1521,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "oracle",
+          "product": "",
+          "version": "",
+          "_legacy_id": "d85ad4891e2262a2"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:2049/tcp",
+         "label": "192.0.2.1:2049/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 2049,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "nfs",
+          "product": "",
+          "version": "",
+          "_legacy_id": "079dd0a3e1df31d1"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:3306/tcp",
+         "label": "192.0.2.1:3306/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 3306,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "mysql",
+          "product": "",
+          "version": "",
+          "_legacy_id": "759e2a6fa108e076"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:3389/tcp",
+         "label": "192.0.2.1:3389/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 3389,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "ms-wbt-server",
+          "product": "",
+          "version": "",
+          "_legacy_id": "b898911d6550251a"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:5432/tcp",
+         "label": "192.0.2.1:5432/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 5432,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "postgresql",
+          "product": "",
+          "version": "",
+          "_legacy_id": "a244950fe1fc7fb3"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:5900/tcp",
+         "label": "192.0.2.1:5900/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 5900,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "vnc",
+          "product": "",
+          "version": "",
+          "_legacy_id": "440b8753458b7841"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:5985/tcp",
+         "label": "192.0.2.1:5985/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 5985,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "wsman",
+          "product": "",
+          "version": "",
+          "_legacy_id": "f2bca00d1f2c1c42"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:6379/tcp",
+         "label": "192.0.2.1:6379/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 6379,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "redis",
+          "product": "",
+          "version": "",
+          "_legacy_id": "4bfbe1cf74b97645"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:8000/tcp",
+         "label": "192.0.2.1:8000/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 8000,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http-alt",
+          "product": "",
+          "version": "",
+          "_legacy_id": "3f2a8b06da853934"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:8008/tcp",
+         "label": "192.0.2.1:8008/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 8008,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http-alt",
+          "product": "",
+          "version": "",
+          "_legacy_id": "c3c5c131ffd8fd8b"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:8080/tcp",
+         "label": "192.0.2.1:8080/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 8080,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http-proxy",
+          "product": "",
+          "version": "",
+          "_legacy_id": "60385bb122023911"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:8443/tcp",
+         "label": "192.0.2.1:8443/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 8443,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "https-alt",
+          "product": "",
+          "version": "",
+          "_legacy_id": "345b45fb7476a7c1"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:8888/tcp",
+         "label": "192.0.2.1:8888/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 8888,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "http-alt",
+          "product": "",
+          "version": "",
+          "_legacy_id": "eb45daef349bb4e4"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:9200/tcp",
+         "label": "192.0.2.1:9200/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 9200,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "elasticsearch",
+          "product": "",
+          "version": "",
+          "_legacy_id": "d55e2839f8d6b6e5"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:9300/tcp",
+         "label": "192.0.2.1:9300/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 9300,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "elasticsearch",
+          "product": "",
+          "version": "",
+          "_legacy_id": "91677a29d1e90bd7"
+         }
+        },
+        {
+         "kind": "Service",
+         "key": "service::192.0.2.1:27017/tcp",
+         "label": "192.0.2.1:27017/tcp",
+         "props": {
+          "host": "192.0.2.1",
+          "port": 27017,
+          "protocol": "tcp",
+          "source": "masscan",
+          "service": "mongod",
+          "product": "",
+          "version": "",
+          "_legacy_id": "099680691f4ad85e"
+         }
+        }
+       ],
+       "kind": "Service"
+      }
+     ],
+     "edges": [
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "b36ffe14a069a0a0",
+       "edge_key": "a322e4ec3da632e7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "b36ffe14a069a0a0",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "f71d2445f6a7fd84",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "32769e9ee7b24d81",
+       "edge_key": "12ef3070f7fd7358",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "32769e9ee7b24d81",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "07941166eea304fc",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "3b33ac80e98e81d0",
+       "edge_key": "2ec03a1a0f662eee",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3b33ac80e98e81d0",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "d24437716d08b150",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "fb21529a1ee5384a",
+       "edge_key": "0949b58b326cce17",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "fb21529a1ee5384a",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "3392e887f402885d",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "d109e5894100f79f",
+       "edge_key": "66f59976a3500ceb",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "d109e5894100f79f",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "4a058099db2cbec9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "863f28ceb06e70ee",
+       "edge_key": "6d167ac9c0ca9aa9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "863f28ceb06e70ee",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "7d0e559b1951f785",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "c9df3e55eee90afc",
+       "edge_key": "2f38332342796ff8",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "c9df3e55eee90afc",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "f710eea99afd3dac",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "3586c4e362a07174",
+       "edge_key": "fc3f23c32c375053",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3586c4e362a07174",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "83c4579527a55539",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "122f01be473ccbee",
+       "edge_key": "ee7f9d89a9815c85",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "122f01be473ccbee",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "9c9c01eea5efd131",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "c8cc57f4a4fbdfab",
+       "edge_key": "36e427aaf4865f64",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "c8cc57f4a4fbdfab",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "4c4bea640002ddf7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "6ddd62e82a3cf79b",
+       "edge_key": "08a4b04dba508640",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "6ddd62e82a3cf79b",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "b0249f15a6252ed2",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "76360cfff8bf0063",
+       "edge_key": "40f2d080435d6b4d",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "76360cfff8bf0063",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "830c90279ddcfbc6",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "914a9b42e48eb02c",
+       "edge_key": "c34c3e8320d4c37b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "914a9b42e48eb02c",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "57e8a841eab2b5bb",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "59ae4de555bde33c",
+       "edge_key": "a50f8fcf51abf0ad",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "59ae4de555bde33c",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "e17b850bffb1b85c",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "abab3b1f845198b7",
+       "edge_key": "7732260b3500189e",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "abab3b1f845198b7",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "e31e1f73adc79603",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "c75dd859a816ee02",
+       "edge_key": "120850fd0735cd9b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "c75dd859a816ee02",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "66c5639d4fca72b1",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "ee1e9b09816b6906",
+       "edge_key": "4438efdfc4be309a",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "ee1e9b09816b6906",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "6f8f6078982d3400",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "7ecb2aab2b681c99",
+       "edge_key": "34574ec87106c7f7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "7ecb2aab2b681c99",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "7a1906367d89a5c7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "d85ad4891e2262a2",
+       "edge_key": "3b4642a02c422e73",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "d85ad4891e2262a2",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "f6e88de8a328cdb9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "079dd0a3e1df31d1",
+       "edge_key": "6088e57e8ed0e6c9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "079dd0a3e1df31d1",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "e475301b14e667c6",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "759e2a6fa108e076",
+       "edge_key": "4059469a6bbae7ed",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "759e2a6fa108e076",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "d1534a83879a756b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "b898911d6550251a",
+       "edge_key": "7704c5966fb7be6b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "b898911d6550251a",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "8693af109968c2bf",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "a244950fe1fc7fb3",
+       "edge_key": "8af2f56aa8948eb7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "a244950fe1fc7fb3",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "2aa4a9e2f378536b",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "440b8753458b7841",
+       "edge_key": "e74d06402ed7d7ce",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "440b8753458b7841",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "f2df1be6033aa6d9",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "f2bca00d1f2c1c42",
+       "edge_key": "7d7b4606db95ad41",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "f2bca00d1f2c1c42",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "c0894f7f98e7d434",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "4bfbe1cf74b97645",
+       "edge_key": "cf97bb14284dfae2",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "4bfbe1cf74b97645",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "47bf6912791d8d6a",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "3f2a8b06da853934",
+       "edge_key": "4a61f8af294b53d1",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3f2a8b06da853934",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "2c6fa231127f2aac",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "c3c5c131ffd8fd8b",
+       "edge_key": "e69061c158ac56b4",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "c3c5c131ffd8fd8b",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "2384f4ea090dc220",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "60385bb122023911",
+       "edge_key": "cb2e45190c80680c",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "60385bb122023911",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "563aaf8ff81da099",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "345b45fb7476a7c1",
+       "edge_key": "21dcb1b43ad38943",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "345b45fb7476a7c1",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "a49707e0cac6b88d",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "eb45daef349bb4e4",
+       "edge_key": "571b1933257cc477",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "eb45daef349bb4e4",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "cb2f752476997ab2",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "d55e2839f8d6b6e5",
+       "edge_key": "3784d69c687e2329",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "d55e2839f8d6b6e5",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "be741b7387f5db93",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "91677a29d1e90bd7",
+       "edge_key": "0551985306bfd475",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "91677a29d1e90bd7",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "733103fd0d05fd43",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "9cf617ccbf6453b2",
+       "dst": "099680691f4ad85e",
+       "edge_key": "d4ba3a10c299c5c7",
+       "weight": 0.6,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "099680691f4ad85e",
+       "dst": "9cf617ccbf6453b2",
+       "edge_key": "2cb242dbc99ef418",
+       "weight": 0.6,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "results",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"results\": [{\"url\": \"https://A.example.test/x\", \"status\": 200, \"length\": \"12\"}, {\"url\": \"/rel\", \"status\": \"x\", \"length\": [1]}, {\"url\": \"\"}, {}, {\"url\": \"http://a.example.test\", \"status\": 301.9, \"length\": null}]}"
+   },
+   "expected": {
+    "reply": "{\n  \"urls_added\": 3,\n  \"entrypoints_added\": 3,\n  \"stats\": {\n    \"nodes\": 7,\n    \"edges\": 14,\n    \"node.Host\": 1,\n    \"node.URL\": 3,\n    \"node.Entrypoint\": 3,\n    \"edge.EXPOSES\": 7,\n    \"edge.HOSTS\": 7\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "source": "ffuf",
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::https://A.example.test/x",
+         "label": "https://A.example.test/x",
+         "props": {
+          "source": "ffuf",
+          "status": 200,
+          "length": 12,
+          "_legacy_id": "8a8aa2bc07fe1ae6"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::/rel",
+         "label": "/rel",
+         "props": {
+          "source": "ffuf",
+          "status": 0,
+          "length": 0,
+          "_legacy_id": "67ae351f78ab98ad"
+         }
+        },
+        {
+         "kind": "URL",
+         "key": "url::http://a.example.test",
+         "label": "http://a.example.test",
+         "props": {
+          "source": "ffuf",
+          "status": 301,
+          "length": 0,
+          "_legacy_id": "2dfbfdf8ce46eecd"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::https://A.example.test/x",
+         "label": "https://A.example.test/x",
+         "props": {
+          "source": "ffuf",
+          "host": "a.example.test",
+          "status": 200,
+          "_legacy_id": "b820af8f655464dc"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::/rel",
+         "label": "/rel",
+         "props": {
+          "source": "ffuf",
+          "host": "",
+          "status": 0,
+          "_legacy_id": "2f228789b0e9125c"
+         }
+        },
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test",
+         "label": "http://a.example.test",
+         "props": {
+          "source": "ffuf",
+          "host": "a.example.test",
+          "status": 301,
+          "_legacy_id": "2078244e23648d4e"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8a8aa2bc07fe1ae6",
+       "edge_key": "8288b69e90409b1d",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "8a8aa2bc07fe1ae6",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "8ac58462e79cf0fc",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "b820af8f655464dc",
+       "edge_key": "32eeccd4fa1c1441",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "b820af8f655464dc",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "376bd154c08b6d97",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "b820af8f655464dc",
+       "dst": "8a8aa2bc07fe1ae6",
+       "edge_key": "a872cf707f93f00e",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "8a8aa2bc07fe1ae6",
+       "dst": "b820af8f655464dc",
+       "edge_key": "31e3fcb97104407c",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2f228789b0e9125c",
+       "dst": "67ae351f78ab98ad",
+       "edge_key": "34f51a5de7401db4",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "67ae351f78ab98ad",
+       "dst": "2f228789b0e9125c",
+       "edge_key": "157ef78da60d8b53",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "2dfbfdf8ce46eecd",
+       "edge_key": "40947db8b7ed111e",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2dfbfdf8ce46eecd",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "53ce8dd637178f86",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "2078244e23648d4e",
+       "edge_key": "e318b2cfd8ff15e7",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "a59256e579daf74a",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "2078244e23648d4e",
+       "dst": "2dfbfdf8ce46eecd",
+       "edge_key": "61db36c59583b690",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "2dfbfdf8ce46eecd",
+       "dst": "2078244e23648d4e",
+       "edge_key": "7e93fdeafaf1b164",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "no results",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"results\":null}"
+   },
+   "expected": {
+    "reply": "{\n  \"urls_added\": 0,\n  \"entrypoints_added\": 0,\n  \"stats\": {\n    \"nodes\": 0,\n    \"edges\": 0\n  }\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "top level list",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "[]"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'list' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "results is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"results\":5}"
+   },
+   "expected": {
+    "raises": "TypeError",
+    "message": "'int' object is not iterable",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "result is a string",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"results\":[\"x\"]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'str' object has no attribute 'get'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "url is a number",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"results\":[{\"url\":5}]}"
+   },
+   "expected": {
+    "raises": "AttributeError",
+    "message": "'int' object has no attribute 'decode'",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "broken json",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"results\":[}"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse ffuf json: Expecting value: line 1 column 13 (char 12)\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "earlier graph",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{\"results\":[{\"url\":\"http://a.example.test/\",\"status\":true}]}"
+   },
+   "graph": {
+    "nodes": [
+     {
+      "kind": "Host",
+      "label": "old",
+      "key": "host::a.example.test",
+      "props": {
+       "ip": "192.0.2.9",
+       "source": "seed",
+       "tags": [
+        "x"
+       ],
+       "nested": {
+        "a": [
+         1,
+         2.5,
+         null,
+         true
+        ]
+       },
+       "engagement": "forged",
+       "mixed": [
+        1,
+        null
+       ],
+       "empty": null
+      }
+     },
+     {
+      "kind": "Service",
+      "label": "svc",
+      "key": "service::x",
+      "props": {}
+     }
+    ],
+    "edges": [
+     {
+      "src": "Host::host::a.example.test",
+      "dst": "Service::service::x",
+      "kind": "EXPOSES",
+      "weight": 0.9
+     }
+    ]
+   },
+   "expected": {
+    "reply": "{\n  \"urls_added\": 1,\n  \"entrypoints_added\": 1,\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 7,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.URL\": 1,\n    \"node.Entrypoint\": 1,\n    \"edge.EXPOSES\": 4,\n    \"edge.HOSTS\": 3\n  }\n}",
+    "written": {
+     "nodes": [
+      {
+       "rows": [
+        {
+         "kind": "Host",
+         "key": "host::a.example.test",
+         "label": "a.example.test",
+         "props": {
+          "ip": "192.0.2.9",
+          "source": "ffuf",
+          "tags": [
+           "x"
+          ],
+          "nested": "{\"a\": [1, 2.5, null, true]}",
+          "mixed": "[1, null]",
+          "empty": null,
+          "_legacy_id": "dd1c20aded8d3a51"
+         }
+        }
+       ],
+       "kind": "Host"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Service",
+         "key": "service::x",
+         "label": "svc",
+         "props": {
+          "_legacy_id": "8d19032a37694456"
+         }
+        }
+       ],
+       "kind": "Service"
+      },
+      {
+       "rows": [
+        {
+         "kind": "URL",
+         "key": "url::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "ffuf",
+          "status": 1,
+          "length": 0,
+          "_legacy_id": "0bb22169cd247495"
+         }
+        }
+       ],
+       "kind": "URL"
+      },
+      {
+       "rows": [
+        {
+         "kind": "Entrypoint",
+         "key": "entrypoint::http://a.example.test/",
+         "label": "http://a.example.test/",
+         "props": {
+          "source": "ffuf",
+          "host": "a.example.test",
+          "status": 1,
+          "_legacy_id": "3449d15d52ad3752"
+         }
+        }
+       ],
+       "kind": "Entrypoint"
+      }
+     ],
+     "edges": [
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "8d19032a37694456",
+       "edge_key": "93be6f482bf8c24f",
+       "weight": 0.9,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "0bb22169cd247495",
+       "edge_key": "081664467698fbb0",
+       "weight": 0.5,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0bb22169cd247495",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "dee49aa067608afd",
+       "weight": 0.5,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "dd1c20aded8d3a51",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "f075a9fcde18239b",
+       "weight": 0.4,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "dd1c20aded8d3a51",
+       "edge_key": "c6ce82b693925ca9",
+       "weight": 0.4,
+       "props": {},
+       "kind": "HOSTS"
+      },
+      {
+       "src": "3449d15d52ad3752",
+       "dst": "0bb22169cd247495",
+       "edge_key": "db318a8ad82675a4",
+       "weight": 0.3,
+       "props": {},
+       "kind": "EXPOSES"
+      },
+      {
+       "src": "0bb22169cd247495",
+       "dst": "3449d15d52ad3752",
+       "edge_key": "57c1ec1b8c440244",
+       "weight": 0.3,
+       "props": {},
+       "kind": "HOSTS"
+      }
+     ],
+     "engagements": [
+      "legacy"
+     ],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none/./x"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"file not found: <workspace>/none/./x\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": "{}"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "files": {
+    "in.txt": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse ffuf json: Expecting value: line 1 column 1 (char 0)\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "path is a directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {
+    "x": ""
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"failed to parse ffuf json: [Errno 21] Is a directory: '<workspace>'\"\n}",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/in.txt"
+   },
+   "latin1": {
+    "in.txt": "{\"host\":\"ÿ\"}\nâ"
+   },
+   "expected": {
+    "raises": "UnicodeDecodeError",
+    "message": "'utf-8' codec can't decode byte 0xff in position 9: invalid start byte",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "path of a wrong type",
+   "args": {
+    "path": 5
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_ffuf\npath\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  },
+  {
+   "tool": "kg_ingest_ffuf",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_ffuf\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": {
+     "nodes": [],
+     "edges": [],
+     "engagements": [],
+     "reads": []
+    }
+   }
+  }
+ ]
+}

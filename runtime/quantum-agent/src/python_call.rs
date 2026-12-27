@@ -1,14 +1,11 @@
-//! Argument checks that Python tools get from pydantic, plus the `json.dumps`
-//! forms their stored lines and replies use.
+//! Argument checks that Python tools get from pydantic.
 
 use quantum_agent_harness::prelude::Fail;
-use quantum_agent_harness::quantum_agent::pycompat::py_json_dumps;
 use serde_json::{Map, Value};
 
-use crate::evidence::python_repr;
 use crate::python_tool::{python_error, type_name};
+use crate::python_value::python_repr;
 use crate::reporting::export::ExportError;
-use crate::research::traces::python_ensure_ascii;
 
 /// Arguments of one tool call. A wrong type fails as it does in Python.
 pub(crate) struct Args<'a> {
@@ -108,6 +105,19 @@ impl<'a> Args<'a> {
         parsed.ok_or_else(|| self.invalid(name, "Input should be a valid integer", value))
     }
 
+    pub(crate) fn float(&self, name: &str, default: f64) -> Result<f64, Fail> {
+        let Some(value) = self.values.get(name) else {
+            return Ok(default);
+        };
+        let parsed = match value {
+            Value::Bool(flag) => Some(f64::from(u8::from(*flag))),
+            Value::Number(number) => number.as_f64(),
+            Value::String(text) => text.trim().replace('_', "").parse().ok(),
+            _ => None,
+        };
+        parsed.ok_or_else(|| self.invalid(name, "Input should be a valid number", value))
+    }
+
     fn as_text(&self, name: &str, value: &'a Value) -> Result<&'a str, Fail> {
         value
             .as_str()
@@ -115,19 +125,16 @@ impl<'a> Args<'a> {
     }
 }
 
-/// Text that pydantic reads as an integer: digits with an optional `.000` tail.
+/// Text that pydantic reads as an integer: digits, `_` between them, and an
+/// optional `.000` tail.
 fn integer_text(text: &str) -> Option<i64> {
+    let text = &text.replace('_', "");
     let digits = match text.split_once('.') {
         Some((digits, zeros)) if zeros.bytes().all(|byte| byte == b'0') => digits,
         Some(_) => return None,
         None => text,
     };
     digits.parse().ok()
-}
-
-/// Python `json.dumps(value)`: one ASCII-only line.
-pub(crate) fn dump_line(value: &Value) -> String {
-    python_ensure_ascii(&py_json_dumps(value))
 }
 
 impl From<ExportError> for Fail {
@@ -212,6 +219,37 @@ pub(crate) mod recorded {
             Ok(text) => json!({"output": text}),
             Err(Fail::Py(kind, _)) => json!({"raises": kind}),
             Err(other) => panic!("{other:?}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn conversions_match_recorded_pydantic_calls() {
+        let recorded: Value =
+            serde_json::from_str(include_str!("../fixtures/parity-units/python_values.json"))
+                .unwrap();
+        for case in recorded["tool_args"].as_array().unwrap() {
+            let args = Args::new("sample", case["args"].as_object().unwrap());
+            let read = || -> Result<Value, Fail> {
+                Ok(json!([
+                    args.required("text")?,
+                    args.integer("count", 3)?,
+                    args.float("score", 1.5)?,
+                    args.boolean("flag", false)?
+                ]))
+            };
+            let actual = match read() {
+                Ok(values) => json!({"values": values}),
+                Err(Fail::Py(kind, _)) => json!({"raises": kind, "message": ""}),
+                Err(other) => panic!("{other:?}"),
+            };
+            assert_eq!(actual, case["expected"], "{}", case["args"]);
         }
     }
 }

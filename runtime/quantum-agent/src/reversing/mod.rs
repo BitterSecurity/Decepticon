@@ -15,8 +15,9 @@ use std::path::Path;
 use quantum_agent_harness::prelude::{Fail, ToolRef};
 use serde_json::{Map, Value, json};
 
-use crate::python_text::{ReadError, read_bytes, splitlines};
-use crate::python_tool::{pretty, python_error, python_tool, strip, text_arg};
+use crate::python_file::{caught, python_path, read_bytes};
+use crate::python_text::splitlines;
+use crate::python_tool::{error_json, pretty, python_error, python_tool, strip, text_arg};
 
 /// Categories shown when no filter is given, at most `PER_CATEGORY` of each.
 const SHOWN_CATEGORIES: &[&str] = &[
@@ -36,7 +37,9 @@ fn call(name: &str, _: Option<&Path>, args: &Map<String, Value>) -> Result<Strin
     let reply = match name {
         "bin_identify" => Ok(binary::identify_binary(path)?.to_json()),
         "bin_strings" => strings_report(path, args),
-        "bin_packer" => read_bytes(path).map(|blob| packer::detect_packer(&blob).to_json()),
+        "bin_packer" => {
+            read_bytes(&python_path(path)).map(|blob| packer::detect_packer(&blob).to_json())
+        }
         "bin_rop" => rop_report(path, args),
         "bin_symbols_report" => {
             let names: Vec<_> = splitlines(text_arg(args, "symbols", ""))
@@ -56,15 +59,14 @@ fn call(name: &str, _: Option<&Path>, args: &Map<String, Value>) -> Result<Strin
     };
     match reply {
         Ok(reply) => Ok(pretty(&reply)),
-        Err(error) => error.reply(),
+        Err(error) => caught(error, &[]).map(error_json),
     }
 }
 
-fn strings_report(path: &str, args: &Map<String, Value>) -> Result<Value, ReadError> {
+fn strings_report(path: &str, args: &Map<String, Value>) -> Result<Value, Fail> {
     let filter = text_arg(args, "category_filter", "");
-    let blob = read_bytes(path)?;
-    let found = strings::extract_strings(&blob, int_arg(args, "min_length", 5))
-        .map_err(ReadError::Other)?;
+    let blob = read_bytes(&python_path(path))?;
+    let found = strings::extract_strings(&blob, int_arg(args, "min_length", 5))?;
     let total = found.len();
     let groups = strings::group_by_category(found);
     let (categories, limit) = if filter.is_empty() {
@@ -97,12 +99,12 @@ fn slice_length(length: usize, limit: i64) -> usize {
     }
 }
 
-fn rop_report(path: &str, args: &Map<String, Value>) -> Result<Value, ReadError> {
-    let data = read_bytes(path)?;
+fn rop_report(path: &str, args: &Map<String, Value>) -> Result<Value, Fail> {
+    let data = read_bytes(&python_path(path))?;
     let mut gadgets = rop::find_rop_gadgets(&data, int_arg(args, "max_length", 10));
     let pattern = text_arg(args, "pattern_hex", "");
     if !pattern.is_empty() {
-        gadgets = rop::filter_gadgets_by_pattern(gadgets, pattern).map_err(ReadError::Other)?;
+        gadgets = rop::filter_gadgets_by_pattern(gadgets, pattern)?;
     }
     gadgets.truncate(slice_length(gadgets.len(), int_arg(args, "limit", 200)));
     let gadgets: Vec<_> = gadgets.iter().map(rop::RopGadget::to_json).collect();
