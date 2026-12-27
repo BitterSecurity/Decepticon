@@ -277,7 +277,7 @@ mod tests {
         .unwrap();
         let state = Arc::new(graph)
             .invoke(
-                json!({"messages": [{"role": "user", "content": "Write the executive summary"}]}),
+                json!({"engagement_name": "report-tests", "messages": [{"role": "user", "content": "Write the executive summary"}]}),
             )
             .await
             .map_err(|error| format!("{error:?}"))?

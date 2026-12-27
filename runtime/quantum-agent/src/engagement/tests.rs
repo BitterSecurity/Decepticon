@@ -200,3 +200,67 @@ async fn resumed_approval_follows_current_launcher_context() {
     .expect("resumed turn");
     assert_eq!(resumed.value["authorization_confirmed"], false);
 }
+
+/// Whether the tool ran, and how the graph ended.
+async fn call_tool(name: &'static str, state: Value) -> (bool, Result<Value, String>) {
+    let ran = Arc::new(Mutex::new(false));
+    let seen = ran.clone();
+    let tool = tool_fn(
+        name,
+        "Read the graph for testing.",
+        json!({"type": "object", "properties": {}}),
+        move |_, _| {
+            let seen = seen.clone();
+            async move {
+                *seen.lock().unwrap() = true;
+                Ok::<_, Fail>("read")
+            }
+        },
+    );
+    let call = messages::ToolCall::new(name, json!({}), "call-1");
+    let graph = quantum_agent_harness::agents::create_quantum_agent(
+        Arc::new(GenericFakeChatModel::new([
+            messages::ai("", None, &[call]),
+            json!("done"),
+        ])),
+        quantum_agent_harness::agents::AgentOpts {
+            tools: vec![tool.into_ref()],
+            middleware: vec![Arc::new(EngagementContextMiddleware)],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut input = state;
+    input["messages"] = json!([{"role": "user", "content": "go"}]);
+    let result = Arc::new(graph).invoke(input).await;
+    let result = result
+        .map(|result| result.value)
+        .map_err(|error| format!("{error:?}"));
+    let ran = *ran.lock().unwrap();
+    (ran, result)
+}
+
+#[tokio::test]
+async fn a_tool_runs_only_with_the_scope_that_it_needs() {
+    for (tool, state) in [
+        ("kg_query", json!({})),
+        ("kg_query", json!({"engagement_name": "audit-case"})),
+        ("report_executive", json!({"engagement_name": "audit-case"})),
+    ] {
+        let (ran, result) = call_tool(tool, state.clone()).await;
+        assert!(ran && result.is_ok(), "{tool} {state} {result:?}");
+    }
+    for (tool, state) in [
+        ("report_executive", json!({})),
+        ("report_sarif", json!({"engagement_name": "../other"})),
+        ("kg_query", json!({"engagement_name": "../other"})),
+    ] {
+        let (ran, result) = call_tool(tool, state.clone()).await;
+        let error = result.unwrap_err();
+        assert!(!ran, "{tool} {state}");
+        assert!(
+            error.contains("trusted graph engagement label invalid"),
+            "{error}"
+        );
+    }
+}
