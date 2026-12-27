@@ -303,6 +303,16 @@ fn run(setup: Setup) -> Outcome {
     }
 }
 
+/// The launcher runs LiteLLM as its own user, or as 10001 when that is root, as
+/// it was for the recordings.
+fn litellm_user() -> String {
+    let (user, group) = (rustix::process::geteuid(), rustix::process::getegid());
+    if user.is_root() {
+        return "LITELLM_USER=10001:10001".to_string();
+    }
+    format!("LITELLM_USER={}:{}", user.as_raw(), group.as_raw())
+}
+
 #[test]
 fn every_scenario_has_the_same_result() {
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/scenarios");
@@ -310,6 +320,7 @@ fn every_scenario_has_the_same_result() {
     for file in std::fs::read_dir(golden).unwrap() {
         let path = file.unwrap().path();
         let scenarios = std::fs::read_to_string(&path).unwrap();
+        let scenarios = scenarios.replace("LITELLM_USER=10001:10001", &litellm_user());
         let scenarios: Vec<Scenario> = serde_json::from_str(&scenarios).unwrap();
         assert!(!scenarios.is_empty(), "{}", path.display());
         for Scenario { setup, result } in scenarios {

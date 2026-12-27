@@ -108,7 +108,6 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
 }
 .desktop-rail[data-expanded=true] .desktop-brand-reveal { opacity: 1; }
 .desktop-rail[data-expanded=true] .desktop-rail-home-icon { opacity: 0; }
-.rail-glyph { justify-self: center; display: grid; place-items: center; }
 .rail-rule { height: 1px; margin: 4px 8px; background: var(--border); }
 .rail-heading {
   margin: 0 10px; color: var(--muted-foreground); font-size: 10px; font-weight: 700;
@@ -236,16 +235,6 @@ html[data-native-mac="true"] .desktop-toolbar[data-overlay-titlebar=true] {
   background: transparent; color: var(--scene-ink); font-size: 14px; line-height: 1.5;
 }
 .desktop-composer-bar textarea[data-slot="input-group-control"]::placeholder { color: var(--scene-muted); }
-.desktop-navigation button .rail-glyph {
-  grid-column: 1;
-  justify-self: center;
-  color: var(--scene-ink);
-}
-.desktop-navigation button .rail-glyph svg {
-  display: block;
-  stroke: currentColor;
-  color: var(--scene-ink);
-}
 .desktop-companion .glass-navigation > button { color: var(--scene-ink); border: 0; background: transparent; }
 
 /* MS Choi: Local pill only; Cloud has no separate oval (override atmosphere 999px on all children). */
