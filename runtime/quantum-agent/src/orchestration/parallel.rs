@@ -1,6 +1,7 @@
 //! Splits objectives into waves that can run at the same time.
 
 use std::collections::HashSet;
+use std::num::NonZeroUsize;
 use std::path::Path;
 
 use indexmap::{IndexMap, IndexSet};
@@ -83,6 +84,45 @@ fn waves(graph: &Dependencies) -> Result<Vec<Vec<Value>>, Fail> {
         waiting = blocked;
     }
     Ok(groups)
+}
+
+/// Marks which objectives of a state's OPPLAN can run at the same time. As in
+/// Python, no agent installs this.
+#[derive(Clone, Copy, Debug)]
+pub struct ParallelDispatch {
+    pub max_parallel: NonZeroUsize,
+}
+
+impl Default for ParallelDispatch {
+    fn default() -> Self {
+        Self {
+            max_parallel: const { NonZeroUsize::new(4).unwrap() },
+        }
+    }
+}
+
+impl ParallelDispatch {
+    /// Adds `parallel_groups`, waves of at most `max_parallel` ids, to `state`.
+    pub fn annotate(&self, state: &mut Map<String, Value>) -> Result<(), Fail> {
+        let objectives = match state.get("opplan").filter(|opplan| truthy(opplan)) {
+            Some(opplan) => object(opplan)?
+                .get("objectives")
+                .filter(|list| truthy(list)),
+            None => None,
+        };
+        let Some(objectives) = objectives else {
+            return Ok(());
+        };
+        let groups = waves(&dependency_graph(list(Some(objectives))?)?)?;
+        let capped = groups
+            .iter()
+            .flat_map(|group| group.chunks(self.max_parallel.get()));
+        let capped: Vec<_> = capped.collect();
+        let groups = json!(capped);
+        state.insert("parallel_groups".into(), groups);
+        state.insert("parallel_dispatch_enabled".into(), json!(true));
+        Ok(())
+    }
 }
 
 fn describe(id: &Value, objectives: &[Value], graph: &Dependencies) -> Value {
@@ -199,5 +239,20 @@ mod tests {
             &tools(),
             call,
         );
+    }
+
+    #[test]
+    fn state_annotations_match_recorded_python_calls() {
+        let units = include_str!("../../fixtures/parity-units/internals_middleware.json");
+        crate::research::recon_replay::each_unit(units, "parallel_dispatch", |args, expected| {
+            let mut state = args[0].as_object().unwrap().clone();
+            let max_parallel = args[1].as_u64().unwrap() as usize;
+            let max_parallel = NonZeroUsize::new(max_parallel).unwrap();
+            let actual = match (ParallelDispatch { max_parallel }).annotate(&mut state) {
+                Ok(()) => Value::Object(state),
+                Err(error) => json!({"raises": error.kind()}),
+            };
+            assert_eq!(actual, *expected, "{}", args[0]);
+        });
     }
 }

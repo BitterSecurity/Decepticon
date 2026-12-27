@@ -12,6 +12,7 @@ pub mod budget;
 pub mod cli;
 mod click;
 pub mod cloud;
+pub mod context_engineering;
 pub mod contracts;
 pub mod dc_v1;
 pub mod engagement;
@@ -41,6 +42,7 @@ pub mod opplan;
 #[cfg(unix)]
 pub mod opscontrol;
 pub mod orchestration;
+pub mod output_bounds;
 pub mod planning;
 pub mod prompt_injection_shield;
 pub mod provision_roe;
@@ -71,6 +73,7 @@ pub mod sandbox_notification;
 pub mod sandbox_scanner;
 #[cfg(target_os = "linux")]
 pub mod sandbox_server;
+pub mod scan_resume;
 pub mod search;
 pub mod skill_audit;
 pub mod skillogy;
