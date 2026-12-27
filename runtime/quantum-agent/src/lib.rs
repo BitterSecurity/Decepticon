@@ -14,6 +14,7 @@ mod click;
 pub mod cloud;
 pub mod contracts;
 pub mod dc_v1;
+pub mod diagnostics;
 pub mod engagement;
 pub mod engagement_backend;
 pub mod event_log;

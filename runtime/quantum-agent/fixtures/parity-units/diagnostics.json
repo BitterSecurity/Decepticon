@@ -1,0 +1,7651 @@
+{
+ "healthy": {
+  "/v1/health": [
+   200,
+   "Told",
+   {},
+   "fine"
+  ],
+  "/healthz": [
+   200,
+   "Told",
+   {},
+   "{\"status\": \"ok\"}"
+  ],
+  "/openapi.json": [
+   200,
+   "Told",
+   {},
+   "{\"paths\": {\"/execute_tmux\": {}, \"/upload_files\": {}, \"/download_files\": {}}}"
+  ]
+ },
+ "matrices": [
+  {
+   "decepticon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "opplan",
+     "opscontrol-notification",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "soundwave": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "blue_cell": {
+    "resolved": [
+     "budget",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "recon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "postexploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "analyst": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "reverser": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "contract_auditor": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "cloud_hunter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ad_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "phisher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "mobile_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "wireless_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "osint_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "iot_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ics_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "forensicator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "supply_chain_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "vulnresearch": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "detector": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "verifier": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "finding_reporter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "patcher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "scanner": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploiter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "hitl-approval",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   }
+  },
+  {
+   "decepticon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "opscontrol-notification",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "soundwave": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "blue_cell": {
+    "resolved": [
+     "budget",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "recon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "postexploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "analyst": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "reverser": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "contract_auditor": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "cloud_hunter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ad_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "phisher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "mobile_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "wireless_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "osint_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "iot_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ics_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "forensicator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "supply_chain_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "vulnresearch": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "detector": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "verifier": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "finding_reporter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "patcher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "scanner": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploiter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   }
+  },
+  {
+   "decepticon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "opplan",
+     "opscontrol-notification",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "soundwave": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {}
+   },
+   "blue_cell": {
+    "resolved": [
+     "budget",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {}
+   },
+   "recon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "exploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "postexploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "analyst": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "reverser": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "contract_auditor": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "cloud_hunter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "ad_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "phisher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "mobile_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "wireless_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "osint_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "iot_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "ics_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "forensicator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "supply_chain_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "vulnresearch": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "opplan",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {}
+   },
+   "detector": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {}
+   },
+   "verifier": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "finding_reporter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {}
+   },
+   "patcher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "scanner": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "exploiter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   }
+  },
+  {
+   "decepticon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "opscontrol-notification",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "soundwave": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "blue_cell": {
+    "resolved": [
+     "budget",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "recon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-fallback",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "exploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "postexploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "analyst": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "reverser": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "contract_auditor": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "cloud_hunter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ad_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "phisher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "mobile_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "wireless_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "osint_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "iot_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ics_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "forensicator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "supply_chain_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "vulnresearch": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "detector": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "verifier": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "finding_reporter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "patcher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "scanner": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploiter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   }
+  },
+  {
+   "decepticon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "opscontrol-notification",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "soundwave": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "blue_cell": {
+    "resolved": [
+     "budget",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "recon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "postexploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "analyst": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "kg",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "reverser": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "contract_auditor": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "kg",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "cloud_hunter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ad_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "kg",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+    }
+   },
+   "phisher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "mobile_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "wireless_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "osint_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "iot_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ics_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "forensicator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "supply_chain_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "vulnresearch": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "detector": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "verifier": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "finding_reporter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "patcher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "scanner": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploiter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   }
+  },
+  {
+   "decepticon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "opscontrol-notification",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "soundwave": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "blue_cell": {
+    "resolved": [
+     "budget",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "recon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "postexploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "analyst": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store configured at bolt://fixture:7687 but unreachable: Couldn't connect"
+    }
+   },
+   "reverser": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "contract_auditor": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store configured at bolt://fixture:7687 but unreachable: Couldn't connect"
+    }
+   },
+   "cloud_hunter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ad_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store configured at bolt://fixture:7687 but unreachable: Couldn't connect"
+    }
+   },
+   "phisher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "mobile_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "wireless_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "osint_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "iot_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ics_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "forensicator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "supply_chain_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "vulnresearch": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "detector": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "verifier": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "finding_reporter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "patcher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "scanner": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploiter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   }
+  },
+  {
+   "decepticon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "opscontrol-notification",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "soundwave": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "blue_cell": {
+    "resolved": [
+     "budget",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "recon": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "postexploit": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "analyst": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "reverser": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "contract_auditor": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "cloud_hunter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ad_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role",
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "kg": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_PASSWORD"
+    }
+   },
+   "phisher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "mobile_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "wireless_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "osint_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "iot_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "ics_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "forensicator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "supply_chain_operator": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "vulnresearch": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "opplan",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "subagent",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "detector": {
+    "resolved": [
+     "budget",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "verifier": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "finding_reporter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "skills",
+     "summarization",
+     "untrusted-output"
+    ],
+    "absent": {
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "patcher": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "scanner": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   },
+   "exploiter": {
+    "resolved": [
+     "budget",
+     "engagement-context",
+     "event-log",
+     "filesystem",
+     "model-override",
+     "patch-tool-calls",
+     "prompt-caching",
+     "prompt-injection-shield",
+     "proxy-key-override",
+     "sandbox-notification",
+     "skills",
+     "summarization",
+     "time-window",
+     "untrusted-output"
+    ],
+    "absent": {
+     "hitl-approval": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent",
+     "model-fallback": "no resolved fallback chain for this role"
+    }
+   }
+  }
+ ],
+ "cases": [
+  {
+   "name": "hitl '1'",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_HITL__ENABLED": "1"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": true,
+      "detail": "HITL approval middleware enabled"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 0
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "hitl 'TRUE'",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_HITL__ENABLED": "TRUE"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": true,
+      "detail": "HITL approval middleware enabled"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 0
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "hitl ' no '",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_HITL__ENABLED": " no "
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "hitl 'off'",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_HITL__ENABLED": "off"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "hitl ''",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_HITL__ENABLED": ""
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "hitl '0'",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_HITL__ENABLED": "0"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "hitl 'None'",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_HITL__ENABLED": "None"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": true,
+      "detail": "HITL approval middleware enabled"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 0
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "token ''",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_MCP_TOKEN": ""
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "token 'synthetic'",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_MCP_TOKEN": "synthetic"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: shared-secret",
+      "mode": "shared-secret"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "two providers",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "OPENAI_API_KEY": "sk-proj-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": true,
+      "detail": "fallback chains configured for at least one role",
+      "roles": {
+       "decepticon": 1,
+       "soundwave": 1,
+       "blue_cell": 1,
+       "recon": 1,
+       "exploit": 1,
+       "postexploit": 1,
+       "analyst": 1,
+       "reverser": 1,
+       "contract_auditor": 1,
+       "cloud_hunter": 1,
+       "ad_operator": 1,
+       "phisher": 1,
+       "mobile_operator": 1,
+       "wireless_operator": 1,
+       "osint_operator": 1,
+       "iot_operator": 1,
+       "ics_operator": 1,
+       "forensicator": 1,
+       "supply_chain_operator": 1,
+       "vulnresearch": 1,
+       "detector": 1,
+       "verifier": 1,
+       "finding_reporter": 1,
+       "patcher": 1,
+       "scanner": 1,
+       "exploiter": 1
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 2
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "two providers at the high tier",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "OPENAI_API_KEY": "sk-proj-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "DECEPTICON_MODEL_PROFILE": "max"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": true,
+      "detail": "fallback chains configured for at least one role",
+      "roles": {
+       "decepticon": 1,
+       "soundwave": 1,
+       "blue_cell": 1,
+       "recon": 1,
+       "exploit": 1,
+       "postexploit": 1,
+       "analyst": 1,
+       "reverser": 1,
+       "contract_auditor": 1,
+       "cloud_hunter": 1,
+       "ad_operator": 1,
+       "phisher": 1,
+       "mobile_operator": 1,
+       "wireless_operator": 1,
+       "osint_operator": 1,
+       "iot_operator": 1,
+       "ics_operator": 1,
+       "forensicator": 1,
+       "supply_chain_operator": 1,
+       "vulnresearch": 1,
+       "detector": 1,
+       "verifier": 1,
+       "finding_reporter": 1,
+       "patcher": 1,
+       "scanner": 1,
+       "exploiter": 1
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 2
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "one role with a chain",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_MODEL_RECON": "openai/gpt-5.5"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": true,
+      "detail": "fallback chains configured for at least one role",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 1,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 3
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "forced model",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "OPENAI_API_KEY": "sk-proj-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "DECEPTICON_FORCED_MODEL": "openai/gpt-5.5"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "graph",
+   "args": [
+    "--engagement",
+    "acme-1.x_y"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_NEO4J_URI": " bolt://fixture:7687 ",
+    "DECEPTICON_NEO4J_USER": "neo4j",
+    "DECEPTICON_NEO4J_PASSWORD": "synthetic"
+   },
+   "replies": {},
+   "graph": [
+    3,
+    42.9
+   ],
+   "code": 0,
+   "out": {
+    "ok": true,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": true,
+      "detail": "KG store reachable at bolt://fixture:7687 (database neo4j); engagement acme-1.x_y, revision rev-acme-1.x_y-42, nodes 3",
+      "engagement": "acme-1.x_y",
+      "scope_nodes": 3
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 4
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "empty graph",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_NEO4J_URI": " bolt://fixture:7687 ",
+    "DECEPTICON_NEO4J_USER": "neo4j",
+    "DECEPTICON_NEO4J_PASSWORD": "synthetic"
+   },
+   "replies": {},
+   "graph": [
+    0,
+    0
+   ],
+   "code": 0,
+   "out": {
+    "ok": true,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": true,
+      "detail": "KG store reachable at bolt://fixture:7687 (database neo4j); engagement diagnostics, revision rev-diagnostics-0, nodes 0",
+      "engagement": "diagnostics",
+      "scope_nodes": 0
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 4
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "graph is down",
+   "args": [
+    "--engagement",
+    "acme-1.x_y"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_NEO4J_URI": " bolt://fixture:7687 ",
+    "DECEPTICON_NEO4J_USER": "neo4j",
+    "DECEPTICON_NEO4J_PASSWORD": "synthetic"
+   },
+   "replies": {},
+   "graph": "Couldn't connect",
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store configured at bolt://fixture:7687 but unreachable: Couldn't connect"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 5
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "own database",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_NEO4J_URI": " bolt://fixture:7687 ",
+    "DECEPTICON_NEO4J_USER": "neo4j",
+    "DECEPTICON_NEO4J_PASSWORD": "synthetic",
+    "DECEPTICON_NEO4J_DATABASE": " kg "
+   },
+   "replies": {},
+   "graph": [
+    1,
+    1
+   ],
+   "code": 0,
+   "out": {
+    "ok": true,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": true,
+      "detail": "KG store reachable at bolt://fixture:7687 (database kg); engagement diagnostics, revision rev-diagnostics-1, nodes 1",
+      "engagement": "diagnostics",
+      "scope_nodes": 1
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 4
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "blank database",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_NEO4J_URI": " bolt://fixture:7687 ",
+    "DECEPTICON_NEO4J_USER": "neo4j",
+    "DECEPTICON_NEO4J_PASSWORD": "synthetic",
+    "DECEPTICON_NEO4J_DATABASE": " "
+   },
+   "replies": {},
+   "graph": [
+    1,
+    1
+   ],
+   "code": 0,
+   "out": {
+    "ok": true,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": true,
+      "detail": "KG store reachable at bolt://fixture:7687 (database neo4j); engagement diagnostics, revision rev-diagnostics-1, nodes 1",
+      "engagement": "diagnostics",
+      "scope_nodes": 1
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 4
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "graph without a password",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_NEO4J_URI": " bolt://fixture:7687 ",
+    "DECEPTICON_NEO4J_USER": "neo4j",
+    "DECEPTICON_NEO4J_PASSWORD": " "
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 6
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "healthy",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_NEO4J_URI": " bolt://fixture:7687 ",
+    "DECEPTICON_NEO4J_USER": "neo4j",
+    "DECEPTICON_NEO4J_PASSWORD": "synthetic",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "<server>//"
+   },
+   "replies": {},
+   "graph": [
+    3,
+    42
+   ],
+   "code": 0,
+   "out": {
+    "ok": true,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": true,
+      "detail": "KG store reachable at bolt://fixture:7687 (database neo4j); engagement diagnostics, revision rev-diagnostics-42, nodes 3",
+      "engagement": "diagnostics",
+      "scope_nodes": 3
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy at <server>: HTTP 200"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 4
+   },
+   "err": "",
+   "requests": [
+    "/v1/health",
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy 204",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "<server>//"
+   },
+   "replies": {
+    "/v1/health": [
+     204,
+     "Told",
+     {},
+     ""
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy at <server>: HTTP 204"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/v1/health",
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy 503",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "<server>//"
+   },
+   "replies": {
+    "/v1/health": [
+     503,
+     "Told",
+     {},
+     ""
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": false,
+      "detail": "Skillogy at <server> unreachable: HTTP Error 503: Told"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/v1/health",
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy 304",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "<server>//"
+   },
+   "replies": {
+    "/v1/health": [
+     304,
+     "Told",
+     {},
+     ""
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": false,
+      "detail": "Skillogy at <server> unreachable: HTTP Error 304: Told"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/v1/health",
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy moved",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "<server>//"
+   },
+   "replies": {
+    "/v1/health": [
+     302,
+     "Told",
+     {
+      "Location": "/healthz"
+     },
+     ""
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy at <server>: HTTP 200"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/v1/health",
+    "/healthz",
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy closed early",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "<server>//"
+   },
+   "replies": {
+    "/v1/health": null
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": false,
+      "detail": "Skillogy at <server> unreachable: Remote end closed connection without response"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/v1/health",
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy is down",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "http://<closed>"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": false,
+      "detail": "Skillogy at http://<closed> unreachable: <urlopen error [Errno 111] Connection refused>"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy without a scheme",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "skillogy/x"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": false,
+      "detail": "Skillogy at skillogy/x unreachable: unknown url type: 'skillogy/x/v1/health'"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "skillogy with another scheme",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "DECEPTICON_USE_SKILLOGY": "1",
+    "DECEPTICON_SKILLOGY_URL": "gopher://skillogy"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": false,
+      "detail": "Skillogy at gopher://skillogy unreachable: <urlopen error unknown url type: gopher>"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: unhealthy",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/healthz": [
+     200,
+     "Told",
+     {},
+     "{\"status\": \"bad\"}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox liveness or advertised capabilities incomplete"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: unhealthy and odd paths",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/healthz": [
+     200,
+     "Told",
+     {},
+     "{}"
+    ],
+    "/openapi.json": [
+     200,
+     "Told",
+     {},
+     "{\"paths\": null}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox liveness or advertised capabilities incomplete"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: health is a list",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/healthz": [
+     200,
+     "Told",
+     {},
+     "[]"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (AttributeError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: health is not JSON",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/healthz": [
+     200,
+     "Told",
+     {},
+     "ok"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (JSONDecodeError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: health fails",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/healthz": [
+     500,
+     "Told",
+     {},
+     "{\"status\": \"ok\"}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (HTTPStatusError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz"
+   ]
+  },
+  {
+   "name": "sandbox: health moved",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/healthz": [
+     302,
+     "Told",
+     {
+      "Location": "/openapi.json"
+     },
+     ""
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (HTTPStatusError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz"
+   ]
+  },
+  {
+   "name": "sandbox: health closes",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/healthz": null
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (RemoteProtocolError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz"
+   ]
+  },
+  {
+   "name": "sandbox: no paths",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/openapi.json": [
+     200,
+     "Told",
+     {},
+     "{}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox liveness or advertised capabilities incomplete"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: one path less",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/openapi.json": [
+     200,
+     "Told",
+     {},
+     "{\"paths\": {\"/execute_tmux\": {}, \"/upload_files\": {}}}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox liveness or advertised capabilities incomplete"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: paths in a list",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/openapi.json": [
+     200,
+     "Told",
+     {},
+     "{\"paths\": [\"/execute_tmux\", \"/upload_files\", \"/download_files\"]}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: paths in a text",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/openapi.json": [
+     200,
+     "Told",
+     {},
+     "{\"paths\": \"/execute_tmux /upload_files /download_files\"}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: paths is null",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/openapi.json": [
+     200,
+     "Told",
+     {},
+     "{\"paths\": null}"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (TypeError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: schema is a number",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/openapi.json": [
+     200,
+     "Told",
+     {},
+     "7"
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (AttributeError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox: schema is absent",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {
+    "/openapi.json": [
+     404,
+     "Told",
+     {},
+     ""
+    ]
+   },
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (HTTPStatusError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "sandbox is down",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "http://<closed>"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (ConnectError)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": []
+  },
+  {
+   "name": "sandbox without a scheme",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "sandbox:1"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": false,
+      "detail": "HTTP sandbox probe failed (UnsupportedProtocol)"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": []
+  },
+  {
+   "name": "no proxies",
+   "args": [],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/",
+    "HTTP_PROXY": "http://<closed>"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 1,
+   "out": {
+    "ok": false,
+    "components": {
+     "hitl": {
+      "ok": false,
+      "detail": "HITL disabled (DECEPTICON_HITL__ENABLED not set) — slot will be absent"
+     },
+     "model_fallback": {
+      "ok": false,
+      "detail": "no fallback chains in the credential mapping — slot will be absent",
+      "roles": {
+       "decepticon": 0,
+       "soundwave": 0,
+       "blue_cell": 0,
+       "recon": 0,
+       "exploit": 0,
+       "postexploit": 0,
+       "analyst": 0,
+       "reverser": 0,
+       "contract_auditor": 0,
+       "cloud_hunter": 0,
+       "ad_operator": 0,
+       "phisher": 0,
+       "mobile_operator": 0,
+       "wireless_operator": 0,
+       "osint_operator": 0,
+       "iot_operator": 0,
+       "ics_operator": 0,
+       "forensicator": 0,
+       "supply_chain_operator": 0,
+       "vulnresearch": 0,
+       "detector": 0,
+       "verifier": 0,
+       "finding_reporter": 0,
+       "patcher": 0,
+       "scanner": 0,
+       "exploiter": 0
+      }
+     },
+     "kg": {
+      "ok": false,
+      "detail": "KG store not configured — slot will be absent: KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+     },
+     "skillogy": {
+      "ok": true,
+      "detail": "Skillogy disabled — skills middleware filesystem fallback active"
+     },
+     "mcp_auth": {
+      "ok": true,
+      "detail": "MCP bridge auth mode: unauthenticated (loopback default)",
+      "mode": "unauthenticated (loopback default)"
+     },
+     "sandbox": {
+      "ok": true,
+      "detail": "HTTP sandbox live; tmux/file APIs advertised"
+     }
+    },
+    "slot_matrix": 1
+   },
+   "err": "",
+   "requests": [
+    "/healthz",
+    "/openapi.json"
+   ]
+  },
+  {
+   "name": "usage --help",
+   "args": [
+    "--help"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 0,
+   "out": "usage: diagnostics [-h] [--engagement ENGAGEMENT]\n\nDeep runtime diagnostics for `decepticon doctor --deep`. Reports, read-only,\nthe state that the host-side doctor cannot see: which middleware slots resolve\nfor the configured roles (the conditional KG / HITL / model-fallback slots\nfail *silently* at assembly time — ``agents/middleware_slots.py`` returns\n``None`` plus one log line), the KG store revision, Skillogy health, and the\nMCP auth mode. Run inside the langgraph container: python -m\ndecepticon.diagnostics Exit code 0 when every required component reports\nhealthy, 1 otherwise. The output is a single JSON document consumed by the\nlauncher's ``decepticon doctor --deep`` (compose exec).\n\noptions:\n  -h, --help            show this help message and exit\n  --engagement ENGAGEMENT\n",
+   "err": "",
+   "requests": []
+  },
+  {
+   "name": "usage --engagement",
+   "args": [
+    "--engagement"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 2,
+   "out": "",
+   "err": "usage: diagnostics [-h] [--engagement ENGAGEMENT]\ndiagnostics: error: argument --engagement: expected one argument\n",
+   "requests": []
+  },
+  {
+   "name": "usage --nope",
+   "args": [
+    "--nope"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 2,
+   "out": "",
+   "err": "usage: diagnostics [-h] [--engagement ENGAGEMENT]\ndiagnostics: error: unrecognized arguments: --nope\n",
+   "requests": []
+  },
+  {
+   "name": "usage --engagement a/b",
+   "args": [
+    "--engagement",
+    "a/b"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 2,
+   "out": "",
+   "err": "usage: diagnostics [-h] [--engagement ENGAGEMENT]\ndiagnostics: error: invalid engagement label\n",
+   "requests": []
+  },
+  {
+   "name": "usage --engagement ",
+   "args": [
+    "--engagement",
+    ""
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 2,
+   "out": "",
+   "err": "usage: diagnostics [-h] [--engagement ENGAGEMENT]\ndiagnostics: error: invalid engagement label\n",
+   "requests": []
+  },
+  {
+   "name": "usage --engagement .a",
+   "args": [
+    "--engagement",
+    ".a"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 2,
+   "out": "",
+   "err": "usage: diagnostics [-h] [--engagement ENGAGEMENT]\ndiagnostics: error: invalid engagement label\n",
+   "requests": []
+  },
+  {
+   "name": "usage --engagement aaaaaaa",
+   "args": [
+    "--engagement",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ],
+   "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+    "SANDBOX_URL": "<server>/"
+   },
+   "replies": {},
+   "graph": null,
+   "code": 2,
+   "out": "",
+   "err": "usage: diagnostics [-h] [--engagement ENGAGEMENT]\ndiagnostics: error: invalid engagement label\n",
+   "requests": []
+  }
+ ]
+}

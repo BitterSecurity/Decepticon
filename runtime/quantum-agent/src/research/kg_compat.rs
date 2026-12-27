@@ -302,42 +302,64 @@ impl Neo4jStore {
 
     async fn health_graph(&self) -> Result<&Graph, String> {
         self.health_graph
-            .get_or_try_init(|| async {
-                let config = health_connect_config()?;
-                let uri = config.0.clone();
-                let built = ConfigBuilder::default()
-                    .uri(config.0)
-                    .user(config.1)
-                    .password(config.2)
-                    .db(config.3)
-                    .build()
-                    .map_err(|error| error.to_string())?;
-                let graph = Graph::connect(built)
-                    .await
-                    .map_err(|error| map_health_connect_error(&uri, &error.to_string()))?;
-                graph
-                    .run(query("RETURN 1"))
-                    .await
-                    .map_err(|error| map_health_connect_error(&uri, &error.to_string()))?;
-                Ok(graph)
-            })
+            .get_or_try_init(|| async { connect_for_health(health_connect_config()?).await })
             .await
     }
 }
 
-fn stripped_env(key: &str, default: &str) -> String {
-    std::env::var(key)
-        .unwrap_or_else(|_| default.to_owned())
-        .trim()
-        .to_owned()
+async fn connect_for_health(config: ConnectConfig) -> Result<Graph, String> {
+    let (uri, user, password, database) = config;
+    let built = ConfigBuilder::default()
+        .uri(uri.clone())
+        .user(user)
+        .password(password)
+        .db(database)
+        .build()
+        .map_err(|error| error.to_string())?;
+    let graph = Graph::connect(built)
+        .await
+        .map_err(|error| map_health_connect_error(&uri, &error.to_string()))?;
+    graph
+        .run(query("RETURN 1"))
+        .await
+        .map_err(|error| map_health_connect_error(&uri, &error.to_string()))?;
+    Ok(graph)
 }
 
-pub(super) fn health_connect_config() -> Result<(String, String, String, String), String> {
-    let uri = stripped_env("DECEPTICON_NEO4J_URI", "");
-    let user = stripped_env("DECEPTICON_NEO4J_USER", "");
-    let password = stripped_env("DECEPTICON_NEO4J_PASSWORD", "");
+/// The number of nodes of an engagement and the time of its last change.
+pub(crate) async fn read_scope(
+    config: ConnectConfig,
+    engagement: &str,
+) -> Result<(i64, f64), String> {
+    let uri = config.0.clone();
+    let map = |error: String| map_health_connect_error(&uri, &error);
+    let graph = connect_for_health(config).await?;
+    let nodes = health_count(&graph, HEALTH_NODES, engagement).await;
+    let revision = health_revision(&graph, engagement).await;
+    Ok((nodes.map_err(map)?, revision.map_err(map)?))
+}
+
+fn stripped_env(key: &str, default: &str) -> String {
+    let value = std::env::var(key).unwrap_or_else(|_| default.to_owned());
+    value.trim().to_owned()
+}
+
+/// URI, user, password and database.
+pub(crate) type ConnectConfig = (String, String, String, String);
+
+pub(super) fn health_connect_config() -> Result<ConnectConfig, String> {
+    connect_config(|name| std::env::var(name).ok())
+}
+
+pub(crate) fn connect_config(
+    get: impl Fn(&str) -> Option<String>,
+) -> Result<ConnectConfig, String> {
+    let stripped = |name: &str| get(name).unwrap_or_default().trim().to_owned();
+    let uri = stripped("DECEPTICON_NEO4J_URI");
+    let user = stripped("DECEPTICON_NEO4J_USER");
+    let password = stripped("DECEPTICON_NEO4J_PASSWORD");
     let database = {
-        let value = stripped_env("DECEPTICON_NEO4J_DATABASE", "neo4j");
+        let value = stripped("DECEPTICON_NEO4J_DATABASE");
         if value.is_empty() {
             "neo4j".to_owned()
         } else {
@@ -784,6 +806,8 @@ async fn health_revision(graph: &Graph, engagement: &str) -> Result<f64, String>
     }
 }
 
+const HEALTH_NODES: &str = "MATCH (n) WHERE n.engagement = $engagement RETURN count(n) AS c";
+
 async fn health_count(graph: &Graph, cypher: &str, engagement: &str) -> Result<i64, String> {
     let found = rows(graph, query(cypher).param("engagement", engagement)).await?;
     match found.first() {
@@ -816,13 +840,9 @@ impl HealthStore for Neo4jStore {
             let map = |error: String| map_health_connect_error(&uri, &error);
             Ok(HealthMeasure {
                 revision: health_revision(graph, engagement).await.map_err(map)?,
-                nodes: health_count(
-                    graph,
-                    "MATCH (n) WHERE n.engagement = $engagement RETURN count(n) AS c",
-                    engagement,
-                )
-                .await
-                .map_err(map)?,
+                nodes: health_count(graph, HEALTH_NODES, engagement)
+                    .await
+                    .map_err(map)?,
                 edges: health_count(
                     graph,
                     "MATCH ()-[r]->() WHERE r.engagement = $engagement RETURN count(r) AS c",

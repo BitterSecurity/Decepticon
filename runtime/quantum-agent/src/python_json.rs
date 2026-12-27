@@ -116,6 +116,11 @@ pub(crate) fn dumps_ascii(value: &Value) -> String {
     codec::one_line(&Py::from(value), true)
 }
 
+/// Python `json.dumps(value, indent=2, ensure_ascii=False)`.
+pub(crate) fn pretty(value: &Value) -> String {
+    codec::indented(&Py::from(value), false)
+}
+
 /// Python `json.dumps(value, indent=2)`.
 pub(crate) fn pretty_ascii(value: &Value) -> String {
     codec::indented(&Py::from(value), true)
