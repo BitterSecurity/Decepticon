@@ -63,8 +63,12 @@ pub mod roles;
 pub mod run_controls;
 pub mod runtime_bundles;
 pub mod sandbox;
+#[cfg(target_os = "linux")]
+pub mod sandbox_browser;
 pub mod sandbox_notification;
 pub mod sandbox_scanner;
+#[cfg(target_os = "linux")]
+pub mod sandbox_server;
 pub mod search;
 pub mod skill_audit;
 pub mod skillogy;
