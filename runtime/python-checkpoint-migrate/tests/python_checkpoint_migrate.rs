@@ -2,7 +2,7 @@
 
 use std::fs;
 #[cfg(target_os = "linux")]
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -67,6 +67,38 @@ fn inspect_prints_hashes_and_no_pickle_values() {
     assert!(!stdout.contains("ops-bytes"));
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn inspect_refuses_symlink_and_directory_entries() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::NamedTempFile::new().unwrap();
+    fs::write(dir.path().join(".langgraph_ops.pckl"), b"ops").unwrap();
+    symlink(
+        outside.path(),
+        dir.path().join(".langgraph_checkpoint.1.pckl"),
+    )
+    .unwrap();
+    let linked = cli(&["inspect", dir.path().to_str().unwrap()]);
+    assert!(!linked.status.success());
+    assert!(String::from_utf8_lossy(&linked.stderr).contains("non-regular"));
+    fs::remove_file(dir.path().join(".langgraph_checkpoint.1.pckl")).unwrap();
+    fs::write(
+        dir.path().join(".langgraph_checkpoint.1.pckl"),
+        b"checkpoint",
+    )
+    .unwrap();
+    fs::create_dir(dir.path().join("unreadable-subdir")).unwrap();
+    let nested = cli(&["inspect", dir.path().to_str().unwrap()]);
+    assert!(!nested.status.success());
+    assert!(String::from_utf8_lossy(&nested.stderr).contains("non-regular"));
+    fs::remove_dir(dir.path().join("unreadable-subdir")).unwrap();
+    let alias = dir.path().join("alias");
+    symlink(dir.path(), &alias).unwrap();
+    let linked_directory = cli(&["inspect", alias.to_str().unwrap()]);
+    assert!(!linked_directory.status.success());
+    assert!(String::from_utf8_lossy(&linked_directory.stderr).contains("symlink"));
+}
+
 #[test]
 fn migrate_refuses_a_live_writer_cwd() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -96,7 +128,10 @@ fn migrate_refuses_unsupported_thread_before_writing_target() {
     let source = dir.path().join("source");
     let fixture = r#"
 import pickle, sys
+from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID, uuid5
 root = Path(sys.argv[1]); root.mkdir()
 record = {'thread_id': 'synthetic-busy', 'status': 'busy',
           'created_at': '2026-12-27T00:00:00+00:00',
@@ -104,45 +139,67 @@ record = {'thread_id': 'synthetic-busy', 'status': 'busy',
           'state_updated_at': '2026-12-27T00:00:00+00:00',
           'metadata': {}, 'config': {}, 'values': {},
           'interrupts': {}, 'error': None}
-for name, data in {'.langgraph_ops.pckl': {'threads': [record]},
-                   '.langgraph_checkpoint.1.pckl': {},
+graph_ids = 'decepticon recon autohunt soundwave exploit finding_verifier finding_reporter postexploit analyst reverser contract_auditor cloud_hunter ad_operator phisher mobile_operator wireless_operator osint_operator iot_operator ics_operator forensicator supply_chain_operator'.split()
+namespace = UUID('6ba7b821-9dad-11d1-80b4-00c04fd430c8')
+now = datetime.now(timezone.utc)
+assistants = []
+versions = []
+for graph_id in graph_ids:
+    name = 'verifier' if graph_id == 'finding_verifier' else graph_id
+    seed = {'assistant_id': uuid5(namespace, graph_id), 'graph_id': graph_id,
+            'config': {}, 'context': {}, 'metadata': {'created_by': 'system'},
+            'name': name, 'created_at': now, 'version': 1, 'description': None}
+    assistants.append(dict(seed, updated_at=now))
+    versions.append(seed)
+factory = dict if sys.argv[2] == 'dict' else list
+for name, data in {'.langgraph_ops.pckl': {'runs': [], 'threads': [record],
+                      'assistants': assistants, 'assistant_versions': versions,
+                      'crons': []},
+                   '.langgraph_checkpoint.1.pckl': {'synthetic-busy': defaultdict(factory)},
                    '.langgraph_checkpoint.2.pckl': {},
-                   '.langgraph_checkpoint.3.pckl': {}}.items():
+                   '.langgraph_checkpoint.3.pckl': {},
+                   '.langgraph_retry_counter.pckl': {},
+                   'store.pckl': {},
+                   'store.vectors.pckl': {}}.items():
     (root / name).write_bytes(pickle.dumps(data))
 "#;
     assert!(
         Command::new("python3")
-            .args(["-c", fixture, source.to_str().unwrap()])
+            .args(["-c", fixture, source.to_str().unwrap(), "dict"])
             .status()
             .expect("write synthetic pickle store")
             .success()
     );
     let before = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
-    let bin_dir = dir.path().join("bin");
-    fs::create_dir(&bin_dir).unwrap();
-    let psql = bin_dir.join("psql");
-    fs::write(
-        &psql,
-        "#!/bin/sh\ncase \"$*\" in *pg_stat_activity*) echo 0;; esac\n",
-    )
-    .unwrap();
-    fs::set_permissions(&psql, fs::Permissions::from_mode(0o700)).unwrap();
-    let path = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap());
     let output = Command::new(binary())
         .args([
             "migrate",
             source.to_str().unwrap(),
             "postgresql://synthetic@127.0.0.1:1/unused",
         ])
-        .env("PATH", path)
         .output()
         .expect("run migrator");
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("unsupported thread"), "{stderr}");
-    assert!(!stderr.contains("synthetic-busy"), "{stderr}");
+    assert!(stderr.contains("synthetic-busy: busy"), "{stderr}");
     assert_eq!(
         fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
         before
     );
+    let unsupported = dir.path().join("unsupported-factory");
+    assert!(
+        Command::new("python3")
+            .args(["-c", fixture, unsupported.to_str().unwrap(), "list"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let rejected = cli(&[
+        "migrate",
+        unsupported.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/unused",
+    ]);
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("unsupported defaultdict factory"));
 }

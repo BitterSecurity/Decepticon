@@ -10,6 +10,7 @@ Build first with scripts/dev-rust.sh +1.100 build --locked
 from __future__ import annotations
 
 import os
+import pickle
 import subprocess
 import tempfile
 import time
@@ -74,7 +75,9 @@ def file_hashes(root: Path) -> dict[str, str]:
 WRITE_STORE = r"""
 import pickle
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID, uuid5
 
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
@@ -111,6 +114,18 @@ blobs = {
     (thread_id, "", "messages", version): serde.dumps_typed(messages),
     (thread_id, "", "search_state", version): serde.dumps_typed(search_state),
 }
+graph_ids = "decepticon recon autohunt soundwave exploit finding_verifier finding_reporter postexploit analyst reverser contract_auditor cloud_hunter ad_operator phisher mobile_operator wireless_operator osint_operator iot_operator ics_operator forensicator supply_chain_operator".split()
+namespace = UUID("6ba7b821-9dad-11d1-80b4-00c04fd430c8")
+now = datetime.now(timezone.utc)
+assistants = []
+versions = []
+for graph_id in graph_ids:
+    name = "verifier" if graph_id == "finding_verifier" else graph_id
+    seed = {"assistant_id": uuid5(namespace, graph_id), "graph_id": graph_id,
+            "config": {}, "context": {}, "metadata": {"created_by": "system"},
+            "name": name, "created_at": now, "version": 1, "description": None}
+    assistants.append(dict(seed, updated_at=now))
+    versions.append(seed)
 ops = {
     "runs": [],
     "threads": [
@@ -133,8 +148,8 @@ ops = {
             "error": None,
         }
     ],
-    "assistants": [],
-    "assistant_versions": [],
+    "assistants": assistants,
+    "assistant_versions": versions,
     "crons": [],
 }
 root.mkdir(parents=True, exist_ok=True)
@@ -145,6 +160,32 @@ root.mkdir(parents=True, exist_ok=True)
 (root / ".langgraph_retry_counter.pckl").write_bytes(pickle.dumps({}))
 (root / "store.pckl").write_bytes(pickle.dumps({}))
 (root / "store.vectors.pckl").write_bytes(pickle.dumps({}))
+"""
+
+MUTATE_OPS = r"""
+import pickle
+import sys
+import uuid
+from pathlib import Path
+
+path = Path(sys.argv[1])
+suffix = sys.argv[2]
+data = pickle.loads(path.read_bytes())
+if suffix == "custom_assistant":
+    custom = dict(data["assistants"][0])
+    custom["assistant_id"] = uuid.uuid4()
+    data["assistants"].append(custom)
+elif suffix == "modified_default":
+    data["assistants"][0]["metadata"]["user_note"] = "preserve"
+elif suffix == "modified_version":
+    data["assistant_versions"][0]["name"] = "user-edited"
+elif suffix in ("cron", "run"):
+    data["crons" if suffix == "cron" else "runs"].append({"user": "record"})
+elif suffix == "unknown_ops":
+    data["unmapped"] = {"user": "record"}
+elif suffix == "bad_ops_shape":
+    data["assistants"] = {}
+path.write_bytes(pickle.dumps(data))
 """
 
 
@@ -222,6 +263,8 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
 
     def test_migrate_keeps_ids_and_refuses_unsafe_targets(self) -> None:
         create_database(self.dst)
+        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("receipt", missing_receipt.stderr)
         migrated = self.cli("migrate", str(self.source), db_uri(self.dst), hide_python=True)
         self.assertIn(f"migrated database {self.dst}", migrated.stdout)
         self.assertIn("migrated-readable 1", migrated.stdout)
@@ -239,6 +282,25 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             psql(db_uri(self.dst), "SELECT checkpoint_id FROM checkpoints"),
             self.checkpoint_id,
         )
+        self.assertFalse((self.source.parent / ".migrations.json").exists())
+        self.assertIn(
+            "migration receipt verified",
+            self.cli("verify", str(self.source), db_uri(self.dst), hide_python=True).stdout,
+        )
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO lgs_thread (thread_id, data, vals) "
+            "SELECT 'later-quantum-thread', data, vals FROM lgs_thread LIMIT 1",
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        auxiliary_path = self.source / ".langgraph_retry_counter.pckl"
+        original_auxiliary = auxiliary_path.read_bytes()
+        auxiliary_path.write_bytes(original_auxiliary + b"changed")
+        changed_source = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("SOURCE differs", changed_source.stderr)
+        auxiliary_path.write_bytes(original_auxiliary)
+        self.assertEqual(file_hashes(self.source), self.before)
+        self.cli("verify", str(self.source), db_uri(self.dst))
         again = self.cli("migrate", str(self.source), db_uri(self.dst), status=1)
         self.assertIn("already has tables", again.stderr)
         create_database(self.busy)
@@ -248,7 +310,21 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             stderr=subprocess.DEVNULL,
         )
         self.addCleanup(holder.kill)
-        time.sleep(0.4)
+        deadline = time.monotonic() + 10
+        while (
+            int(
+                psql(
+                    db_uri(self.busy),
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid() "
+                    "AND backend_type = 'client backend'",
+                )
+            )
+            == 0
+        ):
+            self.assertIsNone(holder.poll(), "session holder exited before connecting")
+            self.assertLess(time.monotonic(), deadline, "session holder did not connect")
+            time.sleep(0.1)
         busy = self.cli("migrate", str(self.source), db_uri(self.busy), status=1)
         self.assertIn("another session", busy.stderr)
         holder.kill()
@@ -270,6 +346,166 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("live", running.stderr)
         holder.kill()
         holder.wait(timeout=5)
+
+    def test_unmapped_or_malformed_checkpoint_data_refused_before_target_writes(self) -> None:
+        fixtures = (
+            ("write", ".langgraph_checkpoint.2.pckl", "checkpoint writes have no matching"),
+            ("blob", ".langgraph_checkpoint.3.pckl", "checkpoint blob has no matching"),
+            ("checkpoint", ".langgraph_checkpoint.1.pckl", "unmatched thread"),
+            ("writes_shape", ".langgraph_checkpoint.2.pckl", "writes pickle is not a dict"),
+            ("blobs_shape", ".langgraph_checkpoint.3.pckl", "blobs pickle is not a dict"),
+            ("namespace_shape", ".langgraph_checkpoint.1.pckl", "namespace map is not a dict"),
+            ("record_shape", ".langgraph_checkpoint.1.pckl", "record is not a tuple"),
+            ("missing_blob", ".langgraph_checkpoint.3.pckl", "version has no blob"),
+        )
+        for suffix, filename, reason in fixtures:
+            with self.subTest(suffix=suffix):
+                path = self.source / filename
+                original = path.read_bytes()
+                data = pickle.loads(original)
+                if suffix == "write":
+                    data[("orphan-thread", "", "orphan-checkpoint")] = {
+                        ("orphan-task", 0): (
+                            "orphan-task",
+                            "messages",
+                            ("msgpack", b"fixture-orphan-write"),
+                            "fixture-path",
+                        )
+                    }
+                elif suffix == "blob":
+                    data[("orphan-thread", "", "messages", "orphan-version")] = (
+                        "msgpack",
+                        b"fixture-orphan-blob",
+                    )
+                elif suffix == "checkpoint":
+                    data["orphan-thread"] = next(iter(data.values()))
+                elif suffix in ("writes_shape", "blobs_shape"):
+                    data = []
+                elif suffix == "namespace_shape":
+                    data[self.thread_id] = []
+                elif suffix == "record_shape":
+                    data[self.thread_id][""][self.checkpoint_id] = []
+                else:
+                    data.pop(next(iter(data)))
+                path.write_bytes(pickle.dumps(data))
+                database = f"{self.dst}_{suffix}"
+                create_database(database)
+                self.addCleanup(drop_database, database)
+                refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
+                self.assertIn(reason, refused.stderr)
+                self.assertEqual(
+                    psql(
+                        db_uri(database),
+                        "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+                    ),
+                    "0",
+                )
+                path.write_bytes(original)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_unmapped_ops_and_auxiliary_data_refused_before_target_writes(self) -> None:
+        cases = (
+            ("custom_assistant", ".langgraph_ops.pckl", "system seeds"),
+            ("modified_default", ".langgraph_ops.pckl", "system seed"),
+            ("modified_version", ".langgraph_ops.pckl", "system seed"),
+            ("cron", ".langgraph_ops.pckl", "ops crons"),
+            ("run", ".langgraph_ops.pckl", "ops runs"),
+            ("unknown_ops", ".langgraph_ops.pckl", "ops collection"),
+            ("bad_ops_shape", ".langgraph_ops.pckl", "ops assistants"),
+            ("store", "store.pckl", "contains unmapped data"),
+            ("vectors", "store.vectors.pckl", "contains unmapped data"),
+            ("retry", ".langgraph_retry_counter.pckl", "contains unmapped data"),
+        )
+        for suffix, filename, reason in cases:
+            with self.subTest(suffix=suffix):
+                path = self.source / filename
+                original = path.read_bytes()
+                if filename == ".langgraph_ops.pckl":
+                    subprocess.run([PYTHON, "-c", MUTATE_OPS, str(path), suffix], check=True)
+                else:
+                    data = pickle.loads(original)
+                    data["user-key"] = {"payload": "preserve"}
+                    path.write_bytes(pickle.dumps(data))
+                changed = file_hashes(self.source)
+                database = f"{self.dst}_{suffix}"
+                create_database(database)
+                self.addCleanup(drop_database, database)
+                refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
+                self.assertIn(reason, refused.stderr)
+                self.assertEqual(
+                    psql(
+                        db_uri(database),
+                        "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'",
+                    ),
+                    "0",
+                )
+                self.assertEqual(file_hashes(self.source), changed)
+                path.write_bytes(original)
+        extra = self.source / "unknown.pckl"
+        extra.write_bytes(pickle.dumps({"user-key": "preserve"}))
+        changed = file_hashes(self.source)
+        database = f"{self.dst}_unknown_file"
+        create_database(database)
+        self.addCleanup(drop_database, database)
+        refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
+        self.assertIn("unknown or missing source file", refused.stderr)
+        self.assertEqual(
+            psql(db_uri(database), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"),
+            "0",
+        )
+        self.assertEqual(file_hashes(self.source), changed)
+        extra.unlink()
+        missing = self.source / "store.vectors.pckl"
+        original = missing.read_bytes()
+        missing.unlink()
+        changed = file_hashes(self.source)
+        database = f"{self.dst}_missing_file"
+        create_database(database)
+        self.addCleanup(drop_database, database)
+        refused = self.cli("migrate", str(self.source), db_uri(database), status=1)
+        self.assertIn("unknown or missing source file", refused.stderr)
+        self.assertEqual(
+            psql(db_uri(database), "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"),
+            "0",
+        )
+        self.assertEqual(file_hashes(self.source), changed)
+        missing.write_bytes(original)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_verify_refuses_missing_blob_and_thread(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst),
+            "UPDATE checkpoint_blobs SET blob = decode('00', 'hex') WHERE channel = 'messages'",
+        )
+        changed_blob = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("checkpoint", changed_blob.stderr)
+        psql(db_uri(self.dst), "DELETE FROM checkpoint_blobs WHERE channel = 'messages'")
+        missing_blob = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("checkpoint", missing_blob.stderr)
+        psql(db_uri(self.dst), "DELETE FROM checkpoints")
+        missing_checkpoint = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("checkpoint", missing_checkpoint.stderr)
+        psql(db_uri(self.dst), "DELETE FROM lgs_thread")
+        missing_thread = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("thread", missing_thread.stderr)
+        psql(db_uri(self.dst), "DELETE FROM decepticon_python_migration_receipt")
+        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("receipt", missing_receipt.stderr)
+        self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_receipt_loss_keeps_partial_target_for_inspection(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        psql(db_uri(self.dst), "DELETE FROM decepticon_python_migration_receipt")
+        missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("receipt", missing_receipt.stderr)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT checkpoint_id FROM checkpoints"),
+            self.checkpoint_id,
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,6 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use base64::Engine;
 use quantum_agent_api::meta::MetaStore;
@@ -15,9 +14,42 @@ use quantum_agent_checkpoint::base::{Checkpoint, CheckpointConfig, Saver};
 use quantum_agent_checkpoint::indexmap::IndexMap;
 use quantum_agent_checkpoint::serde::Typed;
 use quantum_agent_checkpoint_postgres::{PgSaver, PostgresStore};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
+
+// Published Decepticon v2.2.2 image sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb,
+// /app/langgraph.json and langgraph_api/graph.py. This is the historical SOURCE roster,
+// not the destination runtime's evolving graph selection.
+const V2_2_2_DEFAULT_GRAPH_IDS: &[&str] = &[
+    "decepticon",
+    "recon",
+    "autohunt",
+    "soundwave",
+    "exploit",
+    "finding_verifier",
+    "finding_reporter",
+    "postexploit",
+    "analyst",
+    "reverser",
+    "contract_auditor",
+    "cloud_hunter",
+    "ad_operator",
+    "phisher",
+    "mobile_operator",
+    "wireless_operator",
+    "osint_operator",
+    "iot_operator",
+    "ics_operator",
+    "forensicator",
+    "supply_chain_operator",
+];
+const V2_2_2_GRAPH_NAMESPACE: uuid::Uuid =
+    uuid::Uuid::from_u128(0x6ba7b821_9dad_11d1_80b4_00c04fd430c8);
+
+fn v2_2_2_default_assistant_id(graph_id: &str) -> String {
+    uuid::Uuid::new_v5(&V2_2_2_GRAPH_NAMESPACE, graph_id.as_bytes()).to_string()
+}
 
 #[derive(Clone, Debug, PartialEq)]
 enum PickleValue {
@@ -91,7 +123,8 @@ impl Ord for HashableValue {
     }
 }
 
-const USAGE: &str = "usage: python_checkpoint_migrate [-h] {inspect,migrate} SOURCE [TARGET]";
+const USAGE: &str =
+    "usage: python_checkpoint_migrate [-h] {inspect,migrate,verify} SOURCE [TARGET]";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -135,6 +168,7 @@ const QUANTUM_KEYS: &[&str] = &[
 enum Action {
     Inspect(OsString),
     Migrate(OsString, OsString),
+    Verify(OsString, OsString),
 }
 
 struct SourceStore {
@@ -142,6 +176,7 @@ struct SourceStore {
     files: Vec<SourceFile>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 struct SourceFile {
     name: String,
     bytes: u64,
@@ -240,6 +275,7 @@ fn parse_args() -> Result<Option<Action>, String> {
     match operands.as_slice() {
         [a, s] if a == "inspect" => Ok(Some(Action::Inspect(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
+        [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
         [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
         [a, ..] => Err(format!("invalid operands for {a:?}")),
     }
@@ -255,6 +291,7 @@ fn run(action: Action) -> io::Result<()> {
     match action {
         Action::Inspect(source) => inspect(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
+        Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
     }
 }
 
@@ -311,10 +348,14 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
-    require_empty_target(target)?;
     let before = hashes(&store);
     let work = WorkDir::create()?;
     copy_store(&store.dir, &work.source)?;
+    if open_source(&work.source)?.files != store.files {
+        return Err(io::Error::other(
+            "copied SOURCE differs from original files",
+        ));
+    }
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during copy"));
     }
@@ -323,17 +364,36 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     let unsupported = decoded
         .threads
         .iter()
-        .filter(|thread| matches!(classify(thread), ThreadDisposition::Unsupported { .. }))
-        .count();
-    if unsupported != 0 {
+        .filter_map(|thread| match classify(thread) {
+            ThreadDisposition::Unsupported { reason } => Some((thread.thread_id.clone(), reason)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    if !unsupported.is_empty() {
+        let details = unsupported
+            .iter()
+            .take(10)
+            .map(|(thread_id, reason)| format!("{thread_id}: {reason}"))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let more = if unsupported.len() > 10 {
+            "; more omitted"
+        } else {
+            ""
+        };
         return Err(io::Error::other(format!(
-            "{unsupported} unsupported thread(s); migration refused before target writes"
+            "{} unsupported thread(s) ({details}{more}); migration refused before target writes",
+            unsupported.len()
         )));
     }
+    require_empty_target(target)?;
     write_target(target, &decoded)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
     }
+    verify_target(target, &decoded, true)?;
+    write_receipt(target, &store.files)?;
+    verify(source, target)?;
     let mut readable = 0usize;
     let mut empty = 0usize;
     let mut unsupported = 0usize;
@@ -357,16 +417,148 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     Ok(())
 }
 
+fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
+    let store = open_source(source)?;
+    refuse_missing(&store)?;
+    refuse_live(&store)?;
+    let recorded = read_receipt(target)?;
+    if recorded != store.files {
+        return Err(io::Error::other("SOURCE differs from migration receipt"));
+    }
+    let work = WorkDir::create()?;
+    copy_store(&store.dir, &work.source)?;
+    if open_source(&work.source)?.files != recorded {
+        return Err(io::Error::other(
+            "copied SOURCE differs from migration receipt",
+        ));
+    }
+    if open_source(&store.dir)?.files != recorded {
+        return Err(io::Error::other("SOURCE changed during verification"));
+    }
+    let decoded = decode_copy(&work)?;
+    verify_target(target, &decoded, false)?;
+    if open_source(&store.dir)?.files != recorded {
+        return Err(io::Error::other("SOURCE changed during verification"));
+    }
+    println!("migration receipt verified");
+    Ok(())
+}
+
+fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let meta = PgMeta::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        let pg = PgSaver::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        let saver = Saver::new(pg);
+        for thread in &decoded.threads {
+            if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
+                return Err(io::Error::other("SOURCE has an unsupported thread"));
+            }
+            let stored_thread = meta
+                .thread_get(&thread.thread_id)
+                .await
+                .map_err(io::Error::other)?
+                .ok_or_else(|| io::Error::other("migrated target thread is missing"))?;
+            if initial {
+                let expected = quantum_thread(
+                    thread,
+                    matches!(classify(thread), ThreadDisposition::EmptyWritten),
+                );
+                if serde_json::to_value(&stored_thread).map_err(io::Error::other)?
+                    != serde_json::to_value(&expected).map_err(io::Error::other)?
+                {
+                    return Err(io::Error::other(
+                        "migrated target thread differs from SOURCE",
+                    ));
+                }
+            }
+            if matches!(classify(thread), ThreadDisposition::EmptyWritten) {
+                continue;
+            }
+            for item in &thread.checkpoints {
+                let config =
+                    CheckpointConfig::new(&thread.thread_id, &item.ns, Some(&item.checkpoint_id));
+                let stored = saver
+                    .get_tuple(&config)
+                    .await
+                    .map_err(io::Error::other)?
+                    .ok_or_else(|| io::Error::other("migrated target checkpoint is missing"))?;
+                let expected = checkpoint_from(item)?;
+                if stored.checkpoint != expected
+                    || stored.metadata != item.metadata
+                    || stored
+                        .parent_config
+                        .as_ref()
+                        .and_then(|p| p.checkpoint_id.as_deref())
+                        != item.parent_checkpoint_id.as_deref()
+                {
+                    return Err(io::Error::other(
+                        "migrated target checkpoint differs from SOURCE",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
+fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {
+    let body = serde_json::to_value(files).map_err(io::Error::other)?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await.map_err(io::Error::other)?;
+        tokio::spawn(async move { let _ = connection.await; });
+        client.batch_execute("CREATE TABLE decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
+            .await.map_err(io::Error::other)?;
+        client.execute("INSERT INTO decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, $1)", &[&body])
+            .await.map_err(io::Error::other)?;
+        Ok(())
+    })
+}
+
+fn read_receipt(target: &TargetDb) -> io::Result<Vec<SourceFile>> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await.map_err(io::Error::other)?;
+        tokio::spawn(async move { let _ = connection.await; });
+        let row = client.query_opt("SELECT source_files FROM decepticon_python_migration_receipt WHERE id = 1 AND format_version = 1", &[])
+            .await.map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?
+            .ok_or_else(|| io::Error::other("migration receipt is missing"))?;
+        let body: Value = row.get(0);
+        serde_json::from_value(body).map_err(io::Error::other)
+    })
+}
+
 fn open_source(source: &Path) -> io::Result<SourceStore> {
     let dir = resolve_store(source)?;
+    for ancestor in dir.ancestors() {
+        if fs::symlink_metadata(ancestor)?.file_type().is_symlink() {
+            return Err(io::Error::other("SOURCE path contains a symlink"));
+        }
+    }
     let mut files = Vec::new();
     for entry in fs::read_dir(&dir)? {
         let entry = entry?;
         let path = entry.path();
-        if !path.is_file() {
-            continue;
+        if !entry.file_type()?.is_file() {
+            return Err(io::Error::other("SOURCE contains a non-regular entry"));
         }
-        let name = entry.file_name().to_string_lossy().into_owned();
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| io::Error::other("SOURCE contains a non-UTF-8 file name"))?;
         let (sha256, bytes) = file_digest(&path)?;
         files.push(SourceFile {
             name,
@@ -380,6 +572,9 @@ fn open_source(source: &Path) -> io::Result<SourceStore> {
 
 fn resolve_store(source: &Path) -> io::Result<PathBuf> {
     let source = std::path::absolute(source)?;
+    if fs::symlink_metadata(&source).is_ok_and(|entry| entry.file_type().is_symlink()) {
+        return Err(io::Error::other("SOURCE directory is a symlink"));
+    }
     if looks_like_store(&source) {
         return Ok(source);
     }
@@ -464,31 +659,8 @@ fn live_writer_present(store: &Path) -> io::Result<bool> {
         {
             return Ok(true);
         }
-        let Ok(mounts) = fs::read_to_string(base.join("mountinfo")) else {
-            continue;
-        };
-        for line in mounts.lines() {
-            let fields: Vec<&str> = line.split_whitespace().collect();
-            if fields.len() < 5 {
-                continue;
-            }
-            let root = unescape_mount(fields[3]);
-            let point = unescape_mount(fields[4]);
-            if root == store || point == store {
-                return Ok(true);
-            }
-            if let Some(path) = &parent
-                && (root == *path || point == *path)
-            {
-                return Ok(true);
-            }
-        }
     }
     Ok(false)
-}
-
-fn unescape_mount(value: &str) -> PathBuf {
-    PathBuf::from(value.replace("\\040", " "))
 }
 
 fn hashes(store: &SourceStore) -> BTreeMap<String, String> {
@@ -503,10 +675,10 @@ fn copy_store(source: &Path, dest: &Path) -> io::Result<()> {
     fs::create_dir_all(dest)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
-        let path = entry.path();
-        if path.is_file() {
-            fs::copy(&path, dest.join(entry.file_name()))?;
+        if !entry.file_type()?.is_file() {
+            return Err(io::Error::other("SOURCE contains a non-regular entry"));
         }
+        fs::copy(entry.path(), dest.join(entry.file_name()))?;
     }
     Ok(())
 }
@@ -541,6 +713,7 @@ impl Drop for WorkDir {
 }
 
 fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
+    refuse_unmapped_files(&work.source)?;
     let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
     let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
     let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
@@ -549,25 +722,258 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
         pickle_dict(&storage).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
     let ops =
         pickle_dict(&ops).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
+    refuse_unmapped_ops(ops)?;
     let threads_in = match dict_get(ops, "threads") {
         None | Some(PickleValue::None) => &[][..],
         Some(PickleValue::List(items)) => items.as_slice(),
         Some(_) => return Err(decode_error("ops threads is not a list")),
     };
-    let writes_map = pickle_dict(&writes);
-    let blobs_map = pickle_dict(&blobs);
+    let writes_map = pickle_dict(&writes)
+        .ok_or_else(|| decode_error("checkpoint writes pickle is not a dict"))?;
+    let blobs_map =
+        pickle_dict(&blobs).ok_or_else(|| decode_error("checkpoint blobs pickle is not a dict"))?;
+    if writes_map
+        .values()
+        .any(|value| pickle_dict(value).is_none())
+    {
+        return Err(decode_error("checkpoint writes map is not a dict"));
+    }
     let mut threads = Vec::new();
+    let mut thread_ids = BTreeSet::new();
+    let mut consumed_writes = BTreeSet::new();
+    let mut consumed_blobs = BTreeSet::new();
     for record in threads_in {
-        threads.push(decode_thread(record, storage, writes_map, blobs_map)?);
+        let thread = decode_thread(
+            record,
+            storage,
+            writes_map,
+            blobs_map,
+            &mut consumed_writes,
+            &mut consumed_blobs,
+        )?;
+        if !thread_ids.insert(thread.thread_id.clone()) {
+            return Err(decode_error("duplicate ops thread ID"));
+        }
+        threads.push(thread);
+    }
+    for key in storage.keys() {
+        let HashableValue::String(thread_id) = key else {
+            return Err(decode_error(
+                "checkpoint storage has a non-string thread ID",
+            ));
+        };
+        if !thread_ids.contains(thread_id) {
+            return Err(decode_error("checkpoint storage has an unmatched thread"));
+        }
+    }
+    if writes_map.keys().any(|key| !consumed_writes.contains(key)) {
+        return Err(decode_error(
+            "checkpoint writes have no matching checkpoint",
+        ));
+    }
+    if blobs_map.keys().any(|key| !consumed_blobs.contains(key)) {
+        return Err(decode_error("checkpoint blob has no matching version"));
     }
     Ok(DecodedStore { threads })
+}
+
+fn refuse_unmapped_files(source: &Path) -> io::Result<()> {
+    const CHECKPOINT_FILES: &[&str] = &[
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        OPS,
+    ];
+    const AUXILIARY_FILES: &[&str] = &[
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ];
+    let names = fs::read_dir(source)?
+        .map(|entry| {
+            entry?.file_name().into_string().map_err(|_| {
+                decode_error("non-UTF-8 source file; migration refused before target writes")
+            })
+        })
+        .collect::<io::Result<BTreeSet<_>>>()?;
+    if names.len() != CHECKPOINT_FILES.len() + AUXILIARY_FILES.len()
+        || CHECKPOINT_FILES
+            .iter()
+            .chain(AUXILIARY_FILES)
+            .any(|name| !names.contains(*name))
+    {
+        return Err(decode_error(
+            "unknown or missing source file; migration refused before target writes",
+        ));
+    }
+    for name in AUXILIARY_FILES {
+        let value = load_pickle(&source.join(name))?;
+        if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
+            return Err(decode_error(format!(
+                "{name} contains unmapped data; migration refused before target writes"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Only the 21 untouched v2.2.2 graph registrations are safely recreated by
+/// Quantum startup. Every other ops record carries user state that this
+/// checkpoint-only migration does not copy or verify.
+fn refuse_unmapped_ops(ops: &BTreeMap<HashableValue, PickleValue>) -> io::Result<()> {
+    let expected_keys = [
+        "runs",
+        "threads",
+        "assistants",
+        "assistant_versions",
+        "crons",
+    ];
+    if ops.len() != expected_keys.len()
+        || ops.keys().any(|key| match key {
+            HashableValue::String(name) => !expected_keys.contains(&name.as_str()),
+            _ => true,
+        })
+    {
+        return Err(decode_error(
+            "unknown or missing ops collection; migration refused before target writes",
+        ));
+    }
+    for collection in ["runs", "crons"] {
+        match dict_get(ops, collection) {
+            Some(PickleValue::List(items)) if items.is_empty() => {}
+            _ => {
+                return Err(decode_error(format!(
+                    "ops {collection} is not an empty list; migration refused before target writes"
+                )));
+            }
+        }
+    }
+    let assistants = match dict_get(ops, "assistants") {
+        Some(PickleValue::List(items)) => items,
+        _ => {
+            return Err(decode_error(
+                "ops assistants is not a list; migration refused before target writes",
+            ));
+        }
+    };
+    let versions = match dict_get(ops, "assistant_versions") {
+        Some(PickleValue::List(items)) => items,
+        _ => {
+            return Err(decode_error(
+                "ops assistant_versions is not a list; migration refused before target writes",
+            ));
+        }
+    };
+    if assistants.len() != V2_2_2_DEFAULT_GRAPH_IDS.len()
+        || versions.len() != V2_2_2_DEFAULT_GRAPH_IDS.len()
+    {
+        return Err(decode_error(
+            "ops assistants or versions differ from the v2.2.2 system seeds; migration refused before target writes",
+        ));
+    }
+    for graph_id in V2_2_2_DEFAULT_GRAPH_IDS {
+        let id = v2_2_2_default_assistant_id(graph_id);
+        let name = if *graph_id == "finding_verifier" {
+            "verifier"
+        } else {
+            graph_id
+        };
+        let matching_assistants = assistants
+            .iter()
+            .filter(|record| {
+                pickle_dict(record)
+                    .and_then(|map| dict_get(map, "assistant_id"))
+                    .and_then(uuid_text)
+                    .as_deref()
+                    == Some(id.as_str())
+            })
+            .collect::<Vec<_>>();
+        let matching_versions = versions
+            .iter()
+            .filter(|record| {
+                pickle_dict(record)
+                    .and_then(|map| dict_get(map, "assistant_id"))
+                    .and_then(uuid_text)
+                    .as_deref()
+                    == Some(id.as_str())
+            })
+            .collect::<Vec<_>>();
+        if matching_assistants.len() != 1 || matching_versions.len() != 1 {
+            return Err(decode_error(format!(
+                "ops system assistant {graph_id} ID {id} matches assistants {} versions {}; migration refused before target writes",
+                matching_assistants.len(),
+                matching_versions.len()
+            )));
+        }
+        let assistant = seed_fields(matching_assistants[0], true)?;
+        let version = seed_fields(matching_versions[0], false)?;
+        let expected_assistant = json!({
+            "assistant_id": id, "graph_id": graph_id, "config": {}, "context": {},
+            "metadata": {"created_by": "system"}, "name": name, "description": null,
+            "version": 1
+        });
+        let expected_version = json!({
+            "assistant_id": id, "graph_id": graph_id, "config": {}, "context": {},
+            "metadata": {"created_by": "system"}, "name": name, "description": null,
+            "version": 1
+        });
+        if assistant.0 != expected_assistant
+            || version.0 != expected_version
+            || assistant.1 != assistant.2
+            || assistant.1 != version.1
+        {
+            return Err(decode_error(format!(
+                "ops assistant {graph_id} differs from its v2.2.2 system seed; migration refused before target writes"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn seed_fields(record: &PickleValue, is_assistant: bool) -> io::Result<(Value, String, String)> {
+    let map =
+        pickle_dict(record).ok_or_else(|| decode_error("malformed ops system assistant record"))?;
+    if map
+        .keys()
+        .any(|key| !matches!(key, HashableValue::String(_)))
+    {
+        return Err(decode_error("malformed ops system assistant fields"));
+    }
+    let created = seed_timestamp(dict_get(map, "created_at"), "created_at")?;
+    let updated = if is_assistant {
+        seed_timestamp(dict_get(map, "updated_at"), "updated_at")?
+    } else {
+        created.clone()
+    };
+    let Value::Object(mut fields) = jsonable(record)? else {
+        return Err(decode_error("malformed ops system assistant record"));
+    };
+    fields.remove("created_at");
+    if is_assistant {
+        fields.remove("updated_at");
+    }
+    Ok((Value::Object(fields), created, updated))
+}
+
+fn seed_timestamp(value: Option<&PickleValue>, name: &str) -> io::Result<String> {
+    // The bounded pickle reader normalizes datetime REDUCE to an ISO string.
+    let Some(PickleValue::String(text)) = value else {
+        return Err(decode_error(format!(
+            "malformed ops system assistant {name}"
+        )));
+    };
+    quantum_agent_api::crons::parse_iso(text)
+        .ok_or_else(|| decode_error(format!("malformed ops system assistant {name}")))?;
+    Ok(text.clone())
 }
 
 fn decode_thread(
     record: &PickleValue,
     storage: &BTreeMap<HashableValue, PickleValue>,
-    writes_map: Option<&BTreeMap<HashableValue, PickleValue>>,
-    blobs_map: Option<&BTreeMap<HashableValue, PickleValue>>,
+    writes_map: &BTreeMap<HashableValue, PickleValue>,
+    blobs_map: &BTreeMap<HashableValue, PickleValue>,
+    consumed_writes: &mut BTreeSet<HashableValue>,
+    consumed_blobs: &mut BTreeSet<HashableValue>,
 ) -> io::Result<DecodedThread> {
     let Some(record) = pickle_dict(record) else {
         return Ok(malformed_thread());
@@ -578,20 +984,37 @@ fn decode_thread(
     let mut checkpoints = Vec::new();
     let mut pending_writes = false;
     let mut messages_readable = false;
-    if let Some(ns_map) = dict_get_value(storage, &thread_id).and_then(pickle_dict) {
+    if let Some(ns_map) = dict_get_value(storage, &thread_id) {
+        let ns_map = pickle_dict(ns_map)
+            .ok_or_else(|| decode_error("checkpoint namespace map is not a dict"))?;
         for (ns, ck_map) in ns_map {
-            let Some(ck_map) = pickle_dict(ck_map) else {
-                continue;
-            };
+            if !matches!(ns, HashableValue::String(_)) {
+                return Err(decode_error("checkpoint namespace is not a string"));
+            }
+            let ck_map = pickle_dict(ck_map)
+                .ok_or_else(|| decode_error("checkpoint ID map is not a dict"))?;
             for (checkpoint_id, packed) in ck_map {
+                if !matches!(checkpoint_id, HashableValue::String(_)) {
+                    return Err(decode_error("checkpoint ID is not a string"));
+                }
                 let PickleValue::Tuple(parts) = packed else {
-                    continue;
+                    return Err(decode_error("checkpoint record is not a tuple"));
                 };
                 if parts.len() != 3 {
-                    continue;
+                    return Err(decode_error("checkpoint record is not a 3-tuple"));
                 }
                 let checkpoint = loads_typed(&parts[0])?;
                 let metadata = loads_typed(&parts[1])?;
+                if !checkpoint.is_object()
+                    || !checkpoint
+                        .get("channel_versions")
+                        .is_some_and(Value::is_object)
+                {
+                    return Err(decode_error("checkpoint body has no channel versions"));
+                }
+                if !metadata.is_object() {
+                    return Err(decode_error("checkpoint metadata is not an object"));
+                }
                 let mut channel_blobs = BTreeMap::new();
                 if let Some(versions) = checkpoint
                     .get("channel_versions")
@@ -599,10 +1022,11 @@ fn decode_thread(
                 {
                     for (channel, version) in versions {
                         let key = blob_key(&thread_id, ns, channel, version);
-                        let Some(packed_blob) = blobs_map.and_then(|map| map.get(&key)) else {
-                            continue;
-                        };
+                        let packed_blob = blobs_map
+                            .get(&key)
+                            .ok_or_else(|| decode_error("checkpoint version has no blob"))?;
                         let (kind, data) = typed_pair(packed_blob)?;
+                        consumed_blobs.insert(key);
                         channel_blobs.insert(
                             channel.clone(),
                             DecodedBlob {
@@ -618,10 +1042,8 @@ fn decode_thread(
                     }
                 }
                 let write_key = write_key(&thread_id, ns, checkpoint_id);
-                if writes_map
-                    .and_then(|map| map.get(&write_key))
-                    .is_some_and(pickle_truthy)
-                {
+                consumed_writes.insert(write_key.clone());
+                if writes_map.get(&write_key).is_some_and(pickle_truthy) {
                     pending_writes = true;
                 }
                 checkpoints.push(DecodedCheckpoint {
@@ -629,11 +1051,7 @@ fn decode_thread(
                     checkpoint_id: hashable_text(checkpoint_id),
                     parent_checkpoint_id: parent_id(&parts[2]),
                     checkpoint,
-                    metadata: if metadata.is_object() {
-                        metadata
-                    } else {
-                        json!({})
-                    },
+                    metadata,
                     blobs: channel_blobs,
                 });
             }
@@ -692,6 +1110,9 @@ fn unpickle(data: &[u8]) -> Result<PickleValue, String> {
         stack: Vec::new(),
         marks: Vec::new(),
         memo: BTreeMap::new(),
+        stack_memo: BTreeMap::new(),
+        referenced_mutables: BTreeSet::new(),
+        changed_after_reference: false,
     };
     reader.run()
 }
@@ -702,6 +1123,9 @@ struct PickleReader<'a> {
     stack: Vec<PickleValue>,
     marks: Vec<usize>,
     memo: BTreeMap<u32, PickleValue>,
+    stack_memo: BTreeMap<usize, Vec<u32>>,
+    referenced_mutables: BTreeSet<u32>,
+    changed_after_reference: bool,
 }
 
 impl<'a> PickleReader<'a> {
@@ -715,7 +1139,12 @@ impl<'a> PickleReader<'a> {
                 b'\x95' => {
                     let _len = self.u64()?;
                 }
-                b'.' => return self.pop(),
+                b'.' => {
+                    if self.changed_after_reference {
+                        return Err("mutable pickle alias changed after reference".into());
+                    }
+                    return self.pop();
+                }
                 b'(' => self.marks.push(self.stack.len()),
                 b'N' => self.stack.push(PickleValue::None),
                 b'\x88' => self.stack.push(PickleValue::Bool(true)),
@@ -735,12 +1164,12 @@ impl<'a> PickleReader<'a> {
                 b'\x8a' => {
                     let n = self.u8()? as usize;
                     let bytes = self.take(n)?.to_vec();
-                    self.stack.push(pickle_int(&bytes));
+                    self.stack.push(pickle_int(&bytes)?);
                 }
                 b'\x8b' => {
                     let n = self.i32()? as usize;
                     let bytes = self.take(n)?.to_vec();
-                    self.stack.push(pickle_int(&bytes));
+                    self.stack.push(pickle_int(&bytes)?);
                 }
                 b'G' => {
                     let bytes = self.array8()?;
@@ -813,6 +1242,7 @@ impl<'a> PickleReader<'a> {
                         Some(PickleValue::List(items)) => items.push(item),
                         _ => return Err("APPEND without list".into()),
                     }
+                    self.refresh_top_memo();
                 }
                 b'e' => {
                     let items = self.pop_mark()?;
@@ -820,6 +1250,7 @@ impl<'a> PickleReader<'a> {
                         Some(PickleValue::List(list)) => list.extend(items),
                         _ => return Err("APPENDS without list".into()),
                     }
+                    self.refresh_top_memo();
                 }
                 b'}' => self.stack.push(PickleValue::Dict(BTreeMap::new())),
                 b's' => {
@@ -848,6 +1279,7 @@ impl<'a> PickleReader<'a> {
                         }
                         _ => return Err("ADDITEMS without set".into()),
                     }
+                    self.refresh_top_memo();
                 }
                 b'\x91' => {
                     let items = self.pop_mark()?;
@@ -871,11 +1303,11 @@ impl<'a> PickleReader<'a> {
                 }
                 b'h' => {
                     let id = self.u8()? as u32;
-                    self.stack.push(self.memo_get(id)?);
+                    self.push_memo(id)?;
                 }
                 b'j' => {
                     let id = self.u32()?;
-                    self.stack.push(self.memo_get(id)?);
+                    self.push_memo(id)?;
                 }
                 b'c' => {
                     let module = self.line()?;
@@ -895,18 +1327,42 @@ impl<'a> PickleReader<'a> {
                 b'\x81' => {
                     let _args = self.pop()?;
                     let class = self.pop()?;
-                    self.stack.push(class);
+                    // UUID objects are memoized before BUILD. Keep each
+                    // unfinished instance distinct so a later BINGET sees
+                    // its completed state, not the UUID class placeholder.
+                    let instance = match class {
+                        PickleValue::Global(module, name) if module == "uuid" && name == "UUID" => {
+                            PickleValue::Global("__newobj_uuid__".into(), self.i.to_string())
+                        }
+                        other => other,
+                    };
+                    self.stack.push(instance);
                 }
                 b'b' => {
                     let state = self.pop()?;
                     let inst = self.pop()?;
-                    self.stack.push(apply_build(inst, state));
+                    let built = apply_build(inst.clone(), state);
+                    if matches!(&inst, PickleValue::Global(module, _) if module == "__newobj_uuid__")
+                    {
+                        for memoized in self.memo.values_mut() {
+                            if *memoized == inst {
+                                *memoized = built.clone();
+                            }
+                        }
+                    }
+                    self.stack.push(built);
                 }
                 b'0' => {
                     self.pop()?;
                 }
                 b'2' => {
                     let top = self.stack.last().cloned().ok_or("DUP empty")?;
+                    if matches!(
+                        top,
+                        PickleValue::Dict(_) | PickleValue::List(_) | PickleValue::Set(_)
+                    ) {
+                        return Err("mutable pickle DUP cannot preserve aliases".into());
+                    }
                     self.stack.push(top);
                 }
                 other => return Err(format!("unsupported pickle opcode {other:#04x}")),
@@ -919,6 +1375,7 @@ impl<'a> PickleReader<'a> {
         match self.stack.last_mut() {
             Some(PickleValue::Dict(map)) => {
                 map.insert(key, value);
+                self.refresh_top_memo();
                 Ok(())
             }
             _ => Err("SETITEM without dict".into()),
@@ -927,8 +1384,47 @@ impl<'a> PickleReader<'a> {
 
     fn memoize(&mut self, id: u32) -> Result<(), String> {
         let value = self.stack.last().cloned().ok_or("memoize empty")?;
+        if matches!(
+            value,
+            PickleValue::Dict(_) | PickleValue::List(_) | PickleValue::Set(_)
+        ) {
+            self.stack_memo
+                .entry(self.stack.len() - 1)
+                .or_default()
+                .push(id);
+        }
         self.memo.insert(id, value);
         Ok(())
+    }
+
+    fn push_memo(&mut self, id: u32) -> Result<(), String> {
+        let value = self.memo_get(id)?;
+        if matches!(
+            value,
+            PickleValue::Dict(_) | PickleValue::List(_) | PickleValue::Set(_)
+        ) {
+            self.stack_memo
+                .entry(self.stack.len())
+                .or_default()
+                .push(id);
+            self.referenced_mutables.insert(id);
+        }
+        self.stack.push(value);
+        Ok(())
+    }
+
+    fn refresh_top_memo(&mut self) {
+        let Some(value) = self.stack.last().cloned() else {
+            return;
+        };
+        if let Some(ids) = self.stack_memo.get(&(self.stack.len() - 1)) {
+            for id in ids {
+                if self.referenced_mutables.contains(id) {
+                    self.changed_after_reference = true;
+                }
+                self.memo.insert(*id, value.clone());
+            }
+        }
     }
 
     fn memo_get(&self, id: u32) -> Result<PickleValue, String> {
@@ -940,10 +1436,13 @@ impl<'a> PickleReader<'a> {
 
     fn pop_mark(&mut self) -> Result<Vec<PickleValue>, String> {
         let mark = self.marks.pop().ok_or("missing mark")?;
+        self.stack_memo.retain(|index, _| *index < mark);
         Ok(self.stack.split_off(mark))
     }
 
     fn pop(&mut self) -> Result<PickleValue, String> {
+        self.stack_memo
+            .remove(&(self.stack.len().saturating_sub(1)));
         self.stack.pop().ok_or_else(|| "pickle stack empty".into())
     }
 
@@ -1005,22 +1504,52 @@ fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| *byte as char).collect()
 }
 
-fn pickle_int(bytes: &[u8]) -> PickleValue {
+fn pickle_int(bytes: &[u8]) -> Result<PickleValue, String> {
     if bytes.is_empty() {
-        return PickleValue::I64(0);
+        return Ok(PickleValue::I64(0));
+    }
+    if bytes.len() > 256 {
+        return Err("pickle integer exceeds 256 bytes".into());
     }
     let negative = bytes.last().is_some_and(|byte| byte & 0x80 != 0);
-    let mut value: i128 = 0;
-    for (shift, byte) in bytes.iter().enumerate() {
-        value |= (*byte as i128) << (8 * shift);
-    }
+    let mut magnitude = bytes.to_vec();
     if negative {
-        value -= 1i128 << (8 * bytes.len());
+        for byte in &mut magnitude {
+            *byte = !*byte;
+        }
+        for byte in &mut magnitude {
+            let (next, carry) = byte.overflowing_add(1);
+            *byte = next;
+            if !carry {
+                break;
+            }
+        }
     }
-    if let Ok(small) = i64::try_from(value) {
-        PickleValue::I64(small)
+    let mut digits = vec![0_u8];
+    for byte in magnitude.iter().rev() {
+        let mut carry = u16::from(*byte);
+        for digit in &mut digits {
+            let value = u16::from(*digit) * 256 + carry;
+            *digit = (value % 10) as u8;
+            carry = value / 10;
+        }
+        while carry != 0 {
+            digits.push((carry % 10) as u8);
+            carry /= 10;
+        }
+    }
+    let mut decimal = digits
+        .iter()
+        .rev()
+        .map(|digit| char::from(b'0' + digit))
+        .collect::<String>();
+    if negative && decimal != "0" {
+        decimal.insert(0, '-');
+    }
+    if let Ok(small) = decimal.parse::<i64>() {
+        Ok(PickleValue::I64(small))
     } else {
-        PickleValue::Int(value.to_string())
+        Ok(PickleValue::Int(decimal))
     }
 }
 
@@ -1052,6 +1581,15 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
         return Err("REDUCE needs a tuple".into());
     };
     match (module.as_str(), name.as_str()) {
+        ("collections", "defaultdict") => match args.as_slice() {
+            [PickleValue::Global(factory_module, factory_name)]
+                if matches!(factory_module.as_str(), "__builtin__" | "builtins")
+                    && factory_name == "dict" =>
+            {
+                Ok(PickleValue::Dict(BTreeMap::new()))
+            }
+            _ => Err("unsupported defaultdict factory".into()),
+        },
         ("_codecs", "encode") => {
             let text = match args.first() {
                 Some(PickleValue::String(text)) => text,
@@ -1496,7 +2034,7 @@ fn classify(thread: &DecodedThread) -> ThreadDisposition {
         }
         "interrupted" => {
             return ThreadDisposition::Unsupported {
-                reason: "pending".to_owned(),
+                reason: "interrupted".to_owned(),
             };
         }
         "idle" => {}
@@ -1508,7 +2046,7 @@ fn classify(thread: &DecodedThread) -> ThreadDisposition {
     }
     if thread.pending_writes {
         return ThreadDisposition::Unsupported {
-            reason: "pending".to_owned(),
+            reason: "unverified pending writes".to_owned(),
         };
     }
     if thread.checkpoints.is_empty() && values_empty(thread.values.as_ref()) {
@@ -1772,39 +2310,30 @@ fn quantum_thread(thread: &DecodedThread, empty: bool) -> Thread {
     }
 }
 
-fn tool(program: &str, args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| io::Error::other(format!("{program} is required: {error}")))?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(io::Error::other(format!(
-            "{program} failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )))
-    }
-}
-
-fn psql(uri: &str, sql: &str, tuples: bool) -> io::Result<Vec<u8>> {
-    let mut args = vec!["--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-d", uri, "-c", sql];
-    if tuples {
-        args.insert(3, "-At");
-    }
-    tool("psql", &args)
-}
-
-fn psql_text(uri: &str, sql: &str) -> io::Result<String> {
-    Ok(String::from_utf8_lossy(&psql(uri, sql, true)?)
-        .trim()
-        .to_owned())
+fn pg_rows(uri: &str, sql: &str) -> io::Result<Vec<String>> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(uri, tokio_postgres::NoTls)
+            .await
+            .map_err(io::Error::other)?;
+        tokio::spawn(async move {
+            let _ = connection.await;
+        });
+        client
+            .query(sql, &[])
+            .await
+            .map_err(io::Error::other)?
+            .iter()
+            .map(|row| row.try_get::<_, String>(0).map_err(io::Error::other))
+            .collect()
+    })
 }
 
 fn require_stopped(uri: &str, role: &str) -> io::Result<()> {
-    let sql = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'";
-    if psql_text(uri, sql)? == "0" {
+    let sql = "SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'";
+    if pg_rows(uri, sql)? == ["0"] {
         Ok(())
     } else {
         Err(io::Error::other(format!(
@@ -1814,15 +2343,10 @@ fn require_stopped(uri: &str, role: &str) -> io::Result<()> {
 }
 
 fn public_tables(uri: &str) -> io::Result<Vec<String>> {
-    let listed = psql_text(
+    pg_rows(
         uri,
-        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
-    )?;
-    Ok(if listed.is_empty() {
-        Vec::new()
-    } else {
-        listed.lines().map(str::to_owned).collect()
-    })
+        "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+    )
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -1843,4 +2367,80 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
         bytes += count as u64;
     }
     Ok((hex(&hasher.finalize()), bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, hex, pickle_int, unpickle,
+        v2_2_2_default_assistant_id,
+    };
+    use sha2::{Digest, Sha256};
+
+    #[test]
+    fn historical_default_ids_match_published_v2_2_2_image() {
+        // SHA-256 of `graph_id:uuid5(namespace, graph_id)` lines in the order of
+        // /app/langgraph.json in the published v2.2.2 image named above.
+        let rows = V2_2_2_DEFAULT_GRAPH_IDS
+            .iter()
+            .map(|graph_id| format!("{graph_id}:{}", v2_2_2_default_assistant_id(graph_id)))
+            .collect::<Vec<_>>();
+        assert_eq!(rows.len(), 21);
+        assert_eq!(
+            hex(&Sha256::digest(rows.join("\n").as_bytes())),
+            "e9636b6638de508a7cdbf055cda74afd7e86d7c3cf3c43e99fce35a2bd823fb3"
+        );
+    }
+
+    #[test]
+    fn mutable_alias_changed_after_reference_is_refused() {
+        // CPython loads this as [{"user_note": "preserve"}]. A clone-based
+        // reader would otherwise retain [{}] in the outer list.
+        let pickle = b"\x80\x04]\x94}\x940h\x01ah\x01\x8c\x09user_note\x8c\x08preserves0.";
+        assert_eq!(
+            unpickle(pickle),
+            Err("mutable pickle alias changed after reference".into())
+        );
+    }
+
+    #[test]
+    fn memoized_runs_list_appended_through_alias_is_refused() {
+        // CPython loads this as {"runs": ["unmapped"]}. A stale outer
+        // clone could otherwise make the migration preflight see runs=[].
+        let pickle = b"\x80\x02}q\x00X\x04\x00\x00\x00runs]q\x01sh\x01X\x08\x00\x00\x00unmappeda0.";
+        assert_eq!(
+            unpickle(pickle),
+            Err("mutable pickle alias changed after reference".into())
+        );
+    }
+
+    #[test]
+    fn mutable_dup_is_refused() {
+        let pickle = b"\x80\x02]2.";
+        assert_eq!(
+            unpickle(pickle),
+            Err("mutable pickle DUP cannot preserve aliases".into())
+        );
+    }
+
+    #[test]
+    fn signed_pickle_integer_handles_uuid_width_without_overflow() {
+        let mut positive = vec![0xff; 16];
+        positive.push(0);
+        assert_eq!(
+            pickle_int(&positive),
+            Ok(PickleValue::Int(
+                "340282366920938463463374607431768211455".to_owned()
+            ))
+        );
+        let mut negative = vec![0; 16];
+        negative[15] = 0x80;
+        assert_eq!(
+            pickle_int(&negative),
+            Ok(PickleValue::Int(
+                "-170141183460469231731687303715884105728".to_owned()
+            ))
+        );
+        assert!(pickle_int(&vec![0; 257]).is_err());
+    }
 }

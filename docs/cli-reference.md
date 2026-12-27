@@ -174,7 +174,6 @@ directory, or a parent that contains those files. The command does not read a
 Compose project name or `$DECEPTICON_HOME`. Decode runs in the
 `python_checkpoint_migrate` process. It does not start Python.
 Set `PYTHON_CHECKPOINT_MIGRATE` when the binary is not on `PATH`.
-The migrate binary also needs `psql` on `PATH`.
 
 ```bash
 scripts/dev-rust.sh +1.100 build --locked --manifest-path ../python-checkpoint-migrate/Cargo.toml --bin python_checkpoint_migrate
