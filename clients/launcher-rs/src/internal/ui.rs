@@ -14,6 +14,7 @@ use std::io::{self, IsTerminal, Write};
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::internal::platform::go::{self, Standard};
 use ansi::sgr;
 use profile::{Environ, Profile};
 use style::Style;
@@ -120,14 +121,14 @@ pub fn println(line: &str) {
 
 /// Writes already formatted text in the launcher's ink to standard output.
 pub fn printf(text: &str) {
-    // A closed standard output must not stop the launcher, as in Go.
+    // Output that cannot be written must not stop the launcher, as in Go.
     let _ = NeutralWriter::stdout().write_all(text.as_bytes());
 }
 
 /// Writes text that other programs read, without any ink.
 pub fn print_raw(text: &str) {
     // As in `printf`.
-    let _ = io::stdout().write_all(text.as_bytes());
+    let _ = go::stdout().write_all(text.as_bytes());
 }
 
 /// Gives unstyled output of other programs the same ink as launcher messages.
@@ -147,20 +148,20 @@ impl<W: Write> NeutralWriter<W> {
     }
 }
 
-impl NeutralWriter<io::Stdout> {
+impl NeutralWriter<Standard<io::Stdout>> {
     pub fn stdout() -> Self {
         NeutralWriter {
             terminal: io::stdout().is_terminal(),
-            writer: io::stdout(),
+            writer: go::stdout(),
         }
     }
 }
 
-impl NeutralWriter<io::Stderr> {
+impl NeutralWriter<Standard<io::Stderr>> {
     pub fn stderr() -> Self {
         NeutralWriter {
             terminal: io::stderr().is_terminal(),
-            writer: io::stderr(),
+            writer: go::stderr(),
         }
     }
 }

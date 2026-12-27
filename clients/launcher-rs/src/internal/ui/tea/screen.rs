@@ -3,6 +3,7 @@
 use std::io::{self, IsTerminal, Write};
 
 use super::View;
+use crate::internal::platform::go;
 use crate::internal::ui::ansi::truncate;
 use crate::internal::ui::profile::{Environ, Profile};
 
@@ -44,8 +45,8 @@ pub struct Screen {
 impl Screen {
     pub fn open(output: Output) -> io::Result<Self> {
         let (out, terminal): (Box<dyn Write>, bool) = match output {
-            Output::Stdout => (Box::new(io::stdout()), io::stdout().is_terminal()),
-            Output::Stderr => (Box::new(io::stderr()), io::stderr().is_terminal()),
+            Output::Stdout => (Box::new(go::stdout()), io::stdout().is_terminal()),
+            Output::Stderr => (Box::new(go::stderr()), io::stderr().is_terminal()),
         };
         let mut screen = Screen {
             out,

@@ -2,7 +2,7 @@ use std::io::Write as _;
 
 use crate::cobra::{Args, Command, Failure, Flag, Invocation};
 use crate::internal::agentskill::{self, Options};
-use crate::internal::platform::go::Context;
+use crate::internal::platform::go::{self, Context};
 
 const LONG: &str = "Install the Decepticon Agent Skill for coding agents such as
 Claude Code or Codex, so they know how to drive a running Decepticon
@@ -56,7 +56,7 @@ fn install(call: &Invocation<'_>) -> Result<(), Failure> {
         version: super::version(),
         force: call.bool("force"),
     };
-    let mut stdout = std::io::stdout();
+    let mut stdout = go::stdout();
     let report = |path: &std::path::Path| {
         // The installation stands even if nobody reads about it, as in Go.
         drop(writeln!(

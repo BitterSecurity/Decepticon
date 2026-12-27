@@ -38,7 +38,9 @@ fn run(call: &Invocation<'_>) -> Result<(), Failure> {
         print_raw(&format!("{}\n", shown.trim()));
     }
     print_raw(&format!(":{}\n", directive as u8));
-    eprintln!("Completion ended with directive: ShellCompDirective{directive:?}");
+    super::print(&format!(
+        "Completion ended with directive: ShellCompDirective{directive:?}\n"
+    ));
     Ok(())
 }
 
@@ -63,7 +65,7 @@ fn report(message: &str) {
         // The log only helps whoever set the variable.
         let _ = file.and_then(|mut file| file.write_all(line.as_bytes()));
     }
-    eprint!("{line}");
+    super::print(&line);
 }
 
 type Completions = (Vec<String>, Directive);

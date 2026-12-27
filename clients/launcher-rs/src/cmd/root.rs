@@ -165,7 +165,7 @@ pub(super) fn run(args: &[String]) {
     match failure {
         Failure::Reported => {}
         // Standard output belongs to the protocol there.
-        Failure::Error(err) if path == "decepticon mcp serve" => eprintln!("{err}"),
+        Failure::Error(err) if path == "decepticon mcp serve" => cobra::print(&format!("{err}\n")),
         Failure::Error(err) => ui::error(&err.to_string()),
     }
     std::process::exit(1);

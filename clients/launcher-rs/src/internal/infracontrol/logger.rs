@@ -2,7 +2,7 @@ use std::io::Write as _;
 
 use chrono::{Local, SecondsFormat};
 
-use crate::internal::platform::go::quote;
+use crate::internal::platform::go::{self, quote};
 
 /// Writes daemon events to standard error in the `key=value` form of Go's
 /// `slog.TextHandler`, which `run/opscontrol.pid.log` readers already parse.
@@ -25,7 +25,7 @@ impl Logger {
 
 /// Go's logger drops write errors too: a closed log must not stop the daemon.
 fn write(line: &str) {
-    drop(std::io::stderr().lock().write_all(line.as_bytes()));
+    drop(go::stderr().write_all(line.as_bytes()));
 }
 
 pub fn format_line(level: &str, message: &str, fields: &[(&str, &str)]) -> String {

@@ -14,7 +14,7 @@ const TEXT: &str = "This is a command line tool.\n\n\
 
 pub(super) fn check() {
     if is_started_by_explorer() {
-        eprint!("{TEXT}");
+        super::print(TEXT);
         std::thread::sleep(Duration::from_secs(5));
         std::process::exit(1);
     }

@@ -316,7 +316,7 @@ impl Form {
         }
         if self.accessible {
             return self
-                .run_accessible(&mut io::stdout(), &mut Answers::terminal())
+                .run_accessible(&mut go::stdout(), &mut Answers::terminal())
                 .map_err(|err| Error::Failed(err.to_string()));
         }
         let result = Program::new(&mut *self, tea::Output::Stderr).run();
