@@ -28,7 +28,6 @@ from neo4j.exceptions import ClientError
 from decepticon.middleware.kg_internal import store as kg_store
 from decepticon.tools.contracts import slither
 from decepticon.tools.research import _state, chain
-from decepticon.tools.research import dedupe as research_dedupe
 from decepticon.tools.research import tools as research_tools
 from decepticon_core.types.kg import Edge, EdgeKind, KnowledgeGraph, Node, NodeKind
 from decepticon_core.utils.engagement_scope import (
@@ -50,8 +49,7 @@ _WRITE_REFUSED = (
 
 
 def _tool(name: str) -> Any:
-    modules = (research_tools, research_dedupe)
-    return next(getattr(module, name) for module in modules if hasattr(module, name))
+    return getattr(research_tools, name)
 
 
 # ── Fake backend ────────────────────────────────────────────────────────
