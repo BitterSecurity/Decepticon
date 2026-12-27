@@ -14,10 +14,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,id=quantum-agent-cargo-r
     --mount=type=cache,target=/app/runtime/quantum-agent/target,id=quantum-agent-release-target \
     cargo build --locked --release \
       --manifest-path runtime/quantum-agent/Cargo.toml \
-      --bin server --bin time_window_resume --bin decepticon-mcp \
+      --bin server --bin time_window_resume --bin decepticon-mcp --bin python_checkpoint_migrate \
     && install -Dm755 runtime/quantum-agent/target/release/server /out/decepticon-quantum-server \
     && install -Dm755 runtime/quantum-agent/target/release/time_window_resume /out/decepticon-time-window-resume \
-    && install -Dm755 runtime/quantum-agent/target/release/decepticon-mcp /out/decepticon-mcp
+    && install -Dm755 runtime/quantum-agent/target/release/decepticon-mcp /out/decepticon-mcp \
+    && install -Dm755 runtime/quantum-agent/target/release/python_checkpoint_migrate /out/python_checkpoint_migrate
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
@@ -29,6 +30,7 @@ RUN groupadd --gid 10001 decepticon \
 COPY --from=builder /out/decepticon-quantum-server /usr/local/bin/decepticon-quantum-server
 COPY --from=builder /out/decepticon-time-window-resume /usr/local/bin/decepticon-time-window-resume
 COPY --from=builder /out/decepticon-mcp /usr/local/bin/decepticon-mcp
+COPY --from=builder /out/python_checkpoint_migrate /usr/local/bin/python_checkpoint_migrate
 COPY packages/decepticon/decepticon/skills/ /app/skills/
 
 ENV PORT=2024

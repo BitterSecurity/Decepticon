@@ -66,5 +66,5 @@ def test_work_readback_and_desktop_expose_execution_content() -> None:
     assert "executionRecord" in work_api
     assert "TcpListener" not in desktop
     assert "langgraph" in compose
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHAGELOG.md").read_text(encoding="utf-8")
     assert "desktop Work execution-record" not in changelog

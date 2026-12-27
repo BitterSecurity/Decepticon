@@ -510,9 +510,21 @@ impl GraphStore for Neo4jGraphStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::sync::Mutex;
 
-    static ENV_LOCK: Mutex<()> = Mutex::const_new(());
+    fn run_without_neo4j(name: &str) {
+        let module = module_path!().split_once("::").expect("crate path").1;
+        let mut child = std::process::Command::new(std::env::current_exe().expect("test binary"));
+        child.args(["--exact", "--ignored", &format!("{module}::{name}")]);
+        for key in ["URI", "USER", "PASSWORD"] {
+            child.env_remove(format!("DECEPTICON_NEO4J_{key}"));
+        }
+        let output = child.output().expect("run child test");
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && text.contains("1 passed"),
+            "{text}"
+        );
+    }
 
     fn node(id: &str, kind: &str, label: &str, props: Value) -> FindingNode {
         FindingNode {
@@ -671,32 +683,17 @@ mod tests {
         );
     }
 
+    #[test]
+    fn unset_neo4j_env_raises_config_error() {
+        run_without_neo4j("unset_neo4j_env_without_settings");
+    }
+
     #[tokio::test]
-    async fn unset_neo4j_env_raises_config_error() {
-        let _guard = ENV_LOCK.lock().await;
-        let keys = [
-            "DECEPTICON_NEO4J_URI",
-            "DECEPTICON_NEO4J_USER",
-            "DECEPTICON_NEO4J_PASSWORD",
-        ];
-        let saved: Vec<_> = keys
-            .iter()
-            .map(|key| (*key, std::env::var(key).ok()))
-            .collect();
-        for key in keys {
-            unsafe { std::env::remove_var(key) };
-        }
+    #[ignore = "run by unset_neo4j_env_raises_config_error in a child process"]
+    async fn unset_neo4j_env_without_settings() {
         let error = run_tool(Map::new(), json!({}), Arc::new(Neo4jGraphStore::default()))
             .await
             .expect_err("unset neo4j");
-        for (key, value) in saved {
-            unsafe {
-                match value {
-                    Some(value) => std::env::set_var(key, value),
-                    None => std::env::remove_var(key),
-                }
-            }
-        }
         let Fail::Py(kind, message) = error else {
             panic!("expected python fail");
         };
@@ -833,30 +830,15 @@ mod tests {
         }
     }
 
+    #[test]
+    fn unset_neo4j_tool_invoke_raises_config_error() {
+        run_without_neo4j("unset_neo4j_tool_invoke_without_settings");
+    }
+
     #[tokio::test]
-    async fn unset_neo4j_tool_invoke_raises_config_error() {
-        let _guard = ENV_LOCK.lock().await;
-        let keys = [
-            "DECEPTICON_NEO4J_URI",
-            "DECEPTICON_NEO4J_USER",
-            "DECEPTICON_NEO4J_PASSWORD",
-        ];
-        let saved: Vec<_> = keys
-            .iter()
-            .map(|key| (*key, std::env::var(key).ok()))
-            .collect();
-        for key in keys {
-            unsafe { std::env::remove_var(key) };
-        }
+    #[ignore = "run by unset_neo4j_tool_invoke_raises_config_error in a child process"]
+    async fn unset_neo4j_tool_invoke_without_settings() {
         let result = invoke_live("dedupe-empty", json!({})).await;
-        for (key, value) in saved {
-            unsafe {
-                match value {
-                    Some(value) => std::env::set_var(key, value),
-                    None => std::env::remove_var(key),
-                }
-            }
-        }
         let text = result.expect_err("unset neo4j invoke");
         assert!(text.contains("KGStoreConfigError"), "{text}");
         assert!(

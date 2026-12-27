@@ -23,8 +23,9 @@ deletion is a separate approval.
 
 ## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
 
-- The CLI, TUI, MCP, and desktop are all thin clients. The core is a single
-  Rust backend, and the agent framework is the Quantum Agent.
+- The CLI, TUI, MCP, and desktop are independent clients that retain their
+  current implementation stacks. They consume one Rust backend's API, events,
+  state, and errors. Quantum Agent owns agent execution.
 - The default deployment stays a Docker image that replaces today's LangGraph
   container; the same binary can also be built natively. The desktop connects
   to that backend.
@@ -63,10 +64,11 @@ deletion is a separate approval.
   event parity with the TUI is recorded in
   [desktop-event-parity.md](desktop-event-parity.md).
 - **A3 Porting units.** Required: graphs, tools, middleware, and the optional
-  Blue autobot. MCP, diagnostics, a headless CLI, and the skill-knowledge
-  service must still work after the switch. Port those units when the switch
-  needs them, including when leaving them unported would force a Python
-  install onto the desktop. Do not gate those ports on a measured win.
+  Blue autobot. MCP, diagnostics, the existing CLI and TUI, and the
+  skill-knowledge service must still work after the switch. Port backend and
+  embedded-engine units when the execution path, deployment, compatibility,
+  or operating benefit calls for Rust. Client rewrites are not a gate.
+  Do not gate required ports on a measured win.
   Equivalence is proven by
   byte-identical prompts/schemas across the scenario corpus. Use a
   record / port-per-unit / diff / gate workflow and do not mark a unit done
@@ -80,8 +82,10 @@ deletion is a separate approval.
   readable and exportable). The desktop onboarding and the CLI offer the same
   choice. No data loss; the migration is verified against past and new sessions,
   interrupt recovery, and rollback.
-- **A5 Switch.** Preview with `v3.0.0-rc.N`, then replace the default image with
-  Rust in `v3.0.0`. The default is not switched until every gate passes:
+- **A5 Distribution cutover.** Source Compose already selects the Quantum
+  server, while published v2.2.2 still installs Python LangGraph. Qualify
+  `v3.0.0-rc.N` using the actual versioned images, Compose, and installer.
+  Do not claim that the OSS distribution switched until every gate passes:
   required A3 units complete, equivalence verified, the A4 migration verified,
   CLI, TUI, MCP, and remaining supported features work, the default path does
   not fall back to another runtime, and independent review plus required CI

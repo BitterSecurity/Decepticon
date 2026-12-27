@@ -6,6 +6,9 @@ pub mod bhce_status;
 #[path = "bhce_cypher.rs"]
 pub mod bhce_cypher;
 
+#[cfg(test)]
+pub(super) static BHCE_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 use std::path::{Component, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};

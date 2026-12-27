@@ -58,11 +58,7 @@ fn migrate(ctx: &Ctx, store: Store) -> Result<()> {
     let source = store.into_directory(&ctx.home)?;
     let program = program()?;
     let target = target::prepare(ctx)?;
-    let args = [
-        "migrate",
-        &source.to_string_lossy(),
-        target.database.as_str(),
-    ];
+    let args = ["migrate", &source.to_string_lossy(), &target];
     // Away from the store, which must not become the program's own state.
     let output = Command::new(program.to_string_lossy(), &args)
         .dir(std::env::temp_dir())
@@ -78,9 +74,6 @@ fn migrate(ctx: &Ctx, store: Store) -> Result<()> {
     let mut message = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if message.is_empty() {
         message = failure.to_string();
-    }
-    if let Err(failure) = target.roll_back() {
-        message += &format!("; rollback: {failure}");
     }
     Err(Error::new(format!("{PROGRAM}: {message}")))
 }

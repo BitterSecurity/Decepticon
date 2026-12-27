@@ -150,7 +150,7 @@ fn a_store_in_a_volume_is_found_and_copied_out() {
 /// `p@ss/word`, and a `litellm` database. `DECEPTICON_TEST_POSTGRES_PORT` names it.
 #[cfg(unix)]
 #[test]
-fn a_real_database_is_filled_cleared_or_left_alone() {
+fn a_real_database_is_only_filled_when_it_is_new() {
     use crate::internal::postgres::Connection;
     let Ok(port) = std::env::var("DECEPTICON_TEST_POSTGRES_PORT") else {
         eprintln!("skipped: set DECEPTICON_TEST_POSTGRES_PORT to run the live copy test");
@@ -192,26 +192,14 @@ fn a_real_database_is_filled_cleared_or_left_alone() {
         "python_checkpoint_migrate: {}\nbroken",
         std::env::temp_dir().canonicalize().unwrap().display()
     );
-    assert_eq!(copy(&failing), Err(broken.clone()));
-    assert_eq!(has_table("copied"), None);
+    assert_eq!(copy(&failing), Err(broken));
+    // The database stays: others may have written to it meanwhile.
+    assert_eq!(has_table("copied"), Some(true));
+    run("litellm", "DROP DATABASE decepticon_quantum");
     assert_eq!(copy(filling), Ok(()));
     assert_eq!(has_table("copied"), Some(true));
 
-    let unused = "CREATE TABLE leftover (id int); CREATE TABLE x_migrations (id int); INSERT INTO x_migrations VALUES (1)";
-    run("decepticon_quantum", unused);
-    assert_eq!(copy(&failing), Err(broken));
-    assert_eq!(has_table("leftover"), Some(false));
-    assert_eq!(has_table("copied"), Some(false));
-
-    run(
-        "decepticon_quantum",
-        "CREATE TABLE threads (id int); INSERT INTO threads VALUES (1)",
-    );
-    let used = "decepticon_quantum already has data; originals were left unchanged";
-    assert_eq!(copy(filling), Err(used.to_string()));
-    let session = connect("decepticon_quantum").unwrap();
-    let shared = "decepticon_quantum has another session; originals were left unchanged";
-    assert_eq!(copy(filling), Err(shared.to_string()));
-    drop(session);
-    assert_eq!(has_table("threads"), Some(true));
+    let exists = "decepticon_quantum already exists; migration requires a new target database";
+    assert_eq!(copy(filling), Err(exists.to_string()));
+    assert_eq!(has_table("copied"), Some(true));
 }

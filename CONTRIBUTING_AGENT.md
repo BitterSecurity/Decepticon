@@ -247,13 +247,13 @@ catching them yourself first.
 
 ---
 
-## 5. Do not touch the changelog
+## 5. Record each PR in the changelog
 
-Agents **MUST NOT** create, stage, or modify `CHANGELOG.md` in feature PRs. The
-changelog is generated from merged PRs by `scripts/changelog/sync.py` in a
-dedicated sync or release PR. A feature PR that edits
-`CHANGELOG.md` by hand is out of policy; remove the change before opening or
-updating the PR. Maintainers apply the `skip-changelog` label to opt a PR out.
+Agents add a concise Proposed entry with its PR link under Unreleased in the
+single root `CHAGELOG.md` for feature, fix, documentation and maintenance PRs.
+The protected `scripts/changelog/sync.py` review batch corrects merged status
+and fills missing merged entries. Preserve all prior history and never create
+another root changelog.
 
 ---
 

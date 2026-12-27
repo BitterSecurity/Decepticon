@@ -364,8 +364,9 @@ work, while the other work remains inaccessible through that result ID.
 
 ## Migration and delivery order
 
-Each unit is a distinct PR with a local verification record. Generate root
-`CHANGELOG.md` Unreleased entries in a separate sync PR after merge. Keep the
+Each unit is a distinct PR with a local verification record and a Proposed
+entry in root `CHAGELOG.md`. A separate sync PR corrects merged status and
+fills missed entries. Keep the
 desktop and Quantum service preview PRs #1365 and #1368 as previews until their
 authority, durability and package gates pass. The Rust work identity and local
 work service portions of stages 1–2 have merged through #1480 and #1481; the

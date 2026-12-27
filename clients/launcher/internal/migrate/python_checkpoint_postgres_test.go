@@ -1,0 +1,139 @@
+package migrate
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+func TestPythonCheckpointFailurePreservesTargetAndSource(t *testing.T) {
+	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {
+		t.Skip("set DECEPTICON_DATA_GUARD_ISOLATED=YES for disposable Postgres")
+	}
+	out, err := exec.Command("docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432",
+		"-e", "POSTGRES_USER=decepticon", "-e", "POSTGRES_PASSWORD=synthetic-only",
+		"-e", "POSTGRES_DB=litellm", "postgres:16-alpine").CombinedOutput()
+	if err != nil {
+		t.Fatalf("start test Postgres: %v: %s", err, out)
+	}
+	id := strings.TrimSpace(string(out))
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", id).Run() })
+	out, err = exec.Command("docker", "port", id, "5432/tcp").CombinedOutput()
+	if err != nil {
+		t.Fatalf("read test Postgres port: %v: %s", err, out)
+	}
+	_, port, err := net.SplitHostPort(strings.TrimSpace(string(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Ctx{Home: t.TempDir(), Env: map[string]string{
+		"POSTGRES_PORT": port, "POSTGRES_PASSWORD": "synthetic-only",
+	}}
+	adminURI, targetURI, err := quantumURIs(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for !postgresReady(adminURI) {
+		if time.Now().After(deadline) {
+			t.Fatal("test Postgres did not become ready")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	source := seedPythonStore(t, c.Home)
+	before := map[string]string{}
+	for _, name := range []string{pythonStoreOpsFile, ".langgraph_checkpoint.1.pckl"} {
+		data, err := os.ReadFile(filepath.Join(source, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[name] = string(data)
+	}
+	ready := filepath.Join(c.Home, "ready")
+	proceed := filepath.Join(c.Home, "proceed")
+	bin := filepath.Join(c.Home, "fail-migration")
+	script := fmt.Sprintf("#!/bin/sh\ntouch %q\nwhile [ ! -f %q ]; do sleep 0.1; done\nexit 4\n", ready, proceed)
+	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(pythonCheckpointBinEnv, bin)
+	done := make(chan error, 1)
+	go func() { done <- migratePythonCheckpointsLive(c, source) }()
+	finished := false
+	defer func() {
+		_ = os.WriteFile(proceed, nil, 0o600)
+		if !finished {
+			<-done
+		}
+	}()
+	deadline = time.Now().Add(10 * time.Second)
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("migrator did not start")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	ctx := context.Background()
+	target, err := pgx.Connect(ctx, targetURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.Exec(ctx, "CREATE TABLE public.concurrent_record (id integer PRIMARY KEY)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.Exec(ctx, "INSERT INTO public.concurrent_record VALUES (7)"); err != nil {
+		t.Fatal(err)
+	}
+	target.Close(ctx)
+	if err := os.WriteFile(proceed, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err == nil {
+		t.Error("failed migration reported success")
+	}
+	finished = true
+	if _, err := prepareQuantumTarget(c); err == nil {
+		t.Error("retry accepted existing target")
+	}
+	target, err = pgx.Connect(ctx, targetURI)
+	if err != nil {
+		t.Fatalf("failed migration removed target database: %v", err)
+	}
+	var idValue int
+	if err := target.QueryRow(ctx, "SELECT id FROM public.concurrent_record").Scan(&idValue); err != nil || idValue != 7 {
+		t.Errorf("concurrent record after failure: id=%d err=%v", idValue, err)
+	}
+	for name, original := range before {
+		after, err := os.ReadFile(filepath.Join(source, name))
+		if err != nil || string(after) != original {
+			t.Errorf("source %s changed after failure: %v", name, err)
+		}
+	}
+	if _, err := target.Exec(ctx, "DELETE FROM public.concurrent_record"); err != nil {
+		t.Fatal(err)
+	}
+	target.Close(ctx)
+	if _, err := prepareQuantumTarget(c); err == nil {
+		t.Error("existing database with an empty table was accepted")
+	}
+	target, err = pgx.Connect(ctx, targetURI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close(ctx)
+	var exists bool
+	if err := target.QueryRow(ctx, "SELECT to_regclass('public.concurrent_record') IS NOT NULL").Scan(&exists); err != nil || !exists {
+		t.Errorf("existing empty table was deleted: exists=%v err=%v", exists, err)
+	}
+}

@@ -66,5 +66,5 @@ def test_quantum_preview_mounts_dc_v1_and_default_compose_starts_quantum() -> No
     assert "langgraph dev" not in compose
     assert "containers/quantum-agent.Dockerfile" in compose
     assert "decepticon-quantum-server" in quantum_compose
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHAGELOG.md").read_text(encoding="utf-8")
     assert "`/dc/v1` first server stage" not in changelog

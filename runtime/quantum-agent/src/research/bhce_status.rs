@@ -204,7 +204,7 @@ pub fn tool() -> ToolRef {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use std::sync::{Arc, Mutex};
 
     use axum::{
@@ -221,17 +221,16 @@ pub(crate) mod tests {
     use crate::roles;
     use crate::{AgentBuild, build_agent};
 
-    /// `bhce_cypher` tests use this guard too, because they set the same variables.
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-    pub(crate) struct EnvGuard {
+    struct EnvGuard {
         keys: Vec<(&'static str, Option<String>)>,
         _lock: std::sync::MutexGuard<'static, ()>,
     }
 
     impl EnvGuard {
-        pub(crate) fn lock() -> Self {
-            let lock = ENV_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
+        fn lock() -> Self {
+            let lock = super::super::BHCE_ENV_LOCK
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
             let keys = [
                 "BHCE_URL",
                 "BHCE_TOKEN_ID",
@@ -244,11 +243,11 @@ pub(crate) mod tests {
             Self { keys, _lock: lock }
         }
 
-        pub(crate) fn set(&self, key: &str, value: &str) {
+        fn set(&self, key: &str, value: &str) {
             unsafe { std::env::set_var(key, value) };
         }
 
-        pub(crate) fn clear(&self, key: &str) {
+        fn clear(&self, key: &str) {
             unsafe { std::env::remove_var(key) };
         }
     }

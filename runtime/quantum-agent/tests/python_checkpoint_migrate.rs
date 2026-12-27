@@ -1,6 +1,8 @@
 //! CLI behavior of python_checkpoint_migrate that does not need Postgres.
 
 use std::fs;
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -85,4 +87,62 @@ fn migrate_refuses_a_live_writer_cwd() {
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("SOURCE is live"), "{stderr}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn migrate_refuses_unsupported_thread_before_writing_target() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let source = dir.path().join("source");
+    let fixture = r#"
+import pickle, sys
+from pathlib import Path
+root = Path(sys.argv[1]); root.mkdir()
+record = {'thread_id': 'synthetic-busy', 'status': 'busy',
+          'created_at': '2026-12-27T00:00:00+00:00',
+          'updated_at': '2026-12-27T00:00:00+00:00',
+          'state_updated_at': '2026-12-27T00:00:00+00:00',
+          'metadata': {}, 'config': {}, 'values': {},
+          'interrupts': {}, 'error': None}
+for name, data in {'.langgraph_ops.pckl': {'threads': [record]},
+                   '.langgraph_checkpoint.1.pckl': {},
+                   '.langgraph_checkpoint.2.pckl': {},
+                   '.langgraph_checkpoint.3.pckl': {}}.items():
+    (root / name).write_bytes(pickle.dumps(data))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", fixture, source.to_str().unwrap()])
+            .status()
+            .expect("write synthetic pickle store")
+            .success()
+    );
+    let before = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
+    let bin_dir = dir.path().join("bin");
+    fs::create_dir(&bin_dir).unwrap();
+    let psql = bin_dir.join("psql");
+    fs::write(
+        &psql,
+        "#!/bin/sh\ncase \"$*\" in *pg_stat_activity*) echo 0;; esac\n",
+    )
+    .unwrap();
+    fs::set_permissions(&psql, fs::Permissions::from_mode(0o700)).unwrap();
+    let path = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap());
+    let output = Command::new(binary())
+        .args([
+            "migrate",
+            source.to_str().unwrap(),
+            "postgresql://synthetic@127.0.0.1:1/unused",
+        ])
+        .env("PATH", path)
+        .output()
+        .expect("run migrator");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("unsupported thread"), "{stderr}");
+    assert!(!stderr.contains("synthetic-busy"), "{stderr}");
+    assert_eq!(
+        fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
+        before
+    );
 }

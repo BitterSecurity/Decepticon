@@ -1,19 +1,23 @@
 # Versioned change tracking
 
+For PR and issue work, inspect the full diff, discussion, review comments, and
+verification evidence. Trace the root cause before declaring a fix complete.
+
 The user reported GitHub Actions account billing/spending limits and requires
 local verification. Run applicable checks locally and record actual results and
 limitations. Inspect exact-head hosted checks when available; claim CI success
 only when it actually ran. Open qualified PRs ready for review and preserve
 repository protections.
 
-Do not hand-edit `CHANGELOG.md` in feature, fix, documentation or maintenance
-PRs. Run `python3 scripts/changelog/sync.py` in a dedicated changelog sync or
-release worktree to generate Unreleased entries from merged PR metadata. The
-sync PR follows ordinary review and branch protections. Preserve the single
-root history in `CHANGELOG.md`; do not create another changelog file. On release, move
-entries into a dated section using the actual version or immutable release
-identifier. Do not invent dates, bump unrelated versions or edit another dirty
-worktree. SaaS releases and OSS package versions are independent.
+For every production, OSS, documentation or maintenance PR, add a concise
+Proposed entry with its PR link under Unreleased in the single root
+`CHAGELOG.md` before updating the PR. Preserve its history. After merge,
+`python3 scripts/changelog/sync.py` corrects Proposed to Merged and fills any
+missing merged entries in a dedicated sync worktree and protected PR. On actual
+release, move included entries into a dated section using the real version or
+immutable release identifier. Do not invent dates, bump unrelated versions or
+edit another dirty worktree. SaaS releases and OSS package versions are
+independent.
 
 For each task, fetch and confirm the latest remote main, then create a separate
 task branch/worktree from it. Preserve other dirty worktrees. After confirming

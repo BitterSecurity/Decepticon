@@ -4,9 +4,10 @@ For agents, skills, business workflows and client adapters, start with the
 [current extension contract](design/extension-contract.md).
 
 For version selection, local product gates, publication, update channels and
-recovery, follow the [OSS release policy](../RELEASE.md). Do not edit the root
-[CHANGELOG.md](../CHANGELOG.md) by hand. The daily workflow prepares a batch
-for one protected sync PR; it never pushes directly to `main`.
+recovery, follow the [OSS release policy](../RELEASE.md). Add a Proposed entry
+with the PR link to the root [CHAGELOG.md](../CHAGELOG.md). The daily workflow
+prepares a correction and missing-entry batch for one protected sync PR; it
+never pushes directly to `main`.
 
 Contributions are welcome — whether you're a security researcher, AI engineer, or someone who cares about making defense better through offense.
 
