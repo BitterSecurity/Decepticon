@@ -347,9 +347,10 @@ mod tests {
                 .iter()
                 .map(|tool| tool.name().to_string())
                 .collect();
-            assert!(
-                !names.iter().any(|attached| attached == "report_executive"),
-                "{role} attached report_executive"
+            assert_eq!(
+                names.iter().any(|attached| attached == "report_executive"),
+                role == "analyst",
+                "{role} report_executive attachment"
             );
         }
     }

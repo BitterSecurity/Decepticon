@@ -262,9 +262,10 @@ mod tests {
                 .iter()
                 .map(|tool| tool.name().to_string())
                 .collect();
-            assert!(
-                !names.iter().any(|attached| attached == "report_timeline"),
-                "{role} attached report_timeline"
+            assert_eq!(
+                names.iter().any(|attached| attached == "report_timeline"),
+                role == "analyst",
+                "{role} report_timeline attachment"
             );
         }
     }

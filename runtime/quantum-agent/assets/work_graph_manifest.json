@@ -2,7 +2,7 @@
   "graph_id": "decepticon-work-v1",
   "state_contract_version": "sha256:2b8ac5853fed3fb00eb375dff22d9da2b0e931a8c448aca77fafa8fd705fd996",
   "prompt_revision": "sha256:0d00e748acc62d3000880d4092fd87879fb9aa153c8d91763e4f1b637cd3590c",
-  "tool_contract_revision": "sha256:3ea6f6a05a69241190167eea607698b00f1ad7955077848b4f75cbbd482fe537",
+  "tool_contract_revision": "sha256:8d201ab6b4e86e6d320c66e61f204f82a86450c66db2cfae7f9c81c2da424f44",
   "middleware_revision": "sha256:46411271adf0ab0ff15b5a0a0a604cbe30ca82efa2202e882a2224547caf0beb",
   "role_roster_revision": "sha256:b9538603c184763245da269ec5dc189ad07aeb558cb220ed946b57774df9c39a",
   "quantum_api_contract_version": "0.0.1@sha256:df6f3c4ca38f15604e8d5dae1e0fcd3905dd762f392e2133f5a6fd079595f604",
