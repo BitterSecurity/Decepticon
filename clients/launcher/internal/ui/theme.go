@@ -186,11 +186,13 @@ func DecepticonTheme(isDark bool) *huh.Styles {
 		// picker's selected row (internal/engagement/picker.go) and reads in
 		// both ramps and on either real canvas.
 		field.SelectedOption = field.SelectedOption.Foreground(lipgloss.Color(focus)).Background(lipgloss.Color(raised)).Bold(true)
-		field.UnselectedOption = field.UnselectedOption.Foreground(lipgloss.Color(text))
-		field.SelectedPrefix = field.SelectedPrefix.Foreground(lipgloss.Color(focus))
-		field.UnselectedPrefix = field.UnselectedPrefix.Foreground(lipgloss.Color(muted))
-		field.SelectSelector = field.SelectSelector.Foreground(lipgloss.Color(focus))
-		field.MultiSelectSelector = field.MultiSelectSelector.Foreground(lipgloss.Color(focus))
+		// MultiSelect paints an unchecked cursor row with UnselectedOption.
+		// Huh resets SGR after that text, so the option needs its own fill.
+		field.UnselectedOption = field.UnselectedOption.Foreground(lipgloss.Color(text)).Background(lipgloss.Color(surface))
+		field.SelectedPrefix = field.SelectedPrefix.Foreground(lipgloss.Color(focus)).Background(lipgloss.Color(raised))
+		field.UnselectedPrefix = field.UnselectedPrefix.Foreground(lipgloss.Color(muted)).Background(lipgloss.Color(surface))
+		field.SelectSelector = field.SelectSelector.Foreground(lipgloss.Color(focus)).Background(lipgloss.Color(surface))
+		field.MultiSelectSelector = field.MultiSelectSelector.Foreground(lipgloss.Color(focus)).Background(lipgloss.Color(surface))
 		field.ErrorIndicator = field.ErrorIndicator.Foreground(lipgloss.Color(focus)).Bold(true)
 		field.ErrorMessage = field.ErrorMessage.Foreground(lipgloss.Color(focus)).Bold(true)
 		field.TextInput.Text = field.TextInput.Text.Foreground(lipgloss.Color(text)).Background(lipgloss.Color(surface))
@@ -215,6 +217,32 @@ func DecepticonTheme(isDark bool) *huh.Styles {
 	return t
 }
 
+// detectDarkBackground is swapped in tests. Huh v2 Form.Run never requests
+// the terminal background, so standalone forms always call Theme(false).
+var detectDarkBackground = queryTerminalDarkBackground
+
+func queryTerminalDarkBackground() bool {
+	stdin := os.Stdin
+	if !term.IsTerminal(int(stdin.Fd())) {
+		return false
+	}
+	if term.IsTerminal(int(os.Stderr.Fd())) {
+		return lipgloss.HasDarkBackground(stdin, os.Stderr)
+	}
+	if term.IsTerminal(int(os.Stdout.Fd())) {
+		return lipgloss.HasDarkBackground(stdin, os.Stdout)
+	}
+	return false
+}
+
+// FormTheme pins DecepticonTheme to the canvas queried before Huh owns the TTY.
+func FormTheme() huh.Theme {
+	isDark := detectDarkBackground()
+	return huh.ThemeFunc(func(bool) *huh.Styles {
+		return DecepticonTheme(isDark)
+	})
+}
+
 func Println(args ...any) { fmt.Fprintln(NeutralWriter{Writer: os.Stdout}, args...) }
 func Printf(format string, args ...any) {
 	fmt.Fprintf(NeutralWriter{Writer: os.Stdout}, format, args...)
@@ -222,5 +250,5 @@ func Printf(format string, args ...any) {
 
 // RunField keeps startup/update/consent prompts on the same theme as onboarding.
 func RunField(field huh.Field) error {
-	return huh.NewForm(huh.NewGroup(field)).WithTheme(huh.ThemeFunc(DecepticonTheme)).Run()
+	return huh.NewForm(huh.NewGroup(field)).WithTheme(FormTheme()).Run()
 }

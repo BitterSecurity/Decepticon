@@ -72,6 +72,93 @@ def test_redact_recurses_into_nested():
     assert out["outer"]["name"] == "y"
 
 
+_REDACTION_CASES = json.loads(
+    (
+        Path(__file__).parents[5] / "runtime/quantum-agent/fixtures/hitl_redaction_cases.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", _REDACTION_CASES, ids=lambda case: case["name"])
+def test_redaction_matches_the_cases_shared_with_rust(case: dict):
+    assert _redact(case["args"]) == case["redacted"]
+
+
+@pytest.mark.parametrize("token", ["AKIA" + "A1" * 8, "ghp_" + "a1" * 18, "sk-" + "a1" * 12])
+def test_redact_masks_self_identifying_tokens(token: str):
+    # Assembled above so the source holds no token-shaped literal.
+    assert _redact(f"echo {token} x") == "echo ***REDACTED*** x"
+
+
+@pytest.mark.parametrize("unit", ["a", "a:", "-", " -p", "mysql ", "token", "'", '\\"', "pass_"])
+def test_redaction_of_a_large_command_is_not_quadratic(unit: str):
+    started = time.monotonic()
+    _redact({"command": unit * (200_000 // len(unit))})
+    assert time.monotonic() - started < 10
+
+
+def _default_bash_middleware(tmp_path: Path) -> HITLApprovalMiddleware:
+    from decepticon.middleware.hitl import DEFAULT_HIGH_IMPACT_POLICY
+
+    return HITLApprovalMiddleware(
+        policy=DEFAULT_HIGH_IMPACT_POLICY,
+        transport=FileBackedApprovalTransport(tmp_path / "r.jsonl", tmp_path / "d.jsonl"),
+    )
+
+
+def _assert_audit_record(tmp_path: Path) -> None:
+    (line,) = (tmp_path / "r.jsonl").read_text(encoding="utf-8").splitlines()
+    record = json.loads(line)
+    assert record["kind"] == "approval_audit"
+    assert record["matched_rule"]["audit_only"] is True
+    assert record["tool_args_redacted"] == {"command": "mysql -p***REDACTED*** -h db"}
+
+
+def test_default_bash_rule_records_and_runs_without_waiting(tmp_path: Path, monkeypatch):
+    mw = _default_bash_middleware(tmp_path)
+    monkeypatch.setattr(
+        FileBackedApprovalTransport,
+        "wait_for_decision",
+        lambda *_: pytest.fail("an audit-only rule must not wait for a decision"),
+    )
+    seen: list[dict] = []
+
+    def handler(req):
+        seen.append(req.tool_call["args"])
+        return _allow_handler(_Req("bash", {}))
+
+    args = {"command": "mysql -pHunter2 -h db"}
+    assert mw.wrap_tool_call(_real_request("bash", args), handler).content == "executed"
+    assert seen == [args]
+    _assert_audit_record(tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_default_bash_rule_does_not_wait_on_the_async_path(tmp_path: Path, monkeypatch):
+    mw = _default_bash_middleware(tmp_path)
+    monkeypatch.setattr(
+        FileBackedApprovalTransport,
+        "wait_for_decision",
+        lambda *_: pytest.fail("an audit-only rule must not wait for a decision"),
+    )
+
+    async def handler(_req):
+        return _allow_handler(_Req("bash", {}))
+
+    request = _real_request("bash", {"command": "mysql -pHunter2 -h db"})
+    assert (await mw.awrap_tool_call(request, handler)).content == "executed"
+    _assert_audit_record(tmp_path)
+
+
+def test_audit_records_are_not_pending_approvals():
+    t = InProcessApprovalTransport()
+    mw = HITLApprovalMiddleware(
+        policy=[ApprovalPolicyRule(tool_pattern=r"^bash$", audit_only=True)], transport=t
+    )
+    assert mw.wrap_tool_call(_Req("bash", {}), _allow_handler).content == "executed"
+    assert t.pending() == []
+
+
 def test_inprocess_transport_roundtrip():
     t = InProcessApprovalTransport()
     req = ApprovalRequest(

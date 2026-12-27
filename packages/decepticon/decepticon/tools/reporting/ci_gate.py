@@ -5,7 +5,7 @@ threshold and produce appropriate exit codes for pipeline blocking.
 
 Exit codes:
   0 = clean (no findings above threshold)
-  1 = fatal error
+  1 = the gate could not be evaluated (unreadable finding, invalid threshold)
   2 = vulnerabilities found above threshold
 """
 
@@ -37,19 +37,34 @@ def _workspace() -> Path:
     return Path(os.environ.get("DECEPTICON_WORKSPACE_PATH", "/workspace"))
 
 
-def _load_findings() -> list[dict]:
+def _load_findings() -> tuple[list[dict], list[str]]:
+    """Return the live findings and one error per finding that could not be read.
+
+    An unreadable finding has an unknown severity, so callers must not treat it
+    as absent.
+    """
     d = _workspace() / "findings"
     if not d.exists():
-        return []
-    findings = []
-    for p in sorted(d.glob("vuln-*.json")):
+        return [], []
+    try:
+        # iterdir, not glob: glob hides a directory that cannot be listed.
+        paths = sorted(
+            p for p in d.iterdir() if p.name.startswith("vuln-") and p.name.endswith(".json")
+        )
+    except OSError:
+        return [], ["findings directory could not be read"]
+    findings: list[dict] = []
+    errors: list[str] = []
+    for p in paths:
         try:
             f = json.loads(p.read_text("utf-8"))
-            if not f.get("deleted"):
-                findings.append(f)
-        except Exception:
-            pass
-    return findings
+        except (OSError, ValueError, RecursionError):
+            f = None
+        if not isinstance(f, dict):
+            errors.append(f"unreadable finding: {p.name}")
+        elif not f.get("deleted"):
+            findings.append(f)
+    return findings, errors
 
 
 @tool
@@ -65,11 +80,13 @@ def ci_evaluate(fail_on: str = "high") -> str:
                  Unknown severities always trigger.
 
     Returns:
-        JSON with exit_code (0=clean, 2=fail), findings above threshold,
-        and severity breakdown.
+        JSON with exit_code (0=clean, 1=could not evaluate, 2=fail),
+        findings above threshold, severity breakdown, and errors.
     """
     threshold_rank = _severity_rank(fail_on)
-    findings = _load_findings()
+    findings, errors = _load_findings()
+    if threshold_rank == len(SEVERITY_ORDER):
+        errors.insert(0, f"invalid fail_on: expected one of {', '.join(SEVERITY_ORDER)}")
 
     severity_counts: dict[str, int] = {}
     above_threshold: list[dict] = []
@@ -87,7 +104,18 @@ def ci_evaluate(fail_on: str = "high") -> str:
                 }
             )
 
-    exit_code = 2 if above_threshold else 0
+    if errors:
+        exit_code = 1
+        verdict = "ERROR"
+    elif above_threshold:
+        exit_code = 2
+        verdict = "FAIL"
+    else:
+        exit_code = 0
+        verdict = "PASS"
+    summary = f"{verdict}: {len(above_threshold)} finding(s) at or above '{fail_on}' severity"
+    if errors:
+        summary += f"; gate could not be evaluated ({len(errors)} error(s))"
 
     return _json(
         {
@@ -99,7 +127,8 @@ def ci_evaluate(fail_on: str = "high") -> str:
             "above_threshold": len(above_threshold),
             "severity_counts": severity_counts,
             "blocking_findings": above_threshold,
-            "summary": f"{'PASS' if exit_code == 0 else 'FAIL'}: {len(above_threshold)} finding(s) at or above '{fail_on}' severity",
+            "errors": errors,
+            "summary": summary,
         }
     )
 
@@ -107,7 +136,7 @@ def ci_evaluate(fail_on: str = "high") -> str:
 @tool
 def ci_summary() -> str:
     """Generate a compact CI-friendly summary of scan results."""
-    findings = _load_findings()
+    findings, errors = _load_findings()
     severity_counts: dict[str, int] = {}
     for f in findings:
         sev = f.get("severity", "unknown")
@@ -132,6 +161,7 @@ def ci_summary() -> str:
             "high": severity_counts.get("high", 0),
             "medium": severity_counts.get("medium", 0),
             "low": severity_counts.get("low", 0),
+            "errors": errors,
         }
     )
 

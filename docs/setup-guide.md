@@ -237,7 +237,7 @@ make dogfood
 ### Verify Installation
 
 ```bash
-decepticon version
+decepticon --version
 ```
 
 ---
@@ -816,7 +816,7 @@ make install
 Verify:
 
 ```bash
-decepticon version
+decepticon --version
 ```
 
 ### Step 2: Run the Setup Wizard
