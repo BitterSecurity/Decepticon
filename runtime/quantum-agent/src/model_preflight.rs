@@ -106,6 +106,7 @@ impl Local {
     /// The names of the models that the server at `base` has loaded.
     async fn loaded(&self, base: &str, env: &[(String, String)]) -> Result<Vec<String>, Fail> {
         let options = Options {
+            connect_timeout: TIMEOUT,
             timeout: TIMEOUT,
             verify: true,
             follow_redirects: false,
