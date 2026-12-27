@@ -32,11 +32,12 @@ the gate. When enabled, the factory builds the middleware with
 `DECEPTICON_ENGAGEMENT_ID` (default `default-engagement`), and the
 agent's role as `agent_name`.
 
-With `transport=None`, the middleware resolves a transport **per
+With `transport=None`, the Python middleware resolves a transport **per
 request** from `state["workspace_path"]` (falling back to
-`DECEPTICON_WORKSPACE_PATH`, then `/workspace`). The request's
-`engagement_name` state also takes precedence over the build-time
-`DECEPTICON_ENGAGEMENT_ID` fallback. The resolved transport is
+`DECEPTICON_WORKSPACE_PATH`, then `/workspace`). On that Python path, the
+request's `engagement_name` state also takes precedence over the build-time
+`DECEPTICON_ENGAGEMENT_ID` fallback. Source Quantum `hitl.rs` writes the
+build-time `DECEPTICON_ENGAGEMENT_ID` value only. The resolved transport is
 a [`FileBackedApprovalTransport`](#transports) writing
 `<workspace>/approvals/requests.jsonl` and
 `<workspace>/approvals/decisions.jsonl` — a contract shared with the web

@@ -38,11 +38,12 @@ and
 
 `SAFETY_CRITICAL_SLOTS` lists the slots a plugin can only replace or
 disable when `DECEPTICON_ALLOW_SAFETY_OVERRIDES=1` is set: engagement
-context, RoE enforcement, untrusted-output, prompt-injection shield,
+context, time-window, untrusted-output, prompt-injection shield,
 sandbox notification, opscontrol notification, and HITL approval. That gate
-is on the Python package path. Source Quantum has no
-`DECEPTICON_ALLOW_SAFETY_OVERRIDES` reference. The gate exists so an
-accidentally installed plugin cannot silently subvert the safety story.
+is on the Python package path. Source Quantum `slot_contract.json` uses the
+same slot names and has no `DECEPTICON_ALLOW_SAFETY_OVERRIDES` reference.
+The gate exists so an accidentally installed plugin cannot silently subvert
+the safety story.
 `DECEPTICON_ALLOW_SAFETY_OVERRIDES` is documented in the
 [library-usage](../library-usage.md) and
 [plugin-author-guide](../plugin-author-guide.md) docs.

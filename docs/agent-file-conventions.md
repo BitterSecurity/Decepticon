@@ -74,8 +74,9 @@ middleware, not agents:
   `packages/decepticon/decepticon/middleware/event_logging.py`. The log records
   engagement start, agent turns, LLM/tool calls, findings, and OPPLAN updates.
   Failures here never break the agent.
-  Every RoE pass/refuse is stamped with `seq`, `hash`, `prev_hash`, `hmac`;
-  tampering with record N invalidates all later records.
+  Source Quantum writes `ts`, `type`, `payload`, and optional `agent`.
+  The HMAC chain with `prev_hash`, `hash`, and `hmac` is on the evidence
+  manifest in `runtime/quantum-agent/src/evidence.rs`, not on `events.jsonl`.
 
 ---
 
