@@ -527,6 +527,22 @@ func TestWriteVersion_NoPrefix(t *testing.T) {
 	}
 }
 
+func TestWriteVersion_ReplacesExistingMarker(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", dir)
+	path := filepath.Join(dir, ".version")
+	if err := os.WriteFile(path, []byte("2.2.2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteVersion("v3.0.0-rc"); err != nil {
+		t.Fatalf("WriteVersion over existing marker: %v", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "3.0.0-rc" {
+		t.Fatalf("updated marker = %q, error = %v", got, err)
+	}
+}
+
 func TestWriteVersion_RenameFailurePreservesPriorMarker(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".version")
