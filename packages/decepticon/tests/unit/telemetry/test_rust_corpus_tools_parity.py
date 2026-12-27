@@ -85,11 +85,11 @@ class _Server(ThreadingHTTPServer):
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server: _Server
-
     def _reply(self) -> None:
+        server = self.server
+        assert isinstance(server, _Server)
         length = int(self.headers.get("content-length", 0))
-        answer = self.server.answer(
+        answer = server.answer(
             {
                 "method": self.command,
                 "path": self.path,
@@ -101,14 +101,14 @@ class _Handler(BaseHTTPRequestHandler):
         body = answer.get("body", "").encode()
         self.send_response(answer.get("status", 200))
         if "location" in answer:
-            self.send_header("location", answer["location"].replace("{base}", self.server.base))
+            self.send_header("location", answer["location"].replace("{base}", server.base))
         self.send_header("content-length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
     do_GET = do_POST = do_PATCH = _reply
 
-    def log_message(self, *_: Any) -> None:
+    def log_message(self, format: str, *args: Any) -> None:
         pass
 
 

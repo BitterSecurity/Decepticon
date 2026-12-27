@@ -199,7 +199,7 @@ class _Service:
                 self.end_headers()
                 self.wfile.write(text.encode())
 
-            def log_message(self, *_: Any) -> None:
+            def log_message(self, format: str, *args: Any) -> None:
                 return
 
         self.server = HTTPServer(("127.0.0.1", 0), Handler)

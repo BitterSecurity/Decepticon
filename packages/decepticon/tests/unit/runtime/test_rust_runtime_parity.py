@@ -196,6 +196,7 @@ def _agent_runs() -> dict[str, Any]:
         path = Path(root, "rec.jsonl")
         recorder = recording.RecordingMiddleware(path=path)
         messages = _run_agent(recorder, _model_messages())
+        assert recorder._sink is not None
         recorder._sink.close()
         # Parallel tool calls finish in any order.
         lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
