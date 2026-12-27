@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use quantum_agent_harness::prelude::{Fail, ToolRef, tool_fn};
+use quantum_agent_harness::quantum_agent_llm::tool::ToolRuntime;
 use serde_json::{Map, Value, json};
 
 const TOOL_NAME: &str = "recon_wordlist_generate";
@@ -454,14 +455,15 @@ pub fn tool() -> ToolRef {
         TOOL_NAME,
         TOOL_DOC,
         json!({
-            "type": "object",
-            "properties": {
-                "target": {"type": "string"},
-                "technology": {"type": "string", "default": ""}
-            },
-            "required": ["target"]
+            "type": "object"
         }),
-        |args, _runtime| async move { invoke(&args).map(Value::String) },
+        |args, _runtime: ToolRuntime| async move {
+            match invoke(&args) {
+                Ok(dump) => Ok::<_, Fail>(Value::String(dump)),
+                Err(Fail::Py(_, message)) => Ok(Value::String(message)),
+                Err(other) => Err(other),
+            }
+        },
     )
     .into_ref()
 }
@@ -983,10 +985,10 @@ mod tests {
             })
             .unwrap();
         let text = messages::content_text(reply);
-        text.strip_prefix("<untrusted_tool_output>\n")
-            .and_then(|value| value.strip_suffix("\n</untrusted_tool_output>"))
-            .unwrap_or(&text)
-            .to_owned()
+        text.split_once("<untrusted_tool_output>\n")
+            .and_then(|(_, rest)| rest.rsplit_once("\n</untrusted_tool_output>"))
+            .map(|(payload, _)| payload.to_owned())
+            .unwrap_or(text)
     }
 
     #[tokio::test]
@@ -1002,6 +1004,53 @@ mod tests {
             sha256_hex(&wordpress),
             "281d660fcbae72c34ea2db788781801a5dea78d59ea8bd0955a054acff26b025"
         );
+    }
+
+    #[tokio::test]
+    async fn graph_invoke_returns_python_validation_error_core() {
+        let raises = [
+            json!({}),
+            json!({"target": null}),
+            json!({"target": 1}),
+            json!({"target": true}),
+            json!({"target": false}),
+            json!({"target": 1.5}),
+            json!({"target": ["example.com"]}),
+            json!({"target": {"d": "example.com"}}),
+            json!({"target": ["a", 1]}),
+            json!({"target": "example.com", "technology": null}),
+            json!({"target": "example.com", "technology": 1}),
+            json!({"target": "example.com", "technology": true}),
+            json!({"target": "example.com", "technology": false}),
+            json!({"target": "example.com", "technology": ["wordpress"]}),
+            json!({"target": "example.com", "technology": {"a": 1}}),
+            json!({"target": 1, "technology": null}),
+            json!({"technology": 1}),
+            json!({"target": ["example.com"], "technology": ["wordpress"]}),
+            json!({"target": {"d": "example.com"}, "technology": {"a": 1}}),
+            json!({"target": 1, "technology": 1}),
+            json!({"target": null, "technology": null}),
+            json!({"target": 100000000000000000000u128}),
+            json!({"target": ["\u{1}"]}),
+            json!({"target": ["x".repeat(80)]}),
+            json!({"target": ["예예예예예예예예예예예예예예예예"]}),
+            json!({"technology": "x".repeat(80)}),
+        ];
+        for args in raises {
+            let expected = match invoke(args.as_object().unwrap()) {
+                Err(Fail::Py(kind, message)) => {
+                    assert_eq!(kind, "ValidationError");
+                    message
+                }
+                other => panic!("expected ValidationError, got {other:?}"),
+            };
+            let got = invoke_tool_path(args.clone()).await;
+            assert_eq!(got, expected, "{args}");
+            assert!(
+                !got.contains("Error invoking tool"),
+                "graph returned ToolInvocationError text: {got}"
+            );
+        }
     }
 
     #[test]
@@ -1108,6 +1157,59 @@ mod tests {
                 }
                 other => panic!("expected ValidationError, got {other:?}"),
             }
+        }
+    }
+
+    #[tokio::test]
+    async fn emit_graph_compare_dumps() {
+        let Some(dir) = std::env::var_os("RECON_WORDLIST_GRAPH_DIR") else {
+            return;
+        };
+        let dir = std::path::PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let successes = [
+            json!({"target": "example.com"}),
+            json!({"target": "example.com", "technology": "wordpress"}),
+            json!({"target": "example.com", "technology": "wp"}),
+            json!({"target": "example.com", "technology": "press"}),
+            json!({"target": "example.com", "technology": "spring boot"}),
+            json!({"target": "예시.한국"}),
+        ];
+        for (index, args) in successes.iter().enumerate() {
+            let dump = invoke_tool_path(args.clone()).await;
+            std::fs::write(dir.join(format!("graph-ok-{index:02}.json")), dump).unwrap();
+        }
+        let raises = [
+            json!({}),
+            json!({"target": null}),
+            json!({"target": 1}),
+            json!({"target": true}),
+            json!({"target": false}),
+            json!({"target": 1.5}),
+            json!({"target": ["example.com"]}),
+            json!({"target": {"d": "example.com"}}),
+            json!({"target": ["a", 1]}),
+            json!({"target": "example.com", "technology": null}),
+            json!({"target": "example.com", "technology": 1}),
+            json!({"target": "example.com", "technology": true}),
+            json!({"target": "example.com", "technology": false}),
+            json!({"target": "example.com", "technology": ["wordpress"]}),
+            json!({"target": "example.com", "technology": {"a": 1}}),
+            json!({"target": 1, "technology": null}),
+            json!({"technology": 1}),
+            json!({"target": ["example.com"], "technology": ["wordpress"]}),
+            json!({"target": {"d": "example.com"}, "technology": {"a": 1}}),
+            json!({"target": 1, "technology": 1}),
+            json!({"target": null, "technology": null}),
+            json!({"target": 100000000000000000000u128}),
+            json!({"target": ["\u{1}"]}),
+            json!({"target": ["x".repeat(80)]}),
+            json!({"target": ["예예예예예예예예예예예예예예예예"]}),
+            json!({"technology": "x".repeat(80)}),
+        ];
+        for (index, args) in raises.iter().enumerate() {
+            let text = invoke_tool_path(args.clone()).await;
+            std::fs::write(dir.join(format!("graph-raise-{index:02}.txt")), text).unwrap();
         }
     }
 }
