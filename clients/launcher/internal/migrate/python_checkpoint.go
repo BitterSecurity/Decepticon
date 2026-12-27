@@ -146,7 +146,7 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err != nil {
 		return err
 	}
-	target, created, err := prepareQuantumTarget(c)
+	target, err := prepareQuantumTarget(c)
 	if err != nil {
 		return err
 	}
@@ -163,9 +163,6 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	msg := strings.TrimSpace(string(out))
 	if msg == "" {
 		msg = fail.Error()
-	}
-	if rbErr := rollbackQuantumTarget(c, created); rbErr != nil {
-		msg += "; rollback: " + rbErr.Error()
 	}
 	return fmt.Errorf("python_checkpoint_migrate: %s", msg)
 }
@@ -206,105 +203,32 @@ func pythonCheckpointMigrateBin() (string, error) {
 	return "", missing
 }
 
-func prepareQuantumTarget(c *Ctx) (string, bool, error) {
+func prepareQuantumTarget(c *Ctx) (string, error) {
 	if err := ensurePostgres(c); err != nil {
-		return "", false, err
+		return "", err
 	}
 	admin, targetURI, err := quantumURIs(c)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	conn, err := pgx.Connect(ctx, admin)
 	if err != nil {
-		return "", false, fmt.Errorf("connect postgres: %w", err)
+		return "", fmt.Errorf("connect postgres: %w", err)
 	}
 	defer conn.Close(ctx)
 	var exists bool
 	if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)", quantumDatabaseName).Scan(&exists); err != nil {
-		return "", false, err
+		return "", err
 	}
-	created := false
-	if !exists {
-		if _, err := conn.Exec(ctx, "CREATE DATABASE "+quantumDatabaseName); err != nil {
-			return "", false, fmt.Errorf("create %s: %w", quantumDatabaseName, err)
-		}
-		created = true
+	if exists {
+		return "", fmt.Errorf("%s already exists; migration requires a new target database", quantumDatabaseName)
 	}
-	if err := clearUnusedQuantumTarget(ctx, targetURI); err != nil {
-		return "", created, err
+	if _, err := conn.Exec(ctx, "CREATE DATABASE "+quantumDatabaseName); err != nil {
+		return "", fmt.Errorf("create %s: %w", quantumDatabaseName, err)
 	}
-	return targetURI, created, nil
-}
-
-func clearUnusedQuantumTarget(ctx context.Context, uri string) error {
-	conn, err := pgx.Connect(ctx, uri)
-	if err != nil {
-		return err
-	}
-	defer conn.Close(ctx)
-	if err := stopQuantumWriters(ctx, conn); err != nil {
-		return err
-	}
-	var tables, n int
-	err = conn.QueryRow(ctx, `SELECT count(*), COALESCE(sum((xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', schemaname, tablename), false, true, '')))[1]::text::int) FILTER (WHERE tablename NOT LIKE '%\_migrations' ESCAPE '\'), 0) FROM pg_tables WHERE schemaname = 'public'`).Scan(&tables, &n)
-	if err != nil || tables == 0 {
-		return err
-	}
-	if n > 0 {
-		return fmt.Errorf("%s already has data; originals were left unchanged", quantumDatabaseName)
-	}
-	_, err = conn.Exec(ctx, "DROP SCHEMA public CASCADE; CREATE SCHEMA public")
-	return err
-}
-
-func stopQuantumWriters(ctx context.Context, conn *pgx.Conn) error {
-	n, err := quantumSessions(ctx, conn)
-	if err != nil || n == 0 {
-		return err
-	}
-	if engine := containerEngine(); engine != "" {
-		name := "decepticon-langgraph"
-		if stack := infracontrol.StackName(); stack != "" {
-			name = "decepticon-" + stack + "-langgraph"
-		}
-		if err := exec.Command(engine, "stop", name).Run(); err != nil {
-			n, err = quantumSessions(ctx, conn)
-			if err != nil || n == 0 {
-				return err
-			}
-		}
-	}
-	deadline := time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) {
-		n, err = quantumSessions(ctx, conn)
-		if err != nil || n == 0 {
-			return err
-		}
-		time.Sleep(300 * time.Millisecond)
-	}
-	return fmt.Errorf("%s has another session; originals were left unchanged", quantumDatabaseName)
-}
-
-func rollbackQuantumTarget(c *Ctx, created bool) error {
-	admin, targetURI, err := quantumURIs(c)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	uri, sql := targetURI, "DROP SCHEMA public CASCADE; CREATE SCHEMA public"
-	if created {
-		uri, sql = admin, "DROP DATABASE IF EXISTS "+quantumDatabaseName
-	}
-	conn, err := pgx.Connect(ctx, uri)
-	if err != nil {
-		return err
-	}
-	defer conn.Close(ctx)
-	_, err = conn.Exec(ctx, sql)
-	return err
+	return targetURI, nil
 }
 
 func quantumURIs(c *Ctx) (admin, target string, err error) {
@@ -385,10 +309,4 @@ func leaveStoreCwd() func() {
 		return func() {}
 	}
 	return func() { _ = os.Chdir(prev) }
-}
-
-func quantumSessions(ctx context.Context, conn *pgx.Conn) (int, error) {
-	var n int
-	err := conn.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'").Scan(&n)
-	return n, err
 }
