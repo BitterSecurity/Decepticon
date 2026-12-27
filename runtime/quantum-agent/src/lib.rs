@@ -54,6 +54,8 @@ pub(crate) mod python_tool;
 pub(crate) mod python_url;
 pub(crate) mod python_value;
 pub mod quantum_invocation;
+#[cfg(unix)]
+pub mod rea_service;
 pub mod references;
 pub mod reporting;
 pub mod research;
