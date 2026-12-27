@@ -48,7 +48,8 @@ configured. It exposes `kg_record` and an engagement-scoped summary. It also
 registers `kg_ingest` when an OpenShell workspace resolver is configured;
 the resolver checks each run's admission when the tool reads the artifact.
 The in-memory fallback cannot read scanner files and does not expose that tool.
-The plugin graphs remain on the Python path. Missing or invalid required Rust
+Source Quantum registers plugin graphs when the plugins bundle is selected and
+OpenShell admission is present. Missing or invalid required Rust
 Neo4j credentials and connection failures skip the entire KG bundle with one
 warning; the API still starts without KG tools or context. An empty
 `DECEPTICON_NEO4J_DATABASE` uses `neo4j`.
@@ -77,9 +78,9 @@ readable by every ingestion function.
 decepticon kg-health
 ```
 
-The launcher runs `python -m decepticon.tools.research.health` in the LangGraph
-container. Its JSON reports `backend`, `ok`, Neo4j URI/user/database, graph
-`revision` and `stats`, or `error`; exit 0 means healthy and exit 1 means failed.
+The launcher runs host diagnostics against the Quantum runtime and Neo4j. Its
+JSON reports `ok`, `quantum`, and `kg`, each with `ok` and `detail`. Exit 0
+means both probes passed. Exit 1 means Quantum or the knowledge graph failed.
 It does not run an index audit or report graph size on disk.
 
 For direct Cypher inspection, use the selected deployment's credentials and

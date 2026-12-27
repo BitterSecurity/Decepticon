@@ -1,6 +1,6 @@
 # Architecture
 
-This guide describes source at remote main `96b70861`. Installation and releases
+This guide describes source at remote main `0ed152fa`. Installation and releases
 are separate; compare the deployed revision with [CHANGELOG.md](../CHANGELOG.md).
 For capability, knowledge, workflow and client ownership, use the
 [extension contract](design/extension-contract.md).
@@ -8,10 +8,13 @@ For capability, knowledge, workflow and client ownership, use the
 ## Runtime topology
 
 The default OSS deployment is defined by [docker-compose.yml](../docker-compose.yml).
+Live source Compose starts the Quantum image on the historical `langgraph`
+service. Published `v2.2.2` still uses Python LangGraph. The public installer
+downloads that release Compose.
 
 | Component | Network membership | Responsibility |
 | --- | --- | --- |
-| LangGraph | `decepticon-net`, `sandbox-net` | Agent API, workflow execution, checkpoints, event streams |
+| `langgraph` service | `decepticon-net`, `sandbox-net` | Quantum agent API, workflow execution, checkpoints, event streams |
 | Kali sandbox | `sandbox-net` | HTTP daemon, terminal sessions, tools and workspace file operations |
 | LiteLLM, PostgreSQL | `decepticon-net` | Model routing, credentials, spend and application persistence |
 | Engagement Neo4j | Both networks | Attack graph and the Skillogy catalog, separated by graph schema/provenance |
@@ -20,22 +23,31 @@ The default OSS deployment is defined by [docker-compose.yml](../docker-compose.
 | Optional Sliver and REA workloads | `sandbox-net` | C2 and reversing services |
 | Optional BloodHound services | `decepticon-net` | AD analysis; BHCE has a separate Neo4j |
 
-LangGraph reaches the sandbox daemon over HTTP (`SANDBOX_URL=http://sandbox:9999`
-in Compose), through [HTTPSandbox](../packages/decepticon/decepticon/backends/http_sandbox.py).
-The old DockerSandbox/docker-exec transport is gone. LangGraph has no Docker
-socket mount. The operator CLI container does mount the host Docker socket for
+Source Compose builds `containers/quantum-agent.Dockerfile` and execs
+`decepticon-quantum-server` on port 2024. The Quantum process reads
+`DECEPTICON_OPENSHELL_ENDPOINT`. It does not read `SANDBOX_URL`. When that
+endpoint is set, graph tools use the admitted OpenShell backend. When it is
+empty, the server uses a development state backend and attaches no bash tools.
+`decepticon start` prepares the OpenShell gateway and sets the endpoint to
+`openshell-gateway:8080`. Compose still sets `SANDBOX_URL=http://sandbox:9999`
+on the `langgraph` service. The agent service has no Docker socket
+mount. The operator CLI container does mount the host Docker socket for
 host-owned service control; that is a different trust boundary.
 
 Network membership is not a blanket guarantee that every management endpoint is
-unreachable from the sandbox: LangGraph and engagement Neo4j also join
-`sandbox-net`. Loopback host port publication does not change container-to-container
-reachability. Assess network paths, application authentication and privileges
-separately. The sandbox has no direct membership in `decepticon-net`.
+unreachable from the sandbox: the `langgraph` service and engagement Neo4j also
+join `sandbox-net`. Loopback host port publication does not change
+container-to-container reachability. Assess network paths, application
+authentication and privileges separately. The sandbox has no direct membership
+in `decepticon-net`.
 
 ## Agent execution and storage
 
-Standard and optional plugin graphs are registered by
-[graph_registry.py](../packages/decepticon/decepticon/graph_registry.py).
+Source Quantum registers graphs in
+[runtime/quantum-agent/src/bin/server.rs](../runtime/quantum-agent/src/bin/server.rs).
+The Python [graph_registry.py](../packages/decepticon/decepticon/graph_registry.py)
+remains the published `v2.2.2` catalog. Plugin graphs register on Quantum only
+when the plugins bundle is selected and OpenShell admission is present.
 The trusted client selects scope, engagement/workspace binding and execution
 workflow. The runtime pins the workflow source/version/hash to the thread.
 Plan is optional; approved Red execution can start without its document bundle.
@@ -68,12 +80,11 @@ Neo4j service, not a second Skillogy-only database container. See
 the optional KG middleware. Tool names in a design proposal do not establish
 that those tools are registered on a live role.
 
-The four bash tools run sandbox terminal sessions. Output bounds, completion,
-background jobs and log reads are implemented in
-[tools/bash](../packages/decepticon/decepticon/tools/bash/) and
-[sandbox_kernel](../packages/decepticon/decepticon_sandbox/kernel/), rather than
-a retired DockerSandbox class. Files and durable evidence survive independently
-of model context summarization.
+On source Quantum, bash tools attach only after OpenShell admission. The
+Python [tools/bash](../packages/decepticon/decepticon/tools/bash/) and
+[sandbox_kernel](../packages/decepticon/decepticon_sandbox/kernel/) path remains
+on published `v2.2.2`. Files and durable evidence survive independently of
+model context summarization.
 
 ## Optional capabilities
 
@@ -81,12 +92,14 @@ of model context summarization.
   `ops_cleanup_engagement` only when the host opscontrol socket is available.
   An allowlisted workload name does not establish that a corresponding Compose
   service exists. Inspect the current Compose configuration before selecting one.
-- Blue uses the separately distributed AutoBot runtime and sensor stack. The
-  framework extra is `decepticon[blue]`; graph discovery merges installed agent
-  entry points. `/mode blue` selects `autobot`. See [Blue Cell](features/blue-cell.md).
-- The native OpenShell transport is opt-in and requires a trusted host admission
-  resolver. Its presence in source does not change the default HTTP deployment;
-  see [qualification and limits](validation/openshell-session-adapter-20261026.md).
+- Blue graph `autobot` registers in the Quantum image when
+  `DECEPTICON_ENABLE_BLUE=1` and a Blue model name is set. Source Compose does
+  not install `bs-autobot`. `/mode blue` selects `autobot`. The local sensor
+  stack stays with AutoBot. See [Blue Cell](features/blue-cell.md).
+- `decepticon start` prepares the OpenShell gateway and sets
+  `DECEPTICON_OPENSHELL_ENDPOINT`. A raw Compose start with an empty endpoint
+  does not admit OpenShell tools. See
+  [OpenShell gateway](deploy/openshell-gateway.md).
 
 ## Security controls and diagnostics
 
@@ -99,6 +112,7 @@ See [RoE enforcement](security/roe-machine-enforcement.md),
 [threat model](security/decepticon-threat-model.md).
 
 Use `decepticon status --json`, `decepticon doctor --json`, and
-`decepticon kg-health` for service, installation and graph diagnostics. The last
-command reports backend identity, graph revision/stats or an error; it does not
-measure graph disk size or index health. See [CLI reference](cli-reference.md).
+`decepticon kg-health` for service, installation and graph diagnostics.
+`kg-health` prints JSON with `ok`, `quantum`, and `kg`. Each probe has `ok` and
+`detail`. Exit 0 means both probes passed. The command does not measure graph
+disk size or index health. See [CLI reference](cli-reference.md).
