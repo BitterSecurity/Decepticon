@@ -75,11 +75,60 @@ Compact checkpoint messages may omit `name = null`, which the API materializes.
   with zero bridge checkpoints and two original checkpoints. The BuildKit
   target cache kept an older helper binary while Cargo reported the helper
   build fresh in 0.65 seconds. This also threatens vendored Quantum path
-  dependencies. A separate packaging fix must remove the compiled-target
-  cache mount before this PR can qualify an exact image. That first image is
-  **invalid** for this PR.
-- Exact candidate image and installed launcher pairing: **pending**. The
-  debug-helper/prior-runtime measurements are not final image qualification.
+  dependencies. Merged PR #2061 removed the compiled-target cache mount.
+  That first image is **invalid** for this PR.
+
+## Exact image and launcher measurements
+
+Slash-separated counts below are threads/checkpoints/typed blobs/writes/receipts.
+
+- On main `1c135b3a`, source head `19a69147` built the local Quantum image
+  `sha256:b9aba3906bc0f74b8be5a12a8da8b9c6d818de26d2653aa4134368995bb50949`.
+  Its packaged migrator SHA-256 is
+  `dbe526ae934e84e8e4c283946bf3d4db1670d7c6736d8fd41db1c522295c1605`;
+  direct `--help` exited 0. The local GHCR tag used by the launcher resolved to
+  the same image ID. This image has the source-scoped compiled build from
+  merged PR #2061.
+- Fresh published v2.2.2 one-update clone
+  `/tmp/pcm-thread-final-19a69147/one/source` had seven unchanged hashes.
+  Image `migrate` and a separate `verify` exited 0. The target had 3 threads,
+  4 checkpoints (2 originals and 2 bridges), 16 typed blobs, 0 writes and 1
+  receipt. The same image read 2 original messages and 20 source row keys;
+  a benign local model-stub same-thread run succeeded with 4 messages and 29
+  keys. After stopping the server, `verify` exited 0 with 3/17/22/21/1 target
+  rows. Ten isolated current-row mutations and two bridge metadata/parent
+  mutations each made `verify` exit 1; restoring each row made it exit 0.
+- Fresh published v2.2.2 two-update clone
+  `/tmp/pcm-thread-final-19a69147/two/source` also kept all seven hashes.
+  Image `migrate` and separate `verify` exited 0, initially with 3/5/17/1/1
+  target rows (3 original checkpoints, 2 bridges). The server read the old
+  parent checkpoint, forked from it and completed a benign same-thread
+  model-stub run; latest messages advanced 3 to 5. Stopped-server `verify`
+  exited 0 with 3/19/24/22/1 rows. The original historical write remained
+  count 1, raw blob SHA-256
+  `88eda50884f9ff28c56d9a4be809bb034e205eb6d4ffe6dc3da7f87f4cac1735`.
+- A fresh launcher binary from this branch had SHA-256
+  `d82131f3a8e8d7b480bed482cbbfd4b97c2f7f76c3ab0fb4b3a1a9b5cbdcab42`
+  and printed version `thread-receipt-19a69147`. In isolated Postgres and
+  synthetic home, TTY `decepticon migrate` with Yes exited 0, then separate
+  noninteractive invocation verified the receipt and exited 0. The target
+  had 3/4/16/0/1 rows and 2 bridges; acknowledgment was written only after
+  receipt verification. The same exact image then read and resumed the old
+  thread through a local model stub (2 to 4 messages; all 20 source keys
+  retained). Stopped-server launcher `decepticon migrate` verified again with
+  exit 0 and 3/17/22/21/1 rows. Seven source hashes stayed unchanged.
+- Two further isolated launcher attempts used published v2.2.2 writer records:
+  a pending-run source refused with `ops runs is not an empty list`, and an
+  idle custom-assistant/version/disabled-cron source refused with `ops crons
+  is not an empty list`. Both TTY Yes invocations exited 1, left zero public
+  target tables and no acknowledgment, and kept seven source hashes each.
+  These are safe refusals, **not** conversion of those user records.
+
+The source baselines, disposable database names and benign API results are at
+`/tmp/pcm-thread-final-19a69147` and
+`/tmp/pcm-thread-launcher-19a69147`. Hosted checks for source head `19a69147`
+completed without failure. No native Windows installed upgrade, real model,
+real user store, custom-record conversion or full v3 release is claimed.
 
 ## Scope
 
