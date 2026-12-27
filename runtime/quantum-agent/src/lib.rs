@@ -28,6 +28,7 @@ pub mod kg_context;
 pub(crate) mod llm_timeout;
 #[cfg(any(unix, windows))]
 pub mod local_attach;
+pub mod logging;
 pub mod mcp_registry;
 pub mod model_catalog;
 pub mod model_inventory;
