@@ -37,6 +37,7 @@ reqwest = { version = "0.13.5", default-features = false, features = ["json", "q
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
 rusqlite = { version = "=0.37.0", features = ["bundled"] }
 sha2 = "0.10"
+tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
 subtle = "2"
 tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 tonic = "0.14.9"
@@ -54,7 +55,6 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 quantum-agent-checkpoint-postgres = "=0.0.1"
-tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
 
 [patch.crates-io]
 quantum-agent-api = { path = "vendor/quantum-agent-api" }

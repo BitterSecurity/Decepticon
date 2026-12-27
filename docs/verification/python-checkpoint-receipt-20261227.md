@@ -19,12 +19,13 @@ Quantum records made after migration.
 | `bash scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime --bin python_checkpoint_migrate` | Exit 0. |
 | `bash scripts/dev-rust.sh --focused build -p decepticon-quantum-runtime --bin python_checkpoint_migrate` | Exit 0. |
 | `bash scripts/dev-rust.sh --focused test -p decepticon-quantum-runtime --test python_checkpoint_migrate` | 6 passed. |
-| `tests/ci/verify_python_checkpoint_migrate.py -v` with `PCM_ADMIN_URI` set to the isolated database and the captured binary selected via `CARGO_TARGET_DIR` | 4 passed in 30.087 s. |
+| `tests/ci/verify_python_checkpoint_migrate.py -v` with `PCM_ADMIN_URI` set to the isolated database and the captured binary selected via `CARGO_TARGET_DIR` | 4 passed in 47.264 s after removing the helper's `psql` dependency. |
 
 The PostgreSQL test used a disposable `postgres:16-alpine` container on a
 loopback port. A disposable Python environment supplied
-`langgraph-checkpoint` and `langchain-core`. The `psql` client ran from the
-same PostgreSQL image. No existing Decepticon volume or user database was read.
+`langgraph-checkpoint` and `langchain-core`. The test driver used the `psql`
+client from the PostgreSQL image; the migration helper ran without `psql` on
+its PATH. No existing Decepticon volume or user database was read.
 
 The tests verified a missing receipt, an altered auxiliary source file, a
 changed and deleted typed blob, a deleted checkpoint, and a deleted thread.
@@ -35,14 +36,18 @@ for inspection.
 
 An initial test attempt selected a shared Cargo binary overwritten by a
 different worktree. Its `verify` command was absent and the run failed. This
-was a local artifact selection failure. The corrected run used the binary with SHA-256
-`a65e2e9abc4aff9fc2fc0477cf0947b0a749a7c47cc84b0478901edce0dd280b`.
+was a local artifact selection failure. The direct PostgreSQL client rerun
+used the binary with SHA-256
+`d3383899b9f8e13ad3251d5075ee18a53c98f2a4266cd132b3d9ec6eba5b436b`.
 
 ## Limits
 
 The receipt requires the original Python store to remain available. A crash
 before receipt insertion leaves a partial target that must be inspected. The
 helper never deletes that target. The launcher must call `verify` before it
-trusts a migrated acknowledgment; that wiring is a separate change. This test
-does not prove a native Windows launcher upgrade, a live v2.2.2 data migration,
-or normal checkpoint resume.
+trusts a migrated acknowledgment; that wiring is a separate change. In a
+one-shot container, the helper's `/proc` scan cannot see writers in another
+PID namespace. Source hash checks detect changed bytes, but do not prove that
+the legacy container stopped. The launcher must confirm that separately.
+This test does not prove a native Windows launcher upgrade, a live v2.2.2 data
+migration, or normal checkpoint resume.

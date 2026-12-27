@@ -198,7 +198,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 path = stub / name
                 path.write_text("#!/bin/sh\necho python started >&2\nexit 99\n")
                 path.chmod(0o755)
-            env["PATH"] = f"{stub}:{env['PATH']}"
+            env["PATH"] = f"{stub}:/usr/bin:/bin"
             env["PYTHON_CHECKPOINT_MIGRATE_PYTHON"] = str(stub / "python3")
         result = subprocess.run(
             [self.bin, *args], capture_output=True, text=True, timeout=60, check=False, env=env
@@ -295,7 +295,10 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
     def test_verify_refuses_missing_blob_and_thread(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
-        psql(db_uri(self.dst), "UPDATE checkpoint_blobs SET blob = decode('00', 'hex') WHERE channel = 'messages'")
+        psql(
+            db_uri(self.dst),
+            "UPDATE checkpoint_blobs SET blob = decode('00', 'hex') WHERE channel = 'messages'",
+        )
         changed_blob = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
         self.assertIn("checkpoint", changed_blob.stderr)
         psql(db_uri(self.dst), "DELETE FROM checkpoint_blobs WHERE channel = 'messages'")

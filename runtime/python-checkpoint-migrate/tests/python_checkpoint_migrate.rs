@@ -2,7 +2,7 @@
 
 use std::fs;
 #[cfg(target_os = "linux")]
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -67,6 +67,32 @@ fn inspect_prints_hashes_and_no_pickle_values() {
     assert!(!stdout.contains("ops-bytes"));
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn inspect_refuses_symlink_and_directory_entries() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::NamedTempFile::new().unwrap();
+    fs::write(dir.path().join(".langgraph_ops.pckl"), b"ops").unwrap();
+    symlink(
+        outside.path(),
+        dir.path().join(".langgraph_checkpoint.1.pckl"),
+    )
+    .unwrap();
+    let linked = cli(&["inspect", dir.path().to_str().unwrap()]);
+    assert!(!linked.status.success());
+    assert!(String::from_utf8_lossy(&linked.stderr).contains("non-regular"));
+    fs::remove_file(dir.path().join(".langgraph_checkpoint.1.pckl")).unwrap();
+    fs::write(
+        dir.path().join(".langgraph_checkpoint.1.pckl"),
+        b"checkpoint",
+    )
+    .unwrap();
+    fs::create_dir(dir.path().join("unreadable-subdir")).unwrap();
+    let nested = cli(&["inspect", dir.path().to_str().unwrap()]);
+    assert!(!nested.status.success());
+    assert!(String::from_utf8_lossy(&nested.stderr).contains("non-regular"));
+}
+
 #[test]
 fn migrate_refuses_a_live_writer_cwd() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -118,23 +144,12 @@ for name, data in {'.langgraph_ops.pckl': {'threads': [record]},
             .success()
     );
     let before = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
-    let bin_dir = dir.path().join("bin");
-    fs::create_dir(&bin_dir).unwrap();
-    let psql = bin_dir.join("psql");
-    fs::write(
-        &psql,
-        "#!/bin/sh\ncase \"$*\" in *pg_stat_activity*) echo 0;; esac\n",
-    )
-    .unwrap();
-    fs::set_permissions(&psql, fs::Permissions::from_mode(0o700)).unwrap();
-    let path = format!("{}:{}", bin_dir.display(), std::env::var("PATH").unwrap());
     let output = Command::new(binary())
         .args([
             "migrate",
             source.to_str().unwrap(),
             "postgresql://synthetic@127.0.0.1:1/unused",
         ])
-        .env("PATH", path)
         .output()
         .expect("run migrator");
     assert!(!output.status.success());

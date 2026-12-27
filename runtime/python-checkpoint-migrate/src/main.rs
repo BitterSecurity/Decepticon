@@ -5,7 +5,6 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use base64::Engine;
 use quantum_agent_api::meta::MetaStore;
@@ -316,10 +315,14 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
-    require_empty_target(target)?;
     let before = hashes(&store);
     let work = WorkDir::create()?;
     copy_store(&store.dir, &work.source)?;
+    if open_source(&work.source)?.files != store.files {
+        return Err(io::Error::other(
+            "copied SOURCE differs from original files",
+        ));
+    }
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during copy"));
     }
@@ -335,12 +338,14 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
             "{unsupported} unsupported thread(s); migration refused before target writes"
         )));
     }
+    require_empty_target(target)?;
     write_target(target, &decoded)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
     }
-    verify_target(target, &decoded)?;
+    verify_target(target, &decoded, true)?;
     write_receipt(target, &store.files)?;
+    verify(source, target)?;
     let mut readable = 0usize;
     let mut empty = 0usize;
     let mut unsupported = 0usize;
@@ -374,11 +379,16 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     let work = WorkDir::create()?;
     copy_store(&store.dir, &work.source)?;
+    if open_source(&work.source)?.files != recorded {
+        return Err(io::Error::other(
+            "copied SOURCE differs from migration receipt",
+        ));
+    }
     if open_source(&store.dir)?.files != recorded {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
     let decoded = decode_copy(&work)?;
-    verify_target(target, &decoded)?;
+    verify_target(target, &decoded, false)?;
     if open_source(&store.dir)?.files != recorded {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
@@ -386,7 +396,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     Ok(())
 }
 
-fn verify_target(target: &TargetDb, decoded: &DecodedStore) -> io::Result<()> {
+fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -402,13 +412,23 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore) -> io::Result<()> {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
                 return Err(io::Error::other("SOURCE has an unsupported thread"));
             }
-            if meta
+            let stored_thread = meta
                 .thread_get(&thread.thread_id)
                 .await
                 .map_err(io::Error::other)?
-                .is_none()
-            {
-                return Err(io::Error::other("migrated target thread is missing"));
+                .ok_or_else(|| io::Error::other("migrated target thread is missing"))?;
+            if initial {
+                let expected = quantum_thread(
+                    thread,
+                    matches!(classify(thread), ThreadDisposition::EmptyWritten),
+                );
+                if serde_json::to_value(&stored_thread).map_err(io::Error::other)?
+                    != serde_json::to_value(&expected).map_err(io::Error::other)?
+                {
+                    return Err(io::Error::other(
+                        "migrated target thread differs from SOURCE",
+                    ));
+                }
             }
             if matches!(classify(thread), ThreadDisposition::EmptyWritten) {
                 continue;
@@ -441,42 +461,49 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore) -> io::Result<()> {
 }
 
 fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {
-    let encoded = hex(&serde_json::to_vec(files).map_err(io::Error::other)?);
-    psql(
-        &target.uri,
-        "CREATE TABLE decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)",
-        false,
-    )?;
-    psql(
-        &target.uri,
-        &format!(
-            "INSERT INTO decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, convert_from(decode('{encoded}', 'hex'), 'UTF8')::jsonb)"
-        ),
-        false,
-    )?;
-    Ok(())
+    let body = serde_json::to_value(files).map_err(io::Error::other)?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await.map_err(io::Error::other)?;
+        tokio::spawn(async move { let _ = connection.await; });
+        client.batch_execute("CREATE TABLE decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
+            .await.map_err(io::Error::other)?;
+        client.execute("INSERT INTO decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, $1)", &[&body])
+            .await.map_err(io::Error::other)?;
+        Ok(())
+    })
 }
 
 fn read_receipt(target: &TargetDb) -> io::Result<Vec<SourceFile>> {
-    let body = psql_text(
-        &target.uri,
-        "SELECT source_files::text FROM decepticon_python_migration_receipt WHERE id = 1 AND format_version = 1",
-    )
-    .map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?;
-    if body.is_empty() {
-        return Err(io::Error::other("migration receipt is missing"));
-    }
-    serde_json::from_str(&body).map_err(io::Error::other)
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await.map_err(io::Error::other)?;
+        tokio::spawn(async move { let _ = connection.await; });
+        let row = client.query_opt("SELECT source_files FROM decepticon_python_migration_receipt WHERE id = 1 AND format_version = 1", &[])
+            .await.map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?
+            .ok_or_else(|| io::Error::other("migration receipt is missing"))?;
+        let body: Value = row.get(0);
+        serde_json::from_value(body).map_err(io::Error::other)
+    })
 }
 
 fn open_source(source: &Path) -> io::Result<SourceStore> {
     let dir = resolve_store(source)?;
+    if fs::symlink_metadata(&dir)?.file_type().is_symlink() {
+        return Err(io::Error::other("SOURCE directory is a symlink"));
+    }
     let mut files = Vec::new();
     for entry in fs::read_dir(&dir)? {
         let entry = entry?;
         let path = entry.path();
-        if !path.is_file() {
-            continue;
+        if !entry.file_type()?.is_file() {
+            return Err(io::Error::other("SOURCE contains a non-regular entry"));
         }
         let name = entry.file_name().to_string_lossy().into_owned();
         let (sha256, bytes) = file_digest(&path)?;
@@ -492,6 +519,9 @@ fn open_source(source: &Path) -> io::Result<SourceStore> {
 
 fn resolve_store(source: &Path) -> io::Result<PathBuf> {
     let source = std::path::absolute(source)?;
+    if fs::symlink_metadata(&source).is_ok_and(|entry| entry.file_type().is_symlink()) {
+        return Err(io::Error::other("SOURCE directory is a symlink"));
+    }
     if looks_like_store(&source) {
         return Ok(source);
     }
@@ -615,10 +645,10 @@ fn copy_store(source: &Path, dest: &Path) -> io::Result<()> {
     fs::create_dir_all(dest)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
-        let path = entry.path();
-        if path.is_file() {
-            fs::copy(&path, dest.join(entry.file_name()))?;
+        if !entry.file_type()?.is_file() {
+            return Err(io::Error::other("SOURCE contains a non-regular entry"));
         }
+        fs::copy(entry.path(), dest.join(entry.file_name()))?;
     }
     Ok(())
 }
@@ -1884,39 +1914,30 @@ fn quantum_thread(thread: &DecodedThread, empty: bool) -> Thread {
     }
 }
 
-fn tool(program: &str, args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| io::Error::other(format!("{program} is required: {error}")))?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(io::Error::other(format!(
-            "{program} failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )))
-    }
-}
-
-fn psql(uri: &str, sql: &str, tuples: bool) -> io::Result<Vec<u8>> {
-    let mut args = vec!["--no-psqlrc", "-v", "ON_ERROR_STOP=1", "-d", uri, "-c", sql];
-    if tuples {
-        args.insert(3, "-At");
-    }
-    tool("psql", &args)
-}
-
-fn psql_text(uri: &str, sql: &str) -> io::Result<String> {
-    Ok(String::from_utf8_lossy(&psql(uri, sql, true)?)
-        .trim()
-        .to_owned())
+fn pg_rows(uri: &str, sql: &str) -> io::Result<Vec<String>> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(uri, tokio_postgres::NoTls)
+            .await
+            .map_err(io::Error::other)?;
+        tokio::spawn(async move {
+            let _ = connection.await;
+        });
+        client
+            .query(sql, &[])
+            .await
+            .map_err(io::Error::other)?
+            .iter()
+            .map(|row| row.try_get::<_, String>(0).map_err(io::Error::other))
+            .collect()
+    })
 }
 
 fn require_stopped(uri: &str, role: &str) -> io::Result<()> {
-    let sql = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'";
-    if psql_text(uri, sql)? == "0" {
+    let sql = "SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'";
+    if pg_rows(uri, sql)? == ["0"] {
         Ok(())
     } else {
         Err(io::Error::other(format!(
@@ -1926,15 +1947,10 @@ fn require_stopped(uri: &str, role: &str) -> io::Result<()> {
 }
 
 fn public_tables(uri: &str) -> io::Result<Vec<String>> {
-    let listed = psql_text(
+    pg_rows(
         uri,
-        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
-    )?;
-    Ok(if listed.is_empty() {
-        Vec::new()
-    } else {
-        listed.lines().map(str::to_owned).collect()
-    })
+        "SELECT tablename::text FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+    )
 }
 
 fn hex(bytes: &[u8]) -> String {
