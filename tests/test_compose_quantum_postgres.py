@@ -60,6 +60,17 @@ def test_quantum_overlay_text_uses_shared_postgres() -> None:
     assert "quantum-postgres:" not in base
 
 
+def test_postgres_init_scripts_are_executable() -> None:
+    scripts = sorted((ROOT / "containers" / "postgres-init").glob("*.sh"))
+    assert scripts
+    for script in scripts:
+        assert os.access(script, os.X_OK), (
+            f"{script} must be executable: postgres runs executable init scripts "
+            "directly, and Docker Desktop bind mounts can report mode 0644 files "
+            "as executable so the entrypoint fails with a bad interpreter error"
+        )
+
+
 def _compose_env() -> dict[str, str]:
     env = {
         **os.environ,
