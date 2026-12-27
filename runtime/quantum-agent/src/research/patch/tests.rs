@@ -739,8 +739,28 @@ async fn graph_invoke_proposes_through_memory_store() {
     assert_eq!(result["status"], "proposed");
 }
 
+/// Other tests set `DECEPTICON_NEO4J_*` in this process, so the check runs in a
+/// child process without them.
+#[test]
+fn production_tools_fail_closed_without_neo4j() {
+    const NAME: &str = "production_tools_without_neo4j_settings";
+    let module = module_path!().split_once("::").expect("crate path").1;
+    let mut child = std::process::Command::new(std::env::current_exe().expect("test binary"));
+    child.args(["--exact", "--ignored", &format!("{module}::{NAME}")]);
+    for key in ["URI", "USER", "PASSWORD"] {
+        child.env_remove(format!("DECEPTICON_NEO4J_{key}"));
+    }
+    let output = child.output().expect("run child test");
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && text.contains("1 passed"),
+        "{text}"
+    );
+}
+
 #[tokio::test]
-async fn production_tools_fail_closed_without_neo4j() {
+#[ignore = "run by production_tools_fail_closed_without_neo4j in a child process"]
+async fn production_tools_without_neo4j_settings() {
     let error = invoke_patch(
         tools(),
         "patch_propose",
