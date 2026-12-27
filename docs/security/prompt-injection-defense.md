@@ -55,20 +55,20 @@ Source Quantum wraps tool output in
 The Python package path uses
 [`UntrustedOutputMiddleware`](../../packages/decepticon/decepticon/middleware/untrusted_output.py).
 The `untrusted-output` slot runs after `engagement-context`, `time-window`,
-and `hitl-approval`. It applies to:
-
-- `bash`, `bash_output`, `bash_kill`, `bash_status`
-- `read_file`
-- `kg_query`, `kg_neighbors`, `kg_stats`, `kg_backend_health`
+and `hitl-approval`. Source Quantum wraps the 62 tools listed in
+`runtime/quantum-agent/untrusted_tools.json`, including bash, file, KG, web,
+and browser tools. `task` is a trusted framework tool and is not wrapped.
 
 The `origin`, `tool_call_id`, `risk`, and `categories` attributes give
 the model machine-readable provenance for every byte it reads.
 
 ### 2. Heuristic risk tagging
 
-Before the envelope is built, the raw output is scanned by
-[`detect_injection`](../../packages/decepticon/decepticon/middleware/_injection_detector.py)
-for known prompt-injection signal classes:
+Before the envelope is built, the raw output is scanned for known
+prompt-injection signal classes. Source Quantum uses
+[`injection_detector.rs`](../../runtime/quantum-agent/src/injection_detector.rs).
+The Python package path uses
+[`detect_injection`](../../packages/decepticon/decepticon/middleware/_injection_detector.py):
 
 | Category | Examples caught |
 |----------|-----------------|

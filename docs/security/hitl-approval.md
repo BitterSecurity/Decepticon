@@ -40,8 +40,8 @@ request's `engagement_name` state also takes precedence over the build-time
 build-time `DECEPTICON_ENGAGEMENT_ID` value only. The resolved transport is
 a [`FileBackedApprovalTransport`](#transports) writing
 `<workspace>/approvals/requests.jsonl` and
-`<workspace>/approvals/decisions.jsonl` — a contract shared with the web
-bridge. Per-request resolution matters because the standard graphs are
+`<workspace>/approvals/decisions.jsonl`. The OSS installer does not ship a
+web dashboard. Per-request resolution matters because the standard graphs are
 built once at import, but a long-lived server serves many engagements.
 
 ## Policy rules

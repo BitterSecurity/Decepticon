@@ -47,7 +47,7 @@ make dogfood    # full OSS UX
 
 | Target | Description |
 |--------|-------------|
-| `make quality` | Python lint/tests, CLI typecheck/build/tests, telemetry checks/build, and web lint/tests/build |
+| `make quality` | Python lint/tests, CLI typecheck/build/tests, and telemetry checks/build |
 | `make lint` | Python lint + type-check (`ruff check` + `ruff format --check` + `basedpyright`) |
 | `make lint-fix` | Auto-fix Python lint and formatting |
 | `make quality-cli` | CLI typecheck + build + test (`vitest`) |
@@ -71,7 +71,7 @@ CLI tests are part of `make quality-cli`. To run them in isolation: `npm run tes
 |--------|-------------|
 | `make status` | Show running service status (`docker compose ps`) |
 | `make logs [SVC=service]` | Follow logs (default: `langgraph`). Override: `make logs SVC=litellm` |
-| `make health` | KG backend + Neo4j health checks, plus Web when it is running (broader than `decepticon kg-health`, which only checks the KG) |
+| `make health` | Quantum `langgraph` healthcheck plus Neo4j health checks |
 | `make clean` | Stop services, remove Compose volumes labeled for the installed and development projects, and delete `.dogfood/`. Host files under `~/.decepticon` stay. Use this when you want the next `make dogfood` to start from a fresh onboard wizard. |
 
 ---

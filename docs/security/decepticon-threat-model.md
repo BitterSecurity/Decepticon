@@ -80,8 +80,8 @@ Per-asset analysis.
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
 | **Spoofing** | Shared single-user Cypher creds across sandbox + mgmt | Per-engagement Cypher user (planned, see "Future hardening" below) | Open |
-| **Tampering** | Cypher injection via interpolated label | `_apoc_safety.ensure_safe` + parameter-bound queries | Done ([apoc-safety](../../packages/decepticon/decepticon/tools/research/_apoc_safety.py)) |
-| **Repudiation** | No audit of Cypher writes per engagement | RoE audit ledger covers tool calls; KG-internal writes not yet logged | Partial |
+| **Tampering** | Cypher injection via interpolated label | Server APOC allowlist. Python package path also uses `_apoc_safety.ensure_safe`. Source Quantum has no `_apoc_safety` module. | Done ([hardening](./neo4j-hardening.md)) |
+| **Repudiation** | No audit of Cypher writes per engagement | Engagement `events.jsonl` records tool calls. The former RoE decision ledger was removed. KG-internal writes are not yet logged. | Partial |
 | **Information disclosure** | `apoc.cypher.runFile('file:///proc/self/environ')` reads mgmt env | APOC allowlist + file-I/O procedures disabled | Done ([hardening](./neo4j-hardening.md)) |
 | **Denial of service** | Heavy `MATCH (n)` traversal | `cypher.statistics_divergence` heuristic + query timeouts | Partial — Neo4j's default tx timeout applies; no per-tool timeout |
 | **Elevation of privilege** | `apoc.systemdb.execute` reaches system DB | Procedure denylist | Done |
@@ -114,8 +114,8 @@ Per-asset analysis.
 | Threat | Vector | Mitigation | Status |
 |--------|--------|-----------|--------|
 | **Spoofing** | Plugin entry-point hijack | `DECEPTICON_PLUGINS` env explicit allowlist; signed bundles (planned) | Partial |
-| **Tampering** | Prompt-injection in subagent output reaches orchestrator | UntrustedOutputMiddleware wraps every `task()` result | Done |
-| **Repudiation** | OPPLAN object reordered post-hoc | OPPLAN edits via tool calls land in the RoE audit ledger as decision records | Done |
+| **Tampering** | Prompt-injection in subagent output reaches orchestrator | Untrusted-output wrapping covers listed attacker-influenceable tools. `task` is a trusted framework tool and is not wrapped. | Done |
+| **Repudiation** | OPPLAN object reordered post-hoc | OPPLAN edits land in `events.jsonl`. The former RoE decision ledger was removed. | Done |
 | **Information disclosure** | OPPLAN dumped to a tool that reads `/workspace` content | Source Quantum `EngagementBackend` scopes paths to the engagement workspace. Published `v2.2.2` uses `EngagementFilesystemBackend`. | Done |
 | **Denial of service** | Infinite recursion via `task()` -> orchestrator -> `task()` | Per-agent `recursion_limit` defaults (200-1000 depending on role) | Done |
 | **Elevation of privilege** | Compromised orchestrator dispatches arbitrary subagents | Source Quantum registers plugin graphs from `runtime_bundles.rs` when the plugins bundle is selected and OpenShell is admitted. The Python package path uses the `decepticon.subagents` entry-point group. | Partial. Relies on operator trust of installed plugins |
@@ -162,7 +162,7 @@ Tracked in this PR's roadmap, in order of priority:
 3. ~~**Per-engagement budget cap**~~ — **shipped.** `BudgetEnforcementMiddleware` (in `_BASE_SLOTS`) soft-warns at a configurable fraction of the cap and hard-pauses the run at 100%, scoped per-engagement and per-agent. Enable via `DECEPTICON_BUDGET__ENGAGEMENT_USD` / `DECEPTICON_BUDGET__PER_AGENT_USD`; see [security-controls](./security-controls.md). Automatic model-tier downgrade at threshold is not implemented.
 4. **Plugin bundle signature** (PluginBundle ships an Ed25519 signature; operator pins trust set; `pip install` of an unpinned bundle is rejected at boot).
 5. **Firecracker microVM sandbox** (one ~125ms-boot microVM per objective). Kernel boundary instead of namespace boundary. Multi-tenant deployments only; OSS keeps Docker.
-6. **Sigstore-style transparent log** for the RoE audit ledger. Today the ledger lives next to the engagement workspace; the HMAC key is operator-held. For paid engagements, ship the chain hash to a third-party transparency log (Rekor) so even the operator can't rewrite history.
+6. **Sigstore-style transparent log** for the evidence HMAC chain. Today that chain lives next to the engagement workspace. The HMAC key is operator-held. For paid engagements, ship the chain hash to a third-party transparency log (Rekor) so even the operator cannot rewrite history.
 
 ## Out of scope
 

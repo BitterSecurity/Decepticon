@@ -76,7 +76,7 @@ the same way regardless.
    [Makefile](../Makefile) before you push — at minimum the lane that
    matches what you changed:
    ```bash
-   make quality        # PR-gate mirror: Python + CLI + Web lint/typecheck/test
+   make quality        # PR-gate mirror: Python + CLI + telemetry lint/typecheck/test
    make ci-lint        # just lint + typecheck
    make ci-test        # just tests
    ```

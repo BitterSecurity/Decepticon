@@ -67,7 +67,7 @@ containers/          # Dockerfile per service. Source Compose builds
 Before opening a PR, run the quality checks:
 
 ```bash
-make quality         # Full gate: Python + CLI + Web (run before opening a PR)
+make quality         # Full gate: Python + CLI + telemetry (run before opening a PR)
 
 make lint            # Python only: ruff check + ruff format --check + basedpyright
 make lint-fix        # Auto-fix Python lint and formatting
