@@ -74,8 +74,9 @@ Compact checkpoint messages may omit `name = null`, which the API materializes.
   Its separate diagnostic database migrated the official one-update source
   with zero bridge checkpoints and two original checkpoints. The BuildKit
   target cache kept an older helper binary while Cargo reported the helper
-  build fresh in 0.65 seconds. The Dockerfile now cleans only the helper
-  package before compiling it. That first image is **invalid** for this PR.
+  build fresh in 0.65 seconds. The Dockerfile now cleans both local runtime
+  and helper packages before compiling them, retaining dependency caches.
+  That first image is **invalid** for this PR.
 - Exact candidate image and installed launcher pairing: **pending**. The
   debug-helper/prior-runtime measurements are not final image qualification.
 
