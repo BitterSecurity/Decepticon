@@ -88,6 +88,69 @@ hashes stayed unchanged. Separate orphan write, blob and checkpoint stores,
 plus the v2.2.2 historical-write store, each failed before creating any public
 target table. The historical-write error named the affected thread and reason.
 
+## Unmapped Python ops and auxiliary data discovered on 2026-12-28
+
+The earlier exact image `sha256:6c888358...` returned successful `migrate` and
+`verify` for a stopped store written through the published v2.2.2 API with one
+user-created assistant (two versions) and one disabled cron. Its source ops
+file held 22 assistants, 23 versions and one cron. The target had zero rows in
+`lgs_assistant`, `lgs_assistant_version` and `lgs_cron`, but one receipt. A
+second stopped fixture with a pending run was rejected because its thread was
+busy; that rejection did not establish coverage for idle user records. The
+same earlier image also accepted a copied v2.2.2 store with a nonempty
+`store.pckl`, despite writing zero target store rows. These were false-success
+paths, not preserved data.
+
+The new preflight accepts only the untouched 21 standard v2.2.2 system
+assistant/version pairs and empty `runs`, `crons`, `store.pckl`,
+`store.vectors.pckl` and `.langgraph_retry_counter.pckl`. It requires the
+published seven-file inventory. It compares each default graph's UUIDv5 ID
+using the published Python namespace
+`6ba7b821-9dad-11d1-80b4-00c04fd430c8`, plus every field, its paired
+version, and timestamp relationships. A graph name, count or
+`created_by: system` label alone is insufficient: a user can edit a default
+assistant. The Quantum runtime uses the same UUIDv5 namespace and seeds
+these graph IDs on startup. Any custom/edited assistant, extra version, run,
+cron, auxiliary value, unknown file or unknown ops collection now stops before
+target writes. Verification also reruns this preflight, so an old receipt for
+such a source cannot validate a missing copy.
+
+The bounded pickle reader needed two correctness fixes for this comparison.
+Published v2.2.2 pickles memoize a UUID before `BUILD` and reuse it in the
+version record, and share the assistant metadata dictionary with that version.
+The reader now resolves the completed UUID and updates memoized mutable
+containers after writes. Without those fixes it read the version ID as an
+unfinished class and its `created_by` metadata as an empty dictionary. The
+strict comparison deliberately rejects records if they cannot be decoded.
+
+The debug helper SHA-256 `f7ceb1e69090e6bbac700f8eacd6e0981525b716922bb881715576c93ed4e94f`
+passed the focused Rust integration tests (7/7) and isolated PostgreSQL E2E
+tests (6/6). The latter included 12 new custom, edited, malformed ops and
+auxiliary subcases; each used a fresh database, left zero public target tables,
+and left every source file hash unchanged. An initial E2E test attempt had
+seven fixture errors because the test driver, rather than its dependency-ready
+fixture Python, unpickled LangChain message objects. That test code was fixed
+and the full 6/6 suite passed. The official v2.2.2 positive store migrated
+two readable and one empty thread and separately verified against isolated
+PostgreSQL 16: three thread rows, two checkpoints, two typed blobs and one
+receipt. Its seven-file inventory SHA-256 was
+`b6409b11b4bb92b9a805fe0b64dfa8620baaa057e87e0e0591866bd91be0e973`.
+The actual v2.2.2 custom assistant/disabled-cron source, a copy with only the
+custom assistant, the pending-run source and a positive-source copy with a
+user store key each failed `migrate` against its own fresh database before
+creating any public table; all source hashes were unchanged. The custom
+assistant/cron source ops SHA-256 was
+`6d1986fb8d3df05773e60a8bb919a55f6687c72c3a78526e160664becec50258`.
+
+This preflight prevents a receipt from certifying omitted data; it does not
+restore custom assistants, versions, cron schedules, runs or store values.
+Full upgrade qualification needs a separate conversion with source-to-target
+field and ID readback for each record, assistant version order, disabled cron
+state, pending-run restart and duplicate prevention, and a Quantum restart and
+API readback after migration. It must keep source hashes unchanged and prove
+failed conversion leaves no acknowledged target. Ordinary historical pending
+writes remain separately blocked.
+
 ## Current merge blockers
 
 The prior PR head `7e4b43cc` failed the hosted Work graph pin test: adding a

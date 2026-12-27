@@ -129,7 +129,9 @@ fn migrate_refuses_unsupported_thread_before_writing_target() {
     let fixture = r#"
 import pickle, sys
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID, uuid5
 root = Path(sys.argv[1]); root.mkdir()
 record = {'thread_id': 'synthetic-busy', 'status': 'busy',
           'created_at': '2026-12-27T00:00:00+00:00',
@@ -137,11 +139,28 @@ record = {'thread_id': 'synthetic-busy', 'status': 'busy',
           'state_updated_at': '2026-12-27T00:00:00+00:00',
           'metadata': {}, 'config': {}, 'values': {},
           'interrupts': {}, 'error': None}
+graph_ids = 'decepticon recon autohunt soundwave exploit finding_verifier finding_reporter postexploit analyst reverser contract_auditor cloud_hunter ad_operator phisher mobile_operator wireless_operator osint_operator iot_operator ics_operator forensicator supply_chain_operator'.split()
+namespace = UUID('6ba7b821-9dad-11d1-80b4-00c04fd430c8')
+now = datetime.now(timezone.utc)
+assistants = []
+versions = []
+for graph_id in graph_ids:
+    name = 'verifier' if graph_id == 'finding_verifier' else graph_id
+    seed = {'assistant_id': uuid5(namespace, graph_id), 'graph_id': graph_id,
+            'config': {}, 'context': {}, 'metadata': {'created_by': 'system'},
+            'name': name, 'created_at': now, 'version': 1, 'description': None}
+    assistants.append(dict(seed, updated_at=now))
+    versions.append(seed)
 factory = dict if sys.argv[2] == 'dict' else list
-for name, data in {'.langgraph_ops.pckl': {'threads': [record]},
+for name, data in {'.langgraph_ops.pckl': {'runs': [], 'threads': [record],
+                      'assistants': assistants, 'assistant_versions': versions,
+                      'crons': []},
                    '.langgraph_checkpoint.1.pckl': {'synthetic-busy': defaultdict(factory)},
                    '.langgraph_checkpoint.2.pckl': {},
-                   '.langgraph_checkpoint.3.pckl': {}}.items():
+                   '.langgraph_checkpoint.3.pckl': {},
+                   '.langgraph_retry_counter.pckl': {},
+                   'store.pckl': {},
+                   'store.vectors.pckl': {}}.items():
     (root / name).write_bytes(pickle.dumps(data))
 "#;
     assert!(

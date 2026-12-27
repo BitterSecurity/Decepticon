@@ -7,6 +7,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
+use decepticon_quantum_runtime::runtime_bundles::STANDARD_GRAPH_IDS;
 use quantum_agent_api::meta::MetaStore;
 use quantum_agent_api::model::{Thread, ThreadStatus};
 use quantum_agent_api::pg::PgMeta;
@@ -680,6 +681,7 @@ impl Drop for WorkDir {
 }
 
 fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
+    refuse_unmapped_files(&work.source)?;
     let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
     let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
     let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
@@ -688,6 +690,7 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
         pickle_dict(&storage).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
     let ops =
         pickle_dict(&ops).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
+    refuse_unmapped_ops(ops)?;
     let threads_in = match dict_get(ops, "threads") {
         None | Some(PickleValue::None) => &[][..],
         Some(PickleValue::List(items)) => items.as_slice(),
@@ -740,6 +743,194 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
         return Err(decode_error("checkpoint blob has no matching version"));
     }
     Ok(DecodedStore { threads })
+}
+
+fn refuse_unmapped_files(source: &Path) -> io::Result<()> {
+    const CHECKPOINT_FILES: &[&str] = &[
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        OPS,
+    ];
+    const AUXILIARY_FILES: &[&str] = &[
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ];
+    let names = fs::read_dir(source)?
+        .map(|entry| {
+            entry?.file_name().into_string().map_err(|_| {
+                decode_error("non-UTF-8 source file; migration refused before target writes")
+            })
+        })
+        .collect::<io::Result<BTreeSet<_>>>()?;
+    if names.len() != CHECKPOINT_FILES.len() + AUXILIARY_FILES.len()
+        || CHECKPOINT_FILES
+            .iter()
+            .chain(AUXILIARY_FILES)
+            .any(|name| !names.contains(*name))
+    {
+        return Err(decode_error(
+            "unknown or missing source file; migration refused before target writes",
+        ));
+    }
+    for name in AUXILIARY_FILES {
+        let value = load_pickle(&source.join(name))?;
+        if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
+            return Err(decode_error(format!(
+                "{name} contains unmapped data; migration refused before target writes"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Only the 21 untouched v2.2.2 graph registrations are safely recreated by
+/// Quantum startup. Every other ops record carries user state that this
+/// checkpoint-only migration does not copy or verify.
+fn refuse_unmapped_ops(ops: &BTreeMap<HashableValue, PickleValue>) -> io::Result<()> {
+    let expected_keys = [
+        "runs",
+        "threads",
+        "assistants",
+        "assistant_versions",
+        "crons",
+    ];
+    if ops.len() != expected_keys.len()
+        || ops.keys().any(|key| match key {
+            HashableValue::String(name) => !expected_keys.contains(&name.as_str()),
+            _ => true,
+        })
+    {
+        return Err(decode_error(
+            "unknown or missing ops collection; migration refused before target writes",
+        ));
+    }
+    for collection in ["runs", "crons"] {
+        match dict_get(ops, collection) {
+            Some(PickleValue::List(items)) if items.is_empty() => {}
+            _ => {
+                return Err(decode_error(format!(
+                    "ops {collection} is not an empty list; migration refused before target writes"
+                )));
+            }
+        }
+    }
+    let assistants = match dict_get(ops, "assistants") {
+        Some(PickleValue::List(items)) => items,
+        _ => {
+            return Err(decode_error(
+                "ops assistants is not a list; migration refused before target writes",
+            ));
+        }
+    };
+    let versions = match dict_get(ops, "assistant_versions") {
+        Some(PickleValue::List(items)) => items,
+        _ => {
+            return Err(decode_error(
+                "ops assistant_versions is not a list; migration refused before target writes",
+            ));
+        }
+    };
+    if assistants.len() != STANDARD_GRAPH_IDS.len() || versions.len() != STANDARD_GRAPH_IDS.len() {
+        return Err(decode_error(
+            "ops assistants or versions differ from the v2.2.2 system seeds; migration refused before target writes",
+        ));
+    }
+    for graph_id in STANDARD_GRAPH_IDS {
+        let id = quantum_agent_api::state::default_assistant_id(graph_id);
+        let name = if *graph_id == "finding_verifier" {
+            "verifier"
+        } else {
+            graph_id
+        };
+        let matching_assistants = assistants
+            .iter()
+            .filter(|record| {
+                pickle_dict(record)
+                    .and_then(|map| dict_get(map, "assistant_id"))
+                    .and_then(uuid_text)
+                    .as_deref()
+                    == Some(id.as_str())
+            })
+            .collect::<Vec<_>>();
+        let matching_versions = versions
+            .iter()
+            .filter(|record| {
+                pickle_dict(record)
+                    .and_then(|map| dict_get(map, "assistant_id"))
+                    .and_then(uuid_text)
+                    .as_deref()
+                    == Some(id.as_str())
+            })
+            .collect::<Vec<_>>();
+        if matching_assistants.len() != 1 || matching_versions.len() != 1 {
+            return Err(decode_error(format!(
+                "ops system assistant {graph_id} ID {id} matches assistants {} versions {}; migration refused before target writes",
+                matching_assistants.len(),
+                matching_versions.len()
+            )));
+        }
+        let assistant = seed_fields(matching_assistants[0], true)?;
+        let version = seed_fields(matching_versions[0], false)?;
+        let expected_assistant = json!({
+            "assistant_id": id, "graph_id": graph_id, "config": {}, "context": {},
+            "metadata": {"created_by": "system"}, "name": name, "description": null,
+            "version": 1
+        });
+        let expected_version = json!({
+            "assistant_id": id, "graph_id": graph_id, "config": {}, "context": {},
+            "metadata": {"created_by": "system"}, "name": name, "description": null,
+            "version": 1
+        });
+        if assistant.0 != expected_assistant
+            || version.0 != expected_version
+            || assistant.1 != assistant.2
+            || assistant.1 != version.1
+        {
+            return Err(decode_error(format!(
+                "ops assistant {graph_id} differs from its v2.2.2 system seed; migration refused before target writes"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn seed_fields(record: &PickleValue, is_assistant: bool) -> io::Result<(Value, String, String)> {
+    let map =
+        pickle_dict(record).ok_or_else(|| decode_error("malformed ops system assistant record"))?;
+    if map
+        .keys()
+        .any(|key| !matches!(key, HashableValue::String(_)))
+    {
+        return Err(decode_error("malformed ops system assistant fields"));
+    }
+    let created = seed_timestamp(dict_get(map, "created_at"), "created_at")?;
+    let updated = if is_assistant {
+        seed_timestamp(dict_get(map, "updated_at"), "updated_at")?
+    } else {
+        created.clone()
+    };
+    let Value::Object(mut fields) = jsonable(record)? else {
+        return Err(decode_error("malformed ops system assistant record"));
+    };
+    fields.remove("created_at");
+    if is_assistant {
+        fields.remove("updated_at");
+    }
+    Ok((Value::Object(fields), created, updated))
+}
+
+fn seed_timestamp(value: Option<&PickleValue>, name: &str) -> io::Result<String> {
+    // The bounded pickle reader normalizes datetime REDUCE to an ISO string.
+    let Some(PickleValue::String(text)) = value else {
+        return Err(decode_error(format!(
+            "malformed ops system assistant {name}"
+        )));
+    };
+    chrono::DateTime::parse_from_rfc3339(text)
+        .map_err(|_| decode_error(format!("malformed ops system assistant {name}")))?;
+    Ok(text.clone())
 }
 
 fn decode_thread(
@@ -885,6 +1076,7 @@ fn unpickle(data: &[u8]) -> Result<PickleValue, String> {
         stack: Vec::new(),
         marks: Vec::new(),
         memo: BTreeMap::new(),
+        stack_memo: BTreeMap::new(),
     };
     reader.run()
 }
@@ -895,6 +1087,7 @@ struct PickleReader<'a> {
     stack: Vec<PickleValue>,
     marks: Vec<usize>,
     memo: BTreeMap<u32, PickleValue>,
+    stack_memo: BTreeMap<usize, Vec<u32>>,
 }
 
 impl<'a> PickleReader<'a> {
@@ -1006,6 +1199,7 @@ impl<'a> PickleReader<'a> {
                         Some(PickleValue::List(items)) => items.push(item),
                         _ => return Err("APPEND without list".into()),
                     }
+                    self.refresh_top_memo();
                 }
                 b'e' => {
                     let items = self.pop_mark()?;
@@ -1013,6 +1207,7 @@ impl<'a> PickleReader<'a> {
                         Some(PickleValue::List(list)) => list.extend(items),
                         _ => return Err("APPENDS without list".into()),
                     }
+                    self.refresh_top_memo();
                 }
                 b'}' => self.stack.push(PickleValue::Dict(BTreeMap::new())),
                 b's' => {
@@ -1041,6 +1236,7 @@ impl<'a> PickleReader<'a> {
                         }
                         _ => return Err("ADDITEMS without set".into()),
                     }
+                    self.refresh_top_memo();
                 }
                 b'\x91' => {
                     let items = self.pop_mark()?;
@@ -1064,11 +1260,11 @@ impl<'a> PickleReader<'a> {
                 }
                 b'h' => {
                     let id = self.u8()? as u32;
-                    self.stack.push(self.memo_get(id)?);
+                    self.push_memo(id)?;
                 }
                 b'j' => {
                     let id = self.u32()?;
-                    self.stack.push(self.memo_get(id)?);
+                    self.push_memo(id)?;
                 }
                 b'c' => {
                     let module = self.line()?;
@@ -1088,12 +1284,30 @@ impl<'a> PickleReader<'a> {
                 b'\x81' => {
                     let _args = self.pop()?;
                     let class = self.pop()?;
-                    self.stack.push(class);
+                    // UUID objects are memoized before BUILD. Keep each
+                    // unfinished instance distinct so a later BINGET sees
+                    // its completed state, not the UUID class placeholder.
+                    let instance = match class {
+                        PickleValue::Global(module, name) if module == "uuid" && name == "UUID" => {
+                            PickleValue::Global("__newobj_uuid__".into(), self.i.to_string())
+                        }
+                        other => other,
+                    };
+                    self.stack.push(instance);
                 }
                 b'b' => {
                     let state = self.pop()?;
                     let inst = self.pop()?;
-                    self.stack.push(apply_build(inst, state));
+                    let built = apply_build(inst.clone(), state);
+                    if matches!(&inst, PickleValue::Global(module, _) if module == "__newobj_uuid__")
+                    {
+                        for memoized in self.memo.values_mut() {
+                            if *memoized == inst {
+                                *memoized = built.clone();
+                            }
+                        }
+                    }
+                    self.stack.push(built);
                 }
                 b'0' => {
                     self.pop()?;
@@ -1112,6 +1326,7 @@ impl<'a> PickleReader<'a> {
         match self.stack.last_mut() {
             Some(PickleValue::Dict(map)) => {
                 map.insert(key, value);
+                self.refresh_top_memo();
                 Ok(())
             }
             _ => Err("SETITEM without dict".into()),
@@ -1120,8 +1335,43 @@ impl<'a> PickleReader<'a> {
 
     fn memoize(&mut self, id: u32) -> Result<(), String> {
         let value = self.stack.last().cloned().ok_or("memoize empty")?;
+        if matches!(
+            value,
+            PickleValue::Dict(_) | PickleValue::List(_) | PickleValue::Set(_)
+        ) {
+            self.stack_memo
+                .entry(self.stack.len() - 1)
+                .or_default()
+                .push(id);
+        }
         self.memo.insert(id, value);
         Ok(())
+    }
+
+    fn push_memo(&mut self, id: u32) -> Result<(), String> {
+        let value = self.memo_get(id)?;
+        if matches!(
+            value,
+            PickleValue::Dict(_) | PickleValue::List(_) | PickleValue::Set(_)
+        ) {
+            self.stack_memo
+                .entry(self.stack.len())
+                .or_default()
+                .push(id);
+        }
+        self.stack.push(value);
+        Ok(())
+    }
+
+    fn refresh_top_memo(&mut self) {
+        let Some(value) = self.stack.last().cloned() else {
+            return;
+        };
+        if let Some(ids) = self.stack_memo.get(&(self.stack.len() - 1)) {
+            for id in ids {
+                self.memo.insert(*id, value.clone());
+            }
+        }
     }
 
     fn memo_get(&self, id: u32) -> Result<PickleValue, String> {
@@ -1133,10 +1383,13 @@ impl<'a> PickleReader<'a> {
 
     fn pop_mark(&mut self) -> Result<Vec<PickleValue>, String> {
         let mark = self.marks.pop().ok_or("missing mark")?;
+        self.stack_memo.retain(|index, _| *index < mark);
         Ok(self.stack.split_off(mark))
     }
 
     fn pop(&mut self) -> Result<PickleValue, String> {
+        self.stack_memo
+            .remove(&(self.stack.len().saturating_sub(1)));
         self.stack.pop().ok_or_else(|| "pickle stack empty".into())
     }
 
