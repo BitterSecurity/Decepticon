@@ -481,11 +481,11 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 .await
                 .map_err(io::Error::other)?
                 .ok_or_else(|| io::Error::other("migrated target thread is missing"))?;
+            let expected = quantum_thread(
+                thread,
+                matches!(classify(thread), ThreadDisposition::EmptyWritten),
+            );
             if initial {
-                let expected = quantum_thread(
-                    thread,
-                    matches!(classify(thread), ThreadDisposition::EmptyWritten),
-                );
                 if serde_json::to_value(&stored_thread).map_err(io::Error::other)?
                     != serde_json::to_value(&expected).map_err(io::Error::other)?
                 {
@@ -493,6 +493,12 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                         "migrated target thread differs from SOURCE",
                     ));
                 }
+            } else if stored_thread.values != expected.values
+                && !has_source_descendant(&write_client, thread).await?
+            {
+                return Err(io::Error::other(
+                    "migrated target thread values differ without a descendant checkpoint",
+                ));
             }
             if matches!(classify(thread), ThreadDisposition::EmptyWritten) {
                 continue;
@@ -561,6 +567,51 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
         }
         Ok(())
     })
+}
+
+async fn has_source_descendant(
+    client: &tokio_postgres::Client,
+    thread: &DecodedThread,
+) -> io::Result<bool> {
+    let source = thread
+        .checkpoints
+        .iter()
+        .map(|item| (item.ns.clone(), item.checkpoint_id.clone()))
+        .collect::<BTreeSet<_>>();
+    let rows = client
+        .query(
+            "SELECT checkpoint_ns, checkpoint_id, parent_checkpoint_id FROM checkpoints WHERE thread_id=$1",
+            &[&thread.thread_id],
+        )
+        .await
+        .map_err(io::Error::other)?;
+    let target = rows
+        .into_iter()
+        .map(|row| {
+            (
+                (row.get::<_, String>(0), row.get::<_, String>(1)),
+                row.get::<_, Option<String>>(2),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    if source.is_empty() {
+        return Ok(!target.is_empty());
+    }
+    for key in target.keys().filter(|key| !source.contains(*key)) {
+        let mut current = key.clone();
+        let mut seen = BTreeSet::new();
+        while seen.insert(current.clone()) {
+            let Some(parent) = target.get(&current).and_then(Option::as_ref) else {
+                break;
+            };
+            let parent_key = (current.0.clone(), parent.clone());
+            if source.contains(&parent_key) {
+                return Ok(true);
+            }
+            current = parent_key;
+        }
+    }
+    Ok(false)
 }
 
 fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {

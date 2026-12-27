@@ -616,6 +616,34 @@ writes = {(thread_id, '', parent_id): {
             "0",
         )
 
+    def test_verify_refuses_thread_value_drift_without_descendant_checkpoint(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        original = psql(db_uri(self.dst), "SELECT vals::text FROM lgs_thread")
+        self.assertTrue(original)
+        psql(db_uri(self.dst), "UPDATE lgs_thread SET vals = '{}'::jsonb")
+        changed = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("values differ without a descendant checkpoint", changed.stderr)
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoints "
+            "(thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) "
+            "SELECT thread_id, checkpoint_ns, 'unrelated-checkpoint', NULL, type, checkpoint, metadata "
+            "FROM checkpoints LIMIT 1",
+        )
+        unrelated = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("values differ without a descendant checkpoint", unrelated.stderr)
+        psql(
+            db_uri(self.dst), "DELETE FROM checkpoints WHERE checkpoint_id = 'unrelated-checkpoint'"
+        )
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = '" + original.replace("'", "''") + "'::jsonb",
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertEqual(file_hashes(self.source), self.before)
+
     def test_receipt_loss_keeps_partial_target_for_inspection(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
