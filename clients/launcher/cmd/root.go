@@ -26,10 +26,10 @@ var rootCmd = &cobra.Command{
 	Long: ui.RenderBanner() + "\n" + ui.Dim.Render("Autonomous Hacking Agent for Red Team") + `
 
 Start an authorized red-team session:
-  decepticon                        Boot services and open the conversation
+  decepticon                        Boot the stack + open the CLI
                                     (first launch runs the onboard wizard)
   decepticon --continue             Continue the latest session
-  decepticon --resume               Open the interactive session picker
+  decepticon --resume               Pick a saved session
   decepticon --resume=<thread-id>   Resume a specific thread
 
 Manage the stack and installation:
