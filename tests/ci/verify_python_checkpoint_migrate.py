@@ -141,8 +141,6 @@ ops = {
                 "messages": messages,
                 "search_state": search_state,
                 "authorization_confirmed": False,
-                "delegation_failure_events": {},
-                "delegation_failure_handled": {},
             },
             "interrupts": {},
             "error": None,
@@ -183,6 +181,10 @@ elif suffix in ("cron", "run"):
     data["crons" if suffix == "cron" else "runs"].append({"user": "record"})
 elif suffix == "unknown_ops":
     data["unmapped"] = {"user": "record"}
+elif suffix == "unknown_empty_thread_value":
+    data["threads"][0]["values"]["unknown_empty"] = {}
+elif suffix == "row_checkpoint_drift":
+    data["threads"][0]["values"]["messages"] = []
 elif suffix == "bad_ops_shape":
     data["assistants"] = {}
 path.write_bytes(pickle.dumps(data))
@@ -223,7 +225,9 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.addCleanup(drop_database, self.dst)
         self.addCleanup(drop_database, self.busy)
         self.thread_id = str(uuid.uuid4())
-        self.checkpoint_id = f"1f20{uuid.uuid4().hex[:20]}"
+        # A fixed valid v6 source ID lets the migrator derive the deterministic
+        # next-tick bridge ID; every test uses a fresh database.
+        self.checkpoint_id = "1f201fb6-c942-62f5-8000-7d084ef00f1f"
         self.source = self.root / "store"
         write_store(self.source, self.thread_id, self.checkpoint_id)
         self.before = file_hashes(self.source)
@@ -278,9 +282,21 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             psql(db_uri(self.dst), "SELECT thread_id FROM lgs_thread"),
             self.thread_id,
         )
+        self.assertEqual(psql(db_uri(self.dst), "SELECT count(*) FROM checkpoints"), "2")
+        bridge_id = psql(
+            db_uri(self.dst),
+            "SELECT checkpoint_id FROM checkpoints WHERE parent_checkpoint_id = '"
+            + self.checkpoint_id
+            + "'",
+        )
+        self.assertGreater(bridge_id, self.checkpoint_id)
         self.assertEqual(
-            psql(db_uri(self.dst), "SELECT checkpoint_id FROM checkpoints"),
-            self.checkpoint_id,
+            psql(
+                db_uri(self.dst),
+                "SELECT checkpoint->'channel_values'->>'authorization_confirmed' "
+                "FROM checkpoints WHERE checkpoint_id = '" + bridge_id + "'",
+            ),
+            "false",
         )
         self.assertFalse((self.source.parent / ".migrations.json").exists())
         self.assertIn(
@@ -411,6 +427,12 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             ("cron", ".langgraph_ops.pckl", "ops crons"),
             ("run", ".langgraph_ops.pckl", "ops runs"),
             ("unknown_ops", ".langgraph_ops.pckl", "ops collection"),
+            ("unknown_empty_thread_value", ".langgraph_ops.pckl", "unsupported key"),
+            (
+                "row_checkpoint_drift",
+                ".langgraph_ops.pckl",
+                "differs from its latest root checkpoint",
+            ),
             ("bad_ops_shape", ".langgraph_ops.pckl", "ops assistants"),
             ("store", "store.pckl", "contains unmapped data"),
             ("vectors", "store.vectors.pckl", "contains unmapped data"),
@@ -475,6 +497,27 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
     def test_verify_refuses_missing_blob_and_thread(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
+        bridge_id = psql(
+            db_uri(self.dst),
+            "SELECT checkpoint_id FROM checkpoints WHERE parent_checkpoint_id = '"
+            + self.checkpoint_id
+            + "'",
+        )
+        psql(
+            db_uri(self.dst),
+            "UPDATE checkpoints SET checkpoint = jsonb_set(checkpoint, "
+            "'{channel_values,authorization_confirmed}', 'true'::jsonb) "
+            "WHERE checkpoint_id = '" + bridge_id + "'",
+        )
+        changed_bridge = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("migration bridge checkpoint differs", changed_bridge.stderr)
+        psql(
+            db_uri(self.dst),
+            "UPDATE checkpoints SET checkpoint = jsonb_set(checkpoint, "
+            "'{channel_values,authorization_confirmed}', 'false'::jsonb) "
+            "WHERE checkpoint_id = '" + bridge_id + "'",
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
         psql(
             db_uri(self.dst),
             "UPDATE checkpoint_blobs SET blob = decode('00', 'hex') WHERE channel = 'messages'",
@@ -496,7 +539,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertEqual(file_hashes(self.source), self.before)
 
     def test_historical_writes_keep_raw_task_metadata_and_verify_bytes(self) -> None:
-        child_id = self.checkpoint_id + "1"
+        child_id = "1f201fb6-c943-62f5-8000-7d084ef00f1f"
         fixture = r"""
 import pickle, sys
 from pathlib import Path
@@ -616,6 +659,128 @@ writes = {(thread_id, '', parent_id): {
             "0",
         )
 
+    def test_verify_refuses_thread_value_drift_without_descendant_checkpoint(self) -> None:
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        original = psql(db_uri(self.dst), "SELECT vals::text FROM lgs_thread")
+        self.assertTrue(original)
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoints "
+            "(thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) "
+            "SELECT thread_id, checkpoint_ns, 'unrelated-checkpoint', NULL, type, checkpoint, metadata "
+            "FROM checkpoints LIMIT 1",
+        )
+        unrelated = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("selected current checkpoint has no SOURCE ancestry", unrelated.stderr)
+        psql(
+            db_uri(self.dst), "DELETE FROM checkpoints WHERE checkpoint_id = 'unrelated-checkpoint'"
+        )
+        psql(db_uri(self.dst), "UPDATE lgs_thread SET vals = '{}'::jsonb")
+        changed = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("differs from its current checkpoint", changed.stderr)
+        bridge_id = psql(
+            db_uri(self.dst),
+            "SELECT checkpoint_id FROM checkpoints WHERE parent_checkpoint_id = '"
+            + self.checkpoint_id
+            + "'",
+        )
+        self.assertTrue(bridge_id)
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoints "
+            "(thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) "
+            "SELECT thread_id, checkpoint_ns, '1f21-descendant', checkpoint_id, type, "
+            "jsonb_set(jsonb_set(checkpoint, '{id}', '\"1f21-descendant\"'), "
+            "'{channel_versions,messages}', '\"synthetic-thread-resume\"'), metadata "
+            "FROM checkpoints WHERE checkpoint_id = '" + bridge_id + "'",
+        )
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoint_blobs (thread_id, checkpoint_ns, channel, version, type, blob) "
+            "SELECT thread_id, checkpoint_ns, channel, 'synthetic-thread-resume', type, "
+            "decode('90', 'hex') FROM checkpoint_blobs WHERE channel = 'messages' LIMIT 1",
+        )
+        descendant = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("differs from its current checkpoint", descendant.stderr)
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = '" + original.replace("'", "''") + "'::jsonb",
+        )
+        rolled_back = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("messages differs from its current checkpoint", rolled_back.stderr)
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = jsonb_set(vals, '{messages}', '[]') "
+            '|| \'{"files":{},"pinned_skills":[]}\'::jsonb',
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoints "
+            "(thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) "
+            "SELECT thread_id, checkpoint_ns, 'unrelated-checkpoint', NULL, type, checkpoint, metadata "
+            "FROM checkpoints WHERE checkpoint_id = '1f21-descendant'",
+        )
+        detached = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("selected current checkpoint has no SOURCE ancestry", detached.stderr)
+        psql(
+            db_uri(self.dst), "DELETE FROM checkpoints WHERE checkpoint_id = 'unrelated-checkpoint'"
+        )
+        valid = psql(db_uri(self.dst), "SELECT vals::text FROM lgs_thread")
+        for expression in (
+            "'{}'::jsonb",
+            "jsonb_set(vals, '{messages}', '[\"tampered\"]'::jsonb)",
+            "jsonb_set(vals, '{files}', '[]'::jsonb)",
+            "vals - 'files'",
+            "jsonb_set(vals, '{pinned_skills}', '{}'::jsonb)",
+            "vals - 'pinned_skills'",
+            "vals - 'authorization_confirmed'",
+            "jsonb_set(vals, '{authorization_confirmed}', 'true'::jsonb)",
+        ):
+            with self.subTest(expression=expression):
+                psql(db_uri(self.dst), "UPDATE lgs_thread SET vals = " + expression)
+                self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+                psql(
+                    db_uri(self.dst),
+                    "UPDATE lgs_thread SET vals = '" + valid.replace("'", "''") + "'::jsonb",
+                )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(db_uri(self.dst), "DELETE FROM checkpoints WHERE checkpoint_id = '1f21-descendant'")
+        psql(
+            db_uri(self.dst),
+            "DELETE FROM checkpoint_blobs WHERE version = 'synthetic-thread-resume'",
+        )
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = '" + original.replace("'", "''") + "'::jsonb",
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoints "
+            "(thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) "
+            "SELECT thread_id, checkpoint_ns, '1f22-historical-fork', checkpoint_id, type, "
+            "jsonb_set(checkpoint, '{id}', '\"1f22-historical-fork\"'), metadata "
+            "FROM checkpoints WHERE checkpoint_id = '" + self.checkpoint_id + "'",
+        )
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = (vals - 'authorization_confirmed') "
+            '|| \'{"files":{},"pinned_skills":[]}\'::jsonb',
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst), "DELETE FROM checkpoints WHERE checkpoint_id = '1f22-historical-fork'"
+        )
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = '" + original.replace("'", "''") + "'::jsonb",
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertEqual(file_hashes(self.source), self.before)
+
     def test_receipt_loss_keeps_partial_target_for_inspection(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
@@ -623,9 +788,13 @@ writes = {(thread_id, '', parent_id): {
         missing_receipt = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
         self.assertIn("receipt", missing_receipt.stderr)
         self.assertEqual(
-            psql(db_uri(self.dst), "SELECT checkpoint_id FROM checkpoints"),
+            psql(
+                db_uri(self.dst),
+                "SELECT checkpoint_id FROM checkpoints WHERE parent_checkpoint_id IS NULL",
+            ),
             self.checkpoint_id,
         )
+        self.assertEqual(psql(db_uri(self.dst), "SELECT count(*) FROM checkpoints"), "2")
         self.assertEqual(file_hashes(self.source), self.before)
 
 
