@@ -1,4 +1,7 @@
 //! The host launcher: a Rust port of `clients/launcher`, one module per Go package.
 
-pub mod cmd;
-pub mod internal;
+mod cmd;
+mod cobra;
+mod internal;
+
+pub use cmd::execute;

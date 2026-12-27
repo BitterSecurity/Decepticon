@@ -1,0 +1,87 @@
+[
+ {
+  "args": [
+   "update",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Check GitHub for a newer Decepticon release and apply it.\n\nApplies the new launcher binary, re-syncs configuration files\n(docker-compose.yml, litellm config, etc.) and pulls updated Docker\nimages. With --force it refreshes configuration files and Docker\nimages even when the version is unchanged.\n\nThe channel defaults to DECEPTICON_CHANNEL in .env (falling back to\nlatest); --channel overrides it for this run only. Set AUTO_UPDATE in\n~/.decepticon/.env or use --no-update to control the launch-time\nupdate check.\n\nUsage:\n  decepticon update [flags]\n\nExamples:\n  decepticon update                Check for updates and apply them\n  decepticon update --force        Re-sync config files and Docker images\n  decepticon update --channel stable\n                                   Track the stable (soaked) channel for this run\n\nFlags:\n      --channel string   Update channel for this run: stable (soaked final) or latest (newest final). Default: DECEPTICON_CHANNEL in .env, else latest\n  -f, --force            Refresh config files and Docker images even if version unchanged\n  -h, --help             help for update\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "update"
+  ],
+  "code": 0,
+  "stdout": "Check GitHub for a newer Decepticon release and apply it.\n\nApplies the new launcher binary, re-syncs configuration files\n(docker-compose.yml, litellm config, etc.) and pulls updated Docker\nimages. With --force it refreshes configuration files and Docker\nimages even when the version is unchanged.\n\nThe channel defaults to DECEPTICON_CHANNEL in .env (falling back to\nlatest); --channel overrides it for this run only. Set AUTO_UPDATE in\n~/.decepticon/.env or use --no-update to control the launch-time\nupdate check.\n\nUsage:\n  decepticon update [flags]\n\nExamples:\n  decepticon update                Check for updates and apply them\n  decepticon update --force        Re-sync config files and Docker images\n  decepticon update --channel stable\n                                   Track the stable (soaked) channel for this run\n\nFlags:\n      --channel string   Update channel for this run: stable (soaked final) or latest (newest final). Default: DECEPTICON_CHANNEL in .env, else latest\n  -f, --force            Refresh config files and Docker images even if version unchanged\n  -h, --help             help for update\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "update",
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "update",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "update",
+   "-"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--channel\tUpdate channel for this run: stable (soaked final) or latest (newest final). Default: DECEPTICON_CHANNEL in .env, else latest\n--force\tRefresh config files and Docker images even if version unchanged\n-f\tRefresh config files and Docker images even if version unchanged\n--help\thelp for update\n-h\thelp for update\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "update",
+   "--channel"
+  ],
+  "code": 1,
+  "stdout": "✗ flag needs an argument: --channel\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "update",
+   "-f=x"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"x\" for \"-f, --force\" flag: strconv.ParseBool: parsing \"x\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "update",
+   "-xf"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: 'x' in -xf\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "update",
+   "--channel",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ }
+]

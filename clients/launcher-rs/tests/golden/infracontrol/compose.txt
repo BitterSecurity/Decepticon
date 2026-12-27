@@ -1,0 +1,79 @@
+== start c2-sliver : workload c2-sliver requires an engagement id
+== stop c2-sliver: workload c2-sliver has no run label; refusing unscoped teardown
+== start c2-sliver eng-1: <nil>
+== stop c2-sliver: <nil>
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml --profile c2-sliver config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml -f $LABELS --profile c2-sliver up -d --no-build --no-recreate --wait --wait-timeout 180
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+  labels={"services":{"workload-a":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"c2-sliver"}},"workload-b":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"c2-sliver"}}}}
+$ ps -aq --filter label=decepticon.engagement=eng-1 --filter label=decepticon.run=$RUN --filter label=decepticon.workload=c2-sliver
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ stop c1 c2
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ rm -f c1 c2
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+== start reversing eng-1: <nil>
+== stop reversing: <nil>
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml --profile reversing config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml -f $LABELS --profile reversing up -d --no-build --no-recreate --wait --wait-timeout 180
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=$HOME/workspace/eng-1
+  labels={"services":{"workload-a":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"reversing"}},"workload-b":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"reversing"}}}}
+$ ps -aq --filter label=decepticon.engagement=eng-1 --filter label=decepticon.run=$RUN --filter label=decepticon.workload=reversing
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ stop c1 c2
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ rm -f c1 c2
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+== start reversing eng-2: resolve engagement workspace: lstat $HOME/workspace/eng-2: no such file or directory
+== stop reversing: workload reversing has no run label; refusing unscoped teardown
+== start ad eng-1: <nil>
+== stop ad: <nil>
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml ps -aq bhce
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 --username decepticon --dbname litellm -t -A -v bhce_db=bloodhound
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+  sql=SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'bhce_db')
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml --profile ad config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml -f $LABELS --profile ad up -d --no-build --no-recreate --wait --wait-timeout 180
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin=configured-secret workspace=
+  labels={"services":{"workload-a":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"ad"}},"workload-b":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"ad"}}}}
+$ ps -aq --filter label=decepticon.engagement=eng-1 --filter label=decepticon.run=$RUN --filter label=decepticon.workload=ad
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ stop c1 c2
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ rm -f c1 c2
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+== start mobile eng-1: list services for profile mobile: compose config --services profile="mobile": exit status 15: bad override
+== stop mobile: workload mobile has no run label; refusing unscoped teardown
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml --profile mobile config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+== start cloud eng-1: compose up --profile cloud: exit status 3: out
+err
+== stop cloud: workload cloud has no run label; refusing unscoped teardown
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml --profile cloud config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml -f $LABELS --profile cloud up -d --no-build --no-recreate --wait --wait-timeout 180
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+  labels={"services":{"workload-a":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"cloud"}},"workload-b":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"cloud"}}}}
+== start phishing eng-1: <nil>
+== stop phishing: <nil>
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml --profile phishing config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml config --services
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+$ compose -p decepticon-stack2 -f $HOME/docker-compose.yml --env-file $HOME/.env -f $HOME/docker-compose.override.yml -f $HOME/docker-compose.opscontrol.yml -f $LABELS --profile phishing up -d --no-build --no-recreate --wait --wait-timeout 180
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=
+  labels={"services":{"workload-a":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"phishing"}},"workload-b":{"labels":{"decepticon.engagement":"eng-1","decepticon.run":"$RUN","decepticon.workload":"phishing"}}}}
+$ ps -aq --filter label=decepticon.engagement=eng-1 --filter label=decepticon.run=$RUN --filter label=decepticon.workload=phishing
+  stack=stack2 project= profiles= user=1234:2345 timeout=600 admin= workspace=

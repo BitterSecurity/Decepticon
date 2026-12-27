@@ -1,0 +1,779 @@
+[
+ {
+  "Text": "",
+  "Width": 0,
+  "Strip": "",
+  "Wrap": {
+   "0": "",
+   "1": "",
+   "12": "",
+   "20": "",
+   "4": "",
+   "7": ""
+  },
+  "Breaks": {
+   "0": "",
+   "1": "",
+   "12": "",
+   "20": "",
+   "4": "",
+   "7": ""
+  },
+  "Trunc": {
+   "0": "",
+   "1": "",
+   "12": "",
+   "20": "",
+   "4": "",
+   "7": ""
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "",
+   "20": "",
+   "4": "",
+   "7": ""
+  }
+ },
+ {
+  "Text": "plain text",
+  "Width": 10,
+  "Strip": "plain text",
+  "Wrap": {
+   "0": "plain text",
+   "1": "p\nl\na\ni\nn\nt\ne\nx\nt",
+   "12": "plain text",
+   "20": "plain text",
+   "4": "plai\nn\ntext",
+   "7": "plain\ntext"
+  },
+  "Breaks": {
+   "0": "plain text",
+   "1": "p\nl\na\ni\nn\nt\ne\nx\nt",
+   "12": "plain text",
+   "20": "plain text",
+   "4": "plai\nn\ntext",
+   "7": "plain\ntext"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "plain text",
+   "20": "plain text",
+   "4": "pla…",
+   "7": "plain …"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "ain text",
+   "20": "ain text",
+   "4": "ai",
+   "7": "ain t"
+  }
+ },
+ {
+  "Text": "one-two three_four, five. six; seven",
+  "Width": 36,
+  "Strip": "one-two three_four, five. six; seven",
+  "Wrap": {
+   "0": "one-two three_four, five. six; seven",
+   "1": "o\nn\ne\n\n\n\n-two t\nh\nr\ne\ne\n_\nf\no\nu\nr\n,\nf\ni\nv\ne\n.\ns\ni\nx\n;\ns\ne\nv\ne\nn",
+   "12": "one-two\nthree_four,\nfive. six;\nseven",
+   "20": "one-two three_four,\nfive. six; seven",
+   "4": "one-\ntwo\nthre\ne_fo\nur,\nfive\n.\nsix;\nseve\nn",
+   "7": "one-two\nthree_f\nour,\nfive.\nsix;\nseven"
+  },
+  "Breaks": {
+   "0": "one-two three_four, five. six; seven",
+   "1": "o\nn\ne\n\n\n\n-two t\nh\nr\ne\ne\n_\nf\no\nu\nr, f\ni\nv\ne. s\ni\nx; s\ne\nv\ne\nn",
+   "12": "one-two\nthree_four,\nfive. six;\nseven",
+   "20": "one-two three_four,\nfive. six; seven",
+   "4": "one-\ntwo\nthre\ne_fo\nur,\nfive.\nsix;\nseve\nn",
+   "7": "one-two\nthree_f\nour,\nfive.\nsix;\nseven"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "one-two thr…",
+   "20": "one-two three_four,…",
+   "4": "one…",
+   "7": "one-tw…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "e-two thre",
+   "20": "e-two three_four, ",
+   "4": "e-",
+   "7": "e-two"
+  }
+ },
+ {
+  "Text": "  leading and trailing  ",
+  "Width": 24,
+  "Strip": "  leading and trailing  ",
+  "Wrap": {
+   "0": "  leading and trailing  ",
+   "1": "  l\ne\na\nd\ni\nn\ng\na\nn\nd\nt\nr\na\ni\nl\ni\nn\ng",
+   "12": "  leading\nand trailing",
+   "20": "  leading and\ntrailing  ",
+   "4": "\nlead\ning\nand\ntrai\nling",
+   "7": "\nleading\nand\ntrailin\ng  "
+  },
+  "Breaks": {
+   "0": "  leading and trailing  ",
+   "1": "  l\ne\na\nd\ni\nn\ng\na\nn\nd\nt\nr\na\ni\nl\ni\nn\ng",
+   "12": "  leading\nand trailing",
+   "20": "  leading and\ntrailing  ",
+   "4": "\nlead\ning\nand\ntrai\nling",
+   "7": "\nleading\nand\ntrailin\ng  "
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "  leading a…",
+   "20": "  leading and trail…",
+   "4": "  l…",
+   "7": "  lead…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "leading an",
+   "20": "leading and traili",
+   "4": "le",
+   "7": "leadi"
+  }
+ },
+ {
+  "Text": "a\nbb\n\nccc",
+  "Width": 6,
+  "Strip": "a\nbb\n\nccc",
+  "Wrap": {
+   "0": "a\nbb\n\nccc",
+   "1": "a\nb\nb\n\nc\nc\nc",
+   "12": "a\nbb\n\nccc",
+   "20": "a\nbb\n\nccc",
+   "4": "a\nbb\n\nccc",
+   "7": "a\nbb\n\nccc"
+  },
+  "Breaks": {
+   "0": "a\nbb\n\nccc",
+   "1": "a\nb\nb\n\nc\nc\nc",
+   "12": "a\nbb\n\nccc",
+   "20": "a\nbb\n\nccc",
+   "4": "a\nbb\n\nccc",
+   "7": "a\nbb\n\nccc"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "a\nbb\n\nccc",
+   "20": "a\nbb\n\nccc",
+   "4": "a\nbb\n\n…",
+   "7": "a\nbb\n\nccc"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "b\n\nccc",
+   "20": "b\n\nccc",
+   "4": "b\n\nc",
+   "7": "b\n\nccc"
+  }
+ },
+ {
+  "Text": "tab\there",
+  "Width": 7,
+  "Strip": "tab\there",
+  "Wrap": {
+   "0": "tab\there",
+   "1": "t\na\nb\nh\ne\nr\ne",
+   "12": "tab\there",
+   "20": "tab\there",
+   "4": "tab\nhere",
+   "7": "tab\nhere"
+  },
+  "Breaks": {
+   "0": "tab\there",
+   "1": "t\na\nb\nh\ne\nr\ne",
+   "12": "tab\there",
+   "20": "tab\there",
+   "4": "tab\nhere",
+   "7": "tab\nhere"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "tab\there",
+   "20": "tab\there",
+   "4": "tab\t…",
+   "7": "tab\there"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "b\there",
+   "20": "b\there",
+   "4": "b\th",
+   "7": "b\there"
+  }
+ },
+ {
+  "Text": "\u001b[1;31mred bold text that wraps\u001b[0m plain",
+  "Width": 30,
+  "Strip": "red bold text that wraps plain",
+  "Wrap": {
+   "0": "\u001b[1;31mred bold text that wraps\u001b[0m plain",
+   "1": "\u001b[1;31mr\u001b[m\n\u001b[1;31me\u001b[m\n\u001b[1;31md\u001b[m\n\u001b[1;31mb\u001b[m\n\u001b[1;31mo\u001b[m\n\u001b[1;31ml\u001b[m\n\u001b[1;31md\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31me\u001b[m\n\u001b[1;31mx\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31mh\u001b[m\n\u001b[1;31ma\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31mw\u001b[m\n\u001b[1;31mr\u001b[m\n\u001b[1;31ma\u001b[m\n\u001b[1;31mp\u001b[m\n\u001b[1;31ms\u001b[0m\np\nl\na\ni\nn",
+   "12": "\u001b[1;31mred bold\u001b[m\n\u001b[1;31mtext that\u001b[m\n\u001b[1;31mwraps\u001b[0m plain",
+   "20": "\u001b[1;31mred bold text that\u001b[m\n\u001b[1;31mwraps\u001b[0m plain",
+   "4": "\u001b[1;31mred\u001b[m\n\u001b[1;31mbold\u001b[m\n\u001b[1;31mtext\u001b[m\n\u001b[1;31mthat\u001b[m\n\u001b[1;31mwrap\u001b[m\n\u001b[1;31ms\u001b[0m\nplai\nn",
+   "7": "\u001b[1;31mred\u001b[m\n\u001b[1;31mbold\u001b[m\n\u001b[1;31mtext\u001b[m\n\u001b[1;31mthat\u001b[m\n\u001b[1;31mwraps\u001b[0m\nplain"
+  },
+  "Breaks": {
+   "0": "\u001b[1;31mred bold text that wraps\u001b[0m plain",
+   "1": "\u001b[1;31mr\u001b[m\n\u001b[1;31me\u001b[m\n\u001b[1;31md\u001b[m\n\u001b[1;31mb\u001b[m\n\u001b[1;31mo\u001b[m\n\u001b[1;31ml\u001b[m\n\u001b[1;31md\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31me\u001b[m\n\u001b[1;31mx\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31mh\u001b[m\n\u001b[1;31ma\u001b[m\n\u001b[1;31mt\u001b[m\n\u001b[1;31mw\u001b[m\n\u001b[1;31mr\u001b[m\n\u001b[1;31ma\u001b[m\n\u001b[1;31mp\u001b[m\n\u001b[1;31ms\u001b[0m\np\nl\na\ni\nn",
+   "12": "\u001b[1;31mred bold\u001b[m\n\u001b[1;31mtext that\u001b[m\n\u001b[1;31mwraps\u001b[0m plain",
+   "20": "\u001b[1;31mred bold text that\u001b[m\n\u001b[1;31mwraps\u001b[0m plain",
+   "4": "\u001b[1;31mred\u001b[m\n\u001b[1;31mbold\u001b[m\n\u001b[1;31mtext\u001b[m\n\u001b[1;31mthat\u001b[m\n\u001b[1;31mwrap\u001b[m\n\u001b[1;31ms\u001b[0m\nplai\nn",
+   "7": "\u001b[1;31mred\u001b[m\n\u001b[1;31mbold\u001b[m\n\u001b[1;31mtext\u001b[m\n\u001b[1;31mthat\u001b[m\n\u001b[1;31mwraps\u001b[0m\nplain"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "\u001b[1;31m…\u001b[0m",
+   "12": "\u001b[1;31mred bold te…\u001b[0m",
+   "20": "\u001b[1;31mred bold text that …\u001b[0m",
+   "4": "\u001b[1;31mred…\u001b[0m",
+   "7": "\u001b[1;31mred bo…\u001b[0m"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "\u001b[1;31md bold tex\u001b[0m",
+   "20": "\u001b[1;31md bold text that w\u001b[0m",
+   "4": "\u001b[1;31md \u001b[0m",
+   "7": "\u001b[1;31md bol\u001b[0m"
+  }
+ },
+ {
+  "Text": "\u001b[38;2;10;20;30;48;5;200mcolours\nnext line\u001b[m",
+  "Width": 16,
+  "Strip": "colours\nnext line",
+  "Wrap": {
+   "0": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext line\u001b[m",
+   "1": "\u001b[38;2;10;20;30;48;5;200mc\u001b[m\n\u001b[38;2;10;20;30;48;5;200mo\u001b[m\n\u001b[38;2;10;20;30;48;5;200ml\u001b[m\n\u001b[38;2;10;20;30;48;5;200mo\u001b[m\n\u001b[38;2;10;20;30;48;5;200mu\u001b[m\n\u001b[38;2;10;20;30;48;5;200mr\u001b[m\n\u001b[38;2;10;20;30;48;5;200ms\u001b[m\n\u001b[38;2;10;20;30;48;5;200mn\u001b[m\n\u001b[38;2;10;20;30;48;5;200me\u001b[m\n\u001b[38;2;10;20;30;48;5;200mx\u001b[m\n\u001b[38;2;10;20;30;48;5;200mt\u001b[m\n\u001b[38;2;10;20;30;48;5;200ml\u001b[m\n\u001b[38;2;10;20;30;48;5;200mi\u001b[m\n\u001b[38;2;10;20;30;48;5;200mn\u001b[m\n\u001b[38;2;10;20;30;48;5;200me\u001b[m",
+   "12": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext line\u001b[m",
+   "20": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext line\u001b[m",
+   "4": "\u001b[38;2;10;20;30;48;5;200mcolo\u001b[m\n\u001b[38;2;10;20;30;48;5;200murs\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext\u001b[m\n\u001b[38;2;10;20;30;48;5;200mline\u001b[m",
+   "7": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext\u001b[m\n\u001b[38;2;10;20;30;48;5;200mline\u001b[m"
+  },
+  "Breaks": {
+   "0": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext line\u001b[m",
+   "1": "\u001b[38;2;10;20;30;48;5;200mc\u001b[m\n\u001b[38;2;10;20;30;48;5;200mo\u001b[m\n\u001b[38;2;10;20;30;48;5;200ml\u001b[m\n\u001b[38;2;10;20;30;48;5;200mo\u001b[m\n\u001b[38;2;10;20;30;48;5;200mu\u001b[m\n\u001b[38;2;10;20;30;48;5;200mr\u001b[m\n\u001b[38;2;10;20;30;48;5;200ms\u001b[m\n\u001b[38;2;10;20;30;48;5;200mn\u001b[m\n\u001b[38;2;10;20;30;48;5;200me\u001b[m\n\u001b[38;2;10;20;30;48;5;200mx\u001b[m\n\u001b[38;2;10;20;30;48;5;200mt\u001b[m\n\u001b[38;2;10;20;30;48;5;200ml\u001b[m\n\u001b[38;2;10;20;30;48;5;200mi\u001b[m\n\u001b[38;2;10;20;30;48;5;200mn\u001b[m\n\u001b[38;2;10;20;30;48;5;200me\u001b[m",
+   "12": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext line\u001b[m",
+   "20": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext line\u001b[m",
+   "4": "\u001b[38;2;10;20;30;48;5;200mcolo\u001b[m\n\u001b[38;2;10;20;30;48;5;200murs\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext\u001b[m\n\u001b[38;2;10;20;30;48;5;200mline\u001b[m",
+   "7": "\u001b[38;2;10;20;30;48;5;200mcolours\u001b[m\n\u001b[38;2;10;20;30;48;5;200mnext\u001b[m\n\u001b[38;2;10;20;30;48;5;200mline\u001b[m"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "\u001b[38;2;10;20;30;48;5;200m…\u001b[m",
+   "12": "\u001b[38;2;10;20;30;48;5;200mcolours\nnext…\u001b[m",
+   "20": "\u001b[38;2;10;20;30;48;5;200mcolours\nnext line\u001b[m",
+   "4": "\u001b[38;2;10;20;30;48;5;200mcol…\u001b[m",
+   "7": "\u001b[38;2;10;20;30;48;5;200mcolour…\u001b[m"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "\u001b[38;2;10;20;30;48;5;200mlours\nnext \u001b[m",
+   "20": "\u001b[38;2;10;20;30;48;5;200mlours\nnext line\u001b[m",
+   "4": "\u001b[38;2;10;20;30;48;5;200mlo\u001b[m",
+   "7": "\u001b[38;2;10;20;30;48;5;200mlours\n\u001b[m"
+  }
+ },
+ {
+  "Text": "日本語のテキスト and latin",
+  "Width": 26,
+  "Strip": "日本語のテキスト and latin",
+  "Wrap": {
+   "0": "日本語のテキスト and latin",
+   "1": "\n日\n本\n語\nの\nテ\nキ\nス\nト a\nn\nd\nl\na\nt\ni\nn",
+   "12": "日本語のテキ\nスト and\nlatin",
+   "20": "日本語のテキスト and\nlatin",
+   "4": "日本\n語の\nテキ\nスト\nand\nlati\nn",
+   "7": "日本語\nのテキ\nスト\nand\nlatin"
+  },
+  "Breaks": {
+   "0": "日本語のテキスト and latin",
+   "1": "\n日\n本\n語\nの\nテ\nキ\nス\nト a\nn\nd\nl\na\nt\ni\nn",
+   "12": "日本語のテキ\nスト and\nlatin",
+   "20": "日本語のテキスト and\nlatin",
+   "4": "日本\n語の\nテキ\nスト\nand\nlati\nn",
+   "7": "日本語\nのテキ\nスト\nand\nlatin"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "日本語のテ…",
+   "20": "日本語のテキスト an…",
+   "4": "日…",
+   "7": "日本語…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "本語のテキ",
+   "20": "本語のテキスト and",
+   "4": "本",
+   "7": "本語"
+  }
+ },
+ {
+  "Text": "👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣",
+  "Width": 35,
+  "Strip": "👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣",
+  "Wrap": {
+   "0": "👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣",
+   "1": "\n👩‍👩‍👧‍👦 f\na\nm\ni\nl\ny\n🇩🇪 f\nl\na\ng\n❤️ h\ne\na\nr\nt\n✓\n⚠\n●\n1️⃣",
+   "12": "👩‍👩‍👧‍👦 family 🇩🇪\nflag ❤️\nheart ✓ ⚠ ●\n1️⃣",
+   "20": "👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️\nheart ✓ ⚠ ● 1️⃣",
+   "4": "👩‍👩‍👧‍👦\nfami\nly\n🇩🇪\nflag\n❤️\nhear\nt ✓\n⚠ ●\n1️⃣",
+   "7": "👩‍👩‍👧‍👦\nfamily\n🇩🇪 flag\n❤️\nheart ✓\n⚠ ● 1️⃣"
+  },
+  "Breaks": {
+   "0": "👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣",
+   "1": "\n👩‍👩‍👧‍👦 f\na\nm\ni\nl\ny\n🇩🇪 f\nl\na\ng\n❤️ h\ne\na\nr\nt\n✓\n⚠\n●\n1️⃣",
+   "12": "👩‍👩‍👧‍👦 family 🇩🇪\nflag ❤️\nheart ✓ ⚠ ●\n1️⃣",
+   "20": "👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️\nheart ✓ ⚠ ● 1️⃣",
+   "4": "👩‍👩‍👧‍👦\nfami\nly\n🇩🇪\nflag\n❤️\nhear\nt ✓\n⚠ ●\n1️⃣",
+   "7": "👩‍👩‍👧‍👦\nfamily\n🇩🇪 flag\n❤️\nheart ✓\n⚠ ● 1️⃣"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "👩‍👩‍👧‍👦 family …",
+   "20": "👩‍👩‍👧‍👦 family 🇩🇪 flag …",
+   "4": "👩‍👩‍👧‍👦 …",
+   "7": "👩‍👩‍👧‍👦 fam…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": " family 🇩🇪",
+   "20": " family 🇩🇪 flag ❤️",
+   "4": " f",
+   "7": " fami"
+  }
+ },
+ {
+  "Text": "é combining ñ marks​ zero",
+  "Width": 24,
+  "Strip": "é combining ñ marks​ zero",
+  "Wrap": {
+   "0": "é combining ñ marks​ zero",
+   "1": "é\nc\no\nm\nb\ni\nn\ni\nn\ng\nñ\nm\na\nr\nk\ns​\nz\ne\nr\no",
+   "12": "é combining\nñ marks​ zero",
+   "20": "é combining ñ marks​\nzero",
+   "4": "é\ncomb\ninin\ng ñ\nmark\ns​\nzero",
+   "7": "é\ncombini\nng ñ\nmarks​\nzero"
+  },
+  "Breaks": {
+   "0": "é combining ñ marks​ zero",
+   "1": "é\nc\no\nm\nb\ni\nn\ni\nn\ng\nñ\nm\na\nr\nk\ns​\nz\ne\nr\no",
+   "12": "é combining\nñ marks​ zero",
+   "20": "é combining ñ marks​\nzero",
+   "4": "é\ncomb\ninin\ng ñ\nmark\ns​\nzero",
+   "7": "é\ncombini\nng ñ\nmarks​\nzero"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "é combining…",
+   "20": "é combining ñ marks​…",
+   "4": "é c…",
+   "7": "é comb…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "combining ",
+   "20": "combining ñ marks​ ",
+   "4": "co",
+   "7": "combi"
+  }
+ },
+ {
+  "Text": "a b nbsp c",
+  "Width": 10,
+  "Strip": "a b nbsp c",
+  "Wrap": {
+   "0": "a b nbsp c",
+   "1": "a\n \nb\nn\nb\ns\np\nc",
+   "12": "a b nbsp c",
+   "20": "a b nbsp c",
+   "4": "a b\nnbsp\nc",
+   "7": "a b\nnbsp c"
+  },
+  "Breaks": {
+   "0": "a b nbsp c",
+   "1": "a\n \nb\nn\nb\ns\np\nc",
+   "12": "a b nbsp c",
+   "20": "a b nbsp c",
+   "4": "a b\nnbsp\nc",
+   "7": "a b\nnbsp c"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "a b nbsp c",
+   "20": "a b nbsp c",
+   "4": "a b…",
+   "7": "a b nb…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "b nbsp c",
+   "20": "b nbsp c",
+   "4": "b ",
+   "7": "b nbs"
+  }
+ },
+ {
+  "Text": "supercalifragilisticexpialidocious",
+  "Width": 34,
+  "Strip": "supercalifragilisticexpialidocious",
+  "Wrap": {
+   "0": "supercalifragilisticexpialidocious",
+   "1": "s\nu\np\ne\nr\nc\na\nl\ni\nf\nr\na\ng\ni\nl\ni\ns\nt\ni\nc\ne\nx\np\ni\na\nl\ni\nd\no\nc\ni\no\nu\ns",
+   "12": "supercalifra\ngilisticexpi\nalidocious",
+   "20": "supercalifragilistic\nexpialidocious",
+   "4": "supe\nrcal\nifra\ngili\nstic\nexpi\nalid\nocio\nus",
+   "7": "superca\nlifragi\nlistice\nxpialid\nocious"
+  },
+  "Breaks": {
+   "0": "supercalifragilisticexpialidocious",
+   "1": "s\nu\np\ne\nr\nc\na\nl\ni\nf\nr\na\ng\ni\nl\ni\ns\nt\ni\nc\ne\nx\np\ni\na\nl\ni\nd\no\nc\ni\no\nu\ns",
+   "12": "supercalifra\ngilisticexpi\nalidocious",
+   "20": "supercalifragilistic\nexpialidocious",
+   "4": "supe\nrcal\nifra\ngili\nstic\nexpi\nalid\nocio\nus",
+   "7": "superca\nlifragi\nlistice\nxpialid\nocious"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "supercalifr…",
+   "20": "supercalifragilisti…",
+   "4": "sup…",
+   "7": "superc…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "percalifra",
+   "20": "percalifragilistic",
+   "4": "pe",
+   "7": "perca"
+  }
+ },
+ {
+  "Text": "\u001b]0;title\u0007after osc",
+  "Width": 9,
+  "Strip": "after osc",
+  "Wrap": {
+   "0": "\u001b]0;title\u0007after osc",
+   "1": "\u001b]0;title\u0007a\nf\nt\ne\nr\no\ns\nc",
+   "12": "\u001b]0;title\u0007after osc",
+   "20": "\u001b]0;title\u0007after osc",
+   "4": "\u001b]0;title\u0007afte\nr\nosc",
+   "7": "\u001b]0;title\u0007after\nosc"
+  },
+  "Breaks": {
+   "0": "\u001b]0;title\u0007after osc",
+   "1": "\u001b]0;title\u0007a\nf\nt\ne\nr\no\ns\nc",
+   "12": "\u001b]0;title\u0007after osc",
+   "20": "\u001b]0;title\u0007after osc",
+   "4": "\u001b]0;title\u0007afte\nr\nosc",
+   "7": "\u001b]0;title\u0007after\nosc"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "\u001b]0;title\u0007…",
+   "12": "\u001b]0;title\u0007after osc",
+   "20": "\u001b]0;title\u0007after osc",
+   "4": "\u001b]0;title\u0007aft…",
+   "7": "\u001b]0;title\u0007after …"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "\u001b]0;title\u0007ter osc",
+   "20": "\u001b]0;title\u0007ter osc",
+   "4": "\u001b]0;title\u0007te",
+   "7": "\u001b]0;title\u0007ter o"
+  }
+ },
+ {
+  "Text": "\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+  "Width": 14,
+  "Strip": "curly strikeit",
+  "Wrap": {
+   "0": "\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "1": "\u001b[4:3mc\u001b[m\n\u001b[4:3mu\u001b[m\n\u001b[4:3mr\u001b[m\n\u001b[4:3ml\u001b[m\n\u001b[4:3my\u001b[24m\n\u001b[9ms\u001b[m\n\u001b[9mt\u001b[m\n\u001b[9mr\u001b[m\n\u001b[9mi\u001b[m\n\u001b[9mk\u001b[m\n\u001b[9me\u001b[m\n\u001b[9m\u001b[29m\u001b[3mi\u001b[m\n\u001b[3mt\u001b[23m",
+   "12": "\u001b[4:3mcurly\u001b[24m\n\u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "20": "\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "4": "\u001b[4:3mcurl\u001b[m\n\u001b[4:3my\u001b[24m\n\u001b[9mstri\u001b[m\n\u001b[9mke\u001b[29m\u001b[3mit\u001b[23m",
+   "7": "\u001b[4:3mcurly\u001b[24m\n\u001b[9mstrike\u001b[29m\u001b[3mi\u001b[m\n\u001b[3mt\u001b[23m"
+  },
+  "Breaks": {
+   "0": "\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "1": "\u001b[4:3mc\u001b[m\n\u001b[4:3mu\u001b[m\n\u001b[4:3mr\u001b[m\n\u001b[4:3ml\u001b[m\n\u001b[4:3my\u001b[24m\n\u001b[9ms\u001b[m\n\u001b[9mt\u001b[m\n\u001b[9mr\u001b[m\n\u001b[9mi\u001b[m\n\u001b[9mk\u001b[m\n\u001b[9me\u001b[m\n\u001b[9m\u001b[29m\u001b[3mi\u001b[m\n\u001b[3mt\u001b[23m",
+   "12": "\u001b[4:3mcurly\u001b[24m\n\u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "20": "\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "4": "\u001b[4:3mcurl\u001b[m\n\u001b[4:3my\u001b[24m\n\u001b[9mstri\u001b[m\n\u001b[9mke\u001b[29m\u001b[3mit\u001b[23m",
+   "7": "\u001b[4:3mcurly\u001b[24m\n\u001b[9mstrike\u001b[29m\u001b[3mi\u001b[m\n\u001b[3mt\u001b[23m"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "\u001b[4:3m…\u001b[24m\u001b[9m\u001b[29m\u001b[3m\u001b[23m",
+   "12": "\u001b[4:3mcurly\u001b[24m \u001b[9mstrik…\u001b[29m\u001b[3m\u001b[23m",
+   "20": "\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "4": "\u001b[4:3mcur…\u001b[24m\u001b[9m\u001b[29m\u001b[3m\u001b[23m",
+   "7": "\u001b[4:3mcurly\u001b[24m \u001b[9m…\u001b[29m\u001b[3m\u001b[23m"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "\u001b[4:3mrly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3m\u001b[23m",
+   "20": "\u001b[4:3mrly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m",
+   "4": "\u001b[4:3mrl\u001b[24m\u001b[9m\u001b[29m\u001b[3m\u001b[23m",
+   "7": "\u001b[4:3mrly\u001b[24m \u001b[9ms\u001b[29m\u001b[3m\u001b[23m"
+  }
+ },
+ {
+  "Text": "한국어 😀😀😀 mixed",
+  "Width": 19,
+  "Strip": "한국어 😀😀😀 mixed",
+  "Wrap": {
+   "0": "한국어 😀😀😀 mixed",
+   "1": "\n한\n국\n어\n😀\n😀\n😀 m\ni\nx\ne\nd",
+   "12": "한국어\n😀😀😀 mixed",
+   "20": "한국어 😀😀😀 mixed",
+   "4": "한국\n어\n😀😀\n😀\nmixe\nd",
+   "7": "한국어\n😀😀😀\nmixed"
+  },
+  "Breaks": {
+   "0": "한국어 😀😀😀 mixed",
+   "1": "\n한\n국\n어\n😀\n😀\n😀 m\ni\nx\ne\nd",
+   "12": "한국어\n😀😀😀 mixed",
+   "20": "한국어 😀😀😀 mixed",
+   "4": "한국\n어\n😀😀\n😀\nmixe\nd",
+   "7": "한국어\n😀😀😀\nmixed"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "한국어 😀😀…",
+   "20": "한국어 😀😀😀 mixed",
+   "4": "한…",
+   "7": "한국어…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "국어 😀😀",
+   "20": "국어 😀😀😀 mixed",
+   "4": "국",
+   "7": "국어 "
+  }
+ },
+ {
+  "Text": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my",
+  "Width": 11,
+  "Strip": "colon rgb\nx\ny",
+  "Wrap": {
+   "0": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "1": "\u001b[38:2::1:2:3mc\u001b[m\n\u001b[38;2;1;2;3mo\u001b[m\n\u001b[38;2;1;2;3ml\u001b[m\n\u001b[38;2;1;2;3mo\u001b[m\n\u001b[38;2;1;2;3mn\u001b[m\n\u001b[38;2;1;2;3mr\u001b[m\n\u001b[38;2;1;2;3mg\u001b[m\n\u001b[38;2;1;2;3mb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "12": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "20": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "4": "\u001b[38:2::1:2:3mcolo\u001b[m\n\u001b[38;2;1;2;3mn\u001b[m\n\u001b[38;2;1;2;3mrgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "7": "\u001b[38:2::1:2:3mcolon\u001b[m\n\u001b[38;2;1;2;3mrgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my"
+  },
+  "Breaks": {
+   "0": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "1": "\u001b[38:2::1:2:3mc\u001b[m\n\u001b[38;2;1;2;3mo\u001b[m\n\u001b[38;2;1;2;3ml\u001b[m\n\u001b[38;2;1;2;3mo\u001b[m\n\u001b[38;2;1;2;3mn\u001b[m\n\u001b[38;2;1;2;3mr\u001b[m\n\u001b[38;2;1;2;3mg\u001b[m\n\u001b[38;2;1;2;3mb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "12": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "20": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "4": "\u001b[38:2::1:2:3mcolo\u001b[m\n\u001b[38;2;1;2;3mn\u001b[m\n\u001b[38;2;1;2;3mrgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my",
+   "7": "\u001b[38:2::1:2:3mcolon\u001b[m\n\u001b[38;2;1;2;3mrgb\u001b[39m\nx\u001b[58;5;3m\u001b[m\n\u001b[58;5;3m\u001b[59my"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "\u001b[38:2::1:2:3m…\u001b[39m\u001b[58;5;3m\u001b[59m",
+   "12": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my",
+   "20": "\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my",
+   "4": "\u001b[38:2::1:2:3mcol…\u001b[39m\u001b[58;5;3m\u001b[59m",
+   "7": "\u001b[38:2::1:2:3mcolon …\u001b[39m\u001b[58;5;3m\u001b[59m"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "\u001b[38:2::1:2:3mlon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my",
+   "20": "\u001b[38:2::1:2:3mlon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my",
+   "4": "\u001b[38:2::1:2:3mlo\u001b[39m\u001b[58;5;3m\u001b[59m",
+   "7": "\u001b[38:2::1:2:3mlon r\u001b[39m\u001b[58;5;3m\u001b[59m"
+  }
+ },
+ {
+  "Text": "x\u2028y　z",
+  "Width": 5,
+  "Strip": "x\u2028y　z",
+  "Wrap": {
+   "0": "x\u2028y　z",
+   "1": "x\ny\nz",
+   "12": "x\u2028y　z",
+   "20": "x\u2028y　z",
+   "4": "x\u2028y\nz",
+   "7": "x\u2028y　z"
+  },
+  "Breaks": {
+   "0": "x\u2028y　z",
+   "1": "x\ny\nz",
+   "12": "x\u2028y　z",
+   "20": "x\u2028y　z",
+   "4": "x\u2028y\nz",
+   "7": "x\u2028y　z"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "x\u2028y　z",
+   "20": "x\u2028y　z",
+   "4": "x\u2028y…",
+   "7": "x\u2028y　z"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "　z",
+   "20": "　z",
+   "4": "　",
+   "7": "　z"
+  }
+ },
+ {
+  "Text": "--- a - b --",
+  "Width": 12,
+  "Strip": "--- a - b --",
+  "Wrap": {
+   "0": "--- a - b --",
+   "1": "--- a\n - b\n --",
+   "12": "--- a - b --",
+   "20": "--- a - b --",
+   "4": "---\na -\nb --",
+   "7": "--- a -\nb --"
+  },
+  "Breaks": {
+   "0": "--- a - b --",
+   "1": "--- a\n - b\n --",
+   "12": "--- a - b --",
+   "20": "--- a - b --",
+   "4": "---\na -\nb --",
+   "7": "--- a -\nb --"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "--- a - b --",
+   "20": "--- a - b --",
+   "4": "---…",
+   "7": "--- a …"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "- a - b --",
+   "20": "- a - b --",
+   "4": "- ",
+   "7": "- a -"
+  }
+ },
+ {
+  "Text": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+  "Width": 14,
+  "Strip": "revfaint\nbright",
+  "Wrap": {
+   "0": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "1": "\u001b[7mr\u001b[m\n\u001b[7me\u001b[m\n\u001b[7mv\u001b[m\n\u001b[7m\u001b[27m\u001b[2mf\u001b[m\n\u001b[2ma\u001b[m\n\u001b[2mi\u001b[m\n\u001b[2mn\u001b[m\n\u001b[2mt\u001b[22m\n\u001b[90m\u001b[107mb\u001b[m\n\u001b[90;107mr\u001b[m\n\u001b[90;107mi\u001b[m\n\u001b[90;107mg\u001b[m\n\u001b[90;107mh\u001b[m\n\u001b[90;107mt",
+   "12": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "20": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "4": "\u001b[7mrev\u001b[27m\u001b[2mf\u001b[m\n\u001b[2maint\u001b[22m\n\u001b[90m\u001b[107mbrig\u001b[m\n\u001b[90;107mht",
+   "7": "\u001b[7mrev\u001b[27m\u001b[2mfain\u001b[m\n\u001b[2mt\u001b[22m\n\u001b[90m\u001b[107mbright"
+  },
+  "Breaks": {
+   "0": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "1": "\u001b[7mr\u001b[m\n\u001b[7me\u001b[m\n\u001b[7mv\u001b[m\n\u001b[7m\u001b[27m\u001b[2mf\u001b[m\n\u001b[2ma\u001b[m\n\u001b[2mi\u001b[m\n\u001b[2mn\u001b[m\n\u001b[2mt\u001b[22m\n\u001b[90m\u001b[107mb\u001b[m\n\u001b[90;107mr\u001b[m\n\u001b[90;107mi\u001b[m\n\u001b[90;107mg\u001b[m\n\u001b[90;107mh\u001b[m\n\u001b[90;107mt",
+   "12": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "20": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "4": "\u001b[7mrev\u001b[27m\u001b[2mf\u001b[m\n\u001b[2maint\u001b[22m\n\u001b[90m\u001b[107mbrig\u001b[m\n\u001b[90;107mht",
+   "7": "\u001b[7mrev\u001b[27m\u001b[2mfain\u001b[m\n\u001b[2mt\u001b[22m\n\u001b[90m\u001b[107mbright"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "\u001b[7m…\u001b[27m\u001b[2m\u001b[22m\u001b[90m\u001b[107m",
+   "12": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbri…",
+   "20": "\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "4": "\u001b[7mrev\u001b[27m\u001b[2m…\u001b[22m\u001b[90m\u001b[107m",
+   "7": "\u001b[7mrev\u001b[27m\u001b[2mfai…\u001b[22m\u001b[90m\u001b[107m"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": "\u001b[7mv\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbrig",
+   "20": "\u001b[7mv\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright",
+   "4": "\u001b[7mv\u001b[27m\u001b[2mf\u001b[22m\u001b[90m\u001b[107m",
+   "7": "\u001b[7mv\u001b[27m\u001b[2mfain\u001b[22m\u001b[90m\u001b[107m"
+  }
+ },
+ {
+  "Text": "⣿⢿ braille ┃ box …",
+  "Width": 18,
+  "Strip": "⣿⢿ braille ┃ box …",
+  "Wrap": {
+   "0": "⣿⢿ braille ┃ box …",
+   "1": "⣿\n⢿\nb\nr\na\ni\nl\nl\ne\n┃\nb\no\nx\n…",
+   "12": "⣿⢿ braille ┃\nbox …",
+   "20": "⣿⢿ braille ┃ box …",
+   "4": "⣿⢿\nbrai\nlle\n┃\nbox\n…",
+   "7": "⣿⢿\nbraille\n┃ box …"
+  },
+  "Breaks": {
+   "0": "⣿⢿ braille ┃ box …",
+   "1": "⣿\n⢿\nb\nr\na\ni\nl\nl\ne\n┃\nb\no\nx\n…",
+   "12": "⣿⢿ braille ┃\nbox …",
+   "20": "⣿⢿ braille ┃ box …",
+   "4": "⣿⢿\nbrai\nlle\n┃\nbox\n…",
+   "7": "⣿⢿\nbraille\n┃ box …"
+  },
+  "Trunc": {
+   "0": "",
+   "1": "…",
+   "12": "⣿⢿ braille …",
+   "20": "⣿⢿ braille ┃ box …",
+   "4": "⣿⢿ …",
+   "7": "⣿⢿ bra…"
+  },
+  "Cut": {
+   "0": "",
+   "1": "",
+   "12": " braille ┃",
+   "20": " braille ┃ box …",
+   "4": " b",
+   "7": " brai"
+  }
+ }
+]

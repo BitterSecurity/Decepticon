@@ -1,0 +1,341 @@
+[
+ {
+  "env": {},
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "anthropic_api": "ANTHROPIC_API_KEY is missing or a placeholder",
+   "anthropic_oauth": "DECEPTICON_AUTH_CLAUDE_CODE is not enabled",
+   "azure_api": "AZURE_API_KEY, AZURE_API_BASE missing or placeholder",
+   "bedrock_api": "AWS_ACCESS_KEY_ID is missing, a placeholder, or not a 20-character AKIA/ASIA id",
+   "cerebras_api": "CEREBRAS_API_KEY is missing or a placeholder",
+   "cheaper_inference_api": "CHEAPER_INFERENCE_API_KEY is missing or a placeholder",
+   "cloudflare_gateway_api": "CLOUDFLARE_AI_GATEWAY_API_KEY, CLOUDFLARE_AI_GATEWAY_API_BASE missing or placeholder",
+   "cohere_api": "COHERE_API_KEY is missing or a placeholder",
+   "copilot_oauth": "DECEPTICON_AUTH_COPILOT is not enabled",
+   "custom_openai_api": "CUSTOM_OPENAI_API_BASE, CUSTOM_OPENAI_API_KEY missing or placeholder",
+   "dashscope_api": "DASHSCOPE_API_KEY is missing or a placeholder",
+   "deepseek_api": "DEEPSEEK_API_KEY is missing or a placeholder",
+   "fireworks_api": "FIREWORKS_API_KEY is missing or a placeholder",
+   "github_models_api": "GITHUB_TOKEN is missing or a placeholder",
+   "google_api": "GEMINI_API_KEY is missing or a placeholder",
+   "google_oauth": "DECEPTICON_AUTH_GEMINI is not enabled",
+   "grok_oauth": "DECEPTICON_AUTH_GROK is not enabled",
+   "groq_api": "GROQ_API_KEY is missing or a placeholder",
+   "huggingface_api": "HF_TOKEN is missing or a placeholder",
+   "kimi_api": "KIMI_API_KEY is missing or a placeholder",
+   "llamacpp_local": "LLAMACPP_API_BASE, LLAMACPP_MODEL are all unset",
+   "lmstudio_local": "LMSTUDIO_API_BASE, LMSTUDIO_MODEL are all unset",
+   "minimax_api": "MINIMAX_API_KEY is missing or a placeholder",
+   "mistral_api": "MISTRAL_API_KEY is missing or a placeholder",
+   "moonshot_api": "MOONSHOT_API_KEY is missing or a placeholder",
+   "nanogpt_api": "NANOGPT_API_KEY is missing or a placeholder",
+   "no\tsuch": "unknown auth method \"no\\tsuch\"",
+   "nvidia_api": "NVIDIA_API_KEY is missing or a placeholder",
+   "ollama_cloud": "OLLAMA_CLOUD_API_BASE, OLLAMA_CLOUD_MODEL, OLLAMA_CLOUD_API_KEY, OLLAMA_API_KEY are all unset",
+   "ollama_local": "OLLAMA_API_BASE, OLLAMA_MODEL are all unset",
+   "openai_api": "OPENAI_API_KEY is missing or a placeholder",
+   "openai_compat_gateway_api": "OPENAI_COMPAT_GATEWAY_API_BASE, OPENAI_COMPAT_GATEWAY_API_KEY missing or placeholder",
+   "openai_oauth": "DECEPTICON_AUTH_CHATGPT is not enabled",
+   "opencode_api": "OPENCODE_API_KEY is missing or a placeholder",
+   "opencode_go_api": "OPENCODE_GO_API_KEY is missing or a placeholder",
+   "openrouter_api": "OPENROUTER_API_KEY is missing or a placeholder",
+   "perplexity_oauth": "DECEPTICON_AUTH_PERPLEXITY is not enabled",
+   "qianfan_api": "QIANFAN_API_KEY is missing or a placeholder",
+   "synthetic_api": "SYNTHETIC_API_KEY is missing or a placeholder",
+   "together_api": "TOGETHER_API_KEY is missing or a placeholder",
+   "venice_api": "VENICE_API_KEY is missing or a placeholder",
+   "vercel_gateway_api": "VERCEL_AI_GATEWAY_API_KEY is missing or a placeholder",
+   "vertex_api": "GOOGLE_APPLICATION_CREDENTIALS, VERTEXAI_PROJECT missing or placeholder",
+   "xai_api": "XAI_API_KEY is missing or a placeholder",
+   "xiaomi_mimo_api": "XIAOMI_MIMO_API_KEY is missing or a placeholder",
+   "zai_api": "ZAI_API_KEY is missing or a placeholder",
+   "zenmux_api": "ZENMUX_API_KEY is missing or a placeholder"
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_AUTH_PRIORITY": "ollama_local"
+  },
+  "auth": "ollama_local: OLLAMA_API_BASE, OLLAMA_MODEL are all unset\nRun 'decepticon onboard --reset' to (re)configure interactively.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {}
+ },
+ {
+  "env": {
+   "AZURE_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx",
+   "DECEPTICON_AUTH_PRIORITY": "nope, azure_api"
+  },
+  "auth": "azure_api: AZURE_API_BASE missing or placeholder\nRun 'decepticon onboard --reset' to (re)configure interactively.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "azure_api": "AZURE_API_BASE missing or placeholder"
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_AUTH_PRIORITY": "nope"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {}
+ },
+ {
+  "env": {
+   "OLLAMA_API_BASE": "http://your-host-here"
+  },
+  "auth": "ollama_local: OLLAMA_API_BASE is a placeholder\nSet OLLAMA_API_BASE=http://host.docker.internal:11434 and OLLAMA_MODEL to a pulled tool-capable model in ~/.decepticon/.env, or run 'decepticon onboard --reset'.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "ollama_local": "OLLAMA_API_BASE is a placeholder"
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_MODEL_PROFILE": "weird\"one",
+   "OLLAMA_API_BASE": "http://h:11434"
+  },
+  "auth": "unknown model profile \"weird\\\"one\"\nRun 'decepticon onboard --reset' to reconfigure.",
+  "coverage": "unknown model profile \"weird\\\"one\"",
+  "usable": [
+   "ollama_local"
+  ],
+  "problems": {
+   "ollama_local": ""
+  }
+ },
+ {
+  "env": {
+   "ANTHROPIC_OAUTH_TOKEN": "sk-ant-api03-wrong-kind-of-token",
+   "DECEPTICON_AUTH_CLAUDE_CODE": "true"
+  },
+  "auth": "anthropic_oauth: no credential found — set ANTHROPIC_OAUTH_TOKEN, or create /decepticon-golden-home/.claude/.credentials.json\nRun 'decepticon onboard --reset' to (re)configure interactively.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "anthropic_oauth": "no credential found — set ANTHROPIC_OAUTH_TOKEN, or create /decepticon-golden-home/.claude/.credentials.json"
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_AUTH_CHATGPT": " Yes "
+  },
+  "auth": "openai_oauth: no credential found — log in so /decepticon-golden-home/.codex/auth.json exists\nRun 'decepticon onboard --reset' to (re)configure interactively.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "openai_oauth": "no credential found — log in so /decepticon-golden-home/.codex/auth.json exists"
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_AUTH_GROK": "on",
+   "GROK_AUTH_PATH": "~/x/../auth.json"
+  },
+  "auth": "grok_oauth: no credential found — set GROK_ACCESS_TOKEN or GROK_SESSION_TOKEN, or create /decepticon-golden-home/auth.json\nRun 'decepticon onboard --reset' to (re)configure interactively.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "grok_oauth": "no credential found — set GROK_ACCESS_TOKEN or GROK_SESSION_TOKEN, or create /decepticon-golden-home/auth.json"
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_AUTH_PERPLEXITY": "1",
+   "PERPLEXITY_TOKENS_PATH": "/a/b.json"
+  },
+  "auth": "perplexity_oauth: no credential found — set PERPLEXITY_ACCESS_TOKEN or PERPLEXITY_SESSION_TOKEN, or create /a/b.json\nRun 'decepticon onboard --reset' to (re)configure interactively.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "perplexity_oauth": "no credential found — set PERPLEXITY_ACCESS_TOKEN or PERPLEXITY_SESSION_TOKEN, or create /a/b.json"
+  }
+ },
+ {
+  "env": {
+   "ANTHROPIC_API_KEY": "sk-ant-short"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "anthropic_api": "ANTHROPIC_API_KEY looks malformed (value is too short to be a valid API key)"
+  }
+ },
+ {
+  "env": {
+   "NVIDIA_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "nvidia_api": "NVIDIA_API_KEY looks malformed (NVIDIA keys start with 'nvapi-')"
+  }
+ },
+ {
+  "env": {
+   "GEMINI_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "google_api": "GEMINI_API_KEY looks malformed (Gemini keys start with 'AIza' or 'AQ.')"
+  }
+ },
+ {
+  "env": {
+   "GOOGLE_APPLICATION_CREDENTIALS": "/no/such.json",
+   "VERTEXAI_PROJECT": "p"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "vertex_api": "GOOGLE_APPLICATION_CREDENTIALS does not point at an existing file"
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_AUTH_PRIORITY": "mistral_api",
+   "MISTRAL_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "profile \"eco\" has no model for low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [mistral_api]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.\nRun 'decepticon onboard --reset' to reconfigure.",
+  "coverage": "profile \"eco\" has no model for low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [mistral_api]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [
+   "mistral_api"
+  ],
+  "problems": {
+   "mistral_api": ""
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_MODEL_PROFILE": "test",
+   "XAI_API_KEY": "xai-AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "profile \"test\" has no model for low (roles: ad_operator, analyst, autobot, autohunt, blue_cell, cloud_hunter, contract_auditor, decepticon, detector, exploit, exploiter, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, osint_operator, patcher, phisher, postexploit, recon, reverser, scanner, soundwave, supply_chain_operator, verifier, vulnresearch, wireless_operator). Configured methods: [xai_api]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.\nRun 'decepticon onboard --reset' to reconfigure.",
+  "coverage": "profile \"test\" has no model for low (roles: ad_operator, analyst, autobot, autohunt, blue_cell, cloud_hunter, contract_auditor, decepticon, detector, exploit, exploiter, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, osint_operator, patcher, phisher, postexploit, recon, reverser, scanner, soundwave, supply_chain_operator, verifier, vulnresearch, wireless_operator). Configured methods: [xai_api]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [
+   "xai_api"
+  ],
+  "problems": {
+   "xai_api": ""
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_AUTH_PERPLEXITY": "true",
+   "PERPLEXITY_ACCESS_TOKEN": "AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "profile \"eco\" has no model for low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [perplexity_oauth]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.\nRun 'decepticon onboard --reset' to reconfigure.",
+  "coverage": "profile \"eco\" has no model for low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [perplexity_oauth]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [
+   "perplexity_oauth"
+  ],
+  "problems": {
+   "perplexity_oauth": ""
+  }
+ },
+ {
+  "env": {
+   "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gw.internal.corp/v1",
+   "OPENAI_COMPAT_GATEWAY_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "openai_compat_gateway_api": "OPENAI_COMPAT_GATEWAY_MODEL (or a per-tier _HIGH/_MID/_LOW variant) is missing or a placeholder"
+  }
+ },
+ {
+  "env": {
+   "OPENAI_COMPAT_GATEWAY_API_BASE": "https://gw.internal.corp/v1",
+   "OPENAI_COMPAT_GATEWAY_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx",
+   "OPENAI_COMPAT_GATEWAY_MODEL_HIGH": "Compat/m",
+   "OPENAI_COMPAT_GATEWAY_MODEL_LOW": "a b"
+  },
+  "auth": "profile \"eco\" has no model for mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [openai_compat_gateway_api]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.\nRun 'decepticon onboard --reset' to reconfigure.",
+  "coverage": "profile \"eco\" has no model for mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [openai_compat_gateway_api]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [
+   "openai_compat_gateway_api"
+  ],
+  "problems": {
+   "openai_compat_gateway_api": ""
+  }
+ },
+ {
+  "env": {
+   "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7ABCDEFG",
+   "AWS_REGION": "\u003cregion\u003e",
+   "AWS_SECRET_ACCESS_KEY": "AbCdEfGhIjKlMnOpQrStUvWxAbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "bedrock_api": "AWS_REGION is a placeholder"
+  }
+ },
+ {
+  "env": {
+   "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7ABCDEFG",
+   "AWS_SECRET_ACCESS_KEY": "AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "no usable model provider configured (missing or placeholder credentials).\nRun 'decepticon onboard' to configure at least one method.",
+  "coverage": "profile \"eco\" has no model for high (roles: analyst, contract_auditor, decepticon, exploit, exploiter, patcher, vulnresearch); mid (roles: ad_operator, autobot, blue_cell, cloud_hunter, detector, finding_reporter, forensicator, ics_operator, iot_operator, mobile_operator, phisher, postexploit, reverser, supply_chain_operator, verifier); low (roles: autohunt, osint_operator, recon, scanner, soundwave, wireless_operator). Configured methods: [\u003cnone\u003e]. Add a provider that serves the missing tier, or change DECEPTICON_MODEL_PROFILE.",
+  "usable": [],
+  "problems": {
+   "bedrock_api": "AWS_SECRET_ACCESS_KEY is missing, a placeholder, or shorter than a real 40-character secret"
+  }
+ },
+ {
+  "env": {
+   "GITHUB_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx"
+  },
+  "auth": "",
+  "coverage": "",
+  "usable": [
+   "github_models_api"
+  ],
+  "problems": {
+   "github_models_api": ""
+  }
+ },
+ {
+  "env": {
+   "CUSTOM_OPENAI_API_BASE": "https://g/v1",
+   "CUSTOM_OPENAI_API_KEY": "AbCdEfGhIjKlMnOpQrStUvWx",
+   "CUSTOM_OPENAI_MODEL": "custom/m"
+  },
+  "auth": "",
+  "coverage": "",
+  "usable": [
+   "custom_openai_api"
+  ],
+  "problems": {
+   "custom_openai_api": ""
+  }
+ },
+ {
+  "env": {
+   "DECEPTICON_MODEL_PROFILE": "max",
+   "HF_TOKEN": "short"
+  },
+  "auth": "",
+  "coverage": "",
+  "usable": [
+   "huggingface_api"
+  ],
+  "problems": {
+   "huggingface_api": ""
+  }
+ }
+]

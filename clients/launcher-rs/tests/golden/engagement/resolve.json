@@ -1,0 +1,306 @@
+{
+ "drafts": {
+  "bad_slug": "invalid engagement name \"../x\"",
+  "empty": "engagement scope requires at least one in-scope target",
+  "locked": "engagement \"ok-one\" has started; its scope is locked — create a new engagement for a different scope",
+  "no_scope": "engagement scope requires at least one in-scope target",
+  "not_a_dir": "ensure scope directory: mkdir HOME/workspace/file-one: not a directory",
+  "over_file": "create engagement: mkdir HOME/workspace/file-one: file exists"
+ },
+ "resolve": [
+  {
+   "choice": [
+    "decepticon",
+    "ok-one",
+    "HOME/workspace/ok-one",
+    "red",
+    "a.example",
+    "true"
+   ],
+   "err": null,
+   "root": "",
+   "slug": "ok-one"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "inspect engagement: lstat HOME/workspace/missing-one: no such file or directory",
+   "root": "",
+   "slug": "missing-one"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "engagement \"file-one\" is not a regular directory",
+   "root": "",
+   "slug": "file-one"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "engagement \"link-one\" is not a regular directory",
+   "root": "",
+   "slug": "link-one"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "invalid engagement name \"No\"",
+   "root": "",
+   "slug": "No"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "invalid engagement name \"a\\\"b\"",
+   "root": "",
+   "slug": "a\"b"
+  },
+  {
+   "choice": [
+    "decepticon",
+    "any-name",
+    "HOME/docs/id-1",
+    "red",
+    "",
+    "false"
+   ],
+   "err": null,
+   "root": "HOME/docs/id-1",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "decepticon",
+    "any-name",
+    "HOME/docs/id-1",
+    "red",
+    "",
+    "false"
+   ],
+   "err": null,
+   "root": "HOME/docs/id-1/",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "decepticon",
+    "any-name",
+    "HOME/docs/id-2",
+    "red",
+    "",
+    "false"
+   ],
+   "err": null,
+   "root": "HOME/./docs/../docs/id-2",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "engagement \"any-name\" is not a regular directory",
+   "root": "HOME/docs/link",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop document parent is not a regular directory",
+   "root": "HOME/linked/id-1",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop engagement documents must belong to this Local home",
+   "root": "HOME",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop engagement documents must belong to this Local home",
+   "root": "HOME/docs",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop engagement documents must belong to this Local home",
+   "root": "HOME/docs/id-1/x",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop engagement documents must belong to this Local home",
+   "root": "HOME/../x",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop engagement documents must belong to this Local home",
+   "root": "HOME/../../x",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop engagement documents must belong to this Local home",
+   "root": "/",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "desktop document parent is not a regular directory",
+   "root": "HOME/plainfile/x",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "lstat HOME/none: no such file or directory",
+   "root": "HOME/none/x",
+   "slug": "any-name"
+  },
+  {
+   "choice": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false"
+   ],
+   "err": "inspect engagement: lstat HOME/docs/none: no such file or directory",
+   "root": "HOME/docs/none",
+   "slug": "any-name"
+  }
+ ],
+ "slugs": [
+  {
+   "err": "engagement \"ok-one\" already exists — pick a different name or resume it",
+   "slug": "ok-one"
+  },
+  {
+   "err": "engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"x\")",
+   "slug": "x"
+  },
+  {
+   "err": "engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"Acme\\n\")",
+   "slug": "Acme\n"
+  },
+  {
+   "err": "engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"acme\\n\")",
+   "slug": "acme\n"
+  },
+  {
+   "err": null,
+   "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "err": "engagement name must be 3-64 chars, lowercase letters / digits / internal hyphens (got \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\")",
+   "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "err": null,
+   "slug": "a--b"
+  },
+  {
+   "err": null,
+   "slug": "file-one"
+  }
+ ]
+}

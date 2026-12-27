@@ -1,0 +1,533 @@
+[
+ {
+  "Raw": "http://127.0.0.1:1234/v1",
+  "Error": "",
+  "Text": "http://127.0.0.1:1234/v1",
+  "Hostname": "127.0.0.1",
+  "Port": "1234",
+  "Path": "/v1",
+  "Moved": "http://127.0.0.1:1234/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "HTTP://h/",
+  "Error": "",
+  "Text": "http://h/",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h",
+  "Error": "",
+  "Text": "http://h",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h?",
+  "Error": "",
+  "Text": "http://h?",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "",
+  "Moved": "http://h/new%20path/%C3%A9%3F;?"
+ },
+ {
+  "Raw": "http://h/?",
+  "Error": "",
+  "Text": "http://h/?",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://h/new%20path/%C3%A9%3F;?"
+ },
+ {
+  "Raw": "http://h/??",
+  "Error": "",
+  "Text": "http://h/??",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a?b=c d\u0026e",
+  "Error": "",
+  "Text": "http://h/a?b=c d\u0026e",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://u:p@h:1/x",
+  "Error": "",
+  "Text": "http://u:p@h:1/x",
+  "Hostname": "h",
+  "Port": "1",
+  "Path": "/x",
+  "Moved": "http://u:p@h:1/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://u@h",
+  "Error": "",
+  "Text": "http://u@h",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "",
+  "Moved": "http://u@h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://u:@h",
+  "Error": "",
+  "Text": "http://u:@h",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "",
+  "Moved": "http://u:@h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://a%40b:c%3Ad%2F@h/",
+  "Error": "",
+  "Text": "http://a%40b:c%3Ad%2F@h/",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://a%40b:c%3Ad%2F@h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://@h/",
+  "Error": "",
+  "Text": "http://@h/",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://@h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a%2Fb",
+  "Error": "",
+  "Text": "http://h/a%2Fb",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a%2Fb",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a b",
+  "Error": "",
+  "Text": "http://h/a%20b",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a%20b",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/%7Ea",
+  "Error": "",
+  "Text": "http://h/%7Ea",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/%7Ea",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a%20b",
+  "Error": "",
+  "Text": "http://h/a%20b",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a%20b",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/[x]",
+  "Error": "",
+  "Text": "http://h/[x]",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/[x]",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/é",
+  "Error": "",
+  "Text": "http://h/%C3%A9",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/%C3%A9",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/%ff",
+  "Error": "",
+  "Text": "http://h/%ff",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/%ff",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a#frag ment",
+  "Error": "",
+  "Text": "http://h/a#frag%20ment",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a#x%20y",
+  "Error": "",
+  "Text": "http://h/a#x%20y",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/#",
+  "Error": "",
+  "Text": "http://h/",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a#!()*'",
+  "Error": "",
+  "Text": "http://h/a#!()*'",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://[::1]:80/a",
+  "Error": "",
+  "Text": "http://[::1]:80/a",
+  "Hostname": "::1",
+  "Port": "80",
+  "Path": "/a",
+  "Moved": "http://[::1]:80/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://[fe80::1%25en0]:80/a",
+  "Error": "",
+  "Text": "http://[fe80::1%25en0]:80/a",
+  "Hostname": "fe80::1%en0",
+  "Port": "80",
+  "Path": "/a",
+  "Moved": "http://[fe80::1%25en0]:80/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h:/a",
+  "Error": "",
+  "Text": "http://h:/a",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a",
+  "Moved": "http://h:/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h:x/a",
+  "Error": "parse \"http://h:x/a\": invalid port \":x\" after host",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": ""
+ },
+ {
+  "Raw": "mailto:a@b",
+  "Error": "",
+  "Text": "mailto:a@b",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "mailto:a@b"
+ },
+ {
+  "Raw": "a:b?c#d",
+  "Error": "",
+  "Text": "a:b?c#d",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "a:b"
+ },
+ {
+  "Raw": "/a/b",
+  "Error": "",
+  "Text": "/a/b",
+  "Hostname": "",
+  "Port": "",
+  "Path": "/a/b",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "a/b",
+  "Error": "",
+  "Text": "a/b",
+  "Hostname": "",
+  "Port": "",
+  "Path": "a/b",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "//h/p",
+  "Error": "",
+  "Text": "//h/p",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/p",
+  "Moved": "//h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "///p",
+  "Error": "",
+  "Text": "///p",
+  "Hostname": "",
+  "Port": "",
+  "Path": "///p",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http:///p",
+  "Error": "",
+  "Text": "http:///p",
+  "Hostname": "",
+  "Port": "",
+  "Path": "/p",
+  "Moved": "http:///new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http:/p",
+  "Error": "",
+  "Text": "http:/p",
+  "Hostname": "",
+  "Port": "",
+  "Path": "/p",
+  "Moved": "http:/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http:////p",
+  "Error": "",
+  "Text": "http:////p",
+  "Hostname": "",
+  "Port": "",
+  "Path": "//p",
+  "Moved": "http:///new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://",
+  "Error": "",
+  "Text": "http:",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "http:///new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http:",
+  "Error": "",
+  "Text": "http:",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "http:///new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "",
+  "Error": "",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "*",
+  "Error": "",
+  "Text": "*",
+  "Hostname": "",
+  "Port": "",
+  "Path": "*",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "?",
+  "Error": "",
+  "Text": "?",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "/new%20path/%C3%A9%3F;?"
+ },
+ {
+  "Raw": "#",
+  "Error": "",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "?q",
+  "Error": "",
+  "Text": "?q",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "a:b:c",
+  "Error": "",
+  "Text": "a:b:c",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": "a:b:c"
+ },
+ {
+  "Raw": "1a:b",
+  "Error": "parse \"1a:b\": first path segment in URL cannot contain colon",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": ""
+ },
+ {
+  "Raw": ":x",
+  "Error": "parse \":x\": missing protocol scheme",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": ""
+ },
+ {
+  "Raw": "a b",
+  "Error": "",
+  "Text": "a%20b",
+  "Hostname": "",
+  "Port": "",
+  "Path": "a%20b",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h\u003c\u003e/\"",
+  "Error": "",
+  "Text": "http://h\u003c\u003e/%22",
+  "Hostname": "h\u003c\u003e",
+  "Port": "",
+  "Path": "/%22",
+  "Moved": "http://h\u003c\u003e/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h%zz/",
+  "Error": "parse \"http://h%zz/\": invalid URL escape \"%zz\"",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": ""
+ },
+ {
+  "Raw": "http://h/%zz",
+  "Error": "parse \"http://h/%zz\": invalid URL escape \"%zz\"",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": ""
+ },
+ {
+  "Raw": "http://h/a#%zz",
+  "Error": "parse \"http://h/a#%zz\": invalid URL escape \"%zz\"",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": ""
+ },
+ {
+  "Raw": "http://h\"x/",
+  "Error": "",
+  "Text": "http://h\"x/",
+  "Hostname": "h\"x",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://h\"x/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://a:b:80/",
+  "Error": "",
+  "Text": "http://a:b:80/",
+  "Hostname": "a:b",
+  "Port": "80",
+  "Path": "/",
+  "Moved": "http://a:b:80/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/;,=+$\u0026:@",
+  "Error": "",
+  "Text": "http://h/;,=+$\u0026:@",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/;,=+$\u0026:@",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://h/a?x#y?z",
+  "Error": "",
+  "Text": "http://h/a?x#y?z",
+  "Hostname": "h",
+  "Port": "",
+  "Path": "/a",
+  "Moved": "http://h/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://u^@h/",
+  "Error": "parse \"http://u^@h/\": net/url: invalid userinfo",
+  "Text": "",
+  "Hostname": "",
+  "Port": "",
+  "Path": "",
+  "Moved": ""
+ },
+ {
+  "Raw": "./a:b",
+  "Error": "",
+  "Text": "./a:b",
+  "Hostname": "",
+  "Port": "",
+  "Path": "./a:b",
+  "Moved": "/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://é/",
+  "Error": "",
+  "Text": "http://%C3%A9/",
+  "Hostname": "é",
+  "Port": "",
+  "Path": "/",
+  "Moved": "http://%C3%A9/new%20path/%C3%A9%3F;"
+ },
+ {
+  "Raw": "http://%C3%A9/x",
+  "Error": "",
+  "Text": "http://%C3%A9/x",
+  "Hostname": "é",
+  "Port": "",
+  "Path": "/x",
+  "Moved": "http://%C3%A9/new%20path/%C3%A9%3F;"
+ }
+]

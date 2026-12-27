@@ -1,0 +1,154 @@
+[
+ [
+  "",
+  "strconv.ParseInt: parsing \"\": invalid syntax"
+ ],
+ [
+  "0",
+  "0"
+ ],
+ [
+  "7",
+  "7"
+ ],
+ [
+  "+7",
+  "7"
+ ],
+ [
+  "-7",
+  "-7"
+ ],
+ [
+  "007",
+  "7"
+ ],
+ [
+  "08",
+  "strconv.ParseInt: parsing \"08\": invalid syntax"
+ ],
+ [
+  "0x1F",
+  "31"
+ ],
+ [
+  "0X1f",
+  "31"
+ ],
+ [
+  "0b101",
+  "5"
+ ],
+ [
+  "0o17",
+  "15"
+ ],
+ [
+  "0x",
+  "strconv.ParseInt: parsing \"0x\": invalid syntax"
+ ],
+ [
+  "0",
+  "0"
+ ],
+ [
+  "00",
+  "0"
+ ],
+ [
+  "1_000",
+  "1000"
+ ],
+ [
+  "_1",
+  "strconv.ParseInt: parsing \"_1\": invalid syntax"
+ ],
+ [
+  "1_",
+  "strconv.ParseInt: parsing \"1_\": invalid syntax"
+ ],
+ [
+  "1__0",
+  "strconv.ParseInt: parsing \"1__0\": invalid syntax"
+ ],
+ [
+  "0_7",
+  "7"
+ ],
+ [
+  "0x_1",
+  "1"
+ ],
+ [
+  "0x__1",
+  "strconv.ParseInt: parsing \"0x__1\": invalid syntax"
+ ],
+ [
+  "0_",
+  "strconv.ParseInt: parsing \"0_\": invalid syntax"
+ ],
+ [
+  "_",
+  "strconv.ParseInt: parsing \"_\": invalid syntax"
+ ],
+ [
+  "-",
+  "strconv.ParseInt: parsing \"-\": invalid syntax"
+ ],
+ [
+  "+",
+  "strconv.ParseInt: parsing \"+\": invalid syntax"
+ ],
+ [
+  "--1",
+  "strconv.ParseInt: parsing \"--1\": invalid syntax"
+ ],
+ [
+  "1.5",
+  "strconv.ParseInt: parsing \"1.5\": invalid syntax"
+ ],
+ [
+  " 1",
+  "strconv.ParseInt: parsing \" 1\": invalid syntax"
+ ],
+ [
+  "ten",
+  "strconv.ParseInt: parsing \"ten\": invalid syntax"
+ ],
+ [
+  "9223372036854775807",
+  "9223372036854775807"
+ ],
+ [
+  "9223372036854775808",
+  "strconv.ParseInt: parsing \"9223372036854775808\": value out of range"
+ ],
+ [
+  "-9223372036854775808",
+  "-9223372036854775808"
+ ],
+ [
+  "-9223372036854775809",
+  "strconv.ParseInt: parsing \"-9223372036854775809\": value out of range"
+ ],
+ [
+  "99999999999999999999999999999999999999999999",
+  "strconv.ParseInt: parsing \"99999999999999999999999999999999999999999999\": value out of range"
+ ],
+ [
+  "0b2",
+  "strconv.ParseInt: parsing \"0b2\": invalid syntax"
+ ],
+ [
+  "1e3",
+  "strconv.ParseInt: parsing \"1e3\": invalid syntax"
+ ],
+ [
+  "0_x1",
+  "strconv.ParseInt: parsing \"0_x1\": invalid syntax"
+ ],
+ [
+  "٣",
+  "strconv.ParseInt: parsing \"٣\": invalid syntax"
+ ]
+]

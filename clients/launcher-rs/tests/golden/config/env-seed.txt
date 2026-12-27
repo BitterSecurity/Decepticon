@@ -1,0 +1,7 @@
+A='x'
+#B=1
+ # ANTHROPIC_API_KEY = q
+COMPOSE_PROFILES=ad 
+DECEPTICON_TELEMETRY=off
+badÿbytes=1
+=x

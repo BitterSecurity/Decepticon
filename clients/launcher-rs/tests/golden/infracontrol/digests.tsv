@@ -1,0 +1,5 @@
+private-admin-secret	$argon2id$v=19$m=8,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$aKJWtAD0SgI+KDNeeXEnOA==
+	$argon2id$v=19$m=64,t=3,p=2$MDEyMzQ1Njc4OWFiY2RlZg==$m1xLnv0Y7IoQt10I+wjzQg==
+pässwörd	$argon2id$v=19$m=1024,t=2,p=4$MDEyMzQ1Njc4OWFiY2RlZg==$5lr+AQb5rbUWVsAmmAceAA==
+long secret with spaces	$argon2id$v=19$m=4099,t=5,p=3$MDEyMzQ1Njc4OWFiY2RlZg==$9KYFh4WEBHvfQvJraLMS0w==
+x	$argon2id$v=19$m=100,t=20,p=7$MDEyMzQ1Njc4OWFiY2RlZg==$haBb0wO212MpOmQCiBSaMQ==

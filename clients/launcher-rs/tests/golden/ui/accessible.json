@@ -1,0 +1,344 @@
+{
+ "fields": [
+  {
+   "field": 0,
+   "input": "bob\n",
+   "output": "\u001b[1;38;2;52;52;52mName\u001b[m ",
+   "error": "",
+   "values": [
+    "bob",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 0,
+   "input": "\n  \nx y \r\nrest\n",
+   "output": "\u001b[1;38;2;52;52;52mName\u001b[m a value is required here, please enter something that is not blank\n\u001b[1;38;2;52;52;52mName\u001b[m a value is required here, please enter something that is not blank\n\u001b[1;38;2;52;52;52mName\u001b[m ",
+   "error": "",
+   "values": [
+    "x y",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 0,
+   "input": "",
+   "output": "\u001b[1;38;2;52;52;52mName\u001b[m \n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 0,
+   "input": "last",
+   "output": "\u001b[1;38;2;52;52;52mName\u001b[m ",
+   "error": "",
+   "values": [
+    "last",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 0,
+   "input": "\n",
+   "output": "\u001b[1;38;2;52;52;52mName\u001b[m a value is required here, please enter something that is not blank\n\u001b[1;38;2;52;52;52mName\u001b[m \n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 1,
+   "input": "pw\n",
+   "output": "",
+   "error": "password asking needs a tty",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 2,
+   "input": "\n",
+   "output": "\u001b[1;38;2;52;52;52mLetter\u001b[m \n1. Alpha\n2. Beta\n3. Gamma\nEnter a number between 1 and 3: ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 2,
+   "input": "2\n 1\nx\n9\n0\n+1\n",
+   "output": "\u001b[1;38;2;52;52;52mLetter\u001b[m \n1. Alpha\n2. Beta\n3. Gamma\nEnter a number between 1 and 3: ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "beta",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 2,
+   "input": "",
+   "output": "\u001b[1;38;2;52;52;52mLetter\u001b[m \n1. Alpha\n2. Beta\n3. Gamma\nEnter a number between 1 and 3: \n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 2,
+   "input": "3",
+   "output": "\u001b[1;38;2;52;52;52mLetter\u001b[m \n1. Alpha\n2. Beta\n3. Gamma\nEnter a number between 1 and 3: ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 3,
+   "input": "7\n\n1\n",
+   "output": "\u001b[1;38;2;90;86;224mSelect:\u001b[m \n1. Alpha\nThere is only one option available; enter the number 1:Invalid: must be 1\nThere is only one option available; enter the number 1:Invalid: must be 1\nThere is only one option available; enter the number 1:",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 4,
+   "input": "0\n",
+   "output": "\u001b[1;38;2;52;52;52mMany\u001b[m \nSelect up to 2 options.\n1.   a.example\n\u001b[1;38;2;20;20;20;48;2;222;222;222m2. ✓ b.example\u001b[m\n0.   Confirm selection\nEnter a number between 0 and 2: ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 4,
+   "input": "1\n2\n0\n",
+   "output": "\u001b[1;38;2;52;52;52mMany\u001b[m \nSelect up to 2 options.\n1.   a.example\n\u001b[1;38;2;20;20;20;48;2;222;222;222m2. ✓ b.example\u001b[m\n0.   Confirm selection\nEnter a number between 0 and 2: \n\u001b[1;38;2;20;20;20;48;2;222;222;222m1. ✓ a.example\u001b[m\n\u001b[1;38;2;20;20;20;48;2;222;222;222m2. ✓ b.example\u001b[m\n0.   Confirm selection\nEnter a number between 0 and 2: \n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "a.example|b.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 4,
+   "input": "",
+   "output": "\u001b[1;38;2;52;52;52mMany\u001b[m \nSelect up to 2 options.\n1.   a.example\n\u001b[1;38;2;20;20;20;48;2;222;222;222m2. ✓ b.example\u001b[m\n0.   Confirm selection\nEnter a number between 0 and 2: \n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 4,
+   "input": "5\n\nq\n1",
+   "output": "\u001b[1;38;2;52;52;52mMany\u001b[m \nSelect up to 2 options.\n1.   a.example\n\u001b[1;38;2;20;20;20;48;2;222;222;222m2. ✓ b.example\u001b[m\n0.   Confirm selection\nEnter a number between 0 and 2: Invalid: must be a number between 0 and 2\nEnter a number between 0 and 2: Invalid: must be a number between 0 and 2\nEnter a number between 0 and 2: Invalid: must be a number between 0 and 2\nEnter a number between 0 and 2: \n\u001b[1;38;2;20;20;20;48;2;222;222;222m1. ✓ a.example\u001b[m\n\u001b[1;38;2;20;20;20;48;2;222;222;222m2. ✓ b.example\u001b[m\n0.   Confirm selection\nEnter a number between 0 and 2: \n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "a.example|b.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 5,
+   "input": "y\n",
+   "output": "\u001b[1;38;2;52;52;52mSure? [y/N]\u001b[m ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "true"
+   ]
+  },
+  {
+   "field": 5,
+   "input": "YES\n",
+   "output": "\u001b[1;38;2;52;52;52mSure? [y/N]\u001b[m ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "true"
+   ]
+  },
+  {
+   "field": 5,
+   "input": "maybe\nNo\n",
+   "output": "\u001b[1;38;2;52;52;52mSure? [y/N]\u001b[m invalid input. please try again\n\u001b[1;38;2;52;52;52mSure? [y/N]\u001b[m ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 5,
+   "input": "",
+   "output": "\u001b[1;38;2;52;52;52mSure? [y/N]\u001b[m \n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 5,
+   "input": "\n",
+   "output": "\u001b[1;38;2;52;52;52mSure? [y/N]\u001b[m ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 6,
+   "input": "y",
+   "output": "\u001b[1;38;2;90;86;224mChoose [y/N]\u001b[m ",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  },
+  {
+   "field": 7,
+   "input": "",
+   "output": "\u001b[1;38;2;52;52;52mNote\u001b[m\nsome *text*\n",
+   "error": "",
+   "values": [
+    "start",
+    "",
+    "gamma",
+    "b.example|h.example",
+    "",
+    "false",
+    "false"
+   ]
+  }
+ ],
+ "form": "\u001b[1;38;2;52;52;52mDelete everything? [y/N]\u001b[m \n\u001b[1;38;2;52;52;52mChoose [y/N]\u001b[m \n\n\u001b[1;38;2;52;52;52mDone\u001b[m\nNothing else.\n\n",
+ "form_values": [
+  "start",
+  "",
+  "gamma",
+  "b.example|h.example",
+  "",
+  "true",
+  "false"
+ ]
+}

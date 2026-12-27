@@ -1,0 +1,79 @@
+[
+ {
+  "args": [
+   "doctor",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Run read-only diagnostics on the Decepticon installation.\n\nIt checks (in order): the selected container runtime and Compose,\nconfiguration (.env and docker-compose.yml) and\nauthentication, LangGraph readiness, the opscontrol Unix socket and\ndaemon health, and optional blue-team monitoring endpoints.\n\nWith --deep, read-only host diagnostics also check the running\nQuantum Agent protocol, Neo4j HTTP reachability, and Skillogy health.\n\nNothing is modified. The command exits non-zero when a required check\nfails; optional checks are reported but do not affect the exit code.\n\nUsage:\n  decepticon doctor [flags]\n\nExamples:\n  decepticon doctor           Run all diagnostics and print a report\n  decepticon doctor --json    Print a machine-readable report for CI\n  decepticon doctor --share   Preview a report suitable for sharing\n  decepticon doctor --deep    Also run Quantum, KG, and Skillogy host diagnostics\n\nFlags:\n      --deep                Also run read-only Quantum, KG, and Skillogy host diagnostics (requires the stack)\n      --engagement string   Validate this engagement slug for deep diagnostics\n  -h, --help                help for doctor\n      --json                Print a machine-readable report\n      --share               Preview a redacted support report; do not save or upload it\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "doctor",
+   "extra"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"extra\" for \"decepticon doctor\"\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "doctor",
+   "--engagement",
+   "ab"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid engagement slug\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "doctor",
+   "--engagement",
+   "valid-name"
+  ],
+  "code": 1,
+  "stdout": "✗ --engagement requires --deep\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "doctor",
+   "--share",
+   "--deep"
+  ],
+  "code": 1,
+  "stdout": "✗ --share cannot be combined with --deep or --engagement\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "doctor",
+   "--nope"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --nope\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "doctor",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--deep\tAlso run read-only Quantum, KG, and Skillogy host diagnostics (requires the stack)\n--engagement\tValidate this engagement slug for deep diagnostics\n--help\thelp for doctor\n--json\tPrint a machine-readable report\n--share\tPreview a redacted support report; do not save or upload it\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "doctor",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ }
+]

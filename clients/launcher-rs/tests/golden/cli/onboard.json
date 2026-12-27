@@ -1,0 +1,48 @@
+[
+ {
+  "args": [
+   "onboard",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Run the interactive setup wizard for Decepticon.\n\nIt configures an authentication method (Anthropic, OpenAI, Gemini,\nOpenRouter, Ollama local, or a custom OpenAI-compatible endpoint), a\nmodel profile, and observability settings, then writes them to\n~/.decepticon/.env and downloads the configuration files needed to\nboot the stack.\n\nThe wizard only finishes once at least one selected method is\nactually usable (real credential, or a local server with a model\nloaded); otherwise it returns to the form. Ctrl+C cancels without\nwriting anything.\n\nSafe to re-run: with --reset it reconfigures even when .env already\nexists; without it the wizard is skipped when .env already holds a\nusable provider that can serve the selected model profile, and runs\nwhen it does not (placeholders only, or a profile with an empty tier).\n\nUsage:\n  decepticon onboard [flags]\n\nExamples:\n  decepticon onboard           Run the setup wizard for a new install\n  decepticon onboard --reset   Reconfigure an existing installation\n\nFlags:\n  -h, --help    help for onboard\n      --reset   Reconfigure even if .env already exists\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "onboard"
+  ],
+  "code": 0,
+  "stdout": "Run the interactive setup wizard for Decepticon.\n\nIt configures an authentication method (Anthropic, OpenAI, Gemini,\nOpenRouter, Ollama local, or a custom OpenAI-compatible endpoint), a\nmodel profile, and observability settings, then writes them to\n~/.decepticon/.env and downloads the configuration files needed to\nboot the stack.\n\nThe wizard only finishes once at least one selected method is\nactually usable (real credential, or a local server with a model\nloaded); otherwise it returns to the form. Ctrl+C cancels without\nwriting anything.\n\nSafe to re-run: with --reset it reconfigures even when .env already\nexists; without it the wizard is skipped when .env already holds a\nusable provider that can serve the selected model profile, and runs\nwhen it does not (placeholders only, or a profile with an empty tier).\n\nUsage:\n  decepticon onboard [flags]\n\nExamples:\n  decepticon onboard           Run the setup wizard for a new install\n  decepticon onboard --reset   Reconfigure an existing installation\n\nFlags:\n  -h, --help    help for onboard\n      --reset   Reconfigure even if .env already exists\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "onboard",
+   "--reset=no"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"no\" for \"--reset\" flag: strconv.ParseBool: parsing \"no\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "onboard",
+   "--background"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --background\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "onboard",
+   "--resume",
+   "--continue"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [resume continue] are set none of the others can be; [continue resume] were all set\n",
+  "stderr": ""
+ }
+]

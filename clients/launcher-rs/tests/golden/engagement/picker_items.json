@@ -1,0 +1,22 @@
+[
+ {
+  "description": "Create a new engagement workspace",
+  "title": "[+] New engagement"
+ },
+ {
+  "description": "No enforced scope: create with targets or import plan/roe.json",
+  "title": "a  (in progress)"
+ },
+ {
+  "description": "Red ready · 0 in scope · 0 denied ·  · draft — edit scope before starting",
+  "title": "a  (draft — scope editable)"
+ },
+ {
+  "description": "Red ready · 2 in scope · 1 denied · t · locked — scope immutable (new engagement for a different scope)",
+  "title": "a  (locked)"
+ },
+ {
+  "description": "No enforced scope: create with targets or import plan/roe.json",
+  "title": "a  (in progress)"
+ }
+]

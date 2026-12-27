@@ -1,0 +1,345 @@
+[
+ {
+  "args": [
+   "infracontrol"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "opscontrol",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "help"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "bogus"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "bogus",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "daemon",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Runs the infracontrol HTTP server on the Unix domain socket at\n$DECEPTICON_HOME/run/ops.sock. Intended to be supervised by\n`decepticon start` (which spawns it detached and writes the\nPID file). Operators can also invoke it directly for debugging:\n\n    DECEPTICON_HOME=/tmp/dogfood decepticon infracontrol daemon\n\nADR-0006 §1' is the authoritative spec.\n\nUsage:\n  decepticon infracontrol daemon [flags]\n\nFlags:\n  -h, --help   help for daemon\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "install",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Installs the infracontrol daemon as a systemd user unit (Linux,\nincluding WSL2 with systemd=true) or a launchd LaunchAgent (macOS).\n\nAfter install the daemon survives reboots, restarts automatically on\ncrash, and runs independently of the launcher — `decepticon start` /\n`decepticon stop` only manage the compose stack, not the daemon.\n\nWhen the host does not have a recognized init system (Windows, WSL2\nwithout systemd, Linux without per-user systemd), this command exits\nwith an explanatory note and the launcher keeps using the legacy\n\"spawn-as-child\" mode automatically.\n\nUsage:\n  decepticon infracontrol install [flags]\n\nExamples:\n  decepticon skill install --client claude\n  decepticon skill install --client codex\n\nFlags:\n  -h, --help   help for install\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "uninstall",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Stops the service, removes the systemd unit / launchd plist, and\nreloads the init system so a subsequent `decepticon infracontrol install`\nstarts from a clean state.\n\nIf the service was never installed via `decepticon infracontrol install`,\nthis command is a no-op.\n\nUsage:\n  decepticon infracontrol uninstall [flags]\n\nFlags:\n  -h, --help   help for uninstall\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Shows three pieces of state operators usually need together:\n\n  1. Service manager — systemd-user / launchd / none (= fallback)\n  2. Service install + active status, when a manager is available\n  3. Daemon /v1/health envelope, when the socket is reachable\n\nUsage:\n  decepticon infracontrol status [flags]\n\nFlags:\n  -h, --help   help for status\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "infracontrol"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "infracontrol",
+   "install"
+  ],
+  "code": 0,
+  "stdout": "Installs the infracontrol daemon as a systemd user unit (Linux,\nincluding WSL2 with systemd=true) or a launchd LaunchAgent (macOS).\n\nAfter install the daemon survives reboots, restarts automatically on\ncrash, and runs independently of the launcher — `decepticon start` /\n`decepticon stop` only manage the compose stack, not the daemon.\n\nWhen the host does not have a recognized init system (Windows, WSL2\nwithout systemd, Linux without per-user systemd), this command exits\nwith an explanatory note and the launcher keeps using the legacy\n\"spawn-as-child\" mode automatically.\n\nUsage:\n  decepticon infracontrol install [flags]\n\nExamples:\n  decepticon skill install --client claude\n  decepticon skill install --client codex\n\nFlags:\n  -h, --help   help for install\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "infracontrol",
+   "bogus"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "opscontrol",
+   "status"
+  ],
+  "code": 0,
+  "stdout": "Shows three pieces of state operators usually need together:\n\n  1. Service manager — systemd-user / launchd / none (= fallback)\n  2. Service install + active status, when a manager is available\n  3. Daemon /v1/health envelope, when the socket is reachable\n\nUsage:\n  decepticon infracontrol status [flags]\n\nFlags:\n  -h, --help   help for status\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--model"
+  ],
+  "code": 1,
+  "stdout": "✗ flag needs an argument: --model\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--model",
+   "x"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--model=x",
+   "install",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Installs the infracontrol daemon as a systemd user unit (Linux,\nincluding WSL2 with systemd=true) or a launchd LaunchAgent (macOS).\n\nAfter install the daemon survives reboots, restarts automatically on\ncrash, and runs independently of the launcher — `decepticon start` /\n`decepticon stop` only manage the compose stack, not the daemon.\n\nWhen the host does not have a recognized init system (Windows, WSL2\nwithout systemd, Linux without per-user systemd), this command exits\nwith an explanatory note and the launcher keeps using the legacy\n\"spawn-as-child\" mode automatically.\n\nUsage:\n  decepticon infracontrol install [flags]\n\nExamples:\n  decepticon skill install --client claude\n  decepticon skill install --client codex\n\nFlags:\n  -h, --help   help for install\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--no-mouse=maybe"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"maybe\" for \"--no-mouse\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "--version"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --version\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "-x"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: 'x' in -x\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "-hx"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: 'x' in -x\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "-xh"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown shorthand flag: 'x' in -xh\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "--=x"
+  ],
+  "code": 1,
+  "stdout": "✗ bad flag syntax: --=x\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "---x"
+  ],
+  "code": 1,
+  "stdout": "✗ bad flag syntax: ---x\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--resume",
+   "status",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Shows three pieces of state operators usually need together:\n\n  1. Service manager — systemd-user / launchd / none (= fallback)\n  2. Service install + active status, when a manager is available\n  3. Daemon /v1/health envelope, when the socket is reachable\n\nUsage:\n  decepticon infracontrol status [flags]\n\nFlags:\n  -h, --help   help for status\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--model",
+   "infracontrol",
+   "infracontrol",
+   "status",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Shows three pieces of state operators usually need together:\n\n  1. Service manager — systemd-user / launchd / none (= fallback)\n  2. Service install + active status, when a manager is available\n  3. Daemon /v1/health envelope, when the socket is reachable\n\nUsage:\n  decepticon infracontrol status [flags]\n\nFlags:\n  -h, --help   help for status\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--no-mouse",
+   "infracontrol",
+   "status",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Shows three pieces of state operators usually need together:\n\n  1. Service manager — systemd-user / launchd / none (= fallback)\n  2. Service install + active status, when a manager is available\n  3. Daemon /v1/health envelope, when the socket is reachable\n\nUsage:\n  decepticon infracontrol status [flags]\n\nFlags:\n  -h, --help   help for status\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--help=false",
+   "infracontrol"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--help=1"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "-h=maybe"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"maybe\" for \"-h, --help\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "-test.v"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "status",
+   "-test.v",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Shows three pieces of state operators usually need together:\n\n  1. Service manager — systemd-user / launchd / none (= fallback)\n  2. Service install + active status, when a manager is available\n  3. Daemon /v1/health envelope, when the socket is reachable\n\nUsage:\n  decepticon infracontrol status [flags]\n\nFlags:\n  -h, --help   help for status\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "infracontrol",
+   "--effort",
+   "",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ }
+]

@@ -1,0 +1,82 @@
+[
+ [
+  "bcrypt",
+  "x",
+  "unsupported BHCE admin digest method"
+ ],
+ [
+  "argon2",
+  "",
+  "invalid BHCE admin digest"
+ ],
+ [
+  "argon2",
+  "$argon2i$v=19$m=8,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin digest"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=16$m=8,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin digest"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin digest parameters"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=1,p=1\n$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin digest parameters"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=99999999999,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin memory parameter"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=99999999999,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin iteration parameter"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=1,p=256$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin thread parameter"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=7,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "unsafe BHCE admin digest parameters"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=10485761,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "unsafe BHCE admin digest parameters"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=21,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "unsafe BHCE admin digest parameters"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=1,p=0$MDEyMzQ1Njc4OWFiY2RlZg==$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "unsafe BHCE admin digest parameters"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=1,p=1$bad!$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin digest salt"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg$MDEyMzQ1Njc4OWFiY2RlZg==",
+  "invalid BHCE admin digest salt"
+ ],
+ [
+  "argon2",
+  "$argon2id$v=19$m=8,t=1,p=1$MDEyMzQ1Njc4OWFiY2RlZg==$MDEy",
+  "invalid BHCE admin digest length"
+ ]
+]

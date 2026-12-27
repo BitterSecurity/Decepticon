@@ -1,0 +1,213 @@
+{
+ "converted": {
+  "ANSI": "\nplain text\none-two three_four, five. six; seven\n  leading and trailing  \na\nbb\n\nccc\ntab\there\n\u001b[1;31mred bold text that wraps\u001b[m plain\n\u001b[30;101mcolours\nnext line\u001b[m\n日本語のテキスト and latin\n👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\né combining ñ marks​ zero\na b nbsp c\nsupercalifragilisticexpialidocious\n\u001b]0;title\u0007after osc\n\u001b[4;3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m\n한국어 😀😀😀 mixed\n\u001b[30mcolon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my\nx\u2028y　z\n--- a - b --\n\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright\n⣿⢿ braille ┃ box …\u001b[1m\u001b[;1m\u001b[91;104m\u001b[94m\u001b[91mz",
+  "ANSI256": "\nplain text\none-two three_four, five. six; seven\n  leading and trailing  \na\nbb\n\nccc\ntab\there\n\u001b[1;31mred bold text that wraps\u001b[m plain\n\u001b[38;5;233;48;5;200mcolours\nnext line\u001b[m\n日本語のテキスト and latin\n👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\né combining ñ marks​ zero\na b nbsp c\nsupercalifragilisticexpialidocious\n\u001b]0;title\u0007after osc\n\u001b[4;3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m\n한국어 😀😀😀 mixed\n\u001b[38;5;16mcolon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my\nx\u2028y　z\n--- a - b --\n\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright\n⣿⢿ braille ┃ box …\u001b[1m\u001b[;1m\u001b[91;104m\u001b[38;5;99m\u001b[38;5;167mz",
+  "Ascii": "\nplain text\none-two three_four, five. six; seven\n  leading and trailing  \na\nbb\n\nccc\ntab\there\n\u001b[1mred bold text that wraps\u001b[m plain\n\u001b[mcolours\nnext line\u001b[m\n日本語のテキスト and latin\n👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\né combining ñ marks​ zero\na b nbsp c\nsupercalifragilisticexpialidocious\n\u001b]0;title\u0007after osc\n\u001b[4;3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m\n한국어 😀😀😀 mixed\n\u001b[mcolon rgb\u001b[m\nx\u001b[m\n\u001b[my\nx\u2028y　z\n--- a - b --\n\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[m\u001b[mbright\n⣿⢿ braille ┃ box …\u001b[1m\u001b[;1m\u001b[m\u001b[m\u001b[mz",
+  "NoTTY": "\nplain text\none-two three_four, five. six; seven\n  leading and trailing  \na\nbb\n\nccc\ntab\there\nred bold text that wraps plain\ncolours\nnext line\n日本語のテキスト and latin\n👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\né combining ñ marks​ zero\na b nbsp c\nsupercalifragilisticexpialidocious\nafter osc\ncurly strikeit\n한국어 😀😀😀 mixed\ncolon rgb\nx\ny\nx\u2028y　z\n--- a - b --\nrevfaint\nbright\n⣿⢿ braille ┃ box …z",
+  "TrueColor": "\nplain text\none-two three_four, five. six; seven\n  leading and trailing  \na\nbb\n\nccc\ntab\there\n\u001b[1;31mred bold text that wraps\u001b[0m plain\n\u001b[38;2;10;20;30;48;5;200mcolours\nnext line\u001b[m\n日本語のテキスト and latin\n👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\né combining ñ marks​ zero\na b nbsp c\nsupercalifragilisticexpialidocious\n\u001b]0;title\u0007after osc\n\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m\n한국어 😀😀😀 mixed\n\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my\nx\u2028y　z\n--- a - b --\n\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright\n⣿⢿ braille ┃ box …\u001b[1m\u001b[0;1m\u001b[91;104m\u001b[38;5;99m\u001b[38;2;200;100;50mz"
+ },
+ "detected": [
+  {
+   "Env": [],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=dumb"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM="
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=xterm"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=xterm-256color"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=xterm-kitty"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=screen"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=screen",
+    "COLORTERM=truecolor"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=xterm",
+    "COLORTERM=TrueColor"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=xterm",
+    "NO_COLOR=1"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=xterm-256color",
+    "NO_COLOR=x"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "CLICOLOR=1"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "CLICOLOR_FORCE=1"
+   ],
+   "Profile": "ANSI"
+  },
+  {
+   "Env": [
+    "TERM=dumb",
+    "CLICOLOR_FORCE=1",
+    "COLORTERM=yes"
+   ],
+   "Profile": "TrueColor"
+  },
+  {
+   "Env": [
+    "TERM=xterm-direct"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=vt100",
+    "WT_SESSION=1"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=linux",
+    "GOOGLE_CLOUD_SHELL=true"
+   ],
+   "Profile": "NoTTY"
+  },
+  {
+   "Env": [
+    "TERM=xterm",
+    "TTY_FORCE=1"
+   ],
+   "Profile": "ANSI"
+  },
+  {
+   "Env": [
+    "TERM=xterm-256color",
+    "NO_COLOR=1",
+    "TTY_FORCE=1"
+   ],
+   "Profile": "Ascii"
+  },
+  {
+   "Env": [
+    "TERM=xterm-256color",
+    "CLICOLOR_FORCE=1"
+   ],
+   "Profile": "ANSI256"
+  },
+  {
+   "Env": [
+    "TERM=tmux-256color",
+    "TTY_FORCE=1",
+    "COLORTERM=24bit"
+   ],
+   "Profile": "ANSI256"
+  },
+  {
+   "Env": [
+    "TERM=zz-true",
+    "TTY_FORCE=1"
+   ],
+   "Profile": "TrueColor"
+  },
+  {
+   "Env": [
+    "TERM=zz-plain",
+    "TTY_FORCE=1"
+   ],
+   "Profile": "ANSI"
+  },
+  {
+   "Env": [
+    "CLICOLOR_FORCE=1",
+    "NO_COLOR=1"
+   ],
+   "Profile": "ANSI"
+  },
+  {
+   "Env": [
+    "TERM=screen",
+    "CLICOLOR_FORCE=1"
+   ],
+   "Profile": "ANSI256"
+  },
+  {
+   "Env": [
+    "TERM=screen-256color",
+    "TTY_FORCE=1"
+   ],
+   "Profile": "ANSI256"
+  },
+  {
+   "Env": [
+    "TERM=screen",
+    "TTY_FORCE=1",
+    "COLORTERM=truecolor"
+   ],
+   "Profile": "ANSI256"
+  }
+ ],
+ "steps": [
+  0,
+  10,
+  16,
+  28,
+  42,
+  48,
+  77,
+  95,
+  102,
+  135,
+  160,
+  175,
+  196,
+  212,
+  215,
+  238,
+  244,
+  255
+ ],
+ "text": "\nplain text\none-two three_four, five. six; seven\n  leading and trailing  \na\nbb\n\nccc\ntab\there\n\u001b[1;31mred bold text that wraps\u001b[0m plain\n\u001b[38;2;10;20;30;48;5;200mcolours\nnext line\u001b[m\n日本語のテキスト and latin\n👩‍👩‍👧‍👦 family 🇩🇪 flag ❤️ heart ✓ ⚠ ● 1️⃣\né combining ñ marks​ zero\na b nbsp c\nsupercalifragilisticexpialidocious\n\u001b]0;title\u0007after osc\n\u001b[4:3mcurly\u001b[24m \u001b[9mstrike\u001b[29m\u001b[3mit\u001b[23m\n한국어 😀😀😀 mixed\n\u001b[38:2::1:2:3mcolon rgb\u001b[39m\nx\u001b[58;5;3m\n\u001b[59my\nx\u2028y　z\n--- a - b --\n\u001b[7mrev\u001b[27m\u001b[2mfaint\u001b[22m\n\u001b[90m\u001b[107mbright\n⣿⢿ braille ┃ box …\u001b[1m\u001b[0;1m\u001b[91;104m\u001b[38;5;99m\u001b[38;2;200;100;50mz"
+}

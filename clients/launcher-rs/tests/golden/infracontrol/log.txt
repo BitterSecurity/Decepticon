@@ -1,0 +1,3 @@
+time=T level=INFO msg="opscontrol daemon up" socket=/x/ops.sock backend=docker-compose allowlist_size=12
+time=T level=WARN msg=x empty="" space="a b" eq="a=b" quote="a\"b" back=a\b nl="a\nb" uni=é tab="a\tb" nbsp="a\u00a0b" bom="\ufeff"
+time=T level=ERROR msg="opscontrol start failed" err="compose up --profile ad: exit status 1: boom"

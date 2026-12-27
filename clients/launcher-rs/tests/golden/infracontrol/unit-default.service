@@ -1,0 +1,22 @@
+[Unit]
+Description=Decepticon infracontrol daemon (ADR-0006)
+Documentation=https://github.com/BitterSecurity/Decepticon/blob/main/docs/adr/0006-agent-driven-container-lifecycle.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/decepticon infracontrol daemon
+WorkingDirectory=/home/user/.decepticon
+EnvironmentFile=-/home/user/.decepticon/.env
+Environment=DECEPTICON_HOME=/home/user/.decepticon
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/user/.decepticon
+SyslogIdentifier=decepticon-opscontrol
+
+[Install]
+WantedBy=default.target

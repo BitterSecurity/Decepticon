@@ -1,0 +1,137 @@
+[
+ {
+  "args": [
+   "start",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "Start the agent stack, verify service and assistant readiness, then launch the CLI.\n\nThe launcher checks updates, prepares the selected engagement, starts the Compose services, verifies LangGraph and opens a session. Services stay running after the CLI exits; use decepticon stop to shut them down.\nUse --resume to pick a session, --resume=THREAD_ID or --resume THREAD_ID for a known session, or --continue for the latest session.\n\nUsage:\n  decepticon start [thread-id] [flags]\n\nExamples:\n  decepticon start\n  decepticon start --no-update\n  decepticon start --resume\n  decepticon start --resume=THREAD_ID\n  decepticon start --continue\n\nFlags:\n      --background   Start services and prepare the engagement without opening the interactive CLI; attach later with 'decepticon attach <name>'\n  -h, --help         help for start\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "x"
+  ],
+  "code": 1,
+  "stdout": "✗ unexpected arguments; use --resume=THREAD_ID or --continue\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ unexpected arguments; use --resume=THREAD_ID or --continue\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--resume",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ unexpected arguments; use --resume=THREAD_ID or --continue\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--resume=a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ unexpected arguments; use --resume=THREAD_ID or --continue\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--resume",
+   "--continue"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [resume continue] are set none of the others can be; [continue resume] were all set\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--background=x"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"x\" for \"--background\" flag: strconv.ParseBool: parsing \"x\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--effort",
+   "none"
+  ],
+  "code": 1,
+  "stdout": "✗ effort must be auto, low, medium, high or max\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--autocompact",
+   "5"
+  ],
+  "code": 1,
+  "stdout": "✗ autocompact must be auto or 1024–10000000 tokens\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--fallback-model",
+   "a,a"
+  ],
+  "code": 1,
+  "stdout": "✗ fallback models must be unique valid model IDs\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--workflow-version",
+   "1"
+  ],
+  "code": 1,
+  "stdout": "✗ DECEPTICON_WORKFLOW_VERSION requires DECEPTICON_WORKFLOW_ID\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--model"
+  ],
+  "code": 1,
+  "stdout": "✗ flag needs an argument: --model\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "start"
+  ],
+  "code": 0,
+  "stdout": "Start the agent stack, verify service and assistant readiness, then launch the CLI.\n\nThe launcher checks updates, prepares the selected engagement, starts the Compose services, verifies LangGraph and opens a session. Services stay running after the CLI exits; use decepticon stop to shut them down.\nUse --resume to pick a session, --resume=THREAD_ID or --resume THREAD_ID for a known session, or --continue for the latest session.\n\nUsage:\n  decepticon start [thread-id] [flags]\n\nExamples:\n  decepticon start\n  decepticon start --no-update\n  decepticon start --resume\n  decepticon start --resume=THREAD_ID\n  decepticon start --continue\n\nFlags:\n      --background   Start services and prepare the engagement without opening the interactive CLI; attach later with 'decepticon attach <name>'\n  -h, --help         help for start\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "start",
+   "--reset"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --reset\n",
+  "stderr": ""
+ }
+]

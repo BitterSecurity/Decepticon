@@ -1,0 +1,1010 @@
+[
+ {
+  "setup": {
+   "name": "status without docker",
+   "args": [
+    "status"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ docker compose ps: exec: \"docker\": executable file not found in $PATH\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status",
+   "args": [
+    "status"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"ps\") echo \"NAME  STATUS\"; echo warned >&2 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "NAME  STATUS\n",
+   "stderr": "warned\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status fails",
+   "args": [
+    "status"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"ps\") echo no >&2; exit 14 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ docker compose ps: exit status 14\n",
+   "stderr": "no\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status as rows",
+   "args": [
+    "status",
+    "--json"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *json*) printf '%s\\n' '{\"Name\": \"a b\", \"Size\": 1.50, \"Text\": \"x \\\" <y> & é\"}' '{\"Name\":\"c\"}' ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "[{\"Name\":\"a b\",\"Size\":1.50,\"Text\":\"x \\\" \\u003cy\\u003e \\u0026 é\"},{\"Name\":\"c\"}]\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps --format json\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status as an array",
+   "args": [
+    "status",
+    "--json"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *json*) echo '[ {\"a\" : 1} , { } ]' ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "[{\"a\":1},{}]\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps --format json\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status of nothing",
+   "args": [
+    "status",
+    "--json"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "[]\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps --format json\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status of an empty array",
+   "args": [
+    "status",
+    "--json"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *json*) echo '[]' ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "[]\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps --format json\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status that is no JSON",
+   "args": [
+    "status",
+    "--json"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *json*) echo 'NAME' ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ parse Compose ps JSON row: invalid object\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps --format json\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "status --json fails",
+   "args": [
+    "status",
+    "--json"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *json*) echo broken >&2; exit 3 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ docker compose ps --format json: exit status 3: broken\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env ps --format json\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "stop",
+   "args": [
+    "stop"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/.scratch/x": "1"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Stopping Decepticon services...\n✓ All services stopped\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps -aq --filter name=^decepticon-cli\ndocker exec decepticon-sandbox rm -rf /workspace/.scratch /workspace/.sessions\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "stop fails",
+   "args": [
+    "stop"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *down*) echo no >&2; exit 5 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "● Stopping Decepticon services...\n✗ docker compose --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down: exit status 5\n",
+   "stderr": "no\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps -aq --filter name=^decepticon-cli\ndocker exec decepticon-sandbox rm -rf /workspace/.scratch /workspace/.sessions\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "stop ignores arguments",
+   "args": [
+    "stop",
+    "all"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Stopping Decepticon services...\n✓ All services stopped\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker ps -aq --filter name=^decepticon-cli\ndocker exec decepticon-sandbox rm -rf /workspace/.scratch /workspace/.sessions\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove is cancelled",
+   "args": [
+    "remove"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   },
+   "stdin": "n\n"
+  },
+  "result": {
+   "code": 0,
+   "stdout": "\u001b[1;38;2;52;52;52mRemove Decepticon? [y/N]\u001b[m \n● Removal cancelled\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove without an answer",
+   "args": [
+    "remove"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "\u001b[1;38;2;52;52;52mRemove Decepticon? [y/N]\u001b[m \n\n● Removal cancelled\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove keeps the workspace",
+   "args": [
+    "remove"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\nesac\nexit 0\n"
+   },
+   "stdin": "y\ny\n"
+  },
+  "result": {
+   "code": 0,
+   "stdout": "\u001b[1;38;2;52;52;52mRemove Decepticon? [y/N]\u001b[m \n\u001b[1;38;2;52;52;52mPreserve workspace data? [Y/n]\u001b[m \n\n● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\nWorkspace data preserved at $ROOT/home/decepticon-workspace-backup\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null,
+    "home/decepticon-workspace-backup": "755 dir",
+    "home/decepticon-workspace-backup/eng": "755 dir",
+    "home/decepticon-workspace-backup/eng/evidence.txt": "600 evidence"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove drops the workspace",
+   "args": [
+    "uninstall"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\nesac\nexit 0\n"
+   },
+   "stdin": "y\nn\n"
+  },
+  "result": {
+   "code": 0,
+   "stdout": "\u001b[1;38;2;52;52;52mRemove Decepticon? [y/N]\u001b[m \n\u001b[1;38;2;52;52;52mPreserve workspace data? [Y/n]\u001b[m \n\n● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\nWorkspace data preserved at $ROOT/home/decepticon-workspace-backup\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null,
+    "home/decepticon-workspace-backup": "755 dir",
+    "home/decepticon-workspace-backup/eng": "755 dir",
+    "home/decepticon-workspace-backup/eng/evidence.txt": "600 evidence"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove with no second answer",
+   "args": [
+    "remove"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\nesac\nexit 0\n"
+   },
+   "stdin": "y\n"
+  },
+  "result": {
+   "code": 0,
+   "stdout": "\u001b[1;38;2;52;52;52mRemove Decepticon? [y/N]\u001b[m \n\u001b[1;38;2;52;52;52mPreserve workspace data? [Y/n]\u001b[m \n\n● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\nWorkspace data preserved at $ROOT/home/decepticon-workspace-backup\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null,
+    "home/decepticon-workspace-backup": "755 dir",
+    "home/decepticon-workspace-backup/eng": "755 dir",
+    "home/decepticon-workspace-backup/eng/evidence.txt": "600 evidence"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove everything",
+   "args": [
+    "remove",
+    "--yes"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove but keep the workspace",
+   "args": [
+    "remove",
+    "--yes",
+    "--preserve-workspace"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\nWorkspace data preserved at $ROOT/home/decepticon-workspace-backup\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null,
+    "home/decepticon-workspace-backup": "755 dir",
+    "home/decepticon-workspace-backup/eng": "755 dir",
+    "home/decepticon-workspace-backup/eng/evidence.txt": "600 evidence"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove asks once to keep the workspace",
+   "args": [
+    "remove",
+    "--preserve-workspace"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\nesac\nexit 0\n"
+   },
+   "stdin": "y\n"
+  },
+  "result": {
+   "code": 0,
+   "stdout": "\u001b[1;38;2;52;52;52mRemove Decepticon? [y/N]\u001b[m \n● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\nWorkspace data preserved at $ROOT/home/decepticon-workspace-backup\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null,
+    "home/decepticon-workspace-backup": "755 dir",
+    "home/decepticon-workspace-backup/eng": "755 dir",
+    "home/decepticon-workspace-backup/eng/evidence.txt": "600 evidence"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove without a workspace",
+   "args": [
+    "remove",
+    "--yes",
+    "--preserve-workspace"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.local/bin/decepticon": null
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove with an old backup",
+   "args": [
+    "remove",
+    "--yes",
+    "--preserve-workspace"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n",
+    "home/decepticon-workspace-backup/old": "1"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ workspace backup already exists: $ROOT/home/decepticon-workspace-backup\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove when stop fails",
+   "args": [
+    "remove",
+    "--yes",
+    "--preserve-workspace"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *down*) echo no >&2; exit 5 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ stop services before workspace backup: docker compose --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down: exit status 5\n",
+   "stderr": "no\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove when purge fails",
+   "args": [
+    "remove",
+    "--yes"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *--volumes*) echo no >&2; exit 5 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ purge services before removal: docker compose --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans: exit status 5\n",
+   "stderr": "no\n",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\n"
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove when images fail",
+   "args": [
+    "remove",
+    "--yes"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) exit 5 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove when an image stays",
+   "args": [
+    "remove",
+    "--yes"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  images*) echo \"decepticon/a:1\"; echo \"ghcr.io/decepticon-b:2\" ;;\n  rmi*) echo used >&2; exit 1 ;;\nesac\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Removing container images...\n● Removing $ROOT/home/.decepticon...\n● Removing launcher binary...\n✓ Decepticon has been removed\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\ndocker rmi -f decepticon/a:1\ndocker rmi -f ghcr.io/decepticon-b:2\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null,
+    "home/.local/bin/decepticon": null
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove without docker",
+   "args": [
+    "remove",
+    "--yes"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   }
+  },
+  "result": {
+   "code": 1,
+   "stdout": "✗ purge services before removal: docker compose --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans: exec: \"docker\": executable file not found in $PATH\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove a launcher in the home directory",
+   "args": [
+    "remove",
+    "--yes"
+   ],
+   "files": {
+    "home/.decepticon/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "home/.decepticon/docker-compose.yml": "services: {}\n",
+    "home/.decepticon/workspace/eng/evidence.txt": "evidence",
+    "home/.bashrc": "alias a=b\n\n# decepticon\nexport PATH=\"$HOME/.local/bin:$PATH\"\nalias c=d\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   },
+   "launcher": "home/.decepticon/bin/decepticon",
+   "env": {
+    "TMPDIR": "$ROOT/none"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Removing container images...\n⚠ Could not move the running launcher out of $ROOT/home/.decepticon — the reinstall may fail until it is deleted manually: rename $ROOT/home/.decepticon/bin/decepticon $ROOT/none/decepticon-remove-$PID: no such file or directory\n● Removing $ROOT/home/.decepticon...\n✓ Decepticon has been removed\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/home/.decepticon/docker-compose.yml --env-file $ROOT/home/.decepticon/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\n",
+    "home/.bashrc": "600 alias a=b\nalias c=d\n",
+    "home/.decepticon": null,
+    "home/.decepticon/.env": null,
+    "home/.decepticon/bin": null,
+    "home/.decepticon/bin/decepticon": null,
+    "home/.decepticon/docker-compose.yml": null,
+    "home/.decepticon/workspace": null,
+    "home/.decepticon/workspace/eng": null,
+    "home/.decepticon/workspace/eng/evidence.txt": null
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "remove another home directory",
+   "args": [
+    "remove",
+    "--yes"
+   ],
+   "files": {
+    "data/.env": "DECEPTICON_VERSION=1.2.3\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n",
+    "data/x": "1"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\nexit 0\n"
+   },
+   "env": {
+    "DECEPTICON_HOME": "$ROOT/data"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Removing container images...\n● Removing $ROOT/data...\n● Removing launcher binary...\n✓ Decepticon has been removed\n",
+   "stderr": "",
+   "changes": {
+    "calls": "644 docker info\ndocker version --format {{.Server.Version}}\ndocker --version\ndocker info --format {{.SecurityOptions}}\ndocker compose -p decepticon -f $ROOT/data/docker-compose.yml --env-file $ROOT/data/.env --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell down --volumes --remove-orphans\ndocker ps -aq --filter name=^decepticon-cli\ndocker images --format {{.Repository}}:{{.Tag}} --filter reference=*decepticon*\n",
+    "data": null,
+    "data/.env": null,
+    "data/x": null,
+    "home/.local/bin/decepticon": null
+   },
+   "requests": []
+  }
+ },
+ {
+  "setup": {
+   "name": "health",
+   "args": [
+    "kg-health"
+   ],
+   "files": {
+    "home/.decepticon/.env": "LANGGRAPH_PORT=$PORT\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=secret\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     ""
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● Running Quantum runtime and knowledge graph diagnostics...\n{\n  \"ok\": true,\n  \"quantum\": {\n    \"ok\": true,\n    \"detail\": \"Quantum runtime quantum-rust schemaVersion 1 and decepticon assistant ready\"\n  },\n  \"kg\": {\n    \"ok\": true,\n    \"detail\": \"Neo4j HTTP reachable at http://127.0.0.1:$PORT and authenticated RETURN 1 succeeded\"\n  }\n}\n",
+   "stderr": "",
+   "changes": {},
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search",
+    "GET /_decepticon/local/protocol",
+    "GET /",
+    "POST /db/neo4j/tx/commit"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "health of another runtime",
+   "args": [
+    "graph-health",
+    "x"
+   ],
+   "files": {
+    "home/.decepticon/.env": "LANGGRAPH_PORT=$PORT\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=secret\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     ""
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /",
+     200,
+     ""
+    ],
+    [
+     "POST /db/neo4j/tx/commit",
+     200,
+     "{\"results\":[],\"errors\":[]}"
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"<langgraph>\"}"
+    ]
+   ]
+  },
+  "result": {
+   "code": 1,
+   "stdout": "● Running Quantum runtime and knowledge graph diagnostics...\n{\n  \"ok\": false,\n  \"quantum\": {\n    \"ok\": false,\n    \"detail\": \"Quantum protocol identity mismatch at http://127.0.0.1:$PORT/_decepticon/local/protocol: schemaVersion=1 runtime=\\\"\\u003clanggraph\\u003e\\\"\"\n  },\n  \"kg\": {\n    \"ok\": true,\n    \"detail\": \"Neo4j HTTP reachable at http://127.0.0.1:$PORT and authenticated RETURN 1 succeeded\"\n  }\n}\n✗ Quantum runtime or knowledge graph is unhealthy\n",
+   "stderr": "",
+   "changes": {},
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search",
+    "GET /_decepticon/local/protocol",
+    "GET /",
+    "POST /db/neo4j/tx/commit"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "health without a graph",
+   "args": [
+    "kg-health"
+   ],
+   "files": {
+    "home/.decepticon/.env": "LANGGRAPH_PORT=$PORT\nNEO4J_HTTP_PORT=$PORT\nNEO4J_PASSWORD=secret\nBHCE_POSTGRES_PASSWORD=x\nBHCE_NEO4J_PASSWORD=x\nBHCE_DEFAULT_ADMIN_PASSWORD=x\nBHCE_JWT_SIGNING_KEY=x\n"
+   },
+   "http": [
+    [
+     "GET /ok",
+     200,
+     ""
+    ],
+    [
+     "POST /assistants/search",
+     200,
+     "[{\"graph_id\":\"decepticon\"}]"
+    ],
+    [
+     "GET /_decepticon/local/protocol",
+     200,
+     "{\"schemaVersion\":1,\"runtime\":\"quantum-rust\"}"
+    ],
+    [
+     "GET /",
+     500,
+     ""
+    ]
+   ]
+  },
+  "result": {
+   "code": 1,
+   "stdout": "● Running Quantum runtime and knowledge graph diagnostics...\n{\n  \"ok\": false,\n  \"quantum\": {\n    \"ok\": true,\n    \"detail\": \"Quantum runtime quantum-rust schemaVersion 1 and decepticon assistant ready\"\n  },\n  \"kg\": {\n    \"ok\": false,\n    \"detail\": \"Neo4j HTTP returned 500 (http://127.0.0.1:$PORT)\"\n  }\n}\n✗ Quantum runtime or knowledge graph is unhealthy\n",
+   "stderr": "",
+   "changes": {},
+   "requests": [
+    "GET /ok",
+    "POST /assistants/search",
+    "GET /_decepticon/local/protocol",
+    "GET /"
+   ]
+  }
+ },
+ {
+  "setup": {
+   "name": "health without settings",
+   "args": [
+    "kg-health"
+   ]
+  },
+  "result": {
+   "code": 1,
+   "stdout": "● Running Quantum runtime and knowledge graph diagnostics...\n✗ open env file: open $ROOT/home/.decepticon/.env: no such file or directory\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ }
+]

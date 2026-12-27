@@ -1,0 +1,149 @@
+{
+ "rows": [
+  {
+   "entered": " a ",
+   "models": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j"
+   ],
+   "error": "",
+   "model": "a",
+   "changed": false,
+   "notice": "",
+   "warning": ""
+  },
+  {
+   "entered": "A",
+   "models": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j"
+   ],
+   "error": "",
+   "model": "a",
+   "changed": true,
+   "notice": "LM Studio serves \"a\" (entered \"A\") — using the server's exact model id.",
+   "warning": ""
+  },
+  {
+   "entered": "z",
+   "models": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j"
+   ],
+   "error": "",
+   "model": "z",
+   "changed": false,
+   "notice": "",
+   "warning": "model \"z\" is not among the models LM Studio serves at http://x/v1 (a, b, c, d, e, f, g, h, … and 2 more) — keeping \"z\". Load that model, or go back and enter one of the served ids."
+  },
+  {
+   "entered": "z",
+   "models": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h"
+   ],
+   "error": "",
+   "model": "z",
+   "changed": false,
+   "notice": "",
+   "warning": "model \"z\" is not among the models LM Studio serves at http://x/v1 (a, b, c, d, e, f, g, h) — keeping \"z\". Load that model, or go back and enter one of the served ids."
+  },
+  {
+   "entered": "z\"",
+   "models": [
+    "one"
+   ],
+   "error": "",
+   "model": "one",
+   "changed": true,
+   "notice": "model \"z\\\"\" is not loaded in LM Studio; auto-selected the only loaded model \"one\".",
+   "warning": ""
+  },
+  {
+   "entered": "z",
+   "models": [],
+   "error": "",
+   "model": "z",
+   "changed": false,
+   "notice": "",
+   "warning": "LM Studio is reachable at http://x/v1 but has no model loaded — keeping model \"z\". Load/pull a model, then continue (start the LM Studio server (Developer tab → Start) and load a model, then continue the wizard)."
+  },
+  {
+   "entered": "z",
+   "models": null,
+   "error": "boom",
+   "model": "z",
+   "changed": false,
+   "notice": "",
+   "warning": "could not reach LM Studio at http://x/v1 (boom) — keeping model \"z\". Before continuing, start the LM Studio server (Developer tab → Start) and load a model, then continue the wizard."
+  }
+ ],
+ "urls": {
+  "": [
+   "/v1/models",
+   "/api/tags"
+  ],
+  " http://h/a%20b?x#y ": [
+   "http://h/a%20b/v1/models",
+   "http://h/a%20b/api/tags"
+  ],
+  "h:1/v1": [
+   "h:1/v1/models",
+   "h:1/api/tags"
+  ],
+  "http://h/v1?": [
+   "http://h/v1/models?",
+   "http://h/api/tags?"
+  ],
+  "http://h:1": [
+   "http://h:1/v1/models",
+   "http://h:1/api/tags"
+  ],
+  "http://h:1/": [
+   "http://h:1/v1/models",
+   "http://h:1/api/tags"
+  ],
+  "http://h:1/v1": [
+   "http://h:1/v1/models",
+   "http://h:1/api/tags"
+  ],
+  "http://h:1/v1/": [
+   "http://h:1/v1/models",
+   "http://h:1/api/tags"
+  ],
+  "localhost": [
+   "localhost/v1/models",
+   "localhost/api/tags"
+  ]
+ }
+}

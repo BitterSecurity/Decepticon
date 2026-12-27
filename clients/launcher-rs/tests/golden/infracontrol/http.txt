@@ -1,0 +1,342 @@
+> GET /v1/health
+HTTP/1.1 200 OK
+connection: close
+content-length: 180
+content-type: application/json
+{"ok":true,"backend":"fake \u003c\u0026\u003e","allowlist":["ad","c2-havoc","c2-sliver","cloud","forensics","ics","iot","mobile","phishing","reversing","supply-chain","wireless"]}
+
+
+> HEAD /v1/health
+HTTP/1.1 200 OK
+connection: close
+content-length: 180
+content-type: application/json
+
+
+> GET /v1/health/
+HTTP/1.1 404 Not Found
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+404 page not found
+
+
+> POST /v1/health
+HTTP/1.1 405 Method Not Allowed
+allow: GET, HEAD
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+Method Not Allowed
+
+
+> GET /v1/profiles
+HTTP/1.1 200 OK
+connection: close
+content-length: 3
+content-type: application/json
+[]
+
+
+> HEAD /v1/profiles
+HTTP/1.1 200 OK
+connection: close
+content-length: 3
+content-type: application/json
+
+
+> DELETE /v1/profiles
+HTTP/1.1 405 Method Not Allowed
+allow: GET, HEAD
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+Method Not Allowed
+
+
+> GET /
+HTTP/1.1 404 Not Found
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+404 page not found
+
+
+> GET /nope
+HTTP/1.1 404 Not Found
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+404 page not found
+
+
+> POST /nope
+HTTP/1.1 404 Not Found
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+404 page not found
+
+
+> GET //v1/health
+HTTP/1.1 307 Temporary Redirect
+connection: close
+content-length: 46
+content-type: text/html; charset=utf-8
+location: /v1/health
+<a href="/v1/health">Temporary Redirect</a>.
+
+
+
+> GET /v1/./health
+HTTP/1.1 307 Temporary Redirect
+connection: close
+content-length: 46
+content-type: text/html; charset=utf-8
+location: /v1/health
+<a href="/v1/health">Temporary Redirect</a>.
+
+
+
+> GET /v1/x/../health?a=1&b=%3Cc%3E'
+HTTP/1.1 307 Temporary Redirect
+connection: close
+content-length: 69
+content-type: text/html; charset=utf-8
+location: /v1/health?a=1&b=%3Cc%3E'
+<a href="/v1/health?a=1&amp;b=%3Cc%3E&#39;">Temporary Redirect</a>.
+
+
+
+> POST /v1//health
+HTTP/1.1 307 Temporary Redirect
+connection: close
+content-length: 0
+location: /v1/health
+
+
+> HEAD /v1//health
+HTTP/1.1 307 Temporary Redirect
+connection: close
+content-type: text/html; charset=utf-8
+location: /v1/health
+
+
+> POST /v1/engagements//cleanup
+HTTP/1.1 307 Temporary Redirect
+connection: close
+content-length: 0
+location: /v1/engagements/cleanup
+
+
+> POST /v1/engagements/../etc/cleanup
+HTTP/1.1 307 Temporary Redirect
+connection: close
+content-length: 0
+location: /v1/etc/cleanup
+
+
+> GET /v1/profiles/ad/start
+HTTP/1.1 405 Method Not Allowed
+allow: POST
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+Method Not Allowed
+
+
+> PUT /v1/profiles/ad/stop
+HTTP/1.1 405 Method Not Allowed
+allow: POST
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+Method Not Allowed
+
+
+> POST /v1/profiles/fake/start
+HTTP/1.1 400 Bad Request
+connection: close
+content-length: 69
+content-type: application/json
+{"error":"workload not in allowlist or contains illegal characters"}
+
+
+> POST /v1/profiles/..%2Fbad/start
+HTTP/1.1 400 Bad Request
+connection: close
+content-length: 69
+content-type: application/json
+{"error":"workload not in allowlist or contains illegal characters"}
+
+
+> POST /v1/profiles/AD/start
+HTTP/1.1 400 Bad Request
+connection: close
+content-length: 69
+content-type: application/json
+{"error":"workload not in allowlist or contains illegal characters"}
+
+
+> POST /v1/profiles/%61d/start?engagement=%20eng-1%20
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 61
+content-type: application/json
+{"workload":"ad","state":"starting","engagement_id":"eng-1"}
+
+
+> POST /v1/profiles/ad/start?engagement=other
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 60
+content-type: application/json
+{"workload":"ad","state":"running","engagement_id":"eng-1"}
+
+
+> POST /v1/profiles/c2-sliver/start?engagement=a;b&engagement=eng+1
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 68
+content-type: application/json
+{"workload":"c2-sliver","state":"starting","engagement_id":"eng 1"}
+
+
+> POST /v1/profiles/cloud/start?engagement=eng-1
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 64
+content-type: application/json
+{"workload":"cloud","state":"starting","engagement_id":"eng-1"}
+
+
+> POST /v1/profiles/phishing/start?x=%zz&engagement=eng-1
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 67
+content-type: application/json
+{"workload":"phishing","state":"starting","engagement_id":"eng-1"}
+
+
+> GET /v1/profiles
+HTTP/1.1 200 OK
+connection: close
+content-length: 382
+content-type: application/json
+[{"workload":"ad","state":"running","engagement_id":"eng-1","since":"T"},{"workload":"c2-sliver","state":"running","engagement_id":"eng 1","since":"T"},{"workload":"cloud","state":"running","engagement_id":"eng-1","since":"T"},{"workload":"phishing","state":"unknown","engagement_id":"eng-1","since":"T"}]
+
+
+> POST /v1/engagements/with%20space/cleanup
+HTTP/1.1 400 Bad Request
+connection: close
+content-length: 54
+content-type: application/json
+{"error":"engagement id contains illegal characters"}
+
+
+> POST /v1/engagements/$(rm/cleanup
+HTTP/1.1 400 Bad Request
+connection: close
+content-length: 54
+content-type: application/json
+{"error":"engagement id contains illegal characters"}
+
+
+> POST /v1/engagements/none/cleanup
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 35
+content-type: application/json
+{"engagement":"none","stopped":[]}
+
+
+> POST /v1/engagements/eng-1/cleanup
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 114
+content-type: application/json
+{"engagement":"eng-1","stopped":["ad","phishing"],"errors":{"cloud":"stop \u003cfailed\u003e \u0026 \"quoted\""}}
+
+
+> GET /v1/profiles
+HTTP/1.1 200 OK
+connection: close
+content-length: 382
+content-type: application/json
+[{"workload":"ad","state":"stopped","engagement_id":"eng-1","since":"T"},{"workload":"c2-sliver","state":"running","engagement_id":"eng 1","since":"T"},{"workload":"cloud","state":"running","engagement_id":"eng-1","since":"T"},{"workload":"phishing","state":"stopped","engagement_id":"eng-1","since":"T"}]
+
+
+> POST /v1/profiles/ad/stop
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 60
+content-type: application/json
+{"workload":"ad","state":"stopped","engagement_id":"eng-1"}
+
+
+> POST /v1/profiles/mobile/stop
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 41
+content-type: application/json
+{"workload":"mobile","state":"stopping"}
+
+
+> POST /v1/profiles/mobile/stop
+HTTP/1.1 202 Accepted
+connection: close
+content-length: 40
+content-type: application/json
+{"workload":"mobile","state":"stopped"}
+
+
+> GET /v1/profiles
+HTTP/1.1 200 OK
+connection: close
+content-length: 453
+content-type: application/json
+[{"workload":"ad","state":"stopped","engagement_id":"eng-1","since":"T"},{"workload":"c2-sliver","state":"running","engagement_id":"eng 1","since":"T"},{"workload":"cloud","state":"running","engagement_id":"eng-1","since":"T"},{"workload":"mobile","state":"stopped","since":"T"},{"workload":"phishing","state":"stopped","engagement_id":"eng-1","since":"T"}]
+
+
+> POST /v1/profiles/ad/start/
+HTTP/1.1 404 Not Found
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+404 page not found
+
+
+> POST /v1/profiles/ad/restart
+HTTP/1.1 404 Not Found
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+404 page not found
+
+
+> POST /v1/profiles/a%zz/start
+HTTP/1.1 400 Bad Request
+connection: close
+content-type: text/plain; charset=utf-8
+400 Bad Request
+
+> OPTIONS /v1/health
+HTTP/1.1 405 Method Not Allowed
+allow: GET, HEAD
+connection: close
+content-length: 19
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+Method Not Allowed
+
+

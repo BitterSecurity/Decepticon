@@ -1,0 +1,17 @@
+# docker-compose.opscontrol.yml — LAUNCHER-MANAGED runtime overlay (ADR-0006).
+# Do NOT hand-edit. The launcher rewrites this file on every `decepticon start`
+# (cmd/infracontrol/supervisor.go:writeComposeOverlay) so any manual edits are
+# erased on the next boot.
+#
+# DECEPTICON_OPSCONTROL_SOCK_HOST is REQUIRED at compose interpolation
+# time. There is no '/dev/null' fallback: a missing socket path means
+# the daemon wiring is broken, and we'd rather fail at boot than mount
+# a character device into the container and surface ECONNREFUSED
+# mid-engagement. EnsureRunning (and compose.go's ArgsFor) only attach
+# this overlay once the env var is exported and non-empty, so that
+# guarantee lives at the call site, not in the mount syntax below.
+
+services:
+  langgraph:
+    volumes:
+      - ${DECEPTICON_OPSCONTROL_SOCK_HOST}:/var/run/decepticon-ops.sock

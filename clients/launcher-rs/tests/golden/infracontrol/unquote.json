@@ -1,0 +1,82 @@
+[
+ {
+  "Quoted": "\"\"",
+  "Valid": true,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"A=b\"",
+  "Valid": true,
+  "Text": "A=b"
+ },
+ {
+  "Quoted": "\"a\\\"b\\\\c\"",
+  "Valid": true,
+  "Text": "a\"b\\c"
+ },
+ {
+  "Quoted": "\"\\a\\b\\f\\n\\r\\t\\v\\x00\\x7f\"",
+  "Valid": true,
+  "Text": "\u0007\b\f\n\r\t\u000b\u0000"
+ },
+ {
+  "Quoted": "\"\\u00a0\\ufeff😀\\U000e0001\"",
+  "Valid": true,
+  "Text": " ﻿😀󠀁"
+ },
+ {
+  "Quoted": "\"é\"",
+  "Valid": true,
+  "Text": "é"
+ },
+ {
+  "Quoted": "\"\\101\\x41\"",
+  "Valid": true,
+  "Text": "AA"
+ },
+ {
+  "Quoted": "\"\\u00zz\"",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"a\"b\"",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"open",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "bare",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"\\q\"",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"a\nb\"",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"\\400\"",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"\\ud800\"",
+  "Valid": false,
+  "Text": ""
+ },
+ {
+  "Quoted": "\"\\'\"",
+  "Valid": false,
+  "Text": ""
+ }
+]

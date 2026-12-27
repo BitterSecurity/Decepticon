@@ -1,0 +1,37 @@
+[
+ {
+  "args": [
+   "engagements",
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "List engagement workspaces under the Decepticon home, with their\nRed-approval state (whether an approved scope is present). Run\n'decepticon attach <name>' to open one in the interactive CLI.\n\nUsage:\n  decepticon engagements [flags]\n\nExamples:\n  decepticon engagements\n  decepticon attach my-engagement\n\nFlags:\n  -h, --help   help for engagements\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "engagements"
+  ],
+  "code": 0,
+  "stdout": "No engagements yet — run 'decepticon start' to create one.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "engagements",
+   "x"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"x\" for \"decepticon engagements\"\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "engagements"
+  ],
+  "code": 0,
+  "stdout": "List engagement workspaces under the Decepticon home, with their\nRed-approval state (whether an approved scope is present). Run\n'decepticon attach <name>' to open one in the interactive CLI.\n\nUsage:\n  decepticon engagements [flags]\n\nExamples:\n  decepticon engagements\n  decepticon attach my-engagement\n\nFlags:\n  -h, --help   help for engagements\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ }
+]

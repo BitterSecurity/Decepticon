@@ -1,0 +1,305 @@
+[
+ {
+  "args": [
+   "-h"
+  ],
+  "code": 0,
+  "stdout": "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀ \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢰⣶⣤⡀⠀⣤⣤⣾⣿⣦⣠⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣶⣶⣿⢿⣿⣿⣿⣿⣿⣻⣿⣟⣿⣿⣷⣾⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⢰⣿⣄⣼⣿⣆⠀⣀⣴⣾⣿⣻⣟⣷⣯⢿⡾⣯⣷⣿⣾⣯⣷⢿⡾⣿⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⣀⣸⣿⣿⣽⣯⣿⣻⣿⣟⣿⢾⣽⣟⣿⣻⣟⣿⣻⣯⡿⣾⣽⣟⣿⣽⣟⡿⣿⢿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⢠⣾⣿⣷⣽⣷⢿⣷⢟⣮⣿⣻⡿⣿⣻⣿⣽⣻⢾⣯⣿⣻⣛⠿⣾⣽⢷⡿⣾⣻⣟⣯⣿⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠉⠙⢹⣷⢿⣯⡿⣿⢿⣟⣷⣿⣿⣿⣟⣯⣿⣻⢷⣿⡧⣿⢟⢮⣻⣟⣿⣽⣯⢿⣽⣿⠇             \n⠀⠀⠀⠀⣼⣿⣻⣿⣾⣿⣟⣿⡾⣿⢾⣽⣟⣿⣿⡾⣯⣿⣾⣷⣽⣳⣧⣿⢿⣷⢿⡾⣿⣞⡿⣿⡀            \n⠀⠀⠀⠀⠻⣟⢽⣿⣾⢯⣿⣾⣟⡿⣯⣿⣿⣽⢿⣟⣿⣽⣟⣾⣿⣯⢿⡾⣿⣽⣻⣟⣷⡿⣽⣿⣯            \n⠀⠀⠀⠀⠀⠀⠸⣿⣟⣿⣻⣾⣽⣿⣿⣻⣯⣿⣿⡿⣿⣾⣿⣿⣾⣻⣟⣿⣷⢿⣷⣯⣿⣽⢿⣾⠗            \n⠀⠀⠀⠀⠀⠀⢰⣿⣟⣿⢿⣿⡽⣷⣿⣿⡿⣿⡿⣿⣿⣿⣽⢷⣻⣽⣿⣿⣻⣿⣷⣿⣷⢿⠿⠉             \n⠀⠀⠀⠀⠀⠀⢸⣿⣯⣟⣿⣯⣿⣟⣿⣾⣿⣿⢿⣿⡿⣺⣷⣿⢿⡫⠷⠝⠽⠝⣟⢷⣿⣷⣄              \n⠀⠀⠀⠀⠀⠀⢘⣿⣾⢯⣿⣷⢿⡿⣿⣟⣿⣽⣿⣿⣝⣿⢿⠕⠁⠀⠀⢀⠄⠀⠀⠉⢻⢿⣿⣆             \n⠀⠀⠀⠀⠀⠀⠀⣿⣿⢯⣿⣿⣻⣿⣿⣿⣻⣾⣿⣮⣿⡿⡇⠀⠀⠀⢃⣈⣤⠄⡨⠀⠈⢻⣿⡿⡄            \n⠀⠀⠀⠀⠀⠀⠀⠸⣿⣟⣷⢿⣿⣿⣯⣿⣽⣿⣿⢮⣿⣯⠇⠀⢀⡉⢴⡽⣙⠀⠄⠀⠀⣸⣿⣟⡇            \n⠀⠀⠀⠀⠀⠀⠀⠀⠹⣿⣯⡿⣿⣾⣿⡿⣾⣷⣿⣯⢿⣿⣣⠀⠀⠀⠯⠋⡁⠐⠀⠀⢠⣟⣿⢯⠂            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⡿⣿⣳⣿⣻⣿⣷⡿⣿⣿⣝⣿⣿⣷⣄⡀⠀⠀⠀⠈⣀⣴⣿⣿⣻⠃             \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣻⣷⣿⣽⢿⣿⣿⣟⣿⣮⣟⣽⣿⣿⣷⣾⣾⣿⡿⣿⢯⣿⣾⣦⡀            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠿⡿⣿⣾⣽⣟⣿⢿⣿⣷⣷⣽⣽⣫⣟⣽⣽⡾⠓⠻⣿⣿⣿⣦⡄          \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠋⠟⢟⢿⢿⡷⣿⢿⢿⡻⢟⠟⠋⠈⠀⠀⠀⠑⠿⣿⣿⣿⣶⡀        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢷⡿⡯⠃        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁          \n       D E C E P T I C O N\nAutonomous Hacking Agent for Red Team\n\nStart an authorized red-team session:\n  decepticon                        Boot services and open the conversation\n                                    (first launch runs the onboard wizard)\n  decepticon --continue             Continue the latest session\n  decepticon --resume               Open the interactive session picker\n  decepticon --resume=<thread-id>   Resume a specific thread\n\nManage the stack and installation:\n  decepticon status                 Show running services (--json for scripts)\n  decepticon logs langgraph         Follow the agent service logs\n  decepticon doctor                 Diagnose the installation (--json for CI)\n  decepticon update                 Check for updates and apply them\n  decepticon stop                   Stop all services (a CLI exit keeps them\n                                    running so the next start is fast)\n\nRun 'decepticon <command> --help' for details on a command.\n\nUsage:\n  decepticon [flags]\n  decepticon [command]\n\nAvailable Commands:\n  attach       Open an existing engagement in the interactive CLI\n  cancel       Cancel an engagement's active run\n  doctor       Read-only installation and service diagnostics\n  engagements  List existing engagement workspaces\n  help         Help about any command\n  infracontrol Manage the agent-driven workload lifecycle daemon (ADR-0006)\n  kg-health    Diagnose the running Quantum runtime and knowledge graph\n  logs         Follow service logs, or replay an engagement transcript\n  mcp          Connect coding agents to a running Decepticon instance\n  onboard      Configure Decepticon (auth methods, model profile, observability)\n  remove       Uninstall Decepticon completely\n  serve        Start the agent service for an existing engagement without opening the CLI\n  skill        Install Decepticon guidance for coding agents\n  start        Start Decepticon services and launch the CLI\n  status       Show Decepticon service status\n  stop         Stop all Decepticon services\n  update       Check for updates and apply them\n\nFlags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n  -h, --help                       help for decepticon\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n  -v, --version                    version for decepticon\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help"
+  ],
+  "code": 0,
+  "stdout": "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀ \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢰⣶⣤⡀⠀⣤⣤⣾⣿⣦⣠⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣶⣶⣿⢿⣿⣿⣿⣿⣿⣻⣿⣟⣿⣿⣷⣾⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⢰⣿⣄⣼⣿⣆⠀⣀⣴⣾⣿⣻⣟⣷⣯⢿⡾⣯⣷⣿⣾⣯⣷⢿⡾⣿⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⣀⣸⣿⣿⣽⣯⣿⣻⣿⣟⣿⢾⣽⣟⣿⣻⣟⣿⣻⣯⡿⣾⣽⣟⣿⣽⣟⡿⣿⢿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⢠⣾⣿⣷⣽⣷⢿⣷⢟⣮⣿⣻⡿⣿⣻⣿⣽⣻⢾⣯⣿⣻⣛⠿⣾⣽⢷⡿⣾⣻⣟⣯⣿⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠉⠙⢹⣷⢿⣯⡿⣿⢿⣟⣷⣿⣿⣿⣟⣯⣿⣻⢷⣿⡧⣿⢟⢮⣻⣟⣿⣽⣯⢿⣽⣿⠇             \n⠀⠀⠀⠀⣼⣿⣻⣿⣾⣿⣟⣿⡾⣿⢾⣽⣟⣿⣿⡾⣯⣿⣾⣷⣽⣳⣧⣿⢿⣷⢿⡾⣿⣞⡿⣿⡀            \n⠀⠀⠀⠀⠻⣟⢽⣿⣾⢯⣿⣾⣟⡿⣯⣿⣿⣽⢿⣟⣿⣽⣟⣾⣿⣯⢿⡾⣿⣽⣻⣟⣷⡿⣽⣿⣯            \n⠀⠀⠀⠀⠀⠀⠸⣿⣟⣿⣻⣾⣽⣿⣿⣻⣯⣿⣿⡿⣿⣾⣿⣿⣾⣻⣟⣿⣷⢿⣷⣯⣿⣽⢿⣾⠗            \n⠀⠀⠀⠀⠀⠀⢰⣿⣟⣿⢿⣿⡽⣷⣿⣿⡿⣿⡿⣿⣿⣿⣽⢷⣻⣽⣿⣿⣻⣿⣷⣿⣷⢿⠿⠉             \n⠀⠀⠀⠀⠀⠀⢸⣿⣯⣟⣿⣯⣿⣟⣿⣾⣿⣿⢿⣿⡿⣺⣷⣿⢿⡫⠷⠝⠽⠝⣟⢷⣿⣷⣄              \n⠀⠀⠀⠀⠀⠀⢘⣿⣾⢯⣿⣷⢿⡿⣿⣟⣿⣽⣿⣿⣝⣿⢿⠕⠁⠀⠀⢀⠄⠀⠀⠉⢻⢿⣿⣆             \n⠀⠀⠀⠀⠀⠀⠀⣿⣿⢯⣿⣿⣻⣿⣿⣿⣻⣾⣿⣮⣿⡿⡇⠀⠀⠀⢃⣈⣤⠄⡨⠀⠈⢻⣿⡿⡄            \n⠀⠀⠀⠀⠀⠀⠀⠸⣿⣟⣷⢿⣿⣿⣯⣿⣽⣿⣿⢮⣿⣯⠇⠀⢀⡉⢴⡽⣙⠀⠄⠀⠀⣸⣿⣟⡇            \n⠀⠀⠀⠀⠀⠀⠀⠀⠹⣿⣯⡿⣿⣾⣿⡿⣾⣷⣿⣯⢿⣿⣣⠀⠀⠀⠯⠋⡁⠐⠀⠀⢠⣟⣿⢯⠂            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⡿⣿⣳⣿⣻⣿⣷⡿⣿⣿⣝⣿⣿⣷⣄⡀⠀⠀⠀⠈⣀⣴⣿⣿⣻⠃             \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣻⣷⣿⣽⢿⣿⣿⣟⣿⣮⣟⣽⣿⣿⣷⣾⣾⣿⡿⣿⢯⣿⣾⣦⡀            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠿⡿⣿⣾⣽⣟⣿⢿⣿⣷⣷⣽⣽⣫⣟⣽⣽⡾⠓⠻⣿⣿⣿⣦⡄          \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠋⠟⢟⢿⢿⡷⣿⢿⢿⡻⢟⠟⠋⠈⠀⠀⠀⠑⠿⣿⣿⣿⣶⡀        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢷⡿⡯⠃        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁          \n       D E C E P T I C O N\nAutonomous Hacking Agent for Red Team\n\nStart an authorized red-team session:\n  decepticon                        Boot services and open the conversation\n                                    (first launch runs the onboard wizard)\n  decepticon --continue             Continue the latest session\n  decepticon --resume               Open the interactive session picker\n  decepticon --resume=<thread-id>   Resume a specific thread\n\nManage the stack and installation:\n  decepticon status                 Show running services (--json for scripts)\n  decepticon logs langgraph         Follow the agent service logs\n  decepticon doctor                 Diagnose the installation (--json for CI)\n  decepticon update                 Check for updates and apply them\n  decepticon stop                   Stop all services (a CLI exit keeps them\n                                    running so the next start is fast)\n\nRun 'decepticon <command> --help' for details on a command.\n\nUsage:\n  decepticon [flags]\n  decepticon [command]\n\nAvailable Commands:\n  attach       Open an existing engagement in the interactive CLI\n  cancel       Cancel an engagement's active run\n  doctor       Read-only installation and service diagnostics\n  engagements  List existing engagement workspaces\n  help         Help about any command\n  infracontrol Manage the agent-driven workload lifecycle daemon (ADR-0006)\n  kg-health    Diagnose the running Quantum runtime and knowledge graph\n  logs         Follow service logs, or replay an engagement transcript\n  mcp          Connect coding agents to a running Decepticon instance\n  onboard      Configure Decepticon (auth methods, model profile, observability)\n  remove       Uninstall Decepticon completely\n  serve        Start the agent service for an existing engagement without opening the CLI\n  skill        Install Decepticon guidance for coding agents\n  start        Start Decepticon services and launch the CLI\n  status       Show Decepticon service status\n  stop         Stop all Decepticon services\n  update       Check for updates and apply them\n\nFlags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n  -h, --help                       help for decepticon\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n  -v, --version                    version for decepticon\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "help"
+  ],
+  "code": 0,
+  "stdout": "Help provides help for any command in the application.\nSimply type decepticon help [path to command] for full details.\n\nUsage:\n  decepticon help [command] [flags]\n\nFlags:\n  -h, --help   help for help\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "bogus"
+  ],
+  "code": 0,
+  "stdout": "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀ \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢰⣶⣤⡀⠀⣤⣤⣾⣿⣦⣠⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣶⣶⣿⢿⣿⣿⣿⣿⣿⣻⣿⣟⣿⣿⣷⣾⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⢰⣿⣄⣼⣿⣆⠀⣀⣴⣾⣿⣻⣟⣷⣯⢿⡾⣯⣷⣿⣾⣯⣷⢿⡾⣿⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⣀⣸⣿⣿⣽⣯⣿⣻⣿⣟⣿⢾⣽⣟⣿⣻⣟⣿⣻⣯⡿⣾⣽⣟⣿⣽⣟⡿⣿⢿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⢠⣾⣿⣷⣽⣷⢿⣷⢟⣮⣿⣻⡿⣿⣻⣿⣽⣻⢾⣯⣿⣻⣛⠿⣾⣽⢷⡿⣾⣻⣟⣯⣿⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠉⠙⢹⣷⢿⣯⡿⣿⢿⣟⣷⣿⣿⣿⣟⣯⣿⣻⢷⣿⡧⣿⢟⢮⣻⣟⣿⣽⣯⢿⣽⣿⠇             \n⠀⠀⠀⠀⣼⣿⣻⣿⣾⣿⣟⣿⡾⣿⢾⣽⣟⣿⣿⡾⣯⣿⣾⣷⣽⣳⣧⣿⢿⣷⢿⡾⣿⣞⡿⣿⡀            \n⠀⠀⠀⠀⠻⣟⢽⣿⣾⢯⣿⣾⣟⡿⣯⣿⣿⣽⢿⣟⣿⣽⣟⣾⣿⣯⢿⡾⣿⣽⣻⣟⣷⡿⣽⣿⣯            \n⠀⠀⠀⠀⠀⠀⠸⣿⣟⣿⣻⣾⣽⣿⣿⣻⣯⣿⣿⡿⣿⣾⣿⣿⣾⣻⣟⣿⣷⢿⣷⣯⣿⣽⢿⣾⠗            \n⠀⠀⠀⠀⠀⠀⢰⣿⣟⣿⢿⣿⡽⣷⣿⣿⡿⣿⡿⣿⣿⣿⣽⢷⣻⣽⣿⣿⣻⣿⣷⣿⣷⢿⠿⠉             \n⠀⠀⠀⠀⠀⠀⢸⣿⣯⣟⣿⣯⣿⣟⣿⣾⣿⣿⢿⣿⡿⣺⣷⣿⢿⡫⠷⠝⠽⠝⣟⢷⣿⣷⣄              \n⠀⠀⠀⠀⠀⠀⢘⣿⣾⢯⣿⣷⢿⡿⣿⣟⣿⣽⣿⣿⣝⣿⢿⠕⠁⠀⠀⢀⠄⠀⠀⠉⢻⢿⣿⣆             \n⠀⠀⠀⠀⠀⠀⠀⣿⣿⢯⣿⣿⣻⣿⣿⣿⣻⣾⣿⣮⣿⡿⡇⠀⠀⠀⢃⣈⣤⠄⡨⠀⠈⢻⣿⡿⡄            \n⠀⠀⠀⠀⠀⠀⠀⠸⣿⣟⣷⢿⣿⣿⣯⣿⣽⣿⣿⢮⣿⣯⠇⠀⢀⡉⢴⡽⣙⠀⠄⠀⠀⣸⣿⣟⡇            \n⠀⠀⠀⠀⠀⠀⠀⠀⠹⣿⣯⡿⣿⣾⣿⡿⣾⣷⣿⣯⢿⣿⣣⠀⠀⠀⠯⠋⡁⠐⠀⠀⢠⣟⣿⢯⠂            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⡿⣿⣳⣿⣻⣿⣷⡿⣿⣿⣝⣿⣿⣷⣄⡀⠀⠀⠀⠈⣀⣴⣿⣿⣻⠃             \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣻⣷⣿⣽⢿⣿⣿⣟⣿⣮⣟⣽⣿⣿⣷⣾⣾⣿⡿⣿⢯⣿⣾⣦⡀            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠿⡿⣿⣾⣽⣟⣿⢿⣿⣷⣷⣽⣽⣫⣟⣽⣽⡾⠓⠻⣿⣿⣿⣦⡄          \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠋⠟⢟⢿⢿⡷⣿⢿⢿⡻⢟⠟⠋⠈⠀⠀⠀⠑⠿⣿⣿⣿⣶⡀        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢷⡿⡯⠃        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁          \n       D E C E P T I C O N\nAutonomous Hacking Agent for Red Team\n\nStart an authorized red-team session:\n  decepticon                        Boot services and open the conversation\n                                    (first launch runs the onboard wizard)\n  decepticon --continue             Continue the latest session\n  decepticon --resume               Open the interactive session picker\n  decepticon --resume=<thread-id>   Resume a specific thread\n\nManage the stack and installation:\n  decepticon status                 Show running services (--json for scripts)\n  decepticon logs langgraph         Follow the agent service logs\n  decepticon doctor                 Diagnose the installation (--json for CI)\n  decepticon update                 Check for updates and apply them\n  decepticon stop                   Stop all services (a CLI exit keeps them\n                                    running so the next start is fast)\n\nRun 'decepticon <command> --help' for details on a command.\n\nUsage:\n  decepticon [flags]\n  decepticon [command]\n\nAvailable Commands:\n  attach       Open an existing engagement in the interactive CLI\n  cancel       Cancel an engagement's active run\n  doctor       Read-only installation and service diagnostics\n  engagements  List existing engagement workspaces\n  help         Help about any command\n  infracontrol Manage the agent-driven workload lifecycle daemon (ADR-0006)\n  kg-health    Diagnose the running Quantum runtime and knowledge graph\n  logs         Follow service logs, or replay an engagement transcript\n  mcp          Connect coding agents to a running Decepticon instance\n  onboard      Configure Decepticon (auth methods, model profile, observability)\n  remove       Uninstall Decepticon completely\n  serve        Start the agent service for an existing engagement without opening the CLI\n  skill        Install Decepticon guidance for coding agents\n  start        Start Decepticon services and launch the CLI\n  status       Show Decepticon service status\n  stop         Stop all Decepticon services\n  update       Check for updates and apply them\n\nFlags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n  -h, --help                       help for decepticon\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n  -v, --version                    version for decepticon\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-vh"
+  ],
+  "code": 0,
+  "stdout": "⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀ \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢰⣶⣤⡀⠀⣤⣤⣾⣿⣦⣠⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣶⣶⣿⢿⣿⣿⣿⣿⣿⣻⣿⣟⣿⣿⣷⣾⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⠀⢰⣿⣄⣼⣿⣆⠀⣀⣴⣾⣿⣻⣟⣷⣯⢿⡾⣯⣷⣿⣾⣯⣷⢿⡾⣿⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠀⣀⣸⣿⣿⣽⣯⣿⣻⣿⣟⣿⢾⣽⣟⣿⣻⣟⣿⣻⣯⡿⣾⣽⣟⣿⣽⣟⡿⣿⢿⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⢠⣾⣿⣷⣽⣷⢿⣷⢟⣮⣿⣻⡿⣿⣻⣿⣽⣻⢾⣯⣿⣻⣛⠿⣾⣽⢷⡿⣾⣻⣟⣯⣿⣇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀\n⠀⠀⠀⠉⠙⢹⣷⢿⣯⡿⣿⢿⣟⣷⣿⣿⣿⣟⣯⣿⣻⢷⣿⡧⣿⢟⢮⣻⣟⣿⣽⣯⢿⣽⣿⠇             \n⠀⠀⠀⠀⣼⣿⣻⣿⣾⣿⣟⣿⡾⣿⢾⣽⣟⣿⣿⡾⣯⣿⣾⣷⣽⣳⣧⣿⢿⣷⢿⡾⣿⣞⡿⣿⡀            \n⠀⠀⠀⠀⠻⣟⢽⣿⣾⢯⣿⣾⣟⡿⣯⣿⣿⣽⢿⣟⣿⣽⣟⣾⣿⣯⢿⡾⣿⣽⣻⣟⣷⡿⣽⣿⣯            \n⠀⠀⠀⠀⠀⠀⠸⣿⣟⣿⣻⣾⣽⣿⣿⣻⣯⣿⣿⡿⣿⣾⣿⣿⣾⣻⣟⣿⣷⢿⣷⣯⣿⣽⢿⣾⠗            \n⠀⠀⠀⠀⠀⠀⢰⣿⣟⣿⢿⣿⡽⣷⣿⣿⡿⣿⡿⣿⣿⣿⣽⢷⣻⣽⣿⣿⣻⣿⣷⣿⣷⢿⠿⠉             \n⠀⠀⠀⠀⠀⠀⢸⣿⣯⣟⣿⣯⣿⣟⣿⣾⣿⣿⢿⣿⡿⣺⣷⣿⢿⡫⠷⠝⠽⠝⣟⢷⣿⣷⣄              \n⠀⠀⠀⠀⠀⠀⢘⣿⣾⢯⣿⣷⢿⡿⣿⣟⣿⣽⣿⣿⣝⣿⢿⠕⠁⠀⠀⢀⠄⠀⠀⠉⢻⢿⣿⣆             \n⠀⠀⠀⠀⠀⠀⠀⣿⣿⢯⣿⣿⣻⣿⣿⣿⣻⣾⣿⣮⣿⡿⡇⠀⠀⠀⢃⣈⣤⠄⡨⠀⠈⢻⣿⡿⡄            \n⠀⠀⠀⠀⠀⠀⠀⠸⣿⣟⣷⢿⣿⣿⣯⣿⣽⣿⣿⢮⣿⣯⠇⠀⢀⡉⢴⡽⣙⠀⠄⠀⠀⣸⣿⣟⡇            \n⠀⠀⠀⠀⠀⠀⠀⠀⠹⣿⣯⡿⣿⣾⣿⡿⣾⣷⣿⣯⢿⣿⣣⠀⠀⠀⠯⠋⡁⠐⠀⠀⢠⣟⣿⢯⠂            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⡿⣿⣳⣿⣻⣿⣷⡿⣿⣿⣝⣿⣿⣷⣄⡀⠀⠀⠀⠈⣀⣴⣿⣿⣻⠃             \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣻⣷⣿⣽⢿⣿⣿⣟⣿⣮⣟⣽⣿⣿⣷⣾⣾⣿⡿⣿⢯⣿⣾⣦⡀            \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠿⡿⣿⣾⣽⣟⣿⢿⣿⣷⣷⣽⣽⣫⣟⣽⣽⡾⠓⠻⣿⣿⣿⣦⡄          \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠑⠋⠟⢟⢿⢿⡷⣿⢿⢿⡻⢟⠟⠋⠈⠀⠀⠀⠑⠿⣿⣿⣿⣶⡀        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢷⡿⡯⠃        \n⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁          \n       D E C E P T I C O N\nAutonomous Hacking Agent for Red Team\n\nStart an authorized red-team session:\n  decepticon                        Boot services and open the conversation\n                                    (first launch runs the onboard wizard)\n  decepticon --continue             Continue the latest session\n  decepticon --resume               Open the interactive session picker\n  decepticon --resume=<thread-id>   Resume a specific thread\n\nManage the stack and installation:\n  decepticon status                 Show running services (--json for scripts)\n  decepticon logs langgraph         Follow the agent service logs\n  decepticon doctor                 Diagnose the installation (--json for CI)\n  decepticon update                 Check for updates and apply them\n  decepticon stop                   Stop all services (a CLI exit keeps them\n                                    running so the next start is fast)\n\nRun 'decepticon <command> --help' for details on a command.\n\nUsage:\n  decepticon [flags]\n  decepticon [command]\n\nAvailable Commands:\n  attach       Open an existing engagement in the interactive CLI\n  cancel       Cancel an engagement's active run\n  doctor       Read-only installation and service diagnostics\n  engagements  List existing engagement workspaces\n  help         Help about any command\n  infracontrol Manage the agent-driven workload lifecycle daemon (ADR-0006)\n  kg-health    Diagnose the running Quantum runtime and knowledge graph\n  logs         Follow service logs, or replay an engagement transcript\n  mcp          Connect coding agents to a running Decepticon instance\n  onboard      Configure Decepticon (auth methods, model profile, observability)\n  remove       Uninstall Decepticon completely\n  serve        Start the agent service for an existing engagement without opening the CLI\n  skill        Install Decepticon guidance for coding agents\n  start        Start Decepticon services and launch the CLI\n  status       Show Decepticon service status\n  stop         Stop all Decepticon services\n  update       Check for updates and apply them\n\nFlags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n  -h, --help                       help for decepticon\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n  -v, --version                    version for decepticon\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "-v"
+  ],
+  "code": 0,
+  "stdout": "Decepticon dev\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--version"
+  ],
+  "code": 0,
+  "stdout": "Decepticon dev\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "startt"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"startt\"; did you mean \"start\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "stats"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"stats\"; did you mean \"status\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "arbitrary-thread"
+  ],
+  "code": 1,
+  "stdout": "✗ unexpected arguments; use --resume=THREAD_ID, --resume to pick a session, or --continue\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--resume",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"a\"; did you mean \"mcp\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--resume=a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"b\"; did you mean \"mcp\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--resume",
+   "--continue"
+  ],
+  "code": 1,
+  "stdout": "✗ if any flags in the group [resume continue] are set none of the others can be; [continue resume] were all set\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--bogus"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --bogus\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--",
+   "infracontrol",
+   "status",
+   "-h"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"infracontrol\"; did you mean \"infracontrol\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--",
+   "start"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"start\"; did you mean \"start\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"a\"; did you mean \"mcp\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   ""
+  ],
+  "code": 0,
+  "stdout": "attach\tOpen an existing engagement in the interactive CLI\ncancel\tCancel an engagement's active run\ndoctor\tRead-only installation and service diagnostics\nengagements\tList existing engagement workspaces\nhelp\tHelp about any command\ninfracontrol\tManage the agent-driven workload lifecycle daemon (ADR-0006)\nkg-health\tDiagnose the running Quantum runtime and knowledge graph\nlogs\tFollow service logs, or replay an engagement transcript\nmcp\tConnect coding agents to a running Decepticon instance\nonboard\tConfigure Decepticon (auth methods, model profile, observability)\nremove\tUninstall Decepticon completely\nserve\tStart the agent service for an existing engagement without opening the CLI\nskill\tInstall Decepticon guidance for coding agents\nstart\tStart Decepticon services and launch the CLI\nstatus\tShow Decepticon service status\nstop\tStop all Decepticon services\nupdate\tCheck for updates and apply them\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "kg"
+  ],
+  "code": 0,
+  "stdout": "kg-health\tDiagnose the running Quantum runtime and knowledge graph\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "--re"
+  ],
+  "code": 0,
+  "stdout": "--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "s"
+  ],
+  "code": 0,
+  "stdout": "serve\tStart the agent service for an existing engagement without opening the CLI\nskill\tInstall Decepticon guidance for coding agents\nstart\tStart Decepticon services and launch the CLI\nstatus\tShow Decepticon service status\nstop\tStop all Decepticon services\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "start",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--background\tStart services and prepare the engagement without opening the interactive CLI; attach later with 'decepticon attach <name>'\n--help\thelp for start\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "attach",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":0\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveDefault\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "serve",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--browser-descriptor\tTrusted host-owned per-run browser descriptor\n--browser-registrations\tPrivate host registration directory for API-generated run IDs\n--engagement\tExisting engagement folder name\n--help\thelp for serve\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "onboard",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--help\thelp for onboard\n--reset\tReconfigure even if .env already exists\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "infracontrol",
+   "bogus"
+  ],
+  "code": 0,
+  "stdout": "infracontrol owns the docker socket on behalf of the agent so the\norchestrator can spawn domain-specific workloads (BHCE for AD,\nSliver C2 for post-exploit, etc.) at runtime rather than booting\nthe entire stack up front.\n\nThe daemon HTTP API is reachable only over a Unix domain socket\nbind-mounted into the langgraph container. See\ndocs/adr/0006-agent-driven-container-lifecycle.md.\n\nUsage:\n  decepticon infracontrol [command]\n\nAliases:\n  infracontrol, opscontrol\n\nExamples:\n  decepticon infracontrol status\n\nAvailable Commands:\n  daemon      Run the infracontrol daemon in the foreground\n  install     Install infracontrol as a managed background service\n  status      Report infracontrol service + daemon health\n  uninstall   Remove the infracontrol managed service (reverts to launcher-spawn fallback)\n\nFlags:\n  -h, --help   help for infracontrol\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon infracontrol [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "mcp"
+  ],
+  "code": 0,
+  "stdout": "Expose Decepticon's MCP tools to coding agents over the Model\nContext Protocol (MCP).\n\nStart Decepticon first ('decepticon start'), then point your coding\nagent at this MCP server so it can drive a running Decepticon\ninstance: check status and health, read logs, and follow engagement\nworkflows.\n\nUsage:\n  decepticon mcp [command]\n\nExamples:\n  decepticon mcp serve             Serve Decepticon MCP tools over stdio\n\n  # Register with Claude Code (run after 'decepticon start'):\n  claude mcp add decepticon -- decepticon mcp serve\n\nAvailable Commands:\n  serve       Serve Decepticon MCP tools over stdio\n\nFlags:\n  -h, --help   help for mcp\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n\nUse \"decepticon mcp [command] --help\" for more information about a command.\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--no-mouse",
+   "helpp"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown command \"helpp\"; did you mean \"help\"? Run 'decepticon help' for the command list\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--effort",
+   "none"
+  ],
+  "code": 1,
+  "stdout": "✗ effort must be auto, low, medium, high or max\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--model"
+  ],
+  "code": 1,
+  "stdout": "✗ flag needs an argument: --model\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "--background"
+  ],
+  "code": 1,
+  "stdout": "✗ unknown flag: --background\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "help",
+   "start",
+   "stop"
+  ],
+  "code": 0,
+  "stdout": "Start the agent stack, verify service and assistant readiness, then launch the CLI.\n\nThe launcher checks updates, prepares the selected engagement, starts the Compose services, verifies LangGraph and opens a session. Services stay running after the CLI exits; use decepticon stop to shut them down.\nUse --resume to pick a session, --resume=THREAD_ID or --resume THREAD_ID for a known session, or --continue for the latest session.\n\nUsage:\n  decepticon start [thread-id] [flags]\n\nExamples:\n  decepticon start\n  decepticon start --no-update\n  decepticon start --resume\n  decepticon start --resume=THREAD_ID\n  decepticon start --continue\n\nFlags:\n      --background   Start services and prepare the engagement without opening the interactive CLI; attach later with 'decepticon attach <name>'\n  -h, --help         help for start\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__completeNoDesc",
+   ""
+  ],
+  "code": 0,
+  "stdout": "attach\ncancel\ndoctor\nengagements\nhelp\ninfracontrol\nkg-health\nlogs\nmcp\nonboard\nremove\nserve\nskill\nstart\nstatus\nstop\nupdate\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ }
+]

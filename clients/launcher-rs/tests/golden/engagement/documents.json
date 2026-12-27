@@ -1,0 +1,231 @@
+[
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a.example.com\",\n      \"*.b_c`\\\\\"\n    ],\n    \"out_of_scope\": [],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ]\n  }\n}\n",
+  "dropped": [
+   "*.",
+   "x"
+  ],
+  "in": [
+   "a.example.com",
+   "*.b_c`\\"
+  ],
+  "options": {
+   "cloud": false,
+   "days": 0,
+   "forbidden": [],
+   "tlds": false
+  },
+  "out": [],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (2): a.example.com, \\*.b\\_c\\`\\\\\nDropped (2): \\*., x\n  (no DNS/IP target can match a dropped entry)\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": [\n      \"x\",\n      \"*.y\"\n    ],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ]\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": false,
+   "days": 0,
+   "forbidden": [],
+   "tlds": false
+  },
+  "out": [
+   "x",
+   "*.y"
+  ],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nOut of scope: x, \\*.y\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": null,\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ]\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": false,
+   "days": 0,
+   "forbidden": [],
+   "tlds": false
+  },
+  "out": [],
+  "out_nil": true,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a.example.com\",\n      \"*.b_c`\\\\\"\n    ],\n    \"out_of_scope\": [],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ]\n  }\n}\n",
+  "dropped": [
+   "*.",
+   "x"
+  ],
+  "in": [
+   "a.example.com",
+   "*.b_c`\\"
+  ],
+  "options": {
+   "cloud": false,
+   "days": -3,
+   "forbidden": [],
+   "tlds": false
+  },
+  "out": [],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (2): a.example.com, \\*.b\\_c\\`\\\\\nDropped (2): \\*., x\n  (no DNS/IP target can match a dropped entry)\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": [\n      \"x\",\n      \"*.y\"\n    ],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ]\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": false,
+   "days": -3,
+   "forbidden": [],
+   "tlds": false
+  },
+  "out": [
+   "x",
+   "*.y"
+  ],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nOut of scope: x, \\*.y\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": null,\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ]\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": false,
+   "days": -3,
+   "forbidden": [],
+   "tlds": false
+  },
+  "out": [],
+  "out_nil": true,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a.example.com\",\n      \"*.b_c`\\\\\"\n    ],\n    \"out_of_scope\": [],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2028-02-03T22:59:58Z\"\n      }\n    ],\n    \"forbidden_destinations\": [\n      \"a\\u003cb\\u003e\\u0026\\u2028\",\n      \"é\\u0001\\\"\"\n    ],\n    \"allow_cloud_metadata\": true\n  }\n}\n",
+  "dropped": [
+   "*.",
+   "x"
+  ],
+  "in": [
+   "a.example.com",
+   "*.b_c`\\"
+  ],
+  "options": {
+   "cloud": true,
+   "days": 400,
+   "forbidden": [
+    "a<b>&\u2028",
+    "é\u0001\""
+   ],
+   "tlds": false
+  },
+  "out": [],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (2): a.example.com, \\*.b\\_c\\`\\\\\nDropped (2): \\*., x\n  (no DNS/IP target can match a dropped entry)\nAuthorized window: 400 day(s) from now\nForbidden destinations: a<b>&\u2028, é\u0001\"\nCloud metadata: allowed · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": [\n      \"x\",\n      \"*.y\"\n    ],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2028-02-03T22:59:58Z\"\n      }\n    ],\n    \"forbidden_destinations\": [\n      \"a\\u003cb\\u003e\\u0026\\u2028\",\n      \"é\\u0001\\\"\"\n    ],\n    \"allow_cloud_metadata\": true\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": true,
+   "days": 400,
+   "forbidden": [
+    "a<b>&\u2028",
+    "é\u0001\""
+   ],
+   "tlds": false
+  },
+  "out": [
+   "x",
+   "*.y"
+  ],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nOut of scope: x, \\*.y\nAuthorized window: 400 day(s) from now\nForbidden destinations: a<b>&\u2028, é\u0001\"\nCloud metadata: allowed · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": null,\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2028-02-03T22:59:58Z\"\n      }\n    ],\n    \"forbidden_destinations\": [\n      \"a\\u003cb\\u003e\\u0026\\u2028\",\n      \"é\\u0001\\\"\"\n    ],\n    \"allow_cloud_metadata\": true\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": true,
+   "days": 400,
+   "forbidden": [
+    "a<b>&\u2028",
+    "é\u0001\""
+   ],
+   "tlds": false
+  },
+  "out": [],
+  "out_nil": true,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nAuthorized window: 400 day(s) from now\nForbidden destinations: a<b>&\u2028, é\u0001\"\nCloud metadata: allowed · Sensitive TLDs: blocked\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a.example.com\",\n      \"*.b_c`\\\\\"\n    ],\n    \"out_of_scope\": [],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ],\n    \"allow_sensitive_tlds\": true\n  }\n}\n",
+  "dropped": [
+   "*.",
+   "x"
+  ],
+  "in": [
+   "a.example.com",
+   "*.b_c`\\"
+  ],
+  "options": {
+   "cloud": false,
+   "days": 0,
+   "forbidden": [],
+   "tlds": true
+  },
+  "out": [],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (2): a.example.com, \\*.b\\_c\\`\\\\\nDropped (2): \\*., x\n  (no DNS/IP target can match a dropped entry)\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: allowed\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": [\n      \"x\",\n      \"*.y\"\n    ],\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ],\n    \"allow_sensitive_tlds\": true\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": false,
+   "days": 0,
+   "forbidden": [],
+   "tlds": true
+  },
+  "out": [
+   "x",
+   "*.y"
+  ],
+  "out_nil": false,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nOut of scope: x, \\*.y\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: allowed\n\nRed enforces this scope on every tool call."
+ },
+ {
+  "document": "{\n  \"engagement_name\": \"acme-2026\",\n  \"machine_enforcement\": {\n    \"in_scope\": [\n      \"a\"\n    ],\n    \"out_of_scope\": null,\n    \"authorized_windows\": [\n      {\n        \"start\": \"2026-12-30T22:59:58Z\",\n        \"end\": \"2027-01-06T22:59:58Z\"\n      }\n    ],\n    \"allow_sensitive_tlds\": true\n  }\n}\n",
+  "dropped": [],
+  "in": [
+   "a"
+  ],
+  "options": {
+   "cloud": false,
+   "days": 0,
+   "forbidden": [],
+   "tlds": true
+  },
+  "out": [],
+  "out_nil": true,
+  "preview": "Engagement \"acme-2026\" scope — this scope is the authorization.\n\nIn scope (1): a\nAuthorized window: 7 day(s) from now\nCloud metadata: blocked · Sensitive TLDs: allowed\n\nRed enforces this scope on every tool call."
+ }
+]

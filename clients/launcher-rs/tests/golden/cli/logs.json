@@ -1,0 +1,93 @@
+[
+ {
+  "args": [
+   "logs",
+   "--help"
+  ],
+  "code": 0,
+  "stdout": "Two modes:\n\nService mode (default): follow logs for one service in the current Compose\nstack. The default service is langgraph. Documented services: langgraph,\nlitellm, postgres, neo4j, sandbox. Additional stack services (such as\ncli or c2-sliver) are accepted when present in Compose configuration.\n\nEngagement mode (--engagement): replay the conversation transcript of a\n(possibly background) engagement from its LangGraph thread state — the same\nsurface the MCP decepticon_transcript tool reads. Read-only; the engagement\ndoes not need to be running.\n\nUsage:\n  decepticon logs [service] [flags]\n\nExamples:\n  decepticon logs\n  decepticon logs litellm\n  decepticon logs cli\n  decepticon logs --engagement my-engagement\n  decepticon logs --engagement my-engagement --limit 20\n  decepticon logs --engagement 01a16679-e6af-4d09-a238-57ae6af4e79c\n\nFlags:\n      --engagement string   Replay an engagement's transcript (name or thread id) instead of following service logs\n  -h, --help                help for logs\n      --limit int           Print the trailing N messages (engagement mode) (default 50)\n\nGlobal Flags:\n      --autocompact string         Per-session context compaction: auto or token threshold (1024–10000000)\n      --continue                   Continue the latest session in the selected engagement\n      --effort string              Per-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n      --fallback-model string      Per-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n      --model string               Per-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n      --no-alt-screen              Use native terminal scrollback instead of the fullscreen conversation\n      --no-mouse                   Disable terminal mouse capture\n      --no-update                  Skip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n      --resume string[=\"picker\"]   Resume a thread by ID, or open the session picker (use --resume=ID)\n      --workflow string            Execution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n      --workflow-version string    Execution workflow version (requires a workflow ID)\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "logs",
+   "a",
+   "b"
+  ],
+  "code": 1,
+  "stdout": "✗ accepts at most 1 arg(s), received 2\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "logs",
+   "nope"
+  ],
+  "code": 1,
+  "stdout": "✗ validate service \"nope\": docker compose --profile cli --profile c2-sliver --profile ad --profile reversing --profile openshell config --services: exec: \"docker\": executable file not found in $PATH\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "logs",
+   "--limit",
+   "x"
+  ],
+  "code": 1,
+  "stdout": "✗ invalid argument \"x\" for \"--limit\" flag: strconv.ParseInt: parsing \"x\": invalid syntax\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "logs",
+   "sandbox",
+   "--engagement",
+   "e"
+  ],
+  "code": 1,
+  "stdout": "✗ a service argument and --engagement are mutually exclusive\n",
+  "stderr": ""
+ },
+ {
+  "args": [
+   "__complete",
+   "logs",
+   ""
+  ],
+  "code": 0,
+  "stdout": "langgraph\nlitellm\npostgres\nneo4j\nsandbox\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "logs",
+   "a",
+   ""
+  ],
+  "code": 0,
+  "stdout": ":4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "logs",
+   "--engagement",
+   ""
+  ],
+  "code": 0,
+  "stdout": "\n:8\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveFilterFileExt\n"
+ },
+ {
+  "args": [
+   "__complete",
+   "logs",
+   "--"
+  ],
+  "code": 0,
+  "stdout": "--autocompact\tPer-session context compaction: auto or token threshold (1024–10000000)\n--continue\tContinue the latest session in the selected engagement\n--effort\tPer-session requested reasoning effort: auto, low, medium, high or max (provider support required)\n--fallback-model\tPer-session fallback IDs (comma-separated); auto restores the configured chain, none disables fallback\n--model\tPer-session model override (LiteLLM model id, e.g. anthropic/claude-opus-4-7); overrides DECEPTICON_MODEL_OVERRIDE in environment or .env\n--no-alt-screen\tUse native terminal scrollback instead of the fullscreen conversation\n--no-mouse\tDisable terminal mouse capture\n--no-update\tSkip the self-update check for this launch (does not change AUTO_UPDATE in .env)\n--resume\tResume a thread by ID, or open the session picker (use --resume=ID)\n--workflow\tExecution workflow ID (defaults to DECEPTICON_WORKFLOW_ID in environment or .env)\n--workflow-version\tExecution workflow version (requires a workflow ID)\n--engagement\tReplay an engagement's transcript (name or thread id) instead of following service logs\n--help\thelp for logs\n--limit\tPrint the trailing N messages (engagement mode)\n:4\n",
+  "stderr": "Completion ended with directive: ShellCompDirectiveNoFileComp\n"
+ }
+]

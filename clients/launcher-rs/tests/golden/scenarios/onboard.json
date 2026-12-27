@@ -1,0 +1,23 @@
+[
+ {
+  "setup": {
+   "name": "onboard when configured",
+   "args": [
+    "onboard"
+   ],
+   "files": {
+    "home/.decepticon/.env": "LITELLM_MASTER_KEY=sk-9f2c1a7b3d5e\nDECEPTICON_AUTH_PRIORITY=anthropic_api\nANTHROPIC_API_KEY=sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789\n"
+   },
+   "bin": {
+    "docker": "#!/bin/sh\nexit 0\n"
+   }
+  },
+  "result": {
+   "code": 0,
+   "stdout": "● .env already configured at $ROOT/home/.decepticon/.env\nRun 'decepticon onboard --reset' to reconfigure\n",
+   "stderr": "",
+   "changes": {},
+   "requests": []
+  }
+ }
+]

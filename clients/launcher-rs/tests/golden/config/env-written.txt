@@ -1,0 +1,308 @@
+# =============================================================================
+# Decepticon — Environment Variables
+# =============================================================================
+# The installer copies this file to ~/.decepticon/.env
+# Run `decepticon onboard` to (re)configure interactively.
+
+# --- LLM API Keys (configure at least one credential below) ---
+# Each entry corresponds to one AuthMethod. The onboard wizard rewrites
+# the keys you select; unselected keys keep their placeholder values and
+# are ignored at runtime.
+ANTHROPIC_API_KEY=k
+OPENAI_API_KEY=your-openai-key-here
+GEMINI_API_KEY=your-gemini-key-here
+MINIMAX_API_KEY=your-minimax-key-here
+# Native minimax/* defaults to https://api.minimax.io/v1. For Mainland China,
+# uncomment the next line and use a key authorized for that endpoint.
+# MINIMAX_API_BASE=https://api.minimaxi.com/v1
+OPENROUTER_API_KEY=your-openrouter-key-here
+NVIDIA_API_KEY=your-nvidia-key-here
+DEEPSEEK_API_KEY=your-deepseek-key-here
+XAI_API_KEY=your-xai-key-here
+MISTRAL_API_KEY=your-mistral-key-here
+
+# --- Cloud Gateways (added in the OpenClaude provider migration) ---
+# All routed through LiteLLM's native provider implementations. The
+# onboard wizard rewrites only the keys you explicitly select; placeholder
+# values are skipped at credentials-resolution time.
+GROQ_API_KEY=your-groq-key-here
+TOGETHER_API_KEY=your-together-key-here
+FIREWORKS_API_KEY=your-fireworks-key-here
+COHERE_API_KEY=your-cohere-key-here
+MOONSHOT_API_KEY=your-moonshot-key-here
+ZAI_API_KEY=your-zai-key-here
+DASHSCOPE_API_KEY=your-dashscope-key-here
+
+# GitHub Models — fine-grained PAT with the 'models' permission scope.
+# Generate at github.com/settings/personal-access-tokens.
+GITHUB_TOKEN=your-github-token-here
+
+# --- AWS Bedrock ---
+# IAM access key + secret + region. The region must have your chosen
+# Anthropic models enabled (us-east-1 / us-west-2 are typical).
+AWS_ACCESS_KEY_ID=your-aws-access-key-here
+AWS_SECRET_ACCESS_KEY=your-aws-secret-key-here
+AWS_REGION=us-east-1
+AWS_REGION_NAME=us-east-1
+
+# --- GCP Vertex AI ---
+# Service-account JSON path + project + region. Download a key from
+# IAM & Admin → Service Accounts. Project + location must match where
+# Anthropic / Gemini models are enabled.
+GOOGLE_APPLICATION_CREDENTIALS=your-gcp-service-account-path-here
+VERTEXAI_PROJECT=your-gcp-project-id-here
+VERTEXAI_LOCATION=us-central1
+
+# --- Azure OpenAI Service ---
+# Deployment endpoint + key + API version. Deployment names default to
+# the model id (gpt-5.5/gpt-5.4/gpt-5-nano); override per role via
+# DECEPTICON_MODEL_<ROLE> if your Azure deployment names differ.
+AZURE_API_KEY=your-azure-key-here
+AZURE_API_BASE=your-azure-endpoint-here
+AZURE_API_VERSION=2024-08-01-preview
+
+# --- LM Studio (local OpenAI-compatible) ---
+# LM Studio runs a local OpenAI-compatible server on port 1234.
+# Launch the LM Studio app → Developer tab → Start Server, load a
+# model, then uncomment all three lines and set LMSTUDIO_MODEL to
+# that model's identifier as shown in LM Studio — or just pick
+# "LM Studio (local)" in `decepticon onboard`, which writes them.
+# These stay commented out so a fresh install does not opt into
+# LM Studio (with a placeholder model) before you choose it.
+# LMSTUDIO_API_BASE=http://host.docker.internal:1234/v1
+LMSTUDIO_MODEL=m
+# LMSTUDIO_API_KEY=lm-studio
+
+# --- Custom OpenAI-compatible Endpoint ---
+# Bring-your-own gateway (vLLM, internal LiteLLM, third-party hub, etc.).
+# Uncomment all three lines and replace the placeholder values, or
+# pick "Custom OpenAI Endpoint" in `decepticon onboard`. Commented
+# out so a fresh install does not opt into a placeholder endpoint.
+# CUSTOM_OPENAI_API_BASE=your-custom-openai-base-here
+# CUSTOM_OPENAI_API_KEY=your-custom-openai-key-here
+# CUSTOM_OPENAI_MODEL=your-custom-openai-model-here
+
+# --- Local LLM (Ollama) ---
+# Set both to run Decepticon against a local Ollama model. The
+# launcher's onboard wizard writes these when you pick "Local LLM".
+# OLLAMA_MODEL is any tag you pulled (`ollama pull qwen3-coder:30b`);
+# the proxy registers ollama_chat/<model> at startup, routing through
+# Ollama's /api/chat endpoint so tool calling keeps working.
+#
+# OLLAMA_API_BASE points the LiteLLM container at your Ollama server.
+# The right URL depends on where Ollama runs:
+#   - macOS / Docker Desktop on Windows / Linux Docker:
+#       http://host.docker.internal:11434
+#       (the litellm service has extra_hosts: host.docker.internal:host-gateway)
+#   - WSL2 with Ollama installed on the Windows host:
+#       http://host.docker.internal:11434  (Docker Desktop wires this up)
+#   - WSL2 with Ollama installed inside the WSL distro itself:
+#       http://localhost:11434
+#       (or http://<wsl-ip>:11434 from `ip addr` inside WSL if Docker
+#        runs natively in WSL without Docker Desktop)
+#   - Remote Ollama on another host:
+#       http://<host-or-ip>:11434
+# OLLAMA_API_BASE=http://host.docker.internal:11434
+# OLLAMA_MODEL=qwen3-coder:30b
+
+# --- Generated installation secrets ---
+# Written by the launcher with strong random values at onboard/bootstrap;
+# empty here so no published default ever ships in a generated .env.
+LITELLM_MASTER_KEY=
+LITELLM_SALT_KEY=
+
+# --- PostgreSQL ---
+POSTGRES_PASSWORD=
+
+# --- Neo4j (Attack Chain Graph DB) ---
+# Used when DECEPTICON_KG_BACKEND=neo4j
+NEO4J_PASSWORD=
+
+# --- BloodHound CE (BHCE, compose profile `ad`) ---
+BHCE_POSTGRES_PASSWORD=
+BHCE_NEO4J_PASSWORD=
+BHCE_DEFAULT_ADMIN_PASSWORD=
+BHCE_JWT_SIGNING_KEY=
+
+# --- Model Profile ---
+# eco  = per-agent tier (production default)
+# max  = every agent on HIGH (high-value targets)
+# test = every agent on LOW (development / CI)
+DECEPTICON_MODEL_PROFILE=eco
+
+# --- Auth Method Priority ---
+# Comma-separated list of AuthMethods, ordered by user preference. The
+# first method supplies primary models for every tier; the rest are
+# fallbacks. Methods whose credential isn't configured (placeholder key
+# or DECEPTICON_AUTH_CLAUDE_CODE=false) are skipped at runtime.
+#
+# Valid methods: anthropic_api, anthropic_oauth, openai_api, openai_oauth,
+#   google_api, google_oauth, minimax_api, deepseek_api, xai_api,
+#   mistral_api, openrouter_api, nvidia_api, copilot_oauth, grok_oauth,
+#   perplexity_oauth, bedrock_api, vertex_api, azure_api, groq_api,
+#   together_api, fireworks_api, cohere_api, moonshot_api, zai_api,
+#   dashscope_api, github_models_api, lmstudio_local, ollama_local,
+#   ollama_cloud, custom_openai_api
+# Empty value → factory walks _DEFAULT_AUTH_PRIORITY in priority order,
+# keeping only methods whose credential is actually configured.
+DECEPTICON_AUTH_PRIORITY=
+
+# --- Claude Code OAuth (subscription) ---
+# Set true to route Anthropic models through the Claude Code OAuth handler
+# (auth/* in LiteLLM) instead of the x-api-key path. Requires a valid
+# ~/.claude/.credentials.json from `claude` CLI auth.
+DECEPTICON_AUTH_CLAUDE_CODE=false
+
+# --- ChatGPT OAuth (subscription) ---
+# Set true to route OpenAI models through the Decepticon auth/ ChatGPT
+# handler (auth/gpt-* in LiteLLM) instead of the API-key path.
+#
+# Credentials come from the Codex CLI at ~/.codex/auth.json. Run
+# `codex login` once on the host to populate it; the launcher mounts
+# the file into the LiteLLM container automatically. The handler reads
+# and writes that same file, so refreshes on either side stay in sync
+# without a container rebuild.
+DECEPTICON_AUTH_CHATGPT=false
+
+# --- Other OAuth subscriptions (set true + provide one credential each) ---
+# All are selectable from the onboard wizard. Each handler walks the same
+# resolution order at runtime: <X>_ACCESS_TOKEN → <X>_SESSION_TOKEN /
+# _SESSION_COOKIES / _REFRESH_TOKEN → ~/.config/<x>/tokens.json.
+
+# Gemini Advanced (Google One AI Premium) — gemini-sub/* models
+# DECEPTICON_AUTH_GEMINI=false
+# GEMINI_SESSION_COOKIES=                # NID + __Secure-1PSID + __Secure-1PSIDTS
+# GEMINI_ACCESS_TOKEN=                   # alternative: pre-extracted Bearer
+
+# SuperGrok — grok-sub/* models. Run `grok login` so ~/.grok/auth.json exists.
+# The launcher mounts that file. Existing installs may still use the env fallbacks.
+# DECEPTICON_AUTH_GROK=false
+# GROK_ACCESS_TOKEN=
+# GROK_SESSION_TOKEN=
+
+# GitHub Copilot Pro — copilot/* models
+# DECEPTICON_AUTH_COPILOT=false
+# COPILOT_REFRESH_TOKEN=                 # ghu_... or ghr_... refresh token
+# COPILOT_ACCESS_TOKEN=                  # alternative: pre-extracted Bearer
+
+# Perplexity Pro — pplx-sub/* models
+# DECEPTICON_AUTH_PERPLEXITY=false
+# PERPLEXITY_SESSION_TOKEN=              # next-auth.session-token cookie
+# PERPLEXITY_ACCESS_TOKEN=               # alternative: pre-extracted Bearer
+
+# --- Benchmark Mode ---
+# Set to 1 to switch the LangGraph orchestrator into BENCHMARK MODE for the
+# XBOW / CTF benchmark harness. Activates Rule-8/9 suspension and accepts
+# challenge context (target_url, vulnerability tags, flag format, mission
+# brief) via state — used by `make benchmark`. Leave empty for normal
+# engagement work. Restart the LangGraph container after toggling.
+BENCHMARK_MODE=
+
+# --- LangSmith Tracing (optional) ---
+# Set LANGSMITH_TRACING=true to enable. The wizard rewrites both keys
+# when you opt in.
+LANGSMITH_TRACING=false
+LANGSMITH_API_KEY=your-langsmith-key-here
+LANGSMITH_PROJECT=decepticon
+
+# --- Usage telemetry (opt-out) ---
+# off | basic. Decepticon is free/OSS; sharing usage helps fund
+# and improve it. The onboard wizard asks for consent (default: basic).
+#   basic = structural stats + reasoning steps, including the objectives
+#           and messages you write, with best-effort identifier masking
+#           (10.0.0.5 -> <HOST_1>); free-text details can remain.
+# Legacy research values resolve to basic.
+# Your IP is dropped at the gateway. Opt out anytime: set this to `off`, run
+# `decepticon-cli telemetry off`, or DO_NOT_TRACK=1. See TELEMETRY.md.
+# Nothing is sent unless DECEPTICON_TELEMETRY_ENDPOINT is also set.
+DECEPTICON_TELEMETRY=basic
+DECEPTICON_TELEMETRY_ENDPOINT=https://decepticon-telemetry-gateway.purpleailab.workers.dev/v1/telemetry
+# Host OS family written by the launcher on start: linux | darwin | windows.
+# Telemetry uses this inside Docker, where platform.system() is always Linux.
+# DECEPTICON_HOST_OS=
+
+# --- Ports (optional) ---
+# On a confirmed bind conflict, start tries port + 1 and saves the free port here.
+# Container-internal service ports stay unchanged.
+# LANGGRAPH_PORT=2024
+# LITELLM_PORT=4000
+# POSTGRES_PORT=5432
+# NEO4J_HTTP_PORT=7474
+# NEO4J_BOLT_PORT=7687
+# SKILLOGY_REST_PORT=9100
+
+# --- C2 Framework / Specialist workloads ---
+# ADR-0006 (v1.1.8+): specialist workloads (c2-sliver, c2-havoc, ad,
+# reversing, …) come up on demand through the opscontrol daemon —
+# the orchestrator agent calls `ops_start("c2-sliver")` after gaining
+# a foothold, `ops_start("ad")` once recon identifies a Windows
+# domain, and so on. Default `decepticon start` keeps every
+# specialist plane cold to minimize idle cost + attack surface.
+#
+# Override only when you need every profile up by hand (e.g. CI
+# regression of every workload at once):
+#   COMPOSE_PROFILES=cli,c2-sliver,ad,reversing
+
+# --- Paths ---
+# Install directory (used for workspace bind mount into containers).
+# - Production: The installer sets this to ~/.decepticon automatically.
+# - Development: `decepticon` (Python entry point) sets this to the repo root automatically.
+# Do not use ~ (tilde) — Docker Compose cannot expand it.
+# DECEPTICON_HOME=/home/youruser/.decepticon
+
+# --- Advanced (optional) ---
+# Startup checks for a newer release and offers Update now / Skip on a TTY.
+# Skip is selected by default. Non-interactive launches only show a notice.
+# Legacy AUTO_UPDATE=true/1/yes/on also require approval; no silent updates.
+#   AUTO_UPDATE=false   # air-gapped / version-pinned deploys
+#   AUTO_UPDATE=prompt  # same as the default
+# AUTO_UPDATE=false
+#
+# Update channel — which release stream `update` / startup checks track.
+# Defaults to latest. Both channels are final-only (Claude-Code-style soak
+# model); the difference is a bake delay. See docs/update-channels.md.
+#   stable  — newest final release baked >= the soak window (default 7d).
+#             Opt in to the delayed channel (GHCR :stable).
+#   latest  — newest final release, immediately (GHCR :latest). Default.
+# DECEPTICON_CHANNEL=stable
+# Soak window (days) the stable channel waits before adopting a release:
+# DECEPTICON_STABLE_SOAK_DAYS=7
+# DECEPTICON_DEBUG=true
+
+# --- Language ---
+# Pin agent output language to an ISO 639-1 code. All agent prose output
+# (menus, questions, summaries, errors) renders in this language.
+# Default: en (English). Presets:
+#
+#   en    English           no    Norwegian         da    Danish
+#   sv    Swedish           fi    Finnish           is    Icelandic
+#   ko    Korean            ja    Japanese          zh    Chinese
+#   zh-cn Simplified Chinese                        zh-tw Traditional Chinese
+#   es    Spanish           pt    Portuguese        pt-br Brazilian Portuguese
+#   de    German            fr    French            nl    Dutch
+#   it    Italian           ca    Catalan           el    Greek
+#   pl    Polish            cs    Czech             sk    Slovak
+#   uk    Ukrainian         ro    Romanian          hr    Croatian
+#   bg    Bulgarian         sr    Serbian           sl    Slovenian
+#   hu    Hungarian         ru    Russian           et    Estonian
+#   lv    Latvian           lt    Lithuanian
+#   tr    Turkish           ar    Arabic            fa    Persian
+#   he    Hebrew            hi    Hindi             bn    Bengali
+#   ta    Tamil             te    Telugu            th    Thai
+#   vi    Vietnamese        id    Indonesian        ms    Malay
+#   tl    Filipino          sw    Swahili           af    Afrikaans
+#
+# Country-code aliases (auto-resolved):
+#   dk → Danish    se → Swedish    jp → Japanese    cn → Chinese
+#   br → Brazilian Portuguese      tw → Traditional Chinese
+#
+# Special:
+#   wenyan   文言文 Classical Chinese prose + English technical terms
+DECEPTICON_LANGUAGE=en
+
+# Optional session controls; omitted values preserve checkpointed choices.
+# DECEPTICON_LLM__FALLBACK_MODELS=["openai/gpt-5.5"]  # auto or none
+# DECEPTICON_LLM__EFFORT=auto                       # low|medium|high|max
+# DECEPTICON_LLM__AUTOCOMPACT=auto                  # or 1024–10000000 tokens
+
+ZZ=9

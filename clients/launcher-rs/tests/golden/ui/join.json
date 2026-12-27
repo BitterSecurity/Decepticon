@@ -1,0 +1,6 @@
+{
+ "h-center": "a        \nbb     x \nccc日本y \ndd     zz",
+ "h-start": "a  日本x \nbb     y \nccc    zz\ndd       ",
+ "v-center": "  a \n bb \n ccc\n dd \n日本\n  x \n  y \n zz ",
+ "v-start": "a   \nbb  \nccc \ndd  \n日本\nx   \ny   \nzz  "
+}
