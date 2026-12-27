@@ -119,7 +119,7 @@ Bash-executing agents and the orchestrator additionally get:
 | Middleware | Slot | Purpose |
 |------------|------|---------|
 | `SkillsMiddleware` | `skills` | Loads `SKILL.md` frontmatter, filters by agent role, and injects matching skill descriptions into the system prompt. Full skill content is fetched on demand via the `load_skill` tool — `read_file` / `bash cat` **do not** resolve `/skills/*` (that tree is served in-process by a local `FilesystemBackend`, not the sandbox). |
-| `FilesystemMiddleware` | `filesystem` | Provides `read_file`, `write_file`, `edit_file`, `ls`, `glob`, `grep` tools backed by the sandbox filesystem. Execute is intentionally stripped — agents use the dedicated `bash` tool for command execution. |
+| `DecepticonFilesystemMiddleware` | `filesystem` | Source Quantum mounts this slot. It provides `read_file`, `write_file`, `edit_file`, `ls`, `glob`, and `grep`. It strips `execute` and `delete`. Agents use the dedicated `bash` tool for command execution. Published `v2.2.2` uses `FilesystemMiddleware`. |
 | `SubAgentMiddleware` | `subagent` | Allows orchestrators (Decepticon, Vulnresearch) to delegate objectives to specialist sub-agents via the `task()` tool. |
 | `OPPLANMiddleware` | `opplan` | Injects the current OPPLAN progress table into every LLM call and provides CRUD tools for objective management. |
 | `ModelOverrideMiddleware` | `model-override` | Session/per-objective model selection; included in the common tail slots. |

@@ -207,7 +207,8 @@ Rust path.
   Published `v2.2.2` still uses the Python toggle path.
 - Plugin graphs remain incomplete on the Quantum server relative to
   the Python catalog. Quantum registers AutoBot graph
-  `autobot` only when `DECEPTICON_ENABLE_BLUE=1`. That registration
+  `autobot` only when `DECEPTICON_ENABLE_BLUE=1` and
+  `DECEPTICON_BLUE_MODEL` or `AUTOBOT_MODEL` is set. That registration
   does not claim a Blue model turn.
 - Desktop Work identity is still separate from CLI thread identity.
 - Source Compose Quantum serves `/dc/v1` beside the compatible API.

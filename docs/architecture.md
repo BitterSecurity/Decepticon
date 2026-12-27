@@ -1,6 +1,6 @@
 # Architecture
 
-This guide describes source at remote main `0ed152fa`. Installation and releases
+This guide describes source at remote main `6c511e48`. Installation and releases
 are separate; compare the deployed revision with [CHANGELOG.md](../CHANGELOG.md).
 For capability, knowledge, workflow and client ownership, use the
 [extension contract](design/extension-contract.md).
@@ -54,10 +54,13 @@ Plan is optional; approved Red execution can start without its document bundle.
 The execution orchestrator owns OPPLAN and dispatches specialists according to
 its versioned dependency graph, evidence and selected workflow.
 
-Filesystem operations go through the sandbox backend. The installed launcher
-binds the selected host engagement directory at `/workspace`; a raw development
-Compose stack can instead mount the workspace tree. Run state and path mapping
-must agree with the physical mount. A new graph thread alone does not rebind it.
+Source Quantum scopes file tools through `EngagementBackend`. When
+`DECEPTICON_OPENSHELL_ENDPOINT` is set, that backend uses the admitted OpenShell
+sandbox. When the endpoint is empty, Quantum uses a development state backend.
+The installed launcher binds the selected host engagement directory at
+`/workspace`; a raw development Compose stack can instead mount the workspace
+tree. Run state and path mapping must agree with the physical mount. A new
+graph thread alone does not rebind it.
 See [artifact ownership](agent-file-mapping.md) and
 [file conventions](agent-file-conventions.md).
 
