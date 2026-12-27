@@ -171,6 +171,44 @@ def test_find_skill_selects_exploit_ssrf_from_the_shipped_corpus(monkeypatch) ->
     assert hits[0]["path"] != analyst.id
 
 
+def test_rerank_keeps_semantic_best_ahead_of_generic_token_hit() -> None:
+    """One generic shared word must not overtake the best incoming hit.
+
+    Regression: the reranker used to sort by token score alone, discarding
+    the incoming hybrid/RRF order — a correct skill sharing no words with
+    the query (semantic/body-leg match) fell behind any scored hit.
+    """
+    from decepticon.skillogy.ranking import rerank_find_hits
+
+    semantic_best = {
+        "name": "mimikatz sekurlsa",
+        "path": "/skills/standard/exploit/credentials/mimikatz/SKILL.md",
+        "description": "pass the hash lateral movement",
+        "when_to_use": "also known as sekurlsa",
+    }
+    generic = {
+        "name": "viewer tool",
+        "path": "/skills/standard/analyst/viewer/SKILL.md",
+        "description": "memory viewer for analysts",
+        "when_to_use": "viewer",
+    }
+    strong = {
+        "name": "lsass dump",
+        "path": "/skills/standard/exploit/credentials/lsass/SKILL.md",
+        "description": "lsass memory dump credential extraction",
+        "when_to_use": "lsass memory dump credential",
+    }
+
+    out = rerank_find_hits("lsass memory dump credential", [semantic_best, generic])
+    assert [hit["path"] for hit in out] == [semantic_best["path"], generic["path"]]
+
+    # A strong multi-field token match can still overtake the incoming
+    # best — the token score refines the order, it does not freeze it.
+    out = rerank_find_hits("lsass memory dump credential", [semantic_best, strong])
+    assert [hit["path"] for hit in out] == [strong["path"], semantic_best["path"]]
+    assert all("when_to_use" not in hit for hit in out)
+
+
 def test_dedup_keeps_first_seen_record() -> None:
     # Same path in both legs: the lexical record (seen first) is kept, so the
     # output shape is the score-free one.

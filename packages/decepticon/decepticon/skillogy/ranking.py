@@ -57,6 +57,22 @@ def _rank_tokens(text: str) -> list[str]:
     ]
 
 
+def _token_score(query_token_set: set[str], record: RankableSkill) -> int:
+    name_tokens = set(_rank_tokens(record.name.replace("-", " ").replace("_", " ")))
+    name_tokens |= set(_rank_tokens(record.slug.replace("-", " ").replace("_", " ")))
+    when_tokens = set(_rank_tokens(record.when_to_use))
+    description_tokens = set(_rank_tokens(record.description))
+    total = 0
+    for token in query_token_set:
+        if token in name_tokens:
+            total += 3
+        if token in when_tokens:
+            total += 2
+        if token in description_tokens:
+            total += 1
+    return total
+
+
 def rank_skill_records(query: str, records: Iterable[RankableSkill]) -> list[RankableSkill]:
     """Rank skills for a free-text query, offline and deterministic.
 
@@ -68,19 +84,7 @@ def rank_skill_records(query: str, records: Iterable[RankableSkill]) -> list[Ran
     query_token_set = set(_rank_tokens(query))
 
     def score(record: RankableSkill) -> int:
-        name_tokens = set(_rank_tokens(record.name.replace("-", " ").replace("_", " ")))
-        name_tokens |= set(_rank_tokens(record.slug.replace("-", " ").replace("_", " ")))
-        when_tokens = set(_rank_tokens(record.when_to_use))
-        description_tokens = set(_rank_tokens(record.description))
-        total = 0
-        for token in query_token_set:
-            if token in name_tokens:
-                total += 3
-            if token in when_tokens:
-                total += 2
-            if token in description_tokens:
-                total += 1
-        return total
+        return _token_score(query_token_set, record)
 
     scored = [(score(record), record) for record in records]
     hits = [(value, record) for value, record in scored if value > 0]
@@ -106,19 +110,33 @@ def _public_hit(hit: Mapping[str, Any]) -> dict[str, Any]:
     return public
 
 
-def rerank_find_hits(query: str, hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Reorder find_skill hits with the shared ranker.
+# Incoming-rank bonus fused with the token score: rank 0 contributes 4
+# points, decaying as 4/(rank+1). A lower hit sharing one generic word
+# in its description (1 point) therefore cannot overtake the best
+# incoming (semantic/RRF) hit, while a strong multi-token match still
+# can; swapping adjacent ranks needs a token margin above 2. Ties keep
+# the incoming order.
+_INCOMING_BONUS = 4.0
 
-    Hits the ranker scores stay ahead of hits it cannot score, and those
-    unscored hits keep their incoming order so a semantic-only match is
-    not dropped. ``when_to_use`` is used for scoring and omitted from the
-    returned hit.
+
+def rerank_find_hits(query: str, hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Refine find_skill hit order with the shared token scorer.
+
+    The token score is one more input to the incoming (hybrid/RRF)
+    ordering, not a replacement for it: hits are sorted by
+    ``token_score + incoming bonus``, ties by incoming rank. A hit the
+    scorer cannot score (e.g. found only via body text, which the hit
+    payload does not carry) keeps its incoming position unless a strong
+    token match elsewhere overtakes it. ``when_to_use`` is used for
+    scoring and omitted from the returned hit.
     """
 
-    records = [_HitRecord(hit) for hit in hits]
-    by_path = {record.id: hit for record, hit in zip(records, hits, strict=True)}
-    ranked_ids = [record.id for record in rank_skill_records(query, records)]
-    ordered = [_public_hit(by_path[path]) for path in ranked_ids]
-    seen = set(ranked_ids)
-    ordered.extend(_public_hit(hit) for hit in hits if str(hit.get("path") or "") not in seen)
-    return ordered
+    query_token_set = set(_rank_tokens(query))
+    scored = [
+        (_token_score(query_token_set, record) + _INCOMING_BONUS / (index + 1), index, hit)
+        for index, (record, hit) in enumerate(
+            zip((_HitRecord(hit) for hit in hits), hits, strict=True)
+        )
+    ]
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [_public_hit(hit) for _score, _index, hit in scored]
