@@ -30,7 +30,7 @@ HTTPServer(('0.0.0.0', 18080), Handler).serve_forever()
 CLIENT = r"""
 import json, sys, urllib.request
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-body = None if len(sys.argv) == 2 else json.dumps({'model': 'custom/fixture-model', 'messages': [{'role': 'user', 'content': 'hello'}], 'max_tokens': 8}).encode()
+body = None if len(sys.argv) == 2 else json.dumps({'model': sys.argv[3] if len(sys.argv) > 3 else 'custom/fixture-model', 'messages': [{'role': 'user', 'content': 'hello'}], 'max_tokens': 8}).encode()
 req = urllib.request.Request('http://127.0.0.1:4000' + sys.argv[1], data=body, headers={'Authorization': 'Bearer sk-fixture-master', 'Content-Type': 'application/json'})
 with opener.open(req, timeout=5) as response: print(response.read().decode())
 """
@@ -51,6 +51,7 @@ def main():
     network = f"decepticon-qualification-{suffix}"
     fixture = f"{network}-fixture"
     proxy = f"{network}-proxy"
+    legacy_proxy = f"{network}-legacy-proxy"
     config = Path("config/litellm.yaml").resolve()
     subprocess.run(
         ["docker", "network", "create", "--internal", network],
@@ -144,12 +145,92 @@ def main():
         requests = [json.loads(line) for line in logs.splitlines()]
         if requests != [["/v1/chat/completions", "fixture-model", "Bearer sk-fixture-upstream"]]:
             raise ValueError(f"unexpected fixture requests: {requests!r}")
+
+        # An upgraded v2.2.2 .env can retain its active LM Studio URL and
+        # placeholder model. It must not advertise a callable route when no
+        # real provider remains.
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--name",
+                legacy_proxy,
+                "--network",
+                network,
+                "-v",
+                f"{config}:/app/config.yaml:ro",
+                "-e",
+                "LITELLM_MASTER_KEY=sk-fixture-master",
+                "-e",
+                "OPENAI_API_KEY=your-openai-api-key",
+                "-e",
+                "LMSTUDIO_API_BASE=http://fixture:18080/v1",
+                "-e",
+                "LMSTUDIO_MODEL=your-lmstudio-model-here",
+                "-e",
+                "LMSTUDIO_API_KEY=lm-studio",
+                "--entrypoint",
+                "python",
+                image,
+                "/app/litellm_startup.py",
+                "--config",
+                "/app/config.yaml",
+                "--port",
+                "4000",
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        for attempt in range(90):
+            try:
+                legacy_models = json.loads(
+                    subprocess.check_output(
+                        ["docker", "exec", legacy_proxy, "python", "-c", CLIENT, "/v1/models"],
+                        stderr=subprocess.DEVNULL,
+                        timeout=10,
+                    )
+                )
+                break
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                if attempt < 89:
+                    time.sleep(2)
+        else:
+            raise TimeoutError(
+                "candidate LiteLLM did not become ready with a legacy placeholder-only env"
+            )
+        if legacy_models["data"]:
+            raise ValueError("legacy placeholder-only env advertised model routes")
+        attempted = subprocess.run(
+            [
+                "docker",
+                "exec",
+                legacy_proxy,
+                "python",
+                "-c",
+                CLIENT,
+                "/v1/chat/completions",
+                "completion",
+                "lm_studio/your-lmstudio-model-here",
+            ],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+        if attempted.returncode == 0 or b"HTTP Error 400" not in attempted.stderr:
+            raise ValueError("legacy placeholder model did not fail with HTTP 400")
+        if (
+            subprocess.check_output(["docker", "logs", fixture], text=True).splitlines()
+            != logs.splitlines()
+        ):
+            raise ValueError("legacy placeholder-only env reached the upstream fixture")
         print(
-            "Candidate LiteLLM returned one internal fixture response through the custom route; placeholder routes were absent."
+            "Candidate LiteLLM returned one custom fixture response; legacy placeholder-only env advertised no routes."
         )
     finally:
         subprocess.run(["docker", "logs", proxy], check=False)
-        subprocess.run(["docker", "rm", "-f", proxy, fixture], check=False)
+        subprocess.run(["docker", "logs", legacy_proxy], check=False)
+        subprocess.run(["docker", "rm", "-f", proxy, legacy_proxy, fixture], check=False)
         subprocess.run(["docker", "network", "rm", network], check=False)
 
 
