@@ -289,7 +289,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
             + self.checkpoint_id
             + "'",
         )
-        self.assertTrue(bridge_id > self.checkpoint_id)
+        self.assertGreater(bridge_id, self.checkpoint_id)
         self.assertEqual(
             psql(
                 db_uri(self.dst),
