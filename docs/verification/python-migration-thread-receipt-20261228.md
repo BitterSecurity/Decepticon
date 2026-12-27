@@ -69,6 +69,13 @@ Compact checkpoint messages may omit `name = null`, which the API materializes.
   `88eda50884f9ff28c56d9a4be809bb034e205eb6d4ffe6dc3da7f87f4cac1735`.
   The bridge retained source-row-only values while the intentional historical
   fork reflected the older parent. Seven source SHA values stayed unchanged.
+- The first head `2356465d` Docker build exited 0 but packaged the prior
+  helper SHA-256 `02e5f50b63852c06995e58bd2b15316722e82780b9503164370699bd32671fc3`.
+  Its separate diagnostic database migrated the official one-update source
+  with zero bridge checkpoints and two original checkpoints. The BuildKit
+  target cache kept an older helper binary while Cargo reported the helper
+  build fresh in 0.65 seconds. The Dockerfile now cleans only the helper
+  package before compiling it. That first image is **invalid** for this PR.
 - Exact candidate image and installed launcher pairing: **pending**. The
   debug-helper/prior-runtime measurements are not final image qualification.
 
