@@ -15,6 +15,7 @@ dated version section and add a comparison link.
 ## [Unreleased]
 
 - Proposed consolidation of the single root version history under `CHAGELOG.md`, preserving all entries and updating the generator, release guidance and references ([PR #2052](https://github.com/BitterSecurity/Decepticon/pull/2052)).
+- Proposed fix\(compose\): mark postgres init scripts executable ([PR #2055](https://github.com/BitterSecurity/Decepticon/pull/2055)).
 
 - test\(release\): qualify legacy placeholder-only proxy route ([PR #2047](https://github.com/BitterSecurity/Decepticon/pull/2047)).
 - test\(architecture\): scope A1 map assertions to map content ([PR #2048](https://github.com/BitterSecurity/Decepticon/pull/2048)).
