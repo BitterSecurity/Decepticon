@@ -1,6 +1,6 @@
 # Architecture
 
-This guide describes source at remote main `8556cdbe`. Installation and releases
+This guide describes source at remote main `5c34826f`. Installation and releases
 are separate; compare the deployed revision with [CHANGELOG.md](../CHANGELOG.md).
 For capability, knowledge, workflow and client ownership, use the
 [extension contract](design/extension-contract.md).
