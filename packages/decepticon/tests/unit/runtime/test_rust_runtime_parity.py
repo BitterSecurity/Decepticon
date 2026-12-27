@@ -85,14 +85,22 @@ _TOOL_MESSAGES = [
 ]
 
 _REPLAY_FILES = [
-    '{"kind":"model_call","req_hash":"H1","response":{"content":"hello"}}\n'
-    '{"kind":"tool_call","req_hash":"H2","response":{"content":"world"}}\n',
-    '{"kind":"model_call","req_hash":"H1","response":{}}\nnot json\n'
-    '{"kind":"tool_call","req_hash":"H2","response":{}}\n',
-    '{"kind":"model_call","req_hash":"H1","response":{}}\n{"req_hash":"H2","response":{}}\n'
-    '{"kind":"tool_call","response":{}}\n{"kind":"other","req_hash":"H3"}\n',
-    '{"kind":"model_call","req_hash":"H1"}\r\n\r\n \t\x1c\u3000\r'
-    '{"kind":"model_call","req_hash":"H2"}',
+    (
+        '{"kind":"model_call","req_hash":"H1","response":{"content":"hello"}}\n'
+        '{"kind":"tool_call","req_hash":"H2","response":{"content":"world"}}\n'
+    ),
+    (
+        '{"kind":"model_call","req_hash":"H1","response":{}}\nnot json\n'
+        '{"kind":"tool_call","req_hash":"H2","response":{}}\n'
+    ),
+    (
+        '{"kind":"model_call","req_hash":"H1","response":{}}\n{"req_hash":"H2","response":{}}\n'
+        '{"kind":"tool_call","response":{}}\n{"kind":"other","req_hash":"H3"}\n'
+    ),
+    (
+        '{"kind":"model_call","req_hash":"H1"}\r\n\r\n \t\x1c\u3000\r'
+        '{"kind":"model_call","req_hash":"H2"}'
+    ),
     '{"kind":"model_call","req_hash":"H1","n":1}\n{"kind":"model_call","req_hash":"H1","n":2}\n',
     '{"kind":"model_call","req_hash":7}\n{"kind":"model_call","req_hash":7.0}\n',
     '{"kind":"model_call","req_hash":["H1"]}\n',
