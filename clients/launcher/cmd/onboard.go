@@ -947,7 +947,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			huh.NewGroup(
 				onboardingTelemetryField(&telemetryChoice),
 			).Title("5 / 5  ·  Usage telemetry"),
-		).WithTheme(huh.ThemeFunc(ui.DecepticonTheme))
+		).WithTheme(ui.FormTheme())
 	}
 
 	// Completion loop: run the form, then gate the answers
