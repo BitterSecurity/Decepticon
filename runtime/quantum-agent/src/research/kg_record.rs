@@ -411,6 +411,9 @@ impl IngestWriter for Neo4jObservationStore {
 /// words it.
 pub(crate) const MISSING_ENV: &str = "KGStore missing required env vars: ";
 
+/// Start of the error for a server that cannot be reached.
+pub(crate) const CONNECT_FAILED: &str = "Neo4j connection failed: ";
+
 /// Connects on the first write, so tools can be built before Neo4j is up.
 #[derive(Default)]
 pub(crate) struct LazyObservationStore {
@@ -490,7 +493,7 @@ impl Neo4jObservationStore {
             .map_err(|error| error.to_string())?;
         let graph = Graph::connect(config)
             .await
-            .map_err(|error| format!("Neo4j connection failed: {error}"))?;
+            .map_err(|error| format!("{CONNECT_FAILED}{error}"))?;
         Self::from_graph(graph).await
     }
 

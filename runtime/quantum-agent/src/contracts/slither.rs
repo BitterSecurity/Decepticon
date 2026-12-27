@@ -11,7 +11,8 @@ use crate::python_json::{dumps_ascii, loads};
 use crate::python_text::splitlines;
 use crate::python_tool::{python_error, strip, truthy};
 use crate::python_value::{python_repr_str, string, text, value_prefix};
-use crate::research::kg_record::{IngestWriter, MISSING_ENV};
+use crate::research::kg_graph::{CONFIG_ERROR, UNAVAILABLE_ERROR};
+use crate::research::kg_record::{CONNECT_FAILED, IngestWriter, MISSING_ENV};
 
 const PROVENANCE: &str = "slither_ingest";
 
@@ -347,7 +348,9 @@ pub(crate) async fn ingest_slither_json(
         .await
         .map_err(|message| {
             let kind = if message.starts_with(MISSING_ENV) {
-                "KGStoreConfigError"
+                CONFIG_ERROR
+            } else if message.starts_with(CONNECT_FAILED) {
+                UNAVAILABLE_ERROR
             } else {
                 "RuntimeError"
             };

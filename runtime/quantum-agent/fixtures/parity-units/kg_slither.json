@@ -1,0 +1,287 @@
+{
+ "specs": {
+  "kg_ingest_slither": {
+   "description": "Ingest Slither JSON output into the engagement KG.\n\nWrites flow directly through ``KGStore.record_observations`` —\na single atomic batch per file. The engagement label is resolved\nfrom the ``EngagementContextMiddleware`` contextvar; falls back\nto the shared ``_LEGACY_ENGAGEMENT_LABEL`` outside the standard\nmiddleware stack (matches the convention used by the rest of\nRESEARCH_TOOLS).",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "cypher": {},
+ "cases": [
+  {
+   "tool": "kg_ingest_slither",
+   "name": "two findings",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": true, \"results\": {\"detectors\": [{\"check\": \"reentrancy-eth\", \"id\": \"h1\", \"impact\": \"High\", \"confidence\": \"Medium\", \"description\": \"Bad\\nmore\", \"elements\": [{\"type\": \"contract\", \"name\": \"A\", \"source_mapping\": {\"filename_relative\": \"A.sol\", \"lines\": [1, 2], \"start\": 0, \"length\": 4}}]}, {\"check\": \"tx-origin\", \"id\": \"h2\", \"impact\": \"High\", \"confidence\": \"Medium\", \"description\": \"Bad\\nmore\", \"elements\": [{\"type\": \"contract\", \"name\": \"A\", \"source_mapping\": {\"filename_relative\": \"A.sol\", \"lines\": [1, 2], \"start\": 0, \"length\": 4}}]}]}}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 2\n}",
+    "written": [
+     {
+      "provenance": [
+       "legacy",
+       "slither_ingest",
+       "slither_ingest"
+      ],
+      "keys": [
+       "slither::vuln::reentrancy-eth::h1",
+       "slither::el::contract::A.sol::A::0",
+       "slither::file::A.sol",
+       "slither::vuln::tx-origin::h2"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "engagement",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": true, \"results\": {\"detectors\": [{\"check\": \"reentrancy-eth\", \"id\": \"h1\", \"impact\": \"High\", \"confidence\": \"Medium\", \"description\": \"Bad\\nmore\", \"elements\": [{\"type\": \"contract\", \"name\": \"A\", \"source_mapping\": {\"filename_relative\": \"A.sol\", \"lines\": [1, 2], \"start\": 0, \"length\": 4}}]}]}}"
+   },
+   "engagement": "acme",
+   "expected": {
+    "reply": "{\n  \"ingested\": 1\n}",
+    "written": [
+     {
+      "provenance": [
+       "acme",
+       "slither_ingest",
+       "slither_ingest"
+      ],
+      "keys": [
+       "slither::vuln::reentrancy-eth::h1",
+       "slither::el::contract::A.sol::A::0",
+       "slither::file::A.sol"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "no findings",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": true, \"results\": {\"detectors\": []}}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "run failed",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": false, \"error\": \"x\"}"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "missing id",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": true, \"results\": {\"detectors\": [{\"check\": \"reentrancy-eth\", \"id\": \"\", \"impact\": \"High\", \"confidence\": \"Medium\", \"description\": \"Bad\\nmore\", \"elements\": [{\"type\": \"contract\", \"name\": \"A\", \"source_mapping\": {\"filename_relative\": \"A.sol\", \"lines\": [1, 2], \"start\": 0, \"length\": 4}}]}]}}"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"slither finding for check='reentrancy-eth' is missing the stable 'id' field; upgrade slither to a version that emits per-finding sha3-256 ids (any release since 2020).\"\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "not json",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{nope"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "empty file",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": ""
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "a list",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "[1]"
+   },
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "backend not configured",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": true, \"results\": {\"detectors\": [{\"check\": \"reentrancy-eth\", \"id\": \"h1\", \"impact\": \"High\", \"confidence\": \"Medium\", \"description\": \"Bad\\nmore\", \"elements\": [{\"type\": \"contract\", \"name\": \"A\", \"source_mapping\": {\"filename_relative\": \"A.sol\", \"lines\": [1, 2], \"start\": 0, \"length\": 4}}]}]}}"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "backend unavailable",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": true, \"results\": {\"detectors\": [{\"check\": \"reentrancy-eth\", \"id\": \"h1\", \"impact\": \"High\", \"confidence\": \"Medium\", \"description\": \"Bad\\nmore\", \"elements\": [{\"type\": \"contract\", \"name\": \"A\", \"source_mapping\": {\"filename_relative\": \"A.sol\", \"lines\": [1, 2], \"start\": 0, \"length\": 4}}]}]}}"
+   },
+   "backend": [
+    "KGStoreUnavailableError",
+    "Neo4j connection failed: refused"
+   ],
+   "expected": {
+    "reply": "{\n  \"error\": \"knowledge_graph_unavailable\",\n  \"detail\": \"Neo4j connection failed: refused\",\n  \"guidance\": \"The knowledge-graph backend is not configured for this run (no reachable Neo4j). Do NOT retry kg_* tools — record this observation to a workspace file instead (e.g. write it into your findings / recon notes).\"\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "no backend needed",
+   "args": {
+    "path": "<workspace>/o.json"
+   },
+   "files": {
+    "o.json": "{\"success\": true, \"results\": {\"detectors\": []}}"
+   },
+   "backend": [
+    "KGStoreConfigError",
+    "KGStore missing required env vars: DECEPTICON_NEO4J_URI, DECEPTICON_NEO4J_USER, DECEPTICON_NEO4J_PASSWORD"
+   ],
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "missing file",
+   "args": {
+    "path": "<workspace>/none"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "directory",
+   "args": {
+    "path": "<workspace>"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"ingested\": 0\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "not utf-8",
+   "args": {
+    "path": "<workspace>/o"
+   },
+   "files": {},
+   "latin1": {
+    "o": "{\"a\":\"ÿ\"}"
+   },
+   "expected": {
+    "reply": "{\n  \"error\": \"'utf-8' codec can't decode byte 0xff in position 6: invalid start byte\"\n}",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "no path",
+   "args": {},
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_slither\npath\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "wrong type",
+   "args": {
+    "path": 4
+   },
+   "files": {},
+   "expected": {
+    "raises": "ValidationError",
+    "message": "1 validation error for kg_ingest_slither\npath\n  Input should be a valid string [type=string_type, input_value=4, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+    "written": []
+   }
+  },
+  {
+   "tool": "kg_ingest_slither",
+   "name": "null byte in path",
+   "args": {
+    "path": "a\u0000b"
+   },
+   "files": {},
+   "expected": {
+    "reply": "{\n  \"error\": \"embedded null byte\"\n}",
+    "written": []
+   }
+  }
+ ]
+}

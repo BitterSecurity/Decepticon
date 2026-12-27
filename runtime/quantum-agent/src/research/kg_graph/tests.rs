@@ -154,7 +154,7 @@ pub(crate) fn fixture(group: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn replace(value: &Value, from: &str, to: &str) -> Value {
+pub(crate) fn replace(value: &Value, from: &str, to: &str) -> Value {
     match value {
         Value::String(text) => json!(text.replace(from, to)),
         Value::Array(items) => items.iter().map(|item| replace(item, from, to)).collect(),
@@ -165,6 +165,33 @@ fn replace(value: &Value, from: &str, to: &str) -> Value {
             .into(),
         other => other.clone(),
     }
+}
+
+/// Names the ids that depend on the workspace path, which are hashes of it.
+fn name_ids(mut actual: Value) -> Value {
+    let mut names = Vec::new();
+    for batch in actual["written"]["nodes"].as_array().unwrap() {
+        for row in batch["rows"].as_array().unwrap() {
+            let (kind, key) = (
+                batch["kind"].as_str().unwrap(),
+                row["key"].as_str().unwrap(),
+            );
+            if key.contains("<workspace>") {
+                let id = row["props"]["_legacy_id"].as_str().unwrap().to_owned();
+                names.push((id, format!("<id of {kind} {key}>")));
+            }
+        }
+    }
+    let named = |id: &Value| names.iter().any(|(old, _)| id == old);
+    for edge in actual["written"]["edges"].as_array_mut().unwrap() {
+        if named(&edge["src"]) || named(&edge["dst"]) {
+            edge["edge_key"] = json!("<edge id>");
+        }
+    }
+    for (old, new) in &names {
+        actual = replace(&actual, old, new);
+    }
+    actual
 }
 
 /// Files are text; `latin1` files hold one byte per character.
@@ -248,7 +275,7 @@ pub(crate) async fn replay(group: &str, make: impl Fn(&Value, &Store) -> Vec<Too
         let args = replace(&case["args"], "<workspace>", root);
         let mut actual = call(tool, &args, state).await;
         actual["written"] = store.written(&recorded["cypher"]);
-        let mut actual = replace(&actual, root, "<workspace>");
+        let mut actual = name_ids(replace(&actual, root, "<workspace>"));
         let mut expected = case["expected"].clone();
         if expected["raises"] == "ValidationError" {
             // pydantic's wording changes with its version.

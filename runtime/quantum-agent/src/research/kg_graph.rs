@@ -21,8 +21,8 @@ use crate::reporting::kg::{
 };
 
 const LEGACY_ENGAGEMENT: &str = "legacy";
-const CONFIG_ERROR: &str = "KGStoreConfigError";
-const UNAVAILABLE_ERROR: &str = "KGStoreUnavailableError";
+pub(crate) const CONFIG_ERROR: &str = "KGStoreConfigError";
+pub(crate) const UNAVAILABLE_ERROR: &str = "KGStoreUnavailableError";
 const WRITE_REFUSED: &str = "{neo4j_code: Neo.ClientError.Statement.AccessMode} {message: Writing in read access mode not allowed. Attempted write to neo4j} {gql_status: 50N42} {gql_status_description: error: general processing exception - unexpected error. Unexpected error has occurred. See debug log for details.}";
 /// Properties `record_observations` never takes from a caller.
 const PROVENANCE: [&str; 5] = [
@@ -308,7 +308,7 @@ impl Step {
 pub(crate) type Prepare = fn(Args) -> Result<Step, Fail>;
 
 /// Python `@kg_degrades`: a missing backend becomes a reply, other errors stay.
-fn degraded(result: Result<Value, Fail>) -> Result<Value, Fail> {
+pub(crate) fn degraded(result: Result<Value, Fail>) -> Result<Value, Fail> {
     match result {
         Err(Fail::Py(CONFIG_ERROR | UNAVAILABLE_ERROR, detail)) => Ok(unavailable(detail)),
         other => other,

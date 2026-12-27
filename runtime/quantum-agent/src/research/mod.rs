@@ -23,6 +23,7 @@ pub mod kg_nmap;
 pub mod kg_recon;
 pub mod kg_record;
 pub mod kg_sarif;
+pub mod kg_solidity;
 pub mod kg_summary;
 pub(crate) mod kg_xml;
 pub mod lookup;

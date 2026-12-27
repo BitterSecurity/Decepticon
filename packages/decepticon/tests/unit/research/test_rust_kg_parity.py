@@ -26,6 +26,7 @@ from langchain_core.tools import tool as langchain_tool
 from neo4j.exceptions import ClientError
 
 from decepticon.middleware.kg_internal import store as kg_store
+from decepticon.tools.contracts import slither
 from decepticon.tools.research import _state, chain
 from decepticon.tools.research import dedupe as research_dedupe
 from decepticon.tools.research import tools as research_tools
@@ -184,6 +185,21 @@ def _replace(value: Any, old: str, new: str) -> Any:
     return value
 
 
+def _name_ids(actual: dict[str, Any]) -> dict[str, Any]:
+    """Names the ids that depend on the workspace path, which are hashes of it."""
+    names: dict[str, str] = {}
+    for batch in actual["written"]["nodes"]:
+        for row in batch["rows"]:
+            if "<workspace>" in row["key"]:
+                names[row["props"]["_legacy_id"]] = f"<id of {batch['kind']} {row['key']}>"
+    for edge in actual["written"]["edges"]:
+        if edge["src"] in names or edge["dst"] in names:
+            edge["edge_key"] = "<edge id>"
+    for old, new in names.items():
+        actual = _replace(actual, old, new)
+    return actual
+
+
 def _write_files(case: dict[str, Any], workspace: Path) -> None:
     for group, encoding in (("files", "utf-8"), ("latin1", "latin-1")):
         for name, text in case.get(group, {}).items():
@@ -192,9 +208,52 @@ def _write_files(case: dict[str, Any], workspace: Path) -> None:
             path.write_bytes(text.encode(encoding))
 
 
+class _SlitherStore:
+    """Keeps the batches of ``kg_ingest_slither``, which bypasses the graph shim."""
+
+    def __init__(self) -> None:
+        self.batches: list[dict[str, Any]] = []
+
+    def close(self) -> None:
+        return None
+
+    def record_observations(
+        self,
+        observations: list[dict[str, Any]],
+        *,
+        engagement: str,
+        created_by: str,
+        source_episode_id: str,
+    ) -> None:
+        provenance = [engagement, created_by, source_episode_id]
+        keys = [observation["key"] for observation in observations]
+        self.batches.append({"provenance": provenance, "keys": keys})
+
+
+def _run_slither(case: dict[str, Any], workspace: Path) -> dict[str, Any]:
+    store = _SlitherStore()
+
+    def from_env() -> _SlitherStore:
+        if failure := case.get("backend"):
+            raise getattr(kg_store, failure[0])(failure[1])
+        return store
+
+    token = set_active_engagement(case.get("engagement"))
+    try:
+        with patch.object(slither.KGStore, "from_env", from_env):
+            actual = {"reply": asyncio.run(_tool(case["tool"]).ainvoke(case["args"]))}
+    except Exception as error:
+        actual = {"raises": type(error).__name__, "message": str(error)}
+    finally:
+        reset_active_engagement(token)
+    return _replace({**actual, "written": store.batches}, str(workspace), "<workspace>")
+
+
 def _run(case: dict[str, Any], workspace: Path, cypher: dict[str, str]) -> dict[str, Any]:
     _write_files(case, workspace)
     case = _replace(case, "<workspace>", str(workspace))
+    if case["tool"] == "kg_ingest_slither":
+        return _run_slither(case, workspace)
     engagements: list[str] = []
     with _backend(case, engagements) as driver:
         try:
@@ -203,7 +262,7 @@ def _run(case: dict[str, Any], workspace: Path, cypher: dict[str, str]) -> dict[
         except Exception as error:
             actual = {"raises": type(error).__name__, "message": str(error)}
     actual["written"] = _written(driver, engagements, cypher)
-    return _replace(json.loads(json.dumps(actual)), str(workspace), "<workspace>")
+    return _name_ids(_replace(json.loads(json.dumps(actual)), str(workspace), "<workspace>"))
 
 
 def _spec(tool: Any) -> dict[str, Any]:
