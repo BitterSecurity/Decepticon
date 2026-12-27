@@ -37,6 +37,7 @@ func FindActiveRun(ctx context.Context, client *http.Client, baseURL, threadID s
 	if err != nil {
 		return nil, err
 	}
+	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("run list: %w", err)
@@ -69,6 +70,7 @@ func CancelRun(ctx context.Context, client *http.Client, baseURL, threadID, runI
 	if err != nil {
 		return err
 	}
+	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("run cancel: %w", err)

@@ -138,6 +138,41 @@ fn main() {
             }
         }
     }
+    let healthcheck = std::env::args().nth(1).as_deref() == Some("healthcheck");
+    let api_auth = if healthcheck {
+        None
+    } else {
+        let token = match decepticon_quantum_runtime::api_auth::server_token() {
+            Ok(token) => token,
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(2);
+            }
+        };
+        let host = decepticon_quantum_runtime::api_auth::requested_host_from(
+            &std::env::args().skip(1).collect::<Vec<_>>(),
+            |key| std::env::var(key).ok(),
+        );
+        let allow_unauthenticated =
+            decepticon_quantum_runtime::api_auth::allow_unauthenticated_from(|key| {
+                std::env::var(key).ok()
+            });
+        if let Err(error) = decepticon_quantum_runtime::api_auth::enforce_bind_auth(
+            &host,
+            token.is_some(),
+            allow_unauthenticated,
+        ) {
+            eprintln!("{error}");
+            std::process::exit(2);
+        }
+        if let Err(error) =
+            decepticon_quantum_runtime::api_auth::configure_http_defaults(token.is_some())
+        {
+            eprintln!("{error}");
+            std::process::exit(2);
+        }
+        token.map(decepticon_quantum_runtime::api_auth::build_auth)
+    };
     let step_limit =
         step_budget::configured_steps(std::env::var("DECEPTICON_RECURSION_LIMIT").ok().as_deref());
     // Quantum API reads this process default for runs without an explicit
@@ -148,7 +183,6 @@ fn main() {
             step_budget::effective_recursion_limit(step_limit, None).to_string(),
         );
     }
-    let healthcheck = std::env::args().nth(1).as_deref() == Some("healthcheck");
     let route = (|| {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -160,6 +194,9 @@ fn main() {
         ))
     })();
     quantum_agent_api::launch::main_with(move |setup: &mut Setup| {
+        if let Some(auth) = api_auth {
+            setup.auth(auth);
+        }
         let selected = selected_runtime_bundles()?;
         let route = route?;
         let blue = blue::BlueEnable::from_env()?;

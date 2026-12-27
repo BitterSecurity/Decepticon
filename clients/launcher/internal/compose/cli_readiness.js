@@ -7,6 +7,7 @@ const timer = setTimeout(() => {
 }, timeout);
 (async () => {
   const base = (process.env.DECEPTICON_API_URL || "http://localhost:2024").replace(/\/$/, "");
+  const apiToken = (process.env.DECEPTICON_QUANTUM_API_TOKEN || process.env.LANGGRAPH_API_KEY || "").trim();
   for (const path of ["/ok", "/assistants/search"]) {
     let response;
     try {
@@ -14,7 +15,7 @@ const timer = setTimeout(() => {
         method: path === "/ok" ? "GET" : "POST",
         redirect: "manual",
         ...(path === "/ok" ? {} : {
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(apiToken ? { "x-api-key": apiToken } : {}) },
           body: JSON.stringify({ graph_id: "decepticon", limit: 1 }),
         }),
       });

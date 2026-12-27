@@ -66,6 +66,7 @@ export BHCE_POSTGRES_PASSWORD := $(shell openssl rand -hex 24)
 export BHCE_NEO4J_PASSWORD := $(shell openssl rand -hex 32)
 export BHCE_DEFAULT_ADMIN_PASSWORD := Bhce-$(shell openssl rand -hex 16)-9!
 export BHCE_JWT_SIGNING_KEY := $(shell openssl rand -hex 32)
+export DECEPTICON_QUANTUM_API_TOKEN := $(shell openssl rand -hex 32)
 endif
 
 # Mirror the launcher's start.go credential mount logic so `make dev` (and any

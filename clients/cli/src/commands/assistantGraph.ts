@@ -7,10 +7,12 @@
  * as "do not commit the mode switch" rather than letting the first Blue
  * turn fail server-side (issue #1301).
  */
+import { apiAuthHeaders } from "../utils/apiAuth.js";
+
 export async function assistantGraphRegistered(assistant: string, apiUrl: string): Promise<boolean> {
   const response = await fetch(`${apiUrl}/assistants/search`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...apiAuthHeaders() },
     body: JSON.stringify({ graph_id: assistant, limit: 10 }),
     signal: AbortSignal.timeout(10_000),
   });

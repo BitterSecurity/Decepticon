@@ -205,7 +205,14 @@ the per-run virtual workspace mapping. It stores files under a distinct
 checkpoint namespace derived from the validated `workspace_path`. This keeps
 `/workspace/a` and `/workspace/a/b` separate while both runs see virtual
 `/workspace/plan/...` paths. The development API trusts the caller's claimed
-`workspace_path`; it does not authenticate work ownership. Existing development
+`workspace_path`; it does not authenticate work ownership. The server refuses
+to bind a non-loopback address without authentication: set
+`DECEPTICON_QUANTUM_API_TOKEN` (or `DECEPTICON_QUANTUM_API_TOKEN_FILE`) and
+send it as `x-api-key` (LangGraph SDK convention) or `Authorization: Bearer`.
+`DECEPTICON_QUANTUM_ALLOW_UNAUTHENTICATED=1` restores the old unauthenticated
+behaviour only for a trusted local development process. Browser origins are
+not accepted by default; opt in explicitly with `CORS_ALLOW_ORIGINS` or
+`QUANTUM_AGENT_HTTP.http.cors`. Existing development
 checkpoints with unscoped `/workspace/plan/...` file keys are retained but are
 not silently assigned to a nested run workspace. There is no automatic
 migration for these development files. An operator must verify ownership and
