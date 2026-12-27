@@ -163,7 +163,8 @@ def _written(driver: _Driver, engagements: list[str], cypher: dict[str, str]) ->
             assert found is not None
             kind = found[1] or found[2]
             template = statement.replace(f":{kind} ", ":{kind} ", 1)
-            assert cypher.setdefault(group, template) == template
+            known = cypher.setdefault(group, template)
+            assert known == template
             written[group].append({**params, "kind": kind})
     written["engagements"] = [
         name for at, name in enumerate(engagements) if at == 0 or engagements[at - 1] != name
@@ -302,7 +303,8 @@ def test_python_tool_still_gives_the_recorded_result(
 ) -> None:
     recorded = read_fixture(path)
     case = recorded["cases"][index]
-    assert _run(case, tmp_path, dict(recorded["cypher"])) == case["expected"]
+    result = _run(case, tmp_path, dict(recorded["cypher"]))
+    assert result == case["expected"]
 
 
 # ── Shared Python behaviour ─────────────────────────────────────────────
@@ -350,7 +352,8 @@ def _unit(group: str, case: dict[str, Any], workspace: Path) -> dict[str, Any]:
 @pytest.mark.parametrize("group", _UNITS)
 def test_shared_python_behaviour_is_current(group: str, tmp_path: Path) -> None:
     for case in read_fixture(_FIXTURES / "python_values.json")[group]:
-        assert _unit(group, case, tmp_path) == case["expected"]
+        result = _unit(group, case, tmp_path)
+        assert result == case["expected"]
 
 
 def _record_units(path: Path) -> None:
