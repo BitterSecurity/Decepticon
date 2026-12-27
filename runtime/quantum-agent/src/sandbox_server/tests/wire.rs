@@ -60,6 +60,14 @@ pub(super) fn masked(text: &str) -> String {
     let text = mask(&text, r"/[^\s]*/tmux-\d+/", "{tmux}/");
     // Hosts with Ubuntu's `command_not_found_handle` leave out the shell's name.
     let text = mask(&text, r"-bash: (\S+: command not found)", "$1");
+    // A shell that is slow to start draws one more, empty prompt first, both in
+    // Python and here.
+    let text = mask(
+        &text,
+        r"\[DCPTN:0:[^\]\\]+\] ?\\n(\[DCPTN:0:[^\]\\]+\] export )",
+        "$1",
+    );
+    let text = mask(&text, r#""initial_markers": ?3"#, r#""initial_markers":2"#);
     mask(
         &text,
         r#""(started_at|completed_at)": ?[0-9.]+"#,
