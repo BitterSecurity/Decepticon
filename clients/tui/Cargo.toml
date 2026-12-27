@@ -21,14 +21,12 @@ futures = "0.3"
 icu_normalizer = "2"
 icu_segmenter = "2"
 indexmap = { version = "2", features = ["serde"] }
-pulldown-cmark = { version = "0.13", default-features = false }
 ratatui = { version = "0.30", default-features = false, features = ["underline-color"] }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls", "stream"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
-similar = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
 unicode-segmentation = "1"
 unicode-width = "0.2"
@@ -43,6 +41,7 @@ signal-hook = { version = "0.3", default-features = false }
 same-file = "1"
 
 [dev-dependencies]
+similar = "2"
 axum = "0.8"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "test-util"] }

@@ -1,6 +1,6 @@
 //! Finished entries of the inline view, printed once above the live lines.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::components::{Look, banner, event_item::event_item, messages, sessions::session_group};
 use crate::streaming::{SessionStatus, SubAgentSession};
@@ -28,28 +28,32 @@ fn is_boundary(event: &AgentEvent) -> bool {
     )
 }
 
-/// Entries in the order they finished.
-fn entries<'a>(events: &[&'a AgentEvent], sessions: &'a [SubAgentSession]) -> Vec<Entry<'a>> {
-    let items = group_consecutive_tools(events).into_iter().map(|item| {
-        let time = match &item {
-            GroupedItem::Event(event) => event.timestamp,
-            GroupedItem::Group(group) => group.timestamp,
-        };
-        (time, Entry::Item(item))
-    });
-    let finished = sessions
-        .iter()
-        .filter(|session| session.status != SessionStatus::Running);
-    let finished = finished.map(|session| {
-        let time = session.end_time.unwrap_or(session.start_time);
-        (time, Entry::Session(session))
-    });
-    let mut entries: Vec<_> = std::iter::once((0, Entry::Banner))
-        .chain(items)
-        .chain(finished)
+/// Entries in the order they finished, which is the order of their events.
+/// Times would not do: a tie or a changed clock would move printed entries.
+fn entries<'a>(source: &'a Source<'_>, main: &[&'a AgentEvent]) -> Vec<Entry<'a>> {
+    let places = source.events.iter().enumerate();
+    let places: HashMap<&str, usize> = places
+        .map(|(place, event)| (event.id.as_str(), place))
         .collect();
-    entries.sort_by_key(|(time, _)| *time);
-    entries.into_iter().map(|(_, entry)| entry).collect()
+    let place = |id: &str| places.get(id).copied();
+    let items = group_consecutive_tools(main).into_iter().map(|item| {
+        let first = match &item {
+            GroupedItem::Event(event) => Some(&event.id),
+            GroupedItem::Group(group) => group.event_ids.first(),
+        };
+        (first.and_then(|id| place(id)), Entry::Item(item))
+    });
+    let sessions = source.sessions.iter();
+    let finished = sessions.filter(|session| session.status != SessionStatus::Running);
+    let finished = finished.map(|session| {
+        let last = session.end_event_id.as_ref();
+        let last = last.unwrap_or(&session.start_event_id);
+        (place(last), Entry::Session(session))
+    });
+    let mut entries: Vec<_> = items.chain(finished).collect();
+    entries.sort_by_key(|(place, _)| *place);
+    let entries = entries.into_iter().map(|(_, entry)| entry);
+    std::iter::once(Entry::Banner).chain(entries).collect()
 }
 
 /// What an entry is drawn from.
@@ -104,7 +108,7 @@ impl History {
             .rev()
             .find(|event| event.kind == EventKind::BashResult);
         let bash = bash.map(|event| event.id.as_str());
-        let entries = entries(&main, source.sessions);
+        let entries = entries(source, &main);
         let new = entries.iter().skip(self.printed);
         let nodes: Vec<Node> = new
             .map(|entry| row().children(source.node(entry, bash)).into())
@@ -180,6 +184,31 @@ mod tests {
             }
             let place = |session: &str| output.find(&format!("MESSAGE-{}", session.to_uppercase()));
             assert!(place(first) < place(second), "{output}");
+        }
+    }
+
+    /// Events can arrive within one millisecond, or while the clock is set back.
+    #[test]
+    fn a_session_stays_above_what_followed_it() {
+        for time in [5, 4] {
+            let mut history = History::default();
+            let mut events = vec![
+                event("start-a", 1, EventKind::SubagentStart, "a", "LOCAL-A"),
+                event("end-a", 5, EventKind::SubagentEnd, "a", ""),
+            ];
+            let reply = AgentEvent {
+                id: "reply".into(),
+                timestamp: time,
+                ..AgentEvent::new(EventKind::AiMessage, "REPLY")
+            };
+            let session = print(&mut history, &events);
+            assert_eq!(session.matches("Done (").count(), 1, "{session}");
+            events.push(reply);
+            let added = print(&mut history, &events);
+            assert!(!added.contains("Done ("), "{added}");
+            assert!(added.contains("REPLY"), "{added}");
+            let both = print(&mut History::default(), &events);
+            assert!(both.find("Done (") < both.find("REPLY"), "{both}");
         }
     }
 }
