@@ -222,35 +222,40 @@ async fn token_guards_core_and_custom_routes_and_cors_is_not_wildcard() {
 #[tokio::test(flavor = "multi_thread")]
 async fn non_loopback_bind_without_token_refuses_to_start() {
     let temp = tempfile::tempdir().expect("temp home");
-    let port = free_port();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_server"));
-    command.args(["--host", "0.0.0.0", "--port", &port.to_string()]);
-    strip_runtime_env(&mut command);
-    write_model_env(&mut command, temp.path());
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    let mut child = command.spawn().expect("start server");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    let status = loop {
-        if let Some(status) = child.try_wait().expect("server status") {
-            break status;
+    for hosts in [
+        vec!["--host", "0.0.0.0"],
+        vec!["--host", "127.0.0.1", "--host", "0.0.0.0"],
+    ] {
+        let port = free_port();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_server"));
+        command.args(&hosts).args(["--port", &port.to_string()]);
+        strip_runtime_env(&mut command);
+        write_model_env(&mut command, temp.path());
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().expect("start server");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let status = loop {
+            if let Some(status) = child.try_wait().expect("server status") {
+                break status;
+            }
+            if Instant::now() >= deadline {
+                let _ = child.kill();
+                panic!("server did not refuse an unauthenticated non-loopback bind");
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        };
+        let mut stderr = String::new();
+        if let Some(mut pipe) = child.stderr.take() {
+            use std::io::Read;
+            let _ = pipe.read_to_string(&mut stderr);
         }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            panic!("server did not refuse an unauthenticated non-loopback bind");
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    };
-    let mut stderr = String::new();
-    if let Some(mut pipe) = child.stderr.take() {
-        use std::io::Read;
-        let _ = pipe.read_to_string(&mut stderr);
+        assert!(!status.success(), "server unexpectedly started: {stderr}");
+        assert!(
+            stderr.contains("DECEPTICON_QUANTUM_API_TOKEN"),
+            "startup error should name the token variable: {stderr}"
+        );
     }
-    assert!(!status.success(), "server unexpectedly started: {stderr}");
-    assert!(
-        stderr.contains("DECEPTICON_QUANTUM_API_TOKEN"),
-        "startup error should name the token variable: {stderr}"
-    );
 }

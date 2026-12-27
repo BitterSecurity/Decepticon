@@ -124,25 +124,29 @@ pub fn build_auth(token: String) -> Auth {
 }
 
 /// Resolve the bind host with the same precedence as the API launcher:
-/// `--host`, then `QUANTUM_AGENT_SERVER_HOST`, then `QUANTUM_AGENT_HOST`,
-/// defaulting to loopback.
+/// the last `--host`, then `QUANTUM_AGENT_SERVER_HOST`, then
+/// `QUANTUM_AGENT_HOST`, defaulting to loopback. The vendored launcher also
+/// applies repeated `--host` arguments in order, so checking the first one
+/// would allow the guard and the listener to disagree.
 pub fn requested_host_from(args: &[String], env: impl Fn(&str) -> Option<String>) -> String {
     let mut iter = args.iter();
+    let mut selected = None;
     while let Some(arg) = iter.next() {
         if arg == "--host"
             && let Some(value) = iter.next().map(|v| v.trim()).filter(|v| !v.is_empty())
         {
-            return value.to_string();
+            selected = Some(value.to_string());
         }
         if let Some(value) = arg
             .strip_prefix("--host=")
             .map(str::trim)
             .filter(|v| !v.is_empty())
         {
-            return value.to_string();
+            selected = Some(value.to_string());
         }
     }
-    nonempty(env("QUANTUM_AGENT_SERVER_HOST"))
+    selected
+        .or_else(|| nonempty(env("QUANTUM_AGENT_SERVER_HOST")))
         .or_else(|| nonempty(env("QUANTUM_AGENT_HOST")))
         .unwrap_or_else(|| "127.0.0.1".to_string())
 }
@@ -408,6 +412,12 @@ mod tests {
         );
         assert_eq!(
             requested_host_from(&args(&["--host=0.0.0.0"]), |_| None),
+            "0.0.0.0"
+        );
+        assert_eq!(
+            requested_host_from(&args(&["--host", "127.0.0.1", "--host", "0.0.0.0"]), |_| {
+                None
+            }),
             "0.0.0.0"
         );
         assert_eq!(
