@@ -382,8 +382,11 @@ mod tests {
                 "workspace_path": workspace
             }))
             .await;
-        let passed = result.is_ok();
-        (passed, format!("{result:?}"), calls.load(Ordering::SeqCst))
+        let (passed, detail) = match result {
+            Ok(_) => (true, String::new()),
+            Err(error) => (false, format!("{error:?}")),
+        };
+        (passed, detail, calls.load(Ordering::SeqCst))
     }
 
     #[test]
@@ -484,7 +487,7 @@ mod tests {
         let result = Arc::new(graph)
             .invoke(json!({"messages": [{"role": "user", "content": "benign request"}]}))
             .await;
-        assert!(result.is_ok(), "{result:?}");
+        assert!(result.is_ok());
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
@@ -624,7 +627,11 @@ mod tests {
             &RunOpts::default(),
         )
         .await;
-        assert!(format!("{resumed:?}").contains("ROE_DIGEST_MISMATCH"));
+        let error = match resumed {
+            Ok(_) => panic!("changed policy resumed a Work graph"),
+            Err(error) => error,
+        };
+        assert!(format!("{error:?}").contains("ROE_DIGEST_MISMATCH"));
         assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 
