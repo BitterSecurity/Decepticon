@@ -1064,7 +1064,7 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
         ("datetime", "date") => date_from_reduce(&args),
         ("datetime", "timedelta" | "timezone") => Ok(PickleValue::Tuple(args)),
         ("uuid", "UUID") => Ok(PickleValue::Global(module, name)),
-        _ => Ok(PickleValue::Tuple(args)),
+        _ => Err(format!("unsupported pickle reduce {module}.{name}")),
     }
 }
 
@@ -1162,6 +1162,20 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
     if let Some(uuid) = uuid_text(value) {
         return Ok(Value::String(uuid));
     }
+    if let PickleValue::Dict(map) = value
+        && let Some(state) = dict_get(map, "__dict__")
+    {
+        let mut converted = jsonable(state)?;
+        if let Value::Object(fields) = &mut converted
+            && let Some(extra) = dict_get(map, "__pydantic_extra__")
+            && let Value::Object(extra_fields) = jsonable(extra)?
+        {
+            for (key, item) in extra_fields {
+                fields.entry(key).or_insert(item);
+            }
+        }
+        return Ok(converted);
+    }
     Ok(match value {
         PickleValue::None => Value::Null,
         PickleValue::Bool(flag) => Value::Bool(*flag),
@@ -1195,9 +1209,6 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
                 .join(", ")
         )),
         PickleValue::Dict(map) => {
-            if let Some(state) = dict_get(map, "__dict__") {
-                return jsonable(state);
-            }
             let mut out = Map::new();
             for (key, item) in map {
                 out.insert(hashable_text(key), jsonable(item)?);
