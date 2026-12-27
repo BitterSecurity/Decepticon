@@ -110,8 +110,8 @@ treat the `approvals/` directory as sensitive.
 
 ### Stack ordering
 
-HITL sits **above** the RoE gate so RoE refusals still fire after
-operator approval — operator approval cannot override RoE. This is
+HITL sits after `engagement-context` and `time-window`. Operator approval
+cannot widen OpenShell network scope or the RoE time windows. This is
 defense in depth: see [RoE Machine Enforcement](./roe-machine-enforcement.md).
 
 ## Transports

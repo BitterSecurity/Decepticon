@@ -95,12 +95,11 @@ Starts the core management and sandbox services, then opens the interactive term
 1. Launch Decepticon (`decepticon`).
 2. In the CLI, choose **New engagement**, enter its name, in-scope targets and exclusions, then review the normalized scope. Optional discovery suggestions are included only when selected. The launcher writes the machine RoE and opens Red. No prewritten scope file or Plan session is required for this path. For an existing engagement with missing scope, import a reviewed RoE with `/scope import <file> --confirm`. There is no separate `/mode red approve` command.
 3. Direct approved Red does not require planning documents. Use `/plan` (or `/mode plan`) explicitly for optional Soundwave discussion and planning, then send your planning message; publication leaves you in Plan. See [engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
-4. Use `/mode plan`, `/mode red`, or `/mode blue` within the CLI session, or the web live-view selector. Red runs specialist operations under the approved RoE; Blue investigation needs a connected local sensor.
+4. Use `/mode plan`, `/mode red`, or `/mode blue` within the CLI session. Red runs specialist operations under the approved RoE. Blue investigation needs a connected local sensor.
 
 The CLI accepts network targets such as domains, URLs, IPs/CIDRs and supported
 globs, normalizes them to host-level scope, and previews dropped or expanded
-entries. The web form has a separate stricter root-URL/IP-range validator;
-its constraints are not the CLI's target contract. See
+entries. The OSS installer does not ship a web dashboard. See
 [engagement workflow](engagement-workflow.md) and [RoE provisioning](roe-provisioning.md).
 
 > **Important**: Only run Decepticon against systems you own or have explicit written authorization to test. See the disclaimer in the main README.
