@@ -685,6 +685,35 @@ func TestPythonCheckpointConsent_AbortDoesNotAck(t *testing.T) {
 	}
 }
 
+func TestLeaveStoreCwdMovesOffHomeAndRestores(t *testing.T) {
+	home := t.TempDir()
+	store := seedPythonStore(t, home)
+	prev, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(home); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(prev) })
+	restore := leaveStoreCwd(store)
+	got, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == home || got == store {
+		t.Fatalf("cwd stayed on the store parent: %s", got)
+	}
+	restore()
+	got, err = os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != home {
+		t.Fatalf("cwd = %s, want %s", got, home)
+	}
+}
+
 func TestLooksLikePythonStore(t *testing.T) {
 	home := t.TempDir()
 	if looksLikePythonStore(home) {

@@ -22,17 +22,15 @@ import (
 )
 
 const (
-	PythonCheckpointMigratedID = "python-checkpoint-migrate-2026-12"
-	PythonCheckpointDeclinedID = "python-checkpoint-migrate-declined-2026-12"
-	pythonCheckpointSourceEnv  = "DECEPTICON_PYTHON_CHECKPOINT_SOURCE"
-	pythonCheckpointBinEnv     = "PYTHON_CHECKPOINT_MIGRATE"
-	quantumDatabaseName        = "decepticon_quantum"
-	pythonStoreOpsFile         = ".langgraph_ops.pckl"
+	PythonCheckpointMigratedID   = "python-checkpoint-migrate-2026-12"
+	PythonCheckpointDeclinedID   = "python-checkpoint-migrate-declined-2026-12"
+	pythonCheckpointSourceEnv    = "DECEPTICON_PYTHON_CHECKPOINT_SOURCE"
+	pythonCheckpointBinEnv       = "PYTHON_CHECKPOINT_MIGRATE"
+	quantumDatabaseName          = "decepticon_quantum"
+	pythonStoreOpsFile           = ".langgraph_ops.pckl"
+	pythonCheckpointConsentTitle = "Migrate existing Python checkpoint data automatically?"
+	pythonCheckpointConsentBlurb = "Yes copies readable idle threads into Quantum Postgres and leaves the original store unchanged. Resume stays unsupported.\n\nNo starts without those threads. The original store stays readable and exportable."
 )
-
-const pythonCheckpointConsentTitle = "Migrate existing Python checkpoint data automatically?"
-
-const pythonCheckpointConsentBlurb = "Yes copies readable idle threads into Quantum Postgres and leaves the original store unchanged. Resume stays unsupported.\n\nNo starts without those threads. The original store stays readable and exportable."
 
 var (
 	findPythonCheckpointStore  = locatePythonCheckpointStore
@@ -152,6 +150,8 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err != nil {
 		return err
 	}
+	restore := leaveStoreCwd(hostStore)
+	defer restore()
 	out, runErr := exec.Command(bin, "migrate", hostStore, target).CombinedOutput()
 	fail := runErr
 	if fail == nil && !looksLikePythonStore(hostStore) {
@@ -222,7 +222,6 @@ func prepareQuantumTarget(c *Ctx) (string, bool, error) {
 	}
 	defer conn.Close(ctx)
 	var exists bool
-
 	if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)", quantumDatabaseName).Scan(&exists); err != nil {
 		return "", false, err
 	}
@@ -378,6 +377,14 @@ func containerEngine() string {
 		return rt.EngineBin
 	}
 	return rt.Bin
+}
+
+func leaveStoreCwd(store string) func() {
+	prev, _ := os.Getwd()
+	if abs, err := filepath.Abs(store); err == nil && (prev == abs || prev == filepath.Dir(abs)) {
+		_ = os.Chdir(os.TempDir())
+	}
+	return func() { _ = os.Chdir(prev) }
 }
 
 func quantumSessions(ctx context.Context, conn *pgx.Conn) (int, error) {
