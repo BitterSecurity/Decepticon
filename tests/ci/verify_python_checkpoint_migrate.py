@@ -639,6 +639,57 @@ writes = {(thread_id, '', parent_id): {
         )
         psql(
             db_uri(self.dst),
+            "INSERT INTO checkpoints "
+            "(thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata) "
+            "SELECT thread_id, checkpoint_ns, '1f21-descendant', checkpoint_id, type, "
+            "jsonb_set(jsonb_set(checkpoint, '{id}', '\"1f21-descendant\"'), "
+            "'{channel_versions,messages}', '\"synthetic-thread-resume\"'), metadata "
+            "FROM checkpoints LIMIT 1",
+        )
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoint_blobs (thread_id, checkpoint_ns, channel, version, type, blob) "
+            "SELECT thread_id, checkpoint_ns, channel, 'synthetic-thread-resume', type, "
+            "decode('90', 'hex') FROM checkpoint_blobs WHERE channel = 'messages' LIMIT 1",
+        )
+        descendant = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("differs from its current checkpoint", descendant.stderr)
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = '" + original.replace("'", "''") + "'::jsonb",
+        )
+        rolled_back = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("messages differs from its current checkpoint", rolled_back.stderr)
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_thread SET vals = jsonb_set(vals, '{messages}', '[]') "
+            '|| \'{"files":{},"pinned_skills":[]}\'::jsonb',
+        )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        valid = psql(db_uri(self.dst), "SELECT vals::text FROM lgs_thread")
+        for expression in (
+            "'{}'::jsonb",
+            "jsonb_set(vals, '{messages}', '[\"tampered\"]'::jsonb)",
+            "jsonb_set(vals, '{files}', '[]'::jsonb)",
+            "vals - 'files'",
+            "jsonb_set(vals, '{pinned_skills}', '{}'::jsonb)",
+            "vals - 'pinned_skills'",
+        ):
+            with self.subTest(expression=expression):
+                psql(db_uri(self.dst), "UPDATE lgs_thread SET vals = " + expression)
+                self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+                psql(
+                    db_uri(self.dst),
+                    "UPDATE lgs_thread SET vals = '" + valid.replace("'", "''") + "'::jsonb",
+                )
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(db_uri(self.dst), "DELETE FROM checkpoints WHERE checkpoint_id = '1f21-descendant'")
+        psql(
+            db_uri(self.dst),
+            "DELETE FROM checkpoint_blobs WHERE version = 'synthetic-thread-resume'",
+        )
+        psql(
+            db_uri(self.dst),
             "UPDATE lgs_thread SET vals = '" + original.replace("'", "''") + "'::jsonb",
         )
         self.cli("verify", str(self.source), db_uri(self.dst))

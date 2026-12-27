@@ -493,12 +493,16 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                         "migrated target thread differs from SOURCE",
                     ));
                 }
-            } else if stored_thread.values != expected.values
-                && !has_source_descendant(&write_client, thread).await?
-            {
-                return Err(io::Error::other(
-                    "migrated target thread values differ without a descendant checkpoint",
-                ));
+            } else {
+                let descendant = has_source_descendant(&write_client, thread).await?;
+                if stored_thread.values != expected.values && !descendant {
+                    return Err(io::Error::other(
+                        "migrated target thread values differ without a descendant checkpoint",
+                    ));
+                }
+                if descendant {
+                    verify_checkpoint_backed_values(&saver, thread, &stored_thread).await?;
+                }
             }
             if matches!(classify(thread), ThreadDisposition::EmptyWritten) {
                 continue;
@@ -612,6 +616,89 @@ async fn has_source_descendant(
         }
     }
     Ok(false)
+}
+
+async fn verify_checkpoint_backed_values(
+    saver: &Saver,
+    thread: &DecodedThread,
+    stored: &Thread,
+) -> io::Result<()> {
+    let values = stored
+        .values
+        .as_ref()
+        .and_then(Value::as_object)
+        .ok_or_else(|| io::Error::other("migrated target thread has no current state values"))?;
+    let latest = saver
+        .get_tuple(&CheckpointConfig::new(&thread.thread_id, "", None))
+        .await
+        .map_err(io::Error::other)?
+        .ok_or_else(|| io::Error::other("migrated target thread has no current checkpoint"))?;
+    let mut checked = 0;
+    for (channel, typed) in &latest.checkpoint.channel_values {
+        if channel.starts_with("branch:") || channel.starts_with("__") || typed.is_empty_marker() {
+            continue;
+        }
+        checked += 1;
+        let mut checkpoint_value = typed.to_value();
+        if channel == "messages"
+            && let Value::Array(messages) = &mut checkpoint_value
+        {
+            // Quantum's API materializes BaseMessage.name=None even when its
+            // compact checkpoint encoding omits that optional field.
+            for message in messages {
+                if let Value::Object(fields) = message {
+                    fields.entry("name").or_insert(Value::Null);
+                }
+            }
+        }
+        if values.get(channel) != Some(&checkpoint_value) {
+            return Err(io::Error::other(format!(
+                "migrated target thread {channel} differs from its current checkpoint"
+            )));
+        }
+    }
+    let source_values = thread.values.as_ref().and_then(Value::as_object);
+    for (key, value) in values {
+        if latest
+            .checkpoint
+            .channel_values
+            .get(key)
+            .is_some_and(|typed| {
+                !key.starts_with("branch:") && !key.starts_with("__") && !typed.is_empty_marker()
+            })
+            || source_values.and_then(|source| source.get(key)) == Some(value)
+        {
+            continue;
+        }
+        // These are graph defaults in the pinned Quantum runtime's state API.
+        // A non-default value must have a checkpoint channel to prove its origin.
+        if (key == "files" && value == &json!({}))
+            || (key == "pinned_skills" && value == &json!([]))
+        {
+            continue;
+        }
+        return Err(io::Error::other(format!(
+            "migrated target thread {key} has unverified current state"
+        )));
+    }
+    for (key, default) in [("files", json!({})), ("pinned_skills", json!([]))] {
+        if !latest.checkpoint.channel_values.contains_key(key)
+            && values.get(key)
+                != source_values
+                    .and_then(|source| source.get(key))
+                    .or(Some(&default))
+        {
+            return Err(io::Error::other(format!(
+                "migrated target thread {key} differs from its graph default"
+            )));
+        }
+    }
+    if checked == 0 {
+        return Err(io::Error::other(
+            "migrated target thread has no checkpoint-backed state values",
+        ));
+    }
+    Ok(())
 }
 
 fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {
