@@ -43,9 +43,17 @@ impl GraphBackend {
             Self::Admitted(backend) => Some(backend.clone()),
         }
     }
+}
 
-    fn requires_approved_policy(&self) -> bool {
-        matches!(self, Self::Admitted(_))
+#[derive(Clone, Copy)]
+pub enum ApprovedPolicyMode {
+    Generic,
+    WorkBound,
+}
+
+impl ApprovedPolicyMode {
+    fn requires_approved_policy(self) -> bool {
+        matches!(self, Self::WorkBound)
     }
 }
 
@@ -55,6 +63,7 @@ pub struct SpecialistEnvironment {
     pub model_template: OpenAiConfig,
     pub language: String,
     pub backend: GraphBackend,
+    pub approved_policy_mode: ApprovedPolicyMode,
     pub bash_tools: Vec<ToolRef>,
     pub web_tools: Vec<ToolRef>,
     pub verification_tool: Option<ToolRef>,
@@ -127,7 +136,9 @@ impl CoordinatorEnvironment {
             },
             self.ops_notification.clone(),
             observation,
-            self.specialists.backend.requires_approved_policy(),
+            self.specialists
+                .approved_policy_mode
+                .requires_approved_policy(),
         )
     }
 }
@@ -426,14 +437,14 @@ impl SpecialistEnvironment {
                 name,
                 kg_context,
                 observation,
-                self.backend.requires_approved_policy(),
+                self.approved_policy_mode.requires_approved_policy(),
             )
         } else {
             build_agent_with_kg_observed(
                 options,
                 kg_context,
                 observation,
-                self.backend.requires_approved_policy(),
+                self.approved_policy_mode.requires_approved_policy(),
             )
         }
     }
@@ -485,7 +496,7 @@ impl SpecialistEnvironment {
             },
             None,
             GraphObservationPolicy::LegacyWorkspaceFile,
-            self.backend.requires_approved_policy(),
+            self.approved_policy_mode.requires_approved_policy(),
         )
     }
 }

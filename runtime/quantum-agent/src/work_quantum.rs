@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 use crate::{
     evidence_chain,
     execution_graph::{
-        BudgetEnvironment, CoordinatorEnvironment, GraphBackend, SpecialistEnvironment,
-        builtin_system_prompt, role_model,
+        ApprovedPolicyMode, BudgetEnvironment, CoordinatorEnvironment, GraphBackend,
+        SpecialistEnvironment, builtin_system_prompt, role_model,
     },
     quantum_invocation::{
         QuantumGraphCatalog, QuantumInvocation, QuantumInvocationError, QuantumInvocationOperation,
@@ -174,6 +174,7 @@ impl WorkV1Builder<'_> {
             model_template: self.config.template.clone(),
             language: self.config.language.clone(),
             backend: GraphBackend::Admitted(backend),
+            approved_policy_mode: ApprovedPolicyMode::WorkBound,
             bash_tools: crate::bash::work_bash_tools(scope.clone()),
             web_tools: Vec::new(),
             verification_tool: Some(crate::verification::work_verification_tool(scope.clone())),
