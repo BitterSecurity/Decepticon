@@ -58,6 +58,8 @@ pub(super) fn masked(text: &str) -> String {
     let text = mask(text, "ENV_SYNC_[0-9a-f]{32}", "ENV_SYNC_{gen}");
     let text = mask(&text, "generation=[0-9a-f]{32}", "generation={gen}");
     let text = mask(&text, r"/[^\s]*/tmux-\d+/", "{tmux}/");
+    // Hosts with Ubuntu's `command_not_found_handle` leave out the shell's name.
+    let text = mask(&text, r"-bash: (\S+: command not found)", "$1");
     mask(
         &text,
         r#""(started_at|completed_at)": ?[0-9.]+"#,
