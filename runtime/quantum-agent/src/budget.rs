@@ -11,6 +11,7 @@ use quantum_agent_harness::quantum_agent::runtime::NodeCtx;
 use serde_json::{Map, Value, json};
 use tokio::sync::Mutex;
 
+pub mod pause;
 pub mod proxy;
 
 const MAX_CACHE_ENTRIES: usize = 1024;

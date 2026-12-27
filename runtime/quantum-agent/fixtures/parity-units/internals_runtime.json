@@ -1,0 +1,1243 @@
+{
+ "units": {
+  "event_line": [
+   {
+    "args": [
+     "{\"ts\": 1.5, \"type\": \"agent.turn\", \"agent\": \"decepticon\", \"payload\": {\"k\": \"v\"}}"
+    ],
+    "expected": [
+     1.5,
+     "agent.turn",
+     "decepticon",
+     {
+      "k": "v"
+     },
+     "{\"ts\": 1.5, \"type\": \"agent.turn\", \"payload\": {\"k\": \"v\"}, \"agent\": \"decepticon\"}"
+    ]
+   },
+   {
+    "args": [
+     "{\"ts\": 1, \"type\": \"x\"}"
+    ],
+    "expected": [
+     1.0,
+     "x",
+     null,
+     {},
+     "{\"ts\": 1.0, \"type\": \"x\", \"payload\": {}}"
+    ]
+   },
+   {
+    "args": [
+     "not json"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "   "
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "123"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "[]"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "{}"
+    ],
+    "expected": [
+     0.0,
+     "",
+     null,
+     {},
+     "{\"ts\": 0.0, \"type\": \"\", \"payload\": {}}"
+    ]
+   },
+   {
+    "args": [
+     "{\"ts\": \"2.5\", \"type\": 5, \"payload\": null}"
+    ],
+    "expected": [
+     2.5,
+     "5",
+     null,
+     {},
+     "{\"ts\": 2.5, \"type\": \"5\", \"payload\": {}}"
+    ]
+   },
+   {
+    "args": [
+     "{\"ts\": \"x\"}"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "{\"ts\": null}"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "{\"ts\": [1]}"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "{\"ts\": true, \"agent\": null, \"payload\": [1]}"
+    ],
+    "expected": [
+     1.0,
+     "",
+     null,
+     [
+      1
+     ],
+     "{\"ts\": 1.0, \"type\": \"\", \"payload\": [1]}"
+    ]
+   },
+   {
+    "args": [
+     "{\"ts\": 3.0, \"type\": null, \"agent\": 7, \"payload\": \"text é\"}"
+    ],
+    "expected": [
+     3.0,
+     "None",
+     7,
+     "text é",
+     "{\"ts\": 3.0, \"type\": \"None\", \"payload\": \"text é\", \"agent\": 7}"
+    ]
+   },
+   {
+    "args": [
+     "  {\"type\": \"tool.call\", \"payload\": {\"a\": {\"b\": [1, 2.50]}}}  \n"
+    ],
+    "expected": [
+     0.0,
+     "tool.call",
+     null,
+     {
+      "a": {
+       "b": [
+        1,
+        2.5
+       ]
+      }
+     },
+     "{\"ts\": 0.0, \"type\": \"tool.call\", \"payload\": {\"a\": {\"b\": [1, 2.5]}}}"
+    ]
+   },
+   {
+    "args": [
+     "{\"ts\": 1.0, \"type\": \"torn"
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "{\"ts\": 1700000000.123456, \"type\": \"engagement.start\", \"payload\": {}, \"extra\": 1}"
+    ],
+    "expected": [
+     1700000000.123456,
+     "engagement.start",
+     null,
+     {},
+     "{\"ts\": 1700000000.123456, \"type\": \"engagement.start\", \"payload\": {}}"
+    ]
+   },
+   {
+    "args": [
+     "{\"ts\":\" 1_0 \"}"
+    ],
+    "expected": [
+     10.0,
+     "",
+     null,
+     {},
+     "{\"ts\": 10.0, \"type\": \"\", \"payload\": {}}"
+    ]
+   }
+  ],
+  "read_events": [
+   {
+    "args": [
+     []
+    ],
+    "expected": []
+   },
+   {
+    "args": [
+     [
+      "{\"ts\": 1.0, \"type\": \"a\"}\n",
+      "bad\n",
+      "<not utf-8>",
+      "\n",
+      "{\"ts\": 2.0, \"type\": \"b\"}\r\n",
+      "{\"ts\": 3.0, \"type\": \"c\"}"
+     ]
+    ],
+    "expected": [
+     "a",
+     "b",
+     "c"
+    ]
+   },
+   {
+    "args": [
+     [
+      "{\"type\": \"a b\"}\n"
+     ]
+    ],
+    "expected": [
+     "a b"
+    ]
+   }
+  ],
+  "lock_timeout": [
+   {
+    "args": [
+     null
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     ""
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     "5"
+    ],
+    "expected": 5.0
+   },
+   {
+    "args": [
+     "0"
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     "-1"
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     "0.25"
+    ],
+    "expected": 0.25
+   },
+   {
+    "args": [
+     "x"
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     "1e1"
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     " 7 "
+    ],
+    "expected": 7.0
+   },
+   {
+    "args": [
+     "1_0"
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     "inf"
+    ],
+    "expected": "inf"
+   },
+   {
+    "args": [
+     "nan"
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     "-inf"
+    ],
+    "expected": 10.0
+   },
+   {
+    "args": [
+     "5s"
+    ],
+    "expected": 10.0
+   }
+  ],
+  "retry_lock": [
+   {
+    "args": [
+     0,
+     1.0
+    ],
+    "expected": [
+     1,
+     [],
+     null
+    ]
+   },
+   {
+    "args": [
+     2,
+     10.0
+    ],
+    "expected": [
+     3,
+     [
+      0.01,
+      0.02
+     ],
+     null
+    ]
+   },
+   {
+    "args": [
+     1000,
+     0.5
+    ],
+    "expected": [
+     7,
+     [
+      0.01,
+      0.02,
+      0.04,
+      0.08,
+      0.16,
+      0.18999999999999995
+     ],
+     "event-log lock not acquired within 0.500s"
+    ]
+   },
+   {
+    "args": [
+     1000,
+     2.0
+    ],
+    "expected": [
+     9,
+     [
+      0.01,
+      0.02,
+      0.04,
+      0.08,
+      0.16,
+      0.32,
+      0.64,
+      0.73
+     ],
+     "event-log lock not acquired within 2.000s"
+    ]
+   },
+   {
+    "args": [
+     1000,
+     5.0
+    ],
+    "expected": [
+     12,
+     [
+      0.01,
+      0.02,
+      0.04,
+      0.08,
+      0.16,
+      0.32,
+      0.64,
+      1.0,
+      1.0,
+      1.0,
+      0.7300000000000004
+     ],
+     "event-log lock not acquired within 5.000s"
+    ]
+   },
+   {
+    "args": [
+     7,
+     1.27
+    ],
+    "expected": [
+     8,
+     [
+      0.01,
+      0.02,
+      0.04,
+      0.08,
+      0.16,
+      0.32,
+      0.6399999999999999
+     ],
+     null
+    ]
+   },
+   {
+    "args": [
+     3,
+     0.0
+    ],
+    "expected": [
+     1,
+     [],
+     "event-log lock not acquired within 0.000s"
+    ]
+   }
+  ],
+  "log_line": [
+   {
+    "args": [
+     null,
+     null,
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     null,
+     null,
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 INFO    decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     null,
+     null,
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 WARNING decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     null,
+     null,
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 ERROR   decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     null,
+     null,
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 CRITICAL decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "DEBUG",
+     "json",
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"DEBUG\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "DEBUG",
+     "json",
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"INFO\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "DEBUG",
+     "json",
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"WARNING\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "DEBUG",
+     "json",
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"ERROR\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "DEBUG",
+     "json",
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"CRITICAL\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "WARNING",
+     "text",
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "WARNING",
+     "text",
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "WARNING",
+     "text",
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 WARNING decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "WARNING",
+     "text",
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 ERROR   decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "WARNING",
+     "text",
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 CRITICAL decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "ERROR",
+     "JSON",
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "ERROR",
+     "JSON",
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "ERROR",
+     "JSON",
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "ERROR",
+     "JSON",
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"ERROR\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "ERROR",
+     "JSON",
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"CRITICAL\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "INFO",
+     "yaml",
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "INFO",
+     "yaml",
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 INFO    decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "INFO",
+     "yaml",
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 WARNING decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "INFO",
+     "yaml",
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 ERROR   decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "INFO",
+     "yaml",
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 CRITICAL decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "WARN",
+     "",
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "WARN",
+     "",
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "WARN",
+     "",
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 WARNING decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "WARN",
+     "",
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 ERROR   decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "WARN",
+     "",
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "2026-01-02 03:04:05,006 CRITICAL decepticon.test: hello é \"x\""
+   },
+   {
+    "args": [
+     "NOTSET",
+     "json",
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "NOTSET",
+     "json",
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "NOTSET",
+     "json",
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"WARNING\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "NOTSET",
+     "json",
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"ERROR\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "NOTSET",
+     "json",
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"CRITICAL\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     "CRITICAL",
+     "json",
+     "DEBUG",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "CRITICAL",
+     "json",
+     "INFO",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "CRITICAL",
+     "json",
+     "WARNING",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "CRITICAL",
+     "json",
+     "ERROR",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": null
+   },
+   {
+    "args": [
+     "CRITICAL",
+     "json",
+     "CRITICAL",
+     "hello é \"x\"",
+     {
+      "user": "alice",
+      "n": 1.5,
+      "_hidden": 1,
+      "deep": {
+       "a": [
+        null,
+        true
+       ]
+      }
+     }
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"CRITICAL\", \"logger\": \"decepticon.test\", \"msg\": \"hello é \\\"x\\\"\", \"user\": \"alice\", \"n\": 1.5, \"deep\": {\"a\": [null, true]}}"
+   },
+   {
+    "args": [
+     null,
+     "json",
+     "INFO",
+     "a\nb",
+     {}
+    ],
+    "expected": "{\"ts\": \"2026-01-02T03:04:05+0000\", \"level\": \"INFO\", \"logger\": \"decepticon.test\", \"msg\": \"a\\nb\"}"
+   },
+   {
+    "args": [
+     null,
+     "json",
+     "INFO",
+     "x",
+     {
+      "level": "override",
+      "ts": "t"
+     }
+    ],
+    "expected": "{\"ts\": \"t\", \"level\": \"override\", \"logger\": \"decepticon.test\", \"msg\": \"x\"}"
+   }
+  ]
+ }
+}

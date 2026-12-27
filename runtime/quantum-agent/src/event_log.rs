@@ -3,6 +3,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+mod lines;
+pub use lines::{EngagementEvent, parse_events, read_events};
+
 #[path = "telemetry/mod.rs"]
 pub(crate) mod telemetry;
 
@@ -272,7 +275,7 @@ impl EventLogMiddleware {
 
 fn append_line(path: &Path, line: &[u8]) -> std::io::Result<()> {
     let mut file = open_event_file(path)?;
-    file.lock()?;
+    lines::lock(&file)?;
     file.write_all(line)?;
     file.sync_data()?;
     file.unlock()?;

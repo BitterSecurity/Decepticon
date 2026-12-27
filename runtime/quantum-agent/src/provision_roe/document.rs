@@ -5,11 +5,10 @@ use serde_json::{Map, Value};
 
 use crate::python_json::loads_bytes;
 use crate::python_tool::strip;
-use crate::research::roe_gate::parse_time;
+use crate::roe::Windows;
 
 const MAX_BYTES: usize = 1_048_576;
 const PERMISSIONS: [&str; 2] = ["allow_cloud_metadata", "allow_sensitive_tlds"];
-const WINDOWS: [&str; 2] = ["authorized_windows", "blackout_windows"];
 const LIMITS: [&str; 2] = ["max_concurrent_connections", "min_inter_request_delay_ms"];
 const ENGAGEMENT_TYPES: [&str; 5] = [
     "external",
@@ -194,55 +193,5 @@ fn check_enforcement(block: &Map<String, Value>) -> Result<(), String> {
             ));
         }
     }
-    let mut parsed = Vec::new();
-    for name in WINDOWS {
-        if let Some(windows) = block.get(name) {
-            parsed.push((name, read_windows(name, windows)?));
-        }
-    }
-    for (name, windows) in parsed {
-        if let Some(index) = windows.iter().position(|(start, end)| end <= start) {
-            return Err(format!(
-                "machine_enforcement.{name}[{index}] end must be later than start"
-            ));
-        }
-    }
-    Ok(())
-}
-
-type Window = (
-    chrono::DateTime<chrono::FixedOffset>,
-    chrono::DateTime<chrono::FixedOffset>,
-);
-
-fn read_windows(name: &str, windows: &Value) -> Result<Vec<Window>, String> {
-    let path = format!("machine_enforcement.{name}");
-    let windows = windows
-        .as_array()
-        .ok_or_else(|| format!("{path} must be a list of time intervals"))?;
-    let windows = windows.iter().enumerate();
-    windows
-        .map(|(index, window)| {
-            read_window(window).ok_or_else(|| {
-                format!(
-                    "{path}[{index}] requires ISO datetime start and end with explicit UTC offsets"
-                )
-            })
-        })
-        .collect()
-}
-
-fn read_window(window: &Value) -> Option<Window> {
-    let (start, end) = match window {
-        Value::Object(window) => (window.get("start")?, window.get("end")?),
-        Value::Array(pair) if pair.len() == 2 => (&pair[0], &pair[1]),
-        _ => return None,
-    };
-    Some((python_time(start)?, python_time(end)?))
-}
-
-/// A time that Python can also express in UTC.
-fn python_time(value: &Value) -> Option<chrono::DateTime<chrono::FixedOffset>> {
-    use chrono::Datelike;
-    parse_time(value).filter(|time| (1..=9999).contains(&time.naive_utc().year()))
+    Windows::parse(block).map(|_| ())
 }

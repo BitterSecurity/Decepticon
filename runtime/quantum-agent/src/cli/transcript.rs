@@ -7,11 +7,11 @@ use std::path::Path;
 use chrono::{DateTime, Datelike};
 use serde_json::{Map, Value};
 
-use super::argparse::{Argument, Parser, float};
+use super::argparse::{Argument, Parser};
 use super::{Console, parse_or_return};
+use crate::event_log::{EngagementEvent as Event, parse_events};
 use crate::python_file::path_text;
-use crate::python_json::loads;
-use crate::python_tool::{strip, truthy};
+use crate::python_tool::truthy;
 use crate::python_value::text;
 
 const NOT_FOUND: u8 = 1;
@@ -65,38 +65,8 @@ fn write(path: &Path, text: &str) -> io::Result<()> {
     fs::write(path, text)
 }
 
-struct Event {
-    at: f64,
-    kind: String,
-    agent: Value,
-    payload: Value,
-}
-
+/// How each event is shown.
 impl Event {
-    /// Reads one line. Lines that hold no event are skipped, so a torn write
-    /// does not hide the rest of the log.
-    fn read(line: &[u8]) -> Option<Self> {
-        let line = strip(std::str::from_utf8(line).ok()?);
-        let Value::Object(mut fields) = loads(line).ok()? else {
-            return None;
-        };
-        let at = match fields.get("ts") {
-            None => 0.0,
-            Some(Value::Bool(flag)) => f64::from(u8::from(*flag)),
-            Some(Value::Number(number)) => number.as_f64()?,
-            Some(Value::String(text)) => float(text)?,
-            Some(_) => return None,
-        };
-        let mut take = |name: &str| fields.get_mut(name).map(Value::take);
-        let empty = || Value::Object(Map::new());
-        Some(Self {
-            at,
-            kind: take("type").map_or_else(String::new, |kind| text(&kind)),
-            agent: take("agent").unwrap_or_default(),
-            payload: take("payload").filter(truthy).unwrap_or_else(empty),
-        })
-    }
-
     /// The first of `names` in the payload that has content.
     fn first(&self, names: &[&str]) -> Option<String> {
         let mut values = names.iter().filter_map(|name| self.payload.get(name));
@@ -113,7 +83,7 @@ impl Event {
     }
 
     fn time(&self) -> String {
-        format_time(self.at)
+        format_time(self.ts)
     }
 
     fn started(&self) -> Vec<String> {
@@ -249,10 +219,9 @@ fn json_block(value: &Value) -> Option<String> {
 }
 
 fn render(engagement: &str, log: &[u8]) -> String {
-    let events = log.split(|byte| *byte == b'\n').filter_map(Event::read);
     let title = format!("# Engagement transcript: {engagement}");
     let blocks: Vec<_> = std::iter::once(title)
-        .chain(events.map(|event| event.render()))
+        .chain(parse_events(log).map(|event| event.render()))
         .collect();
     blocks.join("\n\n") + "\n"
 }

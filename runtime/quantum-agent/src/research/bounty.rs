@@ -20,8 +20,8 @@ use tokio::sync::{Mutex, OnceCell};
 use super::kg_candidate::engagement;
 use super::kg_record::legacy_id;
 use crate::reporting::kg::{python_str, python_truthy};
+use crate::roe::matches_domain_glob;
 use crate::sandbox::client::normalize_workspace;
-use crate::sandbox::roe::matches_domain_glob;
 
 const COMMONLY_EXCLUDED: &[&str] = &[
     "self-xss",

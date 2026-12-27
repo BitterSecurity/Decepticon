@@ -2,6 +2,7 @@
 
 mod binding;
 mod injection;
+mod report_scope;
 pub mod scope;
 
 use std::sync::Arc;
@@ -157,6 +158,13 @@ impl Middleware for EngagementContextMiddleware {
                     let state = request.state.as_object().unwrap_or(&empty);
                     let config = configurable(request.runtime.ctx.context()).unwrap_or(&empty);
                     binding::assert_runtime_binding(state, config)?;
+                    let tool = request.tool.as_ref().map_or("", |tool| tool.name());
+                    // The tools read their partition from the state themselves.
+                    report_scope::trusted_tool_scope(
+                        tool,
+                        &request.state,
+                        request.runtime.ctx.context(),
+                    )?;
                     execute(request).await
                 })
             },

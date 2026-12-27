@@ -4,66 +4,24 @@
 //! is their only scope check. Every way a RoE can be missing or malformed
 //! refuses egress before a socket is opened.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::Path;
-use std::sync::LazyLock;
 
-use chrono::DateTime;
 use quantum_agent_harness::prelude::Fail;
-use regex::Regex;
 use serde_json::{Map, Value, json};
 use url::Url;
 
 use super::probe_host::{HttpError, HttpRequest, HttpResponse, ProbeHost, send};
-use crate::python_tool::{python_error, strip, truthy};
+use crate::python_tool::python_error;
 use crate::python_url::{SplitUrl, httpx_url, url_join};
-use crate::python_value::{python_repr_str, text};
-use crate::sandbox::roe::matches_domain_glob;
+use crate::python_value::python_repr_str;
+pub(crate) use crate::roe::Decision;
+use crate::roe::{MachineEnforcement, RoeFile, parse_address};
 
 const MAX_REDIRECTS: usize = 5;
-const METADATA_HOSTS: [&str; 5] = [
-    "169.254.169.254",
-    "fd00:ec2::254",
-    "metadata.google.internal",
-    "metadata.azure.com",
-    "100.100.100.200",
-];
-const SENSITIVE_TLDS: [&str; 4] = [".gov", ".mil", ".edu", ".int"];
-const UNCONFIGURED: &str = "machine RoE is not configured (missing, malformed, or empty plan/roe.json:machine_enforcement); refusing (fail-closed). Provision an engagement RoE with at least one in_scope target.";
-const EMPTY_SCOPE: &str = "machine RoE has an empty in_scope allowlist; refusing target egress (fail-closed). Add at least one authorized in_scope target to plan/roe.json.";
 
-#[derive(Clone, Debug, PartialEq)]
-struct ScopeRule {
-    pattern: String,
-    kind: String,
-}
-
+/// The engagement's rules, read once per tool call.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct RoeRules {
-    configured: bool,
-    in_scope: Vec<ScopeRule>,
-    out_of_scope: Vec<ScopeRule>,
-    forbidden: Vec<String>,
-    allow_cloud_metadata: bool,
-    allow_sensitive_tlds: bool,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Decision {
-    pub allow: bool,
-    pub code: &'static str,
-    pub detail: String,
-}
-
-impl Decision {
-    fn refuse(code: &'static str, detail: impl Into<String>) -> Self {
-        Self {
-            allow: false,
-            code,
-            detail: detail.into(),
-        }
-    }
-}
+pub(crate) struct RoeRules(MachineEnforcement);
 
 impl RoeRules {
     /// Reads the RoE as the Python gate does: `$DECEPTICON_PLAN_DIR` first, then
@@ -77,338 +35,23 @@ impl RoeRules {
             (None, Some(workspace)) => workspace.join("plan/roe.json"),
             (None, None) => return Self::default(),
         };
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .map_or_else(Self::default, |document: Value| {
-                Self::from_document(&document)
-            })
+        Self(RoeFile::read(&path).enforcement())
     }
 
+    #[cfg(test)]
     pub(crate) fn from_document(document: &Value) -> Self {
-        document
-            .get("machine_enforcement")
-            .and_then(Value::as_object)
-            .and_then(Self::parse)
-            .unwrap_or_default()
-    }
-
-    /// `None` when a permission flag or a time window is malformed.
-    fn parse(block: &Map<String, Value>) -> Option<Self> {
-        let flag = |name: &str| match block.get(name) {
-            None => Some(false),
-            Some(value) => value.as_bool(),
-        };
-        let has_windows =
-            valid_windows(block, "authorized_windows")? | valid_windows(block, "blackout_windows")?;
-        let mut rules = Self {
-            configured: false,
-            in_scope: parse_rules(block.get("in_scope")),
-            out_of_scope: parse_rules(block.get("out_of_scope")),
-            forbidden: parse_strings(block.get("forbidden_destinations")),
-            allow_cloud_metadata: flag("allow_cloud_metadata")?,
-            allow_sensitive_tlds: flag("allow_sensitive_tlds")?,
-        };
-        rules.configured = has_windows
-            || !rules.in_scope.is_empty()
-            || !rules.out_of_scope.is_empty()
-            || !rules.forbidden.is_empty()
-            || !parse_strings(block.get("forbidden_command_patterns")).is_empty();
-        Some(rules)
+        Self(MachineEnforcement::from_document(document))
     }
 
     /// Whether the engagement has an authorized scope at all. Probes of a
     /// credential's issuer, which is never in scope itself, need at least this.
     pub(crate) fn authorizes_probes(&self) -> bool {
-        self.configured && !self.in_scope.is_empty()
+        self.0.has_scope()
     }
 
     pub(crate) fn evaluate(&self, target: &str) -> Decision {
-        if !self.configured {
-            return Decision::refuse("ROE_CONFIG_MISSING", UNCONFIGURED);
-        }
-        if strip(target).is_empty() {
-            return Decision::refuse(
-                "INVALID_TARGET",
-                "empty target host; refusing egress (fail-closed)",
-            );
-        }
-        if self.in_scope.is_empty() {
-            return Decision::refuse("ROE_CONFIG_MISSING", EMPTY_SCOPE);
-        }
-        if let Some(refusal) = self.denial(target) {
-            return refusal;
-        }
-        let shown = python_repr_str(target);
-        match self.in_scope.iter().find(|rule| rule.covers(target, false)) {
-            Some(rule) => Decision {
-                allow: true,
-                code: "IN_SCOPE",
-                detail: format!(
-                    "{shown} matches in-scope entry {}",
-                    python_repr_str(&rule.pattern)
-                ),
-            },
-            None => Decision::refuse("NOT_IN_SCOPE", format!("{shown} matches no in-scope entry")),
-        }
+        self.0.evaluate_target(target)
     }
-
-    fn denial(&self, target: &str) -> Option<Decision> {
-        let shown = python_repr_str(target);
-        let metadata = if self.allow_cloud_metadata {
-            &[][..]
-        } else {
-            &METADATA_HOSTS[..]
-        };
-        let forbidden = self.forbidden.iter().map(String::as_str);
-        for pattern in forbidden.chain(metadata.iter().copied()) {
-            if ScopeRule::auto(pattern).covers(target, false) {
-                return Some(Decision::refuse(
-                    "FORBIDDEN_DESTINATION",
-                    format!(
-                        "{shown} matches forbidden destination {}",
-                        python_repr_str(pattern)
-                    ),
-                ));
-            }
-        }
-        if let Some(tld) = sensitive_tld(target).filter(|_| !self.allow_sensitive_tlds) {
-            return Some(Decision::refuse(
-                "SENSITIVE_TLD",
-                format!(
-                    "{shown} is on the high-collateral '{tld}' TLD; set allow_sensitive_tlds to scope it deliberately"
-                ),
-            ));
-        }
-        let rule = self
-            .out_of_scope
-            .iter()
-            .find(|rule| rule.covers(target, true))?;
-        Some(Decision::refuse(
-            "OUT_OF_SCOPE",
-            format!(
-                "{shown} matches out-of-scope entry {}",
-                python_repr_str(&rule.pattern)
-            ),
-        ))
-    }
-}
-
-impl ScopeRule {
-    fn auto(pattern: &str) -> Self {
-        Self {
-            pattern: pattern.into(),
-            kind: "auto".into(),
-        }
-    }
-
-    fn resolved_kind(&self) -> &str {
-        if self.kind != "auto" {
-            &self.kind
-        } else if parse_network(&self.pattern).is_some() {
-            "cidr"
-        } else if self.pattern.contains(['*', '?']) {
-            "domain-glob"
-        } else {
-            "host"
-        }
-    }
-
-    /// The host part of a rule, or `None` when its URL form cannot be a network rule.
-    fn network_pattern(&self, deny: bool) -> Option<String> {
-        let lowered = self.pattern.to_lowercase();
-        if !lowered.starts_with("http://") && !lowered.starts_with("https://") {
-            return Some(self.pattern.clone());
-        }
-        let parsed = SplitUrl::parse(&self.pattern).ok()?;
-        let host = parsed.hostname();
-        if !matches!(self.kind.as_str(), "auto" | "host")
-            || host.is_empty()
-            || parsed.has_credentials()
-        {
-            return None;
-        }
-        if !deny {
-            let default_port = if parsed.scheme == "https" { 443 } else { 80 };
-            let port = parsed.port().ok()?;
-            if !matches!(parsed.path.as_str(), "" | "/")
-                || !parsed.query.is_empty()
-                || !parsed.fragment.is_empty()
-                || port.is_some_and(|port| port != default_port)
-            {
-                return None;
-            }
-        }
-        Some(host)
-    }
-
-    /// A trailing dot names the same host, so it is dropped on both sides.
-    fn covers(&self, target: &str, deny: bool) -> bool {
-        let Some(pattern) = self.network_pattern(deny) else {
-            return false;
-        };
-        let kind = if pattern == self.pattern {
-            self.resolved_kind()
-        } else {
-            "host"
-        };
-        let target = target.trim_end_matches('.');
-        match kind {
-            "cidr" => parse_network(&pattern)
-                .zip(parse_address(target))
-                .is_some_and(|(network, address)| network_contains(network, address)),
-            "domain-glob" => matches_domain_glob(pattern.trim_end_matches('.'), target),
-            _ => pattern.trim_end_matches('.').to_lowercase() == target.to_lowercase(),
-        }
-    }
-}
-
-fn parse_rules(items: Option<&Value>) -> Vec<ScopeRule> {
-    let Some(Value::Array(items)) = items else {
-        return Vec::new();
-    };
-    items
-        .iter()
-        .filter_map(|item| match item {
-            Value::String(pattern) if !strip(pattern).is_empty() => Some(ScopeRule::auto(pattern)),
-            Value::Object(rule) => {
-                let target = rule.get("target").filter(|target| truthy(target))?;
-                Some(ScopeRule {
-                    pattern: text(target),
-                    kind: rule.get("type").map_or_else(|| "auto".into(), text),
-                })
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-fn parse_strings(items: Option<&Value>) -> Vec<String> {
-    let Some(Value::Array(items)) = items else {
-        return Vec::new();
-    };
-    items
-        .iter()
-        .filter_map(Value::as_str)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
-
-/// Whether the block has windows under `name`; `None` when one is malformed.
-fn valid_windows(block: &Map<String, Value>, name: &str) -> Option<bool> {
-    let Some(windows) = block.get(name) else {
-        return Some(false);
-    };
-    let windows = windows.as_array()?;
-    for window in windows {
-        let (start, end) = match window {
-            Value::Object(window) => (window.get("start")?, window.get("end")?),
-            Value::Array(pair) if pair.len() == 2 => (&pair[0], &pair[1]),
-            _ => return None,
-        };
-        if parse_time(end)? <= parse_time(start)? {
-            return None;
-        }
-    }
-    Some(!windows.is_empty())
-}
-
-/// A subset of what `datetime.fromisoformat` takes; the rest counts as malformed.
-pub(crate) fn parse_time(value: &Value) -> Option<DateTime<chrono::FixedOffset>> {
-    let text = value.as_str()?;
-    let text = match text.strip_suffix('Z') {
-        Some(local) => format!("{local}+00:00"),
-        None => text.to_owned(),
-    };
-    // chrono also takes one-digit fields and a 60th second; Python does not.
-    static SHAPE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:[0-5]\d(\.\d+)?)?[+-]\d\d:\d\d$")
-            .expect("valid regex")
-    });
-    if !SHAPE.is_match(&text) {
-        return None;
-    }
-    [
-        "%Y-%m-%dT%H:%M:%S%.f%:z",
-        "%Y-%m-%d %H:%M:%S%.f%:z",
-        "%Y-%m-%dT%H:%M%:z",
-        "%Y-%m-%d %H:%M%:z",
-    ]
-    .iter()
-    .find_map(|format| DateTime::parse_from_str(&text, format).ok())
-}
-
-fn parse_address(text: &str) -> Option<IpAddr> {
-    if let Ok(address) = text.parse::<Ipv4Addr>() {
-        return Some(address.into());
-    }
-    let address = match text.split_once('%') {
-        Some((_, zone)) if zone.is_empty() || zone.contains('%') => return None,
-        Some((address, _)) => address,
-        None => text,
-    };
-    address.parse::<Ipv6Addr>().ok().map(IpAddr::V6)
-}
-
-/// Python `ip_network(text, strict=False)`: an address and a prefix length,
-/// netmask or hostmask.
-fn parse_network(text: &str) -> Option<(IpAddr, u32)> {
-    let (address, mask) = match text.split_once('/') {
-        Some((address, mask)) => (address, Some(mask)),
-        None => (text, None),
-    };
-    let address = parse_address(address)?;
-    let bits = if address.is_ipv4() { 32 } else { 128 };
-    let Some(mask) = mask else {
-        return Some((address, bits));
-    };
-    if !mask.is_empty() && mask.bytes().all(|byte| byte.is_ascii_digit()) {
-        let length: u32 = mask.parse().ok()?;
-        return (length <= bits).then_some((address, length));
-    }
-    if address.is_ipv6() {
-        return None;
-    }
-    let mask = u32::from(mask.parse::<Ipv4Addr>().ok()?);
-    let contiguous = |mask: u32| mask.leading_ones() + mask.trailing_zeros() >= 32;
-    if contiguous(mask) {
-        Some((address, mask.leading_ones()))
-    } else {
-        contiguous(!mask).then_some((address, mask.leading_zeros()))
-    }
-}
-
-fn network_contains((network, length): (IpAddr, u32), address: IpAddr) -> bool {
-    match (network, address) {
-        (IpAddr::V4(network), IpAddr::V4(address)) => {
-            let mask = u32::MAX.checked_shl(32 - length).unwrap_or(0);
-            u32::from(network) & mask == u32::from(address) & mask
-        }
-        (IpAddr::V6(network), IpAddr::V6(address)) => {
-            let mask = u128::MAX.checked_shl(128 - length).unwrap_or(0);
-            u128::from(network) & mask == u128::from(address) & mask
-        }
-        _ => false,
-    }
-}
-
-fn sensitive_tld(target: &str) -> Option<&'static str> {
-    let host = strip(target).to_lowercase();
-    if host.is_empty() || parse_address(&host).is_some() {
-        return None;
-    }
-    let host = match host.rsplit_once(':') {
-        Some((base, port))
-            if !base.is_empty()
-                && !port.is_empty()
-                && port.chars().all(|ch| ch.is_ascii_digit()) =>
-        {
-            base
-        }
-        _ => &host,
-    };
-    SENSITIVE_TLDS.into_iter().find(|tld| host.ends_with(tld))
 }
 
 /// The refusal fields every gated tool gives the agent, after `leading`.

@@ -226,7 +226,8 @@ operation uses that run's backend; the default server does not yet supply
 that resolver.
 The RoE time-window slot now checks before the agent starts and before each
 model call. It pauses a checkpointed graph for resume or ends a graph without
-a checkpointer. The Rust `time_window_resume` binary uses the pinned Quantum
+a checkpointer. An existing `plan/roe.json` that cannot be read, or whose
+machine block is malformed, stops the run; a run without one has no windows. The Rust `time_window_resume` binary uses the pinned Quantum
 SDK to list interrupted threads and resume only due time-window pauses, with
 one-shot, list and watch modes. Four selection tests pass. Live one-shot and
 watch runs against the Rust API resumed due RoE pauses and saved assistant

@@ -1,5 +1,7 @@
 //! Operator guidance queued in `guidance/inbox.jsonl` for a running engagement.
 
+pub mod middleware;
+
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;

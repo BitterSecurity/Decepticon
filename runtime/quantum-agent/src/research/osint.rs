@@ -14,7 +14,8 @@ use crate::python_json::loads_bytes;
 use crate::python_tool::{error_json, object, pretty, python_error, read_json, strip, text_arg};
 use crate::python_url::{encode_query, httpx_url_with_query};
 use crate::python_value::{get_or, given, iterate, python_repr_str, string};
-use crate::sandbox::roe::{matches_domain_glob, python_canonical};
+use crate::roe::matches_domain_glob;
+use crate::sandbox::roe::python_canonical;
 
 const READ_TIMEOUT: f64 = 15.0;
 const CONNECT_TIMEOUT: f64 = 5.0;

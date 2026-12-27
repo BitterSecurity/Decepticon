@@ -185,11 +185,15 @@ pub(crate) mod recorded {
         }
     }
 
+    /// Writes each file. A name with `null` becomes a directory.
     pub(crate) fn write_files(root: &Path, files: &Value) {
         for (name, text) in files.as_object().unwrap() {
             let path = root.join(name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, text.as_str().unwrap()).unwrap();
+            match text.as_str() {
+                Some(text) => fs::write(path, text).unwrap(),
+                None => fs::create_dir(path).unwrap(),
+            }
         }
     }
 
