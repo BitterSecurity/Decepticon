@@ -1,5 +1,8 @@
 //! Pure CVE exploitability scoring and external response parsing.
 
+#[path = "github_dork.rs"]
+pub mod github_dork;
+
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
