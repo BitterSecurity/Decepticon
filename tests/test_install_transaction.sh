@@ -38,6 +38,11 @@ run_case() {
 run_case download
 run_case checksum
 run_case marker
+printf old-binary > "$fixture/linked-launcher"
+ln -sf "$fixture/linked-launcher" "$fixture/bin/decepticon"
+run_case marker
+[[ -L "$fixture/bin/decepticon" ]]
+[[ "$(cat "$fixture/linked-launcher")" == old-binary ]]
 INSTALLER="$installer" FIXTURE="$fixture" bash -c '
     source <(sed "\$d" "$INSTALLER")
     DECEPTICON_VERSION="3.0.0-rc"
