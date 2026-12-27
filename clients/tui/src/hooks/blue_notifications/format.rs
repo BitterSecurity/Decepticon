@@ -140,22 +140,26 @@ fn detection(payload: &BluePayload, id: &str) -> String {
     )
 }
 
+fn korean_gap(reason: Option<&str>) -> &'static str {
+    match reason {
+        Some("collector_restarted") => {
+            "수집기가 재시작되었습니다. 수집 카운터와 최근 이벤트의 연속성을 확인하세요."
+        }
+        Some("receiver_state_replaced") => {
+            "수신 저장소가 교체되거나 초기화되었습니다. 이전 관측 기록의 연속성을 확인하세요."
+        }
+        Some("collector_data_loss") => {
+            "수집 과정에서 기록이 유실되었습니다. /blue metrics에서 확인하세요. 이 구간에 공격이 없었다고 판단할 수 없습니다."
+        }
+        _ => "수집기 또는 수신기가 응답하지 않습니다. /blue status에서 확인하세요.",
+    }
+}
+
 fn korean(notification: &BlueNotification, id: &str) -> String {
     let payload = &notification.payload;
     match notification.kind {
         "coverage_gap" => {
-            let reason = match payload.reason.as_deref() {
-                Some("collector_restarted") => {
-                    "수집기가 재시작되었습니다. 수집 카운터와 최근 이벤트의 연속성을 확인하세요."
-                }
-                Some("receiver_state_replaced") => {
-                    "수신 저장소가 교체되거나 초기화되었습니다. 이전 관측 기록의 연속성을 확인하세요."
-                }
-                Some("collector_data_loss") => {
-                    "수집 과정에서 기록이 유실되었습니다. /blue metrics에서 확인하세요. 이 구간에 공격이 없었다고 판단할 수 없습니다."
-                }
-                _ => "수집기 또는 수신기가 응답하지 않습니다. /blue status에서 확인하세요.",
-            };
+            let reason = korean_gap(payload.reason.as_deref());
             format!("[Blue Cell] 관측 공백: {reason}")
         }
         "coverage_restored" => {
@@ -204,6 +208,27 @@ fn korean(notification: &BlueNotification, id: &str) -> String {
     }
 }
 
+fn evidence_lines(evidence: &BlueEvidence) -> Vec<String> {
+    let mut lines = Vec::new();
+    let events = evidence.event_seqs.as_ref();
+    if events.is_some_and(|values| !values.is_empty()) {
+        lines.push(format!("  Evidence events: {}", sequences(events)));
+    }
+    let request = request(evidence);
+    if !request.is_empty() || evidence.status.is_some() {
+        let request = if request.is_empty() {
+            "unknown"
+        } else {
+            &request
+        };
+        lines.push(format!(
+            "  Observed request: {request} · HTTP {}",
+            number(evidence.status)
+        ));
+    }
+    lines
+}
+
 /// Every retained field, for `/alerts` and the incident review.
 pub fn format_blue_notification_details(notification: &BlueNotification) -> String {
     let payload = &notification.payload;
@@ -220,28 +245,7 @@ pub fn format_blue_notification_details(notification: &BlueNotification) -> Stri
             number(payload.end_seq)
         ));
     }
-    if evidence
-        .event_seqs
-        .as_ref()
-        .is_some_and(|values| !values.is_empty())
-    {
-        lines.push(format!(
-            "  Evidence events: {}",
-            sequences(evidence.event_seqs.as_ref())
-        ));
-    }
-    let request = request(&evidence);
-    if !request.is_empty() || evidence.status.is_some() {
-        let request = if request.is_empty() {
-            "unknown"
-        } else {
-            &request
-        };
-        lines.push(format!(
-            "  Observed request: {request} · HTTP {}",
-            number(evidence.status)
-        ));
-    }
+    lines.extend(evidence_lines(&evidence));
     let counters = payload
         .counters
         .as_ref()

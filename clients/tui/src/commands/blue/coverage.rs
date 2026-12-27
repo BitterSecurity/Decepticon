@@ -124,16 +124,10 @@ async fn watch_line(host: &Host) -> Result<String> {
     ))
 }
 
-async fn coverage_line(host: &Host) -> Result<String> {
-    let (source, metrics) =
-        futures::try_join!(enrolled_log_source(host), query_sensor(host, "/metrics"))?;
+/// Name, metric and what an absent value is shown as.
+fn counters(metrics: &Value) -> [(&'static str, String); 14] {
     let target = &metrics["collector_sources"]["target_logs"];
-    let collector = if js::truthy(&metrics["collector_available"]) {
-        "ready"
-    } else {
-        "unavailable"
-    };
-    let fields = [
+    [
         (
             "log_files_opened",
             or(&target["files_opened_total"], "unknown"),
@@ -181,8 +175,18 @@ async fn coverage_line(host: &Host) -> Result<String> {
             "paused_inputs",
             or(&metrics["collector_paused_inputs"], "0"),
         ),
-    ];
-    let fields: Vec<String> = fields
+    ]
+}
+
+async fn coverage_line(host: &Host) -> Result<String> {
+    let (source, metrics) =
+        futures::try_join!(enrolled_log_source(host), query_sensor(host, "/metrics"))?;
+    let collector = if js::truthy(&metrics["collector_available"]) {
+        "ready"
+    } else {
+        "unavailable"
+    };
+    let fields: Vec<String> = counters(&metrics)
         .into_iter()
         .map(|(name, value)| format!("{name}={value}"))
         .collect();

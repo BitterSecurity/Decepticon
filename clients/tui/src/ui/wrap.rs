@@ -324,6 +324,14 @@ fn splits_cluster(pieces: &[Piece<'_>]) -> bool {
     styles > 0 && matches!(pieces.get(styles), Some(Piece::Text { width: None, .. }))
 }
 
+fn link_end(start: &str) -> &'static str {
+    if start.ends_with('\x07') {
+        "\x1b]8;;\x07"
+    } else {
+        "\x1b]8;;\x1b\\"
+    }
+}
+
 /// `sliceAnsi(text, 0, end)`.
 fn slice(text: &str, end: f64) -> String {
     let mut active = Active::default();
@@ -366,15 +374,7 @@ fn slice(text: &str, end: f64) -> String {
     if !started {
         return String::new();
     }
-    if let Some(code) = link {
-        output.push_str("\x1b]8;;");
-        output.push_str(if code.ends_with('\x07') {
-            "\x07"
-        } else {
-            "\x1b\\"
-        });
-    }
-    output + &active.undo()
+    output + link.map_or("", link_end) + &active.undo()
 }
 
 /// Where the closing codes at the end of `text` start.

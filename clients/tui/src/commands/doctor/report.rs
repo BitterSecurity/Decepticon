@@ -73,14 +73,17 @@ fn live_lines(live: &SessionDoctor) -> Vec<String> {
     ]
 }
 
-pub fn format_doctor_report(report: &DoctorReport) -> String {
-    let budget = report.budget_usage.as_ref().map_or_else(
+fn budget(report: &DoctorReport) -> String {
+    report.budget_usage.as_ref().map_or_else(
         || "no budget_warning event yet this run".into(),
         |usage| {
             let [pct, spent, cap] = [usage.pct, usage.spent, usage.cap].map(js::number);
             format!("budget {pct}% (estimated spend {spent} / {cap} USD)")
         },
-    );
+    )
+}
+
+fn scope_lines(report: &DoctorReport) -> Vec<String> {
     let target_type = if report.target.is_empty() {
         "unscoped"
     } else {
@@ -91,7 +94,7 @@ pub fn format_doctor_report(report: &DoctorReport) -> String {
     } else {
         "not confirmed"
     };
-    let mut lines = vec![
+    vec![
         format!(
             "Decepticon {} · doctor (in-session, read-only)",
             report.version
@@ -110,7 +113,11 @@ pub fn format_doctor_report(report: &DoctorReport) -> String {
                 &report.planning_workflow_version
             )
         ),
-    ];
+    ]
+}
+
+pub fn format_doctor_report(report: &DoctorReport) -> String {
+    let mut lines = scope_lines(report);
     lines.extend(report.live.iter().flat_map(live_lines));
     let model = or(
         &report.model_override,
@@ -126,7 +133,7 @@ pub fn format_doctor_report(report: &DoctorReport) -> String {
         "Session:    {thread} · LangGraph {}",
         report.connection
     ));
-    lines.push(format!("Budget:     {budget}"));
+    lines.push(format!("Budget:     {}", budget(report)));
     lines.extend(report.plugin_resolution.iter().map(plugin_line));
     let engagement = match report.engagement.as_str() {
         "" => String::new(),

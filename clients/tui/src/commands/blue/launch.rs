@@ -255,8 +255,21 @@ async fn host_gateway(host: &Host) -> Result<String> {
 
 /// `/blue up`: arguments win over the engagement's reviewed blue.json for this
 /// run, without rewriting it.
-pub async fn blue_up(args: &str, context: &dyn CommandContext) -> Result<()> {
-    let host = context.host();
+/// What `/blue up` starts: the operator's arguments before the engagement's.
+struct Sensor {
+    configured: bool,
+    engagement: Map<String, Value>,
+    explicit: Option<UpArgs>,
+    upstream: String,
+    log_dir: Option<String>,
+}
+
+fn setting(engagement: &Map<String, Value>, name: &str) -> Option<String> {
+    let value = engagement.get(name).filter(|value| !value.is_null());
+    value.map(js::string)
+}
+
+async fn plan_sensor(host: &Host, args: &str) -> Result<Sensor> {
     let configured = has_config(host);
     let has_target = js::split_space(js::trim(args))
         .get(1)
@@ -272,58 +285,74 @@ pub async fn blue_up(args: &str, context: &dyn CommandContext) -> Result<()> {
     } else {
         Map::new()
     };
-    let setting = |name: &str| {
-        engagement
-            .get(name)
-            .filter(|value| !value.is_null())
-            .map(js::string)
-    };
     let (upstream, log_dir) = match &explicit {
         Some(up) => (Some(up.upstream.clone()), up.log_dir.clone()),
         None => (None, None),
     };
     let upstream = upstream
-        .or_else(|| setting("BLUE_TARGET_UPSTREAM"))
+        .or_else(|| setting(&engagement, "BLUE_TARGET_UPSTREAM"))
         .filter(|value| !value.is_empty());
     let upstream = upstream.ok_or_else(|| {
         Error::new("No target upstream resolved from the engagement Blue config.")
     })?;
     let log_dir = log_dir
-        .or_else(|| setting("BLUE_TARGET_LOG_DIR"))
+        .or_else(|| setting(&engagement, "BLUE_TARGET_LOG_DIR"))
         .filter(|value| !value.is_empty());
+    Ok(Sensor {
+        configured,
+        engagement,
+        explicit,
+        upstream,
+        log_dir,
+    })
+}
+
+impl Sensor {
+    fn environment(&self, host: &Host, gateway: String) -> Overlay {
+        let project = host
+            .env
+            .get("DECEPTICON_COMPOSE_PROJECT")
+            .unwrap_or_else(|| "decepticon".into());
+        let mut environment = Overlay(host.env.pairs());
+        for (name, value) in &self.engagement {
+            environment.set(name, js::string(value));
+        }
+        if let Some(up) = &self.explicit {
+            environment.set("BLUE_TARGET_UPSTREAM", up.upstream.clone());
+        }
+        if let Some(directory) = &self.log_dir {
+            environment.set("BLUE_TARGET_LOG_DIR", directory.clone());
+        }
+        environment.set("BLUE_HOST_GATEWAY_IP", gateway);
+        environment.set(
+            "DECEPTICON_CORE_NETWORK",
+            format!("{project}_decepticon-net"),
+        );
+        environment
+    }
+}
+
+pub async fn blue_up(args: &str, context: &dyn CommandContext) -> Result<()> {
+    let host = context.host();
+    let sensor = plan_sensor(host, args).await?;
     let gateway = host_gateway(host).await?;
-    let label = if configured {
+    let upstream = &sensor.upstream;
+    let label = if sensor.configured {
         format!(" (engagement {})", engagement_label(host))
     } else {
         String::new()
     };
     context.add_system_event(&format!("Starting Blue sensor for {upstream}{label}…"));
-    let project = host
-        .env
-        .get("DECEPTICON_COMPOSE_PROJECT")
-        .unwrap_or_else(|| "decepticon".into());
-    let mut environment = Overlay(host.env.pairs());
-    for (name, value) in &engagement {
-        environment.set(name, js::string(value));
-    }
-    if let Some(up) = &explicit {
-        environment.set("BLUE_TARGET_UPSTREAM", up.upstream.clone());
-    }
-    if let Some(directory) = &log_dir {
-        environment.set("BLUE_TARGET_LOG_DIR", directory.clone());
-    }
-    environment.set("BLUE_HOST_GATEWAY_IP", gateway);
-    environment.set(
-        "DECEPTICON_CORE_NETWORK",
-        format!("{project}_decepticon-net"),
-    );
+    let environment = sensor.environment(host, gateway);
     let up = ["up", "-d", "--build", "--wait", "--wait-timeout", "600"];
-    run_compose(host, &up, environment.0, log_dir.is_some()).await?;
-    let target = match setting("BLUE_TARGET_ID").filter(|id| !id.is_empty()) {
+    run_compose(host, &up, environment.0, sensor.log_dir.is_some()).await?;
+    let id = setting(&sensor.engagement, "BLUE_TARGET_ID").filter(|id| !id.is_empty());
+    let target = match id {
         Some(id) => format!("{id} ({upstream})"),
-        None => upstream,
+        None => upstream.clone(),
     };
-    let logs = log_dir
+    let logs = sensor
+        .log_dir
         .map(|directory| format!(" and logs in {directory}"))
         .unwrap_or_default();
     context.add_system_event(&format!("Blue Cell is monitoring {target}{logs}. Send traffic to http://127.0.0.1:18080; use /blue status to inspect coverage."));

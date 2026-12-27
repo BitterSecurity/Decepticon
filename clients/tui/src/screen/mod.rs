@@ -25,7 +25,7 @@ use crate::hooks::agent::Agent;
 use crate::hooks::blue_notifications::{BlueNotifications, fetch_page};
 use crate::hooks::global_keys::GlobalKeys;
 use crate::hooks::local_commands::LocalCommands;
-use crate::hooks::service_status;
+use crate::hooks::service_status::{self, ServiceStatus};
 use crate::hooks::spinner::Spinner;
 use crate::host::Host;
 use crate::pickers::{CommandPicker, QuestionPicker};
@@ -93,6 +93,45 @@ pub struct Screen {
 /// Sends the first message once the screen is up.
 const INITIAL_DELAY: Duration = Duration::from_millis(200);
 
+/// Everything the user can do. Opening a session clears the inline view and
+/// counts up `opened`.
+fn actions(
+    host: Rc<Host>,
+    agent: Rc<Agent>,
+    modes: Modes,
+    (blue, connection): (Rc<BlueNotifications>, Rc<Cell<ServiceStatus>>),
+    opened: Rc<Cell<u64>>,
+) -> Rc<Actions> {
+    let writes = Rc::new(RefCell::new(String::new()));
+    Rc::new_cyclic(|actions: &std::rc::Weak<Actions>| {
+        let (actions, counter) = (actions.clone(), opened.clone());
+        let on_session_selected = move || {
+            let Some(actions) = actions.upgrade() else {
+                return;
+            };
+            if !actions.modes.get().is_fullscreen() {
+                actions.writes.borrow_mut().push_str("\x1b[2J\x1b[H");
+            }
+            counter.set(counter.get() + 1);
+        };
+        Actions {
+            local: LocalCommands::new(
+                host.clone(),
+                agent.clone(),
+                blue,
+                connection,
+                Box::new(on_session_selected),
+            ),
+            host,
+            agent,
+            modes: Cell::new(modes),
+            writes,
+            exit: Cell::new(false),
+            question_hidden: Cell::new(false),
+        }
+    })
+}
+
 impl Screen {
     pub fn new(host: Rc<Host>, modes: Modes, size: TerminalSize, appearance: Appearance) -> Self {
         let agent = Agent::live(host.clone());
@@ -116,34 +155,13 @@ impl Screen {
         );
         let (connection, polling) = service_status::watch(host.clone());
         let opened = Rc::new(Cell::new(0));
-        let writes = Rc::new(RefCell::new(String::new()));
-        let actions = Rc::new_cyclic(|actions: &std::rc::Weak<Actions>| {
-            let (actions, counter) = (actions.clone(), opened.clone());
-            let on_session_selected = move || {
-                let Some(actions) = actions.upgrade() else {
-                    return;
-                };
-                if !actions.modes.get().is_fullscreen() {
-                    actions.writes.borrow_mut().push_str("\x1b[2J\x1b[H");
-                }
-                counter.set(counter.get() + 1);
-            };
-            Actions {
-                local: LocalCommands::new(
-                    host.clone(),
-                    agent.clone(),
-                    blue.clone(),
-                    connection.clone(),
-                    Box::new(on_session_selected),
-                ),
-                host,
-                agent,
-                modes: Cell::new(modes),
-                writes,
-                exit: Cell::new(false),
-                question_hidden: Cell::new(false),
-            }
-        });
+        let actions = actions(
+            host,
+            agent,
+            modes,
+            (blue.clone(), connection),
+            opened.clone(),
+        );
         Self {
             actions,
             size,

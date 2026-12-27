@@ -230,6 +230,22 @@ fn prefixed(prefix: &str, model: &str) -> String {
     }
 }
 
+/// Models behind the configured gateway.
+fn compat_model_ids(env: &Environment) -> Vec<String> {
+    if !has(env, "OPENAI_COMPAT_GATEWAY_API_BASE") || !has(env, "OPENAI_COMPAT_GATEWAY_API_KEY") {
+        return Vec::new();
+    }
+    let models = COMPAT_MODELS
+        .iter()
+        .map(|name| env.get(*name).map_or("", |value| js::trim(value)));
+    models
+        .filter(|model| {
+            !is_placeholder_model(model, COMPAT.prefixes) && !model.contains(js::is_space)
+        })
+        .map(|model| prefixed("compat/", model))
+        .collect()
+}
+
 /// IDs the LiteLLM configuration derives from the environment. Other local
 /// endpoints need an explicit `DECEPTICON_MODEL*` or extra-model ID.
 fn dynamic_model_ids(env: &Environment) -> Vec<String> {
@@ -259,18 +275,7 @@ fn dynamic_model_ids(env: &Environment) -> Vec<String> {
     {
         ids.push(prefixed("hosted_vllm/", model));
     }
-    if has(env, "OPENAI_COMPAT_GATEWAY_API_BASE") && has(env, "OPENAI_COMPAT_GATEWAY_API_KEY") {
-        let usable = |model: &&str| {
-            !is_placeholder_model(model, COMPAT.prefixes) && !model.contains(js::is_space)
-        };
-        ids.extend(
-            COMPAT_MODELS
-                .iter()
-                .map(|name| text(name))
-                .filter(usable)
-                .map(|model| prefixed("compat/", model)),
-        );
-    }
+    ids.extend(compat_model_ids(env));
     ids.extend(extra_models(text("DECEPTICON_LITELLM_MODELS")));
     let explicit = env
         .iter()

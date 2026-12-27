@@ -36,19 +36,12 @@ impl Agent {
             }
             state.run_id = None;
             state.reset_stream();
-            let waiting = state
-                .queued
-                .first()
-                .is_some_and(|message| !message.is_empty());
+            let waiting = state.queued.first().is_some_and(|text| !text.is_empty());
             if !waiting || !drain_queue || state.is_controlled() {
                 return None;
             }
-            let message = state.queued.remove(0);
-            Some((
-                message,
-                state.selected_assistant.clone(),
-                state.queue_generation,
-            ))
+            let assistant = state.selected_assistant.clone();
+            Some((state.queued.remove(0), assistant, state.queue_generation))
         });
         if let Some((message, assistant, generation)) = next {
             let agent = self.clone();
