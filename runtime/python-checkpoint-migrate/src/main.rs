@@ -441,14 +441,13 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
         )));
     }
     for thread in &decoded.threads {
-        if matches!(classify(thread), ThreadDisposition::MigratedReadable) {
-            if let Some(bridge) = bridge_plan(thread)?
-                && bridge.checkpoint.id >= new_ckpt_id(0)
-            {
-                return Err(io::Error::other(
-                    "SOURCE checkpoint is newer than the target checkpoint clock",
-                ));
-            }
+        if matches!(classify(thread), ThreadDisposition::MigratedReadable)
+            && let Some(bridge) = bridge_plan(thread)?
+            && bridge.checkpoint.id >= new_ckpt_id(0)
+        {
+            return Err(io::Error::other(
+                "SOURCE checkpoint is newer than the target checkpoint clock",
+            ));
         }
     }
     require_empty_target(target)?;
