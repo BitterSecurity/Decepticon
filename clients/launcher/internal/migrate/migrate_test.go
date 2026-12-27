@@ -696,12 +696,12 @@ func TestLeaveStoreCwdMovesOffHomeAndRestores(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chdir(prev) })
-	restore := leaveStoreCwd(store)
+	restore := leaveStoreCwd()
 	got, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == home || got == store {
+	if samePath(t, got, home) || samePath(t, got, store) {
 		t.Fatalf("cwd stayed on the store parent: %s", got)
 	}
 	restore()
@@ -709,9 +709,22 @@ func TestLeaveStoreCwdMovesOffHomeAndRestores(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != home {
+	if !samePath(t, got, home) {
 		t.Fatalf("cwd = %s, want %s", got, home)
 	}
+}
+
+func samePath(t *testing.T, a, b string) bool {
+	t.Helper()
+	left, err := filepath.EvalSymlinks(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := filepath.EvalSymlinks(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return left == right
 }
 
 func TestLooksLikePythonStore(t *testing.T) {

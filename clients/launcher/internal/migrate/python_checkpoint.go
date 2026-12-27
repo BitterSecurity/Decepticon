@@ -150,7 +150,7 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err != nil {
 		return err
 	}
-	restore := leaveStoreCwd(hostStore)
+	restore := leaveStoreCwd()
 	defer restore()
 	out, runErr := exec.Command(bin, "migrate", hostStore, target).CombinedOutput()
 	fail := runErr
@@ -379,10 +379,10 @@ func containerEngine() string {
 	return rt.Bin
 }
 
-func leaveStoreCwd(store string) func() {
-	prev, _ := os.Getwd()
-	if abs, err := filepath.Abs(store); err == nil && (prev == abs || prev == filepath.Dir(abs)) {
-		_ = os.Chdir(os.TempDir())
+func leaveStoreCwd() func() {
+	prev, err := os.Getwd()
+	if err != nil || os.Chdir(os.TempDir()) != nil {
+		return func() {}
 	}
 	return func() { _ = os.Chdir(prev) }
 }
