@@ -59,6 +59,8 @@ pub(super) fn apply_telemetry_reconsent(ctx: &mut Ctx) -> Result<String> {
         affirmative: "Yes, share",
         negative: "No, keep it off (recommended)",
     });
+    // An aborted question agrees to nothing.
+    let consent = consent.unwrap_or(false);
     set_mode(ctx, if consent { "basic" } else { "off" })?;
     let note = if consent {
         ENABLED

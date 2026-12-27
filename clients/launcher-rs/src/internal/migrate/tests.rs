@@ -11,22 +11,27 @@ use crate::internal::platform::testenv::TestEnv;
 const MODE: &str = "DECEPTICON_TELEMETRY";
 
 /// An installation in a temporary directory.
-struct Home {
+pub(super) struct Home {
     dir: tempfile::TempDir,
-    _env: TestEnv,
+    env: TestEnv,
 }
 
 impl Home {
-    fn new(settings: &str, acks: &[&str]) -> Self {
+    pub(super) fn new(settings: &str, acks: &[&str]) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let mut env = TestEnv::lock();
         env.set("DECEPTICON_HOME", dir.path())
-            .set("DO_NOT_TRACK", "");
+            .set("DO_NOT_TRACK", "")
+            // Without this, a start looks into the machine's own volumes.
+            .set(
+                "DECEPTICON_PYTHON_CHECKPOINT_SOURCE",
+                dir.path().join("none"),
+            );
         std::fs::write(dir.path().join(".env"), settings).unwrap();
         for id in acks {
             mark_acked(dir.path(), id).unwrap();
         }
-        Self { dir, _env: env }
+        Self { dir, env }
     }
 
     /// An installation from before the policy change.
@@ -53,22 +58,39 @@ impl Home {
         config::set_env_key(self.env_path(), MODE, mode).unwrap();
     }
 
-    fn acked(&self, id: &str) -> bool {
+    pub(super) fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    pub(super) fn vars(&mut self) -> &mut TestEnv {
+        &mut self.env
+    }
+
+    pub(super) fn acked(&self, id: &str) -> bool {
         Acks::load(self.dir.path()).entries.contains_key(id)
     }
 
     /// Runs one start and tells whether it asked.
-    fn start(&self, is_tty: bool, answer: bool) -> bool {
+    pub(super) fn start(&self, is_tty: bool, answer: bool) -> bool {
         let mut asked = false;
         run_all_with(&mut self.env(), is_tty, &mut |_| {
             asked = true;
-            answer
+            Some(answer)
         });
         asked
     }
 
     /// Runs `work` with the current settings, which it returns.
     fn with_ctx(&self, is_tty: bool, answer: bool, work: impl FnOnce(&mut Ctx)) -> Env {
+        self.with_confirm(is_tty, &mut |_| Some(answer), work)
+    }
+
+    pub(super) fn with_confirm(
+        &self,
+        is_tty: bool,
+        confirm: Confirm<'_>,
+        work: impl FnOnce(&mut Ctx),
+    ) -> Env {
         let mut env = self.env();
         let mut ctx = Ctx {
             env_path: self.env_path(),
@@ -76,7 +98,7 @@ impl Home {
             home: self.dir.path().to_path_buf(),
             is_tty,
             acks: Acks::load(self.dir.path()),
-            confirm: &mut |_| answer,
+            confirm,
         };
         work(&mut ctx);
         env
@@ -167,7 +189,7 @@ fn do_not_track_prevents_the_question() {
     assert_eq!(home.mode(), "off");
     drop(home);
     let mut home = Home::new("DECEPTICON_TELEMETRY=off\n", &[]);
-    home._env.set("DO_NOT_TRACK", "on");
+    home.env.set("DO_NOT_TRACK", "on");
     assert!(!home.start(true, true));
 }
 
@@ -356,7 +378,7 @@ fn starts_leave_the_same_files_as_go() {
             env = home.env();
             run_all_with(&mut env, start.tty, &mut |q| {
                 prompts.push([q.title, q.description, q.affirmative, q.negative].join("\0"));
-                start.answer
+                Some(start.answer)
             });
         }
         assert_eq!(prompts, case.prompts, "{}", case.name);

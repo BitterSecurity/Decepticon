@@ -68,6 +68,7 @@ pub struct Command {
     name: String,
     args: Vec<String>,
     env: Option<Vec<String>>,
+    dir: Option<PathBuf>,
     stdin: Input,
     stdout: Stream,
     stderr: Stream,
@@ -80,6 +81,7 @@ impl Command {
             name: name.into(),
             args: args.iter().map(|arg| arg.as_ref().to_string()).collect(),
             env: None,
+            dir: None,
             stdin: Input::default(),
             stdout: Stream::default(),
             stderr: Stream::default(),
@@ -90,6 +92,12 @@ impl Command {
     /// The child's whole environment; the last value of a repeated key wins.
     pub fn env(mut self, env: Vec<String>) -> Self {
         self.env = Some(env);
+        self
+    }
+
+    /// The child's working directory.
+    pub fn dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.dir = Some(dir.into());
         self
     }
 
@@ -224,6 +232,9 @@ impl Command {
         #[cfg(unix)]
         std::os::unix::process::CommandExt::arg0(&mut command, &self.name);
         command.args(&self.args);
+        if let Some(dir) = &self.dir {
+            command.current_dir(dir);
+        }
         if let Some(env) = &self.env {
             command.env_clear();
             command.envs(undecodable_env());

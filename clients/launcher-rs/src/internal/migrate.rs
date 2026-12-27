@@ -6,6 +6,7 @@
 //! waits for a start in a terminal, so that CI is never blocked.
 
 mod env_file;
+mod python_checkpoint;
 mod telemetry;
 #[cfg(test)]
 mod tests;
@@ -23,7 +24,8 @@ use super::ui::{self, Question};
 
 const ACK_FILE_NAME: &str = ".migrations.json";
 
-type Confirm<'a> = &'a mut dyn FnMut(&Question<'_>) -> bool;
+/// Asks, and gives nothing when the question was aborted.
+type Confirm<'a> = &'a mut dyn FnMut(&Question<'_>) -> Option<bool>;
 
 /// What every step can read and change.
 struct Ctx<'a> {
@@ -106,6 +108,10 @@ fn registry() -> Vec<Step> {
             env_file::apply_neutralize_stock_local_placeholders,
         ),
         step(
+            python_checkpoint::MIGRATED_ID,
+            python_checkpoint::apply_consent,
+        ),
+        step(
             "telemetry-consent-hold",
             telemetry::hold_telemetry_until_reconsent,
         ),
@@ -120,7 +126,7 @@ fn registry() -> Vec<Step> {
 /// what the steps changed.
 pub fn run_all(env: &mut Env) {
     let is_tty = std::io::stdin().is_terminal();
-    run_all_with(env, is_tty, &mut |question| question.ask());
+    run_all_with(env, is_tty, &mut |question| question.answer());
 }
 
 fn run_all_with(env: &mut Env, is_tty: bool, confirm: Confirm<'_>) {

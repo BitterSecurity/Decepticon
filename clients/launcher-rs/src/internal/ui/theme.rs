@@ -149,8 +149,13 @@ impl Question<'_> {
     /// Asks with "no" selected. A prompt that fails or is aborted is a "no",
     /// because the user agreed to nothing.
     pub fn ask(&self) -> bool {
+        self.answer().unwrap_or(false)
+    }
+
+    /// The same, but nothing for a prompt that fails or is aborted.
+    pub fn answer(&self) -> Option<bool> {
         let answer = Value::new(false);
-        run_field(self.field(&answer)).is_ok() && answer.get()
+        run_field(self.field(&answer)).ok().map(|()| answer.get())
     }
 
     pub fn field(&self, answer: &Value<bool>) -> Confirm {

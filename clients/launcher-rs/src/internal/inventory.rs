@@ -7,10 +7,8 @@
 
 use std::time::Duration;
 
-use tokio::runtime::Runtime;
-use tokio_postgres::{Client, NoTls};
-
-use super::platform::go::{Context, Error, Result, quote};
+use super::platform::go::{Context, Result, quote};
+use super::postgres::{Connection, failure};
 
 const PING_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -37,11 +35,6 @@ pub struct Store {
     connection: Option<Connection>,
 }
 
-struct Connection {
-    runtime: Runtime,
-    client: Client,
-}
-
 /// The connection string for the stack's Postgres, which Compose publishes on
 /// the loopback address.
 pub fn dsn(host: &str, port: u16, user: &str, password: &str, database: &str) -> String {
@@ -57,59 +50,14 @@ pub fn open(ctx: &Context, dsn: &str) -> Result<Store> {
     let config: tokio_postgres::Config = dsn
         .parse()
         .map_err(|err| failure(&err).wrap("parse inventory dsn"))?;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|err| Error::new(err.to_string()).wrap("connect inventory"))?;
-    let connect = async {
-        let (client, connection) = config.connect(NoTls).await?;
-        // The error of a lost connection also reaches the next query.
-        tokio::spawn(async move {
-            let _ = connection.await;
-        });
-        client.simple_query("").await?;
-        Ok(client)
-    };
-    let client = wait(&runtime, &ctx.with_timeout(PING_TIMEOUT), connect)
+    let connection = Connection::open(&ctx.with_timeout(PING_TIMEOUT), &config)
         .map_err(|err| err.wrap("ping inventory"))?;
-    let connection = Connection { runtime, client };
     connection
         .wait(ctx, connection.client.execute(SCHEMA, &[]))
         .map_err(|err| err.wrap("ensure inventory schema"))?;
     Ok(Store {
         connection: Some(connection),
     })
-}
-
-fn failure(err: &tokio_postgres::Error) -> Error {
-    match std::error::Error::source(err) {
-        Some(cause) => Error::new(format!("{err}: {cause}")),
-        None => Error::new(err.to_string()),
-    }
-}
-
-fn wait<T>(
-    runtime: &Runtime,
-    ctx: &Context,
-    work: impl Future<Output = std::result::Result<T, tokio_postgres::Error>>,
-) -> Result<T> {
-    runtime.block_on(async {
-        tokio::select! {
-            biased;
-            err = ctx.done() => Err(err),
-            result = work => result.map_err(|err| failure(&err)),
-        }
-    })
-}
-
-impl Connection {
-    fn wait<T>(
-        &self,
-        ctx: &Context,
-        work: impl Future<Output = std::result::Result<T, tokio_postgres::Error>>,
-    ) -> Result<T> {
-        wait(&self.runtime, ctx, work)
-    }
 }
 
 impl Store {

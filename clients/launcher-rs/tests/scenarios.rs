@@ -271,8 +271,11 @@ fn run(setup: Setup) -> Outcome {
         .spawn()
         .unwrap();
     let moved = format!("decepticon-remove-{}", child.id());
+    // Not within a longer number or key, which may hold the same digits.
+    let port_shown = Regex::new(&format!(r"\b{}\b", regex::escape(&port))).unwrap();
     let hide = |text: &str| {
-        let text = text.replace(name, "$ROOT").replace(&port, "$PORT");
+        let text = text.replace(name, "$ROOT");
+        let text = port_shown.replace_all(&text, "$$PORT").into_owned();
         let text = VARYING.iter().fold(text, |text, (pattern, name)| {
             pattern.replace_all(&text, *name).into_owned()
         });

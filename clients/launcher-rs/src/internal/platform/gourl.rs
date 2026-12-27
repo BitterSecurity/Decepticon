@@ -76,6 +76,15 @@ impl GoUrl {
     }
 }
 
+impl UserInfo {
+    pub fn new(name: &str, password: &str) -> Self {
+        Self {
+            name: name.into(),
+            password: Some(password.into()),
+        }
+    }
+}
+
 impl GoUrl {
     /// Reads the part between `//` and the path, and returns the path.
     fn take_authority<'a>(&mut self, rest: &'a str) -> Result<&'a str, String> {

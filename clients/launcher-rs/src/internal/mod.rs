@@ -10,6 +10,7 @@ pub mod inventory;
 pub mod migrate;
 pub mod openshell;
 pub mod platform;
+pub mod postgres;
 pub mod runtime;
 pub mod starprompt;
 pub mod ui;
