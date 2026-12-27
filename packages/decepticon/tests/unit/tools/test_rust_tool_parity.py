@@ -20,6 +20,8 @@ from typing import Any
 
 import pytest
 
+from tests.rust_fixtures import read_fixture, write_fixture
+
 _FIXTURES = Path(__file__).resolve().parents[5] / "runtime/quantum-agent/fixtures/parity"
 _FILES = sorted(_FIXTURES.glob("*.json"))
 _TIME_KEYS = {
@@ -31,10 +33,6 @@ _TIME_KEYS = {
     "timestamp",
     "updated_at",
 }
-
-
-def _load(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _tools(recorded: dict[str, Any]) -> dict[str, Any]:
@@ -116,7 +114,7 @@ def _spec(tool: Any) -> dict[str, Any]:
 
 @pytest.mark.parametrize("path", _FILES, ids=lambda path: path.stem)
 def test_recorded_specs_are_current(path: Path) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     tools = _tools(recorded)
     assert {case["tool"] for case in recorded["cases"]} == set(tools)
     assert recorded["specs"] == {name: _spec(tool) for name, tool in tools.items()}
@@ -127,27 +125,27 @@ def test_recorded_specs_are_current(path: Path) -> None:
     [
         pytest.param(path, index, id=f"{path.stem}: {case['tool']}: {case['name']}")
         for path in _FILES
-        for index, case in enumerate(_load(path)["cases"])
+        for index, case in enumerate(read_fixture(path)["cases"])
     ],
 )
 def test_python_tool_still_gives_the_recorded_result(
     path: Path, index: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     case = recorded["cases"][index]
     monkeypatch.setenv("DECEPTICON_WORKSPACE_PATH", str(tmp_path))
     assert _run(_tools(recorded)[case["tool"]], case, tmp_path) == case["expected"]
 
 
 def _record(path: Path) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     tools = _tools(recorded)
     for case in recorded["cases"]:
         with tempfile.TemporaryDirectory() as workspace:
             os.environ["DECEPTICON_WORKSPACE_PATH"] = workspace
             case["expected"] = _run(tools[case["tool"]], case, Path(workspace))
     recorded["specs"] = {name: _spec(tool) for name, tool in tools.items()}
-    path.write_text(json.dumps(recorded, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_fixture(path, recorded)
 
 
 if __name__ == "__main__":

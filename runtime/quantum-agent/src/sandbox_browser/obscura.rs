@@ -24,8 +24,9 @@ use uuid::Uuid;
 use super::actions::{timeout, tool_call};
 use super::contract::{ACTIONS, Artifact, Outcome, Request};
 use super::{Fault, invalid_request};
-use crate::python_json::{dumps_ascii, loads, loads_bytes, prefix, text};
+use crate::python_json::{dumps_ascii, loads, loads_bytes};
 use crate::python_tool::{now_seconds, truthy, type_name};
+use crate::python_value::text;
 use crate::sandbox_server::decode_base64_lenient;
 use crate::sandbox_server::process::{
     close_other_files, return_code, start_new_session, utf8_locale,
@@ -557,9 +558,8 @@ fn rpc_result(reply: Value) -> Result<Map<String, Value>, Fault> {
         return Err(protocol_error("obscura mcp returned a non-object"));
     };
     if let Some(error) = reply.get("error").filter(|error| truthy(error)) {
-        let shown = prefix(&json!(dumps_ascii(error)), 2000)
-            .map_err(|error| crash(format!("{error:?}")))?;
-        return Err(protocol_error(text(&shown)));
+        let shown: String = dumps_ascii(error).chars().take(2000).collect();
+        return Err(protocol_error(shown));
     }
     Ok(match reply.remove("result") {
         Some(Value::Object(result)) => result,

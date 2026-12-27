@@ -391,7 +391,7 @@
       "X-Ollama": "1",
       "Server": "Gradio"
      },
-     "body": "k=sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\r\nsk-proj-b1b1b1b1b1b1b1b1b1b1b1b1 AKIAQQQQQQQQQQQQQQQQ"
+     "body": "k=sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\r\nsk-proj-b1b1b1b1b1b1b1b1b1b1b1b1 AKIA<cut>QQQQQQQQQQQQQQQQ"
     },
     "GET http://10.0.0.1:11434/api/tags": {
      "body": "{}"
@@ -3270,7 +3270,7 @@
    "tool": "ai_key_scan",
    "name": "every key",
    "args": {
-    "content": "sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1\nsk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\nAKIAQQQQQQQQQQQQQQQQ\nco-cccccccccccccccccccccccccccccccccccccccc\nhf_hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh\ngsk_gggggggggggggggggggggggggggggggggggggggggggggggggggg\nxai-xxxxxxxxxxxxxxxxxxxx\npplx-pppppppppppppppppppppppppppppppppppppppppppppppp\nr8_rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    "content": "sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1\nsk-ant-a0a0a0a0a0a0a0a0a0a0a0a0\nAKIA<cut>QQQQQQQQQQQQQQQQ\nco-cccccccccccccccccccccccccccccccccccccccc\nhf_<cut>hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh\ngsk_gggggggggggggggggggggggggggggggggggggggggggggggggggg\nxai-xxxxxxxxxxxxxxxxxxxx\npplx-pppppppppppppppppppppppppppppppppppppppppppppppp\nr8_rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
    },
    "expected": {
     "output": {
@@ -3332,7 +3332,7 @@
    "tool": "ai_key_scan",
    "name": "every key on one line",
    "args": {
-    "content": "sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1 sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0 AKIAQQQQQQQQQQQQQQQQ co-cccccccccccccccccccccccccccccccccccccccc hf_hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh gsk_gggggggggggggggggggggggggggggggggggggggggggggggggggg xai-xxxxxxxxxxxxxxxxxxxx pplx-pppppppppppppppppppppppppppppppppppppppppppppppp r8_rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1"
+    "content": "sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1 sk-ant-a0a0a0a0a0a0a0a0a0a0a0a0 AKIA<cut>QQQQQQQQQQQQQQQQ co-cccccccccccccccccccccccccccccccccccccccc hf_<cut>hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh gsk_gggggggggggggggggggggggggggggggggggggggggggggggggggg xai-xxxxxxxxxxxxxxxxxxxx pplx-pppppppppppppppppppppppppppppppppppppppppppppppp r8_rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr sk-proj-b1b1b1b1b1b1b1b1b1b1b1b1"
    },
    "expected": {
     "output": {
@@ -3406,7 +3406,7 @@
    "tool": "ai_key_scan",
    "name": "aws without context",
    "args": {
-    "content": "AKIAQQQQQQQQQQQQQQQQ zzz"
+    "content": "AKIA<cut>QQQQQQQQQQQQQQQQ zzz"
    },
    "expected": {
     "output": {
@@ -3419,7 +3419,7 @@
    "tool": "ai_key_scan",
    "name": "aws with context",
    "args": {
-    "content": "AKIAQQQQQQQQQQQQQQQQ Bedrock"
+    "content": "AKIA<cut>QQQQQQQQQQQQQQQQ Bedrock"
    },
    "expected": {
     "output": {
@@ -3439,7 +3439,7 @@
    "tool": "ai_key_scan",
    "name": "aws context far away",
    "args": {
-    "content": "AKIAQQQQQQQQQQQQQQQQ                                                                                                                                                                                                         ml"
+    "content": "AKIA<cut>QQQQQQQQQQQQQQQQ                                                                                                                                                                                                         ml"
    },
    "expected": {
     "output": {
@@ -3452,7 +3452,7 @@
    "tool": "ai_key_scan",
    "name": "aws context at the edge",
    "args": {
-    "content": "AKIAQQQQQQQQQQQQQQQQ                                                                                                                                                                                                      ml"
+    "content": "AKIA<cut>QQQQQQQQQQQQQQQQ                                                                                                                                                                                                      ml"
    },
    "expected": {
     "output": {
@@ -3472,7 +3472,7 @@
    "tool": "ai_key_scan",
    "name": "aws context of another line",
    "args": {
-    "content": "aizzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\nAKIAQQQQQQQQQQQQQQQQ"
+    "content": "aizzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\nAKIA<cut>QQQQQQQQQQQQQQQQ"
    },
    "expected": {
     "output": {
@@ -3492,7 +3492,7 @@
    "tool": "ai_key_scan",
    "name": "aws context after a long first line",
    "args": {
-    "content": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééml\nééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééAKIAQQQQQQQQQQQQQQQQ"
+    "content": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééml\nééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééAKIA<cut>QQQQQQQQQQQQQQQQ"
    },
    "expected": {
     "output": {
@@ -3512,7 +3512,7 @@
    "tool": "ai_key_scan",
    "name": "aws dotted capital",
    "args": {
-    "content": "AKIAQQQQQQQQQQQQQQQQ AİML"
+    "content": "AKIA<cut>QQQQQQQQQQQQQQQQ AİML"
    },
    "expected": {
     "output": {
@@ -3532,7 +3532,7 @@
    "tool": "ai_key_scan",
    "name": "aws dotted capital only",
    "args": {
-    "content": "AKIAQQQQQQQQQQQQQQQQ Aİ"
+    "content": "AKIA<cut>QQQQQQQQQQQQQQQQ Aİ"
    },
    "expected": {
     "output": {

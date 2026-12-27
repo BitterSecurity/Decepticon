@@ -151,7 +151,7 @@ pub(crate) fn fixture(group: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("fixtures/parity-units")
         .join(format!("{group}.json"));
-    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    crate::python_tool::parity::read_fixture(&std::fs::read_to_string(path).unwrap())
 }
 
 pub(crate) fn replace(value: &Value, from: &str, to: &str) -> Value {

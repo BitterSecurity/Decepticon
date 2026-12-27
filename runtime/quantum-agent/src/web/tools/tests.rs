@@ -69,10 +69,10 @@ fn describe_token(token: &str) -> Result<String, Fail> {
 /// compares the reply byte for byte, and the text of every exception.
 #[test]
 fn offline_web_tools_print_the_recorded_text() {
-    let cases: Vec<Value> =
-        serde_json::from_str(include_str!("../../../fixtures/parity-units/web_text.json")).unwrap();
+    let recorded =
+        parity::read_fixture(include_str!("../../../fixtures/parity-units/web_text.json"));
     let mut wrong = Vec::new();
-    for case in cases {
+    for case in recorded.as_array().unwrap() {
         let tool = case["tool"].as_str().unwrap();
         let args = case["args"].as_object().unwrap();
         let reply = match tool {

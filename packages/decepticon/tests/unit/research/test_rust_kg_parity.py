@@ -33,6 +33,7 @@ from decepticon_core.utils.engagement_scope import (
     reset_active_engagement,
     set_active_engagement,
 )
+from tests.rust_fixtures import read_fixture, write_fixture
 
 _FIXTURES = Path(__file__).resolve().parents[5] / "runtime/quantum-agent/fixtures/parity-units"
 _FILES = sorted(_FIXTURES.glob("kg_*.json"))
@@ -153,13 +154,11 @@ def _written(driver: _Driver, engagements: list[str], cypher: dict[str, str]) ->
     for index, transaction in enumerate(driver.transactions):
         for statement, params in transaction:
             group = "nodes" if "rows" in params else "edges"
-            assert (group == "nodes", type(params.pop("now"))) == (
-                index == 0,
-                int if index == 0 else float,
-            )
+            now, author = params.pop("now"), params.pop("created_by")
+            episode = params.pop("source_episode_id" if group == "nodes" else "sep")
             engagements.append(params.pop("engagement"))
-            assert params.pop("created_by") == "legacy_shim"
-            assert params.pop("source_episode_id" if group == "nodes" else "sep") == "legacy"
+            assert (group == "nodes", type(now)) == (index == 0, int if index == 0 else float)
+            assert (author, episode) == ("legacy_shim", "legacy")
             found = re.search(r"MERGE \(n:(\w+) |-\[r:(\w+) ", statement)
             assert found is not None
             kind = found[1] or found[2]
@@ -279,10 +278,6 @@ def _spec(tool: Any) -> dict[str, Any]:
     }
 
 
-def _load(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def _specs(recorded: dict[str, Any]) -> dict[str, Any]:
     names = dict.fromkeys(case["tool"] for case in recorded["cases"])
     return {name: _spec(_tool(name)) for name in names}
@@ -290,7 +285,7 @@ def _specs(recorded: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.mark.parametrize("path", _FILES, ids=lambda path: path.stem)
 def test_recorded_specs_are_current(path: Path) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     assert recorded["specs"] == _specs(recorded)
 
 
@@ -299,13 +294,13 @@ def test_recorded_specs_are_current(path: Path) -> None:
     [
         pytest.param(path, index, id=f"{path.stem}: {case['tool']}: {case['name']}")
         for path in _FILES
-        for index, case in enumerate(_load(path)["cases"])
+        for index, case in enumerate(read_fixture(path)["cases"])
     ],
 )
 def test_python_tool_still_gives_the_recorded_result(
     path: Path, index: int, tmp_path: Path
 ) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     case = recorded["cases"][index]
     assert _run(case, tmp_path, dict(recorded["cypher"])) == case["expected"]
 
@@ -354,27 +349,27 @@ def _unit(group: str, case: dict[str, Any], workspace: Path) -> dict[str, Any]:
 
 @pytest.mark.parametrize("group", _UNITS)
 def test_shared_python_behaviour_is_current(group: str, tmp_path: Path) -> None:
-    for case in _load(_FIXTURES / "python_values.json")[group]:
+    for case in read_fixture(_FIXTURES / "python_values.json")[group]:
         assert _unit(group, case, tmp_path) == case["expected"]
 
 
 def _record_units(path: Path) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     with tempfile.TemporaryDirectory() as workspace:
         for group in _UNITS:
             for case in recorded[group]:
                 case["expected"] = _unit(group, case, Path(workspace))
-    path.write_text(json.dumps(recorded, indent=1) + "\n", encoding="utf-8")
+    write_fixture(path, recorded, ensure_ascii=True)
 
 
 def _record(path: Path) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     recorded["cypher"] = {}
     for case in recorded["cases"]:
         with tempfile.TemporaryDirectory() as workspace:
             case["expected"] = _run(case, Path(workspace), recorded["cypher"])
     recorded["specs"] = _specs(recorded)
-    path.write_text(json.dumps(recorded, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_fixture(path, recorded)
 
 
 if __name__ == "__main__":

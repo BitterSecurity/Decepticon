@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use indexmap::IndexSet;
 use ratatui::backend::{Backend, ClearType, WindowSize};
-use ratatui::buffer::{Buffer, Cell};
+use ratatui::buffer::{Buffer, Cell, CellDiffOption};
 use ratatui::layout::{Position, Rect, Size};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::widgets::Widget;
@@ -135,7 +135,7 @@ impl Widget for FrameWidget<'_> {
                 target.set_style(style(&cell.styles, self.links));
                 if cell.text.is_empty() {
                     // The wide character before it covers this column.
-                    target.set_skip(true);
+                    target.set_diff_option(CellDiffOption::Skip);
                 } else {
                     target.set_symbol(&cell.text);
                 }
@@ -181,6 +181,8 @@ impl Changes {
 const LINK_END: &str = "\x1b]8;;\x07";
 
 impl Backend for Changes {
+    type Error = io::Error;
+
     fn draw<'a, I>(&mut self, content: I) -> io::Result<()>
     where
         I: Iterator<Item = (u16, u16, &'a Cell)>,

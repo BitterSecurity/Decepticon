@@ -222,20 +222,9 @@ pub(crate) fn expected(case: &Value) -> String {
     }
 }
 
-/// Reads recorded calls. Fake tokens that a secret scanner takes for real ones
-/// are placeholders in the files; `test_rust_recon_parity.py` has the same list.
-fn load(fixture: &str) -> Value {
-    let stripe = format!("sk_{}_{}", "test", "4e".repeat(12));
-    let digitalocean = format!("dop_{}_{}", "v1", "d0".repeat(32));
-    let text = fixture
-        .replace("<fake-stripe-test-key>", &stripe)
-        .replace("<fake-digitalocean-token>", &digitalocean);
-    serde_json::from_str(&text).unwrap()
-}
-
 /// Checks the specs and replays every recorded call of `tools`.
 pub(crate) async fn assert_tools_match(fixture: &str, tools: &[ToolRef], body: ProbeBody) {
-    let recorded = load(fixture);
+    let recorded = parity::read_fixture(fixture);
     parity::assert_specs_match(&recorded, tools);
     let cases = recorded["cases"].as_array().unwrap();
     for tool in tools.iter().map(|tool| tool.name()) {
@@ -264,7 +253,7 @@ pub(crate) async fn assert_tools_match(fixture: &str, tools: &[ToolRef], body: P
 
 /// Runs `check` on the arguments and result of each recorded `unit` call.
 pub(crate) fn each_unit(fixture: &str, unit: &str, check: impl Fn(&[Value], &Value)) {
-    let recorded = load(fixture);
+    let recorded = parity::read_fixture(fixture);
     let calls = recorded["units"][unit].as_array().unwrap();
     assert!(!calls.is_empty());
     for call in calls {

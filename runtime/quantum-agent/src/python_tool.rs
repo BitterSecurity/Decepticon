@@ -254,8 +254,14 @@ pub(crate) mod parity {
     }
 
     /// Checks the specs and replays every case that `fixture` has for `tools`.
+    /// Reads recorded calls. `tests/rust_fixtures.py` splits fake tokens in
+    /// them, so that secret scanners do not take them for real ones.
+    pub(crate) fn read_fixture(text: &str) -> Value {
+        serde_json::from_str(&text.replace("<cut>", "")).unwrap()
+    }
+
     pub(crate) fn assert_matches(fixture: &str, tools: &[ToolRef], body: ToolBody) {
-        let recorded: Value = serde_json::from_str(fixture).unwrap();
+        let recorded = read_fixture(fixture);
         assert_specs_match(&recorded, tools);
         for tool in tools.iter().map(|tool| tool.name()) {
             let cases: Vec<_> = recorded["cases"]

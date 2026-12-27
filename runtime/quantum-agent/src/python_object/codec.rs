@@ -302,11 +302,16 @@ struct Style {
 
 /// Python `json.dumps(value, indent=2, ensure_ascii=False)`.
 pub(crate) fn pretty(value: &Py) -> String {
+    indented(value, false)
+}
+
+/// Python `json.dumps(value, indent=2, ensure_ascii=ensure_ascii)`.
+pub(crate) fn indented(value: &Py, ensure_ascii: bool) -> String {
     dump(
         value,
         Style {
             layout: Layout::Indented,
-            ensure_ascii: false,
+            ensure_ascii,
             sort_keys: false,
         },
     )

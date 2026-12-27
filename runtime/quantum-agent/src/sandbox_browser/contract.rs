@@ -5,7 +5,8 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::{Fault, invalid_request};
-use crate::python_json::{loads_bytes, str_repr};
+use crate::python_json::loads_bytes;
+use crate::python_value::python_repr_str as str_repr;
 
 pub(super) const MAX_REQUEST_BYTES: usize = 256 * 1024;
 const MAX_TEXT_CHARS: usize = 40_000;

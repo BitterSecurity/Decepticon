@@ -789,7 +789,7 @@
    "tool": "user_data_secrets",
    "name": "every kind",
    "args": {
-    "text": "key=AKIAIOSFODNN7EXAMPLE\nsecret wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n-----BEGIN RSA PRIVATE KEY-----\n-----BEGIN PRIVATE KEY-----\ntok ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxoxb-synthetic-token\npassword: hunter22\nPASSWD=abcdef\npwd = 'quoted'"
+    "text": "key=AKIA<cut>IOSFODNN7EXAMPLE\nsecret wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n-----BEGIN RSA PRIVATE KEY-----\n-----BEGIN PRIVATE KEY-----\ntok ghp_<cut>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxoxb-<cut>synthetic-token\npassword: hunter22\nPASSWD=abcdef\npwd = 'quoted'"
    },
    "files": {},
    "expected": {
@@ -798,7 +798,7 @@
      "hits": [
       {
        "kind": "aws_access_key",
-       "snippet": "AKIAIOSFODNN7EXAMPLE"
+       "snippet": "AKIA<cut>IOSFODNN7EXAMPLE"
       },
       {
        "kind": "aws_secret_key",
@@ -814,11 +814,11 @@
       },
       {
        "kind": "github_token",
-       "snippet": "ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+       "snippet": "ghp_<cut>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
       },
       {
        "kind": "slack_token",
-       "snippet": "xoxb-synthetic-token"
+       "snippet": "xoxb-<cut>synthetic-token"
       },
       {
        "kind": "password_literal",

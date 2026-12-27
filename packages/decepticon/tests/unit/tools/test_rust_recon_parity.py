@@ -35,16 +35,11 @@ from decepticon.tools.research import (
 from decepticon.tools.research._roe_gate import load_roe_rules
 from decepticon_core.types.kg import Edge, EdgeKind, KnowledgeGraph, Node, NodeKind
 from decepticon_core.types.roe import MachineEnforcement, evaluate_target
+from tests.rust_fixtures import read_fixture, write_fixture
 from tests.unit.tools.test_rust_tool_parity import _spec, _tools
 
 _FIXTURES = Path(__file__).resolve().parents[5] / "runtime/quantum-agent/fixtures/parity-units"
 _FILES = sorted(_FIXTURES.glob("recon_*.json"))
-#: Fake tokens that a secret scanner takes for real ones, so the recorded files
-#: hold a placeholder instead. ``recon_replay.rs`` has the same list.
-_FAKES = {
-    "<fake-digitalocean-token>": "dop_" + "v1_" + "d0" * 32,
-    "<fake-stripe-test-key>": "sk_" + "test_" + "4e" * 12,
-}
 _NOW = datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc)
 _ENV = (
     "DECEPTICON_PLAN_DIR",
@@ -59,13 +54,6 @@ _ENV = (
 _CLIENT_HEADERS = {"host", "accept-encoding", "connection", "content-length"}
 _REAL_CLIENT = httpx.AsyncClient
 _REAL_RUN = subprocess.run
-
-
-def _load(path: Path) -> dict[str, Any]:
-    text = path.read_text(encoding="utf-8")
-    for placeholder, token in _FAKES.items():
-        text = text.replace(placeholder, token)
-    return json.loads(text)
 
 
 def _write_files(root: Path, files: dict[str, str | None]) -> None:
@@ -318,7 +306,7 @@ def _case_ids() -> list[Any]:
     return [
         pytest.param(path, index, id=f"{path.stem}: {case['tool']}: {case['name']}")
         for path in _FILES
-        for index, case in enumerate(_load(path).get("cases", []))
+        for index, case in enumerate(read_fixture(path).get("cases", []))
     ]
 
 
@@ -326,13 +314,13 @@ def _unit_ids() -> list[Any]:
     return [
         pytest.param(path, name, id=f"{path.stem}: {name}")
         for path in _FILES
-        for name in _load(path).get("units", {})
+        for name in read_fixture(path).get("units", {})
     ]
 
 
 @pytest.mark.parametrize("path", _FILES, ids=lambda path: path.stem)
 def test_recorded_specs_are_current(path: Path) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     if "cases" in recorded:
         tools = _tools(recorded)
         assert recorded["specs"] == {name: _spec(tool) for name, tool in tools.items()}
@@ -342,7 +330,7 @@ def test_recorded_specs_are_current(path: Path) -> None:
 def test_python_tool_still_gives_the_recorded_result(
     path: Path, index: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     case = recorded["cases"][index]
     actual = _run(_tools(recorded)[case["tool"]], case, tmp_path, monkeypatch)
     results = ("expected", "requests", "graph_after")
@@ -351,12 +339,12 @@ def test_python_tool_still_gives_the_recorded_result(
 
 @pytest.mark.parametrize(("path", "name"), _unit_ids())
 def test_python_function_still_gives_the_recorded_result(path: Path, name: str) -> None:
-    for call in _load(path)["units"][name]:
+    for call in read_fixture(path)["units"][name]:
         assert _run_unit(name, call["args"]) == call["expected"], call["args"]
 
 
 def _record(path: Path) -> None:
-    recorded = _load(path)
+    recorded = read_fixture(path)
     for name, calls in recorded.get("units", {}).items():
         for call in calls:
             call["expected"] = _run_unit(name, call["args"])
@@ -368,10 +356,7 @@ def _record(path: Path) -> None:
             with tempfile.TemporaryDirectory() as root, pytest.MonkeyPatch.context() as patch:
                 case.update(_run(tools[case["tool"]], case, Path(root), patch))
         recorded["specs"] = {name: _spec(tool) for name, tool in tools.items()}
-    text = json.dumps(recorded, indent=1, ensure_ascii=False) + "\n"
-    for placeholder, token in _FAKES.items():
-        text = text.replace(token, placeholder)
-    path.write_text(text, encoding="utf-8")
+    write_fixture(path, recorded)
 
 
 if __name__ == "__main__":

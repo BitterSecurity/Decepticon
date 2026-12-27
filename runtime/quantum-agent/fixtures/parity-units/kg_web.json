@@ -79,7 +79,7 @@
    "tool": "kg_analyze_jwt",
    "name": "alg none",
    "args": {
-    "token": "eyJhbGciOiAibm9uZSJ9.eyJzdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln",
+    "token": "eyJ<cut>hbGciOiAibm9uZSJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln",
     "source": "https://App.example.test:8443/login"
    },
    "files": {},
@@ -169,7 +169,7 @@
    "tool": "kg_analyze_jwt",
    "name": "clean",
    "args": {
-    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
+    "token": "eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
    },
    "files": {},
    "expected": {
@@ -188,7 +188,7 @@
    "tool": "kg_analyze_jwt",
    "name": "every header finding",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "ctx"
    },
    "files": {},
@@ -344,7 +344,7 @@
    "tool": "kg_analyze_jwt",
    "name": "source https://App.example.test:8443/login",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "https://App.example.test:8443/login"
    },
    "files": {},
@@ -503,7 +503,7 @@
    "tool": "kg_analyze_jwt",
    "name": "source //no.scheme/x",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "//no.scheme/x"
    },
    "files": {},
@@ -659,7 +659,7 @@
    "tool": "kg_analyze_jwt",
    "name": "source plain context",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "plain context"
    },
    "files": {},
@@ -815,7 +815,7 @@
    "tool": "kg_analyze_jwt",
    "name": "source http://h.example.test",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "http://h.example.test"
    },
    "files": {},
@@ -974,7 +974,7 @@
    "tool": "kg_analyze_jwt",
    "name": "source mailto:x",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "mailto:x"
    },
    "files": {},
@@ -1130,7 +1130,7 @@
    "tool": "kg_analyze_jwt",
    "name": "source http://[::1]:80/",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "http://[::1]:80/"
    },
    "files": {},
@@ -1289,7 +1289,7 @@
    "tool": "kg_analyze_jwt",
    "name": "source http://u:p@h.example.test/",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "http://u:p@h.example.test/"
    },
    "files": {},
@@ -1603,7 +1603,7 @@
    "tool": "kg_analyze_jwt",
    "name": "surrounding space is hashed",
    "args": {
-    "token": "  eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln\n"
+    "token": "  eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln\n"
    },
    "files": {},
    "expected": {
@@ -1640,7 +1640,7 @@
    "tool": "kg_analyze_jwt",
    "name": "expiry is text",
    "args": {
-    "token": "e30.eyJleHAiOiAieCJ9.c2ln"
+    "token": "e30.eyJ<cut>leHAiOiAieCJ9.c2ln"
    },
    "files": {},
    "expected": {
@@ -1658,7 +1658,7 @@
    "tool": "kg_analyze_jwt",
    "name": "header values of odd types",
    "args": {
-    "token": "eyJhbGciOiBudWxsLCAia2lkIjogNSwgImprdSI6IFsiYSJdfQ.eyJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
+    "token": "eyJ<cut>hbGciOiBudWxsLCAia2lkIjogNSwgImprdSI6IFsiYSJdfQ.eyJ<cut>leHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
    },
    "files": {},
    "expected": {
@@ -1717,7 +1717,7 @@
    "tool": "kg_analyze_jwt",
    "name": "bad port",
    "args": {
-    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "token": "eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
     "source": "http://h:x/"
    },
    "files": {},
@@ -1738,7 +1738,7 @@
    "tool": "kg_analyze_jwt",
    "name": "port out of range",
    "args": {
-    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "token": "eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
     "source": "http://h:70000/"
    },
    "files": {},
@@ -1759,7 +1759,7 @@
    "tool": "kg_analyze_jwt",
    "name": "bad address",
    "args": {
-    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "token": "eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
     "source": "http://[::1/"
    },
    "files": {},
@@ -1780,7 +1780,7 @@
    "tool": "kg_analyze_jwt",
    "name": "seeded",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "https://App.example.test:8443/login"
    },
    "files": {},
@@ -2026,7 +2026,7 @@
    "tool": "kg_analyze_jwt",
    "name": "backend not configured",
    "args": {
-    "token": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
+    "token": "eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln"
    },
    "files": {},
    "backend": [
@@ -3373,12 +3373,12 @@
    "name": "jwt",
    "args": {
     "name": "session",
-    "value": "eyJhbGciOiAibm9uZSJ9.eyJzdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln",
+    "value": "eyJ<cut>hbGciOiAibm9uZSJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln",
     "source": "https://App.example.test:8443/login"
    },
    "files": {},
    "expected": {
-    "reply": "{\n  \"analysis\": {\n    \"name\": \"session\",\n    \"value\": \"eyJhbGciOiAibm9uZSJ9.eyJzdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln\",\n    \"framework\": \"Flask\",\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"none\"\n      },\n      \"body\": {\n        \"sub\": \"u\",\n        \"exp\": 1,\n        \"role\": \"é\"\n      }\n    },\n    \"shannon_entropy\": 4.732,\n    \"char_classes\": {\n      \"lower\": 38,\n      \"upper\": 35,\n      \"digit\": 5,\n      \"base64\": 0,\n      \"hex\": 27,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"72367fa3301fc937\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    },\n    {\n      \"id\": \"009edd915fafa2c2\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"12e65ca54e7e9084\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"e1b415b67c3d48d4\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 4,\n    \"node.Secret\": 1,\n    \"edge.HAS_VULN\": 4,\n    \"edge.LEAKS\": 1\n  }\n}",
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"session\",\n    \"value\": \"eyJ<cut>hbGciOiAibm9uZSJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiAxLCAicm9sZSI6ICJcdTAwZTkifQ.c2ln\",\n    \"framework\": \"Flask\",\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"none\"\n      },\n      \"body\": {\n        \"sub\": \"u\",\n        \"exp\": 1,\n        \"role\": \"é\"\n      }\n    },\n    \"shannon_entropy\": 4.732,\n    \"char_classes\": {\n      \"lower\": 38,\n      \"upper\": 35,\n      \"digit\": 5,\n      \"base64\": 0,\n      \"hex\": 27,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"72367fa3301fc937\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    },\n    {\n      \"id\": \"009edd915fafa2c2\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"12e65ca54e7e9084\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"e1b415b67c3d48d4\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 6,\n    \"edges\": 5,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 4,\n    \"node.Secret\": 1,\n    \"edge.HAS_VULN\": 4,\n    \"edge.LEAKS\": 1\n  }\n}",
     "written": {
      "nodes": [
       {
@@ -3530,14 +3530,14 @@
    "name": "jwt without a source",
    "args": {
     "name": "s",
-    "value": "eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
+    "value": "eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln",
     "secure": true,
     "http_only": true,
     "same_site": "Strict"
    },
    "files": {},
    "expected": {
-    "reply": "{\n  \"analysis\": {\n    \"name\": \"s\",\n    \"value\": \"eyJhbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln\",\n    \"framework\": null,\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"RS256\",\n        \"typ\": \"JWT\"\n      },\n      \"body\": {\n        \"sub\": \"u\",\n        \"exp\": 4102444800\n      }\n    },\n    \"shannon_entropy\": 4.974,\n    \"char_classes\": {\n      \"lower\": 39,\n      \"upper\": 43,\n      \"digit\": 4,\n      \"base64\": 0,\n      \"hex\": 26,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"166848bdfe46f3e9\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Vulnerability\": 1,\n    \"node.Secret\": 1\n  }\n}",
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"s\",\n    \"value\": \"eyJ<cut>hbGciOiAiUlMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAidSIsICJleHAiOiA0MTAyNDQ0ODAwfQ.c2ln\",\n    \"framework\": null,\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"RS256\",\n        \"typ\": \"JWT\"\n      },\n      \"body\": {\n        \"sub\": \"u\",\n        \"exp\": 4102444800\n      }\n    },\n    \"shannon_entropy\": 4.974,\n    \"char_classes\": {\n      \"lower\": 39,\n      \"upper\": 43,\n      \"digit\": 4,\n      \"base64\": 0,\n      \"hex\": 26,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 1,\n  \"nodes\": [\n    {\n      \"id\": \"166848bdfe46f3e9\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 2,\n    \"edges\": 0,\n    \"node.Vulnerability\": 1,\n    \"node.Secret\": 1\n  }\n}",
     "written": {
      "nodes": [
       {
@@ -3827,11 +3827,11 @@
    "name": "base64 json",
    "args": {
     "name": "connect.sid",
-    "value": "eyJ1c2VyIjoiYSIsIm4iOjEuMH0="
+    "value": "eyJ<cut>1c2VyIjoiYSIsIm4iOjEuMH0="
    },
    "files": {},
    "expected": {
-    "reply": "{\n  \"analysis\": {\n    \"name\": \"connect.sid\",\n    \"value\": \"eyJ1c2VyIjoiYSIsIm4iOjEuMH0=\",\n    \"framework\": \"Express (connect)\",\n    \"format\": \"base64-json\",\n    \"decoded\": {\n      \"user\": \"a\",\n      \"n\": 1.0\n    },\n    \"shannon_entropy\": 4.423,\n    \"char_classes\": {\n      \"lower\": 12,\n      \"upper\": 11,\n      \"digit\": 4,\n      \"base64\": 1,\n      \"hex\": 7,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"cookie is base64-encoded JSON — signed-cookie candidate\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"8eaac7a258b0e0a5\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is base64-encoded JSON — signed-cookie candidate\"\n    },\n    {\n      \"id\": \"9857a86898ea4a39\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"53a910244e4c9fed\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"63ae240d9066cf38\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 0,\n    \"node.Vulnerability\": 4\n  }\n}",
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"connect.sid\",\n    \"value\": \"eyJ<cut>1c2VyIjoiYSIsIm4iOjEuMH0=\",\n    \"framework\": \"Express (connect)\",\n    \"format\": \"base64-json\",\n    \"decoded\": {\n      \"user\": \"a\",\n      \"n\": 1.0\n    },\n    \"shannon_entropy\": 4.423,\n    \"char_classes\": {\n      \"lower\": 12,\n      \"upper\": 11,\n      \"digit\": 4,\n      \"base64\": 1,\n      \"hex\": 7,\n      \"other\": 0\n    },\n    \"findings\": [\n      \"cookie is base64-encoded JSON — signed-cookie candidate\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"HttpOnly not set on a session cookie — XSS can steal it\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 4,\n  \"nodes\": [\n    {\n      \"id\": \"8eaac7a258b0e0a5\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is base64-encoded JSON — signed-cookie candidate\"\n    },\n    {\n      \"id\": \"9857a86898ea4a39\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"53a910244e4c9fed\",\n      \"severity\": \"medium\",\n      \"finding\": \"HttpOnly not set on a session cookie — XSS can steal it\"\n    },\n    {\n      \"id\": \"63ae240d9066cf38\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 4,\n    \"edges\": 0,\n    \"node.Vulnerability\": 4\n  }\n}",
     "written": {
      "nodes": [
       {
@@ -4337,7 +4337,7 @@
    "name": "seeded",
    "args": {
     "name": "a",
-    "value": "eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJpc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
+    "value": "eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19.eyJ<cut>pc3MiOiAiaSIsICJuIjogMS41ZSsyMH0.c2ln",
     "source": "https://App.example.test:8443/login"
    },
    "files": {},
@@ -4387,7 +4387,7 @@
    },
    "engagement": "acme",
    "expected": {
-    "reply": "{\n  \"analysis\": {\n    \"name\": \"a\",\n    \"value\": \"eyJhbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19...\",\n    \"framework\": null,\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"HS256\",\n        \"kid\": \"../../k\",\n        \"jku\": \"https://k.example.test/\",\n        \"x5u\": \"u\",\n        \"z\": [\n          1\n        ]\n      },\n      \"body\": {\n        \"iss\": \"i\",\n        \"n\": 1.5e+20\n      }\n    },\n    \"shannon_entropy\": 5.293,\n    \"char_classes\": {\n      \"lower\": 80,\n      \"upper\": 60,\n      \"digit\": 19,\n      \"base64\": 0,\n      \"hex\": 47,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 3,\n  \"nodes\": [\n    {\n      \"id\": \"e3f5fb54abf6fd32\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    },\n    {\n      \"id\": \"908aafa28ffea391\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"e220834478b620ba\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 7,\n    \"edges\": 5,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 3,\n    \"node.Secret\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 3,\n    \"edge.LEAKS\": 1\n  }\n}",
+    "reply": "{\n  \"analysis\": {\n    \"name\": \"a\",\n    \"value\": \"eyJ<cut>hbGciOiAiSFMyNTYiLCAia2lkIjogIi4uLy4uL2siLCAiamt1IjogImh0dHBzOi8vay5leGFtcGxlLnRlc3QvIiwgIng1dSI6ICJ1IiwgInoiOiBbMV19...\",\n    \"framework\": null,\n    \"format\": \"jwt\",\n    \"decoded\": {\n      \"header\": {\n        \"alg\": \"HS256\",\n        \"kid\": \"../../k\",\n        \"jku\": \"https://k.example.test/\",\n        \"x5u\": \"u\",\n        \"z\": [\n          1\n        ]\n      },\n      \"body\": {\n        \"iss\": \"i\",\n        \"n\": 1.5e+20\n      }\n    },\n    \"shannon_entropy\": 5.293,\n    \"char_classes\": {\n      \"lower\": 80,\n      \"upper\": 60,\n      \"digit\": 19,\n      \"base64\": 0,\n      \"hex\": 47,\n      \"other\": 2\n    },\n    \"findings\": [\n      \"cookie is a JWT — run parse_token for deep analysis\",\n      \"Secure flag not set — cookie can be sent over plain HTTP\",\n      \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    ]\n  },\n  \"ingested_vulnerabilities\": 3,\n  \"nodes\": [\n    {\n      \"id\": \"e3f5fb54abf6fd32\",\n      \"severity\": \"low\",\n      \"finding\": \"cookie is a JWT — run parse_token for deep analysis\"\n    },\n    {\n      \"id\": \"908aafa28ffea391\",\n      \"severity\": \"medium\",\n      \"finding\": \"Secure flag not set — cookie can be sent over plain HTTP\"\n    },\n    {\n      \"id\": \"e220834478b620ba\",\n      \"severity\": \"medium\",\n      \"finding\": \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n    }\n  ],\n  \"stats\": {\n    \"nodes\": 7,\n    \"edges\": 5,\n    \"node.Host\": 1,\n    \"node.Service\": 1,\n    \"node.Entrypoint\": 1,\n    \"node.Vulnerability\": 3,\n    \"node.Secret\": 1,\n    \"edge.EXPOSES\": 1,\n    \"edge.HAS_VULN\": 3,\n    \"edge.LEAKS\": 1\n  }\n}",
     "written": {
      "nodes": [
       {

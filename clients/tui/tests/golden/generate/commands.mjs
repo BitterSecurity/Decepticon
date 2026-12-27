@@ -3,7 +3,7 @@
 // they did. Copy into clients/cli after `npm run build`, then:
 // node commands.mjs <crate>/tests/fixtures/bin > commands.json
 import { createServer } from "node:http";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { findCommand, parseSlashCommand } from "./dist/commands/registry.js";

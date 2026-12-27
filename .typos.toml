@@ -184,6 +184,7 @@ extend-exclude = [
     # Tool results recorded from Python: base64, truncated and malformed input.
     "runtime/quantum-agent/fixtures/parity/**",
     "runtime/quantum-agent/fixtures/parity-units/**",
+    "runtime/quantum-agent/fixtures/cli_*.json",
     "clients/launcher-rs/tests/golden/**",
     "clients/tui/tests/golden/**",
     # Emoji short names

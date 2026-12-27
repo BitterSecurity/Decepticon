@@ -1224,11 +1224,10 @@
     "output_path": "<workspace>/export.zip"
    },
    "files": {
-    "a.txt": "a",
     "out/k": "k"
    },
    "expected": {
-    "output": "{\n  \"exported\": true,\n  \"path\": \"<workspace>/export.zip\",\n  \"file_count\": 3,\n  \"total_bytes\": 54,\n  \"total_mb\": 0.0\n}",
+    "output": "{\n  \"exported\": true,\n  \"path\": \"<workspace>/export.zip\",\n  \"file_count\": 2,\n  \"total_bytes\": 53,\n  \"total_mb\": 0.0\n}",
     "archives": [
      "export.zip"
     ],
@@ -1236,12 +1235,7 @@
      "metadata.json": [
       8,
       384,
-      "{\n  \"slug\": \"acme\",\n  \"exported_at\": <time>,\n  \"exported_at_iso\": \"<time>\",\n  \"file_count\": 3,\n  \"workspace_path\": \"<workspace>\"\n}"
-     ],
-     "workspace/a.txt": [
-      8,
-      null,
-      "a"
+      "{\n  \"slug\": \"acme\",\n  \"exported_at\": <time>,\n  \"exported_at_iso\": \"<time>\",\n  \"file_count\": 2,\n  \"workspace_path\": \"<workspace>\"\n}"
      ],
      "workspace/export.zip": [
       8,

@@ -3,14 +3,16 @@
 use std::ffi::OsString;
 use std::fmt;
 use std::os::fd::BorrowedFd;
+use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
+use quantum_agent_harness::prelude::Fail;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
 
-use crate::python_json::str_repr;
-use crate::python_text::{ReadError, universal_newlines};
+use crate::python_file::{os_fail, universal_newlines};
+use crate::python_value::python_repr_str as str_repr;
 
 /// Longest wait, so that a huge requested timeout stays a valid `Duration`.
 const MAX_WAIT_SECONDS: f64 = 1e9;
@@ -55,13 +57,13 @@ pub(crate) fn return_code(status: ExitStatus) -> i32 {
 }
 
 fn decode(bytes: &[u8]) -> String {
-    universal_newlines(String::from_utf8_lossy(bytes).into_owned())
+    universal_newlines(&String::from_utf8_lossy(bytes))
 }
 
 fn os_error(error: &std::io::Error, path: &str) -> KernelError {
-    match ReadError::new(error, path) {
-        ReadError::Os(text) => KernelError::Os(text),
-        ReadError::Other(_) => KernelError::Other("embedded null byte".into()),
+    match os_fail(error, Path::new(path)) {
+        Fail::Py(_, text) if error.raw_os_error().is_some() => KernelError::Os(text),
+        _ => KernelError::Other("embedded null byte".into()),
     }
 }
 

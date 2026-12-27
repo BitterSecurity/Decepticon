@@ -17,6 +17,7 @@ use decepticon_tui::utils::markdown;
 use decepticon_tui::viewport::{Screen, Viewport};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
+use ratatui::buffer::{Cell, CellDiffOption};
 use serde_json::{Value, json};
 
 use crate::records::{events, question, text};
@@ -192,8 +193,8 @@ fn on_test_terminal(frame: &Frame) -> String {
     let rows = cells.map(|row| {
         let text: String = row
             .iter()
-            .filter(|cell| !cell.skip)
-            .map(ratatui::buffer::Cell::symbol)
+            .filter(|cell| cell.diff_option != CellDiffOption::Skip)
+            .map(Cell::symbol)
             .collect();
         text.trim_end().to_owned()
     });

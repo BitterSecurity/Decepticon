@@ -3,7 +3,7 @@
   "tool": "jwt_parse",
   "name": "plain token",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiYWxpY2UiLCAiZXhwIjogOTk5OTk5OTk5OSwgInJvbGUiOiAidXNlciJ9.SCtuA-0FWJ6rHMMZ_-BijswCk8C5ZtM6NM4oRObaP7o"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJ<cut>zdWIiOiAiYWxpY2UiLCAiZXhwIjogOTk5OTk5OTk5OSwgInJvbGUiOiAidXNlciJ9.SCtuA-0FWJ6rHMMZ_-BijswCk8C5ZtM6NM4oRObaP7o"
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"sub\": \"alice\",\n    \"exp\": 9999999999,\n    \"role\": \"user\"\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -11,7 +11,7 @@
   "tool": "jwt_parse",
   "name": "claims reordered, extras last",
   "args": {
-   "token": "eyJ0eXAiOiAiYXQrand0IiwgInppcCI6ICJERUYiLCAiYWxnIjogIlJTMjU2In0.eyJ6IjogMSwgImp0aSI6ICJqIiwgImlhdCI6IDUsICJuYmYiOiA0LCAiZXhwIjogOTk5OTk5OTk5OSwgImF1ZCI6IFsiYSIsICJiIl0sICJzdWIiOiAicyIsICJpc3MiOiAiaSIsICJhIjogeyJuIjogbnVsbH19.ruU8KJAgXoH_mmZC8w0hmn0deAu04BaLRFZfofB-D7M"
+   "token": "eyJ<cut>0eXAiOiAiYXQrand0IiwgInppcCI6ICJERUYiLCAiYWxnIjogIlJTMjU2In0.eyJ<cut>6IjogMSwgImp0aSI6ICJqIiwgImlhdCI6IDUsICJuYmYiOiA0LCAiZXhwIjogOTk5OTk5OTk5OSwgImF1ZCI6IFsiYSIsICJiIl0sICJzdWIiOiAicyIsICJpc3MiOiAiaSIsICJhIjogeyJ<cut>uIjogbnVsbH19.ruU8KJAgXoH_mmZC8w0hmn0deAu04BaLRFZfofB-D7M"
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"at+jwt\",\n    \"zip\": \"DEF\"\n  },\n  \"claims\": {\n    \"iss\": \"i\",\n    \"sub\": \"s\",\n    \"aud\": [\n      \"a\",\n      \"b\"\n    ],\n    \"exp\": 9999999999,\n    \"nbf\": 4,\n    \"iat\": 5,\n    \"jti\": \"j\",\n    \"z\": 1,\n    \"a\": {\n      \"n\": null\n    }\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -19,7 +19,7 @@
   "tool": "jwt_parse",
   "name": "unsigned expired",
   "args": {
-   "token": "eyJhbGciOiAibm9uZSJ9.eyJleHAiOiA1fQ."
+   "token": "eyJ<cut>hbGciOiAibm9uZSJ9.eyJ<cut>leHAiOiA1fQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 5\n  },\n  \"findings\": [\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
  },
@@ -27,7 +27,7 @@
   "tool": "jwt_parse",
   "name": "jku with hs256",
   "args": {
-   "token": "eyJhbGciOiAiaHMyNTYiLCAiamt1IjogImh0dHBzOi8vZS5pbnZhbGlkL2sifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+   "token": "eyJ<cut>hbGciOiAiaHMyNTYiLCAiamt1IjogImh0dHBzOi8vZS5pbnZhbGlkL2sifQ.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"hs256\",\n    \"typ\": \"JWT\",\n    \"jku\": \"https://e.invalid/k\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"jku points at an attacker-influenced host — key confusion\"\n  ],\n  \"expired\": false\n}"
  },
@@ -35,7 +35,7 @@
   "tool": "jwt_parse",
   "name": "jku x5u kid traversal",
   "args": {
-   "token": "eyJhbGciOiAiUlMyNTYiLCAiamt1IjogInUiLCAieDV1IjogInYiLCAia2lkIjogIi4uLy4uL2Rldi9udWxsIn0.e30."
+   "token": "eyJ<cut>hbGciOiAiUlMyNTYiLCAiamt1IjogInUiLCAieDV1IjogInYiLCAia2lkIjogIi4uLy4uL2Rldi9udWxsIn0.e30."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"../../dev/null\",\n    \"jku\": \"u\",\n    \"x5u\": \"v\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
  },
@@ -43,7 +43,7 @@
   "tool": "jwt_parse",
   "name": "encoded kid traversal",
   "args": {
-   "token": "eyJhbGciOiAiUlMyNTYiLCAia2lkIjogImElMkZiIn0.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+   "token": "eyJ<cut>hbGciOiAiUlMyNTYiLCAia2lkIjogImElMkZiIn0.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"RS256\",\n    \"typ\": \"JWT\",\n    \"kid\": \"a%2Fb\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"kid contains path traversal — file read / SQLi candidate\"\n  ],\n  \"expired\": false\n}"
  },
@@ -51,7 +51,7 @@
   "tool": "jwt_parse",
   "name": "null header fields",
   "args": {
-   "token": "eyJhbGciOiBudWxsLCAidHlwIjogbnVsbCwgImtpZCI6IG51bGwsICJqa3UiOiBudWxsfQ.eyJleHAiOiBudWxsLCAiaXNzIjogbnVsbH0."
+   "token": "eyJ<cut>hbGciOiBudWxsLCAidHlwIjogbnVsbCwgImtpZCI6IG51bGwsICJqa3UiOiBudWxsfQ.eyJ<cut>leHAiOiBudWxsLCAiaXNzIjogbnVsbH0."
   },
   "text": "{\n  \"header\": {\n    \"alg\": null,\n    \"typ\": null\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
  },
@@ -59,7 +59,7 @@
   "tool": "jwt_parse",
   "name": "header fields of other types",
   "args": {
-   "token": "eyJhbGciOiA1LCAia2lkIjogeyJwIjogWyIuLi94Il19LCAiamt1IjogWyJoIl0sICJ4NXUiOiAwfQ.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+   "token": "eyJ<cut>hbGciOiA1LCAia2lkIjogeyJ<cut>wIjogWyIuLi94Il19LCAiamt1IjogWyJoIl0sICJ4NXUiOiAwfQ.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": 5,\n    \"typ\": \"JWT\",\n    \"kid\": {\n      \"p\": [\n        \"../x\"\n      ]\n    },\n    \"jku\": [\n      \"h\"\n    ],\n    \"x5u\": 0\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"kid contains path traversal — file read / SQLi candidate\",\n    \"jku points at an attacker-influenced host — key confusion\",\n    \"x5u points at an attacker-influenced host — key confusion\"\n  ],\n  \"expired\": false\n}"
  },
@@ -67,7 +67,7 @@
   "tool": "jwt_parse",
   "name": "falsy jku is still text",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYiLCAiamt1IjogZmFsc2UsICJ4NXUiOiAiIn0.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYiLCAiamt1IjogZmFsc2UsICJ4NXUiOiAiIn0.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\",\n    \"jku\": false,\n    \"x5u\": \"\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"alg=HS256 with jku header — key confusion candidate\",\n    \"jku points at an attacker-influenced host — key confusion\"\n  ],\n  \"expired\": false\n}"
  },
@@ -99,7 +99,7 @@
   "tool": "jwt_parse",
   "name": "two segments",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ"
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"malformed: expected 3 segments, got 2\"\n  ],\n  \"expired\": false\n}"
  },
@@ -107,7 +107,7 @@
   "tool": "jwt_parse",
   "name": "four segments",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ.mREQq_i-AcnmzaPbx0G8Ruy5oCFs8uyt3jm_YWan6Ew.extra.more"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ.mREQq_i-AcnmzaPbx0G8Ruy5oCFs8uyt3jm_YWan6Ew.extra.more"
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"malformed: expected 3 segments, got 5\"\n  ],\n  \"expired\": false\n}"
  },
@@ -115,7 +115,7 @@
   "tool": "jwt_parse",
   "name": "surrounding whitespace",
   "args": {
-   "token": "\t eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5fQ.mREQq_i-AcnmzaPbx0G8Ruy5oCFs8uyt3jm_YWan6Ew \u001c"
+   "token": "\t eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ.mREQq_i-AcnmzaPbx0G8Ruy5oCFs8uyt3jm_YWan6Ew \u001c"
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -147,7 +147,7 @@
   "tool": "jwt_parse",
   "name": "data after padding",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ==zz.eyJleHAiOiA5OTk5OTk5OTk5fQ.aaaa"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ==zz.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ.aaaa"
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n  ],\n  \"expired\": false\n}"
  },
@@ -163,7 +163,7 @@
   "tool": "jwt_parse",
   "name": "invalid utf8 becomes replacement",
   "args": {
-   "token": "eyJhbGciOiJIU_8yNTYifQ.eyJleHAiOjk5OTk5OTk5OTksIngiOiLDKCJ9."
+   "token": "eyJ<cut>hbGciOiJIU_8yNTYifQ.eyJ<cut>leHAiOjk5OTk5OTk5OTksIngiOiLDKCJ9."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS�256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"x\": \"�(\"\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -215,7 +215,7 @@
   "tool": "jwt_parse",
   "name": "expiry text",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAic29vbiJ9."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiAic29vbiJ9."
   },
   "raises": [
    "TypeError",
@@ -226,7 +226,7 @@
   "tool": "jwt_parse",
   "name": "expiry list",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiBbMV19."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiBbMV19."
   },
   "raises": [
    "TypeError",
@@ -237,7 +237,7 @@
   "tool": "jwt_parse",
   "name": "expiry bool",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiB0cnVlfQ."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiB0cnVlfQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": true\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
  },
@@ -245,7 +245,7 @@
   "tool": "jwt_parse",
   "name": "expiry float",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAxNTAwLjB9."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiAxNTAwLjB9."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 1500.0\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
  },
@@ -253,7 +253,7 @@
   "tool": "jwt_parse",
   "name": "expiry huge",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAxMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwfQ."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiAxMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwfQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 1000000000000000000000000000000\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -261,7 +261,7 @@
   "tool": "jwt_parse",
   "name": "expiry negative huge",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAtMTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMH0."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiAtMTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMH0."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": -1000000000000000000000000000000\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
  },
@@ -269,7 +269,7 @@
   "tool": "jwt_parse",
   "name": "expiry zero",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiAwfQ."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiAwfQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 0\n  },\n  \"findings\": [\n    \"token already expired — test whether server enforces exp\"\n  ],\n  \"expired\": true\n}"
  },
@@ -277,7 +277,7 @@
   "tool": "jwt_parse",
   "name": "number formats",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOjk5OTk5OTk5OTksImEiOjFlNSwiYiI6MUUtNywiYyI6LTAsImQiOi0wLjAsImUiOjEuMTAsImYiOjEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MCwiZyI6MWUyMiwiaCI6MC4wMDAxLCJpIjowLjAwMDAxfQ."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOjk5OTk5OTk5OTksImEiOjFlNSwiYiI6MUUtNywiYyI6LTAsImQiOi0wLjAsImUiOjEuMTAsImYiOjEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MCwiZyI6MWUyMiwiaCI6MC4wMDAxLCJpIjowLjAwMDAxfQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"a\": 100000.0,\n    \"b\": 1e-07,\n    \"c\": 0,\n    \"d\": -0.0,\n    \"e\": 1.1,\n    \"f\": 123456789012345678901234567890,\n    \"g\": 1e+22,\n    \"h\": 0.0001,\n    \"i\": 1e-05\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -285,7 +285,7 @@
   "tool": "jwt_parse",
   "name": "duplicate keys",
   "args": {
-   "token": "eyJhbGciOiJub25lIiwiYWxnIjoiSFMyNTYifQ.eyJ4IjoxLCJleHAiOjk5OTk5OTk5OTksIngiOjJ9."
+   "token": "eyJ<cut>hbGciOiJub25lIiwiYWxnIjoiSFMyNTYifQ.eyJ<cut>4IjoxLCJleHAiOjk5OTk5OTk5OTksIngiOjJ9."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"x\": 2\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -293,7 +293,7 @@
   "tool": "jwt_parse",
   "name": "unicode and escapes",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOiA5OTk5OTk5OTk5LCAibiI6ICJcdTAwZTlcdTIwMjhcdTAwMDdcdTAwN2ZcIlxcL1x1ZDgzZFx1ZGUwMCJ9."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOiA5OTk5OTk5OTk5LCAibiI6ICJcdTAwZTlcdTIwMjhcdTAwMDdcdTAwN2ZcIlxcL1x1ZDgzZFx1ZGUwMCJ9."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999,\n    \"n\": \"é \\u0007\\\"\\\\/😀\"\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -301,7 +301,7 @@
   "tool": "jwt_parse",
   "name": "byte order mark",
   "args": {
-   "token": "77u_e30.eyJleHAiOiA5OTk5OTk5OTk5fQ."
+   "token": "77u_e30.eyJ<cut>leHAiOiA5OTk5OTk5OTk5fQ."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"none\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": 9999999999\n  },\n  \"findings\": [\n    \"header not valid base64url JSON\",\n    \"alg=none — server MAY accept unsigned tokens (CVE class)\"\n  ],\n  \"expired\": false\n}"
  },
@@ -309,7 +309,7 @@
   "tool": "jwt_parse",
   "name": "too long integer",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJ4IjoxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMX0."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>4IjoxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMX0."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {},\n  \"findings\": [\n    \"body not valid base64url JSON\",\n    \"no exp claim — server MAY accept forever-valid tokens\"\n  ],\n  \"expired\": false\n}"
  },
@@ -319,7 +319,7 @@
   "args": {
    "claims_json": "{\"sub\":\"admin\",\"exp\":9999999999}"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJleHAiOjk5OTk5OTk5OTksInN1YiI6ImFkbWluIn0.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>leHAiOjk5OTk5OTk5OTksInN1YiI6ImFkbWluIn0.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -329,7 +329,7 @@
    "alg": "HS256",
    "secret": "sécret"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.qChXIEsEyUtSmTZO0ubN0dpASphGAiwzZOtAIzsM9Fk\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<cut>hIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.qChXIEsEyUtSmTZO0ubN0dpASphGAiwzZOtAIzsM9Fk\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -339,7 +339,7 @@
    "alg": "hs384",
    "secret": "sécret"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.L-dHqHiGNA5caqJeWA_iWA3fUp5HsROQGna5xD-gG25aemLWiSizy8IeSoqycoM9\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJ<cut>hIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.L-dHqHiGNA5caqJeWA_iWA3fUp5HsROQGna5xD-gG25aemLWiSizy8IeSoqycoM9\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -349,7 +349,7 @@
    "alg": "HS512",
    "secret": "sécret"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0._1gnPnHoWhxuOFmn8KvSjMbDm-SBOHZ5Ozcl4wYJZ5DPD2QPlvBSPgYgKIwtptIX0IRDhKTiJxzUD-8Yu44umA\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ<cut>hIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0._1gnPnHoWhxuOFmn8KvSjMbDm-SBOHZ5Ozcl4wYJZ5DPD2QPlvBSPgYgKIwtptIX0IRDhKTiJxzUD-8Yu44umA\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -360,7 +360,7 @@
    "secret": "k",
    "header_json": "{\"kid\":\"../../dev/null\",\"jku\":\"https://e.invalid\",\"typ\":\"at+jwt\",\"alg\":\"none\"}"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJIUzI1NiIsImprdSI6Imh0dHBzOi8vZS5pbnZhbGlkIiwia2lkIjoiLi4vLi4vZGV2L251bGwiLCJ0eXAiOiJhdCtqd3QifQ.e30.fLXZ8okFBMblsH0ut3-akM24G8IMTtfX04kShhQa8n8\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJIUzI1NiIsImprdSI6Imh0dHBzOi8vZS5pbnZhbGlkIiwia2lkIjoiLi4vLi4vZGV2L251bGwiLCJ0eXAiOiJhdCtqd3QifQ.e30.fLXZ8okFBMblsH0ut3-akM24G8IMTtfX04kShhQa8n8\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -368,7 +368,7 @@
   "args": {
    "claims_json": ""
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -429,7 +429,7 @@
   "args": {
    "claims_json": "{\"n\":\"é😀\\u007f<\"}"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJuIjoiXHUwMGU5XHVkODNkXHVkZTAwXHUwMDdmPCJ9.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>uIjoiXHUwMGU5XHVkODNkXHVkZTAwXHUwMDdmPCJ9.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -438,7 +438,7 @@
    "claims_json": "{}",
    "header_json": "[]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -447,7 +447,7 @@
    "claims_json": "{}",
    "header_json": "null"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -456,7 +456,7 @@
    "claims_json": "{}",
    "header_json": "[[\"kid\",\"1\"],[\"kid\",\"2\"]]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwia2lkIjoiMiIsInR5cCI6IkpXVCJ9.e30.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwia2lkIjoiMiIsInR5cCI6IkpXVCJ9.e30.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -464,7 +464,7 @@
   "args": {
    "claims_json": "[[\"b\",1],[\"a\",2]]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhIjoyLCJiIjoxfQ.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>hIjoyLCJiIjoxfQ.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -472,7 +472,7 @@
   "args": {
    "claims_json": "[\"ab\",\"cd\"]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhIjoiYiIsImMiOiJkIn0.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>hIjoiYiIsImMiOiJkIn0.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -480,7 +480,7 @@
   "args": {
    "claims_json": "[[10,\"x\"],[2,\"y\"],[1.5,\"z\"],[true,\"t\"],[1,\"one\"]]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0cnVlIjoib25lIiwiMS41IjoieiIsIjIiOiJ5IiwiMTAiOiJ4In0.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>0cnVlIjoib25lIiwiMS41IjoieiIsIjIiOiJ5IiwiMTAiOiJ4In0.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -488,7 +488,7 @@
   "args": {
    "claims_json": "[[null,1]]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJudWxsIjoxfQ.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>udWxsIjoxfQ.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -496,7 +496,7 @@
   "args": {
    "claims_json": "[{\"k\":1,\"v\":2}]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJrIjoidiJ9.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>rIjoidiJ9.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -587,7 +587,7 @@
   "args": {
    "claims_json": "\"\""
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -595,7 +595,7 @@
   "args": {
    "claims_json": "{\"x\":NaN,\"y\":-Infinity}"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ4IjpOYU4sInkiOi1JbmZpbml0eX0.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>4IjpOYU4sInkiOi1JbmZpbml0eX0.\"\n}"
  },
  {
   "tool": "jwt_forge",
@@ -603,13 +603,13 @@
   "args": {
    "claims_json": "[[1e30,1],[-2.0,2]]"
   },
-  "text": "{\n  \"token\": \"eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyItMi4wIjoyLCIxZSszMCI6MX0.\"\n}"
+  "text": "{\n  \"token\": \"eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyItMi4wIjoyLCIxZSszMCI6MX0.\"\n}"
  },
  {
   "tool": "jwt_crack",
   "name": "default list HS256",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJhIjogMX0.C4f7W7fMILf80JvQNM_CD3uvtpfumQm4pv9TvqF-Jao"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>hIjogMX0.C4f7W7fMILf80JvQNM_CD3uvtpfumQm4pv9TvqF-Jao"
   },
   "text": "{\n  \"cracked\": true,\n  \"secret\": \"changeme\",\n  \"tried\": 17\n}"
  },
@@ -617,7 +617,7 @@
   "tool": "jwt_crack",
   "name": "default list hs384",
   "args": {
-   "token": "eyJhbGciOiAiaHMzODQifQ.eyJhIjogMX0._5RbAtqmk3CYfJB9G7_CQIan6Bq4W0HKhTQrp-BZbRAbyGSPPX7pnsyU6isUCivh"
+   "token": "eyJ<cut>hbGciOiAiaHMzODQifQ.eyJ<cut>hIjogMX0._5RbAtqmk3CYfJB9G7_CQIan6Bq4W0HKhTQrp-BZbRAbyGSPPX7pnsyU6isUCivh"
   },
   "text": "{\n  \"cracked\": true,\n  \"secret\": \"changeme\",\n  \"tried\": 17\n}"
  },
@@ -625,7 +625,7 @@
   "tool": "jwt_crack",
   "name": "default list HS512",
   "args": {
-   "token": "eyJhbGciOiAiSFM1MTIifQ.eyJhIjogMX0.5emosQ0eNLMdX-xgvBaL0pcteC3puvzr0CKRuExGFuaNgWnBtmb94THA5p2jRDapI4WrsIQZ6glqPsGmwpt-Xg"
+   "token": "eyJ<cut>hbGciOiAiSFM1MTIifQ.eyJ<cut>hIjogMX0.5emosQ0eNLMdX-xgvBaL0pcteC3puvzr0CKRuExGFuaNgWnBtmb94THA5p2jRDapI4WrsIQZ6glqPsGmwpt-Xg"
   },
   "text": "{\n  \"cracked\": true,\n  \"secret\": \"changeme\",\n  \"tried\": 17\n}"
  },
@@ -633,7 +633,7 @@
   "tool": "jwt_crack",
   "name": "empty secret",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJhIjogMX0.DpF5VhO5sHn1Z5ChEADuJyrX04LsP9AxVvm5cU5yJcs"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>hIjogMX0.DpF5VhO5sHn1Z5ChEADuJyrX04LsP9AxVvm5cU5yJcs"
   },
   "text": "{\n  \"cracked\": true,\n  \"secret\": \"\",\n  \"tried\": 17\n}"
  },
@@ -641,7 +641,7 @@
   "tool": "jwt_crack",
   "name": "not in default list",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.RssUaPWOSGhFKh6e5ZrT3lkrHr5rics-bK0OsvNyYRI"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.RssUaPWOSGhFKh6e5ZrT3lkrHr5rics-bK0OsvNyYRI"
   },
   "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
  },
@@ -649,7 +649,7 @@
   "tool": "jwt_crack",
   "name": "wordlist line breaks",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
    "wordlist": "a\r\nb\rc\u000bd hit\n"
   },
   "text": "{\n  \"cracked\": true,\n  \"secret\": \"hit\",\n  \"tried\": 5\n}"
@@ -658,7 +658,7 @@
   "tool": "jwt_crack",
   "name": "wordlist blank line",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4_h2myxFcn1g_P5m_Fm_Q7p-pM_rA2V1gbTd2Hiy_bQ",
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.4_h2myxFcn1g_P5m_Fm_Q7p-pM_rA2V1gbTd2Hiy_bQ",
    "wordlist": "x\n\ny"
   },
   "text": "{\n  \"cracked\": true,\n  \"secret\": \"\",\n  \"tried\": 3\n}"
@@ -667,7 +667,7 @@
   "tool": "jwt_crack",
   "name": "wordlist miss",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
    "wordlist": "hit \nHIT"
   },
   "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 2\n}"
@@ -676,7 +676,7 @@
   "tool": "jwt_crack",
   "name": "other alg",
   "args": {
-   "token": "eyJhbGciOiAiUlMyNTYifQ.e30.Y_USgNXAg3DtGlEzldYCzwDwXnU48HRwhfJI1qeQXCU"
+   "token": "eyJ<cut>hbGciOiAiUlMyNTYifQ.e30.Y_USgNXAg3DtGlEzldYCzwDwXnU48HRwhfJI1qeQXCU"
   },
   "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
  },
@@ -692,7 +692,7 @@
   "tool": "jwt_crack",
   "name": "missing signature",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.e30"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30"
   },
   "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
  },
@@ -700,7 +700,7 @@
   "tool": "jwt_crack",
   "name": "four segments",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.5KNTEYfNPL-QJUl4K82yzs1w52fYinqwB3nbF5jC2R8.x"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.5KNTEYfNPL-QJUl4K82yzs1w52fYinqwB3nbF5jC2R8.x"
   },
   "text": "{\n  \"cracked\": false,\n  \"secret\": null,\n  \"tried\": 17\n}"
  },
@@ -708,7 +708,7 @@
   "tool": "jwt_crack",
   "name": "alg number",
   "args": {
-   "token": "eyJhbGciOiA1fQ.e30.cUMlbJ-Ddmfo2nPZNLu-6L4661Aq_AM8NWyHvJvnwmE"
+   "token": "eyJ<cut>hbGciOiA1fQ.e30.cUMlbJ-Ddmfo2nPZNLu-6L4661Aq_AM8NWyHvJvnwmE"
   },
   "raises": [
    "AttributeError",
@@ -719,7 +719,7 @@
   "tool": "jwt_crack",
   "name": "alg null",
   "args": {
-   "token": "eyJhbGciOiBudWxsfQ.e30.HhN7BSdPF7XLmTSB2H3TA9aoBTiQ5YjFdx3m8EorHQs"
+   "token": "eyJ<cut>hbGciOiBudWxsfQ.e30.HhN7BSdPF7XLmTSB2H3TA9aoBTiQ5YjFdx3m8EorHQs"
   },
   "raises": [
    "AttributeError",
@@ -730,7 +730,7 @@
   "tool": "jwt_crack",
   "name": "body not ascii",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.é.AAAA"
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.é.AAAA"
   },
   "raises": [
    "UnicodeEncodeError",
@@ -741,7 +741,7 @@
   "tool": "jwt_crack",
   "name": "unicode secret",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.e30.v9m5sQI0RkaAODlTfdBShInUnDbI65Taz9SudBKnpfg",
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.v9m5sQI0RkaAODlTfdBShInUnDbI65Taz9SudBKnpfg",
    "wordlist": "clé"
   },
   "text": "{\n  \"cracked\": true,\n  \"secret\": \"clé\",\n  \"tried\": 1\n}"
@@ -1687,9 +1687,9 @@
   "name": "jwt",
   "args": {
    "name": "session",
-   "value": "eyJhbGciOiAiSFMyNTYifQ.eyJ1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk"
+   "value": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk"
   },
-  "text": "{\n  \"name\": \"session\",\n  \"value\": \"eyJhbGciOiAiSFMyNTYifQ.eyJ1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk\",\n  \"framework\": \"Flask\",\n  \"format\": \"jwt\",\n  \"decoded\": {\n    \"header\": {\n      \"alg\": \"HS256\"\n    },\n    \"body\": {\n      \"u\": 1\n    }\n  },\n  \"shannon_entropy\": 5.356,\n  \"char_classes\": {\n    \"lower\": 36,\n    \"upper\": 30,\n    \"digit\": 9,\n    \"base64\": 1,\n    \"hex\": 22,\n    \"other\": 2\n  },\n  \"findings\": [\n    \"cookie is a JWT — run parse_token for deep analysis\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+  "text": "{\n  \"name\": \"session\",\n  \"value\": \"eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk\",\n  \"framework\": \"Flask\",\n  \"format\": \"jwt\",\n  \"decoded\": {\n    \"header\": {\n      \"alg\": \"HS256\"\n    },\n    \"body\": {\n      \"u\": 1\n    }\n  },\n  \"shannon_entropy\": 5.356,\n  \"char_classes\": {\n    \"lower\": 36,\n    \"upper\": 30,\n    \"digit\": 9,\n    \"base64\": 1,\n    \"hex\": 22,\n    \"other\": 2\n  },\n  \"findings\": [\n    \"cookie is a JWT — run parse_token for deep analysis\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
  },
  {
   "tool": "cookie_audit",
@@ -1714,9 +1714,9 @@
   "name": "base64 json",
   "args": {
    "name": "PHPSESSID",
-   "value": "eyJ1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19"
+   "value": "eyJ<cut>1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19"
   },
-  "text": "{\n  \"name\": \"PHPSESSID\",\n  \"value\": \"eyJ1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19\",\n  \"framework\": \"PHP\",\n  \"format\": \"base64-json\",\n  \"decoded\": {\n    \"user\": \"é\",\n    \"n\": [\n      1,\n      1000.0\n    ]\n  },\n  \"shannon_entropy\": 4.59,\n  \"char_classes\": {\n    \"lower\": 19,\n    \"upper\": 24,\n    \"digit\": 5,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"cookie is base64-encoded JSON — signed-cookie candidate\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
+  "text": "{\n  \"name\": \"PHPSESSID\",\n  \"value\": \"eyJ<cut>1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19\",\n  \"framework\": \"PHP\",\n  \"format\": \"base64-json\",\n  \"decoded\": {\n    \"user\": \"é\",\n    \"n\": [\n      1,\n      1000.0\n    ]\n  },\n  \"shannon_entropy\": 4.59,\n  \"char_classes\": {\n    \"lower\": 19,\n    \"upper\": 24,\n    \"digit\": 5,\n    \"base64\": 0,\n    \"hex\": 16,\n    \"other\": 0\n  },\n  \"findings\": [\n    \"cookie is base64-encoded JSON — signed-cookie candidate\",\n    \"Secure flag not set — cookie can be sent over plain HTTP\",\n    \"HttpOnly not set on a session cookie — XSS can steal it\",\n    \"SameSite not set or None — cookie MAY be sent on cross-site requests (CSRF risk)\"\n  ]\n}"
  },
  {
   "tool": "cookie_audit",
@@ -2028,7 +2028,7 @@
   "tool": "jwt_parse",
   "name": "nan and infinity",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOkluZmluaXR5LCJhIjpOYU4sImIiOi1JbmZpbml0eSwiYyI6MWU5OTl9."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOkluZmluaXR5LCJhIjpOYU4sImIiOi1JbmZpbml0eSwiYyI6MWU5OTl9."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": Infinity,\n    \"a\": NaN,\n    \"b\": -Infinity,\n    \"c\": Infinity\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },
@@ -2036,7 +2036,7 @@
   "tool": "jwt_parse",
   "name": "nan expiry",
   "args": {
-   "token": "eyJhbGciOiAiSFMyNTYifQ.eyJleHAiOk5hTn0."
+   "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>leHAiOk5hTn0."
   },
   "text": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"claims\": {\n    \"exp\": NaN\n  },\n  \"findings\": [],\n  \"expired\": false\n}"
  },

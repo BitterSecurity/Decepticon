@@ -172,15 +172,16 @@ pub(crate) mod parity {
         recorded: &str,
         call: impl Fn(&str, &Map<String, Value>) -> Result<String, Fail>,
     ) {
-        let cases: Vec<Value> = serde_json::from_str(recorded).unwrap();
+        let recorded = crate::python_tool::parity::read_fixture(recorded);
+        let cases = recorded.as_array().unwrap();
         assert!(!cases.is_empty());
         for case in cases {
             let directory = tempfile::tempdir().unwrap();
             let workspace = directory.path().to_str().unwrap();
-            write_files(&case, directory.path());
+            write_files(case, directory.path());
             let args = in_workspace(&case["args"], workspace);
             let reply = call(case["tool"].as_str().unwrap(), args.as_object().unwrap());
-            assert_reply(&case, workspace, reply);
+            assert_reply(case, workspace, reply);
         }
     }
 }

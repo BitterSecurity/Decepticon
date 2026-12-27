@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::python_text::{python_regex, splitlines};
+use crate::python_text::{regex, splitlines};
 use crate::python_tool::strip;
 
 const MAX_OUTPUT_CHARS: usize = 30_000;
@@ -25,7 +25,7 @@ static ESCAPES: LazyLock<[Regex; 3]> = LazyLock::new(|| {
 static CONTROLS: LazyLock<Regex> = LazyLock::new(|| pattern(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"));
 /// The last line of a shell, a REPL or a security tool that waits for input.
 static PROMPT: LazyLock<fancy_regex::Regex> = LazyLock::new(|| {
-    python_regex(concat!(
+    regex(concat!(
         r"(?:[\$#>:?]\s*$)",
         r"|(?:^(?:msf\d*|meterpreter|sliver(?:\s*\([^)]+\))?|mysql|ftp)\s*>\s*$)",
         r"|(?:^\(Pdb\)\s*$)",

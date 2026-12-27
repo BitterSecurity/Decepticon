@@ -90,7 +90,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJleHAiOjk5OTk5OTk5OTksInN1YiI6ImFkbWluIn0."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>leHAiOjk5OTk5OTk5OTksInN1YiI6ImFkbWluIn0."
     },
     "files_after": {}
    }
@@ -106,7 +106,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.qChXIEsEyUtSmTZO0ubN0dpASphGAiwzZOtAIzsM9Fk"
+     "token": "eyJ<cut>hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<cut>hIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.qChXIEsEyUtSmTZO0ubN0dpASphGAiwzZOtAIzsM9Fk"
     },
     "files_after": {}
    }
@@ -122,7 +122,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.L-dHqHiGNA5caqJeWA_iWA3fUp5HsROQGna5xD-gG25aemLWiSizy8IeSoqycoM9"
+     "token": "eyJ<cut>hbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJ<cut>hIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0.L-dHqHiGNA5caqJeWA_iWA3fUp5HsROQGna5xD-gG25aemLWiSizy8IeSoqycoM9"
     },
     "files_after": {}
    }
@@ -138,7 +138,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJhIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0._1gnPnHoWhxuOFmn8KvSjMbDm-SBOHZ5Ozcl4wYJZ5DPD2QPlvBSPgYgKIwtptIX0IRDhKTiJxzUD-8Yu44umA"
+     "token": "eyJ<cut>hbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ<cut>hIjp7InkiOlsxLDIuNSxudWxsLHRydWVdLCJ6IjoxfSwiYiI6MX0._1gnPnHoWhxuOFmn8KvSjMbDm-SBOHZ5Ozcl4wYJZ5DPD2QPlvBSPgYgKIwtptIX0IRDhKTiJxzUD-8Yu44umA"
     },
     "files_after": {}
    }
@@ -155,7 +155,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJIUzI1NiIsImprdSI6Imh0dHBzOi8vZS5pbnZhbGlkIiwia2lkIjoiLi4vLi4vZGV2L251bGwiLCJ0eXAiOiJhdCtqd3QifQ.e30.fLXZ8okFBMblsH0ut3-akM24G8IMTtfX04kShhQa8n8"
+     "token": "eyJ<cut>hbGciOiJIUzI1NiIsImprdSI6Imh0dHBzOi8vZS5pbnZhbGlkIiwia2lkIjoiLi4vLi4vZGV2L251bGwiLCJ0eXAiOiJhdCtqd3QifQ.e30.fLXZ8okFBMblsH0ut3-akM24G8IMTtfX04kShhQa8n8"
     },
     "files_after": {}
    }
@@ -169,7 +169,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
     },
     "files_after": {}
    }
@@ -272,7 +272,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJuIjoiXHUwMGU5XHVkODNkXHVkZTAwXHUwMDdmPCJ9."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>uIjoiXHUwMGU5XHVkODNkXHVkZTAwXHUwMDdmPCJ9."
     },
     "files_after": {}
    }
@@ -287,7 +287,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
     },
     "files_after": {}
    }
@@ -302,7 +302,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
     },
     "files_after": {}
    }
@@ -317,7 +317,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwia2lkIjoiMiIsInR5cCI6IkpXVCJ9.e30."
+     "token": "eyJ<cut>hbGciOiJub25lIiwia2lkIjoiMiIsInR5cCI6IkpXVCJ9.e30."
     },
     "files_after": {}
    }
@@ -331,7 +331,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhIjoyLCJiIjoxfQ."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>hIjoyLCJiIjoxfQ."
     },
     "files_after": {}
    }
@@ -345,7 +345,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJhIjoiYiIsImMiOiJkIn0."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>hIjoiYiIsImMiOiJkIn0."
     },
     "files_after": {}
    }
@@ -359,7 +359,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0cnVlIjoib25lIiwiMS41IjoieiIsIjIiOiJ5IiwiMTAiOiJ4In0."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>0cnVlIjoib25lIiwiMS41IjoieiIsIjIiOiJ5IiwiMTAiOiJ4In0."
     },
     "files_after": {}
    }
@@ -373,7 +373,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJudWxsIjoxfQ."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>udWxsIjoxfQ."
     },
     "files_after": {}
    }
@@ -387,7 +387,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJrIjoidiJ9."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ<cut>rIjoidiJ9."
     },
     "files_after": {}
    }
@@ -502,7 +502,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.e30."
     },
     "files_after": {}
    }
@@ -516,7 +516,7 @@
    "files": {},
    "expected": {
     "output": {
-     "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyItMi4wIjoyLCIxZSszMCI6MX0."
+     "token": "eyJ<cut>hbGciOiJub25lIiwidHlwIjoiSldUIn0.eyItMi4wIjoyLCIxZSszMCI6MX0."
     },
     "files_after": {}
    }
@@ -525,7 +525,7 @@
    "tool": "jwt_crack",
    "name": "default list HS256",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.eyJhIjogMX0.C4f7W7fMILf80JvQNM_CD3uvtpfumQm4pv9TvqF-Jao"
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>hIjogMX0.C4f7W7fMILf80JvQNM_CD3uvtpfumQm4pv9TvqF-Jao"
    },
    "files": {},
    "expected": {
@@ -541,7 +541,7 @@
    "tool": "jwt_crack",
    "name": "default list hs384",
    "args": {
-    "token": "eyJhbGciOiAiaHMzODQifQ.eyJhIjogMX0._5RbAtqmk3CYfJB9G7_CQIan6Bq4W0HKhTQrp-BZbRAbyGSPPX7pnsyU6isUCivh"
+    "token": "eyJ<cut>hbGciOiAiaHMzODQifQ.eyJ<cut>hIjogMX0._5RbAtqmk3CYfJB9G7_CQIan6Bq4W0HKhTQrp-BZbRAbyGSPPX7pnsyU6isUCivh"
    },
    "files": {},
    "expected": {
@@ -557,7 +557,7 @@
    "tool": "jwt_crack",
    "name": "default list HS512",
    "args": {
-    "token": "eyJhbGciOiAiSFM1MTIifQ.eyJhIjogMX0.5emosQ0eNLMdX-xgvBaL0pcteC3puvzr0CKRuExGFuaNgWnBtmb94THA5p2jRDapI4WrsIQZ6glqPsGmwpt-Xg"
+    "token": "eyJ<cut>hbGciOiAiSFM1MTIifQ.eyJ<cut>hIjogMX0.5emosQ0eNLMdX-xgvBaL0pcteC3puvzr0CKRuExGFuaNgWnBtmb94THA5p2jRDapI4WrsIQZ6glqPsGmwpt-Xg"
    },
    "files": {},
    "expected": {
@@ -573,7 +573,7 @@
    "tool": "jwt_crack",
    "name": "empty secret",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.eyJhIjogMX0.DpF5VhO5sHn1Z5ChEADuJyrX04LsP9AxVvm5cU5yJcs"
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>hIjogMX0.DpF5VhO5sHn1Z5ChEADuJyrX04LsP9AxVvm5cU5yJcs"
    },
    "files": {},
    "expected": {
@@ -589,7 +589,7 @@
    "tool": "jwt_crack",
    "name": "not in default list",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.e30.RssUaPWOSGhFKh6e5ZrT3lkrHr5rics-bK0OsvNyYRI"
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.RssUaPWOSGhFKh6e5ZrT3lkrHr5rics-bK0OsvNyYRI"
    },
    "files": {},
    "expected": {
@@ -605,7 +605,7 @@
    "tool": "jwt_crack",
    "name": "wordlist line breaks",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
     "wordlist": "a\r\nb\rc\u000bd hit\n"
    },
    "files": {},
@@ -622,7 +622,7 @@
    "tool": "jwt_crack",
    "name": "wordlist blank line",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4_h2myxFcn1g_P5m_Fm_Q7p-pM_rA2V1gbTd2Hiy_bQ",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.4_h2myxFcn1g_P5m_Fm_Q7p-pM_rA2V1gbTd2Hiy_bQ",
     "wordlist": "x\n\ny"
    },
    "files": {},
@@ -639,7 +639,7 @@
    "tool": "jwt_crack",
    "name": "wordlist miss",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.4NeCRCahw0C-tpnNkDBwY4xaYyT_7kNo6NB_hi7rKyM",
     "wordlist": "hit \nHIT"
    },
    "files": {},
@@ -656,7 +656,7 @@
    "tool": "jwt_crack",
    "name": "other alg",
    "args": {
-    "token": "eyJhbGciOiAiUlMyNTYifQ.e30.Y_USgNXAg3DtGlEzldYCzwDwXnU48HRwhfJI1qeQXCU"
+    "token": "eyJ<cut>hbGciOiAiUlMyNTYifQ.e30.Y_USgNXAg3DtGlEzldYCzwDwXnU48HRwhfJI1qeQXCU"
    },
    "files": {},
    "expected": {
@@ -688,7 +688,7 @@
    "tool": "jwt_crack",
    "name": "missing signature",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.e30"
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30"
    },
    "files": {},
    "expected": {
@@ -704,7 +704,7 @@
    "tool": "jwt_crack",
    "name": "four segments",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.e30.5KNTEYfNPL-QJUl4K82yzs1w52fYinqwB3nbF5jC2R8.x"
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.5KNTEYfNPL-QJUl4K82yzs1w52fYinqwB3nbF5jC2R8.x"
    },
    "files": {},
    "expected": {
@@ -720,7 +720,7 @@
    "tool": "jwt_crack",
    "name": "alg number",
    "args": {
-    "token": "eyJhbGciOiA1fQ.e30.cUMlbJ-Ddmfo2nPZNLu-6L4661Aq_AM8NWyHvJvnwmE"
+    "token": "eyJ<cut>hbGciOiA1fQ.e30.cUMlbJ-Ddmfo2nPZNLu-6L4661Aq_AM8NWyHvJvnwmE"
    },
    "files": {},
    "expected": {
@@ -732,7 +732,7 @@
    "tool": "jwt_crack",
    "name": "alg null",
    "args": {
-    "token": "eyJhbGciOiBudWxsfQ.e30.HhN7BSdPF7XLmTSB2H3TA9aoBTiQ5YjFdx3m8EorHQs"
+    "token": "eyJ<cut>hbGciOiBudWxsfQ.e30.HhN7BSdPF7XLmTSB2H3TA9aoBTiQ5YjFdx3m8EorHQs"
    },
    "files": {},
    "expected": {
@@ -744,7 +744,7 @@
    "tool": "jwt_crack",
    "name": "body not ascii",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.é.AAAA"
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.é.AAAA"
    },
    "files": {},
    "expected": {
@@ -756,7 +756,7 @@
    "tool": "jwt_crack",
    "name": "unicode secret",
    "args": {
-    "token": "eyJhbGciOiAiSFMyNTYifQ.e30.v9m5sQI0RkaAODlTfdBShInUnDbI65Taz9SudBKnpfg",
+    "token": "eyJ<cut>hbGciOiAiSFMyNTYifQ.e30.v9m5sQI0RkaAODlTfdBShInUnDbI65Taz9SudBKnpfg",
     "wordlist": "clé"
    },
    "files": {},
@@ -2645,13 +2645,13 @@
    "name": "jwt",
    "args": {
     "name": "session",
-    "value": "eyJhbGciOiAiSFMyNTYifQ.eyJ1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk"
+    "value": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk"
    },
    "files": {},
    "expected": {
     "output": {
      "name": "session",
-     "value": "eyJhbGciOiAiSFMyNTYifQ.eyJ1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk",
+     "value": "eyJ<cut>hbGciOiAiSFMyNTYifQ.eyJ<cut>1IjogMX0.pD2-zd3q4k2Wehhw6PK1vBqBWJuQwgYkPjo5JNQfMsk",
      "framework": "Flask",
      "format": "jwt",
      "decoded": {
@@ -2752,13 +2752,13 @@
    "name": "base64 json",
    "args": {
     "name": "PHPSESSID",
-    "value": "eyJ1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19"
+    "value": "eyJ<cut>1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19"
    },
    "files": {},
    "expected": {
     "output": {
      "name": "PHPSESSID",
-     "value": "eyJ1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19",
+     "value": "eyJ<cut>1c2VyIjogIlx1MDBlOSIsICJuIjogWzEsIDEwMDAuMF19",
      "framework": "PHP",
      "format": "base64-json",
      "decoded": {

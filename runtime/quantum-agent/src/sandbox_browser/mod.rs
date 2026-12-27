@@ -10,7 +10,7 @@ mod obscura;
 use std::io::Read;
 use std::path::PathBuf;
 
-use crate::python_json::str_repr;
+use crate::python_value::python_repr_str as str_repr;
 use crate::sandbox_server::decode_base64_lenient;
 use crate::sandbox_server::files::{realpath, within};
 use crate::sandbox_server::workspace::WORKSPACE_ROOT;
