@@ -172,7 +172,8 @@ impl SplitUrl {
             .is_some_and(|(userinfo, _)| !matches!(userinfo, "" | ":"))
     }
 
-    fn unsplit(&self) -> String {
+    /// Python `urlunsplit(parts)`.
+    pub(crate) fn unsplit(&self) -> String {
         let path = &self.path;
         let mut url = if !self.netloc.is_empty() {
             let slash = if path.is_empty() || path.starts_with('/') {

@@ -1,0 +1,3837 @@
+{
+ "requests": [
+  {
+   "name": "plain model",
+   "model": "openai/gpt-5.5",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openai/gpt-5.5",
+       "max_completion_tokens": 64000,
+       "stream": false,
+       "temperature": 0.4
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "plain model streamed",
+   "model": "openai/gpt-5.5",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "content": "do"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "content": "ne"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openai/gpt-5.5",
+       "max_completion_tokens": 64000,
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "temperature": 0.4
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "plain model with tools streamed",
+   "model": "openai/gpt-5.5",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "content": "do"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "content": "ne"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openai/gpt-5.5",
+       "max_completion_tokens": 64000,
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "temperature": 0.4,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "extra headers",
+   "model": "openai/gpt-5.5",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1",
+    "DECEPTICON_LLM_EXTRA_HEADERS": "{\"HTTP-Referer\":\"https://app.test\",\"X-Title\":\"unit\"}"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json",
+       "http-referer": "https://app.test",
+       "x-title": "unit"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openai/gpt-5.5",
+       "max_completion_tokens": 64000,
+       "stream": false,
+       "temperature": 0.4
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "extra headers streamed deepseek",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "content": "do"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "content": "ne"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_EXTRA_HEADERS": "{\"HTTP-Referer\":\"https://app.test\"}"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json",
+       "http-referer": "https://app.test"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling anthropic/claude-opus-4-8",
+   "model": "anthropic/claude-opus-4-8",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "anthropic/claude-opus-4-8",
+       "max_completion_tokens": 128000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling openai/gpt-5.6-sol",
+   "model": "openai/gpt-5.6-sol",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openai/gpt-5.6-sol",
+       "max_completion_tokens": 64000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling kimi/k3",
+   "model": "kimi/k3",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "kimi/k3",
+       "max_completion_tokens": 64000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling custom/kimi-for-coding",
+   "model": "custom/kimi-for-coding",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "custom/kimi-for-coding",
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling openrouter/google/gemini-3.8-flash",
+   "model": "openrouter/google/gemini-3.8-flash",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openrouter/google/gemini-3.8-flash",
+       "max_completion_tokens": 64000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling kilo/openai/gpt-5.4",
+   "model": "kilo/openai/gpt-5.4",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "kilo/openai/gpt-5.4",
+       "max_completion_tokens": 64000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling vercel/moonshotai/kimi-k3",
+   "model": "vercel/moonshotai/kimi-k3",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "vercel/moonshotai/kimi-k3",
+       "max_completion_tokens": 64000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling zai/glm-5",
+   "model": "zai/glm-5",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "zai/glm-5",
+       "stream": false,
+       "temperature": 0.4,
+       "max_tokens": 64000
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "sampling kwargs are dropped",
+   "model": "openrouter/google/gemini-3.8-flash",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "kwargs": {
+    "temperature": 0.9,
+    "top_p": 0.5
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openrouter/google/gemini-3.8-flash",
+       "max_completion_tokens": 64000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek reply keeps reasoning",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "",
+         "reasoning_content": "because",
+         "tool_calls": [
+          {
+           "id": "call_1",
+           "type": "function",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ]
+        },
+        "finish_reason": "tool_calls"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": false,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ],
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "",
+     "tool_calls": [
+      [
+       "scan",
+       {
+        "host": "a"
+       },
+       "call_1"
+      ]
+     ],
+     "kept": {
+      "reasoning_content": "because"
+     },
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek reply without reasoning",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "x",
+         "reasoning_content": ""
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": false,
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "x",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek stream keeps reasoning",
+   "model": "deepseek/deepseek-reasoner",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "reasoning_content": "be"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "reasoning_content": "cause"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "reasoning_content": null,
+          "content": "yes"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "deepseek/deepseek-reasoner",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "yes",
+     "tool_calls": [],
+     "kept": {
+      "reasoning_content": "because"
+     },
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek stream with a tool call",
+   "model": "openrouter/deepseek/deepseek-v4-flash",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "reasoning_content": "why"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "tool_calls": [
+           {
+            "index": 0,
+            "id": "call_1",
+            "type": "function",
+            "function": {
+             "name": "scan",
+             "arguments": "{\"ho"
+            }
+           }
+          ]
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "tool_calls": [
+           {
+            "index": 0,
+            "function": {
+             "arguments": "st\": \"a\"}"
+            }
+           }
+          ]
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "openrouter/deepseek/deepseek-v4-flash",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ],
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "",
+     "tool_calls": [
+      [
+       "scan",
+       {
+        "host": "a"
+       },
+       "call_1"
+      ]
+     ],
+     "kept": {
+      "reasoning_content": "why"
+     },
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek tool turn",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "reasoning_content": "because"
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_1"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ],
+         "reasoning_content": "because"
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": false,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ],
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek tool turn streamed",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "reasoning_content": "because"
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_1"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "content": "do"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "content": "ne"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ],
+         "reasoning_content": "because"
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ],
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek later tool turn gets the first reasoning",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "reasoning_content": "first"
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_1"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_2",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "reasoning_content": "second"
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_2"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ],
+         "reasoning_content": "first"
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_2",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ],
+         "reasoning_content": "first"
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_2"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": false,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ],
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek matches by text",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "human",
+     "content": "a"
+    },
+    {
+     "type": "ai",
+     "content": "one",
+     "additional_kwargs": {
+      "reasoning_content": "r1"
+     }
+    },
+    {
+     "type": "human",
+     "content": "b"
+    },
+    {
+     "type": "ai",
+     "content": "two",
+     "additional_kwargs": {
+      "reasoning_content": "r2"
+     }
+    },
+    {
+     "type": "human",
+     "content": "c"
+    },
+    {
+     "type": "ai",
+     "content": "three"
+    },
+    {
+     "type": "human",
+     "content": "d"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "a",
+         "role": "user"
+        },
+        {
+         "content": "one",
+         "role": "assistant",
+         "reasoning_content": "r1"
+        },
+        {
+         "content": "b",
+         "role": "user"
+        },
+        {
+         "content": "two",
+         "role": "assistant",
+         "reasoning_content": "r2"
+        },
+        {
+         "content": "c",
+         "role": "user"
+        },
+        {
+         "content": "three",
+         "role": "assistant"
+        },
+        {
+         "content": "d",
+         "role": "user"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "high",
+       "stream": false,
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "deepseek effort is kept",
+   "model": "deepseek/deepseek-v4-pro",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "kwargs": {
+    "reasoning_effort": "low"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "deepseek/deepseek-v4-pro",
+       "max_completion_tokens": 64000,
+       "reasoning_effort": "low",
+       "stream": false,
+       "thinking": {
+        "type": "enabled"
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "claude tool turn anthropic/claude-opus-5",
+   "model": "anthropic/claude-opus-5",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "thinking_blocks": [
+       {
+        "type": "thinking",
+        "thinking": "plan",
+        "signature": "sig-1"
+       },
+       {
+        "type": "redacted_thinking",
+        "data": "opaque"
+       }
+      ]
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_1"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "next",
+         "thinking_blocks": [
+          {
+           "type": "thinking",
+           "thinking": "plan",
+           "signature": "sig-1"
+          },
+          {
+           "type": "redacted_thinking",
+           "data": "opaque"
+          }
+         ],
+         "tool_calls": [
+          {
+           "id": "call_2",
+           "type": "function",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ]
+        },
+        "finish_reason": "tool_calls"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ],
+         "thinking_blocks": [
+          {
+           "type": "thinking",
+           "thinking": "plan",
+           "signature": "sig-1"
+          },
+          {
+           "type": "redacted_thinking",
+           "data": "opaque"
+          }
+         ]
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        }
+       ],
+       "model": "anthropic/claude-opus-5",
+       "max_completion_tokens": 128000,
+       "stream": false,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "content": "next",
+     "tool_calls": [
+      [
+       "scan",
+       {
+        "host": "a"
+       },
+       "call_2"
+      ]
+     ],
+     "kept": {
+      "thinking_blocks": [
+       {
+        "type": "thinking",
+        "thinking": "plan",
+        "signature": "sig-1"
+       },
+       {
+        "type": "redacted_thinking",
+        "data": "opaque"
+       }
+      ]
+     },
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "claude tool turn auth/claude-sonnet-5-5",
+   "model": "auth/claude-sonnet-5-5",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "thinking_blocks": [
+       {
+        "type": "thinking",
+        "thinking": "plan",
+        "signature": "sig-1"
+       },
+       {
+        "type": "redacted_thinking",
+        "data": "opaque"
+       }
+      ]
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_1"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "next",
+         "thinking_blocks": [
+          {
+           "type": "thinking",
+           "thinking": "plan",
+           "signature": "sig-1"
+          },
+          {
+           "type": "redacted_thinking",
+           "data": "opaque"
+          }
+         ],
+         "tool_calls": [
+          {
+           "id": "call_2",
+           "type": "function",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ]
+        },
+        "finish_reason": "tool_calls"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ],
+         "thinking_blocks": [
+          {
+           "type": "thinking",
+           "thinking": "plan",
+           "signature": "sig-1"
+          },
+          {
+           "type": "redacted_thinking",
+           "data": "opaque"
+          }
+         ]
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        }
+       ],
+       "model": "auth/claude-sonnet-5-5",
+       "max_completion_tokens": 128000,
+       "stream": false,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "content": "next",
+     "tool_calls": [
+      [
+       "scan",
+       {
+        "host": "a"
+       },
+       "call_2"
+      ]
+     ],
+     "kept": {
+      "thinking_blocks": [
+       {
+        "type": "thinking",
+        "thinking": "plan",
+        "signature": "sig-1"
+       },
+       {
+        "type": "redacted_thinking",
+        "data": "opaque"
+       }
+      ]
+     },
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "claude buffered without tools",
+   "model": "anthropic/claude-haiku-5-5",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "ok",
+         "thinking_blocks": []
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "anthropic/claude-haiku-5-5",
+       "max_completion_tokens": 128000,
+       "stream": false
+      }
+     }
+    ],
+    "answer": {
+     "content": "ok",
+     "tool_calls": [],
+     "kept": {
+      "thinking_blocks": []
+     },
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "claude streamed without tools",
+   "model": "anthropic/claude-opus-5",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "thinking_blocks": [
+       {
+        "type": "thinking",
+        "thinking": "plan",
+        "signature": "sig-1"
+       },
+       {
+        "type": "redacted_thinking",
+        "data": "opaque"
+       }
+      ]
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_1"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "content": "do"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "content": "ne"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ],
+         "thinking_blocks": [
+          {
+           "type": "thinking",
+           "thinking": "plan",
+           "signature": "sig-1"
+          },
+          {
+           "type": "redacted_thinking",
+           "data": "opaque"
+          }
+         ]
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        }
+       ],
+       "model": "anthropic/claude-opus-5",
+       "max_completion_tokens": 128000,
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       }
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "older claude keeps no blocks",
+   "model": "anthropic/claude-opus-4-8",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {
+      "thinking_blocks": [
+       {
+        "type": "thinking",
+        "thinking": "plan",
+        "signature": "sig-1"
+       },
+       {
+        "type": "redacted_thinking",
+        "data": "opaque"
+       }
+      ]
+     }
+    },
+    {
+     "type": "tool",
+     "content": "open",
+     "tool_call_id": "call_1"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "ok",
+         "thinking_blocks": [
+          {
+           "type": "thinking",
+           "thinking": "plan",
+           "signature": "sig-1"
+          },
+          {
+           "type": "redacted_thinking",
+           "data": "opaque"
+          }
+         ]
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": null,
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ]
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        }
+       ],
+       "model": "anthropic/claude-opus-4-8",
+       "max_completion_tokens": 128000,
+       "stream": false,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "content": "ok",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "nim joins text parts",
+   "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+   "messages": [
+    {
+     "type": "system",
+     "content": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "input_text",
+       "text": "b"
+      }
+     ]
+    },
+    {
+     "type": "human",
+     "content": [
+      {
+       "type": "text",
+       "text": "c"
+      },
+      {
+       "type": "text",
+       "text": ""
+      },
+      {
+       "type": "text",
+       "text": "d"
+      }
+     ]
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "ab",
+         "role": "system"
+        },
+        {
+         "content": "cd",
+         "role": "user"
+        }
+       ],
+       "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+       "max_completion_tokens": 64000,
+       "stream": false,
+       "temperature": 0.4
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "nim keeps images",
+   "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+   "messages": [
+    {
+     "type": "human",
+     "content": [
+      {
+       "type": "text",
+       "text": "see"
+      },
+      {
+       "type": "image_url",
+       "image_url": {
+        "url": "https://img.test/a.png"
+       }
+      }
+     ]
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": [
+          {
+           "type": "text",
+           "text": "see"
+          },
+          {
+           "type": "image_url",
+           "image_url": {
+            "url": "https://img.test/a.png"
+           }
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+       "max_completion_tokens": 64000,
+       "stream": false,
+       "temperature": 0.4
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "nim tool turn streamed",
+   "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+   "messages": [
+    {
+     "type": "human",
+     "content": "go"
+    },
+    {
+     "type": "ai",
+     "content": [
+      {
+       "type": "text",
+       "text": "x"
+      },
+      {
+       "type": "text",
+       "text": "y"
+      }
+     ],
+     "tool_calls": [
+      {
+       "name": "scan",
+       "args": {
+        "host": "a"
+       },
+       "id": "call_1",
+       "type": "tool_call"
+      }
+     ],
+     "additional_kwargs": {}
+    },
+    {
+     "type": "tool",
+     "content": [
+      {
+       "type": "text",
+       "text": "open"
+      }
+     ],
+     "tool_call_id": "call_1"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "content": "do"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "content": "ne"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "go",
+         "role": "user"
+        },
+        {
+         "content": "xy",
+         "role": "assistant",
+         "tool_calls": [
+          {
+           "type": "function",
+           "id": "call_1",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ]
+        },
+        {
+         "content": "open",
+         "role": "tool",
+         "tool_call_id": "call_1"
+        }
+       ],
+       "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+       "max_completion_tokens": 64000,
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "temperature": 0.4,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "nim empty list",
+   "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+   "messages": [
+    {
+     "type": "human",
+     "content": []
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "done"
+        },
+        "finish_reason": "stop"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "env": {
+    "DECEPTICON_LLM_DISABLE_STREAMING": "1"
+   },
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "",
+         "role": "user"
+        }
+       ],
+       "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+       "max_completion_tokens": 64000,
+       "stream": false,
+       "temperature": 0.4
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "ollama text streams",
+   "model": "ollama_chat/llama3.2",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "events": [
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "role": "assistant",
+          "content": "do"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {
+          "content": "ne"
+         },
+         "finish_reason": null
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [
+        {
+         "index": 0,
+         "delta": {},
+         "finish_reason": "stop"
+        }
+       ]
+      },
+      {
+       "id": "c1",
+       "object": "chat.completion.chunk",
+       "created": 0,
+       "model": "served/model",
+       "choices": [],
+       "usage": {
+        "prompt_tokens": 3,
+        "completion_tokens": 2,
+        "total_tokens": 5
+       }
+      }
+     ]
+    }
+   ],
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "ollama_chat/llama3.2",
+       "stream": true,
+       "stream_options": {
+        "include_usage": true
+       },
+       "temperature": 0.4
+      }
+     }
+    ],
+    "answer": {
+     "content": "done",
+     "tool_calls": [],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  },
+  {
+   "name": "ollama buffers tools",
+   "model": "ollama_chat/llama3.2",
+   "messages": [
+    {
+     "type": "system",
+     "content": "Be brief."
+    },
+    {
+     "type": "human",
+     "content": "hello"
+    }
+   ],
+   "replies": [
+    {
+     "json": {
+      "id": "c1",
+      "object": "chat.completion",
+      "created": 0,
+      "model": "served/model",
+      "choices": [
+       {
+        "index": 0,
+        "message": {
+         "role": "assistant",
+         "content": "",
+         "tool_calls": [
+          {
+           "id": "call_1",
+           "type": "function",
+           "function": {
+            "name": "scan",
+            "arguments": "{\"host\": \"a\"}"
+           }
+          }
+         ]
+        },
+        "finish_reason": "tool_calls"
+       }
+      ],
+      "usage": {
+       "prompt_tokens": 3,
+       "completion_tokens": 2,
+       "total_tokens": 5
+      }
+     }
+    }
+   ],
+   "tools": true,
+   "expected": {
+    "requests": [
+     {
+      "path": "/chat/completions",
+      "headers": {
+       "accept": "application/json",
+       "authorization": "Bearer local-parity-key",
+       "content-type": "application/json"
+      },
+      "body": {
+       "messages": [
+        {
+         "content": "Be brief.",
+         "role": "system"
+        },
+        {
+         "content": "hello",
+         "role": "user"
+        }
+       ],
+       "model": "ollama_chat/llama3.2",
+       "stream": false,
+       "temperature": 0.4,
+       "tools": [
+        {
+         "type": "function",
+         "function": {
+          "name": "scan",
+          "description": "Scan a host",
+          "parameters": {
+           "type": "object",
+           "properties": {
+            "host": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "host"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "answer": {
+     "content": "",
+     "tool_calls": [
+      [
+       "scan",
+       {
+        "host": "a"
+       },
+       "call_1"
+      ]
+     ],
+     "kept": {},
+     "usage": 5
+    }
+   }
+  }
+ ]
+}

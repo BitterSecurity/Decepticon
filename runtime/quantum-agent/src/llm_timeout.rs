@@ -11,6 +11,8 @@ use quantum_agent_harness::quantum_agent_llm::chat_model::{
 };
 use serde_json::{Map, Value};
 
+use crate::model_provider::{Key, ProviderModel, read_key};
+
 const REQUEST_TIMEOUT_ENV: &str = "DECEPTICON_LLM_TIMEOUT_SECONDS";
 const TRANSPORT_TIMEOUT_ENV: &str = "DECEPTICON_LLM__TIMEOUT";
 const DEFAULT_REQUEST_TIMEOUT_SECONDS: f64 = 600.0;
@@ -125,6 +127,12 @@ pub(crate) fn recover_openai_config(model: &Arc<dyn ChatModel>) -> Option<OpenAi
 }
 
 pub(crate) fn share_openai_model(model: ChatOpenAi) -> std::sync::Arc<dyn ChatModel> {
+    let key = read_key(&model.config().api_key);
+    share_with_key(model, key)
+}
+
+/// Shares a client that was built with `key`, whose source may be gone.
+pub(crate) fn share_with_key(model: ChatOpenAi, key: Key) -> std::sync::Arc<dyn ChatModel> {
     let timeouts = resolve_llm_timeouts().unwrap_or(LlmTimeouts {
         request: Duration::from_secs(DEFAULT_REQUEST_TIMEOUT_SECONDS as u64),
         transport: Duration::from_secs(DEFAULT_TRANSPORT_TIMEOUT_SECONDS as u64),
@@ -132,7 +140,7 @@ pub(crate) fn share_openai_model(model: ChatOpenAi) -> std::sync::Arc<dyn ChatMo
     });
     let config = model.config().clone();
     let shared: Arc<dyn ChatModel> = Arc::new(RequestGuardModel {
-        inner: model,
+        inner: ProviderModel::new(model, key),
         request: timeouts.request,
         request_seconds: timeouts.request_seconds,
     });
@@ -141,7 +149,7 @@ pub(crate) fn share_openai_model(model: ChatOpenAi) -> std::sync::Arc<dyn ChatMo
 }
 
 struct RequestGuardModel {
-    inner: ChatOpenAi,
+    inner: ProviderModel,
     request: Duration,
     request_seconds: f64,
 }
@@ -194,7 +202,11 @@ impl ChatModel for RequestGuardModel {
             with_request_guard(
                 request,
                 request_seconds,
-                inner.invoke_structured(messages, schema),
+                inner.invoke_structured(
+                    ModelRequest::new(messages, Vec::new()),
+                    schema,
+                    StructuredOptions::default(),
+                ),
             )
             .await
         })
@@ -213,26 +225,26 @@ impl ChatModel for RequestGuardModel {
             with_request_guard(
                 request,
                 request_seconds,
-                inner.invoke_structured_with(req, schema, opts),
+                inner.invoke_structured(req, schema, opts),
             )
             .await
         })
     }
 
     fn bind_tools(&self, tools: &[ToolSpec]) -> Result<(), Fail> {
-        self.inner.bind_tools(tools)
+        self.inner.bind_tools(tools, &[])
     }
 
     fn bind_tools_with_builtin(&self, tools: &[ToolSpec], builtin: &[Value]) -> Result<(), Fail> {
-        self.inner.bind_tools_with_builtin(tools, builtin)
+        self.inner.bind_tools(tools, builtin)
     }
 
     fn tags(&self) -> Vec<String> {
-        self.inner.tags()
+        self.inner.model().tags()
     }
 
     fn profile(&self) -> Option<Map<String, Value>> {
-        self.inner.profile()
+        ChatModel::profile(self.inner.model())
     }
 }
 
@@ -325,7 +337,7 @@ mod tests {
         let model = ChatOpenAi::new(config).expect("client");
         drop(directory);
         RequestGuardModel {
-            inner: model,
+            inner: ProviderModel::new(model, Ok(None)),
             request,
             request_seconds: request.as_secs_f64(),
         }
@@ -353,7 +365,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn transport_timeout_keeps_the_client_timeout_text() {
+    async fn transport_timeout_is_an_unreachable_proxy() {
         let endpoint = hold_open_server().await;
         let model = client(
             &endpoint,
@@ -367,7 +379,8 @@ mod tests {
             ))
             .await
             .expect_err("transport timeout");
-        assert_eq!(error.to_string(), "OpenAITimeoutError: Request timed out.");
+        let expected = "OpenAITimeoutError: LLM proxy unreachable (APITimeoutError): Request timed out.. Check 'decepticon logs litellm' for details.";
+        assert_eq!(error.to_string(), expected);
     }
 
     #[test]

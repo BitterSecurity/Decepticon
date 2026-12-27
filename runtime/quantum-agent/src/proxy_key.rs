@@ -11,12 +11,10 @@ use quantum_agent_harness::prelude::{
     CVal, Channel, ChatModel, ChatOpenAi, Fail, OpenAiConfig, StateKey,
 };
 use quantum_agent_harness::quantum_agent_llm::openai::ApiKey;
-use regex::Regex;
 use serde_json::Value;
 
 const DESTINATION_ENV: &str = "DECEPTICON_QUANTUM_MODEL_BASE_URL";
 const BIND_REFUSED: &str = "Failed to bind per-run proxy credential; model dispatch refused";
-const ROUTE_SAMPLING_EXCLUSIONS: &[&str] = &["kilo/openai/gpt-5.4", "vercel/moonshotai/kimi-k3"];
 
 static KEY_FILE_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -99,11 +97,14 @@ fn rebind_selected_model(
     let destination = configured_proxy_destination().ok_or_else(refuse)?;
     config.base_url = destination;
     rewrite_auth_headers(&mut config, key);
-    if model_drops_temperature(&config.model) {
+    if crate::model_provider::drops_temperature(&config.model) {
         config.temperature = None;
     }
     let rebound = bind_client(config, key).map_err(|_| refuse())?;
-    Ok(crate::llm_timeout::share_openai_model(rebound))
+    Ok(crate::llm_timeout::share_with_key(
+        rebound,
+        Ok(Some(key.to_owned())),
+    ))
 }
 
 fn rewrite_auth_headers(config: &mut OpenAiConfig, key: &str) {
@@ -151,54 +152,6 @@ fn write_private_key(path: &Path, key: &str) -> Result<(), Fail> {
     file.write_all(key.as_bytes()).map_err(|_| refuse())?;
     file.flush().map_err(|_| refuse())?;
     Ok(())
-}
-
-fn model_drops_temperature(model: &str) -> bool {
-    let slug = claude_model_base(model).unwrap_or_else(|| {
-        model
-            .rsplit('/')
-            .next()
-            .unwrap_or(model)
-            .to_ascii_lowercase()
-    });
-    ROUTE_SAMPLING_EXCLUSIONS
-        .iter()
-        .any(|route| model.eq_ignore_ascii_case(route))
-        || slug.starts_with("claude-opus-4")
-        || slug.starts_with("claude-opus-5")
-        || slug.starts_with("claude-sonnet-5")
-        || slug.starts_with("claude-fable-5")
-        || slug.starts_with("claude-haiku-5-5")
-        || model_is_kimi_coding(model)
-        || model.ends_with("/gemini-3.8-flash")
-        || model.starts_with("openai/gpt-5.6-")
-        || model_uses_responses_api(model)
-}
-
-fn model_uses_responses_api(model: &str) -> bool {
-    model.starts_with("openai/gpt-6-") || model.starts_with("openai/gpt-6.1-")
-}
-
-fn model_is_kimi_coding(model: &str) -> bool {
-    let slug = model
-        .rsplit('/')
-        .next()
-        .unwrap_or(model)
-        .to_ascii_lowercase();
-    slug.starts_with("kimi-for-coding") || slug == "k3" || slug == "k3-256k"
-}
-
-fn claude_model_base(model: &str) -> Option<String> {
-    let slug = model.rsplit('/').next()?.to_ascii_lowercase();
-    let slug = Regex::new(r"^(?:(?:us|eu|apac|global)\.)?anthropic\.")
-        .expect("Claude namespace regex")
-        .replace(&slug, "");
-    let captures = Regex::new(
-        r"^(claude-(?:opus|sonnet|haiku|fable)-\d+(?:[-.]\d{1,2})?)(?:[-@]\d{8})?(?:-v\d+(?::\d+)?)?$",
-    )
-    .expect("Claude identity regex")
-    .captures(&slug)?;
-    Some(captures[1].replace('.', "-"))
 }
 
 #[cfg(test)]
@@ -907,5 +860,101 @@ mod tests {
             let _ = std::fs::remove_dir_all(&captured);
         }
         server.abort();
+    }
+
+    /// The per-run key replaces the construction key and nothing else.
+    #[tokio::test]
+    async fn rebound_family_models_keep_their_request_rules() {
+        use crate::model_provider::loopback::Loopback as Recorded;
+        use quantum_agent_harness::quantum_agent_llm::chat_model::ModelRequest;
+
+        let thinking = json!([{"type": "thinking", "thinking": "plan", "signature": "s"}]);
+        let cases = [
+            (
+                "deepseek/deepseek-v4-pro",
+                "reasoning_content",
+                json!("why"),
+            ),
+            ("anthropic/claude-opus-5", "thinking_blocks", thinking),
+        ];
+        for (name, field, kept) in cases {
+            let message = json!({"role": "assistant", "content": "ok", field: kept});
+            let reply = json!([{"json": {"choices": [{"index": 0, "message": message}]}}]);
+            let server = Recorded::start(&reply).await;
+            let endpoint = format!("http://127.0.0.1:{}", server.port);
+            let _destination = DestinationGuard::set(&endpoint);
+            let (_dir, key_path) = key_file();
+            let template = OpenAiConfig::new(&endpoint, "openai/t").api_key_file(&key_path);
+            let headers = r#"{"X-Title": "unit"}"#;
+            let env =
+                |name: &str| (name == "DECEPTICON_LLM_EXTRA_HEADERS").then(|| headers.to_owned());
+            let built = crate::model_override::instantiate_openai_with_env(&template, name, &env);
+            let model = crate::llm_timeout::share_openai_model(built.unwrap().0);
+            let rebound = rebind_selected_model(&model, "per-run-parity-key").unwrap();
+            let turn = json!({
+                "type": "ai", "content": "ok", "tool_calls": [],
+                "additional_kwargs": {field: kept},
+            });
+            let messages = vec![json!({"type": "human", "content": "go"}), turn];
+            let answer = rebound.invoke(ModelRequest::new(messages, vec![])).await;
+            assert_eq!(answer.unwrap()["additional_kwargs"][field], kept, "{name}");
+            let seen = server.seen();
+            assert_eq!(seen.len(), 1);
+            let headers = &seen[0]["headers"];
+            assert_eq!(headers["authorization"], "Bearer per-run-parity-key");
+            assert_eq!(headers["x-title"], "unit");
+            assert_eq!(seen[0]["body"]["messages"][1][field], kept, "{name}");
+            assert_eq!(seen[0]["body"]["model"], name);
+        }
+    }
+
+    /// Reasoning, text and the answer of a streamed run reach its listeners.
+    #[tokio::test]
+    async fn deepseek_answers_stream_through_the_graph() {
+        use crate::model_provider::loopback::Loopback as Recorded;
+
+        let chunk = |delta: Value| json!({"choices": [{"index": 0, "delta": delta}]});
+        let events = json!([{"events": [
+            chunk(json!({"role": "assistant", "reasoning_content": "thinking "})),
+            chunk(json!({"content": "first "})),
+            chunk(json!({"content": "second"})),
+        ]}]);
+        for modes in [
+            vec![StreamMode::Messages, StreamMode::Values],
+            vec![StreamMode::Values],
+        ] {
+            let server = Recorded::start(&events).await;
+            let endpoint = format!("http://127.0.0.1:{}", server.port);
+            let (_dir, path) = key_file();
+            let (model, _) =
+                openai_model(&endpoint, "deepseek/deepseek-v4-pro", &path, None, false);
+            let graph = Arc::new(specialist_graph(model, None, vec![]));
+            let mut items = String::new();
+            let input = json!({"messages": [{"role": "user", "content": "hello"}]});
+            let options = RunOpts {
+                stream: StreamCfg::new(&modes),
+                ..Default::default()
+            };
+            let saver = Saver::memory();
+            let mut listen = |item| items.push_str(&format!("{item:?}\n"));
+            let run = invoke(
+                &graph,
+                &saver,
+                "r",
+                Input::Value(input),
+                &options,
+                &mut listen,
+            );
+            // A reply without the stream flag would not be read as events.
+            let result = run.await;
+            let streams = modes.len() == 2;
+            assert_eq!(result.is_ok(), streams, "{result:?}");
+            assert_eq!(server.seen()[0]["body"]["stream"], streams);
+            if streams {
+                for part in ["first ", "second", "first second", "thinking "] {
+                    assert!(items.contains(part), "{part} is not in {items}");
+                }
+            }
+        }
     }
 }

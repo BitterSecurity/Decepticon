@@ -1,6 +1,7 @@
 //! The `decepticon-cli` commands that need no running service.
 
 pub mod argparse;
+mod auth;
 mod blue_engagement;
 pub mod python;
 mod transcript;
@@ -53,6 +54,13 @@ impl Console<'_> {
         })
     }
 
+    /// Writes a line as Python's `logging` does. `source` is the level, filled
+    /// up to seven characters, and the name of the logger.
+    pub fn log(&mut self, source: &str, message: &str) -> io::Result<()> {
+        let now = chrono::Local::now().format("%Y-%m-%d %H:%M:%S,%3f");
+        writeln!(self.err, "{now} {source}: {message}")
+    }
+
     /// Prints `error: {message}` and gives `code`.
     pub fn fail(&mut self, message: impl std::fmt::Display, code: u8) -> io::Result<u8> {
         writeln!(self.err, "error: {message}")?;
@@ -84,8 +92,9 @@ pub async fn run(args: &[String], console: &mut Console<'_>) -> io::Result<u8> {
         "telemetry" => usage_telemetry::run(rest, console),
         "view" => view::run(rest, console).await,
         "blue-engagement" => blue_engagement::run(rest, console),
-        name @ ("schedule" | "auth") => {
-            let message = format!("{name} is only available in the Python decepticon-cli");
+        "auth" => auth::run(rest, console).await,
+        "schedule" => {
+            let message = "schedule is only available in the Python decepticon-cli";
             console.fail(message, USAGE)
         }
         "time-window-resume" => {

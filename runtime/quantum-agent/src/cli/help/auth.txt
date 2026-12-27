@@ -1,0 +1,16 @@
+usage: decepticon-cli auth [-h] [--json] [--env-file ENV_FILE] [--no-env-file]
+                           [{status,doctor}]
+
+Report provider/auth configuration (API keys + subscriptions + local).
+
+positional arguments:
+  {status,doctor}      status (default) prints the report; doctor also exits
+                       non-zero when nothing is usable.
+
+options:
+  -h, --help           show this help message and exit
+  --json               Emit machine-readable JSON.
+  --env-file ENV_FILE  Load this .env before inspecting (default:
+                       $DECEPTICON_HOME/.env or ~/.decepticon/.env).
+  --no-env-file        Inspect only the current process environment; skip .env
+                       auto-loading.
