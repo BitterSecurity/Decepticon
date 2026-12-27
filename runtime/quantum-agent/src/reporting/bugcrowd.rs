@@ -323,11 +323,12 @@ mod tests {
                 .iter()
                 .map(|tool| tool.name().to_string())
                 .collect();
-            assert!(
-                !names
+            assert_eq!(
+                names
                     .iter()
                     .any(|attached| attached == "report_bugcrowd_csv"),
-                "{role} attached report_bugcrowd_csv"
+                role == "analyst",
+                "{role} report_bugcrowd_csv attachment"
             );
         }
     }
