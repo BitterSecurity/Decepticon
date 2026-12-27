@@ -14,6 +14,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed stopped v2.2.2 UUIDv4 `decepticon` custom assistant and complete version-history migration with source-field readback; unsupported cron/run or unknown records still stop before target writes ([task branch](https://github.com/BitterSecurity/Decepticon/tree/feat/python-assistant-version-migration-20261228)).
 - Proposed isolation and restoration of report test environment variables across awaited calls so parallel Rust verification cannot change a test's selected engagement or Neo4j connection ([PR #2062](https://github.com/BitterSecurity/Decepticon/pull/2062)).
 - Proposed exact-source Quantum image builds by keeping compiled Cargo outputs within each source build layer; downloaded dependencies remain cached, and release builds no longer reuse binaries from another worktree ([PR #2061](https://github.com/BitterSecurity/Decepticon/pull/2061)).
 - Proposed isolation of parallel Rust reference pause fixtures so one test cannot replace or clear another test's active pause during local and hosted validation ([PR #2060](https://github.com/BitterSecurity/Decepticon/pull/2060)).
