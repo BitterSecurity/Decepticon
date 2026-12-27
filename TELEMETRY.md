@@ -205,8 +205,16 @@ anonymization.
 - **Identity:** a random `install_id` (never machine- or IP-derived) plus a
   per-engagement `session_id` that is a salted hash. Neither is linked to an
   account; we cannot contact you from telemetry alone.
-- **Retention.** The analytics backend uses its default retention period.
-  We have not published a specific time window or provided self-service deletion.
+- **Retention.** The client, the gateway, and the exporter in this
+  repository set no retention period and no deletion trigger. The gateway
+  forwards batches to the maintainers' PostHog project. No code in this
+  repository expires those events. There is no fixed expiry here, and
+  there is no self-service deletion.
+- **Separate copies.** `telemetry-gateway/export_corpus.py` can write
+  training JSONL reconstructed from PostHog.
+  `telemetry-gateway/redact_corpus.py` can write a training set and a
+  quarantine file from that export. This repository sets no retention
+  period for those files.
 - **Stop future sharing.** Set `DECEPTICON_TELEMETRY=off` or `DO_NOT_TRACK=1`,
   or run `decepticon-cli telemetry off`. Turning sharing off does not delete
   data already sent.
@@ -215,6 +223,9 @@ anonymization.
   `install_id` and the output of `decepticon-cli telemetry status` and
   `decepticon-cli telemetry preview` private. If you already opted out,
   leave sharing off and let the maintainers know if the ID is unavailable.
+  `telemetry-gateway/build_dashboard.py` records that PostHog cannot delete
+  these events. The gateway sets `$process_person_profile` to false, and
+  person deletion is the only supported removal path.
 
 ## How it is sent
 
