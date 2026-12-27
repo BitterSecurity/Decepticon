@@ -14,6 +14,202 @@ section and add a comparison link.
 
 ## [Unreleased]
 
+- fix\(quantum\): refuse unsupported checkpoint threads before writing ([PR #2039](https://github.com/BitterSecurity/Decepticon/pull/2039)).
+- fix\(quantum\): ship legacy checkpoint migrator in image ([PR #2037](https://github.com/BitterSecurity/Decepticon/pull/2037)).
+- fix\(launcher\): preserve checkpoint target on failed migration ([PR #2038](https://github.com/BitterSecurity/Decepticon/pull/2038)).
+- fix\(quantum\): bound OpsControl poll in before\_model ([PR #2026](https://github.com/BitterSecurity/Decepticon/pull/2026)).
+- feat\(quantum\): port unattached bhce\_cypher ToolRef ([PR #2023](https://github.com/BitterSecurity/Decepticon/pull/2023)).
+- fix\(telemetry\): mask uppercase and bracket URLs before the fail-closed scan ([PR #2022](https://github.com/BitterSecurity/Decepticon/pull/2022)).
+- docs: match remaining free-file guides to live main 0fc3de26 ([PR #2024](https://github.com/BitterSecurity/Decepticon/pull/2024)).
+- fix\(desktop\): match habitat, Geist, and toolbar chrome ([PR #2019](https://github.com/BitterSecurity/Decepticon/pull/2019)).
+- fix\(launcher\): pin remove confirm forms to FormTheme ([PR #2021](https://github.com/BitterSecurity/Decepticon/pull/2021)).
+- docs\(telemetry\): publish retention from live code ([PR #2020](https://github.com/BitterSecurity/Decepticon/pull/2020)).
+- feat\(quantum\): port unattached operator guidance ToolRefs ([PR #1984](https://github.com/BitterSecurity/Decepticon/pull/1984)).
+- docs\(guides\): correct leftover current-state sentences ([PR #2018](https://github.com/BitterSecurity/Decepticon/pull/2018)).
+- feat\(quantum\): port unattached bhce\_status ToolRef ([PR #2016](https://github.com/BitterSecurity/Decepticon/pull/2016)).
+- fix\(quantum\): decode Python checkpoints without starting Python ([PR #2015](https://github.com/BitterSecurity/Decepticon/pull/2015)).
+- docs\(guides\): match current-state docs to live main ([PR #2017](https://github.com/BitterSecurity/Decepticon/pull/2017)).
+- feat\(quantum\): port unattached recon\_wordlist\_generate ToolRef ([PR #2010](https://github.com/BitterSecurity/Decepticon/pull/2010)).
+- feat\(launcher\): ask before migrating Python checkpoints ([PR #2009](https://github.com/BitterSecurity/Decepticon/pull/2009)).
+- feat\(quantum\): port unattached blue\_cell\_scan and defense\_brief ToolRefs ([PR #2013](https://github.com/BitterSecurity/Decepticon/pull/2013)).
+- feat\(quantum\): attach factory-registered noise and reporting tools ([PR #2007](https://github.com/BitterSecurity/Decepticon/pull/2007)).
+- fix\(desktop\): restore the uploaded application icon ([PR #2011](https://github.com/BitterSecurity/Decepticon/pull/2011)).
+- fix\(quantum\): stop claiming migrated checkpoint resume is unsupported ([PR #2008](https://github.com/BitterSecurity/Decepticon/pull/2008)).
+- feat\(quantum\): port unattached think and parallel wave ToolRefs ([PR #1983](https://github.com/BitterSecurity/Decepticon/pull/1983)).
+- docs\(readme\): record source Compose Quantum and published LangGraph paths ([PR #2012](https://github.com/BitterSecurity/Decepticon/pull/2012)).
+- docs\(runtime\): record source Compose Quantum and published LangGraph paths ([PR #2006](https://github.com/BitterSecurity/Decepticon/pull/2006)).
+- docs: use decepticon --version in setup guide ([PR #1990](https://github.com/BitterSecurity/Decepticon/pull/1990)).
+- feat\(quantum\): port unattached finish\_engagement ToolRef ([PR #1982](https://github.com/BitterSecurity/Decepticon/pull/1982)).
+- fix\(dogfood\): rebuild attach images from the checkout ([PR #1960](https://github.com/BitterSecurity/Decepticon/pull/1960)).
+- feat\(quantum\): add unattached generate\_enhanced\_sarif ToolRef ([PR #1962](https://github.com/BitterSecurity/Decepticon/pull/1962)).
+- feat\(quantum\): port unattached github\_dork\_target ToolRef ([PR #1992](https://github.com/BitterSecurity/Decepticon/pull/1992)).
+- feat\(quantum\): port unattached google\_dork\_target ToolRef ([PR #1988](https://github.com/BitterSecurity/Decepticon/pull/1988)).
+- feat\(quantum\): port unattached threat model ToolRefs ([PR #2001](https://github.com/BitterSecurity/Decepticon/pull/2001)).
+- fix\(desktop\): show compact rail glyphs with Manul button structure ([PR #2005](https://github.com/BitterSecurity/Decepticon/pull/2005)).
+- feat\(quantum\): port unattached kg\_ingest\_nmap\_xml ToolRef ([PR #2002](https://github.com/BitterSecurity/Decepticon/pull/2002)).
+- feat\(quantum\): port unattached cookie\_audit ToolRef ([PR #1997](https://github.com/BitterSecurity/Decepticon/pull/1997)).
+- fix\(launcher\): keep Auth Methods readable on dark terminals ([PR #2000](https://github.com/BitterSecurity/Decepticon/pull/2000)).
+- feat\(quantum\): port unattached fuzz\_classify ToolRef ([PR #1995](https://github.com/BitterSecurity/Decepticon/pull/1995)).
+- feat\(quantum\): port unattached start\_engagement\_viewer ToolRef ([PR #1999](https://github.com/BitterSecurity/Decepticon/pull/1999)).
+- fix\(quantum\): reword agent\_todo module doc scanner token ([PR #1996](https://github.com/BitterSecurity/Decepticon/pull/1996)).
+- feat\(quantum\): port unattached kg\_dedupe\_findings ToolRef ([PR #1994](https://github.com/BitterSecurity/Decepticon/pull/1994)).
+- feat\(quantum\): port unattached oauth\_audit ToolRef ([PR #1993](https://github.com/BitterSecurity/Decepticon/pull/1993)).
+- feat\(quantum\): port unattached cve\_enrich\_dependencies ToolRef ([PR #1987](https://github.com/BitterSecurity/Decepticon/pull/1987)).
+- feat\(quantum\): port unattached patch\_propose and patch\_verify ToolRefs ([PR #1991](https://github.com/BitterSecurity/Decepticon/pull/1991)).
+- feat\(quantum\): port unattached jwt\_parse ToolRef ([PR #1989](https://github.com/BitterSecurity/Decepticon/pull/1989)).
+- feat\(quantum\): port unattached fuzz\_harness ToolRef ([PR #1986](https://github.com/BitterSecurity/Decepticon/pull/1986)).
+- fix\(references\): keep hydration races on one cache generation ([PR #1981](https://github.com/BitterSecurity/Decepticon/pull/1981)).
+- feat\(quantum\): port unattached export\_engagement\_markdown ToolRef ([PR #1985](https://github.com/BitterSecurity/Decepticon/pull/1985)).
+- feat\(quantum\): port unattached shared notes ToolRefs ([PR #1980](https://github.com/BitterSecurity/Decepticon/pull/1980)).
+- fix\(security\): fail an unevaluable CI gate and stop blocking on audit-only approvals ([PR #1979](https://github.com/BitterSecurity/Decepticon/pull/1979)).
+- feat\(quantum\): add unattached finding epistemics ToolRefs ([PR #1978](https://github.com/BitterSecurity/Decepticon/pull/1978)).
+- feat\(quantum\): add unattached agent todo ToolRefs ([PR #1976](https://github.com/BitterSecurity/Decepticon/pull/1976)).
+- feat\(quantum\): add unattached kg\_backend\_health constructor ([PR #1963](https://github.com/BitterSecurity/Decepticon/pull/1963)).
+- feat\(quantum\): add unattached finding-dedupe ToolRefs ([PR #1974](https://github.com/BitterSecurity/Decepticon/pull/1974)).
+- fix\(quantum\): set public-web OpenShell process identity ([PR #1972](https://github.com/BitterSecurity/Decepticon/pull/1972)).
+- fix\(launcher\): re-ask after a telemetry hold until the user answers ([PR #1975](https://github.com/BitterSecurity/Decepticon/pull/1975)).
+- fix\(opplan\): block objectives after empty specialist results ([PR #1966](https://github.com/BitterSecurity/Decepticon/pull/1966)).
+- feat\(quantum\): add unattached coverage ledger ToolRefs ([PR #1973](https://github.com/BitterSecurity/Decepticon/pull/1973)).
+- docs\(benchmark\): record Python and Quantum Compose resource use ([PR #1971](https://github.com/BitterSecurity/Decepticon/pull/1971)).
+- test\(quantum\): let the runtime tests compile on Windows ([PR #1970](https://github.com/BitterSecurity/Decepticon/pull/1970)).
+- fix\(launcher\): re-ask basic telemetry users before sending message text ([PR #1969](https://github.com/BitterSecurity/Decepticon/pull/1969)).
+- fix\(compose\): make an installed stack startable and keep operator settings ([PR #1967](https://github.com/BitterSecurity/Decepticon/pull/1967)).
+- fix\(auth\): keep the rotated Grok refresh token after a failed persist ([PR #1964](https://github.com/BitterSecurity/Decepticon/pull/1964)).
+- feat\(quantum\): add unattached ci\_evaluate and ci\_summary ToolRefs ([PR #1961](https://github.com/BitterSecurity/Decepticon/pull/1961)).
+- test\(references\): add hydration race checks for cached readers ([PR #1959](https://github.com/BitterSecurity/Decepticon/pull/1959)).
+- feat\(quantum\): expose unattached noise governor ToolRefs ([PR #1956](https://github.com/BitterSecurity/Decepticon/pull/1956)).
+- fix\(auth\): keep the rotated Grok refresh token and the fallbacks ([PR #1958](https://github.com/BitterSecurity/Decepticon/pull/1958)).
+- fix\(quantum\): report a specialist that returned nothing as an error ([PR #1954](https://github.com/BitterSecurity/Decepticon/pull/1954)).
+- feat\(quantum\): add unattached reporting exporter tools ([PR #1946](https://github.com/BitterSecurity/Decepticon/pull/1946)).
+- fix\(search\): reject outside-root evidence references without aborting the run ([PR #1955](https://github.com/BitterSecurity/Decepticon/pull/1955)).
+- feat\(quantum\): port unattached remaining evidence tools ([PR #1944](https://github.com/BitterSecurity/Decepticon/pull/1944)).
+- feat\(auth\): connect Grok subscription via grok login ([PR #1942](https://github.com/BitterSecurity/Decepticon/pull/1942)).
+- feat\(quantum\): expose unattached finding retest ToolRefs ([PR #1953](https://github.com/BitterSecurity/Decepticon/pull/1953)).
+- fix\(ci\): stop two flaky failures on main ([PR #1951](https://github.com/BitterSecurity/Decepticon/pull/1951)).
+- fix\(release\): publish Quantum Agent image instead of langgraph ([PR #1952](https://github.com/BitterSecurity/Decepticon/pull/1952)).
+- docs: distinguish source and launcher telemetry defaults ([PR #1948](https://github.com/BitterSecurity/Decepticon/pull/1948)).
+- docs: update OpenCode Go onboard note after #1219 ([PR #1876](https://github.com/BitterSecurity/Decepticon/pull/1876)).
+- feat\(launcher\): support --client opencode in skill install ([PR #1878](https://github.com/BitterSecurity/Decepticon/pull/1878)).
+- test: make the two host-dependent suites hermetic ([PR #1924](https://github.com/BitterSecurity/Decepticon/pull/1924)).
+- fix\(privacy\): explain what the telemetry preview leaves out ([PR #1949](https://github.com/BitterSecurity/Decepticon/pull/1949)).
+- docs: clarify what the telemetry gateway can receive beyond counts ([PR #1950](https://github.com/BitterSecurity/Decepticon/pull/1950)).
+- feat\(quantum\): port unattached bounty finding tools ([PR #1945](https://github.com/BitterSecurity/Decepticon/pull/1945)).
+- feat\(quantum\): port unattached finding retest tools ([PR #1943](https://github.com/BitterSecurity/Decepticon/pull/1943)).
+- feat\(quantum\): add unattached TRACE ToolRef wrappers ([PR #1941](https://github.com/BitterSecurity/Decepticon/pull/1941)).
+- fix\(quantum\): match production OpenShell GatewayError crash string ([PR #1940](https://github.com/BitterSecurity/Decepticon/pull/1940)).
+- fix\(launcher\): allow Quantum UID 10001 to use ops.sock ([PR #1938](https://github.com/BitterSecurity/Decepticon/pull/1938)).
+- feat\(quantum\): port unattached KG validate\_finding ([PR #1929](https://github.com/BitterSecurity/Decepticon/pull/1929)).
+- fix: align sandbox and privacy adapter type contracts ([PR #1904](https://github.com/BitterSecurity/Decepticon/pull/1904)).
+- ci: notify Discord on releases, merged PRs, and vouches ([PR #1909](https://github.com/BitterSecurity/Decepticon/pull/1909)).
+- feat\(desktop\): theme habitat leak, skink avatar, and chosen app icon ([PR #1889](https://github.com/BitterSecurity/Decepticon/pull/1889)).
+- Fail fast on empty, placeholder, or unconfigured model routes ([PR #1937](https://github.com/BitterSecurity/Decepticon/pull/1937)).
+- feat\(quantum\): port unattached report\_sarif ([PR #1935](https://github.com/BitterSecurity/Decepticon/pull/1935)).
+- fix\(goal\): judge the Rust and Quantum switch by feature parity ([PR #1936](https://github.com/BitterSecurity/Decepticon/pull/1936)).
+- feat\(quantum\): port unattached TRACE\_TOOLS ([PR #1928](https://github.com/BitterSecurity/Decepticon/pull/1928)).
+- fix\(launcher\): diagnose Quantum health over host HTTP ([PR #1933](https://github.com/BitterSecurity/Decepticon/pull/1933)).
+- fix\(release\): accept Quantum Compose in candidate identity ([PR #1930](https://github.com/BitterSecurity/Decepticon/pull/1930)).
+- fix\(benchmark\): capture provenance from Quantum runtime ([PR #1934](https://github.com/BitterSecurity/Decepticon/pull/1934)).
+- test\(tmux\): bind session log fixture to the sandbox workspace ([PR #1932](https://github.com/BitterSecurity/Decepticon/pull/1932)).
+- fix\(compose\): keep Quantum on the merged dev and watch overlays ([PR #1931](https://github.com/BitterSecurity/Decepticon/pull/1931)).
+- fix: integrate audited safety and reliability repairs on current main ([PR #1912](https://github.com/BitterSecurity/Decepticon/pull/1912)).
+- feat\(compose\): start Quantum Agent from default Compose ([PR #1926](https://github.com/BitterSecurity/Decepticon/pull/1926)).
+- docs: remeasure checkpoint preservation on live main ([PR #1927](https://github.com/BitterSecurity/Decepticon/pull/1927)).
+- feat\(quantum\): port unattached KG report exporters ([PR #1925](https://github.com/BitterSecurity/Decepticon/pull/1925)).
+- feat\(quantum\): emit finding and OPPLAN telemetry from Rust tools ([PR #1920](https://github.com/BitterSecurity/Decepticon/pull/1920)).
+- feat\(desktop\): attach the macOS host to work\_server ([PR #1923](https://github.com/BitterSecurity/Decepticon/pull/1923)).
+- feat\(quantum\): register optional Blue autobot graph ([PR #1922](https://github.com/BitterSecurity/Decepticon/pull/1922)).
+- feat\(quantum\): migrate stopped Python checkpoints into Quantum ([PR #1921](https://github.com/BitterSecurity/Decepticon/pull/1921)).
+- feat\(quantum\): add decepticon-mcp stdio binary ([PR #1919](https://github.com/BitterSecurity/Decepticon/pull/1919)).
+- test\(quantum\): verify content\_filter refusals on invoke and stream ([PR #1918](https://github.com/BitterSecurity/Decepticon/pull/1918)).
+- docs\(obligations\): close Claude OAuth content\_filter ([PR #1917](https://github.com/BitterSecurity/Decepticon/pull/1917)).
+- test: strengthen filesystem and message fixture contracts ([PR #1910](https://github.com/BitterSecurity/Decepticon/pull/1910)).
+- feat\(quantum\): size each graph recursion limit on its default assistant ([PR #1914](https://github.com/BitterSecurity/Decepticon/pull/1914)).
+- fix\(desktop\): remove the visible details control under alerts ([PR #1916](https://github.com/BitterSecurity/Decepticon/pull/1916)).
+- fix\(references\): wait for published checkout generations ([PR #1898](https://github.com/BitterSecurity/Decepticon/pull/1898)).
+- fix\(compose\): start published LiteLLM through a root-drop wrapper ([PR #1915](https://github.com/BitterSecurity/Decepticon/pull/1915)).
+- fix: remove vulnerable dependencies from isolated Python fixtures ([PR #1900](https://github.com/BitterSecurity/Decepticon/pull/1900)).
+- docs\(quantum\): match Claude OAuth content\_filter to Python invoke ([PR #1913](https://github.com/BitterSecurity/Decepticon/pull/1913)).
+- feat\(quantum\): add offline checkpoint database backup ([PR #1911](https://github.com/BitterSecurity/Decepticon/pull/1911)).
+- docs\(quantum\): close Windows event log append obligation ([PR #1906](https://github.com/BitterSecurity/Decepticon/pull/1906)).
+- feat\(quantum\): port basic telemetry onto the event path ([PR #1902](https://github.com/BitterSecurity/Decepticon/pull/1902)).
+- fix\(models\): assign MiniMax LOW to MiniMax-M2.7-highspeed ([PR #1903](https://github.com/BitterSecurity/Decepticon/pull/1903)).
+- fix\(quantum\): warn from remaining graph supersteps before hard stop ([PR #1908](https://github.com/BitterSecurity/Decepticon/pull/1908)).
+- test\(goal\): add a fail-closed GOAL.md self-check ([PR #1905](https://github.com/BitterSecurity/Decepticon/pull/1905)).
+- feat\(quantum\): bind the per-run proxy key on model calls ([PR #1897](https://github.com/BitterSecurity/Decepticon/pull/1897)).
+- docs\(verification\): record checkpoint preservation and resume support ([PR #1907](https://github.com/BitterSecurity/Decepticon/pull/1907)).
+- test\(quantum\): seed attested graph close after unfinished after\_model ([PR #1901](https://github.com/BitterSecurity/Decepticon/pull/1901)).
+- fix\(quantum\): close search\_exhausted after a current candidate attestation ([PR #1895](https://github.com/BitterSecurity/Decepticon/pull/1895)).
+- fix\(quantum\): keep unfinished search from closing after the model ([PR #1894](https://github.com/BitterSecurity/Decepticon/pull/1894)).
+- fix\(quantum\): own the LLM request timeout guard ([PR #1893](https://github.com/BitterSecurity/Decepticon/pull/1893)).
+- fix\(references\): publish checkout generations before readers load ([PR #1890](https://github.com/BitterSecurity/Decepticon/pull/1890)).
+- fix\(onboard\): reject profiles whose required tiers have no model ([PR #1891](https://github.com/BitterSecurity/Decepticon/pull/1891)).
+- feat\(quantum\): refuse agent-declared operator\_stopped ([PR #1887](https://github.com/BitterSecurity/Decepticon/pull/1887)).
+- docs\(goal\): allow parallel PRs for independent units ([PR #1888](https://github.com/BitterSecurity/Decepticon/pull/1888)).
+- docs\(migration\): allow parallel PRs for independent units ([PR #1838](https://github.com/BitterSecurity/Decepticon/pull/1838)).
+- feat\(quantum\): close finalize\_search as goal\_met ([PR #1886](https://github.com/BitterSecurity/Decepticon/pull/1886)).
+- feat\(quantum\): write qualifying finding UUIDs on search close ([PR #1885](https://github.com/BitterSecurity/Decepticon/pull/1885)).
+- feat\(quantum\): write blocked finalize receipts ([PR #1884](https://github.com/BitterSecurity/Decepticon/pull/1884)).
+- Keep the macOS welcome greeting on two lines ([PR #1883](https://github.com/BitterSecurity/Decepticon/pull/1883)).
+- feat\(quantum\): write budget\_exhausted finalize receipts ([PR #1882](https://github.com/BitterSecurity/Decepticon/pull/1882)).
+- Match Windows desktop shell to installed Manul layout ([PR #1871](https://github.com/BitterSecurity/Decepticon/pull/1871)).
+- feat\(quantum\): write search\_exhausted finalize receipts ([PR #1881](https://github.com/BitterSecurity/Decepticon/pull/1881)).
+- feat\(quantum\): import specialist task returns ([PR #1880](https://github.com/BitterSecurity/Decepticon/pull/1880)).
+- feat\(desktop\): match macOS welcome layout to saved captures ([PR #1868](https://github.com/BitterSecurity/Decepticon/pull/1868)).
+- feat\(compose\): store Quantum data on the shared Postgres ([PR #1879](https://github.com/BitterSecurity/Decepticon/pull/1879)).
+- Publish Quantum search documents after checkpoint writes ([PR #1877](https://github.com/BitterSecurity/Decepticon/pull/1877)).
+- fix\(runtime\): synthesize ids for tool calls that arrive without one ([PR #1875](https://github.com/BitterSecurity/Decepticon/pull/1875)).
+- feat\(runtime\): port Quantum review\_search checkpoint writes ([PR #1874](https://github.com/BitterSecurity/Decepticon/pull/1874)).
+- fix\(runtime\): reject unresolved search\_exhausted candidates in Rust ([PR #1865](https://github.com/BitterSecurity/Decepticon/pull/1865)).
+- fix\(runtime\): make the native Windows library suite path-safe ([PR #1872](https://github.com/BitterSecurity/Decepticon/pull/1872)).
+- fix\(telemetry\): preserve drop path as drop\_source in PostHog ([PR #1870](https://github.com/BitterSecurity/Decepticon/pull/1870)).
+- feat\(desktop\): carry TUI content on Work execution records ([PR #1867](https://github.com/BitterSecurity/Decepticon/pull/1867)).
+- fix\(references\): retry Python cache loads that race hydration ([PR #1869](https://github.com/BitterSecurity/Decepticon/pull/1869)).
+- docs\(agents\): add verify skill for real desktop and Quantum paths ([PR #1866](https://github.com/BitterSecurity/Decepticon/pull/1866)).
+- fix\(middleware\): run opscontrol poll off-loop with a timeout ([PR #1864](https://github.com/BitterSecurity/Decepticon/pull/1864)).
+- feat\(quantum\): expose remaining /dc/v1 operations beside compatible API ([PR #1856](https://github.com/BitterSecurity/Decepticon/pull/1856)).
+- fix\(runtime\): report plugin resolution on the Rust bundles API ([PR #1836](https://github.com/BitterSecurity/Decepticon/pull/1836)).
+- docs: record the Rust LLM timeout knobs landed in #1846 ([PR #1863](https://github.com/BitterSecurity/Decepticon/pull/1863)).
+- docs: link research telemetry from the setup guides ([PR #1860](https://github.com/BitterSecurity/Decepticon/pull/1860)).
+- fix\(runtime\): honor operator LLM timeouts on the Rust client ([PR #1846](https://github.com/BitterSecurity/Decepticon/pull/1846)).
+- fix\(runtime\): disable langgraph hot-reload in the shipped stack ([PR #1857](https://github.com/BitterSecurity/Decepticon/pull/1857)).
+- docs: add a Turkish README aligned with current main ([PR #1862](https://github.com/BitterSecurity/Decepticon/pull/1862)).
+- docs: keep telemetry deletion identifiers out of public issues ([PR #1859](https://github.com/BitterSecurity/Decepticon/pull/1859)).
+- docs: describe the actual scope of a Compose volume reset ([PR #1858](https://github.com/BitterSecurity/Decepticon/pull/1858)).
+- feat\(desktop\): add macOS app packaging script ([PR #1855](https://github.com/BitterSecurity/Decepticon/pull/1855)).
+- feat\(quantum\): expose the first A2 /dc/v1 read surface ([PR #1850](https://github.com/BitterSecurity/Decepticon/pull/1850)).
+- fix\(skillogy\): retry transient STIX download HTTP failures ([PR #1854](https://github.com/BitterSecurity/Decepticon/pull/1854)).
+- fix\(quantum\): release ActiveRun before publishing invocation completion ([PR #1852](https://github.com/BitterSecurity/Decepticon/pull/1852)).
+- fix\(runtime\): publish work paths on macOS ([PR #1853](https://github.com/BitterSecurity/Decepticon/pull/1853)).
+- fix\(desktop\): hide browser-preview Settings copy in the native app ([PR #1851](https://github.com/BitterSecurity/Decepticon/pull/1851)).
+- fix\(onboard\): defer BHCE credential repair until setup saves ([PR #1832](https://github.com/BitterSecurity/Decepticon/pull/1832)).
+- docs\(architecture\): specify the first A2 /dc/v1 resource contract ([PR #1849](https://github.com/BitterSecurity/Decepticon/pull/1849)).
+- fix\(llm\): keep custom OpenAI routes aligned with resolved model ids ([PR #1847](https://github.com/BitterSecurity/Decepticon/pull/1847)).
+- docs\(architecture\): record the A2 LangGraph-compatible runtime contract ([PR #1848](https://github.com/BitterSecurity/Decepticon/pull/1848)).
+- feat\(desktop\): match the visual baseline shell layout ([PR #1844](https://github.com/BitterSecurity/Decepticon/pull/1844)).
+- docs\(architecture\): record the A1 system map ([PR #1845](https://github.com/BitterSecurity/Decepticon/pull/1845)).
+- fix\(references\): retry cache loads that race hydration ([PR #1841](https://github.com/BitterSecurity/Decepticon/pull/1841)).
+- feat\(benchmark\): reconstruct A0 per-container measurement harness ([PR #1839](https://github.com/BitterSecurity/Decepticon/pull/1839)).
+- fix\(telemetry\): label drop tallies by source and event type ([PR #1842](https://github.com/BitterSecurity/Decepticon/pull/1842)).
+- fix\(runtime\): pass BHCE admin password into postgres init ([PR #1837](https://github.com/BitterSecurity/Decepticon/pull/1837)).
+- fix\(runtime\): read skill YAML block scalars in the Rust loader ([PR #1835](https://github.com/BitterSecurity/Decepticon/pull/1835)).
+- docs: add migration goal and consolidated Rust + Quantum design ([PR #1834](https://github.com/BitterSecurity/Decepticon/pull/1834)).
+- fix\(telemetry\): record unknown models and host OS family ([PR #1833](https://github.com/BitterSecurity/Decepticon/pull/1833)).
+- docs\(desktop\): describe the visual baseline by its properties ([PR #1830](https://github.com/BitterSecurity/Decepticon/pull/1830)).
+- docs: remove maintainer-local paths and tooling from public files ([PR #1831](https://github.com/BitterSecurity/Decepticon/pull/1831)).
+- chore: remove internal work logs from the public tree ([PR #1829](https://github.com/BitterSecurity/Decepticon/pull/1829)).
+- fix\(launcher\): recover attach when the sandbox mounts the shared workspace ([PR #1828](https://github.com/BitterSecurity/Decepticon/pull/1828)).
+- fix\(telemetry\): disclose what research telemetry can include before consent ([PR #1827](https://github.com/BitterSecurity/Decepticon/pull/1827)).
+- fix\(telemetry\): count custom model cohorts instead of dropping them ([PR #1826](https://github.com/BitterSecurity/Decepticon/pull/1826)).
+- docs\(design\): track Rust Quantum port obligations ([PR #1825](https://github.com/BitterSecurity/Decepticon/pull/1825)).
+- docs: ask for sanitized diagnostics instead of engagement logs ([PR #1824](https://github.com/BitterSecurity/Decepticon/pull/1824)).
+- fix\(llm\): keep inner timeouts distinct from the request guard ([PR #1823](https://github.com/BitterSecurity/Decepticon/pull/1823)).
+- fix\(llm\): surface Claude OAuth refusals as content\_filter ([PR #1822](https://github.com/BitterSecurity/Decepticon/pull/1822)).
+- fix\(runtime\): fail closed on empty plugin allowlists in Rust ([PR #1821](https://github.com/BitterSecurity/Decepticon/pull/1821)).
+- fix\(ci\): stop the vouch concurrency group from cancelling /vouch runs ([PR #1816](https://github.com/BitterSecurity/Decepticon/pull/1816)).
+- fix\(litellm\): honor MINIMAX\_API\_BASE for native MiniMax routes ([PR #1782](https://github.com/BitterSecurity/Decepticon/pull/1782)).
+- docs: add safe Windows install path to getting started ([PR #1778](https://github.com/BitterSecurity/Decepticon/pull/1778)).
+- docs\(changelog\): rename CHAGELOG.md to CHANGELOG.md ([PR #1815](https://github.com/BitterSecurity/Decepticon/pull/1815)).
+- feat\(cli\): show plugin resolution tiers in doctor report ([PR #1771](https://github.com/BitterSecurity/Decepticon/pull/1771)).
 - feat\(quantum\): durable Work graph invocation owner ([PR #1812](https://github.com/BitterSecurity/Decepticon/pull/1812)).
 - fix\(runtime\): keep EventLog writes inside the engagement workspace ([PR #1802](https://github.com/BitterSecurity/Decepticon/pull/1802)).
 - fix\(plugins\): fail closed when the bundle allowlist is empty ([PR #1801](https://github.com/BitterSecurity/Decepticon/pull/1801)).
