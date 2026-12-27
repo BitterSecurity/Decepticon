@@ -200,3 +200,45 @@ func TestMigratedAckWithMissingTargetBlocksStartAndMigrate(t *testing.T) {
 		}
 	}
 }
+
+func TestExistingVerifiedTargetRecoversMissingAck(t *testing.T) {
+	c := startIsolatedPostgres(t)
+	c.ackPath = filepath.Join(c.Home, ackFileName)
+	c.IsTTY = true
+	source := seedPythonStore(t, c.Home)
+	t.Setenv(pythonCheckpointSourceEnv, source)
+	targetURI, err := prepareQuantumTarget(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(c.Home, "verify-arguments")
+	blocked := filepath.Join(c.Home, "block-verification")
+	bin := filepath.Join(c.Home, "synthetic-verifier")
+	script := fmt.Sprintf("#!/bin/sh\n[ \"$1\" = verify ] || exit 8\nprintf '%%s\\n' \"$1 $2 $3\" >> %q\n[ ! -f %q ] || exit 9\n", logPath, blocked)
+	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(pythonCheckpointBinEnv, bin)
+	previousAsk := askPythonCheckpointConsent
+	askPythonCheckpointConsent = func() (bool, error) { return true, nil }
+	t.Cleanup(func() { askPythonCheckpointConsent = previousAsk })
+	if _, err := applyPythonCheckpointMigrateConsent(c); err != nil {
+		t.Fatalf("existing verified target was not recoverable: %v", err)
+	}
+	if !c.Acked(PythonCheckpointMigratedID) {
+		t.Fatal("verified target did not restore migration acknowledgment")
+	}
+	args, err := os.ReadFile(logPath)
+	if err != nil || !strings.Contains(string(args), "verify "+source+" "+targetURI) {
+		t.Fatalf("verifier arguments = %q, %v", args, err)
+	}
+	if err := verifyMigratedCheckpointTarget(c); err != nil {
+		t.Fatalf("ack did not trust verified target: %v", err)
+	}
+	if err := os.WriteFile(blocked, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyMigratedCheckpointTarget(c); err == nil {
+		t.Fatal("ack bypassed failed target content verification")
+	}
+}

@@ -116,6 +116,10 @@ func verifyMigratedCheckpointTarget(c *Ctx) error {
 	if source == "" {
 		return fmt.Errorf("original Python checkpoint store is unavailable; migrated acknowledgment is not sufficient")
 	}
+	hostSource, err := sourceForMigration(source, strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "")
+	if err != nil {
+		return err
+	}
 	if err := ensurePostgres(c); err != nil {
 		return fmt.Errorf("cannot verify migrated Quantum checkpoints: %w", err)
 	}
@@ -123,19 +127,9 @@ func verifyMigratedCheckpointTarget(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	conn, err := pgx.Connect(ctx, targetURI)
+	out, err := runPythonCheckpointCommand(c, "verify", hostSource, targetURI)
 	if err != nil {
-		return fmt.Errorf("migrated Quantum checkpoint database is unavailable; preserve the original Python store")
-	}
-	defer conn.Close(ctx)
-	var threads, checkpoints bool
-	if err := conn.QueryRow(ctx, "SELECT to_regclass('public.lgs_thread') IS NOT NULL, to_regclass('public.checkpoints') IS NOT NULL").Scan(&threads, &checkpoints); err != nil {
-		return fmt.Errorf("cannot inspect migrated Quantum checkpoint tables: %w", err)
-	}
-	if !threads || !checkpoints {
-		return fmt.Errorf("migrated Quantum checkpoint tables are missing; preserve the original Python store")
+		return fmt.Errorf("migrated Quantum checkpoint verification failed: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
@@ -266,6 +260,20 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 	if err != nil {
 		return err
 	}
+	if err := ensurePostgres(c); err != nil {
+		return err
+	}
+	exists, existingTarget, err := quantumTargetExists(c)
+	if err != nil {
+		return err
+	}
+	if exists {
+		out, verifyErr := runPythonCheckpointCommand(c, "verify", hostStore, existingTarget)
+		if verifyErr != nil {
+			return fmt.Errorf("existing Quantum target cannot be verified; preserve it and the original Python store: %v: %s", verifyErr, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
 	target, err := prepareQuantumTarget(c)
 	if err != nil {
 		return err
@@ -296,6 +304,25 @@ func migratePythonCheckpointsLive(c *Ctx, store string) error {
 		msg = fail.Error()
 	}
 	return fmt.Errorf("python_checkpoint_migrate: %s", msg)
+}
+
+func quantumTargetExists(c *Ctx) (bool, string, error) {
+	adminURI, targetURI, err := quantumURIs(c)
+	if err != nil {
+		return false, "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, adminURI)
+	if err != nil {
+		return false, "", fmt.Errorf("connect postgres: %w", err)
+	}
+	defer conn.Close(ctx)
+	var exists bool
+	if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)", quantumDatabaseName).Scan(&exists); err != nil {
+		return false, "", err
+	}
+	return exists, targetURI, nil
 }
 
 func sourceForMigration(store string, externalBinary bool) (string, error) {
@@ -336,14 +363,21 @@ func pythonCheckpointMigrateBin() (string, error) {
 }
 
 func runPythonCheckpointMigrate(c *Ctx, source, target string) ([]byte, error) {
+	return runPythonCheckpointCommand(c, "migrate", source, target)
+}
+
+func runPythonCheckpointCommand(c *Ctx, action, source, target string) ([]byte, error) {
+	if action != "migrate" && action != "verify" {
+		return nil, fmt.Errorf("invalid Python checkpoint action %q", action)
+	}
 	if strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "" {
 		bin, err := pythonCheckpointMigrateBin()
 		if err != nil {
 			return nil, err
 		}
-		return exec.Command(bin, "migrate", source, target).CombinedOutput()
+		return exec.Command(bin, action, source, target).CombinedOutput()
 	}
-	cmd, err := checkpointContainerCommand(c, source, target)
+	cmd, err := checkpointContainerCommandForAction(c, action, source, target)
 	if err != nil {
 		return nil, err
 	}
@@ -351,11 +385,15 @@ func runPythonCheckpointMigrate(c *Ctx, source, target string) ([]byte, error) {
 }
 
 func checkpointContainerCommand(c *Ctx, source, target string) (*exec.Cmd, error) {
+	return checkpointContainerCommandForAction(c, "migrate", source, target)
+}
+
+func checkpointContainerCommandForAction(c *Ctx, action, source, target string) (*exec.Cmd, error) {
 	engine := containerEngine()
 	if engine == "" {
 		return nil, fmt.Errorf("container runtime is required for Python checkpoint migration")
 	}
-	args, err := checkpointContainerArgs(c, source, target)
+	args, err := checkpointContainerArgsForAction(c, action, source, target)
 	if err != nil {
 		return nil, err
 	}
@@ -363,6 +401,10 @@ func checkpointContainerCommand(c *Ctx, source, target string) (*exec.Cmd, error
 }
 
 func checkpointContainerArgs(c *Ctx, source, target string) ([]string, error) {
+	return checkpointContainerArgsForAction(c, "migrate", source, target)
+}
+
+func checkpointContainerArgsForAction(c *Ctx, action, source, target string) ([]string, error) {
 	mount := ""
 	if strings.HasPrefix(source, "volume:") {
 		volume := strings.TrimPrefix(source, "volume:")
@@ -391,7 +433,7 @@ func checkpointContainerArgs(c *Ctx, source, target string) ([]string, error) {
 	image := "ghcr.io/bittersecurity/decepticon-quantum-agent:" + version
 	return []string{"run", "--rm", "--network", "container:" + postgres,
 		"--user", "0:0", "--mount", mount,
-		"--entrypoint", "python_checkpoint_migrate", image, "migrate", "/source", uri.String()}, nil
+		"--entrypoint", "python_checkpoint_migrate", image, action, "/source", uri.String()}, nil
 }
 
 func prepareQuantumTarget(c *Ctx) (string, error) {

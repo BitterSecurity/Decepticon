@@ -575,6 +575,14 @@ func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 			t.Fatalf("container command missing %q: %s", want, joined)
 		}
 	}
+	verifyArgs, err := checkpointContainerArgsForAction(c, "verify", c.Home, "postgresql://decepticon:synthetic@127.0.0.1:55434/decepticon_quantum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifyCommand := strings.Join(verifyArgs, " ")
+	if !strings.Contains(verifyCommand, "verify /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum") || !strings.Contains(verifyCommand, "dst=/source,readonly") {
+		t.Fatalf("verification did not mount the original store read-only: %s", verifyCommand)
+	}
 }
 
 func TestPythonCheckpointConsent_NonTTYRequiresCommand(t *testing.T) {
