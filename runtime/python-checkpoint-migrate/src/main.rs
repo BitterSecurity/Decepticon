@@ -544,6 +544,19 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                         ));
                     }
                 }
+                let count: i64 = write_client
+                    .query_one(
+                        "SELECT count(*) FROM checkpoint_writes WHERE thread_id=$1 AND checkpoint_ns=$2 AND checkpoint_id=$3",
+                        &[&thread.thread_id, &item.ns, &item.checkpoint_id],
+                    )
+                    .await
+                    .map_err(io::Error::other)?
+                    .get(0);
+                if count != i64::try_from(item.writes.len()).map_err(io::Error::other)? {
+                    return Err(io::Error::other(
+                        "migrated historical write set differs from SOURCE",
+                    ));
+                }
             }
         }
         Ok(())

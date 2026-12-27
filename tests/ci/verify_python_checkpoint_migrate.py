@@ -549,6 +549,17 @@ writes = {(thread_id, '', parent_id): {
                 self.cli("verify", str(self.source), db_uri(self.dst), status=1)
                 psql(db_uri(self.dst), f"UPDATE checkpoint_writes SET {restored}")
                 self.cli("verify", str(self.source), db_uri(self.dst))
+        psql(
+            db_uri(self.dst),
+            "INSERT INTO checkpoint_writes "
+            "(thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, blob) "
+            "SELECT thread_id, checkpoint_ns, checkpoint_id, 'extra-task', '', 99, channel, type, blob "
+            "FROM checkpoint_writes LIMIT 1",
+        )
+        extra = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("write set differs", extra.stderr)
+        psql(db_uri(self.dst), "DELETE FROM checkpoint_writes WHERE task_id = 'extra-task'")
+        self.cli("verify", str(self.source), db_uri(self.dst))
         storage_path = self.source / ".langgraph_checkpoint.1.pckl"
         storage = pickle.loads(storage_path.read_bytes())
         del storage[self.thread_id][""][child_id]

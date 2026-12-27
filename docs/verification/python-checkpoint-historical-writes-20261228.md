@@ -26,7 +26,9 @@ checkpoint, and checks the task ID in both positions. It writes the original
 thread, namespace and checkpoint IDs, task ID, index, path, channel, type and
 raw blob into PostgreSQL `checkpoint_writes`. `verify SOURCE TARGET` queries
 each original row by its full key and compares path, channel, type and raw
-bytes. A write with an unsupported typed value is refused before target writes.
+bytes. It also requires the target's write count for every original checkpoint
+to equal the source count, so an unexpected added row cannot silently alter
+replay. A write with an unsupported typed value is refused before target writes.
 A checkpoint with writes and no child also remains unsupported before target
 writes. Busy, interrupted and error threads remain unsupported. Source hashes
 and the receipt continue to guard the copied snapshot. If a target write or
@@ -41,8 +43,14 @@ It performed the published-source PostgreSQL/fork run below but predates the
 unsupported-write-type preflight. The rebuilt debug helper containing that
 preflight was
 `0ad749b3a9b8e966b8045954af3afb9f5cb211a46869df947f4634f51d44e2f8`;
-its synthetic historical-write case passed again. The final image must use
-this later source and still repeat the published-source run.
+its synthetic historical-write case passed again.
+The current debug helper adds exact original-checkpoint write-set counts:
+SHA-256 `c6c85ea857aa475c84242a5cc618384fdbe3f36fcd93e364b83ec55c09d4bf38`.
+It verified both the initial historical target after a state fork and resumed
+run and a separate target after a direct run configured from the old parent;
+the original parent retained exactly one write in both.
+The final image must use this current source and repeat the published-source
+run.
 The earlier #2041 image's bundled helper was
 `39cb26baa95b46f1f296289952d9d3ea374fe866e977c7257cb55a6078d516a4`;
 it refused this two-update source. The source inventory record
@@ -101,7 +109,8 @@ unchanged. This does not replace the required final combined-image run.
 Focused Rust checks passed: binary unit test 1/1 and integration tests 7/7.
 The isolated synthetic PostgreSQL suite passed 6/6. Its new case compares
 the raw task metadata and typed bytes, mutates each target field in turn and
-confirms verification fails, then confirms that a write on a childless leaf
+confirms verification fails. It injects an extra target write for an original
+checkpoint and confirms verification fails. A write on a childless leaf
 checkpoint and a write with a mismatched task ID or unsupported type are refused
 before any public target table is created. Ruff check,
 Ruff format and `git diff --check` passed.
@@ -114,6 +123,10 @@ and source-hash comparison. The launcher must then be tested with that image.
 This does not qualify a real user volume, a native Windows upgrade, custom
 assistants or crons, or a real model. The source is retained unchanged and
 the merged Work graph pin compatibility fix #2044 is a separate dependency.
+Two measured fork paths (state update from the parent and a run configured with
+the parent ID) did not add writes to the original parent checkpoint. A future
+runtime path that legitimately adds such rows would fail this conservative
+receipt check and needs a separate, proven compatibility rule.
 The root `CHANGELOG.md` is mechanically synchronized in a separate PR after
 this task merges, as required by `RELEASE.md`.
 Receipt PR #2041 is adding another fail-closed boundary for custom assistant,
