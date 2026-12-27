@@ -118,7 +118,7 @@ def test_dc_v1_contract_does_not_claim_a_server_or_later_stages() -> None:
         "No default Compose switch",
     ):
         assert needle in text
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHAGELOG.md").read_text(encoding="utf-8")
     assert "`/dc/v1` runtime contract" not in changelog
     server_doc = (ROOT / "docs/architecture/dc-v1-server.md").read_text(encoding="utf-8")
     assert "GET /dc/v1/engagements" in server_doc

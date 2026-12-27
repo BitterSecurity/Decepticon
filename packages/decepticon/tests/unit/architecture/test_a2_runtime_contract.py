@@ -218,5 +218,5 @@ def test_contract_records_gaps_and_does_not_claim_later_stages() -> None:
         "messages, tool calls, questions, budget, and",
     ):
         assert needle in text
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHAGELOG.md").read_text(encoding="utf-8")
     assert "A2 runtime contract" not in changelog
