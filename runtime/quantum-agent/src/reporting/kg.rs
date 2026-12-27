@@ -638,20 +638,49 @@ pub(crate) mod tests {
     use serde_json::json;
     use std::sync::{Mutex, MutexGuard};
 
-    pub static ENV_LOCK: Mutex<()> = Mutex::new(());
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    const REPORT_ENV_KEYS: [&str; 6] = [
+        "DECEPTICON_ENGAGEMENT",
+        "DECEPTICON_NEO4J_URI",
+        "DECEPTICON_NEO4J_USER",
+        "DECEPTICON_NEO4J_PASSWORD",
+        "DECEPTICON_NEO4J_DATABASE",
+        "DECEPTICON_WORKSPACE_PATH",
+    ];
 
-    pub fn env_lock() -> MutexGuard<'static, ()> {
-        ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner())
+    pub struct ReportEnvGuard {
+        _guard: MutexGuard<'static, ()>,
+        saved: Vec<(&'static str, Option<std::ffi::OsString>)>,
+    }
+
+    impl Drop for ReportEnvGuard {
+        fn drop(&mut self) {
+            for (key, value) in &self.saved {
+                match value {
+                    Some(value) => unsafe { std::env::set_var(key, value) },
+                    None => unsafe { std::env::remove_var(key) },
+                }
+            }
+        }
+    }
+
+    pub fn env_lock() -> ReportEnvGuard {
+        let guard = ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let saved = REPORT_ENV_KEYS
+            .iter()
+            .map(|key| (*key, std::env::var_os(key)))
+            .collect();
+        ReportEnvGuard {
+            _guard: guard,
+            saved,
+        }
     }
 
     pub fn clear_report_env() {
-        for key in [
-            "DECEPTICON_ENGAGEMENT",
-            "DECEPTICON_NEO4J_URI",
-            "DECEPTICON_NEO4J_USER",
-            "DECEPTICON_NEO4J_PASSWORD",
-            "DECEPTICON_NEO4J_DATABASE",
-        ] {
+        for key in REPORT_ENV_KEYS
+            .iter()
+            .filter(|key| **key != "DECEPTICON_WORKSPACE_PATH")
+        {
             unsafe { std::env::remove_var(key) };
         }
     }
@@ -683,82 +712,68 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn no_engagement_returns_empty_graph() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
-        }
+        let _guard = env_lock();
+        clear_report_env();
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
         let graph = load_for_reporting(&Value::Null).await.expect("empty graph");
         assert!(graph.nodes.is_empty() && graph.edges.is_empty());
-        let _guard = env_lock();
         clear_report_env();
     }
 
     #[tokio::test]
     async fn missing_neo4j_env_returns_empty_graph() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-            unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
-        }
+        let _guard = env_lock();
+        clear_report_env();
+        unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
         let graph = load_for_reporting(&Value::Null).await.expect("empty graph");
         assert!(graph.nodes.is_empty());
         let graph = load_engagement_graph("bad label")
             .await
             .expect("missing env skips label check");
         assert!(graph.nodes.is_empty());
-        let _guard = env_lock();
         clear_report_env();
     }
 
     #[tokio::test]
     async fn invalid_label_raises_when_store_is_configured() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
-        }
+        let _guard = env_lock();
+        clear_report_env();
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
         let error = load_engagement_graph("bad label")
             .await
             .expect_err("invalid label");
         assert!(error.contains("invalid engagement label"), "{error}");
-        let _guard = env_lock();
         clear_report_env();
     }
 
     #[tokio::test]
     async fn configured_unreachable_query_raises() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-            unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
-        }
+        let _guard = env_lock();
+        clear_report_env();
+        unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:1") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "x") };
         let error = load_for_reporting(&Value::Null)
             .await
             .expect_err("unreachable Neo4j must raise");
         assert!(!error.is_empty(), "{error}");
-        let _guard = env_lock();
         clear_report_env();
     }
 
     #[tokio::test]
     #[ignore = "requires a seeded Neo4j from the live reporting verification"]
     async fn live_seeded_engagement_matches_python_exporters() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-            unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:17687") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
-            unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "decepticon-graph") };
-        }
+        let _guard = env_lock();
+        clear_report_env();
+        unsafe { std::env::set_var("DECEPTICON_ENGAGEMENT", "eng-ok") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_URI", "bolt://127.0.0.1:17687") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_USER", "neo4j") };
+        unsafe { std::env::set_var("DECEPTICON_NEO4J_PASSWORD", "decepticon-graph") };
         let graph = load_for_reporting(&Value::Null).await.expect("live graph");
         assert_eq!(graph.nodes.len(), 3);
         assert!(graph.nodes.contains_key("legacyllegacy01"));
@@ -802,7 +817,6 @@ pub(crate) mod tests {
             timeline,
             "{\n  \"count\": 5,\n  \"events\": [\n    {\n      \"ts\": 1.0,\n      \"kind\": \"node\",\n      \"type_name\": \"Finding\",\n      \"label\": \"SQL injection in login\",\n      \"severity\": \"high\",\n      \"validated\": null\n    },\n    {\n      \"ts\": 1.2,\n      \"kind\": \"edge\",\n      \"type_name\": \"STEP\",\n      \"label\": \"1bf416b1→ce904eb0\",\n      \"severity\": null,\n      \"validated\": null\n    },\n    {\n      \"ts\": 1.6,\n      \"kind\": \"node\",\n      \"type_name\": \"Finding:update\",\n      \"label\": \"SQL injection in login\",\n      \"severity\": \"high\",\n      \"validated\": null\n    },\n    {\n      \"ts\": 2.0,\n      \"kind\": \"node\",\n      \"type_name\": \"Vulnerability\",\n      \"label\": \"Label title for csv\",\n      \"severity\": \"critical\",\n      \"validated\": true\n    },\n    {\n      \"ts\": 3.0,\n      \"kind\": \"node\",\n      \"type_name\": \"AttackPath\",\n      \"label\": \"chain-a\",\n      \"severity\": null,\n      \"validated\": null\n    }\n  ]\n}"
         );
-        let _guard = env_lock();
         clear_report_env();
     }
 }

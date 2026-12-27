@@ -646,38 +646,23 @@ mod tests {
     use std::sync::Arc;
 
     use crate::agent::{AgentBuild, build_agent};
-    use crate::reporting::kg::tests::env_lock;
+    use crate::reporting::kg::tests::{ReportEnvGuard, env_lock};
     use crate::roles;
     use quantum_agent_harness::prelude::{
         BackendRef, GenericFakeChatModel, ModelInfo, StateBackend, messages,
     };
 
     struct WorkspaceEnv {
-        _guard: std::sync::MutexGuard<'static, ()>,
-        previous: Option<String>,
+        _guard: ReportEnvGuard,
         dir: tempfile::TempDir,
     }
 
     impl WorkspaceEnv {
         fn new() -> Self {
             let guard = env_lock();
-            let previous = std::env::var("DECEPTICON_WORKSPACE_PATH").ok();
             let dir = tempfile::tempdir().unwrap();
             unsafe { std::env::set_var("DECEPTICON_WORKSPACE_PATH", dir.path()) };
-            Self {
-                _guard: guard,
-                previous,
-                dir,
-            }
-        }
-    }
-
-    impl Drop for WorkspaceEnv {
-        fn drop(&mut self) {
-            match &self.previous {
-                Some(value) => unsafe { std::env::set_var("DECEPTICON_WORKSPACE_PATH", value) },
-                None => unsafe { std::env::remove_var("DECEPTICON_WORKSPACE_PATH") },
-            }
+            Self { _guard: guard, dir }
         }
     }
 

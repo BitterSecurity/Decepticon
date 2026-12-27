@@ -1942,10 +1942,8 @@ mod tests {
 
     #[tokio::test]
     async fn unattached_tool_writes_through_the_agent_graph() {
-        {
-            let _guard = env_lock();
-            clear_report_env();
-        }
+        let _guard = env_lock();
+        clear_report_env();
         let root = tempfile::tempdir().unwrap();
         let backend = backend_for(root.path());
         let graph = build_agent(AgentBuild {
