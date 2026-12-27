@@ -33,6 +33,8 @@ extend-ignore-re = [
     "iz~",
     # Windows security descriptor entry for the built-in Administrators group.
     ";;;BA\\)",
+    # Placeholder drawn with its first letter under the cursor.
+    "\"ype your answer\"",
     # Neo4j error message ``dbms.security.procedures.unrestriced`` --
     # the real Neo4j daemon emits this with the typo; quoted in
     # docs/security/neo4j-hardening.md.
@@ -121,6 +123,7 @@ extend-ignore-re = [
 "johnny" = "johnny"
 # Website builder checked for subdomain takeover
 "tilda" = "tilda"
+"ratatui" = "ratatui"
 # Word stem that diff_scope matches (validate, validation)
 "validat" = "validat"
 
@@ -176,6 +179,9 @@ extend-exclude = [
     "runtime/quantum-agent/fixtures/parity/**",
     "runtime/quantum-agent/fixtures/parity-units/**",
     "clients/launcher-rs/tests/golden/**",
+    "clients/tui/tests/golden/**",
+    # Emoji short names
+    "clients/tui/src/utils/markdown/emoji.rs",
     # Adversary-emulation playbooks + APT/CTI reference cards: dense with
     # threat-intel jargon typos misreads — "OT" (Operational Technology),
     # "HPE" (Hewlett Packard Enterprise), product names like "MOVEit".
