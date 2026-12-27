@@ -309,6 +309,33 @@ impl Py {
     }
 }
 
+impl Py {
+    /// Python `left == right`: numbers and booleans compare by value, dicts
+    /// without regard to key order.
+    pub(crate) fn equals(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::List(left), Self::List(right)) => {
+                left.len() == right.len()
+                    && left
+                        .iter()
+                        .zip(right)
+                        .all(|(left, right)| left.equals(right))
+            }
+            (Self::Dict(left), Self::Dict(right)) => {
+                left.len() == right.len()
+                    && left
+                        .iter()
+                        .all(|(key, item)| right.get(key).is_some_and(|other| item.equals(other)))
+            }
+            (Self::Float(left), Self::Float(right)) => left == right,
+            _ => match (self.hash_key(), other.hash_key()) {
+                (Ok(left), Ok(right)) => left == right,
+                _ => false,
+            },
+        }
+    }
+}
+
 /// `value or default` for a missing key or a falsy value.
 pub(crate) fn or_default(value: Option<&Py>, default: Py) -> Py {
     match value {

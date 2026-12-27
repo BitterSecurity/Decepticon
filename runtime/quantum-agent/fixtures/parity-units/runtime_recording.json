@@ -1,0 +1,1145 @@
+{
+ "values": [
+  {
+   "value": {
+    "id": "x",
+    "timestamp": "now",
+    "real": 42,
+    "run_id": "r"
+   },
+   "canonical": {
+    "real": 42
+   },
+   "hash": "sha256:55cb6ce56ff2b783be12bceb98b7165d28c27fcbce37a84bb7f14dd2d0cf0d16"
+  },
+  {
+   "value": {
+    "outer": {
+     "id": "drop",
+     "keep": 1
+    },
+    "thread_id": "t",
+    "created_at": 1.5
+   },
+   "canonical": {
+    "outer": {
+     "keep": 1
+    }
+   },
+   "hash": "sha256:b612cb6aaf02ced0c4df007e41ced9b40ca0744463cafd984fe10a174c5f7012"
+  },
+  {
+   "value": [
+    {
+     "id": "drop",
+     "n": 1
+    },
+    {
+     "id": "drop",
+     "n": 2
+    }
+   ],
+   "canonical": [
+    {
+     "n": 1
+    },
+    {
+     "n": 2
+    }
+   ],
+   "hash": "sha256:11733518aaf676435106a7a3d785f21c71e028cc42b1d0d8daa233ea4f5bb186"
+  },
+  {
+   "value": {
+    "b": 2,
+    "a": 1
+   },
+   "canonical": {
+    "a": 1,
+    "b": 2
+   },
+   "hash": "sha256:d8497d9d82770a70729261095aa98f7ef5154d7af499f8037b6ca250296785a6"
+  },
+  {
+   "value": {
+    "a": 1,
+    "b": 2
+   },
+   "canonical": {
+    "a": 1,
+    "b": 2
+   },
+   "hash": "sha256:d8497d9d82770a70729261095aa98f7ef5154d7af499f8037b6ca250296785a6"
+  },
+  {
+   "value": {
+    "msg": "héllo 😀  ",
+    "n": [
+     1.0,
+     1e+100,
+     -0.0,
+     12345678901234567890
+    ]
+   },
+   "canonical": {
+    "msg": "héllo 😀  ",
+    "n": [
+     1.0,
+     1e+100,
+     -0.0,
+     12345678901234567890
+    ]
+   },
+   "hash": "sha256:7a3c3c1dad08cb249a764b8cc37413a23a4c02280a4877828b6e6c936e24ee56"
+  },
+  {
+   "value": {
+    "msg": "hi",
+    "timestamp": "2026-12-31"
+   },
+   "canonical": {
+    "msg": "hi"
+   },
+   "hash": "sha256:f8a916bf4182b777b0d4730b5617daf8a03003e984d7be3eb916a4d770eb59e4"
+  },
+  {
+   "value": "plain",
+   "canonical": "plain",
+   "hash": "sha256:945603a8f587786b463c3f94fce115c0fae88fac2728cc96ddf5981cf7f61741"
+  },
+  {
+   "value": null,
+   "canonical": null,
+   "hash": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+  },
+  {
+   "value": true,
+   "canonical": true,
+   "hash": "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+  },
+  {
+   "value": {},
+   "canonical": {},
+   "hash": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  {
+   "value": [],
+   "canonical": [],
+   "hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+   "value": {
+    "Z": {},
+    "a": [],
+    "_": [
+     [
+      {
+       "id": 1
+      }
+     ]
+    ]
+   },
+   "canonical": {
+    "Z": {},
+    "_": [
+     [
+      {}
+     ]
+    ],
+    "a": []
+   },
+   "hash": "sha256:d8e937ca455b8d94e3a2f4400b762daf84ba8300eed29412709ac73df3deb60d"
+  }
+ ],
+ "history": {
+  "messages": [
+   {
+    "content": "hi",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "human",
+    "name": null,
+    "id": null
+   },
+   {
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "human",
+    "name": "operator",
+    "id": null
+   },
+   {
+    "content": "answer",
+    "additional_kwargs": {
+     "reasoning_content": "X"
+    },
+    "response_metadata": {},
+    "type": "ai",
+    "name": null,
+    "id": null,
+    "tool_calls": [],
+    "invalid_tool_calls": [],
+    "usage_metadata": null
+   },
+   {
+    "content": "",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "ai",
+    "name": null,
+    "id": null,
+    "tool_calls": [
+     {
+      "name": "bash",
+      "args": {
+       "command": "id"
+      },
+      "id": "call-1",
+      "type": "tool_call"
+     }
+    ],
+    "invalid_tool_calls": [],
+    "usage_metadata": {
+     "input_tokens": 5,
+     "output_tokens": 2,
+     "total_tokens": 7
+    }
+   },
+   {
+    "content": "sys",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "system",
+    "name": null,
+    "id": null
+   },
+   {
+    "content": "uid=0",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "tool",
+    "name": "bash",
+    "id": null,
+    "tool_call_id": "tc1",
+    "artifact": null,
+    "status": "success"
+   },
+   {
+    "content": "no",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "tool",
+    "name": null,
+    "id": null,
+    "tool_call_id": "tc2",
+    "artifact": {
+     "code": 1
+    },
+    "status": "error"
+   },
+   {
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "tool",
+    "name": "",
+    "id": null,
+    "tool_call_id": "tc3",
+    "artifact": null,
+    "status": "success"
+   }
+  ],
+  "serialized": [
+   {
+    "type": "human",
+    "content": "hi"
+   },
+   {
+    "type": "human",
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "name": "operator"
+   },
+   {
+    "type": "ai",
+    "content": "answer",
+    "additional_kwargs": {
+     "reasoning_content": "X"
+    }
+   },
+   {
+    "type": "ai",
+    "content": "",
+    "tool_calls": [
+     {
+      "name": "bash",
+      "args": {
+       "command": "id"
+      },
+      "id": "call-1",
+      "type": "tool_call"
+     }
+    ]
+   },
+   {
+    "type": "system",
+    "content": "sys"
+   },
+   {
+    "type": "tool",
+    "content": "uid=0",
+    "name": "bash",
+    "tool_call_id": "tc1"
+   },
+   {
+    "type": "tool",
+    "content": "no",
+    "tool_call_id": "tc2"
+   },
+   {
+    "type": "tool",
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "tool_call_id": "tc3"
+   }
+  ]
+ },
+ "ai_responses": [
+  {
+   "message": {
+    "content": "hi",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "human",
+    "name": null,
+    "id": null
+   },
+   "serialized": {
+    "type": "human",
+    "content": "hi",
+    "tool_calls": [],
+    "usage_metadata": {},
+    "additional_kwargs": {}
+   }
+  },
+  {
+   "message": {
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "human",
+    "name": "operator",
+    "id": null
+   },
+   "serialized": {
+    "type": "human",
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "tool_calls": [],
+    "usage_metadata": {},
+    "additional_kwargs": {}
+   }
+  },
+  {
+   "message": {
+    "content": "answer",
+    "additional_kwargs": {
+     "reasoning_content": "X"
+    },
+    "response_metadata": {},
+    "type": "ai",
+    "name": null,
+    "id": null,
+    "tool_calls": [],
+    "invalid_tool_calls": [],
+    "usage_metadata": null
+   },
+   "serialized": {
+    "type": "ai",
+    "content": "answer",
+    "tool_calls": [],
+    "usage_metadata": {},
+    "additional_kwargs": {
+     "reasoning_content": "X"
+    }
+   }
+  },
+  {
+   "message": {
+    "content": "",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "ai",
+    "name": null,
+    "id": null,
+    "tool_calls": [
+     {
+      "name": "bash",
+      "args": {
+       "command": "id"
+      },
+      "id": "call-1",
+      "type": "tool_call"
+     }
+    ],
+    "invalid_tool_calls": [],
+    "usage_metadata": {
+     "input_tokens": 5,
+     "output_tokens": 2,
+     "total_tokens": 7
+    }
+   },
+   "serialized": {
+    "type": "ai",
+    "content": "",
+    "tool_calls": [
+     {
+      "name": "bash",
+      "args": {
+       "command": "id"
+      },
+      "id": "call-1",
+      "type": "tool_call"
+     }
+    ],
+    "usage_metadata": {
+     "input_tokens": 5,
+     "output_tokens": 2,
+     "total_tokens": 7
+    },
+    "additional_kwargs": {}
+   }
+  },
+  {
+   "message": {
+    "content": "sys",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "system",
+    "name": null,
+    "id": null
+   },
+   "serialized": {
+    "type": "system",
+    "content": "sys",
+    "tool_calls": [],
+    "usage_metadata": {},
+    "additional_kwargs": {}
+   }
+  }
+ ],
+ "tool_responses": [
+  {
+   "message": {
+    "content": "uid=0",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "tool",
+    "name": "bash",
+    "id": null,
+    "tool_call_id": "tc1",
+    "artifact": null,
+    "status": "success"
+   },
+   "serialized": {
+    "type": "tool",
+    "content": "uid=0",
+    "tool_call_id": "tc1",
+    "name": "bash",
+    "status": "success",
+    "artifact": null
+   }
+  },
+  {
+   "message": {
+    "content": "no",
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "tool",
+    "name": null,
+    "id": null,
+    "tool_call_id": "tc2",
+    "artifact": {
+     "code": 1
+    },
+    "status": "error"
+   },
+   "serialized": {
+    "type": "tool",
+    "content": "no",
+    "tool_call_id": "tc2",
+    "name": null,
+    "status": "error",
+    "artifact": {
+     "code": 1
+    }
+   }
+  },
+  {
+   "message": {
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "additional_kwargs": {},
+    "response_metadata": {},
+    "type": "tool",
+    "name": "",
+    "id": null,
+    "tool_call_id": "tc3",
+    "artifact": null,
+    "status": "success"
+   },
+   "serialized": {
+    "type": "tool",
+    "content": [
+     {
+      "type": "text",
+      "text": "block"
+     }
+    ],
+    "tool_call_id": "tc3",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  }
+ ],
+ "tool_requests": [
+  {
+   "tool": "bash",
+   "args": {
+    "command": "ls -la"
+   },
+   "serialized": {
+    "tool": "bash",
+    "args": {
+     "command": "ls -la"
+    }
+   }
+  },
+  {
+   "tool": "bash",
+   "args": null,
+   "serialized": {
+    "tool": "bash",
+    "args": {}
+   }
+  },
+  {
+   "tool": null,
+   "args": {
+    "a": 1
+   },
+   "serialized": {
+    "tool": "",
+    "args": {
+     "a": 1
+    }
+   }
+  }
+ ],
+ "replay_files": [
+  {
+   "text": "{\"kind\":\"model_call\",\"req_hash\":\"H1\",\"response\":{\"content\":\"hello\"}}\n{\"kind\":\"tool_call\",\"req_hash\":\"H2\",\"response\":{\"content\":\"world\"}}\n",
+   "result": {
+    "stats": {
+     "model_calls": 1,
+     "tool_calls": 1
+    },
+    "model": {
+     "kind": "model_call",
+     "req_hash": "H1",
+     "response": {
+      "content": "hello"
+     }
+    },
+    "tool": {
+     "kind": "tool_call",
+     "req_hash": "H2",
+     "response": {
+      "content": "world"
+     }
+    }
+   }
+  },
+  {
+   "text": "{\"kind\":\"model_call\",\"req_hash\":\"H1\",\"response\":{}}\nnot json\n{\"kind\":\"tool_call\",\"req_hash\":\"H2\",\"response\":{}}\n",
+   "result": {
+    "stats": {
+     "model_calls": 1,
+     "tool_calls": 1
+    },
+    "model": {
+     "kind": "model_call",
+     "req_hash": "H1",
+     "response": {}
+    },
+    "tool": {
+     "kind": "tool_call",
+     "req_hash": "H2",
+     "response": {}
+    }
+   }
+  },
+  {
+   "text": "{\"kind\":\"model_call\",\"req_hash\":\"H1\",\"response\":{}}\n{\"req_hash\":\"H2\",\"response\":{}}\n{\"kind\":\"tool_call\",\"response\":{}}\n{\"kind\":\"other\",\"req_hash\":\"H3\"}\n",
+   "result": {
+    "stats": {
+     "model_calls": 1,
+     "tool_calls": 0
+    },
+    "model": {
+     "kind": "model_call",
+     "req_hash": "H1",
+     "response": {}
+    },
+    "tool": null
+   }
+  },
+  {
+   "text": "{\"kind\":\"model_call\",\"req_hash\":\"H1\"}\r\n\r\n \t\u001c　\r{\"kind\":\"model_call\",\"req_hash\":\"H2\"}",
+   "result": {
+    "stats": {
+     "model_calls": 2,
+     "tool_calls": 0
+    },
+    "model": {
+     "kind": "model_call",
+     "req_hash": "H1"
+    },
+    "tool": null
+   }
+  },
+  {
+   "text": "{\"kind\":\"model_call\",\"req_hash\":\"H1\",\"n\":1}\n{\"kind\":\"model_call\",\"req_hash\":\"H1\",\"n\":2}\n",
+   "result": {
+    "stats": {
+     "model_calls": 1,
+     "tool_calls": 0
+    },
+    "model": {
+     "kind": "model_call",
+     "req_hash": "H1",
+     "n": 2
+    },
+    "tool": null
+   }
+  },
+  {
+   "text": "{\"kind\":\"model_call\",\"req_hash\":7}\n{\"kind\":\"model_call\",\"req_hash\":7.0}\n",
+   "result": {
+    "stats": {
+     "model_calls": 1,
+     "tool_calls": 0
+    },
+    "model": null,
+    "tool": null
+   }
+  },
+  {
+   "text": "{\"kind\":\"model_call\",\"req_hash\":[\"H1\"]}\n",
+   "raises": "TypeError",
+   "message": "unhashable type: 'list'"
+  },
+  {
+   "text": "{\"kind\":[\"model_call\"],\"req_hash\":\"H1\"}\n{\"kind\":5,\"req_hash\":\"H1\"}\n",
+   "result": {
+    "stats": {
+     "model_calls": 0,
+     "tool_calls": 0
+    },
+    "model": null,
+    "tool": null
+   }
+  },
+  {
+   "text": "[1]\n",
+   "raises": "AttributeError",
+   "message": "'list' object has no attribute 'get'"
+  },
+  {
+   "text": "null\n",
+   "raises": "AttributeError",
+   "message": "'NoneType' object has no attribute 'get'"
+  },
+  {
+   "text": "",
+   "result": {
+    "stats": {
+     "model_calls": 0,
+     "tool_calls": 0
+    },
+    "model": null,
+    "tool": null
+   }
+  }
+ ],
+ "replies": [
+  {
+   "entry": {},
+   "model": {
+    "content": "",
+    "tool_calls": [],
+    "usage_metadata": null,
+    "additional_kwargs": {}
+   },
+   "tool": {
+    "content": "",
+    "tool_call_id": "",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  },
+  {
+   "entry": {
+    "response": null
+   },
+   "model": {
+    "content": "",
+    "tool_calls": [],
+    "usage_metadata": null,
+    "additional_kwargs": {}
+   },
+   "tool": {
+    "content": "",
+    "tool_call_id": "",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  },
+  {
+   "entry": {
+    "response": {}
+   },
+   "model": {
+    "content": "",
+    "tool_calls": [],
+    "usage_metadata": null,
+    "additional_kwargs": {}
+   },
+   "tool": {
+    "content": "",
+    "tool_call_id": "",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  },
+  {
+   "entry": {
+    "response": {
+     "content": "hello"
+    }
+   },
+   "model": {
+    "content": "hello",
+    "tool_calls": [],
+    "usage_metadata": null,
+    "additional_kwargs": {}
+   },
+   "tool": {
+    "content": "hello",
+    "tool_call_id": "",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  },
+  {
+   "entry": {
+    "response": {
+     "content": [
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ],
+     "tool_calls": [
+      {
+       "name": "bash",
+       "args": {
+        "command": "id"
+       },
+       "id": "c1"
+      }
+     ],
+     "usage_metadata": {
+      "input_tokens": 1,
+      "output_tokens": 2,
+      "total_tokens": 3
+     },
+     "additional_kwargs": {
+      "reasoning_content": "X"
+     }
+    }
+   },
+   "model": {
+    "content": [
+     {
+      "type": "text",
+      "text": "a"
+     }
+    ],
+    "tool_calls": [
+     {
+      "name": "bash",
+      "args": {
+       "command": "id"
+      },
+      "id": "c1",
+      "type": "tool_call"
+     }
+    ],
+    "usage_metadata": {
+     "input_tokens": 1,
+     "output_tokens": 2,
+     "total_tokens": 3
+    },
+    "additional_kwargs": {
+     "reasoning_content": "X"
+    }
+   },
+   "tool": {
+    "content": [
+     {
+      "type": "text",
+      "text": "a"
+     }
+    ],
+    "tool_call_id": "",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  },
+  {
+   "entry": {
+    "response": {
+     "type": "tool",
+     "content": "uid=0",
+     "tool_call_id": "tc1",
+     "name": "bash",
+     "status": "error",
+     "artifact": {
+      "code": 1
+     }
+    }
+   },
+   "model": {
+    "content": "uid=0",
+    "tool_calls": [],
+    "usage_metadata": null,
+    "additional_kwargs": {}
+   },
+   "tool": {
+    "content": "uid=0",
+    "tool_call_id": "tc1",
+    "name": "bash",
+    "status": "error",
+    "artifact": {
+     "code": 1
+    }
+   }
+  },
+  {
+   "entry": {
+    "response": {
+     "type": "tool",
+     "content": "x",
+     "tool_call_id": null,
+     "name": null
+    }
+   },
+   "model": {
+    "content": "x",
+    "tool_calls": [],
+    "usage_metadata": null,
+    "additional_kwargs": {}
+   },
+   "tool": {
+    "content": "x",
+    "tool_call_id": "",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  },
+  {
+   "entry": {
+    "response": {
+     "type": "command"
+    }
+   },
+   "model": {
+    "content": "",
+    "tool_calls": [],
+    "usage_metadata": null,
+    "additional_kwargs": {}
+   },
+   "tool": {
+    "content": "",
+    "tool_call_id": "",
+    "name": "",
+    "status": "success",
+    "artifact": null
+   }
+  }
+ ],
+ "written": {
+  "entries": [
+   {
+    "kind": "model_call",
+    "req_hash": "h1",
+    "x": 1.0
+   },
+   {
+    "kind": "töol",
+    "x": null
+   }
+  ],
+  "text": "{\"kind\": \"model_call\", \"req_hash\": \"h1\", \"x\": 1.0, \"seq\": 0}\n{\"kind\": \"t\\u00f6ol\", \"x\": null, \"seq\": 1}\n{\"kind\": \"model_call\", \"req_hash\": \"h1\", \"x\": 1.0, \"seq\": 0}\n{\"kind\": \"t\\u00f6ol\", \"x\": null, \"seq\": 1}\n"
+ },
+ "mismatches": [
+  [
+   "model_call",
+   "sha256:abc",
+   42,
+   "replay miss: kind=model_call req_hash=sha256:abc… (42 hashes recorded)"
+  ],
+  [
+   "tool_call",
+   "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+   0,
+   "replay miss: kind=tool_call req_hash=sha256:012345678… (0 hashes recorded)"
+  ]
+ ],
+ "agent": {
+  "messages": [
+   [
+    "human",
+    "Check both hosts"
+   ],
+   [
+    "ai",
+    ""
+   ],
+   [
+    "tool",
+    "10.0.0.1 is up ✓ (1)"
+   ],
+   [
+    "tool",
+    "10.0.0.2 is up ✓ (2)"
+   ],
+   [
+    "ai",
+    "Both are up."
+   ]
+  ],
+  "lines": [
+   {
+    "kind": "model_call",
+    "req_hash": "sha256:593e7c4eb1af923dda2a1e70a15c44b6aff4efcd792cbcd2176e4107105545e5",
+    "request": {
+     "model": "",
+     "system": "Look hosts up.",
+     "messages": [
+      {
+       "type": "human",
+       "content": "Check both hosts"
+      },
+      {
+       "type": "ai",
+       "content": "",
+       "tool_calls": [
+        {
+         "name": "lookup",
+         "args": {
+          "host": "10.0.0.1"
+         },
+         "id": "call-1",
+         "type": "tool_call"
+        },
+        {
+         "name": "lookup",
+         "args": {
+          "host": "10.0.0.2",
+          "depth": 2
+         },
+         "id": "call-2",
+         "type": "tool_call"
+        }
+       ]
+      },
+      {
+       "type": "tool",
+       "content": "10.0.0.1 is up ✓ (1)",
+       "name": "lookup",
+       "tool_call_id": "call-1"
+      },
+      {
+       "type": "tool",
+       "content": "10.0.0.2 is up ✓ (2)",
+       "name": "lookup",
+       "tool_call_id": "call-2"
+      }
+     ],
+     "tools": [
+      "lookup"
+     ]
+    },
+    "response": {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [],
+     "usage_metadata": {},
+     "additional_kwargs": {}
+    }
+   },
+   {
+    "kind": "model_call",
+    "req_hash": "sha256:ac02ec459598ee12d924df9806815217d610bf5fcad4e9afe593cf7c7ac09a66",
+    "request": {
+     "model": "",
+     "system": "Look hosts up.",
+     "messages": [
+      {
+       "type": "human",
+       "content": "Check both hosts"
+      }
+     ],
+     "tools": [
+      "lookup"
+     ]
+    },
+    "response": {
+     "type": "ai",
+     "content": "",
+     "tool_calls": [],
+     "usage_metadata": {},
+     "additional_kwargs": {}
+    }
+   },
+   {
+    "kind": "tool_call",
+    "req_hash": "sha256:0a3f5a442bc7da7a741f5e7b792e63a4d74c88e2ba0f5eff5860d5fabebd1714",
+    "request": {
+     "tool": "lookup",
+     "args": {
+      "host": "10.0.0.2",
+      "depth": 2
+     }
+    },
+    "response": {
+     "type": "tool",
+     "content": "10.0.0.2 is up ✓ (2)",
+     "tool_call_id": "call-2",
+     "name": "lookup",
+     "status": "success",
+     "artifact": null
+    }
+   },
+   {
+    "kind": "tool_call",
+    "req_hash": "sha256:45b9bc56199902ca007c500cf57f00f1e774122d1f0fd8c2ea581a444de2fd15",
+    "request": {
+     "tool": "lookup",
+     "args": {
+      "host": "10.0.0.1"
+     }
+    },
+    "response": {
+     "type": "tool",
+     "content": "10.0.0.1 is up ✓ (1)",
+     "tool_call_id": "call-1",
+     "name": "lookup",
+     "status": "success",
+     "artifact": null
+    }
+   }
+  ],
+  "replay": "{\"kind\": \"model_call\", \"req_hash\": \"sha256:593e7c4eb1af923dda2a1e70a15c44b6aff4efcd792cbcd2176e4107105545e5\", \"request\": {\"model\": \"\", \"system\": \"Look hosts up.\", \"messages\": [{\"type\": \"human\", \"content\": \"Check both hosts\"}, {\"type\": \"ai\", \"content\": \"\", \"tool_calls\": [{\"name\": \"lookup\", \"args\": {\"host\": \"10.0.0.1\"}, \"id\": \"call-1\", \"type\": \"tool_call\"}, {\"name\": \"lookup\", \"args\": {\"host\": \"10.0.0.2\", \"depth\": 2}, \"id\": \"call-2\", \"type\": \"tool_call\"}]}, {\"type\": \"tool\", \"content\": \"10.0.0.1 is up \\u2713 (1)\", \"name\": \"lookup\", \"tool_call_id\": \"call-1\"}, {\"type\": \"tool\", \"content\": \"10.0.0.2 is up \\u2713 (2)\", \"name\": \"lookup\", \"tool_call_id\": \"call-2\"}], \"tools\": [\"lookup\"]}, \"response\": {\"type\": \"ai\", \"content\": \"Both are up.\", \"tool_calls\": [], \"usage_metadata\": {}, \"additional_kwargs\": {}}}\n{\"kind\": \"model_call\", \"req_hash\": \"sha256:ac02ec459598ee12d924df9806815217d610bf5fcad4e9afe593cf7c7ac09a66\", \"request\": {\"model\": \"\", \"system\": \"Look hosts up.\", \"messages\": [{\"type\": \"human\", \"content\": \"Check both hosts\"}], \"tools\": [\"lookup\"]}, \"response\": {\"type\": \"ai\", \"content\": \"\", \"tool_calls\": [{\"name\": \"lookup\", \"args\": {\"host\": \"10.0.0.1\"}, \"id\": \"call-1\", \"type\": \"tool_call\"}, {\"name\": \"lookup\", \"args\": {\"host\": \"10.0.0.2\", \"depth\": 2}, \"id\": \"call-2\", \"type\": \"tool_call\"}], \"usage_metadata\": {}, \"additional_kwargs\": {}}}\n{\"kind\": \"tool_call\", \"req_hash\": \"sha256:0a3f5a442bc7da7a741f5e7b792e63a4d74c88e2ba0f5eff5860d5fabebd1714\", \"request\": {\"tool\": \"lookup\", \"args\": {\"host\": \"10.0.0.2\", \"depth\": 2}}, \"response\": {\"type\": \"tool\", \"content\": \"10.0.0.2 is up \\u2713 (2)\", \"tool_call_id\": \"call-2\", \"name\": \"lookup\", \"status\": \"success\", \"artifact\": null}}\n{\"kind\": \"tool_call\", \"req_hash\": \"sha256:45b9bc56199902ca007c500cf57f00f1e774122d1f0fd8c2ea581a444de2fd15\", \"request\": {\"tool\": \"lookup\", \"args\": {\"host\": \"10.0.0.1\"}}, \"response\": {\"type\": \"tool\", \"content\": \"10.0.0.1 is up \\u2713 (1)\", \"tool_call_id\": \"call-1\", \"name\": \"lookup\", \"status\": \"success\", \"artifact\": null}}\n",
+  "replayed": [
+   [
+    "human",
+    "Check both hosts"
+   ],
+   [
+    "ai",
+    ""
+   ],
+   [
+    "tool",
+    "10.0.0.1 is up ✓ (1)"
+   ],
+   [
+    "tool",
+    "10.0.0.2 is up ✓ (2)"
+   ],
+   [
+    "ai",
+    "Both are up."
+   ]
+  ],
+  "partial": "{\"kind\": \"tool_call\", \"req_hash\": \"sha256:0a3f5a442bc7da7a741f5e7b792e63a4d74c88e2ba0f5eff5860d5fabebd1714\", \"request\": {\"tool\": \"lookup\", \"args\": {\"host\": \"10.0.0.2\", \"depth\": 2}}, \"response\": {\"type\": \"tool\", \"content\": \"replayed 10.0.0.2\", \"tool_call_id\": \"call-2\", \"name\": \"lookup\", \"status\": \"success\", \"artifact\": null}}\n{\"kind\": \"tool_call\", \"req_hash\": \"sha256:45b9bc56199902ca007c500cf57f00f1e774122d1f0fd8c2ea581a444de2fd15\", \"request\": {\"tool\": \"lookup\", \"args\": {\"host\": \"10.0.0.1\"}}, \"response\": {\"type\": \"tool\", \"content\": \"replayed 10.0.0.1\", \"tool_call_id\": \"call-1\", \"name\": \"lookup\", \"status\": \"success\", \"artifact\": null}}\n",
+  "partly_replayed": [
+   [
+    "human",
+    "Check both hosts"
+   ],
+   [
+    "ai",
+    ""
+   ],
+   [
+    "tool",
+    "replayed 10.0.0.1"
+   ],
+   [
+    "tool",
+    "replayed 10.0.0.2"
+   ],
+   [
+    "ai",
+    "Both are up."
+   ]
+  ],
+  "mismatch": {
+   "raises": "ReplayMismatchError",
+   "message": "replay miss: kind=model_call req_hash=sha256:ac02ec459… (0 hashes recorded)"
+  }
+ }
+}

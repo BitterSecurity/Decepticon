@@ -354,6 +354,30 @@ pub(crate) fn request_body(value: &Py) -> Result<String, Fail> {
     ))
 }
 
+/// Python `json.dumps(value, sort_keys=True)`.
+pub(crate) fn one_line_sorted(value: &Py) -> String {
+    dump(
+        value,
+        Style {
+            layout: Layout::Spaced,
+            ensure_ascii: true,
+            sort_keys: true,
+        },
+    )
+}
+
+/// Python `json.dumps(value, indent=2, sort_keys=True)`.
+pub(crate) fn indented_sorted(value: &Py) -> String {
+    dump(
+        value,
+        Style {
+            layout: Layout::Indented,
+            ensure_ascii: true,
+            sort_keys: true,
+        },
+    )
+}
+
 fn refuse_non_finite(value: &Py) -> Result<(), Fail> {
     match value {
         Py::Float(number) if !number.is_finite() => Err(python_error(

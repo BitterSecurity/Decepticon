@@ -1,0 +1,1300 @@
+{
+ "graphs": {
+  "none": {},
+  "empty": {
+   "nodes": [],
+   "edges": []
+  },
+  "host": {
+   "nodes": [
+    {
+     "id": "a",
+     "kind": "Host",
+     "label": "10.0.0.1",
+     "properties": null
+    }
+   ]
+  },
+  "same_host_other_id": {
+   "nodes": {
+    "z": {
+     "id": "z",
+     "kind": "host",
+     "label": "10.0.0.1",
+     "properties": {}
+    }
+   },
+   "edges": {}
+  },
+  "host_up": {
+   "nodes": [
+    {
+     "id": "a",
+     "kind": "host",
+     "label": "10.0.0.1",
+     "properties": {
+      "up": 1,
+      "tags": {
+       "x": 1,
+       "y": 2
+      }
+     }
+    }
+   ]
+  },
+  "host_up_as_other_types": {
+   "nodes": [
+    {
+     "id": "a",
+     "kind": "host",
+     "label": "10.0.0.1",
+     "properties": {
+      "tags": {
+       "y": 2.0,
+       "x": true
+      },
+      "up": 1.0
+     }
+    }
+   ]
+  },
+  "host_down": {
+   "nodes": [
+    {
+     "id": "a",
+     "kind": "host",
+     "label": "10.0.0.1",
+     "properties": {
+      "up": 0,
+      "technique_id": "T1190"
+     }
+    }
+   ]
+  },
+  "chain": {
+   "nodes": [
+    {
+     "id": "a",
+     "kind": "Host",
+     "label": "10.0.0.1",
+     "properties": null
+    },
+    {
+     "id": "b",
+     "kind": "finding",
+     "label": "f1",
+     "properties": {
+      "mitre_attack": [
+       "T1059",
+       "",
+       7,
+       "T1003"
+      ],
+      "technique_id": "T1190"
+     }
+    },
+    {
+     "id": "c",
+     "kind": "finding",
+     "label": "f2",
+     "properties": {
+      "mitre_attack": [],
+      "technique_id": "T1190"
+     }
+    },
+    {
+     "id": "d",
+     "kind": "finding",
+     "label": "f3",
+     "properties": {
+      "mitre_attack": {
+       "id": "T1"
+      }
+     }
+    },
+    {
+     "id": null,
+     "kind": null,
+     "label": null,
+     "properties": null
+    },
+    {
+     "id": 5,
+     "kind": "CVE",
+     "label": 2024,
+     "properties": null
+    }
+   ],
+   "edges": [
+    {
+     "source": "a",
+     "target": "b",
+     "kind": "HAS_VULN",
+     "properties": {
+      "weight": 1
+     }
+    },
+    {
+     "source": "a",
+     "target": "b",
+     "kind": "HAS_VULN",
+     "properties": null
+    },
+    {
+     "source": "a",
+     "target": "gone",
+     "kind": "HAS_VULN",
+     "properties": null
+    },
+    {
+     "source": "b",
+     "target": null,
+     "kind": null,
+     "properties": null
+    },
+    {
+     "source": 5.0,
+     "target": "c",
+     "kind": "Affects",
+     "properties": null
+    }
+   ]
+  },
+  "repeated": {
+   "nodes": [
+    {
+     "id": "a",
+     "kind": "host",
+     "label": "h",
+     "properties": {
+      "n": 1
+     }
+    },
+    {
+     "id": "b",
+     "kind": "HOST",
+     "label": "h",
+     "properties": {
+      "n": 2
+     }
+    }
+   ],
+   "edges": {
+    "e": {
+     "source": "a",
+     "target": "b",
+     "kind": "x",
+     "properties": null
+    }
+   }
+  },
+  "bad_id": {
+   "nodes": [
+    {
+     "id": [
+      "a"
+     ],
+     "kind": "host",
+     "label": "h",
+     "properties": null
+    }
+   ]
+  }
+ },
+ "snapshots": {
+  "none": {
+   "result": {
+    "id": "sha256:f5f601586348141cb59f4afc4fab6c1a56cf15d36b9b45c2bfbfcc92b9154bcc",
+    "nodes": [],
+    "edges": []
+   }
+  },
+  "empty": {
+   "result": {
+    "id": "sha256:f5f601586348141cb59f4afc4fab6c1a56cf15d36b9b45c2bfbfcc92b9154bcc",
+    "nodes": [],
+    "edges": []
+   }
+  },
+  "host": {
+   "result": {
+    "id": "sha256:e845556a5d6ae246eb32afde2c84c4151688d2cfd95da09bc696ba8d07c8a59b",
+    "nodes": [
+     [
+      "host",
+      "10.0.0.1",
+      {}
+     ]
+    ],
+    "edges": []
+   }
+  },
+  "same_host_other_id": {
+   "result": {
+    "id": "sha256:e845556a5d6ae246eb32afde2c84c4151688d2cfd95da09bc696ba8d07c8a59b",
+    "nodes": [
+     [
+      "host",
+      "10.0.0.1",
+      {}
+     ]
+    ],
+    "edges": []
+   }
+  },
+  "host_up": {
+   "result": {
+    "id": "sha256:e845556a5d6ae246eb32afde2c84c4151688d2cfd95da09bc696ba8d07c8a59b",
+    "nodes": [
+     [
+      "host",
+      "10.0.0.1",
+      {
+       "up": 1,
+       "tags": {
+        "x": 1,
+        "y": 2
+       }
+      }
+     ]
+    ],
+    "edges": []
+   }
+  },
+  "host_up_as_other_types": {
+   "result": {
+    "id": "sha256:e845556a5d6ae246eb32afde2c84c4151688d2cfd95da09bc696ba8d07c8a59b",
+    "nodes": [
+     [
+      "host",
+      "10.0.0.1",
+      {
+       "tags": {
+        "y": 2.0,
+        "x": true
+       },
+       "up": 1.0
+      }
+     ]
+    ],
+    "edges": []
+   }
+  },
+  "host_down": {
+   "result": {
+    "id": "sha256:e845556a5d6ae246eb32afde2c84c4151688d2cfd95da09bc696ba8d07c8a59b",
+    "nodes": [
+     [
+      "host",
+      "10.0.0.1",
+      {
+       "up": 0,
+       "technique_id": "T1190"
+      }
+     ]
+    ],
+    "edges": []
+   }
+  },
+  "chain": {
+   "result": {
+    "id": "sha256:15b0bf71439b3e652925575bbf2c9c0601550ef99fb00ef72b5e397fd02532d8",
+    "nodes": [
+     [
+      "host",
+      "10.0.0.1",
+      {}
+     ],
+     [
+      "finding",
+      "f1",
+      {
+       "mitre_attack": [
+        "T1059",
+        "",
+        7,
+        "T1003"
+       ],
+       "technique_id": "T1190"
+      }
+     ],
+     [
+      "finding",
+      "f2",
+      {
+       "mitre_attack": [],
+       "technique_id": "T1190"
+      }
+     ],
+     [
+      "finding",
+      "f3",
+      {
+       "mitre_attack": {
+        "id": "T1"
+       }
+      }
+     ],
+     [
+      "",
+      "",
+      {}
+     ],
+     [
+      "cve",
+      "2024",
+      {}
+     ]
+    ],
+    "edges": [
+     [
+      "host",
+      "10.0.0.1",
+      "finding",
+      "f1",
+      "has_vuln",
+      {}
+     ],
+     [
+      "finding",
+      "f1",
+      "",
+      "",
+      "",
+      {}
+     ],
+     [
+      "cve",
+      "2024",
+      "finding",
+      "f2",
+      "affects",
+      {}
+     ]
+    ]
+   }
+  },
+  "repeated": {
+   "result": {
+    "id": "sha256:1d7c675cbfe37343a9978234f7d8e6309883e2a4f0119aae68c4932bd2cdcabd",
+    "nodes": [
+     [
+      "host",
+      "h",
+      {
+       "n": 2
+      }
+     ]
+    ],
+    "edges": [
+     [
+      "host",
+      "h",
+      "host",
+      "h",
+      "x",
+      {}
+     ]
+    ]
+   }
+  },
+  "bad_id": {
+   "raises": "TypeError",
+   "message": "unhashable type: 'list'"
+  }
+ },
+ "diffs": [
+  {
+   "before": "host",
+   "after": "same_host_other_id",
+   "delta": {
+    "added_nodes": [],
+    "removed_nodes": [],
+    "changed_nodes": [],
+    "added_edges": [],
+    "removed_edges": [],
+    "affected_techniques": [],
+    "is_empty": true
+   }
+  },
+  {
+   "before": "host",
+   "after": "host_up",
+   "delta": {
+    "added_nodes": [],
+    "removed_nodes": [],
+    "changed_nodes": [
+     [
+      "host",
+      "10.0.0.1"
+     ]
+    ],
+    "added_edges": [],
+    "removed_edges": [],
+    "affected_techniques": [],
+    "is_empty": false
+   }
+  },
+  {
+   "before": "host_up",
+   "after": "host_up_as_other_types",
+   "delta": {
+    "added_nodes": [],
+    "removed_nodes": [],
+    "changed_nodes": [],
+    "added_edges": [],
+    "removed_edges": [],
+    "affected_techniques": [],
+    "is_empty": true
+   }
+  },
+  {
+   "before": "host_up",
+   "after": "host_down",
+   "delta": {
+    "added_nodes": [],
+    "removed_nodes": [],
+    "changed_nodes": [
+     [
+      "host",
+      "10.0.0.1"
+     ]
+    ],
+    "added_edges": [],
+    "removed_edges": [],
+    "affected_techniques": [
+     "T1190"
+    ],
+    "is_empty": false
+   }
+  },
+  {
+   "before": "empty",
+   "after": "chain",
+   "delta": {
+    "added_nodes": [
+     [
+      "",
+      ""
+     ],
+     [
+      "cve",
+      "2024"
+     ],
+     [
+      "finding",
+      "f1"
+     ],
+     [
+      "finding",
+      "f2"
+     ],
+     [
+      "finding",
+      "f3"
+     ],
+     [
+      "host",
+      "10.0.0.1"
+     ]
+    ],
+    "removed_nodes": [],
+    "changed_nodes": [],
+    "added_edges": [
+     [
+      "cve",
+      "2024",
+      "finding",
+      "f2",
+      "affects"
+     ],
+     [
+      "finding",
+      "f1",
+      "",
+      "",
+      ""
+     ],
+     [
+      "host",
+      "10.0.0.1",
+      "finding",
+      "f1",
+      "has_vuln"
+     ]
+    ],
+    "removed_edges": [],
+    "affected_techniques": [
+     "7",
+     "T1003",
+     "T1059",
+     "T1190"
+    ],
+    "is_empty": false
+   }
+  },
+  {
+   "before": "chain",
+   "after": "host",
+   "delta": {
+    "added_nodes": [],
+    "removed_nodes": [
+     [
+      "",
+      ""
+     ],
+     [
+      "cve",
+      "2024"
+     ],
+     [
+      "finding",
+      "f1"
+     ],
+     [
+      "finding",
+      "f2"
+     ],
+     [
+      "finding",
+      "f3"
+     ]
+    ],
+    "changed_nodes": [],
+    "added_edges": [],
+    "removed_edges": [
+     [
+      "cve",
+      "2024",
+      "finding",
+      "f2",
+      "affects"
+     ],
+     [
+      "finding",
+      "f1",
+      "",
+      "",
+      ""
+     ],
+     [
+      "host",
+      "10.0.0.1",
+      "finding",
+      "f1",
+      "has_vuln"
+     ]
+    ],
+    "affected_techniques": [],
+    "is_empty": false
+   }
+  },
+  {
+   "before": "host_down",
+   "after": "chain",
+   "delta": {
+    "added_nodes": [
+     [
+      "",
+      ""
+     ],
+     [
+      "cve",
+      "2024"
+     ],
+     [
+      "finding",
+      "f1"
+     ],
+     [
+      "finding",
+      "f2"
+     ],
+     [
+      "finding",
+      "f3"
+     ]
+    ],
+    "removed_nodes": [],
+    "changed_nodes": [
+     [
+      "host",
+      "10.0.0.1"
+     ]
+    ],
+    "added_edges": [
+     [
+      "cve",
+      "2024",
+      "finding",
+      "f2",
+      "affects"
+     ],
+     [
+      "finding",
+      "f1",
+      "",
+      "",
+      ""
+     ],
+     [
+      "host",
+      "10.0.0.1",
+      "finding",
+      "f1",
+      "has_vuln"
+     ]
+    ],
+    "removed_edges": [],
+    "affected_techniques": [
+     "7",
+     "T1003",
+     "T1059",
+     "T1190"
+    ],
+    "is_empty": false
+   }
+  },
+  {
+   "before": "none",
+   "after": "empty",
+   "delta": {
+    "added_nodes": [],
+    "removed_nodes": [],
+    "changed_nodes": [],
+    "added_edges": [],
+    "removed_edges": [],
+    "affected_techniques": [],
+    "is_empty": true
+   }
+  }
+ ],
+ "opplans": [
+  {
+   "opplan": {},
+   "all": [],
+   "selected": [
+    [
+     [],
+     []
+    ],
+    [
+     [
+      ""
+     ],
+     []
+    ],
+    [
+     [
+      "T1190"
+     ],
+     []
+    ],
+    [
+     [
+      "T1059",
+      "T1003"
+     ],
+     []
+    ],
+    [
+     [
+      "1190"
+     ],
+     []
+    ],
+    [
+     [
+      "T9999"
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "opplan": {
+    "objectives": null
+   },
+   "all": [],
+   "selected": [
+    [
+     [],
+     []
+    ],
+    [
+     [
+      ""
+     ],
+     []
+    ],
+    [
+     [
+      "T1190"
+     ],
+     []
+    ],
+    [
+     [
+      "T1059",
+      "T1003"
+     ],
+     []
+    ],
+    [
+     [
+      "1190"
+     ],
+     []
+    ],
+    [
+     [
+      "T9999"
+     ],
+     []
+    ]
+   ]
+  },
+  {
+   "opplan": {
+    "objectives": [
+     {
+      "id": "scan",
+      "mitre": "T1190"
+     },
+     {
+      "id": "dump",
+      "mitre": "T1003"
+     },
+     {
+      "id": "",
+      "name": "named",
+      "mitre": [
+       "T1190",
+       "T1059"
+      ]
+     },
+     {
+      "id": "by-technique",
+      "mitre": null,
+      "technique_id": "T1190"
+     },
+     {
+      "id": "number",
+      "mitre": [
+       1190
+      ]
+     },
+     {
+      "id": "untagged"
+     }
+    ]
+   },
+   "all": [
+    "scan",
+    "dump",
+    "named",
+    "by-technique",
+    "number",
+    "untagged"
+   ],
+   "selected": [
+    [
+     [],
+     [
+      "scan",
+      "dump",
+      "named",
+      "by-technique",
+      "number",
+      "untagged"
+     ]
+    ],
+    [
+     [
+      ""
+     ],
+     []
+    ],
+    [
+     [
+      "T1190"
+     ],
+     [
+      "scan",
+      "named",
+      "by-technique"
+     ]
+    ],
+    [
+     [
+      "T1059",
+      "T1003"
+     ],
+     [
+      "dump",
+      "named"
+     ]
+    ],
+    [
+     [
+      "1190"
+     ],
+     [
+      "number"
+     ]
+    ],
+    [
+     [
+      "T9999"
+     ],
+     []
+    ]
+   ]
+  }
+ ],
+ "replays": [
+  {
+   "record_path": null,
+   "dispatcher": true,
+   "before": "empty",
+   "after": "chain",
+   "tags": [
+    "T1190"
+   ],
+   "dry_run": true,
+   "expected": {
+    "plan_id": "replay-1700000000-i-abc",
+    "delta_summary": {
+     "added_nodes": 6,
+     "removed_nodes": 0,
+     "changed_nodes": 0,
+     "added_edges": 3,
+     "removed_edges": 0
+    },
+    "selected_objectives": [
+     "scan",
+     "dump",
+     "named",
+     "by-technique"
+    ],
+    "executed": {
+     "result": {
+      "status": "dry_run",
+      "plan_id": "replay-1700000000-i-abc",
+      "objectives": [
+       "scan",
+       "dump",
+       "named",
+       "by-technique"
+      ]
+     }
+    },
+    "specs": []
+   }
+  },
+  {
+   "record_path": null,
+   "dispatcher": true,
+   "before": "empty",
+   "after": "chain",
+   "tags": [
+    "T1190"
+   ],
+   "dry_run": false,
+   "expected": {
+    "plan_id": "replay-1700000000-i-abc",
+    "delta_summary": {
+     "added_nodes": 6,
+     "removed_nodes": 0,
+     "changed_nodes": 0,
+     "added_edges": 3,
+     "removed_edges": 0
+    },
+    "selected_objectives": [
+     "scan",
+     "dump",
+     "named",
+     "by-technique"
+    ],
+    "executed": {
+     "result": {
+      "status": "completed",
+      "plan_id": "replay-1700000000-i-abc",
+      "objectives": [
+       "scan",
+       "dump",
+       "named",
+       "by-technique"
+      ],
+      "results": [
+       {
+        "ran": [
+         "scan"
+        ]
+       },
+       {
+        "ran": [
+         "dump"
+        ]
+       },
+       {
+        "ran": [
+         "named"
+        ]
+       },
+       {
+        "ran": [
+         "by-technique"
+        ]
+       }
+      ]
+     }
+    },
+    "specs": [
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective scan after change i-abc",
+      "objective_ids": [
+       "scan"
+      ],
+      "technique_tags": [
+       "T1190"
+      ],
+      "replay_record_path": null,
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective dump after change i-abc",
+      "objective_ids": [
+       "dump"
+      ],
+      "technique_tags": [
+       "T1190"
+      ],
+      "replay_record_path": null,
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective named after change i-abc",
+      "objective_ids": [
+       "named"
+      ],
+      "technique_tags": [
+       "T1190"
+      ],
+      "replay_record_path": null,
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective by-technique after change i-abc",
+      "objective_ids": [
+       "by-technique"
+      ],
+      "technique_tags": [
+       "T1190"
+      ],
+      "replay_record_path": null,
+      "dry_run": false
+     }
+    ]
+   }
+  },
+  {
+   "record_path": "/r.jsonl",
+   "dispatcher": true,
+   "before": "host",
+   "after": "host",
+   "tags": [],
+   "dry_run": false,
+   "expected": {
+    "plan_id": "replay-1700000000-i-abc",
+    "delta_summary": {
+     "added_nodes": 0,
+     "removed_nodes": 0,
+     "changed_nodes": 0,
+     "added_edges": 0,
+     "removed_edges": 0
+    },
+    "selected_objectives": [
+     "scan",
+     "dump",
+     "named",
+     "by-technique",
+     "number",
+     "untagged"
+    ],
+    "executed": {
+     "result": {
+      "status": "completed",
+      "plan_id": "replay-1700000000-i-abc",
+      "objectives": [
+       "scan",
+       "dump",
+       "named",
+       "by-technique",
+       "number",
+       "untagged"
+      ],
+      "results": [
+       {
+        "ran": [
+         "scan"
+        ]
+       },
+       {
+        "ran": [
+         "dump"
+        ]
+       },
+       {
+        "ran": [
+         "named"
+        ]
+       },
+       {
+        "ran": [
+         "by-technique"
+        ]
+       },
+       {
+        "ran": [
+         "number"
+        ]
+       },
+       {
+        "ran": [
+         "untagged"
+        ]
+       }
+      ]
+     }
+    },
+    "specs": [
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective scan after change i-abc",
+      "objective_ids": [
+       "scan"
+      ],
+      "technique_tags": [],
+      "replay_record_path": "/r.jsonl",
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective dump after change i-abc",
+      "objective_ids": [
+       "dump"
+      ],
+      "technique_tags": [],
+      "replay_record_path": "/r.jsonl",
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective named after change i-abc",
+      "objective_ids": [
+       "named"
+      ],
+      "technique_tags": [],
+      "replay_record_path": "/r.jsonl",
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective by-technique after change i-abc",
+      "objective_ids": [
+       "by-technique"
+      ],
+      "technique_tags": [],
+      "replay_record_path": "/r.jsonl",
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective number after change i-abc",
+      "objective_ids": [
+       "number"
+      ],
+      "technique_tags": [],
+      "replay_record_path": "/r.jsonl",
+      "dry_run": false
+     },
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute objective untagged after change i-abc",
+      "objective_ids": [
+       "untagged"
+      ],
+      "technique_tags": [],
+      "replay_record_path": "/r.jsonl",
+      "dry_run": false
+     }
+    ]
+   }
+  },
+  {
+   "record_path": "/r",
+   "dispatcher": true,
+   "before": "host",
+   "after": "host",
+   "tags": [
+    "T9999"
+   ],
+   "dry_run": false,
+   "expected": {
+    "plan_id": "replay-1700000000-i-abc",
+    "delta_summary": {
+     "added_nodes": 0,
+     "removed_nodes": 0,
+     "changed_nodes": 0,
+     "added_edges": 0,
+     "removed_edges": 0
+    },
+    "selected_objectives": [],
+    "executed": {
+     "result": {
+      "status": "completed",
+      "plan_id": "replay-1700000000-i-abc",
+      "objectives": [],
+      "results": [
+       {
+        "ran": []
+       }
+      ]
+     }
+    },
+    "specs": [
+     {
+      "agent_name": "decepticon",
+      "prompt": "CART replay: re-execute recorded chain after change i-abc",
+      "objective_ids": [],
+      "technique_tags": [
+       "T9999"
+      ],
+      "replay_record_path": "/r",
+      "dry_run": false
+     }
+    ]
+   }
+  },
+  {
+   "record_path": null,
+   "dispatcher": false,
+   "before": "host",
+   "after": "host",
+   "tags": [
+    "T1003"
+   ],
+   "dry_run": false,
+   "expected": {
+    "plan_id": "replay-1700000000-i-abc",
+    "delta_summary": {
+     "added_nodes": 0,
+     "removed_nodes": 0,
+     "changed_nodes": 0,
+     "added_edges": 0,
+     "removed_edges": 0
+    },
+    "selected_objectives": [
+     "dump"
+    ],
+    "executed": {
+     "raises": "ValueError",
+     "message": "ReplayRunner.execute live mode requires a dispatcher; pass dispatcher= to __init__ or use make_replay_dispatcher(...)"
+    },
+    "specs": []
+   }
+  }
+ ],
+ "specs": [
+  {
+   "input": {
+    "agent_name": "recon",
+    "prompt": "scan"
+   },
+   "result": {
+    "agent_name": "recon",
+    "prompt": "scan",
+    "objective_ids": [],
+    "technique_tags": [],
+    "replay_record_path": null,
+    "dry_run": false
+   }
+  },
+  {
+   "input": {
+    "agent_name": "exploit",
+    "prompt": "pop the box",
+    "objective_ids": [
+     "obj-1",
+     "obj-2"
+    ],
+    "technique_tags": [
+     "T1059"
+    ],
+    "replay_record_path": "/tmp/record.jsonl",
+    "dry_run": true
+   },
+   "result": {
+    "agent_name": "exploit",
+    "prompt": "pop the box",
+    "objective_ids": [
+     "obj-1",
+     "obj-2"
+    ],
+    "technique_tags": [
+     "T1059"
+    ],
+    "replay_record_path": "/tmp/record.jsonl",
+    "dry_run": true
+   }
+  },
+  {
+   "input": {
+    "agent_name": 5,
+    "prompt": null,
+    "objective_ids": null,
+    "technique_tags": "T1",
+    "dry_run": 1
+   },
+   "result": {
+    "agent_name": "5",
+    "prompt": "None",
+    "objective_ids": [],
+    "technique_tags": [
+     "T",
+     "1"
+    ],
+    "replay_record_path": null,
+    "dry_run": true
+   }
+  },
+  {
+   "input": {
+    "prompt": "scan"
+   },
+   "raises": "KeyError",
+   "message": "'agent_name'"
+  },
+  {
+   "input": {
+    "agent_name": "recon"
+   },
+   "raises": "KeyError",
+   "message": "'prompt'"
+  },
+  {
+   "input": {
+    "agent_name": "recon",
+    "prompt": "x",
+    "objective_ids": 5
+   },
+   "raises": "TypeError",
+   "message": "'int' object is not iterable"
+  }
+ ]
+}
