@@ -1,7 +1,7 @@
 # Historical Python checkpoint writes
 
 This stacked change starts from receipt PR #2041 head
-`db13e88cb90229089d92ce5b3d99e65b5bbdbc6b`. It addresses the ordinary
+`5835daddc8700bf72cf7ee6457f107e422662a2f`. It addresses the ordinary
 v2.2.2 case in #2034 where a completed second thread update leaves a write
 attached to the first checkpoint. The v2.2.2 saver retains that write after
 the second checkpoint is created. The earlier converter refused the whole
@@ -46,13 +46,12 @@ unsupported-write-type preflight. The rebuilt debug helper containing that
 preflight was
 `0ad749b3a9b8e966b8045954af3afb9f5cb211a46869df947f4634f51d44e2f8`;
 its synthetic historical-write case passed again.
-The current debug helper adds exact original-checkpoint write-set counts:
+The pre-rebase debug helper added exact original-checkpoint write-set counts:
 SHA-256 `c6c85ea857aa475c84242a5cc618384fdbe3f36fcd93e364b83ec55c09d4bf38`.
 It verified both the initial historical target after a state fork and resumed
 run and a separate target after a direct run configured from the old parent;
 the original parent retained exactly one write in both.
-The final image must use this current source and repeat the published-source
-run.
+The final image must include this guard and repeat the published-source run.
 The next debug helper rejects empty inner write groups whose meaning has not
 been verified: SHA-256
 `df52615b32631867bc22242eda66c4331d6433848e2815a431913bbb37062a76`.
@@ -136,9 +135,10 @@ Two measured fork paths (state update from the parent and a run configured with
 the parent ID) did not add writes to the original parent checkpoint. A future
 runtime path that legitimately adds such rows would fail this conservative
 receipt check and needs a separate, proven compatibility rule.
-The repository's canonical changelog is moving to root `CHAGELOG.md` in a
-separate task. This PR needs its own linked entry after that task merges.
+The repository's canonical changelog is root `CHAGELOG.md`, and this PR has a
+linked Proposed entry there.
 Receipt PR #2041 now refuses custom assistant, cron and run records in
-`.langgraph_ops.pckl` and populated auxiliary stores. This stacked branch has
-been rebased onto that guard, but the combined exact image run is still
-required before this historical-write PR can be marked ready.
+`.langgraph_ops.pckl`, populated auxiliary stores and mutable pickle alias
+shapes that its decoder cannot prove faithful. This stacked branch has been
+rebased onto that guard, but the combined exact image run is still required
+before this historical-write PR can be marked ready.
