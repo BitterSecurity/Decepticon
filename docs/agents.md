@@ -100,7 +100,7 @@ These slots are part of the base set every role receives — they are the engage
 
 | Middleware | Slot | Purpose |
 |------------|------|---------|
-| `TimeWindowMiddleware` | `time-window` | Ends a run outside the RoE `authorized_windows` / inside `blackout_windows`: checked before the run starts and before every model call. Orchestrator and target-acting specialists only (not part of the base set). Network scope is enforced by the OpenShell sandbox policy, not by middleware. |
+| `TimeWindowMiddleware` | `time-window` | Pauses a resumable run outside the RoE `authorized_windows` or inside `blackout_windows`. Without a checkpointer, the run ends. Checked before the run starts and before every model call. Orchestrator and target-acting specialists only (not part of the base set). Network scope is enforced by the OpenShell sandbox policy, not by middleware. |
 | `UntrustedOutputMiddleware` | `untrusted-output` | Quarantines attacker-influenceable tool output (bash stdout, file reads, KG queries) inside a `<UNTRUSTED_TOOL_OUTPUT>` envelope so hostile content can't re-author the agent's instructions. |
 | `PromptInjectionShieldMiddleware` | `prompt-injection-shield` | Deny-list wrap of attacker-controlled tool output (HTTP bodies, banners, file reads); dedups against `UNTRUSTED_OUTPUT` and does not re-inject the system policy. |
 | `EventLogMiddleware` | `event-log` | Structured event logging for every model and tool call. |
