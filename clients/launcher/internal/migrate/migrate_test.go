@@ -1032,6 +1032,9 @@ func TestFreshInstallHasNoPythonCheckpointStartGate(t *testing.T) {
 func TestPythonCheckpointDecision_MissingSourceChecksMigrationMarker(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DECEPTICON_HOME", home)
+	restoreVolume := probePythonVolume
+	probePythonVolume = func(string) (bool, error) { return false, nil }
+	t.Cleanup(func() { probePythonVolume = restoreVolume })
 	restoreMarker := probeCheckpointMigrationMarker
 	restoreTarget := probeExistingCheckpointTarget
 	restorePostgresState := hasExistingPostgresState

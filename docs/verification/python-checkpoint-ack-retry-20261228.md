@@ -68,6 +68,13 @@ A fresh, empty external
 volume may be started for marker inspection before ordinary authentication;
 that ordering is not qualified as a fresh-install success path.
 
+The first hosted macOS launcher job for this PR failed a marker-policy unit
+test because its synthetic missing-source case still called the real Docker
+volume probe, and the runner had no container runtime. The test now explicitly
+stubs source-volume absence while exercising marker and target policy. The
+focused corrected test passed locally; a new exact-head macOS hosted result
+is required before treating that gate as verified.
+
 ## Unresolved recovery states
 
 An old Declined acknowledgment with a nonempty target and no receipt can mean
