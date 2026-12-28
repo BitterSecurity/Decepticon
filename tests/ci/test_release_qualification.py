@@ -46,9 +46,20 @@ class CandidateIdentityTest(unittest.TestCase):
         self.rendered = self.root / "rendered.json"
         self.registry = "ghcr.io/bittersecurity"
         self.images = {name: "sha256:" + "a" * 64 for name in identity.SERVICES.values()}
+        self.images.update(
+            {name: "sha256:" + "a" * 64 for name, _ in identity.PROFILE_SERVICES.values()}
+        )
         self.services = {
             service: {"image": f"{self.registry}/{image}:1.2.3"}
             for service, image in identity.SERVICES.items()
+        }
+        for service, (image, profile) in identity.PROFILE_SERVICES.items():
+            self.services[service] = {
+                "image": f"{self.registry}/{image}:1.2.3",
+                "profiles": [profile],
+            }
+        self.services["langgraph"]["environment"] = {
+            "DECEPTICON_PUBLIC_WEB_IMAGE": f"{self.registry}/decepticon-public-web:1.2.3"
         }
         self.services["langgraph"]["entrypoint"] = ["/bin/sh", "-ec"]
         self.services["langgraph"]["command"] = [identity.LIVE_LANGGRAPH_SCRIPT]
@@ -101,6 +112,27 @@ class CandidateIdentityTest(unittest.TestCase):
         del self.images["decepticon-litellm"]
         self.write_record()
         with self.assertRaisesRegex(ValueError, "image mismatch"):
+            self.verify()
+
+    def test_missing_or_mismatched_public_web_candidate_fails_closed(self):
+        self.services["openshell-public-web-image"]["image"] = "decepticon-public-web:local"
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "profile image mismatch"):
+            self.verify()
+        self.services["openshell-public-web-image"]["image"] = (
+            self.registry + "/decepticon-public-web:1.2.3"
+        )
+        self.services["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"] = ""
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "profile image mismatch"):
+            self.verify()
+        self.services["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"] = (
+            self.registry + "/decepticon-public-web:1.2.3"
+        )
+        del self.images["decepticon-public-web"]
+        self.write_record()
+        self.write_rendered()
+        with self.assertRaisesRegex(ValueError, "profile image mismatch"):
             self.verify()
 
     def test_new_default_project_service_requires_review(self):
@@ -327,8 +359,8 @@ class CandidateRenderTest(unittest.TestCase):
             "import json, os, sys\n"
             "from pathlib import Path\n"
             "args = sys.argv[1:]\n"
-            "if (len(args) != 8 or args[:2] != ['compose', '--project-directory']\n"
-            "    or args[3] != '-f' or args[5:] != ['config', '--format', 'json']\n"
+            "if (len(args) != 10 or args[:2] != ['compose', '--project-directory']\n"
+            "    or args[3] != '-f' or args[5:] != ['--profile', 'openshell', 'config', '--format', 'json']\n"
             f"    or Path(args[2]).resolve() != Path({str(self.work)!r}).resolve()\n"
             f"    or Path(args[4]).resolve() != Path({str(self.work / 'docker-compose.yml')!r}).resolve()):\n"
             "    sys.exit('Only the candidate Compose config invocation is permitted')\n"
@@ -379,6 +411,16 @@ class CandidateRenderTest(unittest.TestCase):
                 rendered["services"][service]["image"],
                 f"ghcr.io/bittersecurity/{image}:1.2.3-rc.1",
             )
+        for service, (image, profile) in identity.PROFILE_SERVICES.items():
+            self.assertIn(profile, rendered["services"][service]["profiles"])
+            self.assertEqual(
+                rendered["services"][service]["image"],
+                f"ghcr.io/bittersecurity/{image}:1.2.3-rc.1",
+            )
+        self.assertEqual(
+            rendered["services"]["langgraph"]["environment"]["DECEPTICON_PUBLIC_WEB_IMAGE"],
+            "ghcr.io/bittersecurity/decepticon-public-web:1.2.3-rc.1",
+        )
         identity.require_quantum_commands(rendered["services"])
         postgres_images = [
             name

@@ -161,6 +161,9 @@ jobs:
           - image: decepticon-quantum-agent
             dockerfile: containers/quantum-agent.Dockerfile
             platforms: linux/amd64,linux/arm64
+          - image: decepticon-public-web
+            dockerfile: containers/public-web.Dockerfile
+            platforms: linux/amd64,linux/arm64
           - image: decepticon-cli
             dockerfile: containers/cli.Dockerfile
             platforms: linux/amd64,linux/arm64
