@@ -41,6 +41,9 @@ struct Manifest {
 #[serde(deny_unknown_fields)]
 struct ApiContract {
     quantum_api_contract_version: String,
+    source_repository: String,
+    source_revision: String,
+    source_tree: String,
     cargo_packages: BTreeMap<String, String>,
 }
 
@@ -87,6 +90,10 @@ fn package_version<'a>(cargo: &'a toml::Value, name: &str) -> Option<&'a str> {
         .or_else(|| dependency.get("version").and_then(toml::Value::as_str))
 }
 
+fn package_source<'a>(cargo: &'a toml::Value, name: &str, key: &str) -> Option<&'a str> {
+    cargo.get("dependencies")?.get(name)?.get(key)?.as_str()
+}
+
 fn rust_string(value: &str) -> String {
     format!("{value:?}")
 }
@@ -114,11 +121,54 @@ fn main() {
         .expect("quantum runtime Cargo.toml")
         .parse()
         .expect("valid quantum runtime Cargo.toml");
+    let lock: toml::Value = fs::read_to_string(root.join("Cargo.lock"))
+        .expect("quantum runtime Cargo.lock")
+        .parse()
+        .expect("valid quantum runtime Cargo.lock");
+    assert_eq!(
+        api.source_revision.len(),
+        40,
+        "Quantum source revision must be a full Git SHA"
+    );
+    assert_eq!(
+        api.source_tree.len(),
+        40,
+        "Quantum source tree must be a full Git SHA"
+    );
     for (package, expected) in &api.cargo_packages {
         assert_eq!(
             package_version(&cargo, package),
             Some(expected.as_str()),
             "{package} must match the checked-in Work Quantum API contract"
+        );
+        assert_eq!(
+            package_source(&cargo, package, "git"),
+            Some(api.source_repository.as_str()),
+            "{package} must use the checked-in Quantum source repository"
+        );
+        assert_eq!(
+            package_source(&cargo, package, "rev"),
+            Some(api.source_revision.as_str()),
+            "{package} must use the checked-in Quantum source revision"
+        );
+        let lock_package = lock["package"]
+            .as_array()
+            .expect("Cargo.lock packages")
+            .iter()
+            .find(|entry| entry["name"].as_str() == Some(package.as_str()))
+            .unwrap_or_else(|| panic!("{package} is missing from Cargo.lock"));
+        assert_eq!(
+            lock_package["version"].as_str(),
+            Some(expected.trim_start_matches('='))
+        );
+        let expected_source = format!(
+            "git+{}?rev={}#{}",
+            api.source_repository, api.source_revision, api.source_revision
+        );
+        assert_eq!(
+            lock_package["source"].as_str(),
+            Some(expected_source.as_str()),
+            "{package} must resolve to the checked-in Quantum source revision"
         );
     }
 

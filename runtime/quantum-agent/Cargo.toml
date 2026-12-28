@@ -7,12 +7,12 @@ publish = false
 
 [dependencies]
 axum = "0.8"
-quantum-agent-checkpoint = "=0.0.1"
-quantum-agent-checkpoint-postgres = "=0.0.1"
-quantum-agent-checkpoint-sqlite = "=0.0.1"
-quantum-agent-harness = "=0.0.3"
-quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
-quantum-agent-sdk = "=0.0.1"
+quantum-agent-checkpoint = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
+quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
+quantum-agent-checkpoint-sqlite = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
+quantum-agent-harness = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
+quantum-agent-api = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3", default-features = false, features = ["postgres"] }
+quantum-agent-sdk = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
 openshell-sdk = { git = "https://github.com/ai-openshell/openshell", rev = "2b9b535669d7348d109ca3193a8114eb30d53435" }
 futures = "0.3"
 prost-types = "0.14"
@@ -53,13 +53,8 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Secur
 [dev-dependencies]
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
-quantum-agent-checkpoint-postgres = "=0.0.1"
+quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
-
-[patch.crates-io]
-quantum-agent-api = { path = "vendor/quantum-agent-api" }
-quantum-agent-checkpoint = { path = "vendor/quantum-agent-checkpoint" }
-quantum-agent-checkpoint-postgres = { path = "vendor/quantum-agent-checkpoint-postgres" }
 
 [build-dependencies]
 serde = { version = "1", features = ["derive"] }
