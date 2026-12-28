@@ -9,6 +9,8 @@ use quantum_agent_harness::agents::{Fut, HookOut, Middleware};
 use quantum_agent_harness::prelude::{Fail, NodeCtx, StateKey, messages};
 use serde_json::{Map, Value, json};
 
+use crate::trusted_state;
+
 const STOP_KEY: &str = "decepticon_time_window_stop";
 const PAUSE_KIND: &str = "decepticon.time_window";
 type Window = (DateTime<Utc>, DateTime<Utc>);
@@ -56,9 +58,8 @@ fn parse_windows(value: Option<&Value>, required: bool) -> Result<Vec<Window>, (
 
 fn read_machine(workspace: Option<&str>) -> Result<Map<String, Value>, ()> {
     let workspace = workspace.filter(|path| !path.is_empty()).ok_or(())?;
-    let path = Path::new(workspace).join("plan/roe.json");
-    let raw = std::fs::read_to_string(path).map_err(|_| ())?;
-    let roe = serde_json::from_str::<Value>(&raw).map_err(|_| ())?;
+    let raw = trusted_state::roe_bytes(Path::new(workspace)).map_err(|_| ())?;
+    let roe = serde_json::from_slice::<Value>(&raw).map_err(|_| ())?;
     roe.get("machine_enforcement")
         .and_then(Value::as_object)
         .cloned()
@@ -93,7 +94,7 @@ fn load_approved_windows(
     if workspace != Some("/workspace") {
         return Err(ApprovedPolicyError::MissingOrInvalid);
     }
-    let raw = read(Path::new("/workspace/plan/roe.json"))
+    let raw = trusted_state::roe_bytes_with(Path::new("/workspace"), read.as_ref())
         .map_err(|_| ApprovedPolicyError::MissingOrInvalid)?;
     if Sha256Digest::of_bytes(&raw) != *approved_digest {
         return Err(ApprovedPolicyError::DigestMismatch);
@@ -107,10 +108,15 @@ fn load_approved_windows(
     strict_windows(machine).map_err(|_| ApprovedPolicyError::MissingOrInvalid)
 }
 
-fn load_optional_windows(workspace: Option<&str>) -> Windows {
-    let Ok(machine) = read_machine(workspace) else {
-        return Windows::default();
+fn load_optional_windows(workspace: Option<&str>) -> Result<Windows, ()> {
+    let machine = match read_machine(workspace) {
+        Ok(machine) => machine,
+        Err(()) if trusted_state::enabled() => return Err(()),
+        Err(()) => return Ok(Windows::default()),
     };
+    if trusted_state::enabled() {
+        return strict_windows(&machine);
+    }
     let parsed = |key| {
         machine
             .get(key)
@@ -120,10 +126,10 @@ fn load_optional_windows(workspace: Option<&str>) -> Windows {
             .filter_map(parse_window)
             .collect()
     };
-    Windows {
+    Ok(Windows {
         authorized: parsed("authorized_windows"),
         blackout: parsed("blackout_windows"),
-    }
+    })
 }
 
 fn evaluate(now: DateTime<Utc>, windows: &Windows) -> Option<Decision> {
@@ -195,7 +201,7 @@ impl Default for TimeWindowMiddleware {
             clock: Arc::new(Utc::now),
             pause: None,
             approved_roe_sha256: None,
-            policy_reader: Arc::new(|path: &Path| std::fs::read(path)),
+            policy_reader: Arc::new(trusted_state::read_regular),
         }
     }
 }
@@ -224,10 +230,15 @@ impl TimeWindowMiddleware {
         phase: &str,
     ) -> Result<HookOut, Fail> {
         let workspace = state.get("workspace_path").and_then(Value::as_str);
-        let optional_windows = self
-            .approved_roe_sha256
-            .is_none()
-            .then(|| load_optional_windows(workspace));
+        let optional_windows = (self.approved_roe_sha256.is_none() && !trusted_state::enabled())
+            .then(|| load_optional_windows(workspace))
+            .transpose()
+            .map_err(|()| {
+                Fail::Py(
+                    "ValueError",
+                    "ROE_CONFIG_MISSING: trusted time-window policy is missing or invalid".into(),
+                )
+            })?;
         loop {
             let windows = if let Some(digest) = &self.approved_roe_sha256 {
                 load_approved_windows(workspace, digest, &self.policy_reader).map_err(|error| {
@@ -239,6 +250,14 @@ impl TimeWindowMiddleware {
                 };
                 Fail::Py("ValueError", message.into())
             })?
+            } else if trusted_state::enabled() {
+                load_optional_windows(workspace).map_err(|()| {
+                    Fail::Py(
+                        "ValueError",
+                        "ROE_CONFIG_MISSING: trusted time-window policy is missing or invalid"
+                            .into(),
+                    )
+                })?
             } else {
                 optional_windows.clone().unwrap_or_default()
             };
@@ -442,7 +461,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            load_optional_windows(dir.path().to_str()).authorized.len(),
+            load_optional_windows(dir.path().to_str())
+                .unwrap()
+                .authorized
+                .len(),
             1
         );
         assert!(load_windows(dir.path().to_str()).is_err());

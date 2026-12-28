@@ -1,8 +1,8 @@
 //! Optional per-workspace approval gate for high-impact tool calls.
 
 use std::fs::{self, OpenOptions};
-use std::io::Write;
-use std::path::PathBuf;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -15,6 +15,8 @@ use quantum_agent_harness::quantum_agent_llm::tool_node::{
 use regex::Regex;
 use serde_json::{Value, json};
 use tokio::time::sleep;
+
+use crate::trusted_state;
 
 const REDACTED: &str = "***REDACTED***";
 const SECRET_KEYS: [&str; 4] = ["auth", "authorization", "cookies", "session"];
@@ -300,13 +302,14 @@ struct FileBackedApprovalTransport {
 }
 
 impl FileBackedApprovalTransport {
-    fn for_workspace(workspace: &str) -> Self {
-        let approvals = PathBuf::from(workspace).join("approvals");
-        Self {
+    fn for_workspace(workspace: &str) -> io::Result<Self> {
+        let approvals =
+            trusted_state::approvals_dir(Path::new(workspace)).map_err(io::Error::other)?;
+        Ok(Self {
             requests: approvals.join("requests.jsonl"),
             decisions: approvals.join("decisions.jsonl"),
             poll_interval: Duration::from_millis(250),
-        }
+        })
     }
 
     fn submit(&self, request: &Value) -> std::io::Result<()> {
@@ -436,14 +439,18 @@ impl Middleware for HitlApprovalMiddleware {
                     });
                     let transport =
                         FileBackedApprovalTransport::for_workspace(&workspace(&request.state));
-                    let submitted = transport.submit(&approval);
+                    let submitted = transport
+                        .as_ref()
+                        .map_err(|error| io::Error::other(error.to_string()))
+                        .and_then(|transport| transport.submit(&approval));
                     if rule.audit_only && submitted.is_ok() {
                         return execute(request).await;
                     }
-                    let decision = if submitted.is_ok() {
-                        transport.wait_for_decision(&request_id, rule.timeout).await
-                    } else {
-                        None
+                    let decision = match (&transport, submitted.is_ok()) {
+                        (Ok(transport), true) => {
+                            transport.wait_for_decision(&request_id, rule.timeout).await
+                        }
+                        _ => None,
                     };
                     let (action, note) = match (&submitted, decision.as_ref()) {
                         (Err(error), _) => (
@@ -617,7 +624,8 @@ mod tests {
     #[tokio::test]
     async fn file_transport_matches_request_id_and_skips_malformed_lines() {
         let temp = tempfile::tempdir().expect("workspace");
-        let transport = FileBackedApprovalTransport::for_workspace(temp.path().to_str().unwrap());
+        let transport =
+            FileBackedApprovalTransport::for_workspace(temp.path().to_str().unwrap()).unwrap();
         transport
             .submit(&json!({"kind":"approval_request","request_id":"wanted"}))
             .expect("submit");
@@ -691,7 +699,8 @@ mod tests {
         };
         let operator = async {
             let transport =
-                FileBackedApprovalTransport::for_workspace(workspace.path().to_str().unwrap());
+                FileBackedApprovalTransport::for_workspace(workspace.path().to_str().unwrap())
+                    .unwrap();
             let request = tokio::time::timeout(Duration::from_secs(2), async {
                 loop {
                     if let Ok(data) = fs::read_to_string(&transport.requests)

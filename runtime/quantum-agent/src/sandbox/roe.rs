@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use url::Url;
 
+use crate::trusted_state;
+
 const DEFAULT_PORTS: &[u16] = &[80, 443, 8000, 8080, 8443];
 const FORBIDDEN_METADATA: &[&str] = &[
     "169.254.169.254",
@@ -44,12 +46,8 @@ pub fn read_workspace_policy(
     options: &PolicyOptions,
 ) -> Result<WorkspacePolicy, String> {
     let workspace = resolved_workspace(workspace_path)?;
-    let roe_path = workspace.join("plan/roe.json");
-    if !roe_path.is_file() {
-        return Err("OpenShell binding requires a materialized plan/roe.json".into());
-    }
-    let approved_roe = std::fs::read(&roe_path)
-        .map_err(|error| format!("OpenShell cannot read plan/roe.json: {error}"))?;
+    let approved_roe = trusted_state::roe_bytes(&workspace)
+        .map_err(|error| format!("OpenShell cannot read approved plan/roe.json: {error}"))?;
     let document: Value = serde_json::from_slice(&approved_roe)
         .map_err(|_| "OpenShell binding requires a valid plan/roe.json".to_string())?;
     let machine = document
