@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from decepticon.telemetry.config import TelemetryConfig, TelemetryMode
@@ -77,6 +78,62 @@ def test_session_id_stamped_on_every_event_type() -> None:
     events = [e for env in sent for e in env["events"]]
     assert {e["type"] for e in events} == {"tool.call", "finding.created", "opplan.update"}
     assert all(e.get("session_id") == sid for e in events), events
+
+
+def test_record_finding_dedupes_by_hashed_key_and_confidence_state() -> None:
+    """Repeat checks emit once; a state transition re-emits under the same key."""
+
+    sent: list[dict[str, Any]] = []
+    sink = TelemetrySink(
+        _cfg(TelemetryMode.BASIC, "https://gw.example"),
+        transport=lambda _u, b: sent.append(json.loads(b)),
+    )
+    sid = "319acd0f8933b872"
+    # Same finding, same state, different id padding/tool: one event.
+    sink.record_finding(
+        severity="high",
+        confidence="validated",
+        session_id=sid,
+        finding_ref="FIND-001",
+        tool="validate_workspace_finding",
+    )
+    sink.record_finding(
+        severity="high",
+        confidence="verified",
+        session_id=sid,
+        finding_ref="FIND-01",
+        tool="check_finding_report",
+    )
+    # Rejected -> validated is a real transition: same key, second event.
+    sink.record_finding(
+        severity="low",
+        confidence="rejected",
+        session_id=sid,
+        finding_ref="FIND-002",
+    )
+    sink.record_finding(
+        severity="low",
+        confidence="validated",
+        session_id=sid,
+        finding_ref="FIND-002",
+    )
+    # Same local id in another engagement is a different finding.
+    sink.record_finding(
+        severity="high",
+        confidence="validated",
+        session_id="other-session",
+        finding_ref="FIND-001",
+    )
+    sink.close()
+
+    events = [e for env in sent for e in env["events"] if e["type"] == "finding.created"]
+    assert len(events) == 4, events
+    keys = [e["finding_key"] for e in events]
+    assert all(re.fullmatch(r"[0-9a-f]{32}", key) for key in keys)
+    assert keys[1] == keys[2]  # FIND-002 transition keeps one identity
+    assert keys[0] != keys[3]  # session-scoped
+    assert events[0]["tool"] == "validate_workspace_finding"
+    assert "FIND-001" not in json.dumps(events)  # raw ref never ships
 
 
 def test_session_id_omitted_when_not_provided() -> None:
