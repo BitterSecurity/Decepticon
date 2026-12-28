@@ -66,10 +66,18 @@ committing left the receipt present and the intent complete. Every `psql`
 command exited 0. The disposable container was stopped and removed; no named
 volume was created.
 
-This checks PostgreSQL transaction shape only. The new Rust code has passed
-`rustfmt`, `git diff --check`, and offline no-dependency Cargo metadata parsing;
-it has **not** been compiled or run. A focused disposable PostgreSQL test is
-present but ignored until an explicit empty test database is provided. No
+The Rust helper at PR head `9dd64715d1556292856885a746878311a8847d2e`
+also passed the shared-slot focused migrator binary unit suite: 12 passed,
+0 failed, 1 ignored. The ignored test was then run explicitly against a new
+`decepticon_intent_test_*` database in a separate disposable
+`postgres:16-alpine` container with a tmpfs data directory. It passed 1/1 in
+0.51 seconds. The test checked pending intent refusal, rejection of a wrong
+operation ID without a receipt, atomic receipt/completion commit, and refusal
+of a modified source manifest. The container was removed. This executes the
+actual Rust/PostgreSQL path, while the SQL prototype above remains separate
+evidence. `rustfmt`, `git diff --check`, and offline no-dependency Cargo
+metadata parsing also passed. The test role was the container's superuser;
+restricted-role failure remains unmeasured. No
 current-main paired image, killed-process stage, old-source restore, Windows
 power-cut, same-named storage replacement, or installed launcher retry was
 measured. A past helper's marker-negative partial target remains ambiguous
