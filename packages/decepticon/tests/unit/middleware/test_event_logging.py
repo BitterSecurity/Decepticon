@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from langchain_core.messages import ToolMessage
+from langgraph.types import Command
 
 from decepticon.middleware.event_logging import (
     EventLogMiddleware,
@@ -15,6 +16,7 @@ from decepticon.middleware.event_logging import (
     _summarize_value,
 )
 from decepticon.runtime.event_log import EventType, read_events
+from decepticon.telemetry.sanitizer import event_to_tier_a
 
 # ── fakes mirroring the request/handler shapes used by other middleware tests ──
 
@@ -238,6 +240,75 @@ def test_finding_tool_command_result_does_not_write_finding_created(tmp_path: Pa
     types = [e.type for e in read_events(_events_path(tmp_path, "eng-3c"))]
     assert types == [EventType.TOOL_CALL.value, EventType.TOOL_RESULT.value]
     assert EventType.FINDING_CREATED.value not in types
+
+
+@pytest.mark.parametrize("message_status,expected", [("success", "ok"), ("error", "error")])
+def test_command_tool_result_preserves_nested_outcome(
+    tmp_path: Path, message_status: str, expected: str
+) -> None:
+    mw = EventLogMiddleware()
+    req = _ToolRequest(tmp_path, "eng-status", tool="internal_tool", args={}, agent="recon")
+    response = Command(
+        update={
+            "messages": [ToolMessage(content="synthetic", tool_call_id="t1", status=message_status)]
+        }
+    )
+
+    assert mw.wrap_tool_call(req, lambda _r: response) is response
+    events = list(read_events(_events_path(tmp_path, "eng-status")))
+    result = events[-1]
+    assert result.type == EventType.TOOL_RESULT.value
+    assert "synthetic" not in str(result.payload)
+    sanitized = event_to_tier_a({"type": result.type, "ts": result.ts, "payload": result.payload})
+    assert sanitized is not None
+    assert sanitized["status"] == expected
+
+
+def test_command_tool_result_uses_current_call_id(tmp_path: Path) -> None:
+    from langgraph.prebuilt.tool_node import ToolCallRequest
+
+    req = ToolCallRequest(
+        tool_call={"name": "internal_tool", "args": {}, "id": "current"},
+        tool=_Tool("internal_tool"),
+        state={"workspace_path": str(tmp_path), "engagement_name": "eng-status"},
+        runtime={"tool_call_id": "current"},
+    )
+    response = Command(
+        update={
+            "messages": [
+                ToolMessage(content="other", tool_call_id="other", status="error"),
+                ToolMessage(content="current", tool_call_id="current", status="success"),
+            ]
+        }
+    )
+
+    EventLogMiddleware().wrap_tool_call(req, lambda _r: response)
+    result = list(read_events(_events_path(tmp_path, "eng-status")))[-1]
+    assert result.payload["status"] == "success"
+
+
+def test_command_without_matching_tool_message_keeps_status_unclassified(tmp_path: Path) -> None:
+    from langgraph.prebuilt.tool_node import ToolCallRequest
+
+    req = ToolCallRequest(
+        tool_call={"name": "internal_tool", "args": {}, "id": "current"},
+        tool=_Tool("internal_tool"),
+        state={"workspace_path": str(tmp_path), "engagement_name": "eng-status"},
+        runtime={"tool_call_id": "current"},
+    )
+    response = Command(
+        update={
+            "messages": [ToolMessage(content="unrelated", tool_call_id="other", status="error")],
+            "status": "error",
+        }
+    )
+
+    EventLogMiddleware().wrap_tool_call(req, lambda _r: response)
+    result = list(read_events(_events_path(tmp_path, "eng-status")))[-1]
+    assert result.payload["status"] == "unknown"
+    sanitized = event_to_tier_a({"type": result.type, "ts": result.ts, "payload": result.payload})
+    assert sanitized is not None
+    assert "status" not in sanitized
 
 
 def test_non_finding_tool_does_not_write_finding_created(tmp_path: Path):

@@ -48,6 +48,7 @@ from typing_extensions import override
 
 from decepticon.llm.preflight import admit_bound_model_route
 from decepticon.middleware._tool_request import tool_args as _request_tool_args
+from decepticon.middleware._tool_request import tool_call_id as _request_tool_call_id
 from decepticon.middleware._tool_request import tool_name as _request_tool_name
 from decepticon.runtime.event_log import EventLog, EventType
 from decepticon.telemetry.sanitizer import MODEL_UNKNOWN
@@ -499,8 +500,9 @@ class EventLogMiddleware(AgentMiddleware):
         if event_log is None:
             return
         tool_name = _request_tool_name(request)
+        call_id = _request_tool_call_id(request)
         if isinstance(response, ToolMessage):
-            status = getattr(response, "status", "") or ""
+            status = response.status if response.status in ("success", "error") else "unknown"
             payload: dict[str, Any] = {
                 "tool": tool_name,
                 "status": status,
@@ -523,9 +525,22 @@ class EventLogMiddleware(AgentMiddleware):
                     telemetry=False,
                 )
         else:
-            # A Command (graph control-flow) carries no tool output to size, and
-            # is not a tool *result*, so it never emits a finding.
-            payload = {"tool": tool_name, "status": "command"}
+            # A Command carries the tool's ToolMessage inside its state update.
+            # Inspect only its status; never copy the message content to telemetry.
+            update = getattr(response, "update", None)
+            messages = update.get("messages", ()) if isinstance(update, dict) else ()
+            status = "unknown"
+            if isinstance(messages, (list, tuple)):
+                for message in messages:
+                    if isinstance(message, ToolMessage) and (
+                        not call_id or message.tool_call_id == call_id
+                    ):
+                        if message.status == "error":
+                            status = "error"
+                            break
+                        if message.status == "success":
+                            status = "success"
+            payload = {"tool": tool_name, "status": status}
             self._safe_append(event_log, EventType.TOOL_RESULT, payload, agent, sid)
 
     def _ensure_roe_known(self, workspace: str) -> None:

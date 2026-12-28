@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 pub(crate) mod telemetry;
 
 use quantum_agent_harness::agents::{Fut, Middleware, ModelCall, ModelResult, Next};
+use quantum_agent_harness::prelude::CVal;
 use quantum_agent_harness::prelude::{Fail, messages};
 use quantum_agent_harness::quantum_agent_llm::tool::ToolOutput;
 use quantum_agent_harness::quantum_agent_llm::tool_node::{
@@ -442,9 +443,65 @@ fn response_payload(result: &ModelResult) -> Value {
     Value::Object(payload)
 }
 
-fn tool_result_payload(name: &str, output: &ToolOutput) -> Value {
+fn message_status(message: &Value, call_id: Option<&str>) -> Option<&'static str> {
+    match message {
+        Value::Array(messages) => messages.iter().fold(None, |status, message| {
+            combine_status(status, message_status(message, call_id))
+        }),
+        Value::Object(fields) => {
+            if fields.get("type").and_then(Value::as_str) != Some("tool")
+                || call_id.is_some_and(|expected| {
+                    fields.get("tool_call_id").and_then(Value::as_str) != Some(expected)
+                })
+            {
+                return None;
+            }
+            match fields.get("status").and_then(Value::as_str) {
+                Some("success") => Some("success"),
+                Some("error") => Some("error"),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn combine_status(left: Option<&'static str>, right: Option<&'static str>) -> Option<&'static str> {
+    if left == Some("error") || right == Some("error") {
+        Some("error")
+    } else if left == Some("success") || right == Some("success") {
+        Some("success")
+    } else {
+        None
+    }
+}
+
+fn output_status(output: &ToolOutput, call_id: Option<&str>) -> Option<&'static str> {
+    match output {
+        ToolOutput::Content(_) => None,
+        ToolOutput::Message(message) => message_status(message, call_id),
+        ToolOutput::Command(command) => command.update.iter().fold(None, |status, (key, value)| {
+            if key != "messages" {
+                return status;
+            }
+            let next = match value {
+                CVal::One(message) => message_status(message, call_id),
+                CVal::Seq(messages) => messages.iter().fold(None, |status, message| {
+                    combine_status(status, message_status(message, call_id))
+                }),
+            };
+            combine_status(status, next)
+        }),
+        ToolOutput::Many(outputs) => outputs.iter().fold(None, |status, output| {
+            combine_status(status, output_status(output, call_id))
+        }),
+    }
+}
+
+fn tool_result_payload(name: &str, output: &ToolOutput, call_id: Option<&str>) -> Value {
+    let status = output_status(output, call_id).unwrap_or("unknown");
     let ToolOutput::Message(message) = output else {
-        return json!({"tool": name, "status": "command"});
+        return json!({"tool": name, "status": status});
     };
     let content = message.get("content").cloned().unwrap_or(Value::Null);
     let chars = match content {
@@ -453,7 +510,7 @@ fn tool_result_payload(name: &str, output: &ToolOutput) -> Value {
     };
     json!({
         "tool": name,
-        "status": message.get("status").and_then(Value::as_str).unwrap_or(""),
+        "status": status,
         "output_chars": chars,
     })
 }
@@ -515,7 +572,8 @@ impl Middleware for EventLogMiddleware {
                         )
                         .await;
                     let result = execute(request.clone()).await?;
-                    let payload = tool_result_payload(&name, &result);
+                    let payload =
+                        tool_result_payload(&name, &result, request.tool_call.id.as_deref());
                     let success = payload["status"] != "error";
                     let message = matches!(result, ToolOutput::Message(_));
                     middleware
@@ -705,7 +763,8 @@ mod tests {
     use std::thread;
 
     use quantum_agent_harness::agents::{AgentOpts, create_quantum_agent};
-    use quantum_agent_harness::prelude::{GenericFakeChatModel, ModelInfo, tool_fn};
+    use quantum_agent_harness::prelude::{CVal, GenericFakeChatModel, ModelInfo, tool_fn};
+    use quantum_agent_harness::quantum_agent::types::Command;
 
     #[test]
     fn argument_summaries_hide_contents_and_keep_numeric_flags() {
@@ -751,14 +810,73 @@ mod tests {
                 "bash",
                 &ToolOutput::Message(json!({
                     "type": "tool", "content": "uid=0(root)", "status": "success"
-                }))
+                })),
+                None,
             ),
             json!({"tool": "bash", "status": "success", "output_chars": 11})
         );
         assert_eq!(
-            tool_result_payload("task", &ToolOutput::Content(json!({}))),
-            json!({"tool": "task", "status": "command"})
+            tool_result_payload("task", &ToolOutput::Content(json!({})), None),
+            json!({"tool": "task", "status": "unknown"})
         );
+    }
+
+    #[test]
+    fn command_and_many_tool_results_preserve_nested_outcome_without_content() {
+        let command = |status| {
+            ToolOutput::Command(Command::new(
+                vec![(
+                    "messages".into(),
+                    CVal::json(json!([{
+                        "type": "tool", "content": "synthetic-private-text", "status": status
+                    }])),
+                )],
+                Vec::new(),
+            ))
+        };
+        let success = tool_result_payload("internal_tool", &command("success"), None);
+        let error = tool_result_payload("internal_tool", &command("error"), None);
+        assert_eq!(success["status"], "success");
+        assert_eq!(error["status"], "error");
+        assert!(!error.to_string().contains("synthetic-private-text"));
+        let mixed = tool_result_payload(
+            "internal_tool",
+            &ToolOutput::Many(vec![
+                ToolOutput::Content(json!("synthetic-private-text")),
+                command("error"),
+            ]),
+            None,
+        );
+        assert_eq!(mixed["status"], "error");
+        assert!(!mixed.to_string().contains("synthetic-private-text"));
+        let other_call = tool_result_payload(
+            "internal_tool",
+            &ToolOutput::Many(vec![
+                ToolOutput::Message(json!({
+                    "type": "tool", "tool_call_id": "other", "status": "error"
+                })),
+                ToolOutput::Message(json!({
+                    "type": "tool", "tool_call_id": "current", "status": "success"
+                })),
+            ]),
+            Some("current"),
+        );
+        assert_eq!(other_call["status"], "success");
+        let unrelated_field = tool_result_payload(
+            "internal_tool",
+            &ToolOutput::Command(Command::new(
+                vec![(
+                    "messages".into(),
+                    CVal::json(json!([{"type": "human", "status": "error"}])),
+                )],
+                Vec::new(),
+            )),
+            None,
+        );
+        assert_eq!(unrelated_field["status"], "unknown");
+        let unmatched_call =
+            tool_result_payload("internal_tool", &command("error"), Some("current"));
+        assert_eq!(unmatched_call["status"], "unknown");
     }
 
     #[test]
