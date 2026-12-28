@@ -3,6 +3,7 @@
 
 mod helper;
 mod mounts;
+mod postgres;
 mod store;
 mod target;
 #[cfg(test)]

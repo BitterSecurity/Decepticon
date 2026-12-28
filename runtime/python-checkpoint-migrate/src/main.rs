@@ -1020,43 +1020,58 @@ fn hashes(store: &SourceStore) -> BTreeMap<String, String> {
 }
 
 fn copy_store(source: &Path, dest: &Path) -> io::Result<()> {
-    fs::create_dir_all(dest)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
         if !entry.file_type()?.is_file() {
             return Err(io::Error::other("SOURCE contains a non-regular entry"));
         }
-        fs::copy(entry.path(), dest.join(entry.file_name()))?;
+        let copied = dest.join(entry.file_name());
+        fs::copy(entry.path(), &copied)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&copied, fs::Permissions::from_mode(0o600))?;
+        }
     }
     Ok(())
 }
 
 struct WorkDir {
-    root: PathBuf,
+    _root: tempfile::TempDir,
     source: PathBuf,
 }
 
 impl WorkDir {
     fn create() -> io::Result<Self> {
-        let root = std::env::temp_dir().join(format!(
-            "python-checkpoint-migrate-{}-{}",
-            std::process::id(),
-            hex(&Sha256::digest(
-                format!("{:?}", std::time::SystemTime::now()).as_bytes()
-            ))[..12]
-                .to_owned()
-        ));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir(&root)?;
-        let source = root.join("source");
-        fs::create_dir(&source)?;
-        Ok(Self { root, source })
+        Self::create_in(&std::env::temp_dir())
     }
-}
 
-impl Drop for WorkDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
+    fn create_in(parent: &Path) -> io::Result<Self> {
+        // Never delete a guessed path before creation or reuse an old copy.
+        // On Unix, tempfile passes permissions to mkdir itself, so the root
+        // is private from the instant it exists rather than after a chmod.
+        let mut builder = tempfile::Builder::new();
+        builder.prefix("python-checkpoint-migrate-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(fs::Permissions::from_mode(0o700));
+        }
+        let root = builder.tempdir_in(parent)?;
+        let source = root.path().join("source");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            let mut source_builder = fs::DirBuilder::new();
+            source_builder.mode(0o700);
+            source_builder.create(&source)?;
+        }
+        #[cfg(not(unix))]
+        fs::create_dir(&source)?;
+        Ok(Self {
+            _root: root,
+            source,
+        })
     }
 }
 
@@ -3249,7 +3264,64 @@ mod tests {
         PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, bridge_checkpoint_id, hex, pickle_int, unpickle,
         v2_2_2_default_assistant_id,
     };
+    #[cfg(unix)]
+    use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
+
+    #[cfg(unix)]
+    #[test]
+    fn work_copy_is_private_and_does_not_remove_existing_paths() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        let parent = tempfile::tempdir().unwrap();
+        let existing = parent.path().join("python-checkpoint-migrate-existing");
+        fs::create_dir(&existing).unwrap();
+        fs::write(existing.join("marker"), b"keep").unwrap();
+        let input = parent.path().join("input");
+        fs::create_dir(&input).unwrap();
+        let source_file = input.join("store.pckl");
+        fs::write(&source_file, b"synthetic-private-bytes").unwrap();
+        fs::set_permissions(&source_file, fs::Permissions::from_mode(0o644)).unwrap();
+
+        let work = WorkDir::create_in(parent.path()).unwrap();
+        let private_root = work._root.path().to_path_buf();
+        assert_ne!(private_root, existing);
+        assert_eq!(
+            fs::metadata(&private_root).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(&work.source).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        copy_store(&input, &work.source).unwrap();
+        let copied = work.source.join("store.pckl");
+        assert_eq!(fs::read(&copied).unwrap(), b"synthetic-private-bytes");
+        assert_eq!(
+            fs::metadata(copied).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        drop(work);
+        assert!(!private_root.exists());
+        assert_eq!(fs::read(existing.join("marker")).unwrap(), b"keep");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn work_copy_refuses_unwritable_private_parent() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+
+        let parent = tempfile::tempdir().unwrap();
+        let denied = parent.path().join("denied");
+        fs::create_dir(&denied).unwrap();
+        fs::set_permissions(&denied, fs::Permissions::from_mode(0o000)).unwrap();
+        let result = WorkDir::create_in(&denied);
+        fs::set_permissions(&denied, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(result.is_err(), "unwritable parent unexpectedly accepted");
+        assert_eq!(fs::read_dir(&denied).unwrap().count(), 0);
+    }
 
     #[test]
     fn migration_bridge_id_is_stable_v6_and_newer_than_source() {

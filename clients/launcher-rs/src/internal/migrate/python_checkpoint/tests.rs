@@ -290,6 +290,11 @@ fn a_running_container_that_holds_the_store_blocks_the_copy() {
     let holding = r#"'ps '*) echo a b;;
 inspect*' b') echo '[{"Type":"volume","Name":"mine_langgraph_data","Source":"/x"}]';;
 inspect*) echo '[]';;"#;
+    let compose_file = home.path().join("docker-compose.yml");
+    let unavailable = format!(
+        "postgres Compose file is unavailable: stat {}: no such file or directory",
+        compose_file.display()
+    );
     let blocked = "Python checkpoint source is mounted by a running container; stop the legacy writer before decepticon migrate";
     for (answers, want) in [
         (holding, blocked),
@@ -301,7 +306,7 @@ inspect*) echo '[]';;"#;
             "'ps '*) echo a;;\ninspect*) echo {;;",
             "decode running container mounts: unexpected end of JSON input",
         ),
-        ("'ps '*) ;;\nstart*) exit 1;;", "postgres is not reachable"),
+        ("'ps '*) ;;", unavailable.as_str()),
     ] {
         engine_that(&mut home, &format!("{list}\n{answers}"));
         let (note, asked, acks) = migrated(&home, true, Ok(true));
@@ -349,12 +354,33 @@ impl Live {
         let (mut home, store) = installed();
         let settings = format!("POSTGRES_PORT={port}\nPOSTGRES_PASSWORD=p@ss/word\n");
         std::fs::write(home.path().join(".env"), settings).unwrap();
+        std::fs::write(home.path().join("docker-compose.yml"), "services: {}\n").unwrap();
+        let path = format!("{}:/usr/bin:/bin", home.path().display());
         home.vars()
-            .set("PATH", "/usr/bin:/bin")
-            .set("DECEPTICON_CONTAINER_RUNTIME", "none");
+            .set("PATH", path)
+            .set("DECEPTICON_CONTAINER_RUNTIME", "docker");
         let live = Self { home, store, port };
+        live.use_container(true, "echo abc");
         live.drop_database();
         live
+    }
+
+    /// An engine whose Postgres container has the port of the disposable one.
+    fn use_container(&self, running: bool, ids: &str) {
+        let port = &self.port;
+        let ports = format!(r#"{{"5432/tcp":[{{"HostIp":"127.0.0.1","HostPort":"{port}"}}]}}"#);
+        let data = "/var/lib/postgresql/data";
+        let model = format!(
+            r#"{{"services":{{"postgres":{{"volumes":[{{"type":"volume","source":"d","target":"{data}"}}]}}}},"volumes":{{"d":{{"name":"n"}}}}}}"#
+        );
+        let hash = "ab".repeat(32);
+        let container = format!(
+            r#"[{{"Config":{{"Labels":{{"com.docker.compose.config-hash":"{hash}"}}}},"HostConfig":{{"PortBindings":{ports}}},"NetworkSettings":{{"Ports":{ports}}},"State":{{"Running":{running}}},"Mounts":[{{"Type":"volume","Name":"n","Destination":"{data}"}}]}}]"#
+        );
+        let script = format!(
+            "#!/bin/sh\ncase \"$*\" in\n*'config --format json') echo '{model}';;\n*'config --hash postgres') echo postgres {hash};;\n*'ps -a -q postgres') {ids};;\n'inspect abc') echo '{container}';;\nesac\n"
+        );
+        write_script(self.home.path(), "docker", &script);
     }
 
     fn uri(&self, database: &str) -> String {
@@ -451,4 +477,24 @@ fn a_copy_is_made_once_and_verified_at_every_start() {
     live.use_program("[ $1 = verify ]\n");
     assert_eq!(live.migrate(), Ok(true));
     live.drop_database();
+}
+
+/// A server that answers on the port may be another installation's.
+#[cfg(unix)]
+#[test]
+fn a_reachable_postgres_must_be_the_configured_container() {
+    let Some(live) = live() else { return };
+    live.use_container(false, "echo abc");
+    let stopped = "reachable postgres endpoint does not belong to the configured Compose container";
+    assert_eq!(live.migrate(), Err(stopped.to_string()));
+    live.use_container(true, ":");
+    let none = "reachable postgres endpoint has no container in the configured Compose project";
+    assert_eq!(live.migrate(), Err(none.to_string()));
+    let seen = live.home.path().join("asked");
+    let seen = seen.display();
+    let changing = format!("[ -e {seen} ] && echo def || echo abc; : > {seen}");
+    live.use_container(true, &changing);
+    let changed = "postgres Compose container changed before migration";
+    assert_eq!(live.migrate(), Err(changed.to_string()));
+    assert_eq!(live.is_filled(), None);
 }

@@ -1,13 +1,12 @@
 //! Creates the Quantum server's database for the copied threads. An existing
 //! database is never used or changed, not even one that a failed copy left.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use super::engine;
+use super::postgres;
 use crate::internal::config;
-use crate::internal::infracontrol::compose_project_name;
 use crate::internal::migrate::Ctx;
-use crate::internal::platform::go::{self, Command, Context, Error, Result, quote};
+use crate::internal::platform::go::{Context, Error, Result, quote};
 use crate::internal::platform::gourl::UserInfo;
 use crate::internal::postgres::{Connection, failure};
 
@@ -81,61 +80,11 @@ impl Target {
     }
 
     pub(super) fn start_postgres(&self, ctx: &Ctx) -> Result<()> {
-        start_postgres(ctx, &self.admin())
+        postgres::start(ctx, self.port, &|| is_ready(&self.admin()))
     }
 }
 
 fn is_ready(admin: &str) -> bool {
     let ctx = Context::background().with_timeout(Duration::from_secs(2));
     connect(&ctx, admin).is_ok()
-}
-
-fn start_postgres(ctx: &Ctx, admin: &str) -> Result<()> {
-    if is_ready(admin) {
-        return Ok(());
-    }
-    let engine = engine().ok_or_else(|| {
-        Error::new("postgres is not reachable and no container runtime is available")
-    })?;
-    let project = compose_project_name();
-    let container = format!("{project}-postgres");
-    if Command::new(&engine, &["start", &container])
-        .run(&Context::background())
-        .is_err()
-    {
-        create_postgres(ctx, engine, &project)?;
-    }
-    let deadline = Instant::now() + Duration::from_secs(45);
-    while Instant::now() < deadline {
-        if is_ready(admin) {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(500));
-    }
-    Err(Error::new("postgres did not become ready"))
-}
-
-fn create_postgres(ctx: &Ctx, engine: String, project: &str) -> Result<()> {
-    let compose_file = ctx.home.join("docker-compose.yml");
-    if !go::exists(&compose_file) {
-        return Err(Error::new("postgres is not reachable"));
-    }
-    let (compose_file, env_file) = (
-        compose_file.to_string_lossy(),
-        ctx.env_path.to_string_lossy(),
-    );
-    let files = ["-f", &compose_file, "--env-file", &env_file];
-    let args = [
-        &["compose", "-p", project],
-        &files[..],
-        &["up", "-d", "postgres"],
-    ]
-    .concat();
-    let output = Command::new(engine, &args)
-        .dir(&ctx.home)
-        .combined_output(&Context::background());
-    output.result.map_err(|err| {
-        let text = String::from_utf8_lossy(&output.stdout);
-        Error::new(format!("start postgres: {err}: {}", text.trim()))
-    })
 }
