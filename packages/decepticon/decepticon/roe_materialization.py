@@ -81,15 +81,21 @@ def materialize_engagement_roe(
     if destination.is_symlink():
         raise ValueError("plan/roe.json must not be a symlink.")
     if destination.exists():
-        return  # never overwrite an existing (possibly reviewed) authorization
-    payload = json.dumps(roe, indent=2, ensure_ascii=False).encode("utf-8")
-    with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=False) as staged:
-        staged_path = Path(staged.name)
-        try:
-            staged.write(payload)
-            staged.flush()
-            os.fsync(staged.fileno())
-            os.replace(staged_path, destination)
-        except BaseException:
-            staged_path.unlink(missing_ok=True)
-            raise
+        # Never overwrite an existing (possibly reviewed) authorization, but
+        # ensure the trusted copy exists for it when trusted state is wired.
+        payload = destination.read_bytes()
+    else:
+        payload = json.dumps(roe, indent=2, ensure_ascii=False).encode("utf-8")
+        with tempfile.NamedTemporaryFile(dir=plan, prefix=".roe-", delete=False) as staged:
+            staged_path = Path(staged.name)
+            try:
+                staged.write(payload)
+                staged.flush()
+                os.fsync(staged.fileno())
+                os.replace(staged_path, destination)
+            except BaseException:
+                staged_path.unlink(missing_ok=True)
+                raise
+    from decepticon_core.utils.trusted_state import publish_trusted_roe
+
+    publish_trusted_roe(workspace_path, payload)

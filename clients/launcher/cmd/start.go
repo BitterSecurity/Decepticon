@@ -438,6 +438,12 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := bindRuntimeEngagement(choice.Engagement); err != nil {
 		return err
 	}
+	if err := os.Setenv("DECEPTICON_TRUSTED_STATE_ROOT", engagement.TrustedStateRoot(home)); err != nil {
+		return fmt.Errorf("set trusted state env: %w", err)
+	}
+	if err := engagement.SyncTrustedRoe(home, choice.Engagement, choice.WorkspacePath); err != nil {
+		return fmt.Errorf("sync trusted engagement state: %w", err)
+	}
 	if err := opsinternal.RecordEngagementWorkspace(choice.Engagement, choice.WorkspacePath); err != nil {
 		return fmt.Errorf("record engagement workspace for opscontrol: %w", err)
 	}
@@ -556,6 +562,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// a new engagement. Draft engagements stay editable until this point.
 	if err := engagement.MarkStarted(choice.WorkspacePath); err != nil {
 		ui.Warning("could not write engagement start marker (scope lock): " + err.Error())
+	}
+	if err := engagement.MarkTrustedStarted(home, choice.Engagement); err != nil {
+		ui.Warning("could not write trusted engagement start marker (scope lock): " + err.Error())
 	}
 
 	// The desktop agent service ends here — it serves host clients and has

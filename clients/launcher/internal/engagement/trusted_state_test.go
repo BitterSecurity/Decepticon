@@ -1,0 +1,178 @@
+package engagement
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestCreateDirectEngagementWritesTrustedRoE(t *testing.T) {
+	home := t.TempDir()
+	slug := "trusted-direct"
+	choice, err := createDirectEngagement(
+		home,
+		slug,
+		scopeLists{InScope: []string{"a.example.com"}},
+		scopeOptions{},
+		time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC),
+	)
+	if err != nil {
+		t.Fatalf("createDirectEngagement: %v", err)
+	}
+	workspaceBytes, err := os.ReadFile(filepath.Join(choice.WorkspacePath, "plan", "roe.json"))
+	if err != nil {
+		t.Fatalf("read workspace roe: %v", err)
+	}
+	trustedBytes, err := os.ReadFile(filepath.Join(TrustedStateRoot(home), slug, "roe.json"))
+	if err != nil {
+		t.Fatalf("read trusted roe: %v", err)
+	}
+	if !bytes.Equal(workspaceBytes, trustedBytes) {
+		t.Fatal("trusted RoE does not match the workspace copy")
+	}
+}
+
+func TestWriteDraftScopeKeepsTrustedCopyInSync(t *testing.T) {
+	home := t.TempDir()
+	slug := "trusted-draft"
+	if _, err := createDirectEngagement(
+		home,
+		slug,
+		scopeLists{InScope: []string{"a.example.com"}},
+		scopeOptions{},
+		time.Now(),
+	); err != nil {
+		t.Fatalf("createDirectEngagement: %v", err)
+	}
+	if err := writeDraftScope(
+		home,
+		slug,
+		scopeLists{InScope: []string{"b.example.com"}},
+		scopeOptions{},
+		time.Now(),
+	); err != nil {
+		t.Fatalf("writeDraftScope: %v", err)
+	}
+	workspace := filepath.Join(home, "workspace", slug, "plan", "roe.json")
+	trusted := filepath.Join(TrustedStateRoot(home), slug, "roe.json")
+	workspaceBytes, err := os.ReadFile(workspace)
+	if err != nil {
+		t.Fatalf("read workspace roe: %v", err)
+	}
+	trustedBytes, err := os.ReadFile(trusted)
+	if err != nil {
+		t.Fatalf("read trusted roe: %v", err)
+	}
+	if !bytes.Equal(workspaceBytes, trustedBytes) {
+		t.Fatal("draft edit did not update the trusted RoE")
+	}
+	if !strings.Contains(string(trustedBytes), "b.example.com") {
+		t.Fatalf("trusted RoE did not receive draft scope:\n%s", trustedBytes)
+	}
+}
+
+func TestSyncTrustedRoeMigratesLegacyAndRepairsWorkspaceTamper(t *testing.T) {
+	home := t.TempDir()
+	slug := "legacy-eng"
+	workspace := filepath.Join(home, "workspace", slug)
+	if err := os.MkdirAll(filepath.Join(workspace, "plan"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	original := []byte("{\"machine_enforcement\":{\"in_scope\":[\"a.example.com\"]}}\n")
+	roe := filepath.Join(workspace, "plan", "roe.json")
+	if err := os.WriteFile(roe, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncTrustedRoe(home, slug, workspace); err != nil {
+		t.Fatalf("SyncTrustedRoe legacy migration: %v", err)
+	}
+	trustedPath := filepath.Join(TrustedStateRoot(home), slug, "roe.json")
+	trusted, err := os.ReadFile(trustedPath)
+	if err != nil {
+		t.Fatalf("read migrated trusted roe: %v", err)
+	}
+	if !bytes.Equal(trusted, original) {
+		t.Fatalf("migrated trusted bytes = %q, want %q", trusted, original)
+	}
+
+	// A shared-workspace sandbox widens the workspace copy: startup restores
+	// the trusted bytes instead of promoting the tampered file.
+	if err := os.WriteFile(roe, []byte("{\"machine_enforcement\":{\"in_scope\":[\"*.example.com\"]}}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncTrustedRoe(home, slug, workspace); err != nil {
+		t.Fatalf("SyncTrustedRoe repair: %v", err)
+	}
+	repaired, err := os.ReadFile(roe)
+	if err != nil {
+		t.Fatalf("read repaired workspace roe: %v", err)
+	}
+	if !bytes.Equal(repaired, original) {
+		t.Fatalf("repaired workspace bytes = %q, want %q", repaired, original)
+	}
+	trusted, err = os.ReadFile(trustedPath)
+	if err != nil {
+		t.Fatalf("read trusted roe after repair: %v", err)
+	}
+	if !bytes.Equal(trusted, original) {
+		t.Fatal("repair must never overwrite trusted bytes from the workspace")
+	}
+
+	if err := os.Remove(roe); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncTrustedRoe(home, slug, workspace); err != nil {
+		t.Fatalf("SyncTrustedRoe missing workspace copy: %v", err)
+	}
+	repaired, err = os.ReadFile(roe)
+	if err != nil || !bytes.Equal(repaired, original) {
+		t.Fatalf("workspace copy was not restored: err=%v bytes=%q", err, repaired)
+	}
+}
+
+func TestSyncTrustedRoeSkipsEngagementWithoutScope(t *testing.T) {
+	home := t.TempDir()
+	slug := "empty-eng"
+	workspace := filepath.Join(home, "workspace", slug)
+	if err := os.MkdirAll(filepath.Join(workspace, "plan"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncTrustedRoe(home, slug, workspace); err != nil {
+		t.Fatalf("SyncTrustedRoe without scope: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(TrustedStateRoot(home), slug, "roe.json")); !os.IsNotExist(err) {
+		t.Fatalf("trusted RoE created without a workspace scope: %v", err)
+	}
+}
+
+func TestTrustedStartedLocksDraftEvenAfterWorkspaceMarkerDeletion(t *testing.T) {
+	home := t.TempDir()
+	slug := "trusted-lock"
+	if _, err := createDirectEngagement(
+		home,
+		slug,
+		scopeLists{InScope: []string{"a.example.com"}},
+		scopeOptions{},
+		time.Now(),
+	); err != nil {
+		t.Fatalf("createDirectEngagement: %v", err)
+	}
+	if err := MarkTrustedStarted(home, slug); err != nil {
+		t.Fatalf("MarkTrustedStarted: %v", err)
+	}
+	if !TrustedStarted(home, slug) {
+		t.Fatal("trusted started marker was not recorded")
+	}
+	if err := writeDraftScope(
+		home,
+		slug,
+		scopeLists{InScope: []string{"c.example.com"}},
+		scopeOptions{},
+		time.Now(),
+	); err == nil || !strings.Contains(err.Error(), "locked") {
+		t.Fatalf("writeDraftScope after trusted start = %v, want locked error", err)
+	}
+}

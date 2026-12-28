@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
+import { publishTrustedRoe } from "../utils/trustedState.js";
 import { MAX_ROE_BYTES, validateRoe } from "./roeValidation.js";
 import type { Command } from "./types.js";
 
@@ -56,6 +57,12 @@ export const scope: Command = {
           await output.writeFile(raw);
           await output.sync();
           await link(temporary, destination);
+          try {
+            await publishTrustedRoe(root, raw);
+          } catch (error) {
+            await unlink(destination).catch(() => undefined);
+            throw error;
+          }
         } finally {
           await output.close();
           await unlink(temporary);
