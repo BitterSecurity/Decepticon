@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -146,6 +147,14 @@ def release_evidence() -> None:
         raise RuntimeError("Expected a final OSS release tag")
     tag_sha = api(f"{API}/commits/{quote(tag, safe='')}")["sha"]
     print(f"\n## Latest final: [{tag}]({WEB}/releases/tag/{tag}) (`{tag_sha}`)\n")
+    dev_base = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
+    if dev_base == tag.removeprefix("v"):
+        print(f"Dev-version base `VERSION` is current: `{dev_base}-dev`.\n")
+    else:
+        print(
+            f"**Stale dev-version base:** `VERSION` is `{dev_base}` but the latest "
+            f"final is `{tag}`; open the post-release sync PR (see RELEASE.md).\n"
+        )
     print(
         "Ancestry does not establish affected versions, backports or artifact verification. Review those separately.\n"
     )

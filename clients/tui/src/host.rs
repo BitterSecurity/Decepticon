@@ -99,8 +99,9 @@ impl Host {
     /// The running deployment version set by the launcher, or this build's.
     pub fn version(&self) -> String {
         self.env
-            .non_empty("DECEPTICON_VERSION")
-            .filter(|version| version != "latest")
+            .get("DECEPTICON_VERSION")
+            .map(|value| deployed_version(&value))
+            .filter(|version| !["", "0.0.0", "dev", "latest"].contains(&version.as_str()))
             .unwrap_or_else(|| BUILD_VERSION.into())
     }
 
@@ -111,6 +112,24 @@ impl Host {
             .or_else(|| self.env.get("DECEPTICON_WORKSPACE_PATH"))
             .unwrap_or_else(|| "/workspace".into())
     }
+}
+
+/// `v2.2.2` and the Python form `2.2.2.dev0` name the same releases as
+/// `2.2.2` and `2.2.2-dev`.
+fn deployed_version(value: &str) -> String {
+    let value = js::trim(value);
+    let value = value.strip_prefix('v').unwrap_or(value);
+    match value.strip_suffix(".dev0") {
+        Some(base) if is_release(base) => format!("{base}-dev"),
+        _ => value.into(),
+    }
+}
+
+fn is_release(value: &str) -> bool {
+    value.split('.').count() == 3
+        && value
+            .split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 #[cfg(test)]
@@ -124,6 +143,10 @@ mod tests {
             Host::new(env).expect("host").version()
         };
         assert_eq!(version("1.2.3"), "1.2.3");
+        assert_eq!(version(" v1.2.3 "), "1.2.3");
+        assert_eq!(version("1.2.3.dev0"), "1.2.3-dev");
+        assert_eq!(version("0.0.0"), BUILD_VERSION);
+        assert_eq!(version("dev"), BUILD_VERSION);
         assert_eq!(version("latest"), BUILD_VERSION);
         assert_eq!(version(""), BUILD_VERSION);
         let host = Host::new(Env::default()).expect("host");

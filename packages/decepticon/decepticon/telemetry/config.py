@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import uuid
 from dataclasses import dataclass
 from enum import Enum
@@ -33,6 +34,9 @@ from pathlib import Path
 _TRUTHY = {"1", "true", "yes", "on"}
 _OS_FAMILIES = frozenset({"linux", "darwin", "windows"})
 _SYS_MAP = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
+DEV_VERSION = "2.2.2-dev"  # <root VERSION>-dev; sync-tested
+_UNSTAMPED_VERSIONS = {"", "0.0.0", "dev", "latest"}
+_DEV0_VERSION = re.compile(r"^(\d+\.\d+\.\d+)\.dev0$")
 
 
 class TelemetryMode(str, Enum):
@@ -198,7 +202,11 @@ def resolve_config(env: dict[str, str] | None = None) -> TelemetryConfig:
         mode=mode,
         endpoint=endpoint,
         install_id=iid,
-        version=e.get("DECEPTICON_VERSION") or _detect_version(),
+        version=(
+            _normalize_version(e.get("DECEPTICON_VERSION")) or DEV_VERSION
+            if "DECEPTICON_VERSION" in e
+            else _detect_version()
+        ),
         os_name=_os_family(e),
         arch=_arch(),
         py_version=platform.python_version(),
@@ -228,16 +236,29 @@ def _arch() -> str:
     otherwise empty so a surprising ``platform.machine()`` value can never fail
     the gateway's strict schema and drop the whole batch.
     """
-    import re
-
     raw = (platform.machine() or "").lower()
     return raw if re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", raw) else ""
+
+
+def _normalize_version(raw: str | None) -> str:
+    """Return a stamped version, or "" for unstamped/channel aliases.
+
+    Source checkouts carry ``<latest-final>.dev0`` in package metadata
+    (PEP 440 form of ``<latest-final>-dev``); Compose image tags may say
+    ``latest`` and old builds may still send the bare ``0.0.0`` sentinel.
+    Normalize all of those to the identifiable dev cohort instead of
+    letting a sentinel masquerade as a release version (#2098).
+    """
+    value = (raw or "").strip().removeprefix("v")
+    if value.lower() in _UNSTAMPED_VERSIONS:
+        return ""
+    return _DEV0_VERSION.sub(r"\1-dev", value)
 
 
 def _detect_version() -> str:
     try:
         from importlib.metadata import version
 
-        return version("decepticon")
+        return _normalize_version(version("decepticon")) or DEV_VERSION
     except Exception:  # noqa: BLE001 — version is best-effort, never fatal
-        return "0.0.0"
+        return DEV_VERSION

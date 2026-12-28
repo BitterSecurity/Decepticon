@@ -5,12 +5,16 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _version
 
 try:
-    # pyproject.toml carries a "0.0.0" sentinel; release.yml stamps the
+    # pyproject.toml carries the <VERSION>.dev0 dev version; release.yml stamps the
     # real tag into the package metadata at Docker build time, and
-    # importlib.metadata reads it back here. Local checkouts read 0.0.0.
+    # importlib.metadata reads it back here. Local checkouts read 2.2.2-dev.
     __version__ = _version("decepticon")
+    if __version__ == "0.0.0":
+        __version__ = "2.2.2-dev"
+    elif __version__.endswith(".dev0"):
+        __version__ = __version__[: -len(".dev0")] + "-dev"
 except PackageNotFoundError:
-    __version__ = "0.0.0"
+    __version__ = "2.2.2-dev"
 
 __package_name__ = "decepticon"
 

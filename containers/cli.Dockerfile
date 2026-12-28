@@ -24,7 +24,8 @@ ENV CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
 ENV CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc
 
 # The release tag, reported by /version when DECEPTICON_VERSION is unset.
-ARG VERSION=0.0.0
+# Unstamped builds carry <VERSION>-dev.
+ARG VERSION=2.2.2-dev
 ENV DECEPTICON_BUILD_VERSION=$VERSION
 
 COPY clients/tui/ clients/tui/

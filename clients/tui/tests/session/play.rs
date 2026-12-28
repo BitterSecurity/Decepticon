@@ -69,7 +69,8 @@ fn command(script: &Script, url: &str, home: &Path) -> Command {
         ("COLORTERM", "truecolor"),
         ("LANG", "C.UTF-8"),
         ("TZ", "UTC"),
-        ("DECEPTICON_VERSION", "v1"),
+        // The recordings show `v1`; the client drops one leading `v`.
+        ("DECEPTICON_VERSION", "vv1"),
         ("DECEPTICON_API_URL", url),
         ("BLUE_MONITOR_URL", url),
         ("BLUE_SENSOR_URL", url),
