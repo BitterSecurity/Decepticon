@@ -47,7 +47,9 @@ Restore validates tar member paths and types, original project/home binding,
 published launcher SHA and version before creating anything. It requires a
 fresh target root and a project with no existing containers, volumes or
 networks. A stopped but previously used project was refused before creating
-the target root. The restored `.env` is rebound
+the target root. A fresh `dcrollback2067r5` synthetic restore then exited 0
+with the published launcher hash; that superseded probe root and its four
+volumes were removed after verification. The restored `.env` is rebound
 to that root, project and distinct ports; the original is retained as
 `.env.unbound` and cannot direct the clone back to the source installation.
 It never deletes a source volume or installation. External symlinks are
