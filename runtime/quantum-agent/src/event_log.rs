@@ -515,6 +515,12 @@ fn tool_result_payload(name: &str, output: &ToolOutput, call_id: Option<&str>) -
     })
 }
 
+fn is_confirmed_finding_result(name: &str, output: &ToolOutput, payload: &Value) -> bool {
+    name == "validate_finding"
+        && matches!(output, ToolOutput::Message(_))
+        && payload["status"] == "success"
+}
+
 impl Middleware for EventLogMiddleware {
     fn name(&self) -> String {
         "EventLogMiddleware".into()
@@ -574,12 +580,11 @@ impl Middleware for EventLogMiddleware {
                     let result = execute(request.clone()).await?;
                     let payload =
                         tool_result_payload(&name, &result, request.tool_call.id.as_deref());
-                    let success = payload["status"] != "error";
-                    let message = matches!(result, ToolOutput::Message(_));
+                    let finding_created = is_confirmed_finding_result(&name, &result, &payload);
                     middleware
                         .append(&request.state, "tool.result", payload)
                         .await;
-                    if name == "validate_finding" && message && success {
+                    if finding_created {
                         middleware
                             .append(&request.state, "finding.created", json!({"tool": name}))
                             .await;
@@ -877,6 +882,29 @@ mod tests {
         let unmatched_call =
             tool_result_payload("internal_tool", &command("error"), Some("current"));
         assert_eq!(unmatched_call["status"], "unknown");
+    }
+
+    #[test]
+    fn finding_event_requires_explicit_matching_success() {
+        let unrelated_error = ToolOutput::Message(json!({
+            "type": "tool", "tool_call_id": "other", "status": "error"
+        }));
+        let unknown = tool_result_payload("validate_finding", &unrelated_error, Some("current"));
+        assert_eq!(unknown["status"], "unknown");
+        assert!(!is_confirmed_finding_result(
+            "validate_finding",
+            &unrelated_error,
+            &unknown
+        ));
+        let confirmed = ToolOutput::Message(json!({
+            "type": "tool", "tool_call_id": "current", "status": "success"
+        }));
+        let success = tool_result_payload("validate_finding", &confirmed, Some("current"));
+        assert!(is_confirmed_finding_result(
+            "validate_finding",
+            &confirmed,
+            &success
+        ));
     }
 
     #[test]
@@ -1263,6 +1291,14 @@ mod tests {
             .collect();
         assert!(types.iter().any(|kind| kind == "tool.call"));
         assert!(types.iter().any(|kind| kind == "trajectory.step"));
+        let tool_results: Vec<_> = envelopes
+            .iter()
+            .flat_map(|envelope| envelope["events"].as_array().unwrap())
+            .filter(|event| event["type"] == "tool.result")
+            .collect();
+        assert_eq!(tool_results.len(), 1);
+        assert_eq!(tool_results[0]["tool"], "ping");
+        assert_eq!(tool_results[0]["status"], "ok");
         let blob = serde_json::to_string(&envelopes).unwrap();
         assert!(!blob.contains("10.0.0.5"));
         for envelope in &envelopes {
@@ -1270,6 +1306,13 @@ mod tests {
         }
         let disk = std::fs::read_to_string(root.path().join("events.jsonl")).unwrap();
         assert!(disk.contains("llm.call"));
+        let disk_results: Vec<_> = disk
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|event| event["type"] == "tool.result")
+            .collect();
+        assert_eq!(disk_results.len(), 1);
+        assert_eq!(disk_results[0]["payload"]["status"], "success");
         assert!(!disk.contains("scan 10.0.0.5"));
     }
 
