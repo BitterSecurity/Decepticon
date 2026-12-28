@@ -128,7 +128,7 @@ impl Ord for HashableValue {
 }
 
 const USAGE: &str =
-    "usage: python_checkpoint_migrate [-h] {inspect,migrate,verify} SOURCE [TARGET]";
+    "usage: python_checkpoint_migrate [-h] {inspect,catalog,migrate,verify} SOURCE [TARGET]";
 const OPS: &str = ".langgraph_ops.pckl";
 
 const QUANTUM_KEYS: &[&str] = &[
@@ -196,6 +196,7 @@ const DECEPTICON_BRIDGE_CHANNELS: &[&str] = &[
 
 enum Action {
     Inspect(OsString),
+    Catalog(OsString),
     Migrate(OsString, OsString),
     Verify(OsString, OsString),
 }
@@ -342,6 +343,7 @@ fn parse_args() -> Result<Option<Action>, String> {
     }
     match operands.as_slice() {
         [a, s] if a == "inspect" => Ok(Some(Action::Inspect(s.clone()))),
+        [a, s] if a == "catalog" => Ok(Some(Action::Catalog(s.clone()))),
         [a, s, t] if a == "migrate" => Ok(Some(Action::Migrate(s.clone(), t.clone()))),
         [a, s, t] if a == "verify" => Ok(Some(Action::Verify(s.clone(), t.clone()))),
         [] => Err("expected ACTION SOURCE [TARGET]".to_owned()),
@@ -358,6 +360,7 @@ fn run(action: Action) -> io::Result<()> {
     #[cfg(target_os = "linux")]
     match action {
         Action::Inspect(source) => inspect(Path::new(&source)),
+        Action::Catalog(source) => catalog(Path::new(&source)),
         Action::Migrate(source, target) => migrate(Path::new(&source), &uri(&target)?),
         Action::Verify(source, target) => verify(Path::new(&source), &uri(&target)?),
     }
@@ -410,6 +413,177 @@ fn inspect(source: &Path) -> io::Result<()> {
         .map_err(io::Error::other)?
     );
     Ok(())
+}
+
+/// Report source list ordinals without selecting a Quantum representation.
+/// The seven-file inventory SHA, ops-file SHA, and ordinal locate a row;
+/// the normalized field SHA is only a comparison aid, not a raw row digest.
+fn catalog(source: &Path) -> io::Result<()> {
+    let store = open_source(source)?;
+    refuse_missing(&store)?;
+    refuse_live(&store)?;
+    let expected = [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        ".langgraph_ops.pckl",
+        ".langgraph_retry_counter.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ]
+    .into_iter()
+    .collect::<BTreeSet<_>>();
+    let actual = store
+        .files
+        .iter()
+        .map(|file| file.name.as_str())
+        .collect::<BTreeSet<_>>();
+    if actual != expected {
+        return Err(decode_error(
+            "catalog requires exactly seven v2.2.2 source files",
+        ));
+    }
+    let before = hashes(&store);
+    let work = WorkDir::create()?;
+    copy_store(&store.dir, &work.source)?;
+    if open_source(&work.source)?.files != store.files
+        || hashes(&open_source(&store.dir)?) != before
+    {
+        return Err(decode_error("catalog source changed during snapshot"));
+    }
+    let ops = load_pickle(&work.source.join(OPS))?;
+    let report = assistant_version_catalog(&store.files, &ops)?;
+    if hashes(&open_source(&store.dir)?) != before {
+        return Err(decode_error("catalog source changed during decode"));
+    }
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report).map_err(io::Error::other)?
+    );
+    Ok(())
+}
+
+fn catalog_row(record: &PickleValue, current: bool, source_index: usize) -> io::Result<Value> {
+    let mut fields = assistant_fields(record, current)?;
+    let id = fields
+        .get("assistant_id")
+        .and_then(Value::as_str)
+        .ok_or_else(|| decode_error("catalog assistant ID is missing"))?;
+    let id = uuid::Uuid::parse_str(id)
+        .map_err(|_| decode_error("catalog assistant ID is malformed"))?
+        .to_string();
+    // The v2 API serializes assistant IDs as canonical UUID text even when a
+    // source representation used a different case. Keep catalog grouping and
+    // its normalized-field digest aligned with that API representation.
+    fields["assistant_id"] = json!(id);
+    let version = fields
+        .get("version")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| decode_error("catalog version is malformed"))?;
+    let normalized_sha256 = hex(&Sha256::digest(
+        serde_json::to_vec(&fields).map_err(io::Error::other)?,
+    ));
+    Ok(json!({
+        "source_index": source_index,
+        "assistant_id": id,
+        "version": version,
+        "created_at": fields["created_at"],
+        "updated_at": fields.get("updated_at"),
+        "normalized_fields_sha256": normalized_sha256,
+    }))
+}
+
+fn assistant_version_catalog(files: &[SourceFile], ops: &PickleValue) -> io::Result<Value> {
+    let ops = pickle_dict(ops).ok_or_else(|| decode_error("catalog ops is not a dict"))?;
+    let expected = [
+        "runs",
+        "threads",
+        "assistants",
+        "assistant_versions",
+        "crons",
+    ];
+    if ops.len() != expected.len()
+        || ops.keys().any(|key| match key {
+            HashableValue::String(name) => !expected.contains(&name.as_str()),
+            _ => true,
+        })
+        || ["runs", "threads", "crons"]
+            .into_iter()
+            .any(|name| !matches!(dict_get(ops, name), Some(PickleValue::List(_))))
+    {
+        return Err(decode_error(
+            "catalog ops collections have an unknown shape",
+        ));
+    }
+    let assistants = match dict_get(ops, "assistants") {
+        Some(PickleValue::List(rows)) => rows,
+        _ => return Err(decode_error("catalog assistants is not a list")),
+    };
+    let versions = match dict_get(ops, "assistant_versions") {
+        Some(PickleValue::List(rows)) => rows,
+        _ => return Err(decode_error("catalog assistant_versions is not a list")),
+    };
+    let mut assistant_rows = assistants
+        .iter()
+        .enumerate()
+        .map(|(index, row)| catalog_row(row, true, index))
+        .collect::<io::Result<Vec<_>>>()?;
+    let mut version_rows = versions
+        .iter()
+        .enumerate()
+        .map(|(index, row)| catalog_row(row, false, index))
+        .collect::<io::Result<Vec<_>>>()?;
+
+    let mut first_assistant_ids = BTreeSet::new();
+    for row in &mut assistant_rows {
+        let id = row["assistant_id"].as_str().unwrap_or_default().to_owned();
+        row["old_api_first_assistant"] = json!(first_assistant_ids.insert(id));
+    }
+    let mut grouped: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut first_versions = BTreeSet::new();
+    for (index, row) in version_rows.iter_mut().enumerate() {
+        let id = row["assistant_id"].as_str().unwrap_or_default().to_owned();
+        let version = row["version"].as_i64().unwrap_or_default();
+        let visible = first_assistant_ids.contains(&id);
+        row["old_api_set_latest_first_match"] =
+            json!(visible && first_versions.insert((id.clone(), version)));
+        row["old_api_get_versions_rank_unfiltered"] = Value::Null;
+        if visible {
+            grouped.entry(id).or_default().push(index);
+        }
+    }
+    for indices in grouped.values_mut() {
+        // Python's stable descending version sort keeps equal-version rows in
+        // original list order. The index tie-break states that rule explicitly.
+        indices.sort_by_key(|index| {
+            (
+                std::cmp::Reverse(version_rows[*index]["version"].as_i64().unwrap_or_default()),
+                *index,
+            )
+        });
+        for (rank, index) in indices.iter().enumerate() {
+            version_rows[*index]["old_api_get_versions_rank_unfiltered"] = json!(rank);
+        }
+    }
+    let ops_sha256 = files
+        .iter()
+        .find(|file| file.name == OPS)
+        .ok_or_else(|| decode_error("catalog ops file is missing"))?
+        .sha256
+        .clone();
+    // SourceFile's field order is name, bytes, sha256, and open_source sorts
+    // files by name. This digest is distinct from #2075's mode-bearing manifest.
+    let source_inventory_sha256 = hex(&Sha256::digest(
+        serde_json::to_vec(files).map_err(io::Error::other)?,
+    ));
+    Ok(json!({
+        "format": "decepticon-v2.2.2-assistant-version-catalog-v1",
+        "source_files": files,
+        "source_inventory_sha256": source_inventory_sha256,
+        "source_ops_sha256": ops_sha256,
+        "assistant_rows": assistant_rows,
+        "assistant_version_rows": version_rows,
+    }))
 }
 
 fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
@@ -3261,12 +3435,169 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 #[cfg(test)]
 mod tests {
     use super::{
-        PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, bridge_checkpoint_id, hex, pickle_int, unpickle,
+        HashableValue, OPS, PickleValue, SourceFile, V2_2_2_DEFAULT_GRAPH_IDS,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, pickle_int, unpickle,
         v2_2_2_default_assistant_id,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
+    use std::collections::BTreeMap;
+
+    fn field(name: &str, value: PickleValue) -> (HashableValue, PickleValue) {
+        (HashableValue::String(name.to_owned()), value)
+    }
+
+    fn version_row(id: &str, version: i64, name: &str, timestamp: &str) -> PickleValue {
+        PickleValue::Dict(BTreeMap::from([
+            field("assistant_id", PickleValue::String(id.to_owned())),
+            field("graph_id", PickleValue::String("decepticon".to_owned())),
+            field("config", PickleValue::Dict(BTreeMap::new())),
+            field("context", PickleValue::Dict(BTreeMap::new())),
+            field("metadata", PickleValue::Dict(BTreeMap::new())),
+            field("name", PickleValue::String(name.to_owned())),
+            field("description", PickleValue::None),
+            field("version", PickleValue::I64(version)),
+            field("created_at", PickleValue::String(timestamp.to_owned())),
+        ]))
+    }
+
+    #[test]
+    fn catalog_preserves_duplicate_ordinals_and_old_api_selection() {
+        let id = v2_2_2_default_assistant_id("decepticon");
+        let stamp = "2026-12-28T00:00:00+00:00";
+        let mut assistant = match version_row(&id, 1, "current", stamp) {
+            PickleValue::Dict(fields) => fields,
+            _ => unreachable!(),
+        };
+        assistant.insert(
+            HashableValue::String("updated_at".to_owned()),
+            PickleValue::String(stamp.to_owned()),
+        );
+        let ops = PickleValue::Dict(BTreeMap::from([
+            field("runs", PickleValue::List(vec![])),
+            field("threads", PickleValue::List(vec![])),
+            field("crons", PickleValue::List(vec![])),
+            field(
+                "assistants",
+                PickleValue::List(vec![PickleValue::Dict(assistant)]),
+            ),
+            field(
+                "assistant_versions",
+                PickleValue::List(vec![
+                    version_row(&id, 1, "first", stamp),
+                    version_row(&id, 2, "user-edited", stamp),
+                    version_row(&id, 1, "second", stamp),
+                    version_row(&id, 1, "third", stamp),
+                ]),
+            ),
+        ]));
+        let files = vec![SourceFile {
+            name: ".langgraph_ops.pckl".to_owned(),
+            bytes: 123,
+            sha256: "fixture-ops-sha".to_owned(),
+        }];
+        let report = assistant_version_catalog(&files, &ops).unwrap();
+        let rows = report["assistant_version_rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 4);
+        assert_eq!(report["source_ops_sha256"], "fixture-ops-sha");
+        assert_eq!(rows[0]["source_index"], 0);
+        assert_eq!(rows[1]["old_api_get_versions_rank_unfiltered"], 0);
+        assert_eq!(rows[0]["old_api_get_versions_rank_unfiltered"], 1);
+        assert_eq!(rows[2]["old_api_get_versions_rank_unfiltered"], 2);
+        assert_eq!(rows[3]["old_api_get_versions_rank_unfiltered"], 3);
+        assert_eq!(rows[0]["old_api_set_latest_first_match"], true);
+        assert_eq!(rows[2]["old_api_set_latest_first_match"], false);
+        assert_ne!(
+            rows[0]["normalized_fields_sha256"],
+            rows[2]["normalized_fields_sha256"]
+        );
+        assert_eq!(report["assistant_rows"][0]["old_api_first_assistant"], true);
+        let PickleValue::Dict(mut unexpected) = ops else {
+            unreachable!();
+        };
+        unexpected.insert(
+            HashableValue::String("unknown_collection".to_owned()),
+            PickleValue::List(vec![]),
+        );
+        assert!(assistant_version_catalog(&files, &PickleValue::Dict(unexpected)).is_err());
+    }
+
+    #[test]
+    fn catalog_normalizes_uuid_text_before_grouping_and_hashing() {
+        let id = v2_2_2_default_assistant_id("decepticon");
+        let upper = id.to_ascii_uppercase();
+        let stamp = "2026-12-28T00:00:00+00:00";
+        let mut assistant = match version_row(&upper, 1, "current", stamp) {
+            PickleValue::Dict(fields) => fields,
+            _ => unreachable!(),
+        };
+        assistant.insert(
+            HashableValue::String("updated_at".to_owned()),
+            PickleValue::String(stamp.to_owned()),
+        );
+        let ops = PickleValue::Dict(BTreeMap::from([
+            field("runs", PickleValue::List(vec![])),
+            field("threads", PickleValue::List(vec![])),
+            field("crons", PickleValue::List(vec![])),
+            field(
+                "assistants",
+                PickleValue::List(vec![PickleValue::Dict(assistant)]),
+            ),
+            field(
+                "assistant_versions",
+                PickleValue::List(vec![version_row(&id, 1, "first", stamp)]),
+            ),
+        ]));
+        let files = vec![SourceFile {
+            name: OPS.to_owned(),
+            bytes: 1,
+            sha256: "synthetic".to_owned(),
+        }];
+        let report = assistant_version_catalog(&files, &ops).unwrap();
+        let current = &report["assistant_rows"][0];
+        let historical = &report["assistant_version_rows"][0];
+        assert_eq!(current["assistant_id"], id);
+        assert_eq!(historical["assistant_id"], id);
+        assert_eq!(historical["old_api_get_versions_rank_unfiltered"], 0);
+        assert_eq!(historical["old_api_set_latest_first_match"], true);
+        let canonical = catalog_row(&version_row(&id, 1, "first", stamp), false, 0).unwrap();
+        assert_eq!(
+            historical["normalized_fields_sha256"],
+            canonical["normalized_fields_sha256"]
+        );
+    }
+
+    #[test]
+    fn catalog_retains_orphan_version_without_claiming_api_visibility() {
+        let id = v2_2_2_default_assistant_id("decepticon");
+        let ops = PickleValue::Dict(BTreeMap::from([
+            field("runs", PickleValue::List(vec![])),
+            field("threads", PickleValue::List(vec![])),
+            field("crons", PickleValue::List(vec![])),
+            field("assistants", PickleValue::List(vec![])),
+            field(
+                "assistant_versions",
+                PickleValue::List(vec![version_row(
+                    &id,
+                    1,
+                    "orphan",
+                    "2026-12-28T00:00:00+00:00",
+                )]),
+            ),
+        ]));
+        let files = vec![SourceFile {
+            name: OPS.to_owned(),
+            bytes: 1,
+            sha256: "synthetic".to_owned(),
+        }];
+        let report = assistant_version_catalog(&files, &ops).unwrap();
+        let row = &report["assistant_version_rows"][0];
+        assert_eq!(row["source_index"], 0);
+        assert_eq!(row["assistant_id"], id);
+        assert!(row["old_api_get_versions_rank_unfiltered"].is_null());
+        assert_eq!(row["old_api_set_latest_first_match"], false);
+    }
 
     #[cfg(unix)]
     #[test]
