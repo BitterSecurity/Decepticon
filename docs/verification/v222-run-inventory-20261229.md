@@ -30,7 +30,9 @@ Local synthetic protocol 2 CLI qualification: one pending run with two claimed
 attempts and one orphan counter with one attempt are both present in the
 report, while a private synthetic input is absent. All seven source file bytes
 match before and after. Replacing the status with an unknown private string
-produces no JSON and does not echo that string in the error. The full helper
+produces no JSON and does not echo that string in the error. Replacing the
+retry dictionary with a non-UUID key is likewise refused without echoing the
+key. The full helper
 suite passed 15 unit and 12 CLI tests; three PostgreSQL-only tests remained
 ignored by default. Fmt, all-target check, Clippy with `-D warnings`, and
 `git diff --check` passed. Installed-image upgrade, rollback and nonempty run

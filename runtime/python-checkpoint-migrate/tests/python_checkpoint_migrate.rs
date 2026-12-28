@@ -222,6 +222,29 @@ path.write_bytes(pickle.dumps(ops, protocol=2))
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("run status is invalid"));
     assert!(!String::from_utf8_lossy(&output.stderr).contains("private-synthetic-status"));
+    let invalid_retry = r#"
+import pickle, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+ops_path = root / '.langgraph_ops.pckl'
+ops = pickle.loads(ops_path.read_bytes())
+ops['runs'][0]['status'] = 'pending'
+ops_path.write_bytes(pickle.dumps(ops, protocol=2))
+(root / '.langgraph_retry_counter.pckl').write_bytes(
+    pickle.dumps({'private-synthetic-key': 1}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", invalid_retry, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let output = cli(&["run-catalog", source.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("retry key is not a UUID"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("private-synthetic-key"));
 }
 
 #[cfg(target_os = "linux")]
