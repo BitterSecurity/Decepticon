@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import uuid
 from dataclasses import dataclass
 from enum import Enum
@@ -235,8 +236,6 @@ def _arch() -> str:
     otherwise empty so a surprising ``platform.machine()`` value can never fail
     the gateway's strict schema and drop the whole batch.
     """
-    import re
-
     raw = (platform.machine() or "").lower()
     return raw if re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", raw) else ""
 

@@ -193,12 +193,10 @@ fn normalize_version(raw: &str) -> Option<String> {
     match value.to_ascii_lowercase().as_str() {
         "" | "0.0.0" | "dev" | "latest" => None,
         // PEP 440 dev form from Python package metadata.
-        _ => Some(
-            value
-                .strip_suffix(".dev0")
-                .map(|base| format!("{base}-dev"))
-                .unwrap_or_else(|| value.to_owned()),
-        ),
+        _ => match value.strip_suffix(".dev0") {
+            Some(base) => Some(format!("{base}-dev")),
+            None => Some(value.to_owned()),
+        },
     }
 }
 
