@@ -104,6 +104,51 @@ fn v222_retry_uuid_count_is_refused_before_target_connection() {
     );
 }
 
+#[test]
+fn v222_nonempty_run_is_refused_after_supported_pickle_shapes() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let script = r#"
+import pickle, sys, uuid
+from pathlib import Path
+root = Path(sys.argv[1]); root.mkdir()
+empty = pickle.dumps({}, protocol=2)
+for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
+             '.langgraph_checkpoint.3.pckl', '.langgraph_retry_counter.pckl',
+             'store.pckl', 'store.vectors.pckl'):
+    (root / name).write_bytes(empty)
+run = {'run_id': uuid.UUID('12345678-1234-5678-1234-567812345678'),
+       'status': 'pending', 'kwargs': {'input': b''}}
+ops = {'runs': [run], 'threads': [], 'assistants': [],
+       'assistant_versions': [], 'crons': []}
+(root / '.langgraph_ops.pckl').write_bytes(pickle.dumps(ops, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let original = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
+    let output = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("ops runs is not an empty list; migration refused before target writes"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
+        original
+    );
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn official_item_store_stays_unsupported_before_target_connection() {
