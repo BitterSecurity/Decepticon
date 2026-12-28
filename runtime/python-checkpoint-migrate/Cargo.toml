@@ -17,12 +17,10 @@ quantum-agent-checkpoint-postgres = "=0.0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 sha2 = "0.10"
+tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
 uuid = { version = "1", features = ["v5"] }
-
-[dev-dependencies]
-tempfile = "3"
 
 [patch.crates-io]
 quantum-agent-api = { path = "../quantum-agent/vendor/quantum-agent-api" }
