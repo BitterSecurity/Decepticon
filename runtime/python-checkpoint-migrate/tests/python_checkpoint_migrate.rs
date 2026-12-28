@@ -69,6 +69,46 @@ fn inspect_prints_hashes_and_no_pickle_values() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn official_item_store_stays_unsupported_before_target_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let script = r#"
+import pickle, sys
+from pathlib import Path
+root = Path(sys.argv[1]); root.mkdir()
+for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
+             '.langgraph_checkpoint.3.pckl', '.langgraph_retry_counter.pckl',
+             'store.vectors.pckl'):
+    (root / name).write_bytes(pickle.dumps({}, protocol=2))
+(root / '.langgraph_ops.pckl').write_bytes(pickle.dumps({
+    'runs': [], 'threads': [], 'assistants': [], 'assistant_versions': [], 'crons': []
+}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let item_bytes = include_bytes!("fixtures/v222_item_store_protocol2.pckl");
+    fs::write(source.join("store.pckl"), item_bytes).unwrap();
+    let output = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("store.pckl contains unmapped data"),
+        "{stderr}"
+    );
+    assert_eq!(fs::read(source.join("store.pckl")).unwrap(), item_bytes);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn catalog_reports_every_source_ordinal_without_raw_fields() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
