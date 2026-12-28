@@ -430,6 +430,8 @@ fn emit_finding_telemetry(state: &Value, outcome: &VerificationOutcome) {
         detected: None,
         agent: None,
         session_id: Some(&session),
+        finding_ref: Some(&outcome.vuln_id),
+        tool: Some("validate_workspace_finding"),
     });
 }
 
