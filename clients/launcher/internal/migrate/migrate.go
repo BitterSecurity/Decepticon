@@ -48,6 +48,7 @@ type Ctx struct {
 	ackPath     string
 	ackLockHeld bool
 	acks        map[string]string
+	syncAckDir  func(string) error // optional fault injection for a post-rename sync failure
 }
 
 // Step is one upgrade applied at start. See the package doc for the
@@ -252,6 +253,15 @@ func (c *Ctx) ackChanges(addIDs []string, remove func(string) bool) error {
 	if err := os.Rename(file.Name(), c.ackPath); err != nil {
 		return err
 	}
+	// Rename already made the replacement visible. Keep this process in sync
+	// with that name even if syncing its directory fails.
 	c.acks = next
+	syncDir := syncAckParentDirectory
+	if c.syncAckDir != nil {
+		syncDir = c.syncAckDir
+	}
+	if err := syncDir(c.ackPath); err != nil {
+		return fmt.Errorf("migration acknowledgment replacement is visible but its durability is unknown: %w", err)
+	}
 	return nil
 }

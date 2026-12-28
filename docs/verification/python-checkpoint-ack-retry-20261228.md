@@ -77,6 +77,37 @@ launcher jobs on macOS, Ubuntu, and Windows passed, as did the required CI OK
 status. A later documentation-only head requires its own status check; these
 jobs do not qualify the current-main paired image or macOS Docker Desktop.
 
+## Acknowledgment directory sync
+
+The acknowledgment writer already synced the staged JSON file before an
+atomic rename. [Linux `fsync(2)`](https://man7.org/linux/man-pages/man2/fsync.2.html)
+states that this does not necessarily persist the directory entry. The new
+Unix path opens and syncs the parent directory after rename. If that sync
+fails, the writer returns an error and keeps its in-memory decisions equal
+to the replacement already visible in the current process. The next
+invocation reloads the file under the migration lock and must still verify
+the target receipt before accepting a migrated decision. A focused injected
+post-rename sync failure test passed locally: it checked the error, both
+visible JSON decisions, matching in-memory state, and a successful retry.
+At the rebased worktree, `go test -count=1 ./internal/migrate ./cmd` passed
+both affected packages. `go test -count=1 ./...` passed all 16 test packages,
+and `go vet ./...` exited 0. A Windows amd64 test executable cross-compiled
+and ran the focused post-rename failure/retry test natively with exit 0.
+The Windows binary was removed after the result was captured.
+The affected package also cross-compiled for macOS arm64; no native macOS
+filesystem sync result was measured.
+
+Windows keeps its existing staged-file sync and rename. This flow has no
+documented parent-directory `fsync` equivalent on Windows, so survival of the
+replacement name after power loss remains unqualified. Unix unit tests and a
+successful `Sync` syscall are not a physical power-cut test on any filesystem.
+A native Windows amd64 diagnostic opened a disposable directory and called
+Go `File.Sync`; it returned `Access is denied`. The executable and temporary
+directory were removed. [Microsoft's `MoveFileExW` documentation](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw)
+describes `MOVEFILE_WRITE_THROUGH`, but its explicit flush guarantee names
+copy-and-delete moves. That documentation and a successful native rename
+would not establish power-cut survival for this same-volume replacement.
+
 ## Unresolved recovery states
 
 An old Declined acknowledgment with a nonempty target and no receipt can mean
@@ -93,8 +124,6 @@ identifier in different Docker volumes; the Compose storage digest distinguishes
 them after #2080's configured-storage validation. An `absent` target that is later
 created on the same cluster remains ambiguous if an older helper directly
 writes partial migrated rows without a prewrite intent marker. Full
-pre-receipt crash recovery and parent-directory fsync durability are not
-established here. The acknowledgment file is synced before rename, but its
-parent directory is not fsynced afterward; power-loss durability remains a
-separate #1254 blocker. A live actor replacing the same volume name or bind
+pre-receipt crash recovery and physical power-loss durability are not
+established here. A live actor replacing the same volume name or bind
 directory after the storage preflight also lies outside this measured boundary.
