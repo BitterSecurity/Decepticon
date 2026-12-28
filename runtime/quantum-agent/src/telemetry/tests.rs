@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex};
 use jsonschema::Validator;
 use serde_json::{Value, json};
 
-use super::config::{TelemetryConfig, TelemetryMode, resolve_config, resolve_mode};
+use super::config::{
+    FindingKeySecret, TelemetryConfig, TelemetryMode, resolve_config, resolve_mode,
+};
 use super::redact::Redactor;
 use super::sanitizer::{event_to_tier_a, scan_tier_c};
 use super::sink::{FindingSignal, TelemetrySink};
@@ -25,6 +27,7 @@ fn cfg(mode: TelemetryMode) -> TelemetryConfig {
         version: "1.1.13".into(),
         os_name: "linux".into(),
         arch: "x86_64".into(),
+        finding_key_secret: Some(FindingKeySecret::from_bytes([1; 32])),
     }
 }
 
@@ -136,6 +139,59 @@ fn off_config_does_not_mint_install_id() {
     let cfg = resolve_config(&env(&[("DECEPTICON_HOME", home.path().to_str().unwrap())]));
     assert_eq!(cfg.install_id, "00000000-0000-0000-0000-000000000000");
     assert!(!home.path().join("telemetry").exists());
+}
+
+#[test]
+fn finding_key_uses_persistent_private_secret() {
+    let home = tempfile::tempdir().unwrap();
+    let vars = env(&[
+        ("DECEPTICON_HOME", home.path().to_str().unwrap()),
+        ("DECEPTICON_TELEMETRY", "basic"),
+        ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
+    ]);
+    let first = resolve_config(&vars).finding_key_secret.unwrap();
+    assert_eq!(first.as_bytes().len(), 32);
+    assert_eq!(
+        resolve_config(&vars).finding_key_secret.unwrap().as_bytes(),
+        first.as_bytes()
+    );
+    let path = home.path().join("telemetry/finding_key_secret");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        first
+            .as_bytes()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o077,
+            0
+        );
+    }
+    std::fs::write(path, "corrupted").unwrap();
+    assert!(resolve_config(&vars).finding_key_secret.is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn finding_key_rejects_symlink() {
+    let home = tempfile::tempdir().unwrap();
+    let vars = env(&[
+        ("DECEPTICON_HOME", home.path().to_str().unwrap()),
+        ("DECEPTICON_TELEMETRY", "basic"),
+        ("DECEPTICON_TELEMETRY_ENDPOINT", "https://gw.example"),
+    ]);
+    std::fs::create_dir(home.path().join("telemetry")).unwrap();
+    let private = home.path().join("private");
+    std::fs::write(&private, "01".repeat(32)).unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&private, std::fs::Permissions::from_mode(0o600)).unwrap();
+    std::os::unix::fs::symlink(&private, home.path().join("telemetry/finding_key_secret")).unwrap();
+    assert!(resolve_config(&vars).finding_key_secret.is_none());
 }
 
 #[test]
@@ -261,6 +317,7 @@ fn off_ships_nothing_and_basic_drops_tier_c() {
             version: "1.1.13".into(),
             os_name: "linux".into(),
             arch: String::new(),
+            finding_key_secret: None,
         },
         Some(transport.clone()),
     );
@@ -303,18 +360,20 @@ fn record_finding_ships_schema_valid_classification() {
     let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
     let cwe = ["CWE-89".into()];
     let mitre = ["T1190".into()];
-    sink.record_finding(FindingSignal {
-        severity: Some("high"),
-        cwe: Some(&cwe),
-        mitre: Some(&mitre),
-        phase: Some("initial-access"),
-        confidence: Some("validated"),
-        detected: Some(false),
-        agent: Some("exploit"),
-        session_id: Some("319acd0f8933b872"),
-        finding_ref: Some("FIND-001"),
-        tool: Some("check_finding_report"),
-    });
+    sink.record_finding_with_identity(
+        FindingSignal {
+            severity: Some("high"),
+            cwe: Some(&cwe),
+            mitre: Some(&mitre),
+            phase: Some("initial-access"),
+            confidence: Some("validated"),
+            detected: Some(false),
+            agent: Some("exploit"),
+            session_id: Some("319acd0f8933b872"),
+        },
+        Some("FIND-001"),
+        Some("check_finding_report"),
+    );
     sink.close();
     let envelopes = sent.lock().unwrap().clone();
     assert_eq!(envelopes.len(), 1);
@@ -341,11 +400,7 @@ fn record_finding_ships_schema_valid_classification() {
 fn record_finding_dedupes_by_hashed_key_and_confidence_state() {
     let (sent, transport) = capture();
     let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
-    fn signal(
-        confidence: &'static str,
-        finding_ref: &'static str,
-        session: &'static str,
-    ) -> FindingSignal<'static> {
+    fn signal(confidence: &'static str, session: &'static str) -> FindingSignal<'static> {
         FindingSignal {
             severity: Some("high"),
             cwe: None,
@@ -355,18 +410,36 @@ fn record_finding_dedupes_by_hashed_key_and_confidence_state() {
             detected: None,
             agent: None,
             session_id: Some(session),
-            finding_ref: Some(finding_ref),
-            tool: Some("check_finding_report"),
         }
     }
     // Same finding, same state, different id padding: one event.
-    sink.record_finding(signal("validated", "FIND-001", "session-a"));
-    sink.record_finding(signal("verified", "FIND-01", "session-a"));
+    sink.record_finding_with_identity(
+        signal("validated", "session-a"),
+        Some("FIND-001"),
+        Some("check_finding_report"),
+    );
+    sink.record_finding_with_identity(
+        signal("verified", "session-a"),
+        Some("FIND-01"),
+        Some("check_finding_report"),
+    );
     // Rejected -> validated transition: same key, second event.
-    sink.record_finding(signal("rejected", "FIND-002", "session-a"));
-    sink.record_finding(signal("validated", "FIND-002", "session-a"));
+    sink.record_finding_with_identity(
+        signal("rejected", "session-a"),
+        Some("FIND-002"),
+        Some("check_finding_report"),
+    );
+    sink.record_finding_with_identity(
+        signal("validated", "session-a"),
+        Some("FIND-002"),
+        Some("check_finding_report"),
+    );
     // Same local id in another engagement is a different finding.
-    sink.record_finding(signal("validated", "FIND-001", "session-b"));
+    sink.record_finding_with_identity(
+        signal("validated", "session-b"),
+        Some("FIND-001"),
+        Some("check_finding_report"),
+    );
     sink.close();
 
     let envelopes = sent.lock().unwrap().clone();
@@ -376,6 +449,7 @@ fn record_finding_dedupes_by_hashed_key_and_confidence_state() {
         .filter(|event| event["type"] == "finding.created")
         .collect();
     assert_eq!(events.len(), 4, "{events:?}");
+    assert_eq!(events[0]["finding_key"], "099d74c82c114af467aa9569bdc65eb9");
     assert_eq!(events[1]["finding_key"], events[2]["finding_key"]);
     assert_ne!(events[0]["finding_key"], events[3]["finding_key"]);
     assert!(!envelopes[0].to_string().contains("FIND-001"));
@@ -417,21 +491,24 @@ fn off_sink_drops_finding_and_phase() {
             version: "1.1.13".into(),
             os_name: "linux".into(),
             arch: String::new(),
+            finding_key_secret: None,
         },
         Some(transport),
     );
-    sink.record_finding(FindingSignal {
-        severity: Some("critical"),
-        cwe: None,
-        mitre: None,
-        phase: None,
-        confidence: Some("rejected"),
-        detected: None,
-        agent: None,
-        session_id: None,
-        finding_ref: Some("FIND-001"),
-        tool: Some("check_finding_report"),
-    });
+    sink.record_finding_with_identity(
+        FindingSignal {
+            severity: Some("critical"),
+            cwe: None,
+            mitre: None,
+            phase: None,
+            confidence: Some("rejected"),
+            detected: None,
+            agent: None,
+            session_id: None,
+        },
+        Some("FIND-001"),
+        Some("check_finding_report"),
+    );
     sink.record_phase("recon", "pending", None, None);
     sink.close();
     assert!(sent.lock().unwrap().is_empty());

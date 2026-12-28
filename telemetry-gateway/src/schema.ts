@@ -80,9 +80,9 @@ const MitreTactic = z.string().regex(/^TA\d{4}$/);
 const Cwe = z.string().regex(/^CWE-\d{1,5}$/);
 const Cve = z.string().regex(/^CVE-\d{4}-\d{4,7}$/);
 /**
- * Salted-hash finding identity: sha256(install_id, session hash, normalized
- * finding reference) truncated to 32 hex chars, computed inside the client
- * sink. The raw finding id never leaves the machine; this key exists only
+ * Local keyed finding identity: HMAC-SHA256(private local key, session hash,
+ * normalized finding reference) truncated to 32 hex chars. The HMAC key and
+ * raw finding id never leave the machine; this key exists only
  * so repeated/cross-path `finding.created` emissions dedupe by distinct key.
  */
 const FindingKey = z.string().regex(/^[0-9a-f]{32}$/);

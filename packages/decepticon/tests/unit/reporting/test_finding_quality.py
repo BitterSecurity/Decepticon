@@ -198,6 +198,7 @@ def _capture_sink(mode):
             install_id="1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
             version="1.1.13",
             os_name="linux",
+            finding_key_secret=bytes([1]) * 32,
         ),
         transport=lambda _u, b: sent.append(json.loads(b)),
     )

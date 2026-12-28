@@ -382,18 +382,20 @@ fn emit_finding_telemetry(state: &Value, content: &str) {
             return;
         }
         let session = crate::event_log::telemetry::session_for_state(state);
-        sink.record_finding(crate::event_log::telemetry::FindingSignal {
-            severity: finding.severity.as_deref(),
-            cwe: (!finding.cwe.is_empty()).then_some(finding.cwe.as_slice()),
-            mitre: (!finding.mitre.is_empty()).then_some(finding.mitre.as_slice()),
-            phase: None,
-            confidence: Some(finding.confidence),
-            detected: None,
-            agent: Some("finding_reporter"),
-            session_id: Some(&session),
-            finding_ref: Some(&finding.finding_ref),
-            tool: Some("check_finding_report"),
-        });
+        sink.record_finding_with_identity(
+            crate::event_log::telemetry::FindingSignal {
+                severity: finding.severity.as_deref(),
+                cwe: (!finding.cwe.is_empty()).then_some(finding.cwe.as_slice()),
+                mitre: (!finding.mitre.is_empty()).then_some(finding.mitre.as_slice()),
+                phase: None,
+                confidence: Some(finding.confidence),
+                detected: None,
+                agent: Some("finding_reporter"),
+                session_id: Some(&session),
+            },
+            Some(&finding.finding_ref),
+            Some("check_finding_report"),
+        );
     }));
 }
 
@@ -465,7 +467,10 @@ async fn check_saved_finding(
         .and_then(Value::as_str)
         .is_none_or(str::is_empty)
     {
-        return (vec!["No engagement workspace backend is configured".into()], None);
+        return (
+            vec!["No engagement workspace backend is configured".into()],
+            None,
+        );
     }
     let content = match read(
         backend,

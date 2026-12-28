@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Any
@@ -17,6 +18,7 @@ def _cfg(mode: TelemetryMode, endpoint: str | None) -> TelemetryConfig:
         install_id="1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
         version="1.1.13",
         os_name="linux",
+        finding_key_secret=bytes([1]) * 32,
     )
 
 
@@ -130,10 +132,16 @@ def test_record_finding_dedupes_by_hashed_key_and_confidence_state() -> None:
     assert len(events) == 4, events
     keys = [e["finding_key"] for e in events]
     assert all(re.fullmatch(r"[0-9a-f]{32}", key) for key in keys)
+    assert keys[0] == "e91e5a6f9e1c0677c2c5cc151b7a0e93"
     assert keys[1] == keys[2]  # FIND-002 transition keeps one identity
     assert keys[0] != keys[3]  # session-scoped
     assert events[0]["tool"] == "validate_workspace_finding"
     assert "FIND-001" not in json.dumps(events)  # raw ref never ships
+    # Public envelope fields are insufficient to enumerate a numbered ref.
+    public_guess = hashlib.sha256(
+        f"{sent[0]['install_id']}\x00{sid}\x00find-1".encode()
+    ).hexdigest()[:32]
+    assert keys[0] != public_guess
 
 
 def test_session_id_omitted_when_not_provided() -> None:

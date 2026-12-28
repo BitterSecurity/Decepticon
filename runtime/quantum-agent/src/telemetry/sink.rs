@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use hmac::{Hmac, Mac};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -36,12 +37,6 @@ pub struct FindingSignal<'a> {
     pub detected: Option<bool>,
     pub agent: Option<&'a str>,
     pub session_id: Option<&'a str>,
-    /// Local finding identity (canonical `FIND-NNN` id, KG vulnerability id).
-    /// Never sent: hashed with the install id and session hash into the
-    /// 32-hex `finding_key` dedup identity (see `record_finding`).
-    pub finding_ref: Option<&'a str>,
-    /// Emitting tool name (structural, for source slicing).
-    pub tool: Option<&'a str>,
 }
 
 /// Canonical finding ids are zero-padded inconsistently across paths
@@ -181,6 +176,16 @@ impl TelemetrySink {
     }
 
     pub fn record_finding(&self, finding: FindingSignal<'_>) {
+        self.record_finding_with_identity(finding, None, None);
+    }
+
+    /// `finding_ref` remains local. A private key produces the outbound dedup key.
+    pub fn record_finding_with_identity(
+        &self,
+        finding: FindingSignal<'_>,
+        finding_ref: Option<&str>,
+        tool: Option<&str>,
+    ) {
         if self.exporter.is_none() {
             return;
         }
@@ -206,17 +211,18 @@ impl TelemetrySink {
                 json!(if detected { "yes" } else { "no" }),
             );
         }
-        if let Some(tool) = finding.tool.filter(|value| !value.is_empty()) {
+        if let Some(tool) = tool.filter(|value| !value.is_empty()) {
             payload.insert("tool".into(), json!(tool));
         }
-        if let Some(finding_ref) = finding.finding_ref.filter(|value| !value.trim().is_empty()) {
-            let mut hasher = Sha256::new();
-            hasher.update(self.config.install_id.as_bytes());
-            hasher.update([0]);
-            hasher.update(finding.session_id.unwrap_or_default().as_bytes());
-            hasher.update([0]);
-            hasher.update(normalize_finding_ref(finding_ref).as_bytes());
-            let finding_key = hex_prefix(&hasher.finalize(), 32);
+        if let (Some(finding_ref), Some(secret)) = (
+            finding_ref.filter(|value| !value.trim().is_empty()),
+            self.config.finding_key_secret.as_ref(),
+        ) {
+            let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC key");
+            mac.update(finding.session_id.unwrap_or_default().as_bytes());
+            mac.update(&[0]);
+            mac.update(normalize_finding_ref(finding_ref).as_bytes());
+            let finding_key = hex_prefix(&mac.finalize().into_bytes(), 32);
             let seen_key = (finding_key.clone(), confidence_state(finding.confidence));
             if let Ok(mut seen) = self.finding_seen.lock() {
                 if seen.contains(&seen_key) {
@@ -400,6 +406,7 @@ pub fn disabled_sink() -> Arc<TelemetrySink> {
             version: "0.0.0".into(),
             os_name: "linux".into(),
             arch: String::new(),
+            finding_key_secret: None,
         },
         None,
     )

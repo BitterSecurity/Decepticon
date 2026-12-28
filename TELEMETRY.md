@@ -66,7 +66,7 @@ Two consent modes map to the data that leaves the machine:
 
   | Event | Fields collected | Never collected |
   |---|---|---|
-  | `finding.created` | `severity`, `cwe`, `mitre_techniques`, `phase`, `confidence`, `detected` (purple-team), `agent`, `tool` (emitting tool), `finding_key` (salted hash of the local finding id — see below) | finding title/description, raw finding id, `affected_target`, evidence, PoC |
+  | `finding.created` | `severity`, `cwe`, `mitre_techniques`, `phase`, `confidence`, `detected` (purple-team), `agent`, `tool` (emitting tool), `finding_key` (local keyed digest of the finding id — see below) | finding title/description, raw finding id, `affected_target`, evidence, PoC |
   | `opplan.update` | `phase` (recon→…→exfiltration), `status_objective` (pending/blocked/…) | objective title/notes |
   | `tool.result` | `tool`, `status`, `output_bucket` | tool output |
 
@@ -80,14 +80,19 @@ Two consent modes map to the data that leaves the machine:
   finding report passes its structural check (`check_finding_report`, the
   `finding_reporter` path), and when a validated finding is formatted as a
   bounty report. The same finding can pass through more than one of those
-  paths, so each event carries `finding_key`: a truncated salted hash
-  (install id + engagement session hash + normalized local finding id)
-  computed on your machine. The raw finding id is never sent, and the hash
-  cannot be reversed to it or linked across installs/engagements. Within one
+  paths, so reporter, KG, and bounty events can carry `finding_key`: a truncated HMAC digest of
+  the engagement session hash and normalized local finding id. Its 32-byte
+  secret stays under `DECEPTICON_HOME/telemetry/finding_key_secret` and is
+  never sent with the install or session IDs. If that private file cannot be
+  read or created, the event omits `finding_key`. Losing the file starts a
+  new dedup identity and breaks cross-process continuity. The raw finding id
+  is never sent; the server cannot enumerate small `FIND-NNN` ids from public
+  envelope fields without the local secret. Within one
   process, a repeat emission for the same finding in the same confidence
   state is suppressed; a confidence transition (rejected to validated) emits
-  again under the same key, so the canonical per-finding count is the number
-  of distinct `finding_key` values, not the raw event count. Rejected and
+  again under the same key. The Work graph's existing workspace verifier
+  emits without a key until its pinned source can be migrated safely. Count
+  distinct non-null keys only for keyed events, not all findings. Rejected and
   false-positive results also emit, distinguished by `confidence`;
   negative-result/observation/hypothesis reports do not.
 

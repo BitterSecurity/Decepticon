@@ -132,18 +132,20 @@ impl FindingTelemetry for SinkTelemetry {
     ) {
         let sink = crate::event_log::telemetry::get_sink();
         let session = crate::event_log::telemetry::session_for_state(state);
-        sink.record_finding(crate::event_log::telemetry::FindingSignal {
-            severity,
-            cwe,
-            mitre,
-            phase: None,
-            confidence: Some(confidence),
-            detected: None,
-            agent: None,
-            session_id: Some(&session),
-            finding_ref: Some(finding_ref),
-            tool: Some("validate_finding"),
-        });
+        sink.record_finding_with_identity(
+            crate::event_log::telemetry::FindingSignal {
+                severity,
+                cwe,
+                mitre,
+                phase: None,
+                confidence: Some(confidence),
+                detected: None,
+                agent: None,
+                session_id: Some(&session),
+            },
+            Some(finding_ref),
+            Some("validate_finding"),
+        );
     }
 }
 

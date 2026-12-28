@@ -9,6 +9,7 @@ unconditionally wired into the event path with zero overhead or behavior change.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import os
 import re
@@ -181,8 +182,8 @@ class TelemetrySink:
 
         ``finding_ref`` is the caller's local finding identity (canonical
         ``FIND-NNN`` id, KG vulnerability id, ...). It is **never sent**: it is
-        hashed here with the install id and the engagement session hash into a
-        32-hex ``finding_key`` so repeated checks, cross-path emissions, and
+        keyed here with a private local HMAC secret and the engagement session
+        hash into a 32-hex ``finding_key`` so repeated checks, cross-path emissions, and
         process restarts can be deduped in PostHog by distinct key, and so
         this process can suppress a repeat emission in the same confidence
         state. ``tool`` names the emitting tool (structural, for source
@@ -206,10 +207,11 @@ class TelemetrySink:
             payload["detected"] = "yes" if detected else "no"
         if tool:
             payload["tool"] = tool
-        if finding_ref and finding_ref.strip():
-            finding_key = hashlib.sha256(
-                f"{self._config.install_id}\x00{sid or ''}\x00"
-                f"{_normalize_finding_ref(finding_ref)}".encode()
+        if finding_ref and finding_ref.strip() and self._config.finding_key_secret:
+            finding_key = hmac.new(
+                self._config.finding_key_secret,
+                f"{sid or ''}\x00{_normalize_finding_ref(finding_ref)}".encode(),
+                hashlib.sha256,
             ).hexdigest()[:32]
             state = _CONFIDENCE_STATE.get((confidence or "").strip().lower(), confidence or "")
             with self._step_lock:
