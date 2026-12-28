@@ -92,10 +92,8 @@ impl Host {
 
     /// The running deployment version set by the launcher, or this build's.
     pub fn version(&self) -> String {
-        self.env
-            .non_empty("DECEPTICON_VERSION")
-            .filter(|version| version != "latest")
-            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into())
+        let version = self.env.get("DECEPTICON_VERSION").unwrap_or_default();
+        released_version(&version).unwrap_or_else(|| env!("CARGO_PKG_VERSION").into())
     }
 
     /// The workspace path as the server sees it.
@@ -105,6 +103,22 @@ impl Host {
             .or_else(|| self.env.get("DECEPTICON_WORKSPACE_PATH"))
             .unwrap_or_else(|| "/workspace".into())
     }
+}
+
+/// The version as people write it, or `None` for a name that says no version.
+fn released_version(raw: &str) -> Option<String> {
+    let version = js::trim(raw);
+    let version = version.strip_prefix('v').unwrap_or(version);
+    if ["", "0.0.0", "dev", "latest"].contains(&version) {
+        return None;
+    }
+    // Python writes `2.2.2-dev` as `2.2.2.dev0`.
+    let base = version.strip_suffix(".dev0").filter(|base| {
+        let parts: Vec<_> = base.split('.').collect();
+        let number = |part: &&str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+        parts.len() == 3 && parts.iter().all(number)
+    });
+    Some(base.map_or_else(|| version.into(), |base| format!("{base}-dev")))
 }
 
 #[cfg(test)]
@@ -118,8 +132,14 @@ mod tests {
             Host::new(env).expect("host").version()
         };
         assert_eq!(version("1.2.3"), "1.2.3");
-        assert_eq!(version("latest"), env!("CARGO_PKG_VERSION"));
-        assert_eq!(version(""), env!("CARGO_PKG_VERSION"));
+        assert_eq!(version(" v2.2.2 "), "2.2.2");
+        assert_eq!(version("2.2.2.dev0"), "2.2.2-dev");
+        for other in ["2.2.dev0", "2.2.2-rc.1.dev0", "2.2..dev0", "vv1"] {
+            assert_eq!(version(other), other.strip_prefix('v').unwrap_or(other));
+        }
+        for unnamed in ["", " ", "v", "0.0.0", "v0.0.0", "dev", "latest"] {
+            assert_eq!(version(unnamed), env!("CARGO_PKG_VERSION"));
+        }
         let host = Host::new(Env::default()).expect("host");
         assert_eq!(host.next_event_id(), "evt-1");
         assert_eq!(host.next_event_id(), "evt-2");
