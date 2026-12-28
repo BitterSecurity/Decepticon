@@ -185,6 +185,25 @@ def test_tool_call_uses_langgraph_tool_call_request_shape(tmp_path: Path):
     assert events[0].agent == "recon"
 
 
+def test_internal_tool_result_without_status_records_success(tmp_path: Path):
+    """ToolMessage from an internal tool has no status field (issue #2096)."""
+    mw = EventLogMiddleware()
+    req = _ToolRequest(
+        tmp_path, "eng-2", tool="commit_opplan", args={"plan": "..."}, agent="recon"
+    )
+    result = ToolMessage(content='{"ok": true}', tool_call_id="t1", name="commit_opplan")
+
+    out = mw.wrap_tool_call(req, lambda _r: result)
+    assert out is result
+
+    events = list(read_events(_events_path(tmp_path, "eng-2")))
+    assert [e.type for e in events] == [
+        EventType.TOOL_CALL.value,
+        EventType.TOOL_RESULT.value,
+    ]
+    assert events[1].payload["status"] == "success"
+
+
 def test_finding_tool_writes_finding_after_successful_result(tmp_path: Path):
     mw = EventLogMiddleware()
     req = _ToolRequest(

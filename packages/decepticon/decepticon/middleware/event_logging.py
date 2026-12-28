@@ -501,6 +501,12 @@ class EventLogMiddleware(AgentMiddleware):
         tool_name = _request_tool_name(request)
         if isinstance(response, ToolMessage):
             status = getattr(response, "status", "") or ""
+            if not status:
+                # Internal tools (opplan, objective, review, task dispatch)
+                # return a ToolMessage without a status field; a normal
+                # return is a success, while raised tool errors arrive with
+                # status="error" from ToolNode (issue #2096).
+                status = "success"
             payload: dict[str, Any] = {
                 "tool": tool_name,
                 "status": status,
