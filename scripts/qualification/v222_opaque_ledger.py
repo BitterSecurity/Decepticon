@@ -35,6 +35,10 @@ class LedgerError(Exception):
     pass
 
 
+class PublishedError(LedgerError):
+    """The destination exists, but its durability or readback is unverified."""
+
+
 def open_regular(dir_fd: int, name: str) -> int:
     # O_PATH checks the inode type without opening a FIFO or device for I/O.
     probe = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd)
@@ -73,6 +77,8 @@ def read_file(dir_fd: int, name: str, limit: int | None = None) -> bytes:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise LedgerError(f"not an independent regular file: {name}")
+        if stat.S_IMODE(info.st_mode) != 0o600:
+            raise LedgerError(f"unsafe ledger metadata mode: {name}")
         if limit is not None and info.st_size > limit:
             raise LedgerError(f"oversized ledger metadata: {name}")
         chunks = []
@@ -83,12 +89,20 @@ def read_file(dir_fd: int, name: str, limit: int | None = None) -> bytes:
                 raise LedgerError(f"oversized ledger metadata: {name}")
             chunks.append(chunk)
         after = os.fstat(fd)
-        if (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (
+        if (
+            after.st_dev,
+            after.st_ino,
+            after.st_size,
+            after.st_mtime_ns,
+            after.st_ctime_ns,
+            after.st_mode,
+        ) != (
             info.st_dev,
             info.st_ino,
             info.st_size,
             info.st_mtime_ns,
             info.st_ctime_ns,
+            info.st_mode,
         ):
             raise LedgerError(f"file changed while reading: {name}")
         return b"".join(chunks)
@@ -130,12 +144,14 @@ def file_hash(dir_fd: int, name: str) -> tuple[int, str, int]:
             before.st_size,
             before.st_mtime_ns,
             before.st_ctime_ns,
+            before.st_mode,
         ) != (
             after.st_dev,
             after.st_ino,
             after.st_size,
             after.st_mtime_ns,
             after.st_ctime_ns,
+            after.st_mode,
         ) or size != before.st_size:
             raise LedgerError(f"file changed while hashing: {name}")
         return size, digest.hexdigest(), stat.S_IMODE(before.st_mode)
@@ -172,12 +188,14 @@ def copy_file(source_fd: int, target_fd: int, name: str, mode: int) -> tuple[int
             before.st_size,
             before.st_mtime_ns,
             before.st_ctime_ns,
+            before.st_mode,
         ) != (
             after.st_dev,
             after.st_ino,
             after.st_size,
             after.st_mtime_ns,
             after.st_ctime_ns,
+            after.st_mode,
         ) or size != before.st_size:
             raise LedgerError(f"source changed while copying: {name}")
         return size, digest.hexdigest(), stat.S_IMODE(before.st_mode)
@@ -201,6 +219,8 @@ def no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def archive_files(archive_fd: int) -> list[dict[str, object]]:
+    if stat.S_IMODE(os.fstat(archive_fd).st_mode) != 0o700:
+        raise LedgerError("unsafe ledger directory mode")
     if set(os.listdir(archive_fd)) != {"files", "manifest.json", "receipt.sha256"}:
         raise LedgerError("ledger entry set differs")
     raw = read_file(archive_fd, "manifest.json", 65536)
@@ -226,6 +246,8 @@ def archive_files(archive_fd: int) -> list[dict[str, object]]:
         raise LedgerError("noncanonical ledger manifest")
     contents_fd = os.open("files", DIR_FLAGS, dir_fd=archive_fd)
     try:
+        if stat.S_IMODE(os.fstat(contents_fd).st_mode) != 0o700:
+            raise LedgerError("unsafe ledger files directory mode")
         if set(os.listdir(contents_fd)) != set(FILES):
             raise LedgerError("ledger file inventory differs")
         for row in files:
@@ -265,7 +287,12 @@ def publish(parent_fd: int, stage: str, destination: str) -> None:
     ):
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error), destination)
-    os.fsync(parent_fd)
+    try:
+        os.fsync(parent_fd)
+    except OSError as exc:
+        raise PublishedError(
+            f"destination {destination} was published, but parent sync failed; inspect it"
+        ) from exc
 
 
 def output_parent(target: pathlib.Path, source: pathlib.Path) -> tuple[int, str]:
@@ -297,11 +324,6 @@ def copy_to_stage(
             try:
                 written = []
                 for name in FILES:
-                    mode = stat.S_IMODE(
-                        os.stat(name, dir_fd=source_fd, follow_symlinks=False).st_mode
-                    )
-                    if mode > 0o777:
-                        raise LedgerError(f"unsupported source file mode: {name}")
                     expected = next((row for row in files or [] if row["name"] == name), None)
                     if ledger:
                         output_mode = 0o600
@@ -312,11 +334,20 @@ def copy_to_stage(
                         if not isinstance(mode_value, int) or isinstance(mode_value, bool):
                             raise LedgerError(f"invalid ledger file mode: {name}")
                         output_mode = mode_value
-                    size, digest, _source_mode = copy_file(source_fd, content_fd, name, output_mode)
+                    size, digest, source_mode = copy_file(source_fd, content_fd, name, output_mode)
                     if expected and (expected["bytes"] != size or expected["sha256"] != digest):
                         raise LedgerError(f"source ledger changed during export: {name}")
-                    written.append({"name": name, "bytes": size, "sha256": digest, "mode": mode})
+                    written.append(
+                        {"name": name, "bytes": size, "sha256": digest, "mode": source_mode}
+                    )
                 os.fsync(content_fd)
+                if not ledger:
+                    for row in files or []:
+                        size, digest, mode = file_hash(content_fd, row["name"])
+                        if (size, digest, mode) != (row["bytes"], row["sha256"], row["mode"]):
+                            raise LedgerError(
+                                f"exported file differs before publish: {row['name']}"
+                            )
             finally:
                 if content_fd != stage_fd:
                     os.close(content_fd)
@@ -352,8 +383,15 @@ def copy_to_stage(
         finally:
             os.close(stage_fd)
         publish(parent_fd, stage, destination)
+    except PublishedError:
+        raise
     except BaseException:
-        shutil.rmtree(stage, dir_fd=parent_fd)
+        try:
+            shutil.rmtree(stage, dir_fd=parent_fd)
+        except OSError as cleanup_exc:
+            raise LedgerError(
+                f"archive/export failed and private stage {stage} could not be cleaned; inspect it"
+            ) from cleanup_exc
         raise
 
 
@@ -365,13 +403,18 @@ def archive(source: pathlib.Path, target: pathlib.Path) -> None:
         parent_fd, destination = output_parent(target, source)
         try:
             copy_to_stage(source_fd, parent_fd, destination, ledger=True)
-            if set(os.listdir(source_fd)) != set(FILES):
-                raise LedgerError("source inventory changed during archive")
-            archive_fd = os.open(destination, DIR_FLAGS, dir_fd=parent_fd)
             try:
-                archive_files(archive_fd)
-            finally:
-                os.close(archive_fd)
+                if set(os.listdir(source_fd)) != set(FILES):
+                    raise LedgerError("source inventory changed during archive")
+                archive_fd = os.open(destination, DIR_FLAGS, dir_fd=parent_fd)
+                try:
+                    archive_files(archive_fd)
+                finally:
+                    os.close(archive_fd)
+            except (LedgerError, OSError) as exc:
+                raise PublishedError(
+                    f"destination {destination} was published, but readback failed; inspect it"
+                ) from exc
         finally:
             os.close(parent_fd)
     finally:
@@ -403,8 +446,13 @@ def export(source: pathlib.Path, target: pathlib.Path) -> None:
             parent_fd, destination = output_parent(target, source)
             try:
                 copy_to_stage(content_fd, parent_fd, destination, ledger=False, files=files)
-                if archive_files(source_fd) != files:
-                    raise LedgerError("ledger manifest changed during export")
+                try:
+                    if archive_files(source_fd) != files:
+                        raise LedgerError("ledger manifest changed during export")
+                except (LedgerError, OSError) as exc:
+                    raise PublishedError(
+                        f"destination {destination} was published, but ledger readback failed; inspect it"
+                    ) from exc
             finally:
                 os.close(parent_fd)
         finally:
@@ -424,13 +472,23 @@ def main() -> int:
     try:
         if args.action == "archive":
             archive(args.source, args.target)
-            receipt = receipt_digest(args.target)
+            try:
+                receipt = receipt_digest(args.target)
+            except (LedgerError, OSError) as exc:
+                raise PublishedError(
+                    "archive published but receipt readback failed; inspect it"
+                ) from exc
         elif args.action == "verify":
             verify(args.source)
             receipt = receipt_digest(args.source)
         else:
             export(args.source, args.target)
-            receipt = receipt_digest(args.source)
+            try:
+                receipt = receipt_digest(args.source)
+            except (LedgerError, OSError) as exc:
+                raise PublishedError(
+                    "export published but receipt readback failed; inspect it"
+                ) from exc
     except (LedgerError, OSError) as exc:
         print(f"opaque v2 ledger refused: {exc}", file=sys.stderr)
         return 1

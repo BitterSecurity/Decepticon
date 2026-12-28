@@ -125,6 +125,15 @@ class OpaqueLedgerTest(unittest.TestCase):
             ledger.export(archive, self.root / "exported")
         self.assertFalse((self.root / "exported").exists())
 
+    def test_ledger_directory_and_metadata_mode_tamper_refuses(self) -> None:
+        for changed in ("archive", "files", "manifest.json", "receipt.sha256"):
+            target = self.root / f"archive-{changed}"
+            ledger.archive(self.source, target)
+            path = target if changed == "archive" else target / changed
+            path.chmod(0o755 if path.is_dir() else 0o644)
+            with self.assertRaises(ledger.LedgerError):
+                ledger.verify(target)
+
     def test_cleanup_uses_parent_fd_after_parent_rename(self) -> None:
         parent = self.root / "output-parent"
         renamed = self.root / "renamed-parent"
@@ -138,6 +147,37 @@ class OpaqueLedgerTest(unittest.TestCase):
             with self.assertRaises(ledger.LedgerError):
                 ledger.archive(self.source, parent / "archive")
         self.assertEqual(list(renamed.iterdir()), [])
+
+    def test_published_sync_failure_reports_existing_destination(self) -> None:
+        target = self.root / "archive"
+
+        def rename_then_fail(parent_fd: int, stage: str, destination: str) -> None:
+            os.rename(stage, destination, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            raise ledger.PublishedError("destination was published, but parent sync failed")
+
+        with mock.patch.object(ledger, "publish", side_effect=rename_then_fail):
+            with self.assertRaisesRegex(ledger.PublishedError, "published"):
+                ledger.archive(self.source, target)
+        self.assertTrue(target.is_dir())
+        self.assertEqual(ledger.verify(target)[0]["name"], ledger.FILES[0])
+
+    def test_postpublish_readback_failure_reports_existing_destination(self) -> None:
+        target = self.root / "archive"
+        original = ledger.archive_files
+        calls = 0
+
+        def fail_second_readback(fd: int) -> list[dict[str, object]]:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise ledger.LedgerError("injected readback failure")
+            return original(fd)
+
+        with mock.patch.object(ledger, "archive_files", side_effect=fail_second_readback):
+            with self.assertRaisesRegex(ledger.PublishedError, "readback failed"):
+                ledger.archive(self.source, target)
+        self.assertTrue(target.is_dir())
+        self.assertEqual(ledger.verify(target)[0]["name"], ledger.FILES[0])
 
     def test_export_never_replaces_existing_destination(self) -> None:
         archive = self.root / "archive"

@@ -19,10 +19,15 @@ modes. Every path component is opened without following symlinks. Existing
 destinations, unknown/missing files, malformed manifests and path escapes are
 refused. Each candidate file is checked with Linux `O_PATH` before it is
 opened for I/O, so a named FIFO or device cannot block or cause a device read.
-Archived bytes must remain mode `0600`; export restores the recorded source
-mode under a private directory. Failure cleanup is relative to the already
+Archived files and metadata must remain mode `0600`, and the ledger and `files`
+directories mode `0700`; export restores the recorded source file mode under a
+private directory. Failure cleanup is relative to the already
 opened destination parent, even if its pathname changes. Keep the printed
 manifest SHA-256 in an **independent** record.
+An error after atomic publication, including a parent-directory sync or final
+readback error, reports that the destination may already exist. Inspect and
+verify that destination before retrying; a failed command does not universally
+mean the destination is absent.
 
 Example, only after stopping the v2 writer and making a separate installation
 backup:
@@ -50,11 +55,9 @@ produced a disposable seed-only source. A first and second stopped restart
 clone had system assistant/version counts `21/21`, `21/32` and `21/43`.
 Read-only seven-file copies are retained under
 `/home/catow/.local/state/storage-maintenance/receipts/decepticon-v222-duplicate-system-seeds-20261228/`.
-For the first two clones, `archive`, separate `verify` and `export` each
-exited 0; all seven exported SHA-256 values matched the source, and the
-source manifests stayed 7/7 unchanged. The third clone did likewise after a
-mistyped disposable path caused one earlier command to exit 1 without creating
-an archive. Manifest SHA-256 values of the three final ledgers were:
+For all three clones, `archive`, separate `verify` and `export` each exited 0;
+all seven exported SHA-256 values matched the source, and the source manifests
+stayed 7/7 unchanged. Manifest SHA-256 values of the three ledgers were:
 
 | Source state | Manifest SHA-256 |
 | --- | --- |
@@ -67,6 +70,11 @@ entries, source and parent symlinks, traversal, corruption, destination
 collision, a rehashed manifest with an escaping member name, and a named FIFO
 at source/archive paths. The FIFO case exits 1 within a two-second test limit
 without publishing a destination. An archive chmod to `0644` is refused, and
-a renamed output parent still has its private failed stage removed. The ten
-focused tests
-exercise archive mechanics, not safe migration or old-binary recovery.
+a renamed output parent still has its private failed stage removed. Injected
+postpublication sync and readback failures report the existing destination.
+Ledger directory and metadata permission changes are also refused. The 13
+focused tests exercise archive mechanics, not safe migration or old-binary
+recovery. `make ci-lint` exited 0. `make ci-test` had 7,252 passed, 15 skipped
+and one unrelated import smoke failure: its fresh interpreter exceeded the
+30-second timeout during the full parallel suite. The exact failed test passed
+alone in 7.89 seconds. The full suite was not a clean pass.
