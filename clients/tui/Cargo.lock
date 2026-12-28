@@ -416,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "decepticon-tui"
-version = "0.0.0"
+version = "2.2.2-dev"
 dependencies = [
  "axum",
  "chrono",

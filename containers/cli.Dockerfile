@@ -16,11 +16,11 @@ COPY clients/shared/ clients/shared/
 COPY clients/cli/ clients/cli/
 
 # Stamp the package version from the git tag at build time. Source-tree
-# package.json carries a "0.0.0" sentinel; release.yml passes the real
+# package.json carries <VERSION>-dev; release.yml passes the real
 # version via --build-arg so the shipped package metadata matches the tag.
 # Stamp after the source COPY so it cannot restore the sentinel; keep npm ci
 # independent of VERSION so dependency caching also survives releases.
-ARG VERSION=0.0.0
+ARG VERSION=2.2.2-dev
 RUN sed -i 's/"version": "[^"]*"/"version": "'"$VERSION"'"/' clients/cli/package.json
 
 RUN npm run build --workspace=@decepticon/streaming

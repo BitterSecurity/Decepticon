@@ -25,10 +25,10 @@ COPY pyproject.toml langgraph.json README.md uv.lock ./
 COPY packages/ packages/
 
 # Stamp the package version from the git tag at build time. Source-tree
-# pyprojects carry a "0.0.0" sentinel; release.yml passes the real
+# pyprojects carry <VERSION>.dev0; release.yml passes the real
 # version via --build-arg so the installed package metadata matches the
 # tag in lockstep across all three wheels.
-ARG VERSION=0.0.0
+ARG VERSION=2.2.2.dev0
 RUN sed -i 's/^version = "[^"]*"/version = "'"$VERSION"'"/' \
         pyproject.toml \
         packages/decepticon-core/pyproject.toml \

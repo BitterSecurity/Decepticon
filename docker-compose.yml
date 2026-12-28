@@ -694,6 +694,19 @@ services:
       DECEPTICON_MODEL_VULNRESEARCH: ${DECEPTICON_MODEL_VULNRESEARCH:-}
       DECEPTICON_MODEL_WIRELESS_OPERATOR: ${DECEPTICON_MODEL_WIRELESS_OPERATOR:-}
       DECEPTICON_LANGUAGE: ${DECEPTICON_LANGUAGE:-en}
+      # Telemetry wiring (#2097/#2098): bare keys forward the launcher
+      # .env/shell values only when set, preserving the shipped opt-out
+      # semantics and letting the image-stamped version stand when no
+      # installed version is pinned. DECEPTICON_HOME points at the
+      # telemetry-only mount below so install_id/mode/opt_out persist
+      # across container recreation and image updates without exposing
+      # the whole host home (or .env) to the runtime.
+      DECEPTICON_VERSION:
+      DECEPTICON_TELEMETRY:
+      DECEPTICON_TELEMETRY_ENDPOINT:
+      DECEPTICON_HOST_OS:
+      DO_NOT_TRACK:
+      DECEPTICON_HOME: /decepticon-home
       # Operator settings. A bare key forwards the .env/shell value only when
       # set, so the runtime keeps its own default otherwise.
       BENCHMARK_MODE:
@@ -737,6 +750,7 @@ services:
       QUANTUM_AGENT_POSTGRES_POOL_MAX_SIZE: "10"
     volumes:
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
+      - ${DECEPTICON_HOME:-~/.decepticon}/telemetry:/decepticon-home/telemetry
     secrets:
       - decepticon_litellm_key
     depends_on:
@@ -797,7 +811,7 @@ services:
       context: .
       dockerfile: containers/cli.Dockerfile
       args:
-        VERSION: ${VERSION:-0.0.0}
+        VERSION: ${VERSION:-2.2.2-dev}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-cli
     stdin_open: true
     tty: true

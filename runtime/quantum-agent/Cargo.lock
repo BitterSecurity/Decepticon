@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "decepticon-quantum-runtime"
-version = "0.0.0"
+version = "2.2.2-dev"
 dependencies = [
  "axum",
  "base64 0.22.1",

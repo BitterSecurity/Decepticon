@@ -1,6 +1,6 @@
 [project]
 name = "decepticon-sdk"
-version = "0.0.0"
+version = "2.2.2.dev0"
 description = "Decepticon plugin author SDK: protocols, fixtures, scaffolding"
 readme = "README.md"
 license = { text = "Apache-2.0" }
