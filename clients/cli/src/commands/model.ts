@@ -261,7 +261,7 @@ const model: Command = {
           listed.add(id);
         }
       }
-      if (!configured.length) lines.push("  No locally configured routes are registered on LiteLLM. Check the proxy and local .env.");
+      if (!configured.length) lines.push("  No model is configured for this installation. Enter at least one model API key, sign in to a subscription, or select a model that is actually loaded in a local server (LM Studio/Ollama), then restart. Placeholder values in .env do not count.");
       lines.push("");
       lines.push("Usage:");
       lines.push("  /model <id>     Switch the primary model for the next message");
