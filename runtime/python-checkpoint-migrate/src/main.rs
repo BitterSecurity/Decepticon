@@ -2284,6 +2284,11 @@ fn decode_crons(
             return Err(decode_error("ops cron has unknown or non-JSON fields"));
         }
         let record = jsonable(row)?;
+        if !jsonb_strings_compatible(&record) {
+            return Err(decode_error(
+                "ops cron contains a NUL string that PostgreSQL JSONB cannot store",
+            ));
+        }
         let cron: Cron = serde_json::from_value(record.clone())
             .map_err(|_| decode_error("ops cron differs from Quantum Cron shape"))?;
         if cron.to_json() != record
@@ -2349,6 +2354,17 @@ fn decode_crons(
         crons.push(cron);
     }
     Ok(crons)
+}
+
+fn jsonb_strings_compatible(value: &Value) -> bool {
+    match value {
+        Value::String(text) => !text.contains('\0'),
+        Value::Array(items) => items.iter().all(jsonb_strings_compatible),
+        Value::Object(fields) => fields
+            .iter()
+            .all(|(key, value)| !key.contains('\0') && jsonb_strings_compatible(value)),
+        _ => true,
+    }
 }
 
 fn assistant_fields(record: &PickleValue, current: bool) -> io::Result<Value> {
@@ -4766,6 +4782,7 @@ mod tests {
             cron.cron_id
         );
 
+        let mut nul_ops = ops.clone();
         let Some(PickleValue::List(rows)) = ops.get_mut(&HashableValue::String("crons".into()))
         else {
             unreachable!();
@@ -4783,6 +4800,34 @@ mod tests {
                 .to_string()
                 .contains("enabled")
         );
+        let Some(PickleValue::List(rows)) = nul_ops.get_mut(&HashableValue::String("crons".into()))
+        else {
+            unreachable!();
+        };
+        let PickleValue::Dict(fields) = &mut rows[0] else {
+            unreachable!()
+        };
+        let Some(PickleValue::Dict(payload)) =
+            fields.get_mut(&HashableValue::String("payload".into()))
+        else {
+            unreachable!()
+        };
+        payload.insert(
+            HashableValue::String("nested".into()),
+            PickleValue::Dict(BTreeMap::from([field(
+                "value",
+                PickleValue::String("a\0b".into()),
+            )])),
+        );
+        assert!(
+            super::decode_crons(&nul_ops, &assistants)
+                .unwrap_err()
+                .to_string()
+                .contains("NUL")
+        );
+        assert!(!super::jsonb_strings_compatible(
+            &serde_json::json!({"a\0b": "safe"})
+        ));
     }
 
     #[test]
