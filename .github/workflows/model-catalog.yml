@@ -1,7 +1,7 @@
 name: Shared model catalog
 on:
   pull_request:
-    paths: ['model-catalog/**', 'config/litellm.yaml', 'config/litellm_prod_catalog.json', 'clients/cli/src/commands/currentProdModels.ts', '.github/workflows/model-catalog.yml']
+    paths: ['model-catalog/**', 'config/litellm.yaml', 'config/litellm_prod_catalog.json', 'clients/cli/src/commands/currentProdModels.ts', 'clients/tui/src/commands/model/current_prod_models.rs', '.github/workflows/model-catalog.yml']
 permissions:
   contents: read
 jobs:

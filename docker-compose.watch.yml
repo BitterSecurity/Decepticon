@@ -29,10 +29,7 @@ services:
   cli:
     develop:
       watch:
-        - action: sync
-          path: ./clients/cli/src
-          target: /app/src
         - action: rebuild
-          path: ./clients/cli/package.json
+          path: ./clients/tui
         - action: rebuild
           path: ./containers/cli.Dockerfile

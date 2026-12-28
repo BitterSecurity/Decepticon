@@ -830,11 +830,10 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${DECEPTICON_HOME:-~/.decepticon}:/decepticon-home
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
-    # Do NOT override WORKDIR — the cli image's entrypoint is
-    # `node dist/index.js` resolved relative to /app (set by
-    # containers/cli.Dockerfile). The slash command resolves the
-    # compose project via the DECEPTICON_COMPOSE_FILE / _ENV_FILE
-    # env vars above, so working_dir on this container is irrelevant.
+    # The cli image's entrypoint is the `decepticon-tui` binary (set by
+    # containers/cli.Dockerfile). The slash command resolves the compose
+    # project via the DECEPTICON_COMPOSE_FILE / _ENV_FILE env vars above,
+    # so the working directory does not matter.
     depends_on:
       langgraph:
         condition: service_healthy

@@ -23,8 +23,8 @@ deletion is a separate approval.
 
 ## 1. Target architecture: one Rust backend + Quantum Agent + Postgres
 
-- The CLI, TUI, MCP, and desktop are independent clients that retain their
-  current implementation stacks. They consume one Rust backend's API, events,
+- The CLI, TUI, MCP, and desktop are independent clients. The TUI is ported
+  to Rust; the others retain their current implementation stacks. They consume one Rust backend's API, events,
   state, and errors. Quantum Agent owns agent execution.
 - The default deployment stays a Docker image that replaces today's LangGraph
   container; the same binary can also be built natively. The desktop connects
@@ -67,7 +67,9 @@ deletion is a separate approval.
   Blue autobot. MCP, diagnostics, the existing CLI and TUI, and the
   skill-knowledge service must still work after the switch. Port backend and
   embedded-engine units when the execution path, deployment, compatibility,
-  or operating benefit calls for Rust. Client rewrites are not a gate.
+  or operating benefit calls for Rust. Client rewrites are not a gate. The
+  TUI replaces the Ink client after a live run on the shipped image; a Rust
+  launcher is deferred until after the runtime switch.
   Do not gate required ports on a measured win.
   Equivalence is proven by
   byte-identical prompts/schemas across the scenario corpus. Use a

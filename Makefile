@@ -264,17 +264,11 @@ openshell-down:
 dev:
 	$(COMPOSE_WATCH) watch
 
-## CLI locally (Node) — backend stays in Docker with hot-reload sync.
-##
-## Build chain: shared/streaming dist → cli dist → run.
-## `npm run dev` only watches tsc; `node --watch` re-execs on dist changes.
-## Both watchers run as background jobs; `wait` keeps the target alive so
-## Ctrl-C tears both down cleanly.
+## CLI locally — backend stays in Docker with hot-reload sync.
+## Run again after a client change; cargo rebuilds what changed.
 cli-dev: infra
 	@$(COMPOSE_WATCH) watch --no-up --quiet langgraph &
-	npm run build --workspace=@decepticon/streaming
-	cd clients/cli && npm run build
-	cd clients/cli && (npm run dev & DECEPTICON_API_URL=$${DECEPTICON_API_URL:-http://localhost:2024} node --watch dist/index.js & wait)
+	DECEPTICON_API_URL=$${DECEPTICON_API_URL:-http://localhost:2024} cargo run --manifest-path clients/tui/Cargo.toml
 
 # Internal: bring up backend infra (built from local code).
 # Chains the dev override so local-dev workflows (cli-dev) pick up

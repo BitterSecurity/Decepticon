@@ -1,0 +1,133 @@
+[
+ {
+  "schema": "count",
+  "message": "[\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected number, received undefined\"\n  }\n]"
+ },
+ {
+  "schema": "count",
+  "value": null,
+  "message": "[\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected number, received null\"\n  }\n]"
+ },
+ {
+  "schema": "count",
+  "value": "x",
+  "message": "[\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected number, received string\"\n  }\n]"
+ },
+ {
+  "schema": "count",
+  "value": 1.5,
+  "message": "[\n  {\n    \"expected\": \"int\",\n    \"format\": \"safeint\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected int, received number\"\n  }\n]"
+ },
+ {
+  "schema": "count",
+  "value": -1,
+  "message": "[\n  {\n    \"origin\": \"number\",\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"inclusive\": true,\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Too small: expected number to be >=0\"\n  }\n]"
+ },
+ {
+  "schema": "count",
+  "value": -1.5,
+  "message": "[\n  {\n    \"expected\": \"int\",\n    \"format\": \"safeint\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected int, received number\"\n  }\n]"
+ },
+ {
+  "schema": "count",
+  "value": 1e+300,
+  "message": "[\n  {\n    \"code\": \"too_big\",\n    \"maximum\": 9007199254740991,\n    \"note\": \"Integers must be within the safe integer range.\",\n    \"origin\": \"int\",\n    \"inclusive\": true,\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Too big: expected int to be <=9007199254740991\"\n  }\n]"
+ },
+ {
+  "schema": "count",
+  "value": -1e+300,
+  "message": "[\n  {\n    \"code\": \"too_small\",\n    \"minimum\": -9007199254740991,\n    \"note\": \"Integers must be within the safe integer range.\",\n    \"origin\": \"int\",\n    \"inclusive\": true,\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Too small: expected int to be >=-9007199254740991\"\n  },\n  {\n    \"origin\": \"number\",\n    \"code\": \"too_small\",\n    \"minimum\": 0,\n    \"inclusive\": true,\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Too small: expected number to be >=0\"\n  }\n]"
+ },
+ {
+  "schema": "object",
+  "message": "[\n  {\n    \"expected\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected object, received undefined\"\n  }\n]"
+ },
+ {
+  "schema": "object",
+  "value": null,
+  "message": "[\n  {\n    \"expected\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected object, received null\"\n  }\n]"
+ },
+ {
+  "schema": "object",
+  "value": [],
+  "message": "[\n  {\n    \"expected\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected object, received array\"\n  }\n]"
+ },
+ {
+  "schema": "object",
+  "value": 1,
+  "message": "[\n  {\n    \"expected\": \"object\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected object, received number\"\n  }\n]"
+ },
+ {
+  "schema": "string",
+  "message": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]"
+ },
+ {
+  "schema": "string",
+  "value": 4,
+  "message": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected string, received number\"\n  }\n]"
+ },
+ {
+  "schema": "string",
+  "value": {},
+  "message": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected string, received object\"\n  }\n]"
+ },
+ {
+  "schema": "boolean",
+  "message": "[\n  {\n    \"expected\": \"boolean\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected boolean, received undefined\"\n  }\n]"
+ },
+ {
+  "schema": "boolean",
+  "value": "x",
+  "message": "[\n  {\n    \"expected\": \"boolean\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected boolean, received string\"\n  }\n]"
+ },
+ {
+  "schema": "record",
+  "value": [],
+  "message": "[\n  {\n    \"expected\": \"record\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected record, received array\"\n  }\n]"
+ },
+ {
+  "schema": "record",
+  "value": {
+   "a": "x",
+   "b": null
+  },
+  "message": "[\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\",\n      \"a\"\n    ],\n    \"message\": \"Invalid input: expected number, received string\"\n  },\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\",\n      \"b\"\n    ],\n    \"message\": \"Invalid input: expected number, received null\"\n  }\n]"
+ },
+ {
+  "schema": "array",
+  "value": {},
+  "message": "[\n  {\n    \"expected\": \"array\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input: expected array, received object\"\n  }\n]"
+ },
+ {
+  "schema": "array",
+  "value": [
+   "a",
+   "b",
+   3
+  ],
+  "message": "[\n  {\n    \"origin\": \"array\",\n    \"code\": \"too_big\",\n    \"maximum\": 2,\n    \"inclusive\": true,\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Too big: expected array to have <=2 items\"\n  }\n]"
+ },
+ {
+  "schema": "enum",
+  "value": "c",
+  "message": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"a\",\n      \"b\"\n    ],\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"a\\\"|\\\"b\\\"\"\n  }\n]"
+ },
+ {
+  "schema": "enum",
+  "value": 4,
+  "message": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"a\",\n      \"b\"\n    ],\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"a\\\"|\\\"b\\\"\"\n  }\n]"
+ },
+ {
+  "schema": "enum",
+  "message": "[\n  {\n    \"code\": \"invalid_value\",\n    \"values\": [\n      \"a\",\n      \"b\"\n    ],\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid option: expected one of \\\"a\\\"|\\\"b\\\"\"\n  }\n]"
+ },
+ {
+  "schema": "union",
+  "value": true,
+  "message": "[\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [\n      [\n        {\n          \"expected\": \"string\",\n          \"code\": \"invalid_type\",\n          \"path\": [],\n          \"message\": \"Invalid input: expected string, received boolean\"\n        }\n      ],\n      [\n        {\n          \"expected\": \"number\",\n          \"code\": \"invalid_type\",\n          \"path\": [],\n          \"message\": \"Invalid input: expected number, received boolean\"\n        }\n      ]\n    ],\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input\"\n  }\n]"
+ },
+ {
+  "schema": "union",
+  "message": "[\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [\n      [\n        {\n          \"expected\": \"string\",\n          \"code\": \"invalid_type\",\n          \"path\": [],\n          \"message\": \"Invalid input: expected string, received undefined\"\n        }\n      ],\n      [\n        {\n          \"expected\": \"number\",\n          \"code\": \"invalid_type\",\n          \"path\": [],\n          \"message\": \"Invalid input: expected number, received undefined\"\n        }\n      ]\n    ],\n    \"path\": [\n      \"field\"\n    ],\n    \"message\": \"Invalid input\"\n  }\n]"
+ }
+]

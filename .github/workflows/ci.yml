@@ -55,6 +55,7 @@ jobs:
       compose: ${{ steps.app.outputs.compose }}
       telemetry: ${{ steps.app.outputs.telemetry }}
       rust: ${{ steps.app.outputs.rust }}
+      tui: ${{ steps.app.outputs.tui }}
       scanner: ${{ steps.app.outputs.scanner }}
       docker-images: ${{ steps.docker.outputs.changes }}
     steps:
@@ -71,6 +72,9 @@ jobs:
               - 'runtime/quantum-agent/**'
               - 'runtime/python-checkpoint-migrate/**'
               - 'containers/quantum-agent.Dockerfile'
+              - '.github/workflows/ci.yml'
+            tui:
+              - 'clients/tui/**'
               - '.github/workflows/ci.yml'
             scanner:
               - 'runtime/sandbox-scanner/**'
@@ -179,8 +183,7 @@ jobs:
               - '.github/workflows/ci.yml'
             cli:
               - 'containers/cli.Dockerfile'
-              - 'clients/cli/**'
-              - 'clients/shared/**'
+              - 'clients/tui/**'
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/ci.yml'
@@ -243,6 +246,26 @@ jobs:
         run: cargo +1.100 test --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml
       - name: Lint migration helper
         run: cargo +1.100 clippy --locked --all-targets --manifest-path ../python-checkpoint-migrate/Cargo.toml -- -D warnings
+
+  rust-tui:
+    name: Rust terminal client (fmt + test + clippy)
+    needs: changes
+    if: needs.changes.outputs.tui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: clients/tui
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100 --profile minimal --component rustfmt,clippy
+      - name: Check formatting
+        run: cargo +1.100 fmt --all --check
+      - name: Test all targets
+        run: cargo +1.100 test --locked --all-targets
+      - name: Lint all targets
+        run: cargo +1.100 clippy --locked --all-targets -- -D warnings
 
   sandbox-scanner:
     name: Sandbox scanner (fmt + check + test + clippy)
@@ -852,6 +875,7 @@ jobs:
     needs:
       - changes
       - rust
+      - rust-tui
       - sandbox-scanner
       - compose-validate
       - python
@@ -877,7 +901,7 @@ jobs:
           SECURITY_SELECTED: ${{ needs.changes.outputs.security-qualification }}
           WINDOWS_STORE_SELECTED: ${{ needs.changes.outputs.windows-store }}
           WINDOWS_ATTACH_SELECTED: ${{ needs.changes.outputs.windows-attach }}
-          REQUIRED_JOBS: '["changes","rust","sandbox-scanner","compose-validate","python","cli","launcher","docker-build","docker-build-arm64","security","telemetry","actionlint","desktop-qualification","security-qualification","work-store-qualification","work-attach-qualification"]'
+          REQUIRED_JOBS: '["changes","rust","rust-tui","sandbox-scanner","compose-validate","python","cli","launcher","docker-build","docker-build-arm64","security","telemetry","actionlint","desktop-qualification","security-qualification","work-store-qualification","work-attach-qualification"]'
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           bad=$(echo "$RESULTS" | jq -er --argjson required "$REQUIRED_JOBS" '
