@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed `finding.created` telemetry from the canonical `finding_reporter` path (`check_finding_report` valid pass, Python and Rust quantum) with a salted-hash `finding_key` dedup identity threaded through both sanitizers and the gateway schema, in-process confidence-state dedup, and the existing workspace/KG/bounty emitters unified onto the same key scheme; gateway deployment must precede a client release sending the new field ([PR #2110](https://github.com/BitterSecurity/Decepticon/pull/2110); [issue #2108](https://github.com/BitterSecurity/Decepticon/issues/2108)).
 - Proposed preservation and validation of published v2.2.2 store Item slot fields during checkpoint preflight; nonempty stores still refuse migration before target writes ([PR #2095](https://github.com/BitterSecurity/Decepticon/pull/2095); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Changelog sync review for the protected status-convergence rule and correction of merged #2091 ([PR #2092](https://github.com/BitterSecurity/Decepticon/pull/2092)).
 - Merged mechanical synchronization of four already-merged PR statuses in this version history; no product behavior or release status changes ([PR #2091](https://github.com/BitterSecurity/Decepticon/pull/2091)).
