@@ -9,7 +9,10 @@ Python checkpoint migrator's three Quantum dependencies and its separate lock
 file resolve to the same commit. The Work
 inventory retains every non-vendor path from the 137-entry main inventory,
 including the time-window and runtime-authorization sources. It now has 65
-entries, of which three bind the source contract and Cargo manifests.
+entries. Three entries hash the contract file and Cargo manifests. `build.rs`
+checks the six direct runtime dependencies and their lockfile Git revisions.
+It checks the recorded tree OID's length, but does not fetch or verify that
+Git tree. The separate fetched-repository command below verifies the OID.
 
 The checked-in manifest pin changes from `6bec3291e40eaeef02c056e6fa498c55339d6a8735a29db810437f13c21d05a7`
 to `b41fc39ffe8c40c58d41b41ce5fbaf8ab0fd115afbf89a916d3d3dc8d68724f4`.
