@@ -64,6 +64,7 @@ enum PickleValue {
     F64(f64),
     Bytes(Vec<u8>),
     String(String),
+    Uuid(u128),
     List(Vec<PickleValue>),
     Tuple(Vec<PickleValue>),
     Set(BTreeSet<HashableValue>),
@@ -83,6 +84,7 @@ enum HashableValue {
     F64(f64),
     Bytes(Vec<u8>),
     String(String),
+    Uuid(u128),
     Tuple(Vec<HashableValue>),
     FrozenSet(BTreeSet<HashableValue>),
 }
@@ -108,8 +110,9 @@ impl Ord for HashableValue {
                 HashableValue::F64(_) => 3,
                 HashableValue::Bytes(_) => 4,
                 HashableValue::String(_) => 5,
-                HashableValue::Tuple(_) => 6,
-                HashableValue::FrozenSet(_) => 7,
+                HashableValue::Uuid(_) => 6,
+                HashableValue::Tuple(_) => 7,
+                HashableValue::FrozenSet(_) => 8,
             }
         }
         match (self, other) {
@@ -122,6 +125,7 @@ impl Ord for HashableValue {
             (Self::F64(a), Self::F64(b)) => a.total_cmp(b),
             (Self::Bytes(a), Self::Bytes(b)) => a.cmp(b),
             (Self::String(a), Self::String(b)) => a.cmp(b),
+            (Self::Uuid(a), Self::Uuid(b)) => a.cmp(b),
             (Self::Tuple(a), Self::Tuple(b)) => a.cmp(b),
             (Self::FrozenSet(a), Self::FrozenSet(b)) => a.cmp(b),
             _ => rank(self).cmp(&rank(other)),
@@ -2635,6 +2639,7 @@ fn pickle_hashable(value: PickleValue) -> Result<HashableValue, String> {
         PickleValue::F64(number) => HashableValue::F64(number),
         PickleValue::Bytes(bytes) => HashableValue::Bytes(bytes),
         PickleValue::String(text) => HashableValue::String(text),
+        PickleValue::Uuid(bits) => HashableValue::Uuid(bits),
         PickleValue::Tuple(items) => HashableValue::Tuple(
             items
                 .into_iter()
@@ -2681,6 +2686,9 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
             }
             Ok(PickleValue::Set(set))
         }
+        ("__builtin__" | "builtins", "bytes") if args.is_empty() => {
+            Ok(PickleValue::Bytes(Vec::new()))
+        }
         ("datetime", "datetime") => datetime_from_reduce(&args),
         ("datetime", "date") => date_from_reduce(&args),
         ("datetime", "timedelta" | "timezone") => Ok(PickleValue::Tuple(args)),
@@ -2690,6 +2698,22 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
 }
 
 fn apply_build(inst: PickleValue, state: PickleValue) -> Result<PickleValue, String> {
+    if matches!(&inst, PickleValue::Global(module, _) if module == "__newobj_uuid__") {
+        let PickleValue::Dict(fields) = state else {
+            return Err("UUID BUILD is not a dict".into());
+        };
+        if fields.len() != 1 {
+            return Err("UUID BUILD has unexpected fields".into());
+        }
+        let bits = match fields.get(&HashableValue::String("int".to_owned())) {
+            Some(PickleValue::I64(number)) if *number >= 0 => *number as u128,
+            Some(PickleValue::Int(number)) => number
+                .parse::<u128>()
+                .map_err(|_| "UUID BUILD int is outside u128")?,
+            _ => return Err("UUID BUILD has invalid int".into()),
+        };
+        return Ok(PickleValue::Uuid(bits));
+    }
     if matches!(inst, PickleValue::UnbuiltItem(_)) {
         return match state {
             PickleValue::Tuple(parts) => match parts.as_slice() {
@@ -2827,6 +2851,7 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
         PickleValue::F64(number) => json!(*number),
         PickleValue::Bytes(bytes) => Value::String(python_bytes_repr(bytes)),
         PickleValue::String(text) => Value::String(text.clone()),
+        PickleValue::Uuid(bits) => Value::String(uuid::Uuid::from_u128(*bits).to_string()),
         PickleValue::List(items) | PickleValue::Tuple(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
@@ -2910,6 +2935,9 @@ fn offset_text(seconds: i64) -> String {
 }
 
 fn uuid_text(value: &PickleValue) -> Option<String> {
+    if let PickleValue::Uuid(bits) = value {
+        return Some(uuid::Uuid::from_u128(*bits).to_string());
+    }
     let map = pickle_dict(value)?;
     if map.len() != 1 {
         return None;
@@ -3054,6 +3082,7 @@ fn hashable_text(value: &HashableValue) -> String {
         HashableValue::F64(number) => number.to_string(),
         HashableValue::Bytes(bytes) => python_bytes_repr(bytes),
         HashableValue::String(text) => text.clone(),
+        HashableValue::Uuid(bits) => uuid::Uuid::from_u128(*bits).to_string(),
         HashableValue::Tuple(items) => {
             format!(
                 "({})",
@@ -4178,5 +4207,35 @@ mod tests {
             ))
         );
         assert!(pickle_int(&vec![0; 257]).is_err());
+    }
+
+    #[test]
+    fn protocol_two_retry_uuid_key_is_decoded_without_dropping_count() {
+        let data = include_bytes!("../tests/fixtures/v222_retry_uuid_protocol2.pckl");
+        let value = unpickle(data).unwrap();
+        let PickleValue::Dict(entries) = value else {
+            panic!("retry counter is not a dict");
+        };
+        assert_eq!(
+            entries.get(&HashableValue::Uuid(0x12345678_1234_5678_1234_567812345678)),
+            Some(&PickleValue::I64(1))
+        );
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            unpickle(b"\x80\x02}q\x00}q\x01K\x01sK\x02s."),
+            Err("unhashable pickle dict key".into())
+        );
+    }
+
+    #[test]
+    fn protocol_two_empty_bytes_reduce_is_decoded_strictly() {
+        assert_eq!(
+            unpickle(b"\x80\x02c__builtin__\nbytes\nq\x00)Rq\x01."),
+            Ok(PickleValue::Bytes(Vec::new()))
+        );
+        assert_eq!(
+            unpickle(b"\x80\x02c__builtin__\nbytes\nK\x01\x85R."),
+            Err("unsupported pickle reduce __builtin__.bytes".into())
+        );
     }
 }

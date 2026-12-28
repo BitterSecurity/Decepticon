@@ -69,6 +69,43 @@ fn inspect_prints_hashes_and_no_pickle_values() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn v222_retry_uuid_count_is_refused_before_target_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    fs::create_dir(&source).unwrap();
+    let empty_dict = b"\x80\x02}q\x00.";
+    for name in [
+        ".langgraph_checkpoint.1.pckl",
+        ".langgraph_checkpoint.2.pckl",
+        ".langgraph_checkpoint.3.pckl",
+        ".langgraph_ops.pckl",
+        "store.pckl",
+        "store.vectors.pckl",
+    ] {
+        fs::write(source.join(name), empty_dict).unwrap();
+    }
+    let retry = include_bytes!("fixtures/v222_retry_uuid_protocol2.pckl");
+    fs::write(source.join(".langgraph_retry_counter.pckl"), retry).unwrap();
+    let output = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains(".langgraph_retry_counter.pckl contains unmapped data"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        fs::read(source.join(".langgraph_retry_counter.pckl")).unwrap(),
+        retry
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn official_item_store_stays_unsupported_before_target_connection() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
