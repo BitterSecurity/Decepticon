@@ -1367,8 +1367,9 @@ fn refuse_unmapped_files(source: &Path) -> io::Result<()> {
 fn validate_store_items(value: &PickleValue) -> io::Result<()> {
     let namespaces = pickle_dict(value).ok_or_else(|| decode_error("store.pckl is not a dict"))?;
     for (namespace, items) in namespaces {
-        if !matches!(namespace, HashableValue::Tuple(parts) if parts.iter().all(|part| matches!(part, HashableValue::String(_))))
-        {
+        let string_tuple = matches!(namespace, HashableValue::Tuple(parts)
+            if parts.iter().all(|part| matches!(part, HashableValue::String(_))));
+        if !string_tuple {
             return Err(decode_error("store.pckl namespace is not a string tuple"));
         }
         let items = pickle_dict(items)
@@ -1381,11 +1382,19 @@ fn validate_store_items(value: &PickleValue) -> io::Result<()> {
                 return Err(decode_error("store.pckl record is not an Item"));
             };
             const FIELDS: [&str; 5] = ["value", "key", "namespace", "created_at", "updated_at"];
-            if fields.len() != FIELDS.len() || fields.keys().any(|field| !matches!(field, HashableValue::String(name) if FIELDS.contains(&name.as_str()))) {
-                return Err(decode_error("store.pckl Item slots are not the published five fields"));
+            let published_fields = fields.len() == FIELDS.len()
+                && fields.keys().all(|field| {
+                    matches!(field, HashableValue::String(name)
+                    if FIELDS.contains(&name.as_str()))
+                });
+            if !published_fields {
+                return Err(decode_error(
+                    "store.pckl Item slots are not the published five fields",
+                ));
             }
-            if !matches!(dict_get(fields, "key"), Some(PickleValue::String(item_key)) if item_key == key)
-            {
+            let matching_key = matches!(dict_get(fields, "key"), Some(PickleValue::String(item_key))
+                if item_key == key);
+            if !matching_key {
                 return Err(decode_error("store.pckl Item key differs from map key"));
             }
             let item_namespace = dict_get(fields, "namespace")
@@ -1395,14 +1404,16 @@ fn validate_store_items(value: &PickleValue) -> io::Result<()> {
                     "store.pckl Item namespace differs from map namespace",
                 ));
             }
-            if !matches!(dict_get(fields, "value"), Some(PickleValue::Dict(_)))
-                || !dict_get(fields, "value").is_some_and(plain_json_pickle)
+            let item_value = dict_get(fields, "value");
+            if !matches!(item_value, Some(PickleValue::Dict(_)))
+                || !item_value.is_some_and(plain_json_pickle)
             {
                 return Err(decode_error("store.pckl Item value is not a JSON object"));
             }
             for timestamp in ["created_at", "updated_at"] {
-                if !matches!(dict_get(fields, timestamp), Some(PickleValue::String(text)) if quantum_agent_api::crons::parse_iso(text).is_some())
-                {
+                let valid_timestamp = matches!(dict_get(fields, timestamp),
+                    Some(PickleValue::String(text)) if quantum_agent_api::crons::parse_iso(text).is_some());
+                if !valid_timestamp {
                     return Err(decode_error(format!(
                         "store.pckl Item {timestamp} is not an ISO timestamp"
                     )));
@@ -3554,8 +3565,8 @@ mod tests {
             field("value"),
             serde_json::json!({"role": "analyst", "active": true})
         );
-        assert!(field("created_at").as_str().unwrap().contains("T"));
-        assert_ne!(field("created_at"), field("updated_at"));
+        assert_eq!(field("created_at"), "2026-12-27T17:44:05.869648+00:00");
+        assert_eq!(field("updated_at"), "2026-12-27T17:44:05.869652+00:00");
     }
 
     fn version_row(id: &str, version: i64, name: &str, timestamp: &str) -> PickleValue {
