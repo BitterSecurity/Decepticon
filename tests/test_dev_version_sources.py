@@ -38,6 +38,9 @@ def test_python_source_versions_are_dev_of_latest_final() -> None:
     ):
         data = tomllib.loads(_text(path))
         assert data["project"]["version"] == PY_DEV, path
+    lock = _text("uv.lock")
+    for name in ("decepticon", "decepticon-core", "decepticon-sdk", "decepticon-workspace"):
+        assert re.search(rf'name = "{name}"\nversion = "{re.escape(PY_DEV)}"', lock), name
 
 
 def test_rust_and_js_source_versions_are_dev_of_latest_final() -> None:
