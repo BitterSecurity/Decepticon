@@ -43,3 +43,22 @@ the local prewrite refusal path, not a PostgreSQL row conversion or a packaged
 launcher upgrade. `rustfmt --check` and `git diff --check` passed. Exact-head
 hosted checks must be read separately and do not replace installed recovery
 tests.
+
+## Quantum Agent 0.0.5 rebase
+
+After #2086 merged, this branch rebased without conflict onto Decepticon
+`main` `30c70fdff3889ec14736b073bd3583a26469c95d`. The migrator now uses
+the exact Quantum Agent 0.0.5 Git commit
+`99b31c2fd208fe1a0698f0816fdffe507bca2af3`. Under the shared focused
+build slot, its full package suite passed again: 12 unit and 9 integration
+tests, 0 failed. The official Item unit and the official plus malformed Item
+CLI tests are included in those counts.
+
+The rebuilt helper then refused the same stopped seven-file source before
+target connection with the `store.pckl contains unmapped data` error. All
+seven SHA-256 lines matched before and after. The sorted manifest SHA-256 was
+again `846b5964cab5bc4839e2c1e68af83aedf5770a3a976e432fea408830de17c20f`.
+The source and compact logs remain in `/tmp/pcm-item-pr2095-2li3Xn`.
+`rustfmt --check` and `git diff --check` passed. The release changelog gate
+currently requests the separate mechanical Merged-status correction for #2086;
+this PR does not edit another PR's status.
