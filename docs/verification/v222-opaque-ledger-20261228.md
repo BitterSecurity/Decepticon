@@ -74,7 +74,10 @@ a renamed output parent still has its private failed stage removed. Injected
 postpublication sync and readback failures report the existing destination.
 Ledger directory and metadata permission changes are also refused. The 13
 focused tests exercise archive mechanics, not safe migration or old-binary
-recovery. `make ci-lint` exited 0. `make ci-test` had 7,252 passed, 15 skipped
-and one unrelated import smoke failure: its fresh interpreter exceeded the
-30-second timeout during the full parallel suite. The exact failed test passed
-alone in 7.89 seconds. The full suite was not a clean pass.
+recovery. `make ci-lint` exited 0. At exact source head `5b3f9596`,
+`make ci-test` had 7,249 passed, 15 skipped and four unrelated subprocess
+time-outs under full parallel load (one release script at 10 seconds, three
+fresh Python processes at 30 seconds). Those exact four tests passed together
+without parallel workers (4/4, 20.79 seconds). An earlier full-suite attempt
+had 7,252 passed, 15 skipped and one 30-second import time-out. Neither full
+parallel run was a clean pass.
