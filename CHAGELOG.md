@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the protected status-convergence rule and correction of merged #2091 ([PR #2092](https://github.com/BitterSecurity/Decepticon/pull/2092)).
 - Merged mechanical synchronization of four already-merged PR statuses in this version history; no product behavior or release status changes ([PR #2091](https://github.com/BitterSecurity/Decepticon/pull/2091)).
 - Merged refusal of `decepticon update --force` when a release channel selects a version older than the installed launcher, preserving configuration and image compatibility for RC installs ([PR #2088](https://github.com/BitterSecurity/Decepticon/pull/2088); [issue #2087](https://github.com/BitterSecurity/Decepticon/issues/2087)).
 - Merged read-only v2.2.2 assistant-version catalog with source ordinals, old API ordering and comparison hashes for duplicate system versions; unsupported migration remains refused ([PR #2083](https://github.com/BitterSecurity/Decepticon/pull/2083); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
