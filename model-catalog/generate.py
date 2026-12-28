@@ -366,7 +366,9 @@ def generate(root: Path, check: bool = False) -> None:
             + ";\n"
         )
     if overlay.cli is not None and overlay.product == "oss":
-        outputs["clients/tui/src/commands/model/current_prod_models.rs"] = render_rust_groups(groups)
+        outputs["clients/tui/src/commands/model/current_prod_models.rs"] = render_rust_groups(
+            groups
+        )
         # Keep the terminal picker aligned with every route registered by the
         # static LiteLLM config and its credential-gated current catalog.
         requirements: dict[str, list[str]] = {}
