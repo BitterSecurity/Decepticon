@@ -88,7 +88,7 @@ pub fn start_stack(call: &Invocation<'_>, args: &[String], mode: &Mode<'_>) -> R
     updater::cleanup_old_binary();
 
     ui::info("[1/5] Configuration · checking credentials and settings");
-    let mut env = settings::load(&request)?;
+    let (mut env, decision) = settings::load(&request)?;
 
     ui::info("[2/5] Check · verifying container runtime and Compose");
     let runtime = services::select_runtime()?;
@@ -109,6 +109,8 @@ pub fn start_stack(call: &Invocation<'_>, args: &[String], mode: &Mode<'_>) -> R
     let mut stack = services::Stack::new(&request, runtime, &home)?;
     ui::info("[4/5] Services · starting and waiting for readiness");
     stack.start(&Context::background(), &request, &mut env)?;
+    // The services now run on the history that was chosen.
+    drop(decision);
     lock_scope(&choice);
 
     if mode.is_service() {

@@ -4,6 +4,7 @@ mod tests;
 use super::version;
 use crate::cobra::{Command, Failure, Flag, Invocation};
 use crate::internal::config::{self, Env};
+use crate::internal::platform::go::Error;
 use crate::internal::ui;
 use crate::internal::updater;
 
@@ -57,6 +58,14 @@ fn run(call: &Invocation<'_>) -> Result<(), Failure> {
 
     let current = version();
     let has_update = updater::compare_versions(&current, &release.tag_name);
+    let is_release = !matches!(current.as_str(), "" | "dev");
+    if call.bool("force") && is_release && updater::compare_versions(&release.tag_name, &current) {
+        return Err(Error::new(format!(
+            "selected release {} is older than installed launcher {current}; --force only refreshes the same version",
+            release.tag_name
+        ))
+        .into());
+    }
     if !has_update && !call.bool("force") {
         ui::success(&format!("Already up to date ({current})"));
         return Ok(());

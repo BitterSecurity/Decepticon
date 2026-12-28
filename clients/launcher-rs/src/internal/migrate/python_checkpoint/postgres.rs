@@ -6,6 +6,8 @@ use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
+
 use super::engine;
 use crate::internal::infracontrol::gofs::eval_symlinks;
 use crate::internal::infracontrol::{compose_project_name, user_compose_override_file};
@@ -15,6 +17,9 @@ use crate::internal::platform::gojson::{self, go_struct};
 
 const DATA: &str = "/var/lib/postgresql/data";
 const PORT: &str = "5432/tcp";
+const COMPOSE_FILE: &str = "docker-compose.yml";
+const UNINSPECTABLE: &str =
+    "cannot inspect configured Postgres storage without a container runtime";
 
 go_struct! {
     struct Model {
@@ -86,7 +91,8 @@ go_struct! {
 /// Where the configured Postgres keeps its data.
 enum Storage {
     Volume(String),
-    Bind(PathBuf),
+    /// As Compose names it.
+    Bind(String),
 }
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
@@ -101,21 +107,84 @@ struct Service<'a, 'b> {
     port: i64,
 }
 
+/// Identifies the configured storage. A copied database keeps the identity of
+/// its Postgres, so that alone cannot tell both apart.
+pub(super) fn storage_digest(ctx: &Ctx, port: i64) -> Result<String> {
+    let engine = engine().ok_or_else(|| Error::new(UNINSPECTABLE))?;
+    let (kind, name) = match Service::new(ctx, engine, port).storage()? {
+        Storage::Volume(name) => ("volume", name),
+        Storage::Bind(source) => ("bind", source),
+    };
+    Ok(go::hex(&Sha256::digest(format!("{kind}\0{name}"))))
+}
+
+/// Whether the configured Postgres has a container or data, without starting
+/// it. What cannot be found out is an error and not "no".
+pub(super) fn has_storage(ctx: &Ctx, port: i64) -> Result<bool> {
+    if !go::getenv("COMPOSE_FILE").trim().is_empty() {
+        return fail(
+            "cannot infer Quantum target absence with COMPOSE_FILE override; start the configured Postgres service and retry",
+        );
+    }
+    let is_configured = go::exists(ctx.home.join(COMPOSE_FILE));
+    let Some(engine) = engine() else {
+        return if is_configured {
+            fail(UNINSPECTABLE)
+        } else {
+            Ok(false)
+        };
+    };
+    let service = Service::new(ctx, engine, port);
+    let default = default_volume();
+    if !is_configured {
+        return service.has_volume(&default);
+    }
+    let storage = service.storage()?;
+    if matches!(&storage, Storage::Volume(name) if *name == default) {
+        return service.has_volume(&default);
+    }
+    let ids = service.ids();
+    let ids = ids.map_err(|err| err.wrap("inspect configured Postgres container"))?;
+    match ids.len() {
+        0 => {}
+        1 => return Ok(true),
+        _ => {
+            return fail("multiple configured Postgres containers; review storage before starting");
+        }
+    }
+    match storage {
+        Storage::Volume(name) => service.has_volume(&name),
+        Storage::Bind(source) => has_files(Path::new(&source)),
+    }
+}
+
+/// The directory often belongs to the user of the container. Then it cannot be
+/// read, but it is there.
+fn has_files(directory: &Path) -> Result<bool> {
+    match std::fs::read_dir(directory) {
+        Ok(mut entries) => Ok(entries.next().is_some()),
+        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => Ok(true),
+        Err(err) => {
+            let err = Error::file("open", directory, &err);
+            Err(err.wrap("inspect configured Postgres bind storage"))
+        }
+    }
+}
+
+fn default_volume() -> String {
+    format!("{}_postgres_data", compose_project_name())
+}
+
 /// Returns once `is_ready` and the answer comes from the configured container.
 pub(super) fn start(ctx: &Ctx, port: i64, is_ready: &dyn Fn() -> bool) -> Result<()> {
     let engine = engine().ok_or_else(|| {
         Error::new("postgres is not reachable and no container runtime is available")
     })?;
-    let compose_file = ctx.home.join("docker-compose.yml");
-    std::fs::metadata(&compose_file).map_err(|err| {
-        Error::file("stat", &compose_file, &err).wrap("postgres Compose file is unavailable")
+    let service = Service::new(ctx, engine, port);
+    std::fs::metadata(&service.compose_file).map_err(|err| {
+        let err = Error::file("stat", &service.compose_file, &err);
+        err.wrap("postgres Compose file is unavailable")
     })?;
-    let service = Service {
-        ctx,
-        engine,
-        compose_file,
-        port,
-    };
     let storage = service.storage()?;
     let ids = service.ids();
     let ids = ids.map_err(|err| err.wrap("inspect postgres Compose service"))?;
@@ -142,7 +211,31 @@ pub(super) fn start(ctx: &Ctx, port: i64, is_ready: &dyn Fn() -> bool) -> Result
     service.wait(&storage, is_ready)
 }
 
-impl Service<'_, '_> {
+impl<'a, 'b> Service<'a, 'b> {
+    fn new(ctx: &'a Ctx<'b>, engine: String, port: i64) -> Self {
+        Self {
+            ctx,
+            engine,
+            compose_file: ctx.home.join(COMPOSE_FILE),
+            port,
+        }
+    }
+
+    fn has_volume(&self, name: &str) -> Result<bool> {
+        let filter = format!("name={name}");
+        let list = ["volume", "ls", "--filter", &filter, "--format", "{{.Name}}"];
+        let output = Command::new(&self.engine, &list).combined_output(&Context::background());
+        output.result.map_err(|err| {
+            let text = String::from_utf8_lossy(&output.stdout);
+            Error::new(format!(
+                "inspect existing Postgres volume: {err}: {}",
+                text.trim()
+            ))
+        })?;
+        // The filter also finds longer names.
+        Ok(words(&output.stdout).iter().any(|found| found == name))
+    }
+
     fn compose(&self, command: &[&str]) -> Command {
         let project = compose_project_name();
         let file = self.compose_file.to_string_lossy();
@@ -213,7 +306,7 @@ impl Service<'_, '_> {
     /// A removed container can leave its data volume behind. Starting with
     /// other storage must not hide those records.
     fn refuse_orphaned_volume(&self, storage: &Storage) -> Result<()> {
-        let name = format!("{}_postgres_data", compose_project_name());
+        let name = default_volume();
         if matches!(storage, Storage::Volume(used) if *used == name) {
             return Ok(());
         }
@@ -263,7 +356,7 @@ impl Service<'_, '_> {
                 if !eval_symlinks(&source).is_ok_and(|real| real == source) {
                     return fail("postgres data bind path is missing or contains a symlink");
                 }
-                Ok(Storage::Bind(source))
+                Ok(Storage::Bind(mount.source))
             }
             kind => fail(format!(
                 "missing or unsupported postgres data mount type {}",
@@ -332,7 +425,9 @@ impl Container {
                 fail("postgres data volume changed; review existing storage before migration")
             }
             ("bind", Storage::Bind(source)) => {
-                if eval_symlinks(Path::new(&mount.source)).is_ok_and(|real| real == *source) {
+                if eval_symlinks(Path::new(&mount.source))
+                    .is_ok_and(|real| real == go::clean(Path::new(source)))
+                {
                     return Ok(());
                 }
                 fail("postgres data bind path cannot be verified against the existing container")

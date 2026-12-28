@@ -1,6 +1,7 @@
 //! Copies the threads of an earlier Python server into the Quantum server's
 //! database, once and only if the user agrees. The original store is only read.
 
+mod decline;
 mod helper;
 mod mounts;
 mod postgres;
@@ -32,11 +33,19 @@ pub(super) fn migrate(ctx: &mut Ctx) -> Result<String> {
     if ctx.acked(MIGRATED_ID) {
         return verify_copy(ctx).map(|()| String::new());
     }
+    let store = Store::locate(&ctx.home)?;
     if ctx.acked(DECLINED_ID) {
-        return Ok(String::new());
+        if !decline::is_contradicted(ctx)? {
+            return Ok(String::new());
+        }
+        if store.is_none() {
+            return Err(Error::new(
+                "original Python checkpoint store is unavailable; existing Quantum migration marker cannot be declined",
+            ));
+        }
     }
-    let Some(store) = Store::locate(&ctx.home)? else {
-        return Ok(String::new());
+    let Some(store) = store else {
+        return refuse_lost_store(ctx).map(|()| String::new());
     };
     if !ctx.is_tty {
         return Err(Error::new(
@@ -46,12 +55,13 @@ pub(super) fn migrate(ctx: &mut Ctx) -> Result<String> {
     let agreed =
         (ctx.confirm)(&QUESTION).map_err(|err| err.wrap("Python checkpoint migration choice"))?;
     if !agreed {
-        ctx.ack(DECLINED_ID)?;
+        decline::record(ctx)?;
         let note = "Python checkpoints were not migrated. Originals stay readable.";
         return Ok(note.to_string());
     }
     copy(ctx, &store)?;
-    ctx.ack(MIGRATED_ID)?;
+    let is_decline = |id: &str| id == DECLINED_ID || decline::is_binding(id);
+    ctx.acks.replace(&[MIGRATED_ID], is_decline)?;
     let note = "Migrated and verified Python checkpoints in Postgres. Originals were not modified. Verified threads can resume.";
     Ok(note.to_string())
 }
@@ -62,12 +72,34 @@ pub(super) fn require_decision(ctx: &Ctx) -> Result<()> {
     if ctx.acked(MIGRATED_ID) {
         return verify_copy(ctx);
     }
-    if ctx.acked(DECLINED_ID) || Store::locate(&ctx.home)?.is_none() {
-        return Ok(());
+    if ctx.acked(DECLINED_ID) {
+        if !decline::is_contradicted(ctx)? {
+            return Ok(());
+        }
+        return Err(Error::new(
+            "declined Python checkpoint choice conflicts with an existing Quantum migration marker; run decepticon migrate to review it",
+        ));
+    }
+    if Store::locate(&ctx.home)?.is_none() {
+        return refuse_lost_store(ctx);
     }
     Err(Error::new(
         "existing Python checkpoints need an upgrade choice; run decepticon migrate",
     ))
+}
+
+/// Without a store there is nothing to decide, unless a copy of it exists.
+fn refuse_lost_store(ctx: &Ctx) -> Result<()> {
+    if Target::new(ctx)?.has_state(ctx)? && has_marker(ctx)? {
+        return Err(Error::new(
+            "original Python checkpoint store is unavailable; existing Quantum migration marker cannot be verified",
+        ));
+    }
+    Ok(())
+}
+
+fn has_marker(ctx: &Ctx) -> Result<bool> {
+    Target::started(ctx, "cannot inspect Quantum migration marker")?.has_marker()
 }
 
 /// A recorded copy only counts while it still matches the original.
@@ -79,10 +111,7 @@ fn verify_copy(ctx: &Ctx) -> Result<()> {
         })?;
     let source = helper::source(&store)?;
     mounts::refuse_running(&store)?;
-    let ready = |target: Target| target.start_postgres(ctx).map(|()| target);
-    let target = Target::new(ctx)
-        .and_then(ready)
-        .map_err(|err| err.wrap("cannot verify migrated Quantum checkpoints"))?;
+    let target = Target::started(ctx, "cannot verify migrated Quantum checkpoints")?;
     let output = helper::command(ctx, Action::Verify, &source, &target)?;
     output.map_err(|failed| {
         Error::new(format!(

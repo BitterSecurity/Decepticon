@@ -25,8 +25,9 @@ use crate::internal::updater::{recover_release_config, sync_config_files};
 const HOST_OS: &str = "DECEPTICON_HOST_OS";
 const OLLAMA_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Reads `.env`, after creating or upgrading it.
-pub fn load(request: &Request<'_>) -> Result<Env> {
+/// Reads `.env`, after creating or upgrading it. The lock keeps the decision
+/// about an old history as it is.
+pub fn load(request: &Request<'_>) -> Result<(Env, Option<migrate::DecisionLock>)> {
     if !config::env_exists() {
         create(request)?;
     }
@@ -50,15 +51,14 @@ pub fn load(request: &Request<'_>) -> Result<Env> {
         let version = version.strip_prefix('v').unwrap_or(&version);
         env.insert("DECEPTICON_VERSION".into(), version.into());
     }
-    migrate::run_all(&mut env)?;
-    migrate::require_checkpoint_decision(&mut env)?;
+    let decision = migrate::prepare_start(&mut env)?;
     if request.desktop.is_some() {
         // From here on only the environment of Compose holds the key.
         go::unsetenv("DECEPTICON_DESKTOP_API_KEY");
     } else {
         config::validate_auth(&env)?;
     }
-    Ok(env)
+    Ok((env, decision))
 }
 
 fn create(request: &Request<'_>) -> Result<()> {

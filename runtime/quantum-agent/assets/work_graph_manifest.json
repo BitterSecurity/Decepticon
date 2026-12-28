@@ -5,6 +5,6 @@
   "tool_contract_revision": "sha256:473691af92c004ef411b5f53f38db63966dec22135f72906904db812de0721bc",
   "middleware_revision": "sha256:7b318d3f89f955afeef027d518217590cdd8e4f00d396584a5cdacb19c22ffcf",
   "role_roster_revision": "sha256:b9538603c184763245da269ec5dc189ad07aeb558cb220ed946b57774df9c39a",
-  "quantum_api_contract_version": "0.0.1@sha256:23cf00ce01be7305143824106c2701b23d217a0f28d064c26b7b704de52023e8",
+  "quantum_api_contract_version": "0.0.5@sha256:a44ada12e287ded261953487bf5d0c182d4e0181c8e43b118193443496fd4d7a",
   "observation_policy_revision": "sha256:b82afebd7b20ff543a4f70b4544d5a4fc3fae439fc8691642fc94a04f764e05c"
 }

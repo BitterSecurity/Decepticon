@@ -180,47 +180,25 @@ Aşağıdaki etkileşimli önizleme bir site önizlemesidir. OSS kurulumu değil
 
 ## Kurulum
 
-Bu komutlar mevcut OSS sürümünü kurar. Başlatıcı, hizmetleri bilgisayarınızda Docker Compose ile başlatır ve terminal CLI aracını açar.
+**Gerekli:** Compose v2 ile [Docker](https://docs.docker.com/get-docker/) çalışıyor olmalıdır.
 
-**Önkoşullar**: [Docker](https://docs.docker.com/get-docker/) ve Docker Compose v2.
-macOS (Apple Silicon + Intel), Linux (amd64 + arm64) ve Windows (amd64 + arm64) üzerinde desteklenir — Windows'ta PowerShell ile yerel olarak veya WSL2 (Ubuntu / Kali) ile.
-
-**macOS / Linux / WSL2**
-
-Kurulum betiğini indirin, okuyun ve incelediğiniz dosyayı çalıştırın:
+**macOS, Linux, WSL2**
 
 ```bash
-curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
-less /tmp/decepticon-install.sh
-bash /tmp/decepticon-install.sh
-decepticon onboard   # Etkileşimli kurulum sihirbazı (sağlayıcı, API anahtarı, model profili)
-decepticon           # Çekirdek yığını başlatır ve terminal CLI aracına girer
-```
-
-`curl -fsSL https://decepticon.red/install | bash` kısayolu uzak betiği inceleme adımı olmadan çalıştırır. Yalnızca bu uç noktaya güvendiğinizde kullanın.
-
-Varsayılan başlatma yerel çekirdek hizmetleri (LiteLLM, PostgreSQL, Neo4j, Skillogy, LangGraph ve sandbox) ayağa kaldırır ve terminal CLI aracını başlatır. Uzman iş yükleri (BloodHound CE, Sliver C2, REA/Ghidra) istendiğinde başlar.
-
-**Windows (PowerShell, yerel)**
-
-Kurulum betiğini indirin ve çalıştırmadan önce inceleyin:
-
-```powershell
-$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
-Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
-$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
-$installerSource
-```
-
-Görüntülenen betiği inceledikten sonra aynı PowerShell oturumunu açık tutun, incelediğiniz betik metnini çalıştırın ve Decepticon'u başlatın:
-
-```powershell
-& ([scriptblock]::Create($installerSource))
+curl -fsSL https://decepticon.red/install | bash
 decepticon onboard
 decepticon
 ```
 
-→ **[Hızlı başlangıç](docs/getting-started.md)** · **[Tam kurulum rehberi](docs/setup-guide.md)**
+**Windows (PowerShell)**
+
+```powershell
+irm https://decepticon.red/install.ps1 | iex
+decepticon onboard
+decepticon
+```
+
+`onboard`, modelinizi ve API anahtarınızı ayarlar. Manuel kurulum: [kurulum rehberi](docs/setup-guide.md).
 
 ### Etkileşimli CLI içinde
 

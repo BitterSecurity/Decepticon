@@ -238,12 +238,11 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	// changes reach them: env-key backfill (every start) + one-time
 	// interactive re-consent prompts (deferred on non-TTY). New steps plug
 	// into internal/migrate.Registry — no wiring needed here.
-	if err := migrate.RunAll(env); err != nil {
+	releaseCheckpointDecision, err := migrate.PrepareStart(env)
+	if err != nil {
 		return err
 	}
-	if err := migrate.RequirePythonCheckpointDecision(env); err != nil {
-		return err
-	}
+	defer releaseCheckpointDecision()
 
 	if desktopRuntime == nil {
 		if err := config.ValidateAuth(env); err != nil {
@@ -549,6 +548,8 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := waitForStartupServices(cmd.Context(), c, env, existingEngagement); err != nil {
 		return fmt.Errorf("service readiness: %w; inspect `decepticon doctor` and `decepticon logs` (services kept)", err)
 	}
+	// Keep the selected history stable until the configured services are ready.
+	releaseCheckpointDecision()
 
 	// Entering the live engagement (TUI, desktop, or background) LOCKS the
 	// scope: the RoE is immutable from here on, and a different scope requires

@@ -70,12 +70,11 @@ fn a_start_waits_for_a_decision_and_only_a_terminal_can_give_it() {
     assert_eq!((asked, acks), (true, [false, false]));
     assert_eq!(gate(&home), Err(UNDECIDED.to_string()));
 
+    // A "no" needs the database that it is about.
     let (note, asked, acks) = migrated(&home, true, Ok(false));
-    assert!(note.unwrap().ends_with("Originals stay readable."));
-    assert_eq!((asked, acks), (true, [false, true]));
-    assert_eq!(gate(&home), Ok(()));
-    let again = migrated(&home, true, Ok(true));
-    assert_eq!(again, (Ok(String::new()), false, [false, true]));
+    let failure = "cannot inspect existing Quantum target: postgres is not reachable and no container runtime is available";
+    assert_eq!(note.unwrap_err().to_string(), failure);
+    assert_eq!((asked, acks), (true, [false, false]));
     assert_eq!(std::fs::read(store.join(OPS)).unwrap(), b"ops");
 }
 
@@ -152,8 +151,10 @@ fn damaged_answers_block_everything_and_stay() {
     for damaged in ["{broken", "null", "[]", r#"{"a": "no"}"#, r#"{"a": null}"#] {
         std::fs::write(&path, damaged).unwrap();
         let env = &mut Env::new();
-        assert!(crate::internal::migrate::run_all(env).is_err(), "{damaged}");
-        assert!(crate::internal::migrate::require_checkpoint_decision(env).is_err());
+        assert!(
+            crate::internal::migrate::prepare_start(env).is_err(),
+            "{damaged}"
+        );
         assert!(crate::internal::migrate::migrate_checkpoints(env).is_err());
         assert!(crate::internal::migrate::mark_acked(home.path(), "a").is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), damaged);
@@ -497,4 +498,118 @@ fn a_reachable_postgres_must_be_the_configured_container() {
     let changed = "postgres Compose container changed before migration";
     assert_eq!(live.migrate(), Err(changed.to_string()));
     assert_eq!(live.is_filled(), None);
+}
+
+/// The recorded answers.
+#[cfg(unix)]
+fn answers(home: &Home) -> std::collections::BTreeMap<String, String> {
+    let recorded = std::fs::read(home.path().join(".migrations.json")).unwrap();
+    serde_json::from_slice(&recorded).unwrap()
+}
+
+#[cfg(unix)]
+impl Live {
+    fn run(&self, database: &str, sql: &str) {
+        let connection = self.connect(database).unwrap();
+        let done = connection.client.batch_execute(sql);
+        connection.wait(&Context::background(), done).unwrap();
+    }
+
+    fn fill(&self, table: &str) {
+        self.run("litellm", "CREATE DATABASE decepticon_quantum");
+        let table = format!("CREATE TABLE {table} (id int)");
+        self.run("decepticon_quantum", &table);
+    }
+
+    fn answer(&self, agreed: bool) -> std::result::Result<String, String> {
+        let (note, _, _) = migrated(&self.home, true, Ok(agreed));
+        note.map_err(|err| err.to_string())
+    }
+
+    fn use_volume(&self, name: &str) {
+        self.use_container(true, "echo abc");
+        let script = self.home.path().join("docker");
+        let changed = std::fs::read_to_string(&script).unwrap();
+        let changed = changed.replace(r#""name":"n""#, &format!(r#""name":"{name}""#));
+        let changed = changed.replace(r#""Name":"n""#, &format!(r#""Name":"{name}""#));
+        write_script(self.home.path(), "docker", changed.as_str());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_decline_counts_for_the_database_it_was_about() {
+    let Some(live) = live() else { return };
+    assert!(live.answer(false).unwrap().ends_with("stay readable."));
+    let recorded = answers(&live.home);
+    assert_eq!(recorded.len(), 2, "{recorded:?}");
+    assert!(live.home.acked(DECLINED_ID));
+    assert_eq!(live.answer(true), Ok(String::new()));
+    assert_eq!(gate(&live.home), Ok(()));
+
+    // The first start creates and fills the database.
+    live.fill("anything");
+    assert_eq!(gate(&live.home), Ok(()));
+    live.use_volume("other");
+    let differs = "Quantum target storage differs from the recorded decline; preserve both stores and review issue #1254 before starting";
+    assert_eq!(gate(&live.home), Err(differs.to_string()));
+    assert_eq!(answers(&live.home), recorded);
+    live.drop_database();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_older_decline_only_counts_for_an_empty_database() {
+    let Some(live) = live() else { return };
+    crate::internal::migrate::mark_acked(live.home.path(), DECLINED_ID).unwrap();
+    assert_eq!(gate(&live.home), Ok(()));
+    live.fill("anything");
+    let ambiguous = "historical decline has an ambiguous nonempty Quantum target without provenance; preserve both stores and review issue #1254 before starting";
+    assert_eq!(gate(&live.home), Err(ambiguous.to_string()));
+
+    std::fs::remove_file(live.home.path().join(".migrations.json")).unwrap();
+    let filled = "Quantum checkpoint target has existing tables; choose Yes to verify it before recording a decision";
+    assert_eq!(live.answer(false), Err(filled.to_string()));
+    assert!(!live.home.acked(DECLINED_ID));
+    live.drop_database();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_begun_copy_overrules_a_decline_until_it_is_verified() {
+    for marker in ["receipt", "intent"] {
+        let Some(mut live) = live() else { return };
+        live.answer(false).unwrap();
+        live.fill(&format!("decepticon_python_migration_{marker}"));
+        let conflict = "declined Python checkpoint choice conflicts with an existing Quantum migration marker; run decepticon migrate to review it";
+        assert_eq!(gate(&live.home), Err(conflict.to_string()));
+        let declined = answers(&live.home);
+        live.use_program("exit 1\n");
+        assert!(live.answer(true).is_err());
+        assert_eq!(answers(&live.home), declined);
+
+        live.use_program("[ $1 = verify ]\n");
+        assert_eq!(live.migrate(), Ok(true));
+        let recorded: Vec<_> = answers(&live.home).into_keys().collect();
+        assert_eq!(recorded, [MIGRATED_ID]);
+        live.drop_database();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_copy_without_its_original_is_no_fresh_install() {
+    let Some(mut live) = live() else { return };
+    live.fill("anything");
+    std::fs::remove_dir_all(&live.store).unwrap();
+    live.home.vars().set(SOURCE, "");
+    assert_eq!(gate(&live.home), Ok(()));
+    let marker = "CREATE TABLE decepticon_python_migration_receipt (id int)";
+    live.run("decepticon_quantum", marker);
+    let lost = "original Python checkpoint store is unavailable; existing Quantum migration marker cannot be ";
+    assert_eq!(gate(&live.home), Err(format!("{lost}verified")));
+    assert_eq!(live.answer(true), Err(format!("{lost}verified")));
+    crate::internal::migrate::mark_acked(live.home.path(), DECLINED_ID).unwrap();
+    assert_eq!(live.answer(true), Err(format!("{lost}declined")));
+    live.drop_database();
 }

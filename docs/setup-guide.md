@@ -190,6 +190,31 @@ curl -fsSL https://decepticon.red/install | bash
 
 This downloads the `decepticon` CLI binary for your platform and places it in your PATH.
 
+### Inspect the Installer First
+
+Prefer to review the installer before running it? Download it, read it, then
+run the reviewed file:
+
+```bash
+# macOS, Linux, WSL2
+curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
+less /tmp/decepticon-install.sh
+bash /tmp/decepticon-install.sh
+```
+
+```powershell
+# Windows (PowerShell)
+$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
+Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
+$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
+$installerSource
+# After reviewing the displayed script, run that same reviewed text:
+& ([scriptblock]::Create($installerSource))
+```
+
+Then run `decepticon onboard` to set up your model and API key, and
+`decepticon` to start.
+
 ### Using Podman instead of Docker
 
 Decepticon detects Podman 4.4+ automatically. The launcher prefers Docker when both are available; set `DECEPTICON_CONTAINER_RUNTIME=podman` to force Podman:
