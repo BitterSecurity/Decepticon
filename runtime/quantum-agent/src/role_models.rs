@@ -387,7 +387,9 @@ impl RoleModelCatalog {
                 let remedy = if routes.is_some() {
                     "register a matching LiteLLM route, adjust DECEPTICON_AUTH_PRIORITY, or set DECEPTICON_QUANTUM_MODEL"
                 } else {
-                    "enter at least one model API key, sign in to a subscription, or select a model that is actually loaded in a local server (LM Studio/Ollama), then restart; placeholder values do not count"
+                    "enter at least one model API key, sign in to a subscription, \
+                     or select a model that is actually loaded in a local server \
+                     (LM Studio/Ollama), then restart; placeholder values do not count"
                 };
                 return Err(format!(
                     "no configured model for role {role} ({tier}); {remedy}"
@@ -1235,7 +1237,9 @@ mod tests {
             ("OPENAI_COMPAT_GATEWAY_API_KEY", "123456789012345678901234"),
             ("OPENAI_COMPAT_GATEWAY_MODEL", "your-gateway-model-here"),
         ]);
-        let err = RoleModelCatalog::builtin().resolve(&placeholder).unwrap_err();
+        let err = RoleModelCatalog::builtin()
+            .resolve(&placeholder)
+            .unwrap_err();
         assert!(err.contains("at least one model API key"), "{err}");
         assert!(err.contains("actually loaded"), "{err}");
     }
