@@ -24,7 +24,9 @@ Unreleased review record with its PR link. A protected PR cannot truthfully mark
 its own merge before it happens, and requiring a follow-up status correction for
 every sync PR would never converge. The link gives its current review/merge
 state. The generator still corrects any older Proposed sync entries after merge;
-status-neutral sync records remain under Unreleased until an actual release.
+it also fills missing sync records from PR #2092 onward. Earlier sync PRs were
+historically omitted and are not retroactively added. Status-neutral sync
+records remain under Unreleased until an actual release.
 
 For each task, fetch and confirm the latest remote main, then create a separate
 task branch/worktree from it. Preserve other dirty worktrees. After confirming

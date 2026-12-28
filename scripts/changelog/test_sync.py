@@ -166,7 +166,9 @@ def test_sync_record_converges_without_premature_merge_claim():
     assert "- Merged previous sync" in changes.text
     assert "- Changelog sync review for this batch" in changes.text
     assert sync.generate(changes.text, [old_sync, row(72, title=new_sync["title"])]) == (
-        changes.text, [], []
+        changes.text,
+        [],
+        [],
     )
 
 
@@ -178,6 +180,18 @@ def test_existing_proposed_sync_is_not_silently_ignored():
     changes = sync.generate(original, [row(80, title="docs(changelog): sync statuses")])
     assert changes.corrected == [80]
     assert changes.text == original.replace("- Proposed ", "- Merged ")
+
+
+def test_missing_future_sync_gets_status_neutral_review_record():
+    original = "## [Unreleased]\n\n"
+    changes = sync.generate(original, [row(2092, title="docs(changelog): sync current statuses")])
+    assert changes.added == [2092]
+    assert changes.corrected == []
+    assert "- Changelog sync review: docs\\(changelog\\): sync current statuses " in changes.text
+    assert "[PR #2092]" in changes.text
+    assert sync.generate(
+        changes.text, [row(2092, title="docs(changelog): sync current statuses")]
+    ) == (changes.text, [], [])
 
 
 def test_rejects_malformed_heading_and_untrusted_url():

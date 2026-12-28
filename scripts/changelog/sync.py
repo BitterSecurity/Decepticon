@@ -20,6 +20,7 @@ HEADING = "## [Unreleased]"
 MARKER = re.compile(r"\[PR #(\d+)\]\(")
 PROPOSED = re.compile(r"^- Proposed .*?\[PR #(\d+)\]\(")
 MECHANICAL_SYNC = re.compile(r"^docs\(changelog\): sync(?:\s|$)", re.I)
+LEGACY_SYNC_MAX_PR = 2091  # Earlier sync PRs were deliberately omitted from history.
 PAGE_SIZE = 100
 
 
@@ -77,7 +78,9 @@ def has_skip_label(row: dict[str, Any]) -> bool:
 
 def skips_generated_entry(row: dict[str, Any]) -> bool:
     title = " ".join(row.get("title", "").split())
-    return has_skip_label(row) or MECHANICAL_SYNC.match(title) is not None
+    return has_skip_label(row) or (
+        int(row["number"]) <= LEGACY_SYNC_MAX_PR and MECHANICAL_SYNC.match(title) is not None
+    )
 
 
 def generate(text: str, rows: list[dict[str, Any]]) -> Changes:
@@ -115,8 +118,10 @@ def generate(text: str, rows: list[dict[str, Any]]) -> Changes:
         title = " ".join(row["title"].split())
         if not title:
             raise ValueError(f"empty PR title for #{number}")
+        is_sync = MECHANICAL_SYNC.match(title) is not None
         title = re.sub(r"([\\`*_{}\[\]()<>])", r"\\\1", title)
-        eligible.append((merged, number, f"- {title} ([PR #{number}]({row['url']}))."))
+        summary = f"Changelog sync review: {title}" if is_sync else title
+        eligible.append((merged, number, f"- {summary} ([PR #{number}]({row['url']}))."))
         known.add(number)
     eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
     if not eligible:

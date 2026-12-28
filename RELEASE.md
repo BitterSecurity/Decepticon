@@ -125,7 +125,9 @@ authorization to publish; follow the user's or maintainer's actual release scope
    under Unreleased. A dedicated `docs(changelog): sync` PR adds a concise
    status-neutral review record with its link; the linked PR is the source of
    its current merge state. This avoids an endless protected-PR chain of
-   self-corrections while keeping the maintenance work recorded. Review the
+   self-corrections while keeping the maintenance work recorded. The generator
+   fills missing sync review records from PR #2092 onward; older omitted sync
+   PRs remain omitted to avoid rewriting earlier release history. Review the
    [daily batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml).
    When no sync PR is open it generates a review patch for missing merged entries
    and merged-status corrections without repository write access. Use one
