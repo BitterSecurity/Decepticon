@@ -219,7 +219,7 @@ class TestPreflight:
         assert "Ollama fallback will likely fail" in report.warnings[0]
 
     def test_no_configured_method_fails_fast(self):
-        with pytest.raises(ModelPreflightError, match="No usable model provider"):
+        with pytest.raises(ModelPreflightError, match="at least one model API key"):
             preflight_model_configuration(inventory_fn=lambda: SimpleNamespace(resolved_chain=()))
 
     def test_lmstudio_model_loaded_passes(self, monkeypatch):
