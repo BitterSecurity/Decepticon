@@ -33,6 +33,8 @@ from pathlib import Path
 _TRUTHY = {"1", "true", "yes", "on"}
 _OS_FAMILIES = frozenset({"linux", "darwin", "windows"})
 _SYS_MAP = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
+DEV_VERSION = "0.0.0-dev"
+_UNSTAMPED_VERSIONS = {"", "0.0.0", "0.0.0.dev0", "dev", "latest"}
 
 
 class TelemetryMode(str, Enum):
@@ -198,7 +200,11 @@ def resolve_config(env: dict[str, str] | None = None) -> TelemetryConfig:
         mode=mode,
         endpoint=endpoint,
         install_id=iid,
-        version=e.get("DECEPTICON_VERSION") or _detect_version(),
+        version=(
+            _normalize_version(e.get("DECEPTICON_VERSION")) or DEV_VERSION
+            if "DECEPTICON_VERSION" in e
+            else _detect_version()
+        ),
         os_name=_os_family(e),
         arch=_arch(),
         py_version=platform.python_version(),
@@ -234,10 +240,22 @@ def _arch() -> str:
     return raw if re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", raw) else ""
 
 
+def _normalize_version(raw: str | None) -> str:
+    """Return a stamped version, or "" for unstamped/channel aliases.
+
+    Source checkouts carry the ``0.0.0`` sentinel in package metadata and
+    Compose image tags may say ``latest``. Neither identifies the running
+    build, so telemetry must label those cohorts as dev instead of letting
+    a bare sentinel masquerade as a release version (#2098).
+    """
+    value = (raw or "").strip().removeprefix("v")
+    return "" if value.lower() in _UNSTAMPED_VERSIONS else value
+
+
 def _detect_version() -> str:
     try:
         from importlib.metadata import version
 
-        return version("decepticon")
+        return _normalize_version(version("decepticon")) or DEV_VERSION
     except Exception:  # noqa: BLE001 — version is best-effort, never fatal
-        return "0.0.0"
+        return DEV_VERSION
