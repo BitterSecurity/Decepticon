@@ -73,3 +73,25 @@ and `host.docker.internal` did not resolve from the WSL host. The real LM
 Studio model response and published v3 launcher remain unverified here.
 These results do not close #1649: the published latest release is still
 v2.2.2, and its post-release telemetry criterion is outstanding.
+
+## 2026-12-29 rebase and session model check
+
+The PR was replayed onto Decepticon main `64b1e9af`. The launcher now evaluates
+the model that its interactive CLI will receive: `--model`, then the process
+environment, then the installed `.env`. A cloud session model skips the LM
+Studio prestart probe; an explicit `lm_studio/` model checks that selected
+model in both the upstream list and LiteLLM route list. Background and desktop
+service starts do not claim a per-session CLI override.
+
+- Focused Go session-model tests and `go test ./... -count=1` passed across all
+  launcher packages. The rebased dynamic-config file's focused Python suite
+  passed 341 tests using the workspace virtual environment. `git diff --check`
+  passed.
+- An opt-in bridge rerun in this cloud used the disposable
+  `python:3.12-slim-bookworm` image and rootless Docker 29.9.2. The
+  loopback-only fixture was refused as expected, but a host fixture bound to
+  `0.0.0.0` was also unreachable from the bridge container. The container
+  resolved `host.docker.internal` to `172.17.0.1`. This run is a failed local
+  bridge qualification, not evidence of a deployed LiteLLM route regression;
+  the earlier bridge pass above used a different Docker topology and the
+  pre-rebase code. No actual LM Studio generation was measured on this head.

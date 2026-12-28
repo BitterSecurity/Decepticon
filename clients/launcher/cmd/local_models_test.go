@@ -28,7 +28,7 @@ func TestLMStudioContainerRouteBlocksUnreachableModelBeforeEngagement(t *testing
 		}
 		return []byte("unreachable\n"), nil
 	}
-	err := verifyLMStudioContainerRoute(context.Background(), env, probe)
+	err := verifyLMStudioContainerRoute(context.Background(), env, "", probe)
 	if err == nil || !strings.Contains(err.Error(), "LiteLLM container") || !strings.Contains(err.Error(), "Serve on Local Network") || !strings.Contains(err.Error(), "API token") {
 		t.Fatalf("expected container-reachability guidance, got %v", err)
 	}
@@ -38,7 +38,7 @@ func TestLMStudioContainerRouteBlocksUnreachableModelBeforeEngagement(t *testing
 
 	for _, status := range []string{"ready", "model_missing", "no_models"} {
 		probe := func(context.Context, string, ...string) ([]byte, error) { return []byte(status + "\n"), nil }
-		err := verifyLMStudioContainerRoute(context.Background(), env, probe)
+		err := verifyLMStudioContainerRoute(context.Background(), env, "", probe)
 		if (err == nil) != (status == "ready") {
 			t.Fatalf("status %s: got %v", status, err)
 		}
@@ -51,21 +51,21 @@ func TestLMStudioContainerRouteBlocksUnreachableModelBeforeEngagement(t *testing
 		}
 		return []byte("route_missing\n"), nil
 	}
-	if err := verifyLMStudioContainerRoute(context.Background(), env, probe); err == nil ||
+	if err := verifyLMStudioContainerRoute(context.Background(), env, "", probe); err == nil ||
 		!strings.Contains(err.Error(), "LiteLLM has no route") {
 		t.Fatalf("upstream-only success must not pass without a proxy route, got %v", err)
 	}
 	probe = func(context.Context, string, ...string) ([]byte, error) {
 		return nil, errors.New("compose exec failed")
 	}
-	if err := verifyLMStudioContainerRoute(context.Background(), env, probe); err == nil {
+	if err := verifyLMStudioContainerRoute(context.Background(), env, "", probe); err == nil {
 		t.Fatal("compose exec failure must not admit the model route")
 	}
 }
 
 func TestLMStudioContainerRouteSkippedWithoutSelection(t *testing.T) {
 	env := map[string]string{"DECEPTICON_AUTH_PRIORITY": "anthropic_api"}
-	err := verifyLMStudioContainerRoute(context.Background(), env, func(context.Context, string, ...string) ([]byte, error) {
+	err := verifyLMStudioContainerRoute(context.Background(), env, "", func(context.Context, string, ...string) ([]byte, error) {
 		t.Fatal("LM Studio not selected; container probe must not run")
 		return nil, nil
 	})
@@ -81,12 +81,71 @@ func TestLMStudioContainerRouteOnlyBlocksPrimary(t *testing.T) {
 		"ANTHROPIC_API_KEY": "sk-ant-" + strings.Repeat("a", 32),
 	}
 	env["DECEPTICON_AUTH_PRIORITY"] = "anthropic_api,lmstudio_local"
-	if lmStudioIsPrimary(env) {
+	if lmStudioIsPrimary(env, "") {
 		t.Fatal("working cloud primary must not be blocked by an unavailable local fallback")
 	}
 	env["DECEPTICON_AUTH_PRIORITY"] = "lmstudio_local,anthropic_api"
-	if !lmStudioIsPrimary(env) {
+	if !lmStudioIsPrimary(env, "") {
 		t.Fatal("LM Studio primary must be blocked when it is unavailable")
+	}
+}
+
+func TestLMStudioContainerRouteHonorsSessionModelOverride(t *testing.T) {
+	env := map[string]string{
+		"DECEPTICON_AUTH_PRIORITY": methodLMStudioLocal,
+		"LMSTUDIO_API_BASE":        "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":           "default-model",
+	}
+	cloud := effectiveSessionModel(" auth/cloud-model ", "lm_studio/process-model", "lm_studio/file-model")
+	if cloud != "auth/cloud-model" {
+		t.Fatalf("CLI flag should win, got %q", cloud)
+	}
+	if lmStudioIsPrimary(env, cloud) {
+		t.Fatal("a cloud session model must not be blocked by the LM Studio default")
+	}
+	if err := verifyLMStudioContainerRoute(context.Background(), env, cloud, func(context.Context, string, ...string) ([]byte, error) {
+		t.Fatal("cloud session must not probe LM Studio")
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := effectiveSessionModel("", "auth/process-model", "auth/file-model"); got != "auth/process-model" {
+		t.Fatalf("process environment should win over .env, got %q", got)
+	}
+	if got := effectiveSessionModel("", "", "auth/file-model"); got != "auth/file-model" {
+		t.Fatalf(".env session model should be forwarded, got %q", got)
+	}
+	selected := "lm_studio/selected-model"
+	if !lmStudioIsPrimary(env, selected) {
+		t.Fatal("an explicit LM Studio model must be checked as primary")
+	}
+	probes := 0
+	probe := func(_ context.Context, service string, command ...string) ([]byte, error) {
+		probes++
+		if service != "litellm" || len(command) != 4 || command[3] != "selected-model" {
+			t.Fatalf("probe must use the selected model, got %s %v", service, command)
+		}
+		return []byte("ready\n"), nil
+	}
+	if err := verifyLMStudioContainerRoute(context.Background(), env, selected, probe); err != nil {
+		t.Fatal(err)
+	}
+	if probes != 2 {
+		t.Fatalf("expected upstream and proxy-route checks, got %d", probes)
+	}
+	probes = 0
+	err := verifyLMStudioContainerRoute(context.Background(), env, selected, func(_ context.Context, _ string, command ...string) ([]byte, error) {
+		probes++
+		if len(command) != 4 || command[3] != "selected-model" {
+			t.Fatalf("wrong selected model in route check: %v", command)
+		}
+		if probes == 1 {
+			return []byte("ready\n"), nil
+		}
+		return []byte("route_missing\n"), nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "LiteLLM has no route") {
+		t.Fatalf("selected LM Studio model without a route must block: %v", err)
 	}
 }
 
@@ -140,7 +199,7 @@ func TestLMStudioContainerRouteBridgeQualification(t *testing.T) {
 				args = append(args, command[1:]...)
 				return exec.CommandContext(ctx, "docker", args...).Output()
 			}
-			err = verifyLMStudioContainerRoute(context.Background(), env, probe)
+			err = verifyLMStudioContainerRoute(context.Background(), env, "", probe)
 			if (err != nil) != tc.wantError {
 				t.Fatalf("container route error = %v, wantError=%v", err, tc.wantError)
 			}
