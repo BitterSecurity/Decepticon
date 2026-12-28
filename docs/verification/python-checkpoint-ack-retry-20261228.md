@@ -75,6 +75,9 @@ logs, ack checks, normalized target dumps and source manifests are retained as
 `2084-*` in `/tmp/decepticon-ack-retry-20261228/`. These synthetic Linux
 checks do not qualify a real user installation, Windows or macOS storage,
 physical power loss, old Work pin, optional stores, or full v3 rollback.
+After replay, the six disposable Compose projects were brought down without
+`--volumes`: 24 named data volumes and all receipts remain for review. The
+temporary external network was removed; no other network or volume was removed.
 
 ## Stopped custom PostgreSQL storage
 
