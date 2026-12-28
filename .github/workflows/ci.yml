@@ -615,6 +615,12 @@ jobs:
           tags: decepticon-${{ matrix.image }}:ci
           cache-from: type=gha
           cache-to: type=gha,mode=${{ github.event_name == 'push' && 'max' || 'min' }}
+      - name: Public-web image starts with sandbox restrictions
+        if: matrix.image == 'public-web'
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --user 1000:1000 \
+            decepticon-public-web:ci --help
       - name: LiteLLM authenticated Ollama-only inventory smoke
         if: matrix.image == 'litellm'
         run: |
@@ -690,7 +696,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [cli, langgraph, litellm]
+        image: [cli, langgraph, litellm, public-web]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
