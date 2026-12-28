@@ -5,10 +5,10 @@ v3 recovery gate [#1254](https://github.com/BitterSecurity/Decepticon/issues/125
 remain open. A target database can be created and populated before the old
 helper writes `decepticon_python_migration_receipt`. If that process stops,
 the next launcher sees a database without a receipt. It cannot infer that the
-rows are a fresh Quantum installation. Draft launcher PR
+rows are a fresh Quantum installation. Merged launcher PR
 [#2084](https://github.com/BitterSecurity/Decepticon/pull/2084) detects a table
 named `decepticon_python_migration_intent` and refuses a Declined decision
-when it exists. That launcher change must merge before the helper in this PR.
+when it exists.
 
 The helper first checks the stopped seven-file source and empty target. It then
 commits one `public.decepticon_python_migration_intent` row before PgMeta,
@@ -44,7 +44,7 @@ Compose 17 role remains unmeasured. PostgreSQL 16's default function grant lets
 a newly created login role call `pg_control_system()`; role name or lack of
 superuser status alone is therefore not a denial test.
 
-The launcher in draft PR #2084 holds a local migration lock across its start
+The launcher from merged PR #2084 holds a local migration lock across its start
 decision, and the helper refuses a target with another PostgreSQL client
 session at its initial empty-target check. This PR adds the same session check
 after target verification, before receipt commit, plus another source hash
@@ -104,8 +104,43 @@ had zero. That container was removed. This proves the actual Rust intent and
 receipt functions on the new dependency pin, not an installed launcher or
 process-kill recovery path.
 
-No current-main paired image, killed-process stage, old-source restore, Windows
-power-cut, same-named storage replacement, or installed launcher retry was
-measured. A past helper's marker-negative partial target remains ambiguous
+After Item-slot preflight PR #2095 merged, this branch was rebased again onto
+`main` `e8029fd170b3ec13c2c16c15dcfa7aae8a24a9e4`. The combined focused
+migrator suite passed 13 unit tests with two PostgreSQL cases ignored by
+default and 9 integration tests. The same two PostgreSQL tests passed 2/2
+against separate disposable PostgreSQL 16 databases after this rebase. The
+source build includes the #2095 preflight but no Item-row import; a nonempty
+Item source is still refused before target writes.
+
+## Exact packaged helper, stopped synthetic source
+
+The source at `59907729d75fdb28645cc76ce0b90c5c93cfca7f` produced
+`decepticon-quantum-agent:pr2090-599077`, image ID
+`sha256:dd51a8f8c28ff28610909af75e2a23ccf32fa17c03cc1c607daa73e1982e6898`.
+The Docker build exited 0 through the shared build slot. Only this document
+changed in the worktree after that build. The test unpacked a stopped,
+synthetic seven-file v2 source into a disposable read-only bind mount and used
+the packaged `/usr/local/bin/python_checkpoint_migrate` against PostgreSQL 16
+on disposable tmpfs. In one database, packaged `migrate` and `verify` both
+exited 0; the intent was complete, the receipt existed, and all seven source
+file hashes were unchanged.
+
+In a separate database, a PostgreSQL event trigger delayed the first runtime
+`CREATE TABLE` after the committed intent. The helper container was forcibly
+stopped (exit 137). After the test-owned PostgreSQL client session drained,
+the target held exactly two public tables:
+`decepticon_python_migration_intent` and `lgs_migrations`. The intent was
+pending and the receipt absent. Retrying the packaged helper exited 1 with
+`target database already has tables; migrate only into an empty database`.
+The public table list and intent row were identical before and after retry;
+all seven source hashes were unchanged. The test-owned containers were removed.
+The synthetic source and compact receipt remain under
+`/tmp/dc-intent-pkg-tevc20fs` for audit. This proves the packaged helper's
+marker and refusal at one controlled crash stage; it does not prove the
+installed launcher's choice flow, an actual host power cut, or full rollback.
+
+Old-source restore, Windows power-cut, same-named storage replacement, and
+installed launcher retry have not been measured. A past helper's
+marker-negative partial target remains ambiguous
 and must be preserved for manual review. The intent does not prove source
 quiescence, external target writer exclusion, or full installation rollback.
