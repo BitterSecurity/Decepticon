@@ -1,9 +1,9 @@
 [project]
 name = "decepticon-core"
-# Sentinel — replaced with the git tag at build time, in lockstep with the
-# rest of the workspace. See containers/langgraph.Dockerfile and the
-# release workflow.
-version = "0.0.0"
+# Dev version (<root VERSION>.dev0) — replaced with the git tag at build
+# time, in lockstep with the workspace. See containers/langgraph.Dockerfile,
+# the release workflow, and the post-release sync in RELEASE.md.
+version = "2.2.2.dev0"
 description = "Decepticon contract layer: pure types, protocols, plugin contracts, registry primitives"
 readme = "README.md"
 license = { text = "Apache-2.0" }

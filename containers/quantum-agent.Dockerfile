@@ -37,6 +37,11 @@ COPY --from=builder /out/decepticon-mcp /usr/local/bin/decepticon-mcp
 COPY --from=builder /out/python_checkpoint_migrate /usr/local/bin/python_checkpoint_migrate
 COPY packages/decepticon/decepticon/skills/ /app/skills/
 
+# Release builds pass VERSION=<tag>; unstamped local builds report 2.2.2-dev
+# (latest final + -dev) in telemetry, never bare 0.0.0 (#2098). Compose
+# may override this with the installed version at runtime.
+ARG VERSION=2.2.2-dev
+ENV DECEPTICON_VERSION=${VERSION}
 ENV PORT=2024
 ENV DECEPTICON_SKILLS_ROOT=/app/skills
 ENV HOME=/workspace
