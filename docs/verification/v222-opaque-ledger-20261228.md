@@ -75,6 +75,12 @@ postpublication sync and readback failures report the existing destination.
 Ledger directory and metadata permission changes are also refused. The 13
 focused tests exercise archive mechanics, not safe migration or old-binary
 recovery. `make ci-lint` exited 0. At exact source head `5b3f9596`,
+the same fast test lane with bounded parallelism,
+`uv run --extra mcp pytest -n 4 -q -m 'not slow'`, exited 0:
+7,253 passed, 15 skipped, six subtests passed in 83.32 seconds. A subsequent
+test import cleanup was followed by the same bounded lane: 7,253 passed,
+15 skipped, six subtests passed in 100.37 seconds. The default
+`-n auto` lane under concurrent host load had timeouts described below.
 `make ci-test` had 7,249 passed, 15 skipped and four unrelated subprocess
 time-outs under full parallel load (one release script at 10 seconds, three
 fresh Python processes at 30 seconds). Those exact four tests passed together

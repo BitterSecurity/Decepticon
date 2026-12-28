@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
+import unittest.mock as mock
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts/qualification/v222_opaque_ledger.py"
 SPEC = importlib.util.spec_from_file_location("v222_opaque_ledger", SCRIPT)
