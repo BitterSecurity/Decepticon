@@ -87,9 +87,9 @@ Two consent modes map to the data that leaves the machine:
   read or created, the event omits `finding_key`. Losing the file starts a
   new dedup identity and breaks cross-process continuity. The raw finding id
   is never sent; the server cannot enumerate small `FIND-NNN` ids from public
-  envelope fields without the local secret. Within one
-  process, a repeat emission for the same finding in the same confidence
-  state is suppressed; a confidence transition (rejected to validated) emits
+  envelope fields without the local secret. When a key is available, a repeat
+  emission for the same finding in the same confidence state is suppressed
+  within one process; a confidence transition (rejected to validated) emits
   again under the same key. The Work graph's existing workspace verifier
   emits without a key until its pinned source can be migrated safely. Count
   distinct non-null keys only for keyed events, not all findings. Rejected and
