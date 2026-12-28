@@ -14,7 +14,8 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed Rust port of the remaining Python tools and internals, the Go launcher and the TypeScript terminal client; the new tools are not attached to agents and the old code stays in place ([PR #2003](https://github.com/BitterSecurity/Decepticon/pull/2003)).
+- Merged disposable v2.2.2 late acknowledgment failure and previous-binary readback qualification from a synthetic one-start source assembly; full v3 rollback and published-RC recovery remain unverified ([PR #2076](https://github.com/BitterSecurity/Decepticon/pull/2076); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
+- Merged verified opaque archive/export of the seven stopped v2.2.2 checkpoint files, preserving duplicate system assistant version history as raw source bytes while unsupported migration remains refused; this is not a full rollback or v3 upgrade ([PR #2075](https://github.com/BitterSecurity/Decepticon/pull/2075); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Merged PostgreSQL startup guard for the published legacy BHCE admin password on every Compose start, including existing volumes and restarts after failed initialization. Existing installations using that password must set a new value in `.env` before startup and reset the existing BHCE admin account; rejected starts leave database files untouched ([PR #2072](https://github.com/BitterSecurity/Decepticon/pull/2072); [issue #2070](https://github.com/BitterSecurity/Decepticon/issues/2070)).
 - Merged disposable v2.2.2 default-install backup and previous-binary restore qualification, with fail-closed candidate refusal recorded separately from the still-unverified post-receipt and released-artifact rollback gates ([PR #2073](https://github.com/BitterSecurity/Decepticon/pull/2073)).
 - Merged executable PostgreSQL first-boot scripts for macOS Docker Desktop bind mounts, preserving the existing database and sidecar startup paths; the separate restart guard gap was addressed by [PR #2072](https://github.com/BitterSecurity/Decepticon/pull/2072) ([issue #2070](https://github.com/BitterSecurity/Decepticon/issues/2070)) ([PR #2071](https://github.com/BitterSecurity/Decepticon/pull/2071)).
@@ -33,6 +34,7 @@ dated version section and add a comparison link.
 - Merged `decepticon migrate` command to copy and verify stopped Python checkpoints in a fresh Quantum Postgres database; refuses live or unsupported stores, preserves the original, and rechecks the migration receipt on later runs ([PR #2046](https://github.com/BitterSecurity/Decepticon/pull/2046)).
 
 - Merged consolidation of the single root version history under `CHAGELOG.md`, preserving all entries and updating the generator, release guidance and references ([PR #2052](https://github.com/BitterSecurity/Decepticon/pull/2052)).
+- Proposed Rust port of the remaining Python tools and internals, the Go launcher and the TypeScript terminal client; the new tools are not attached to agents and the old code stays in place ([PR #2003](https://github.com/BitterSecurity/Decepticon/pull/2003)).
 
 - test\(release\): qualify legacy placeholder-only proxy route ([PR #2047](https://github.com/BitterSecurity/Decepticon/pull/2047)).
 - test\(architecture\): scope A1 map assertions to map content ([PR #2048](https://github.com/BitterSecurity/Decepticon/pull/2048)).
