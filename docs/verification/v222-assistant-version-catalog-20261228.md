@@ -43,6 +43,10 @@ reported rank is explicitly **unfiltered**. V2 `set_latest` updates config,
 metadata, version, name, description and timestamp, but leaves graph ID and
 context; Quantum's current method also changes graph ID. Thus this catalog
 does not establish target API parity or make duplicate rows safe to insert.
+An orphan version row remains in the catalog with a null API rank and false
+first-match marker: the published v2.2.2 `get_versions` and `set_latest`
+implementations first look up a current assistant and return 404 if absent.
+The row is still preserved by its source ordinal in the opaque archive.
 
 For offline qualification, stop the v2 writer and make a separate installation
 backup. Prefer running this optional diagnostic against a **verified export to
@@ -105,7 +109,7 @@ official 21/32 and 21/43 sources, the modified-default clone and the
 custom-rollback clone. Each migration exited 1 on duplicate system versions,
 left zero public target tables and kept seven source hashes unchanged. No
 duplicate version conversion write was made. Focused Rust unit and CLI tests
-passed 10/10 and 8/8 on main after #2081; focused Clippy `-D warnings` also
+passed 11/11 and 8/8 on main after #2082; focused Clippy `-D warnings` also
 passed. The catalog CLI test includes a synthetic config secret
 that must be absent from output and an unknown-file refusal. Full image,
 installed launcher, real user volume and any v3 API conversion of duplicate

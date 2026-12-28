@@ -3568,6 +3568,37 @@ mod tests {
         );
     }
 
+    #[test]
+    fn catalog_retains_orphan_version_without_claiming_api_visibility() {
+        let id = v2_2_2_default_assistant_id("decepticon");
+        let ops = PickleValue::Dict(BTreeMap::from([
+            field("runs", PickleValue::List(vec![])),
+            field("threads", PickleValue::List(vec![])),
+            field("crons", PickleValue::List(vec![])),
+            field("assistants", PickleValue::List(vec![])),
+            field(
+                "assistant_versions",
+                PickleValue::List(vec![version_row(
+                    &id,
+                    1,
+                    "orphan",
+                    "2026-12-28T00:00:00+00:00",
+                )]),
+            ),
+        ]));
+        let files = vec![SourceFile {
+            name: OPS.to_owned(),
+            bytes: 1,
+            sha256: "synthetic".to_owned(),
+        }];
+        let report = assistant_version_catalog(&files, &ops).unwrap();
+        let row = &report["assistant_version_rows"][0];
+        assert_eq!(row["source_index"], 0);
+        assert_eq!(row["assistant_id"], id);
+        assert!(row["old_api_get_versions_rank_unfiltered"].is_null());
+        assert_eq!(row["old_api_set_latest_first_match"], false);
+    }
+
     #[cfg(unix)]
     #[test]
     fn work_copy_is_private_and_does_not_remove_existing_paths() {
