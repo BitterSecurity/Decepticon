@@ -6,7 +6,7 @@ Provider API keys are configured in .env / docker-compose.yml.
 Architecture:
     LLMFactory(proxy, mapping)
       → get_model("recon")  → ChatOpenAI(model="anthropic/claude-haiku-4-5")
-      → get_fallback_models("recon") → [ChatOpenAI(model="openai/gpt-5-nano")]
+      → get_fallback_models("recon") → [ChatOpenAI(model="openai/gpt-6-luna")]
                                          ↓
                         LiteLLM proxy → Anthropic/OpenAI/Google/etc.
 
