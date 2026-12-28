@@ -74,7 +74,7 @@ function Resolve-Version {
     Write-Info 'Fetching latest version...'
     try {
         $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" `
-            -Headers @{ 'User-Agent' = 'decepticon-installer' }
+            -Headers @{ 'User-Agent' = 'decepticon-installer' } -UseBasicParsing
         return ($rel.tag_name -replace '^v', '')
     } catch {
         Write-Err 'Could not resolve a release version automatically.'
@@ -115,7 +115,7 @@ function Assert-AssetSignature {
     $bundle = Join-Path $env:TEMP "$Name.bundle"
     $found = $true
     try {
-        Invoke-WebRequest -Uri $bundleUrl -OutFile $bundle
+        Invoke-WebRequest -UseBasicParsing -Uri $bundleUrl -OutFile $bundle
     } catch {
         $found = $false
     }
@@ -169,7 +169,13 @@ function Assert-Sha256 {
         }
         exit 1
     }
-    $actual = Get-Sha256 $Path
+    try {
+        $actual = Get-Sha256 $Path
+    } catch {
+        Write-Err "Could not hash $Label for SHA-256 verification: $($_.Exception.Message)"
+        Write-Err 'If security software is still scanning the file, re-run after the scan finishes.'
+        exit 1
+    }
     if ($actual -ne $Expected.ToLower()) {
         Write-Err "Checksum mismatch for $Label - possible tampering or partial download."
         Write-Err "  expected: $Expected"
@@ -198,13 +204,22 @@ function Install-LauncherBinary {
     $committed = $false
     Write-Info "Downloading launcher binary ($binaryName)..."
     try {
-        Invoke-WebRequest -Uri "$ReleaseBase/v$Version/$binaryName" -OutFile $stage
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "$ReleaseBase/v$Version/$binaryName" -OutFile $stage
+        } catch {
+            throw [System.InvalidOperationException]::new("Failed to download $binaryName for v${Version}: $($_.Exception.Message)")
+        }
         if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
-            Invoke-WebRequest -Uri "$ReleaseBase/v$Version/checksums.txt" -OutFile $sumsPath
+            $sumsUrl = "$ReleaseBase/v$Version/checksums.txt"
+            try {
+                Invoke-WebRequest -UseBasicParsing -Uri $sumsUrl -OutFile $sumsPath
+            } catch {
+                throw [System.InvalidOperationException]::new("Failed to download checksums.txt for v${Version}: $($_.Exception.Message) (url: $sumsUrl). Check network or proxy access to GitHub and re-run; verification stays enabled.")
+            }
             Assert-AssetSignature 'checksums.txt' $sumsPath $Version
             $expected = $null
-            foreach ($line in Get-Content $sumsPath) {
-                $p = $line -split '\s+', 2 | Where-Object { $_ }
+            foreach ($line in Get-Content -LiteralPath $sumsPath) {
+                $p = @($line -split '\s+', 2 | Where-Object { $_ })
                 if ($p.Count -eq 2 -and $p[1].Trim() -eq $binaryName) { $expected = $p[0].Trim() }
             }
             Assert-Sha256 $stage $expected $binaryName
@@ -276,24 +291,27 @@ function Main {
     # ── Config files (pinned to the release tag) ─────────────────────
     $rawBase = "https://raw.githubusercontent.com/$Repo/v$version"
     Write-Info 'Downloading configuration files...'
-    Invoke-WebRequest -Uri "$rawBase/docker-compose.yml" -OutFile (Join-Path $installDir 'docker-compose.yml')
-    Invoke-WebRequest -Uri "$rawBase/.env.example"       -OutFile (Join-Path $installDir '.env.example')
-    Invoke-WebRequest -Uri "$rawBase/config/litellm.yaml" -OutFile (Join-Path $installDir 'config\litellm.yaml')
+    Invoke-WebRequest -UseBasicParsing -Uri "$rawBase/docker-compose.yml" -OutFile (Join-Path $installDir 'docker-compose.yml')
+    Invoke-WebRequest -UseBasicParsing -Uri "$rawBase/.env.example"       -OutFile (Join-Path $installDir '.env.example')
+    Invoke-WebRequest -UseBasicParsing -Uri "$rawBase/config/litellm.yaml" -OutFile (Join-Path $installDir 'config\litellm.yaml')
 
     # Verify config files against the release-pinned manifest.
     if ($env:DECEPTICON_SKIP_VERIFY -ne '1') {
         $manifestPath = Join-Path $installDir '.config-checksums.txt'
+        $manifestUrl = "$ReleaseBase/v$version/config-checksums.txt"
         try {
-            Invoke-WebRequest -Uri "$ReleaseBase/v$version/config-checksums.txt" -OutFile $manifestPath
-            Assert-AssetSignature 'config-checksums.txt' $manifestPath $version
+            Invoke-WebRequest -UseBasicParsing -Uri $manifestUrl -OutFile $manifestPath
         } catch {
             Write-Err "Failed to download config-checksums.txt for v$version (pre-1.0.27 release?)."
+            Write-Err "  url: $manifestUrl"
+            Write-Err "  reason: $($_.Exception.Message)"
             Write-Err 'Install a newer release or set DECEPTICON_SKIP_VERIFY=1 to opt out.'
             exit 1
         }
+        Assert-AssetSignature 'config-checksums.txt' $manifestPath $version
         Write-Info 'Verifying configuration files against release manifest...'
-        foreach ($line in Get-Content $manifestPath) {
-            $parts = $line -split '\s+', 2 | Where-Object { $_ }
+        foreach ($line in Get-Content -LiteralPath $manifestPath) {
+            $parts = @($line -split '\s+', 2 | Where-Object { $_ })
             if ($parts.Count -ne 2) { continue }
             $target = Join-Path $installDir ($parts[1].Trim())
             if (Test-Path $target) { Assert-Sha256 $target $parts[0].Trim() $parts[1].Trim() }
@@ -303,7 +321,12 @@ function Main {
     Write-Success 'Configuration files downloaded.'
 
     # ── Launcher binary ──────────────────────────────────────────────
-    Install-LauncherBinary $version $arch $installDir $binDir
+    try {
+        Install-LauncherBinary $version $arch $installDir $binDir
+    } catch {
+        Write-Err $_.Exception.Message
+        exit 1
+    }
 
     # ── PATH (user scope) ────────────────────────────────────────────
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
