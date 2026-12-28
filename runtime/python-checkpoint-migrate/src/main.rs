@@ -69,6 +69,8 @@ enum PickleValue {
     Set(BTreeSet<HashableValue>),
     FrozenSet(BTreeSet<HashableValue>),
     Dict(BTreeMap<HashableValue, PickleValue>),
+    Item(BTreeMap<HashableValue, PickleValue>),
+    UnbuiltItem(usize),
     Global(String, String),
 }
 
@@ -1348,10 +1350,75 @@ fn refuse_unmapped_files(source: &Path) -> io::Result<()> {
     }
     for name in AUXILIARY_FILES {
         let value = load_pickle(&source.join(name))?;
+        if *name == "store.pckl"
+            && !matches!(&value, PickleValue::Dict(entries) if entries.is_empty())
+        {
+            validate_store_items(&value)?;
+        }
         if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
             return Err(decode_error(format!(
                 "{name} contains unmapped data; migration refused before target writes"
             )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_store_items(value: &PickleValue) -> io::Result<()> {
+    let namespaces = pickle_dict(value).ok_or_else(|| decode_error("store.pckl is not a dict"))?;
+    for (namespace, items) in namespaces {
+        let string_tuple = matches!(namespace, HashableValue::Tuple(parts)
+            if parts.iter().all(|part| matches!(part, HashableValue::String(_))));
+        if !string_tuple {
+            return Err(decode_error("store.pckl namespace is not a string tuple"));
+        }
+        let items = pickle_dict(items)
+            .ok_or_else(|| decode_error("store.pckl namespace value is not a dict"))?;
+        for (key, item) in items {
+            let HashableValue::String(key) = key else {
+                return Err(decode_error("store.pckl item key is not a string"));
+            };
+            let PickleValue::Item(fields) = item else {
+                return Err(decode_error("store.pckl record is not an Item"));
+            };
+            const FIELDS: [&str; 5] = ["value", "key", "namespace", "created_at", "updated_at"];
+            let published_fields = fields.len() == FIELDS.len()
+                && fields.keys().all(|field| {
+                    matches!(field, HashableValue::String(name)
+                    if FIELDS.contains(&name.as_str()))
+                });
+            if !published_fields {
+                return Err(decode_error(
+                    "store.pckl Item slots are not the published five fields",
+                ));
+            }
+            let matching_key = matches!(dict_get(fields, "key"), Some(PickleValue::String(item_key))
+                if item_key == key);
+            if !matching_key {
+                return Err(decode_error("store.pckl Item key differs from map key"));
+            }
+            let item_namespace = dict_get(fields, "namespace")
+                .ok_or_else(|| decode_error("store.pckl Item namespace is missing"))?;
+            if pickle_hashable(item_namespace.clone()).ok().as_ref() != Some(namespace) {
+                return Err(decode_error(
+                    "store.pckl Item namespace differs from map namespace",
+                ));
+            }
+            let item_value = dict_get(fields, "value");
+            if !matches!(item_value, Some(PickleValue::Dict(_)))
+                || !item_value.is_some_and(plain_json_pickle)
+            {
+                return Err(decode_error("store.pckl Item value is not a JSON object"));
+            }
+            for timestamp in ["created_at", "updated_at"] {
+                let valid_timestamp = matches!(dict_get(fields, timestamp),
+                    Some(PickleValue::String(text)) if quantum_agent_api::crons::parse_iso(text).is_some());
+                if !valid_timestamp {
+                    return Err(decode_error(format!(
+                        "store.pckl Item {timestamp} is not an ISO timestamp"
+                    )));
+                }
+            }
         }
     }
     Ok(())
@@ -2120,7 +2187,7 @@ impl<'a> PickleReader<'a> {
                     self.stack.push(reduce_global(callable, args)?);
                 }
                 b'\x81' => {
-                    let _args = self.pop()?;
+                    let args = self.pop()?;
                     let class = self.pop()?;
                     // UUID objects are memoized before BUILD. Keep each
                     // unfinished instance distinct so a later BINGET sees
@@ -2129,6 +2196,14 @@ impl<'a> PickleReader<'a> {
                         PickleValue::Global(module, name) if module == "uuid" && name == "UUID" => {
                             PickleValue::Global("__newobj_uuid__".into(), self.i.to_string())
                         }
+                        PickleValue::Global(module, name)
+                            if module == "langgraph.store.base" && name == "Item" =>
+                        {
+                            if !matches!(&args, PickleValue::Tuple(parts) if parts.is_empty()) {
+                                return Err("Item NEWOBJ arguments are not empty".into());
+                            }
+                            PickleValue::UnbuiltItem(self.i)
+                        }
                         other => other,
                     };
                     self.stack.push(instance);
@@ -2136,8 +2211,9 @@ impl<'a> PickleReader<'a> {
                 b'b' => {
                     let state = self.pop()?;
                     let inst = self.pop()?;
-                    let built = apply_build(inst.clone(), state);
+                    let built = apply_build(inst.clone(), state)?;
                     if matches!(&inst, PickleValue::Global(module, _) if module == "__newobj_uuid__")
+                        || matches!(&inst, PickleValue::UnbuiltItem(_))
                     {
                         for memoized in self.memo.values_mut() {
                             if *memoized == inst {
@@ -2411,12 +2487,23 @@ fn reduce_global(callable: PickleValue, args: PickleValue) -> Result<PickleValue
     }
 }
 
-fn apply_build(inst: PickleValue, state: PickleValue) -> PickleValue {
+fn apply_build(inst: PickleValue, state: PickleValue) -> Result<PickleValue, String> {
+    if matches!(inst, PickleValue::UnbuiltItem(_)) {
+        return match state {
+            PickleValue::Tuple(parts) => match parts.as_slice() {
+                [PickleValue::None, PickleValue::Dict(fields)] => {
+                    Ok(PickleValue::Item(fields.clone()))
+                }
+                _ => Err("Item BUILD is not a two-part slot state".into()),
+            },
+            _ => Err("Item BUILD is not a slot state".into()),
+        };
+    }
     match state {
-        PickleValue::None => inst,
-        PickleValue::Dict(_) => state,
+        PickleValue::None => Ok(inst),
+        PickleValue::Dict(_) => Ok(state),
         PickleValue::Tuple(parts) if !parts.is_empty() => apply_build(inst, parts[0].clone()),
-        other => other,
+        other => Ok(other),
     }
 }
 
@@ -2533,6 +2620,8 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
         PickleValue::Global(module, name) => {
             return Err(decode_error(format!("unresolved global {module}.{name}")));
         }
+        PickleValue::Item(_) => return Err(decode_error("store Item outside store preflight")),
+        PickleValue::UnbuiltItem(_) => return Err(decode_error("unbuilt store Item")),
         PickleValue::F64(number) => json!(*number),
         PickleValue::Bytes(bytes) => Value::String(python_bytes_repr(bytes)),
         PickleValue::String(text) => Value::String(text.clone()),
@@ -3436,8 +3525,8 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 mod tests {
     use super::{
         HashableValue, OPS, PickleValue, SourceFile, V2_2_2_DEFAULT_GRAPH_IDS,
-        assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, pickle_int, unpickle,
-        v2_2_2_default_assistant_id,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, jsonable, pickle_int,
+        unpickle, v2_2_2_default_assistant_id,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
@@ -3446,6 +3535,38 @@ mod tests {
 
     fn field(name: &str, value: PickleValue) -> (HashableValue, PickleValue) {
         (HashableValue::String(name.to_owned()), value)
+    }
+
+    #[test]
+    fn official_v222_item_slot_state_keeps_all_fields() {
+        let source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
+        assert_eq!(
+            hex(&Sha256::digest(source)),
+            "c1128e811bcdf75468589aede3fe960fdb06d05da891acdf2fc354e89399ea5e"
+        );
+        let PickleValue::Dict(namespaces) = unpickle(source).unwrap() else {
+            panic!("store is not a namespace map");
+        };
+        let item = namespaces
+            .values()
+            .next()
+            .and_then(|v| match v {
+                PickleValue::Dict(items) => items.values().next(),
+                _ => None,
+            })
+            .expect("official writer item");
+        let PickleValue::Item(fields) = item else {
+            panic!("Item BUILD must retain the source class and slot fields");
+        };
+        let field = |name| jsonable(super::dict_get(fields, name).unwrap()).unwrap();
+        assert_eq!(field("namespace"), serde_json::json!(["qa", "profile"]));
+        assert_eq!(field("key"), "user-defined");
+        assert_eq!(
+            field("value"),
+            serde_json::json!({"role": "analyst", "active": true})
+        );
+        assert_eq!(field("created_at"), "2026-12-27T17:44:05.869648+00:00");
+        assert_eq!(field("updated_at"), "2026-12-27T17:44:05.869652+00:00");
     }
 
     fn version_row(id: &str, version: i64, name: &str, timestamp: &str) -> PickleValue {
