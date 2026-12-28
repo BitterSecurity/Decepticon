@@ -99,5 +99,6 @@ and previous-production WorkV1
 checkpoint continuation remain unverified. Issue #2044 records that the only
 retained paused old-pin checkpoint came from a test-injected StateGraph, not
 the production WorkV1Builder. The old pin stays unsupported. Quantum Agent
-issue #56 leaves dev-state import errors and absolute ordinals unqualified as
-a backup or Decepticon #2034 migration path.
+issue #56 was fixed in upstream PR #57 after this pinned revision. This
+consumer still pins #55, so its dev-state path is not qualified as a backup or
+as the Decepticon #2034 migration path.
