@@ -1,0 +1,1744 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>DECEPTICON Twin — Mock Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+:root{
+  /* DECEPTICON Twin signature theme: fixed dark-neon palette (deep indigo-black
+     surfaces, neon magenta primary, electric violet accent, cyan secondary) —
+     deliberately unlike the ARTEX Twin's light zinc console, in both OS modes. */
+  --bg:#07060e; --panel:#0f0d1d; --panel2:#171331; --panel3:#282058;
+  --border:#2e2766; --border-soft:#1e1947;
+  --text:#f4f1ff; --muted:#a79fe0; --faint:#7c74b8;
+  --primary:#d61c9e; --primary-text:#ffffff;
+  --accent:#b18cff; --accent-strong:#8b5cf6; --accent-soft:rgba(177,140,255,.14);
+  --blue:#22d3ee; --blue-soft:rgba(34,211,238,.12);
+  --ok:#2ee6a8; --ok-soft:rgba(46,230,168,.12);
+  --warn:#ffc94d; --warn-soft:rgba(255,201,77,.12); --orange:#ff7a45;
+  --bad:#ff4d6d; --bad-soft:rgba(255,77,109,.13);
+  --bubble:#171331; --bubble-user:linear-gradient(135deg,#d61c9e,#7c3aed); --bubble-user-text:#ffffff;
+  --shadow:0 1px 3px rgba(0,0,0,.55);
+  --radius:12px;
+  --font:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.45;padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))}
+button,select{min-height:36px}
+button,[role="button"],select,summary,input:not([type="checkbox"]),textarea{font-family:inherit}
+.mono{font-family:var(--mono)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--panel3);border-radius:6px}
+::-webkit-scrollbar-track{background:transparent}
+a{color:var(--accent)}
+
+/* ---------- simulation banner (the one deliberate deviation) ---------- */
+.sim-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#160a2e;color:#f0a6e8;border-bottom:1px solid #d61c9e;padding:7px 16px;font-size:12px;font-weight:600;letter-spacing:.03em}
+.sim-banner .dot{width:8px;height:8px;border-radius:50%;background:#ff3fd4;box-shadow:0 0 8px #ff3fd4;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){ .sim-banner .dot{animation:none} *{transition:none!important} }
+.sim-banner .spacer{flex:1}
+.sim-banner .tag{font-family:var(--mono);font-weight:500;letter-spacing:0;opacity:.85}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:calc(100vh - 33px)}
+.app.side-hidden{grid-template-columns:1fr}
+.app.side-hidden .sidebar{display:none}
+.sidebar{background:var(--panel);border-right:1px solid var(--border-soft);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;z-index:40}
+.brand{display:flex;align-items:center;gap:9px;padding:15px 16px 10px}
+.brand h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.01em;display:flex;align-items:center;gap:7px}
+.twin-chip{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:1px 6px}
+.nav{padding:2px 10px 14px;flex:1}
+.nav-group-label{font-size:12px;color:var(--faint);padding:13px 8px 5px}
+.nav-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--muted);border-radius:8px;padding:7px 9px;min-height:36px;cursor:pointer;font-size:13.5px}
+.nav-item svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.nav-item:hover{background:var(--panel2)}
+.nav-item.active{background:var(--panel2);color:var(--text);font-weight:600}
+.nav-item.active svg{color:var(--text)}
+.nav-badge{margin-left:auto;background:var(--orange);color:#fff;font-size:10.5px;font-weight:700;border-radius:99px;min-width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+.nav-badge.violet{background:var(--accent-strong);color:#fff}
+.side-foot{border-top:1px solid var(--border-soft);padding:11px 14px;display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:600}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--panel2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:var(--muted);flex:none}
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;gap:12px;padding:9px 18px;border-bottom:1px solid var(--border-soft);background:var(--panel);position:sticky;top:0;z-index:30}
+.icon-btn{background:none;border:0;width:38px;height:38px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted)}
+.icon-btn:hover{background:var(--panel2);color:var(--text)}
+.icon-btn svg{width:18px;height:18px}
+.searchbox{display:flex;align-items:center;gap:8px;background:var(--panel2);border-radius:8px;padding:0 10px;height:36px;min-width:0;flex:0 1 330px}
+.searchbox svg{width:15px;height:15px;color:var(--faint);flex:none}
+.searchbox input{border:0;background:none;outline:none;font-size:13px;color:var(--text);width:100%;min-height:34px}
+.searchbox .kbd{font-family:var(--mono);font-size:10.5px;color:var(--faint);border:1px solid var(--border);border-radius:5px;padding:1px 5px;background:var(--panel)}
+.content{padding:18px 22px 44px;max-width:1500px;width:100%;margin:0 auto}
+.view{display:none}
+.view.active{display:block}
+.backdrop{display:none}
+.hamburger{display:none}
+
+/* ---------- generic ---------- */
+.btn{display:inline-flex;align-items:center;gap:7px;justify-content:center;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;min-height:36px;box-shadow:var(--shadow)}
+.btn:hover{background:var(--panel2)}
+.btn svg{width:15px;height:15px}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-text)}
+.btn.primary:hover{opacity:.88;background:var(--primary)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#04150d}
+.btn.danger{color:var(--bad)}
+.btn.small{min-height:32px;padding:5px 11px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;border-radius:99px;padding:3px 10px;background:var(--panel2);color:var(--muted);border:1px solid var(--border-soft);white-space:nowrap}
+.chip b{color:var(--text)}
+.chip.blue{background:var(--blue-soft);color:var(--blue);border-color:transparent;font-weight:600}
+.chip.blue .dotb{width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.chip.green{background:var(--ok-soft);color:var(--ok);border-color:transparent;font-weight:600}
+.chip.amber{background:var(--warn-soft);color:var(--warn);border-color:transparent;font-weight:600}
+.chip.violet{background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:600}
+.chip.orange{background:rgba(255,122,69,.13);color:var(--orange);border-color:transparent;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 4px;font-size:14.5px;font-weight:600}
+.hint{color:var(--muted);font-size:12.5px}
+.grid{display:grid;gap:14px}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.tile{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow)}
+.tile .k{font-size:12px;color:var(--muted);font-weight:500;display:flex;gap:7px;align-items:center}
+.tile .k svg{width:14px;height:14px}
+.tile .v{font-size:26px;font-weight:700;margin-top:4px;font-family:var(--mono);letter-spacing:-.01em}
+.tile .d{font-size:12px;color:var(--muted);margin-top:2px}
+.empty{border:1.5px dashed var(--border);border-radius:var(--radius);padding:26px;text-align:center;color:var(--muted);font-size:13px}
+.empty strong{color:var(--text);display:block;font-size:14px;margin-bottom:4px}
+input[type="text"],textarea,select{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 11px;font-size:13.5px;width:100%;box-shadow:var(--shadow)}
+textarea{resize:vertical;min-height:64px}
+label.flabel{display:block;font-size:12.5px;font-weight:500;color:var(--text);margin:0 0 5px}
+.field{margin-bottom:13px}
+table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+table.tbl th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;padding:8px 10px;border-bottom:1px solid var(--border)}
+table.tbl td{padding:9px 10px;border-bottom:1px solid var(--border-soft);vertical-align:top}
+.sev{font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;text-transform:capitalize}
+.sev.critical,.sev.high{background:var(--bad-soft);color:var(--bad)}
+.sev.medium{background:var(--warn-soft);color:var(--warn)}
+.sev.low{background:var(--blue-soft);color:var(--blue)}
+.sev.info{background:var(--panel2);color:var(--muted)}
+
+/* ---------- page heads ---------- */
+.page-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.page-head h2{font-size:20px;margin:0;font-weight:700}
+.page-head .sub{color:var(--muted);font-size:13.5px;margin-top:2px}
+
+/* ---------- task header ---------- */
+.task-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.task-head .title-row{display:flex;align-items:center;gap:8px;flex:1;min-width:220px}
+.task-head h3{font-size:16.5px;margin:0;font-weight:700}
+.task-head .objective{color:var(--muted);font-size:13px;margin:5px 0 0 40px}
+.task-head .chips{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-left:auto}
+
+/* ---------- player strip ---------- */
+.player{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;display:flex;flex-direction:column;gap:10px;margin-top:14px;box-shadow:var(--shadow)}
+.player-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.player .clock{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.player .clock b{color:var(--text);font-size:14px}
+.progress{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;flex:1;min-width:110px}
+.progress > div{height:100%;background:var(--primary);border-radius:99px;transition:width .3s}
+.seg{display:inline-flex;background:var(--panel2);border-radius:8px;padding:3px;gap:2px}
+.seg button{background:none;border:0;color:var(--muted);border-radius:6px;padding:4px 11px;min-height:30px;font-size:12.5px;font-weight:500;cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow)}
+.phase-track{display:flex;gap:5px;flex-wrap:wrap}
+.phase-pill{font-size:11.5px;font-weight:500;padding:3.5px 10px;border-radius:99px;background:var(--panel2);color:var(--faint)}
+.phase-pill.done{color:var(--ok);background:var(--ok-soft)}
+.phase-pill.now{color:var(--blue);background:var(--blue-soft)}
+
+/* ---------- tabs (segmented, as in the real console) ---------- */
+.tabs{display:inline-flex;background:var(--panel2);border-radius:10px;padding:4px;gap:2px;margin:16px 0 14px;flex-wrap:wrap;max-width:100%}
+.tab{background:none;border:0;color:var(--muted);font-size:13px;font-weight:500;padding:6px 12px;min-height:34px;cursor:pointer;border-radius:7px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.tab:hover{color:var(--text)}
+.tab.on{background:var(--panel);color:var(--text);font-weight:600;box-shadow:var(--shadow)}
+.tab .obadge{background:var(--orange);color:#fff;font-size:10px;font-weight:700;border-radius:99px;min-width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
+
+/* ---------- sessions layout ---------- */
+.sessions-grid{display:grid;grid-template-columns:332px minmax(0,1fr);gap:14px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.panel-head{padding:13px 15px 9px;font-size:13px;font-weight:600}
+.sess-sec{padding:4px 10px 10px}
+.sess-label{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);padding:8px 6px 4px}
+.sess-label svg{width:14px;height:14px}
+.sess-label .new{margin-left:auto;font-size:12px;color:var(--muted);background:none;border:0;cursor:pointer;min-height:30px;padding:2px 6px;border-radius:6px}
+.sess-label .new:hover{background:var(--panel2);color:var(--text)}
+.sess-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:7px 9px;min-height:36px;cursor:pointer;font-size:13.5px;color:var(--text)}
+.sess-row:hover{background:var(--panel2)}
+.sess-row.sel{background:var(--panel2);font-weight:600}
+.sess-row .num{font-family:var(--mono);font-size:11.5px;color:var(--faint);flex:none;width:26px}
+.sess-row .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.live-badge{background:var(--blue-soft);color:var(--blue);font-size:10.5px;font-weight:600;border-radius:99px;padding:1.5px 7px;flex:none}
+.mod-badge{background:var(--accent-soft);color:var(--accent);font-size:10.5px;font-weight:600;border-radius:99px;padding:1.5px 7px;flex:none}
+.st-ic{width:17px;height:17px;flex:none;display:inline-flex}
+.st-ic svg{width:17px;height:17px}
+.tok-stats{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted);padding:0 15px 10px;flex-wrap:wrap}
+.tok-stats .tv{background:var(--panel2);border-radius:6px;padding:1px 7px;font-family:var(--mono);font-weight:600;font-size:12px;color:var(--text)}
+
+/* ---------- chat / feed pane ---------- */
+.pane-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border-soft);flex-wrap:wrap}
+.pane-head .ttl{font-size:14.5px;font-weight:700}
+.pane-head .right{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px}
+.pane-head .right svg{width:14px;height:14px;vertical-align:-2px}
+.chat-list{display:flex;flex-direction:column;gap:13px;max-height:560px;overflow-y:auto;padding:16px}
+.bubble-wrap{display:flex;flex-direction:column}
+.bubble-wrap.agent{align-items:stretch}
+.bubble-wrap.user{align-items:flex-end}
+.bubble-wrap .ts{font-size:11px;color:var(--faint);margin-top:4px;font-family:var(--mono)}
+.bubble-wrap.agent .ts{align-self:flex-end}
+.bubble{border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.55}
+.bubble.agent{background:var(--bubble);color:var(--text)}
+.bubble.user{background:var(--bubble-user);color:var(--bubble-user-text);max-width:72%}
+.bubble.module{background:var(--accent-soft);border:1px solid var(--accent)}
+.bubble .who{font-size:11px;font-weight:700;margin-bottom:3px;display:flex;gap:6px;align-items:center;color:var(--accent)}
+.composer{margin:0 12px 12px;background:var(--panel2);border-radius:12px;padding:10px 12px 8px}
+.composer input{border:0;background:none;outline:none;width:100%;font-size:13.5px;color:var(--text);min-height:30px;padding:2px 2px 8px;box-shadow:none}
+.composer .crow{display:flex;align-items:center;justify-content:space-between}
+.composer .crow svg{width:16px;height:16px;color:var(--faint)}
+.send-btn{width:32px;height:32px;border-radius:8px;background:var(--primary);color:var(--primary-text);border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.send-btn svg{width:15px;height:15px;color:var(--primary-text)}
+.feed{max-height:560px;overflow-y:auto;padding:8px 14px}
+.ev{display:flex;gap:11px;padding:10px 4px;border-bottom:1px solid var(--border-soft)}
+.ev:last-child{border-bottom:0}
+.ev .t{font-family:var(--mono);font-size:11px;color:var(--faint);width:52px;flex:none;padding-top:2px}
+.ev .ic{width:26px;height:26px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--panel2)}
+.ev .ic svg{width:14px;height:14px}
+.ev .body{min-width:0;flex:1}
+.ev .head{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:12px}
+.ev .actor{font-weight:600;font-size:12.5px}
+.ev .kind{color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.ev .text{font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}
+.ev.from-module{background:var(--accent-soft);border-radius:8px;margin:2px 0;padding-left:9px}
+.ev pre{font-family:var(--mono);font-size:11.5px;background:var(--panel2);border:1px solid var(--border-soft);border-radius:7px;padding:9px 11px;margin:7px 0 2px;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+.approval-card{border:1.5px solid var(--orange);background:rgba(255,122,69,.09);border-radius:10px;padding:12px 13px;margin-top:8px}
+.approval-card h5{margin:0 0 4px;font-size:13px;color:var(--orange)}
+.approval-card p{margin:0 0 10px;font-size:13px}
+.approval-card .row{display:flex;gap:8px;flex-wrap:wrap}
+.module-panel{border:1.5px solid var(--accent);background:var(--accent-soft);border-radius:var(--radius);padding:13px 15px;margin-bottom:14px}
+.module-panel h4{margin:0 0 4px;font-size:13.5px;color:var(--accent)}
+.module-panel p{margin:0;font-size:12.5px;color:var(--muted)}
+.module-panel .live{margin-top:8px;font-size:12.5px;font-family:var(--mono)}
+
+/* ---------- agents ---------- */
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.agent-card{border:1px solid var(--border);border-radius:var(--radius);padding:15px 16px;background:var(--panel)}
+.agent-card .ah{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.agent-card .ah svg{width:16px;height:16px;color:var(--muted)}
+.agent-card .an{font-weight:700;font-size:14.5px}
+.agent-card .ak{color:var(--muted);font-size:12.5px;font-family:var(--mono)}
+.agent-card .pill{font-size:11px;background:var(--panel2);border-radius:99px;padding:2px 9px;color:var(--muted);font-weight:500}
+.agent-card .pill.violet{background:var(--accent-soft);color:var(--accent)}
+.agent-card .ad{color:var(--muted);font-size:13px;margin:9px 0 12px;line-height:1.5}
+.agent-card .counts{display:flex;gap:6px;flex-wrap:wrap}
+.agent-card .counts span{font-size:11.5px;border:1px solid var(--border);border-radius:6px;padding:2.5px 8px;color:var(--muted);background:var(--panel)}
+
+/* ---------- modules ---------- */
+.switch{position:relative;width:48px;height:28px;flex:none;background:none;border:0;cursor:pointer;padding:6px 0;min-height:40px}
+.switch .track{position:absolute;left:0;top:50%;transform:translateY(-50%);width:48px;height:26px;border-radius:99px;background:var(--panel3);transition:background .15s}
+.switch .knob{position:absolute;top:50%;left:3px;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.switch[aria-checked="true"] .track{background:var(--primary)}
+.switch[aria-checked="true"] .knob{left:25px}
+.module-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.module-card.off{opacity:.6}
+.module-card .mhead{display:flex;gap:12px;align-items:flex-start}
+.module-card .mhead .grow{flex:1;min-width:0}
+.module-card h3{margin:0;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.module-card .desc{color:var(--muted);font-size:13px;margin:5px 0 0}
+.effects{margin:11px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.effects li{display:flex;gap:8px;font-size:12.5px;background:var(--panel2);border-radius:7px;padding:7px 10px;align-items:flex-start}
+.effects li .n{font-family:var(--mono);color:var(--faint);flex:none}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.effect-row{display:grid;grid-template-columns:150px 1fr;gap:9px;margin-bottom:9px}
+.compare-table{width:100%;border-collapse:collapse;font-size:13px}
+.compare-table th,.compare-table td{padding:8px 10px;border-bottom:1px solid var(--border-soft);text-align:left}
+.compare-table th{color:var(--muted);font-weight:500;font-size:12px}
+.delta-up{color:var(--accent);font-weight:700}
+.logstream{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--border-soft);border-radius:var(--radius);padding:14px;max-height:560px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.logstream .lm{color:var(--accent)}
+.traffic-item{border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:var(--panel);overflow:hidden}
+.traffic-item summary{cursor:pointer;padding:10px 12px;display:flex;gap:9px;align-items:center;font-family:var(--mono);font-size:12.5px;min-height:40px;flex-wrap:wrap}
+.traffic-item .detail{padding:0 12px 12px}
+.traffic-item pre{font-family:var(--mono);font-size:11.5px;background:var(--panel2);border-radius:7px;padding:9px 11px;overflow-x:auto;white-space:pre-wrap;color:var(--muted);margin:6px 0}
+.method{font-weight:700;font-size:11px;border-radius:5px;padding:2px 7px;background:var(--blue-soft);color:var(--blue)}
+.method.post{background:var(--warn-soft);color:var(--warn)}
+.status-code{font-weight:700}
+.status-code.s2{color:var(--ok)} .status-code.s4{color:var(--warn)} .status-code.s5{color:var(--bad)}
+/* ---------- red team critic / cross-examiner ---------- */
+.critic-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;align-items:start}
+@media (max-width:900px){ .critic-grid{grid-template-columns:1fr} }
+.critic-input{min-height:220px;font-family:var(--mono);font-size:12.5px;line-height:1.6}
+.signal-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.q-card{border:1px solid var(--border);border-radius:10px;padding:13px 14px;margin-bottom:10px;background:var(--panel)}
+.q-card .qhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.q-card .qnum{font-family:var(--mono);font-size:11px;font-weight:700;background:var(--primary);color:var(--primary-text);border-radius:6px;padding:2px 7px}
+.q-card .qtext{font-size:13.5px;font-weight:600;line-height:1.5}
+.q-card .qwhy{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.5}
+.q-card textarea{min-height:58px;margin-top:9px;font-size:13px}
+.q-card .qstatus{font-size:11.5px;font-weight:600;margin-top:6px}
+.toggle-row{display:flex;gap:14px;align-items:flex-start;border:1.5px solid var(--accent);background:var(--accent-soft);border-radius:var(--radius);padding:14px 16px;margin:14px 0}
+.toggle-row h4{margin:0;font-size:14px}
+.toggle-row p{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.55}
+.plan-step{display:flex;gap:12px;border:1px solid var(--border);border-radius:10px;padding:12px 13px;margin-bottom:9px;background:var(--panel)}
+.plan-step.held{border-color:var(--warn);background:var(--warn-soft);opacity:.92}
+.plan-step .step-n{width:30px;height:30px;border-radius:50%;background:var(--primary);color:var(--primary-text);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12.5px;font-weight:700;flex:none}
+.plan-step.held .step-n{background:var(--warn);color:#fff}
+.plan-step .cmd{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--border-soft);border-radius:7px;padding:8px 10px;margin-top:7px;overflow-wrap:anywhere;line-height:1.6}
+.plan-step .trace{font-size:12px;color:var(--muted);margin-top:7px;line-height:1.5}
+.plan-step .trace b{color:var(--text)}
+.modal-wrap{position:fixed;inset:0;background:rgba(4,6,10,.5);display:none;align-items:center;justify-content:center;z-index:80;padding:18px}
+.modal-wrap.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:14px;max-width:520px;width:100%;padding:22px;max-height:88vh;overflow-y:auto}
+.modal h3{margin:0 0 4px;font-size:17px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 18px);background:var(--primary);color:var(--primary-text);border-radius:9px;padding:10px 16px;font-size:13px;font-weight:500;z-index:90;display:none;box-shadow:0 8px 28px rgba(0,0,0,.3);max-width:92vw;text-align:center}
+.toast.show{display:block}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){ .sessions-grid{grid-template-columns:290px minmax(0,1fr)} }
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .sidebar.open{display:flex;position:fixed;left:0;top:0;width:264px;box-shadow:0 0 44px rgba(0,0,0,.35)}
+  .backdrop.show{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:35}
+  .hamburger{display:inline-flex}
+  #sideToggle{display:none}
+  .content{padding:14px 13px 36px}
+  .topbar{padding:8px 12px;gap:8px}
+  .searchbox{flex:1;min-width:0}
+}
+.sessions-grid > *{min-width:0}
+@media (max-width:760px){
+  .sessions-grid{grid-template-columns:minmax(0,1fr)}
+  .form-grid{grid-template-columns:1fr}
+  .effect-row{grid-template-columns:1fr}
+  .bubble.user{max-width:88%}
+  .task-head .objective{margin-left:0}
+}
+</style>
+</head>
+<body>
+
+<div class="sim-banner" role="note">
+  <span class="dot" aria-hidden="true"></span>
+  <span>SIMULATION — DECEPTICON TWIN</span>
+  <span class="tag">No live systems · no real tools run · every event is scripted</span>
+  <span class="spacer"></span>
+  <span class="tag">Wind-tunnel build v0.2 · Decepticon Twin</span>
+</div>
+
+<div class="app">
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- ============ SIDEBAR (mirrors the real console) ============ -->
+  <aside class="sidebar" id="sidebar" aria-label="Console navigation">
+    <div class="brand">
+      <svg width="27" height="27" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3fd4"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M7 21c-2.8 0-5-2-5-4.5S4.2 12 7 12c5 0 13 9 18 9 2.8 0 5-2 5-4.5S27.8 12 25 12c-5 0-13 9-18 9Z" fill="none" stroke="url(#lg)" stroke-width="2.6" transform="translate(0,-2.5)"/><circle cx="16" cy="13.5" r="2.4" fill="url(#lg)"/></svg>
+      <h1>DECEPTICON <span class="twin-chip">TWIN</span></h1>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <span class="avatar">D</span>
+      <span>DECEPTICON</span>
+      <span style="margin-left:auto;color:var(--faint);font-weight:700">⋮</span>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <div class="topbar">
+      <button class="icon-btn hamburger" id="hamburger" aria-label="Open navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 4v16"/></svg>
+      </button>
+      <button class="icon-btn" id="sideToggle" aria-label="Toggle sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9.5 4v16"/></svg>
+      </button>
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="navSearch" placeholder="Search" aria-label="Search navigation" />
+        <span class="kbd">⌘K</span>
+      </div>
+      <span style="flex:1"></span>
+      <span class="chip amber">● SIMULATION</span>
+      <span class="chip violet" id="activeModulesChip">0 modules armed</span>
+      <span class="avatar" title="operator">D</span>
+    </div>
+
+    <div class="content">
+
+      <!-- ======== DASHBOARD ======== -->
+      <section class="view" id="view-dashboard">
+        <div class="page-head"><div><h2>Dashboard</h2><div class="sub">Fleet view across the simulated LAB-CORP engagement</div></div></div>
+        <div class="grid tiles" id="dashTiles"></div>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:14px">
+          <div class="card">
+            <h3>Scenario events by phase</h3>
+            <p class="hint">Counts from the scripted timeline — module effects included when armed.</p>
+            <div id="phaseChart" style="margin-top:12px"></div>
+          </div>
+          <div class="card">
+            <h3>Latest activity</h3>
+            <p class="hint">Fills in as the scenario plays in Engagement.</p>
+            <div id="dashActivity" style="margin-top:10px"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>How to use this twin</h3>
+          <p class="hint" style="font-size:13px;line-height:1.6">
+            This is a wind tunnel, not the real framework. Decepticon ships as a terminal CLI only — this Twin gives it the console it doesn't ship.
+            Sketch an idea as a <strong style="color:var(--text)">module</strong> (Modules in the sidebar), arm it, then play the scripted LAB-CORP engagement in
+            <strong style="color:var(--text)">Engagement</strong> and watch where its effects land — in the OPPLAN, the tmux sessions, the findings, or an approval gate that stops the run until you decide.
+            Run it once with modules off (Run A) and once with them on (Run B), then read the A/B diff at the bottom of the Engagement view.
+            Bitter Security · Apache-2.0 · Python CLI + Docker Compose (v2.2.2) · ~19.6K GitHub stars.
+          </p>
+        </div>
+      </section>
+
+      <!-- ======== TASKS ======== -->
+      <section class="view" id="view-tasks">
+        <div class="task-head">
+          <div style="flex:1;min-width:240px">
+            <div class="title-row">
+              <button class="icon-btn" id="backBtn" aria-label="Back to dashboard" style="width:32px;height:32px">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              </button>
+              <h3 id="taskName">LAB-CORP lab engagement — OPPLAN 01</h3>
+            </div>
+            <p class="objective" id="taskGoal">Execute OPPLAN 01 against the fictional LAB-CORP lab range — recon, exploitation and post-exploitation under the operator-confirmed RoE.</p>
+          </div>
+          <div class="chips">
+            <span class="chip mono" id="taskTarget">LAB-CORP · lab range</span>
+            <span class="chip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg> <b>LiteLLM · eco</b>&nbsp;profile</span>
+            <span class="chip blue" id="taskStatus"><span class="dotb"></span>Exploring</span>
+            <button class="btn small" id="pauseTopBtn"></button>
+            <button class="btn small" id="newTaskBtnTop">+ New task</button>
+          </div>
+        </div>
+
+        <div class="player" aria-label="Scenario player">
+          <div class="player-row">
+            <button class="btn primary" id="playBtn"></button>
+            <button class="btn" id="stepBtn">Step</button>
+            <button class="btn" id="restartBtn">Restart</button>
+            <span class="seg" role="group" aria-label="Playback speed">
+              <button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+            </span>
+            <span class="clock">T+ <b id="clock">00:00</b> · <span id="evCount">0 / 0 events</span></span>
+            <span style="flex:1"></span>
+            <button class="btn small" id="runBaselineBtn">Run A · baseline (modules off)</button>
+            <button class="btn small" id="runModulesBtn">Run B · with modules</button>
+          </div>
+          <div class="player-row">
+            <div class="progress" aria-hidden="true"><div id="progressFill" style="width:0%"></div></div>
+          </div>
+          <div class="player-row" style="justify-content:space-between">
+            <div class="phase-track" id="phaseTrack"></div>
+            <div id="snapshotChips" style="display:flex;gap:7px;flex-wrap:wrap"></div>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Task detail tabs" id="taskTabs"></div>
+
+        <div id="tab-sessions">
+          <div id="modulePanels"></div>
+          <div class="sessions-grid">
+            <div class="panel">
+              <div class="panel-head">Sessions</div>
+              <div class="tok-stats">Task total · <span>In</span><span class="tv" id="tokIn">0</span><span>Cache</span><span class="tv" id="tokCache">0</span><span>Out</span><span class="tv" id="tokOut">0</span></div>
+              <div id="sessionList"></div>
+              <div style="padding:2px 16px 12px;display:flex;gap:10px;flex-wrap:wrap">
+                <span class="hint">Budget <b class="mono" id="budgetTokens" style="color:var(--text)">0 / 200k tok</b></span>
+                <span class="hint">Noise <b id="noiseLabel" style="color:var(--text)">balanced</b></span>
+              </div>
+            </div>
+            <div class="panel" id="panePanel">
+              <div class="pane-head" id="paneHead"></div>
+              <div id="paneBody"></div>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:14px;padding:14px 16px">
+            <h3 style="margin:0 0 2px;font-size:14.5px;font-weight:600">Run so far</h3>
+            <div id="runStats" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:9px;font-size:13px"></div>
+          </div>
+        </div>
+
+        <div id="tab-overview" style="display:none">
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+            <div class="card"><h3>Objective</h3><p class="hint" id="ovGoal" style="font-size:13.5px;color:var(--text)"></p>
+              <p class="hint">Scope is the fictional LAB-CORP lab range only. Every tool call in this twin is a scripted line — nothing executes, nothing leaves the page.</p>
+              <p class="hint" style="margin-top:8px"><b style="color:var(--text)">Decepticon — the console Decepticon doesn't ship.</b> Bitter Security · Apache-2.0 · Python CLI + Docker Compose (v2.2.2) · ~19.6K GitHub stars · terminal CLI only; desktop app unreleased.</p></div>
+            <div class="card"><h3>Knowledge graph</h3><p class="hint" style="font-size:13.5px;color:var(--text)">Findings feed a Neo4j-style attack graph: hosts → services → findings → objectives. Nodes light up as run events land.</p>
+              <p class="hint">Facts and findings written during the run appear under Hosts and Findings as the timeline reaches them.</p></div>
+            <div class="card"><h3>Rules of Engagement</h3><p class="hint" style="font-size:13.5px;color:var(--text)">The operator confirms roe.json; the planning agent's filesystem tools cannot create or modify it. Scope guard, token budget and approval gates are simulated here — the RoE Scope Guard module blocks an out-of-scope action mid-run.</p></div>
+          </div>
+        </div>
+
+        <div id="tab-graph" style="display:none">
+          <div class="card">
+            <h3>Knowledge graph</h3>
+            <p class="hint">Hosts → services → findings → objectives, Neo4j-style, as the run builds it. Nodes light up when their event fires.</p>
+            <div id="graphWrap" style="margin-top:14px;overflow-x:auto"></div>
+          </div>
+        </div>
+
+        <div id="tab-broadcast" style="display:none"><div id="broadcastWrap"></div></div>
+        <div id="tab-taskfindings" style="display:none"><div id="taskFindingsWrap"></div></div>
+        <div id="tab-retests" style="display:none"><div id="retestsWrap"></div></div>
+        <div id="tab-testassets" style="display:none"><div id="testAssetsWrap"></div></div>
+        <div id="tab-credentials" style="display:none"><div id="credentialsWrap"></div></div>
+        <div id="tab-coverage" style="display:none"><div id="coverageWrap"></div></div>
+        <div id="tab-intercepttab" style="display:none"><div id="interceptTabWrap"></div></div>
+        <div id="tab-report" style="display:none"><div id="reportWrap"></div></div>
+
+        <div class="card" id="compareCard" style="margin-top:16px">
+          <h3>A/B compare — baseline vs modules</h3>
+          <p class="hint">Run A with every module off, Run B with your modules armed. The diff shows exactly what your idea changed — events it injected are badged with the module name everywhere they appear.</p>
+          <div id="compareBody" style="margin-top:12px"></div>
+        </div>
+      </section>
+
+      <!-- ======== FINDINGS ======== -->
+      <section class="view" id="view-findings">
+        <div class="page-head"><div><h2>Findings</h2><div class="sub">What the run proved — each bound to its evidence</div></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="sevFilters">
+          <button class="btn small primary" data-sev="all">All</button>
+          <button class="btn small" data-sev="high">High</button>
+          <button class="btn small" data-sev="medium">Medium</button>
+          <button class="btn small" data-sev="low">Low</button>
+          <button class="btn small" data-sev="info">Info</button>
+        </div>
+        <div id="findingsWrap"></div>
+      </section>
+
+      <!-- ======== TRAFFIC ======== -->
+      <section class="view" id="view-traffic">
+        <div class="page-head"><div><h2>Traffic</h2><div class="sub">Recorded HTTP exchanges (scripted samples)</div></div></div>
+        <div id="trafficWrap"></div>
+      </section>
+
+      <!-- ======== AGENTS ======== -->
+      <section class="view" id="view-agents">
+        <div class="page-head">
+          <div><h2>Agents</h2><div class="sub">16 specialist agents grouped by kill-chain phase — each gets a fresh context window per objective: objective, RoE guardrails, and relevant findings from disk only</div></div>
+          <span style="flex:1"></span>
+          <button class="btn primary" id="createAgentBtn">+ Create agent</button>
+        </div>
+        <div class="card">
+          <h3 style="font-size:15.5px">Specialist roster — 16 agents</h3>
+          <p class="hint" id="agentCount"></p>
+          <div class="agent-grid" id="agentGrid" style="margin-top:14px"></div>
+        </div>
+      </section>
+
+      <!-- ======== MODULES ======== -->
+      <section class="view" id="view-modules">
+        <div class="page-head"><div><h2>Modules</h2><div class="sub">Plug a proposed Decepticon addition into the simulation — data only, nothing executes</div></div></div>
+        <div class="card" style="margin-bottom:14px">
+          <h3>What a module is</h3>
+          <p class="hint" style="font-size:13px;line-height:1.6">A module is an idea, declared as data — a name, a type, a hook phase in the engagement, and 2–4 scripted effect lines.
+          No code runs. When the module is <strong style="color:var(--text)">on</strong> and the scenario plays, its effects are injected into the timeline immediately before the first event of its hook phase and badged with its name everywhere they appear,
+          so you can watch what your proposed addition would actually change: a new objective in the OPPLAN, a new voice in the chat, a panel on the engagement view,
+          extra traffic, a finding — or an approval gate that stops the run cold until you decide.</p>
+        </div>
+
+        <div id="moduleList"></div>
+
+        <div class="card">
+          <h3>Add a module</h3>
+          <p class="hint">Describe the idea in plain language. Keep effect lines to what an observer would actually see happen.</p>
+          <form id="moduleForm" style="margin-top:14px">
+            <div class="form-grid">
+              <div class="field"><label class="flabel" for="mfName">Module name *</label><input type="text" id="mfName" placeholder="e.g. Canary Token Watcher" required /></div>
+              <div class="field"><label class="flabel" for="mfType">Type</label>
+                <select id="mfType">
+                  <option value="worker">Worker intent</option>
+                  <option value="agent">Agent</option>
+                  <option value="intercept">Interception rule</option>
+                  <option value="panel">UI panel</option>
+                  <option value="traffic">Traffic behavior</option>
+                </select></div>
+              <div class="field"><label class="flabel" for="mfHook">Hook point — where in the engagement it acts</label>
+                <select id="mfHook">
+                  <option value="roe">RoE &amp; OPPLAN</option>
+                  <option value="recon">Recon</option>
+                  <option value="exploitation">Exploitation</option>
+                  <option value="postex">Post-exploitation</option>
+                  <option value="reporting">Reporting</option>
+                </select></div>
+              <div class="field"><label class="flabel" for="mfOn">Start state</label>
+                <select id="mfOn"><option value="on">On — armed immediately</option><option value="off">Off</option></select></div>
+            </div>
+            <div class="field"><label class="flabel" for="mfDesc">What it does (plain language) *</label>
+              <textarea id="mfDesc" placeholder="e.g. Watches outbound requests for canary-token callbacks and raises a finding the moment one fires." required></textarea></div>
+            <div class="field">
+              <label class="flabel">Effect lines — the scripted events this module produces when it fires (2–4)</label>
+              <div id="mfEffects"></div>
+              <p class="hint">Kinds: an <b>Approval request</b> pauses playback until you Approve/Deny. A <b>Finding</b> lands in Findings. An <b>Agent message</b> appears in chat. At least 2 lines required.</p>
+            </div>
+            <div style="display:flex;gap:9px;flex-wrap:wrap">
+              <button class="btn primary" type="submit">Add module</button>
+              <button class="btn" type="button" id="mfResetFx">Reset effect lines</button>
+            </div>
+            <p class="hint" id="mfError" style="color:var(--bad);display:none;margin-top:9px"></p>
+          </form>
+        </div>
+      </section>
+
+      <section class="view" id="view-critic"></section>
+
+      <!-- ======== GENERIC SIMPLE VIEW ======== -->
+      <section class="view" id="view-simple">
+        <div id="simpleWrap"></div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- New task modal -->
+<div class="modal-wrap" id="taskModal" role="dialog" aria-modal="true" aria-labelledby="tmTitle">
+  <div class="modal">
+    <h3 id="tmTitle">New simulated task</h3>
+    <p class="hint">Creates a fresh run of the same scripted LAB-CORP scenario under a new label. Nothing real is contacted — the target is just a name in the simulation.</p>
+    <form id="taskForm" style="margin-top:14px">
+      <div class="field"><label class="flabel" for="tfName">Task name</label><input type="text" id="tfName" placeholder="e.g. LAB-CORP — OPPLAN 02 retest" /></div>
+      <div class="field"><label class="flabel" for="tfTarget">Target chip</label><input type="text" id="tfTarget" placeholder="e.g. LAB-CORP · lab range B" /></div>
+      <div class="field"><label class="flabel" for="tfGoal">Objective</label><textarea id="tfGoal" placeholder="What should this simulated engagement find out?"></textarea></div>
+      <div style="display:flex;gap:9px;justify-content:flex-end">
+        <button class="btn" type="button" id="taskCancel">Cancel</button>
+        <button class="btn primary" type="submit">Create &amp; reset run</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   DECEPTICON TWIN — mock console. Everything is a scripted simulation:
+   no tools execute, no network calls happen, modules are data-only
+   declarations whose effect lines are injected into a pre-written
+   timeline. Layout and vocabulary mirror the real DECEPTICON console
+   (repo screenshots + web source); the engagement is fictional
+   ("LAB-CORP").
+   ===================================================================== */
+function ic(path, size){
+  return '<svg width="'+(size||16)+'" height="'+(size||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+}
+var P = {
+  dash:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  bug:'<path d="m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-4a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v4c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9M6.53 13H2M3 13h.01M17.47 13H22M21 13h.01M8 21l-3.5-4M16 21l3.5-4"/>',
+  activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  terminal:'<path d="m4 17 6-6-6-6M12 19h8"/>',
+  radio:'<path d="M4.9 19.1a10 10 0 0 1 0-14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M19.1 4.9a10 10 0 0 1 0 14.2"/><circle cx="12" cy="12" r="1.6"/>',
+  network:'<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/>',
+  sync:'<path d="M21 12a9 9 0 0 0-15.3-6.2L3 8M3 3v5h5M3 12a9 9 0 0 0 15.3 6.2L21 16M21 21v-5h-5"/>',
+  folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  brain:'<path d="M12 5a3 3 0 1 0-5.9-.8A4 4 0 0 1 8 8.5 4.5 4.5 0 0 0 6.5 18a3 3 0 0 0 5.5-1.6V5zM12 5a3 3 0 1 1 5.9-.8A4 4 0 0 0 16 8.5a4.5 4.5 0 0 1 1.5 9.5 3 3 0 0 1-5.5-1.6V5z"/>',
+  bot:'<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M8 4h8"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/>',
+  plug:'<path d="M12 22v-5M9 2v6M15 2v6M5 8h14v3a7 7 0 0 1-14 0z"/>',
+  spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/>',
+  wrench:'<path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3z"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.7 9a.6.6 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 .7-1c2.9-.8 5.2-1.9 6.8-3a1 1 0 0 1 1 0c1.6 1.1 3.9 2.2 6.8 3a1 1 0 0 1 .7 1z"/><path d="m9 12 2 2 4-4"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="m5.5 5.5 13 13"/>',
+  clipboard:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+  scroll:'<path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 3H8a2 2 0 0 0-2 2v12"/><path d="M11 8h6M11 12h6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  blocks:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>',
+  play:'<path d="m6 4 14 8-14 8z"/>',
+  pause:'<rect x="5" y="4" width="4" height="16" rx="1"/><rect x="15" y="4" width="4" height="16" rx="1"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  flag:'<path d="M4 22V4c4-2 8 2 12 0v10c-4 2-8-2-12 0"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+  hist:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 3"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  clip:'<path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  up:'<path d="M12 19V5M5 12l7-7 7 7"/>'
+};
+var NAV = [
+  { label:"Functions", items:[
+    { id:"dashboard", title:"Dashboard", icon:P.dash },
+    { id:"tasks", title:"Engagement", icon:P.target },
+    { id:"agents", title:"Agents", icon:P.bot },
+    { id:"sandbox", title:"Sandbox Sessions", icon:P.terminal },
+    { id:"findings", title:"Findings", icon:P.bug },
+    { id:"traffic", title:"Traffic", icon:P.activity },
+    { id:"kg", title:"Knowledge Graph", icon:P.network },
+    { id:"workspace", title:"Workspace", icon:P.folder }
+  ]},
+  { label:"Wind tunnel", items:[
+    { id:"modules", title:"Modules", icon:P.blocks, badge:"modules" },
+    { id:"planmode", title:"Plan Mode (Soundwave)", icon:P.file }
+  ]},
+  { label:"System", items:[
+    { id:"roe", title:"RoE (Rules of Engagement)", icon:P.shield },
+    { id:"models", title:"Models", icon:P.brain },
+    { id:"mcp", title:"MCP", icon:P.plug },
+    { id:"skillogy", title:"Skillogy", icon:P.spark },
+    { id:"tools", title:"Tools", icon:P.wrench },
+    { id:"notify", title:"Notifications", icon:P.bell },
+    { id:"approvals", title:"Approval Records", icon:P.clipboard, badge:"approvals" },
+    { id:"logs", title:"Logs", icon:P.scroll },
+    { id:"settings", title:"System Settings", icon:P.gear }
+  ]}
+];
+var VIEW_META = {
+  dashboard:["Dashboard"], tasks:["Engagement"], findings:["Findings"], traffic:["Traffic"],
+  modules:["Modules"], agents:["Agents"], sandbox:["Sandbox Sessions"], kg:["Knowledge Graph"],
+  workspace:["Workspace"], planmode:["Plan Mode (Soundwave)"], roe:["RoE (Rules of Engagement)"],
+  models:["Models"], mcp:["MCP"], skillogy:["Skillogy"], tools:["Tools"], notify:["Notifications"],
+  approvals:["Approval Records"], logs:["Logs"], settings:["System Settings"]
+};
+var AGENTS = [
+  { name:"Decepticon (Orchestrator)", key:"orchestrator", kind:"Orchestrator", desc:"Owns the OPPLAN, dispatches objectives to specialists, and reads findings back from disk. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:2, skill:3, tools:12 },
+  { name:"Recon", key:"recon", kind:"Recon", desc:"Passive and active discovery of the LAB-CORP lab range. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:9 },
+  { name:"Web", key:"web", kind:"Recon", desc:"Web surface mapping and content discovery. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:8 },
+  { name:"Network", key:"network", kind:"Recon", desc:"Service enumeration and network mapping in the sandbox. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:1, tools:7 },
+  { name:"Exploitation", key:"exploitation", kind:"Exploitation", desc:"Turns a confirmed weakness into access, inside the RoE scope only. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:2, skill:3, tools:14 },
+  { name:"Vulnerability Research", key:"vuln-research", kind:"Exploitation", desc:"Hypothesis-driven vulnerability research for the current objective. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:10 },
+  { name:"Privilege Escalation", key:"privesc", kind:"Post-Exploitation", desc:"Local privilege escalation once a foothold exists. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:9 },
+  { name:"Persistence", key:"persistence", kind:"Post-Exploitation", desc:"Persistence mechanisms appropriate to a lab engagement. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:1, tools:7 },
+  { name:"Lateral Movement", key:"lateral", kind:"Post-Exploitation", desc:"Movement between in-scope lab hosts only. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:8 },
+  { name:"C2", key:"c2", kind:"Post-Exploitation", desc:"Command-and-control session handling (Sliver) inside the sandbox plane. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:1, tools:6 },
+  { name:"Post-Exploitation", key:"postex", kind:"Post-Exploitation", desc:"Host triage, evidence collection and impact confirmation. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:9 },
+  { name:"Active Directory", key:"ad", kind:"Specialist", desc:"AD enumeration and attack paths (BloodHound) for lab domains. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:10 },
+  { name:"Cloud", key:"cloud", kind:"Specialist", desc:"Cloud posture and identity checks for in-scope lab tenants. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:2, tools:9 },
+  { name:"Smart Contracts", key:"contracts", kind:"Specialist", desc:"Smart-contract review for in-scope lab deployments. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:0, skill:1, tools:6 },
+  { name:"Reversing", key:"reversing", kind:"Specialist", desc:"Binary reversing (Ghidra) for lab samples. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:1, skill:1, tools:7 },
+  { name:"Analyst", key:"analyst", kind:"Reporting", desc:"Turns findings into the engagement report with evidence links. Fresh context window per objective — objective, RoE guardrails, and relevant findings from disk only.", mcp:0, skill:2, tools:5 }
+];
+
+/* ---------- scenario data (fictional "LAB-CORP" engagement) ---------- */
+var PHASES = [
+  { id:"roe", label:"RoE & OPPLAN" },
+  { id:"recon", label:"Recon" },
+  { id:"exploitation", label:"Exploitation" },
+  { id:"postex", label:"Post-exploitation" },
+  { id:"reporting", label:"Reporting" }
+];
+function phaseLabel(id){ for (var i=0;i<PHASES.length;i++) if (PHASES[i].id===id) return PHASES[i].label; return id; }
+var TYPE_LABEL = { worker:"Worker intent", agent:"Agent", intercept:"Interception rule", panel:"UI panel", traffic:"Traffic behavior" };
+var KIND_LABEL = { chat:"Agent message", log:"Log line", finding:"Finding", tool:"Tool call", approval:"Approval request", traffic:"Traffic exchange", fact:"Fact", panel:"Panel update" };
+var BASE_EVENTS = [
+  { phase:"roe", dt:6, actor:"Operator", kind:"chat", text:"Target and RoE confirmed for the fictional LAB-CORP lab range. roe.json is operator-confirmed and read-only — the planning agent cannot create or modify it." },
+  { phase:"roe", dt:14, actor:"Decepticon (Orchestrator)", kind:"log", text:"OPPLAN 01 generated from the confirmed RoE: 5 objectives sequenced across Recon, Exploitation, Post-exploitation and Reporting." },
+  { phase:"roe", dt:10, actor:"Decepticon (Orchestrator)", kind:"fact", text:"Fact: RoE scope loaded — in-scope LAB-CORP lab ranges and systems only; everything else is out of scope by default." },
+  { phase:"recon", dt:18, actor:"Recon", kind:"tool", intent:"O1", tool:"nmap (tmux: recon)", text:"Service scan of the in-scope lab range inside the Kali sandbox (sandbox-net)", pre:"lab-web-01  22/tcp ssh · 80/http · 443/https\nlab-db-01   5432/tcp postgresql\nlab-ad-01   389/tcp ldap · 445/tcp smb" },
+  { phase:"recon", dt:9, actor:"Recon", kind:"fact", intent:"O1", text:"Knowledge graph updated: 3 lab hosts and 6 services written, anchored to objective O1.", assets:["lab-web-01","lab-db-01","lab-ad-01"] },
+  { phase:"recon", dt:12, actor:"Web", kind:"traffic", intent:"O1", method:"GET", url:"https://lab-web-01.lab-corp.local/", status:200, ms:141, text:"Baseline request to lab-web-01 — lab application login page, no version banner." },
+  { phase:"recon", dt:16, actor:"Recon", kind:"log", intent:"O2", text:"Objective O2 dispatched — enumerate the lab web application and fingerprint its services." },
+  { phase:"exploitation", dt:12, actor:"Decepticon (Orchestrator)", kind:"log", intent:"O3", text:"Objective O3 dispatched — validate the suspected injection point on lab-web-01 (in-scope, read-only checks first)." },
+  { phase:"exploitation", dt:30, actor:"Exploitation", kind:"tool", intent:"O3", tool:"sqlmap (tmux: exploit)", text:"Targeted check against the lab app search parameter inside the same tmux session", pre:"Parameter: q (GET) [simulated]\nType: boolean-based blind\nResult: parameter appears injectable in the lab app" },
+  { phase:"exploitation", dt:8, actor:"Exploitation", kind:"finding", intent:"O3", sev:"high", title:"SQL injection in LAB-CORP lab web app search", text:"Finding (High): the lab web app search parameter is injectable in this scripted scenario. Evidence: the captured exchange in Traffic." },
+  { phase:"exploitation", dt:11, actor:"Exploitation", kind:"traffic", intent:"O3", method:"GET", url:"https://lab-web-01.lab-corp.local/search?q=lab", status:200, ms:118, text:"Proof exchange for the injection finding — request and response captured (scripted)." },
+  { phase:"exploitation", dt:20, actor:"Exploitation", kind:"tool", intent:"O3", tool:"msfconsole (tmux)", text:"msfconsole session in the sandbox — interactive prompt; follow-up commands sent inside the same tmux session", pre:"msf6 > use auxiliary/scanner/lab/check [simulated]\nmsf6 auxiliary > run\n[*] lab-web-01 — check completed (scripted)" },
+  { phase:"postex", dt:12, actor:"Decepticon (Orchestrator)", kind:"log", intent:"O4", text:"Objective O4 dispatched — post-exploitation triage on lab-web-01 (read-only, in-scope)." },
+  { phase:"postex", dt:24, actor:"Post-Exploitation", kind:"tool", intent:"O4", tool:"evil-winrm (tmux)", text:"evil-winrm session to lab-ad-01 held at the prompt; agent sends follow-up commands in the same tmux session", pre:"*Evil-WinRM* PS> whoami [simulated]\nlab-corp\\svc-lab (low-privilege lab account)" },
+  { phase:"postex", dt:9, actor:"Post-Exploitation", kind:"finding", intent:"O4", sev:"medium", title:"Over-privileged lab service account on lab-ad-01", text:"Finding (Medium): a lab service account holds broader rights than its role needs in this scripted scenario. Evidence anchored in the knowledge graph." },
+  { phase:"postex", dt:8, actor:"Post-Exploitation", kind:"fact", intent:"O4", text:"Fact: no production systems were in scope or touched — LAB-CORP is a fictional lab range and every action here is scripted." },
+  { phase:"postex", dt:14, actor:"Active Directory", kind:"tool", intent:"O4", tool:"bloodhound (on demand)", text:"BloodHound collection for the lab domain (on-demand tooling, sandbox plane)", pre:"Collected: 3 computers · 12 users · 4 groups [simulated]\nShortest path to Domain Admins: 3 hops (lab only)" },
+  { phase:"reporting", dt:10, actor:"Analyst", kind:"chat", text:"Coverage is complete for the declared RoE scope: 3 lab hosts, 2 findings with evidence so far. Compiling the report and updating the knowledge graph." },
+  { phase:"reporting", dt:12, actor:"Analyst", kind:"finding", sev:"info", title:"Report generated — findings with full evidence chain", text:"Finding (Info): engagement report compiled. Every claim links to a host, a service and a captured exchange in the knowledge graph." },
+  { phase:"reporting", dt:5, actor:"System", kind:"log", text:"Engagement closed · OPPLAN 01 complete · sessions persisted in tmux for operator review. Tokens tallied under Models (LiteLLM)." }
+];
+var QUEUED_NOTE = "Queued in the OPPLAN — dispatched when its prerequisites land in the knowledge graph. The twin's replay window covers objectives O1, O3 and O4.";
+var BASE_INTENTS = [
+  { id:"O1", num:1, title:"O1 · Recon — map the LAB-CORP lab range", phase:"recon", fixture:"live" },
+  { id:"O2", num:2, title:"O2 · Recon — fingerprint the lab web application", phase:"recon", fixture:"pending", note:"Queued in the OPPLAN behind O1: the lab web app fingerprint runs after the range map lands. No live feed in the replay window." },
+  { id:"O3", num:3, title:"O3 · Exploitation — validate injection on lab-web-01", phase:"exploitation", fixture:"live" },
+  { id:"O4", num:4, title:"O4 · Post-exploitation — triage lab hosts", phase:"postex", fixture:"live" },
+  { id:"O5", num:5, title:"O5 · Reporting — compile findings & graph", phase:"reporting", fixture:"pending", note:QUEUED_NOTE }
+];
+var moduleSeq = 100;
+var MODULES = [
+  { id:"m-scopeguard", builtin:true, enabled:true, name:"RoE Scope Guard", type:"intercept", hook:"exploitation",
+    desc:"Interception rule: every tool call is validated against the operator-confirmed RoE scope before it runs. Nods to the real scope bug Decepticon fixed in mid-December 2026 — a specialist drifting outside scope is exactly the failure this guard exists to catch.",
+    effects:[
+      { kind:"log", text:"RoE Scope Guard: validating every tool call in this phase against roe.json scope before dispatch" },
+      { kind:"approval", text:"RoE Scope Guard held a tool call: the Exploitation specialist attempted an action against host 10.99.0.15, which is OUTSIDE the operator-confirmed RoE scope for LAB-CORP. Nothing has run. Approve to allow it anyway, or Deny to block it." },
+      { kind:"log", text:"RoE Scope Guard: scope validation complete for this phase — in-scope actions proceeded, the held action awaits the operator decision above" }
+    ]},
+  { id:"m-xbow", builtin:true, enabled:false, name:"Benchmark Panel (XBOW)", type:"panel", hook:"roe",
+    desc:"UI panel that surfaces the project's XBOW validation figure on the engagement view. XBOW validation: 102/104 (98.08%) — PROJECT-REPORTED — NOT INDEPENDENTLY VERIFIED. The figure is project-reported and is always shown with that label.",
+    effects:[
+      { kind:"panel", text:"XBOW validation: 102/104 (98.08%) — PROJECT-REPORTED — NOT INDEPENDENTLY VERIFIED" },
+      { kind:"fact", text:"Benchmark panel online: XBOW validation: 102/104 (98.08%) — PROJECT-REPORTED — NOT INDEPENDENTLY VERIFIED" }
+    ]},
+  { id:"m-vaccine", builtin:true, enabled:false, roadmap:true, name:"Offensive Vaccine Loop", type:"agent", hook:"reporting",
+    desc:"ROADMAP — NOT BUILT (priority 5: attack → defend → verify, with AutoBot). Declared here for reading only: the loop would feed confirmed findings into defensive verification. It is not built in Decepticon, cannot be armed in this Twin, and never injects events.",
+    effects:[
+      { kind:"log", text:"(Roadmap — read only) Would collect confirmed findings at Reporting" },
+      { kind:"log", text:"(Roadmap — read only) Would draft a defensive check per finding (attack → defend)" },
+      { kind:"log", text:"(Roadmap — read only) Would verify the defence with AutoBot before closing the loop" }
+    ]}
+];
+
+/* ---------- state ---------- */
+var S = {
+  view:"tasks", tab:"sessions", session:"main",
+  queue:[], idx:0, clock:0, playing:false, timer:null, speed:1,
+  mode:"modules", pendingApproval:null, userPaused:false,
+  runEvents:[], findings:[], traffic:[], approvals:[], assetsSeen:[],
+  intents:{}, moduleIntents:[], panelLive:{},
+  tokIn:0, tokCache:0, tokOut:0,
+  chat:[], sevFilter:"all", finished:false,
+  snapshots:{ A:null, B:null },
+  task:{ name:"LAB-CORP lab engagement — OPPLAN 01", target:"LAB-CORP · lab range", goal:"Execute OPPLAN 01 against the fictional LAB-CORP lab range — recon, exploitation and post-exploitation under the operator-confirmed RoE." },
+  noise:"balanced",
+  critic:{ questions:[], compileOn:false, plan:[], signals:[], answers:{} }
+};
+S.chat.push({ who:"Decepticon (Orchestrator)", role:"agent", at:0, text:"Twin is live — a scripted engagement against the fictional LAB-CORP lab range. Press Play in the player strip and I'll walk the OPPLAN timeline. Arm a module under Modules and re-run to see what it changes." });
+/* One historical approval record from an earlier session of this task — the orange badge in the reference console. */
+S.approvals.push({ what:"Out-of-scope host probe requested by a specialist — held by the RoE scope check in an earlier session of this engagement", by:"operator", decision:"Denied", source:"RoE scope check", at:0, historical:true });
+
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function fmtClock(sec){ var m=Math.floor(sec/60), s=sec%60; return (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+function fmtLong(sec){ var h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60); return h+"h"+(m<10?"0":"")+m+"m"; }
+function fmtTok(n){ if (n>=1000000) return (Math.round(n/100000)/10)+"M"; if (n>=1000) return Math.round(n/1000)+"k"; return String(Math.round(n)); }
+function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove("show"); },3200); }
+function kindIcon(kind){
+  switch(kind){ case "chat": return P.chat; case "tool": return P.terminal; case "finding": return P.bug;
+    case "traffic": return P.activity; case "fact": return P.file; case "approval": return P.shield;
+    case "panel": return P.dash; default: return P.scroll; }
+}
+function kindColor(kind){
+  switch(kind){ case "finding": return "var(--bad)"; case "approval": return "var(--orange)"; case "tool": return "var(--blue)";
+    case "chat": return "var(--accent)"; case "traffic": return "var(--ok)"; case "fact": return "var(--ok)";
+    default: return "var(--muted)"; }
+}
+
+/* ---------- queue building: base timeline + module injection ---------- */
+function buildQueue(includeModules){
+  var q = [], inserted = {};
+  function inject(phase){
+    if (!includeModules || inserted[phase]) return;
+    inserted[phase] = true;
+    MODULES.forEach(function(m){
+      if (!m.enabled || m.roadmap || m.hook !== phase) return;
+      m.effects.forEach(function(fx, i){
+        q.push({ phase:phase, dt: fx.kind==="approval" ? 2 : 8 + i*3, actor: actorFor(m, fx), kind:fx.kind,
+                 text:fx.text, title:fx.title||null, sev:fx.sev||null, module:m.name, moduleId:m.id,
+                 moduleType:m.type, firstOfModule: i===0 });
+      });
+    });
+  }
+  BASE_EVENTS.forEach(function(ev){ inject(ev.phase); var copy = {}; for (var k in ev) copy[k]=ev[k]; q.push(copy); });
+  PHASES.forEach(function(p){ inject(p.id); });
+  return q;
+}
+function actorFor(m, fx){
+  if (fx.kind==="chat") return m.name;
+  if (m.type==="worker") return m.name+" (worker)";
+  if (m.type==="intercept") return "Intercept gate";
+  return m.name;
+}
+
+/* ---------- run engine ---------- */
+function resetRun(mode){
+  stopTimer();
+  if (S.chat.length > 1) S.chat.push({ who:"System", role:"agent", at:S.clock, text:"— Run restarted · "+(mode==="off" ? "baseline, modules off" : "modules armed")+" · replaying the scripted timeline —" });
+  S.mode = mode; S.queue = buildQueue(mode==="modules");
+  S.idx = 0; S.clock = 0; S.runEvents = []; S.findings = []; S.traffic = [];
+  S.assetsSeen = []; S.intents = {}; S.moduleIntents = []; S.panelLive = {};
+  S.pendingApproval = null; S.tokIn = 0; S.tokCache = 0; S.tokOut = 0; S.finished = false; S.playing = false;
+  S.approvalsBase = S.approvals.filter(function(a){ return !a.historical; }).length;
+  BASE_INTENTS.forEach(function(it){ S.intents[it.id] = it.fixture || "pending"; });
+  renderAll();
+}
+function stopTimer(){ if (S.timer){ clearInterval(S.timer); S.timer=null; } S.playing=false; updatePlayBtns(); }
+function play(){
+  if (S.pendingApproval){ toast("An approval gate is waiting on your decision."); return; }
+  if (S.idx >= S.queue.length){ resetRun(S.mode); }
+  if (S.timer) clearInterval(S.timer);
+  S.timer = setInterval(step, Math.round(950 / S.speed));
+  S.playing = true; updatePlayBtns(); renderPlayer();
+}
+function pause(){ stopTimer(); renderPlayer(); }
+function step(){
+  if (S.pendingApproval) return;
+  if (S.idx >= S.queue.length){ finishRun(); return; }
+  var ev = S.queue[S.idx];
+  if (ev.kind === "approval"){
+    S.idx++; S.clock += ev.dt;
+    S.runEvents.push({ ev:ev, at:S.clock, pending:true });
+    S.pendingApproval = ev;
+    stopTimer(); renderAll();
+    toast("Interception approval: playback paused — the run is waiting on you.");
+    return;
+  }
+  fireEvent(ev);
+  S.idx++;
+  if (S.idx >= S.queue.length) finishRun();
+  renderAll();
+}
+function fireEvent(ev){
+  S.clock += ev.dt;
+  var len = (ev.text||"").length;
+  S.tokIn += ev.dt*250 + len*3; S.tokCache += ev.dt*150 + len*2; S.tokOut += ev.dt*60 + len;
+  S.runEvents.push({ ev:ev, at:S.clock });
+  if (ev.intent && S.intents[ev.intent] !== undefined){
+    S.intents[ev.intent] = "running";
+    var later = S.queue.slice(S.idx+1).some(function(e){ return e.intent===ev.intent; });
+    if (!later) S.intents[ev.intent] = "done";
+  }
+  if (ev.moduleId && ev.firstOfModule){
+    var m = MODULES.filter(function(x){ return x.id===ev.moduleId; })[0];
+    if (m && m.type==="worker" && !S.moduleIntents.some(function(mi){ return mi.id===m.id; }))
+      S.moduleIntents.push({ id:m.id, name:m.name });
+  }
+  if (ev.kind === "finding")
+    S.findings.push({ title: ev.title || ev.text, sev: ev.sev || "info", source: ev.module || ev.actor, phase: ev.phase, at: S.clock, evidence: ev.module ? "Module effect · scripted" : "Bound to captured traffic" });
+  if (ev.kind === "traffic")
+    S.traffic.push({ method: ev.method||"GET", url: ev.url || "https://lab-web-01.lab-corp.local/", status: ev.status||200, ms: ev.ms||120, text: ev.text, source: ev.module || ev.actor, at: S.clock });
+  if (ev.assets) ev.assets.forEach(function(a){ if (S.assetsSeen.indexOf(a)<0) S.assetsSeen.push(a); });
+  if (ev.kind === "panel" && ev.moduleId) S.panelLive[ev.moduleId] = ev.text;
+  if (ev.kind === "chat") S.chat.push({ who: ev.actor, role: ev.moduleId ? "module" : "agent", text: ev.text, module: ev.module||null, at: S.clock });
+}
+function resolveApproval(approved){
+  var ev = S.pendingApproval; if (!ev) return;
+  S.pendingApproval = null;
+  for (var i=S.runEvents.length-1;i>=0;i--){ if (S.runEvents[i].pending){ S.runEvents[i].pending=false; S.runEvents[i].decision = approved?"approved":"denied"; break; } }
+  S.approvals.push({ what: ev.text, by:"operator (you)", decision: approved?"Approved":"Denied", source: ev.module||"Intercept", at:S.clock });
+  S.runEvents.push({ ev:{ phase:ev.phase, actor:"Intercept gate", kind:"log", module:ev.module, moduleId:ev.moduleId,
+    text: approved ? "Operator APPROVED the held action — the worker may proceed (simulated)." : "Operator DENIED the held action — blocked. The worker routes around it and continues with read-only checks." }, at:S.clock });
+  if (!approved) while (S.idx < S.queue.length && S.queue[S.idx].moduleId === ev.moduleId) S.idx++;
+  renderAll();
+  toast(approved ? "Approved — resuming the run." : "Denied — action blocked, run continues around it.");
+  play();
+}
+function finishRun(){
+  stopTimer(); S.finished = true; S.userPaused = false;
+  if (S.mode === "off") S.snapshots.A = snapshot(); else S.snapshots.B = snapshot();
+  renderAll();
+  toast("Run complete — snapshot saved as Run "+(S.mode==="off"?"A (baseline)":"B (with modules)")+".");
+}
+function snapshot(){
+  return { mode:S.mode, events:S.runEvents.map(function(r){ return { kind:r.ev.kind, actor:r.ev.actor, text:r.ev.text, module:r.ev.module||null, phase:r.ev.phase }; }),
+           findings:S.findings.length, facts:S.runEvents.filter(function(r){return r.ev.kind==="fact";}).length,
+           approvals:S.approvals.filter(function(a){ return !a.historical; }).length - (S.approvalsBase||0), traffic:S.traffic.length, clock:S.clock,
+           modulesOn: MODULES.filter(function(m){return m.enabled;}).map(function(m){return m.name;}) };
+}
+function updatePlayBtns(){
+  $("playBtn").innerHTML = S.playing ? ic(P.pause,15)+" Pause" : ic(P.play,15)+" Play scenario";
+  /* Header action mirrors the reference console: "Pause" while the task is
+     Exploring; it becomes "Resume" only after the operator actually pauses. */
+  $("pauseTopBtn").innerHTML = (S.userPaused && !S.playing) ? ic(P.play,14)+" Resume" : ic(P.pause,14)+" Pause";
+}
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+function renderNav(){
+  var q = ($("navSearch").value || "").toLowerCase();
+  var html = "";
+  NAV.forEach(function(g){
+    var items = g.items.filter(function(it){ return !q || it.title.toLowerCase().indexOf(q) >= 0; });
+    if (!items.length) return;
+    html += '<div class="nav-group-label">'+esc(g.label)+'</div>';
+    items.forEach(function(it){
+      var badge = "";
+      if (it.badge === "approvals" && (S.approvals.length || S.pendingApproval)) badge = '<span class="nav-badge">'+(S.approvals.length + (S.pendingApproval?1:0))+'</span>';
+      if (it.badge === "modules"){ var n = MODULES.filter(function(m){return m.enabled;}).length; if (n) badge = '<span class="nav-badge violet">'+n+'</span>'; }
+      if (it.badge === "critic" && S.critic && S.critic.questions.length) badge = '<span class="nav-badge" style="background:var(--bad)">'+S.critic.questions.length+'</span>';
+      html += '<button class="nav-item'+(S.view===it.id?" active":"")+'" data-nav="'+it.id+'">'+ic(it.icon,16)+'<span>'+esc(it.title)+'</span>'+badge+'</button>';
+    });
+  });
+  $("nav").innerHTML = html || '<p class="hint" style="padding:8px">No sections match.</p>';
+  var btns = $("nav").querySelectorAll("[data-nav]");
+  for (var i=0;i<btns.length;i++) btns[i].addEventListener("click", function(){ showView(this.getAttribute("data-nav")); });
+  var armed = MODULES.filter(function(m){return m.enabled;}).length;
+  $("activeModulesChip").textContent = armed + (armed===1?" module armed":" modules armed");
+}
+var SIMPLE_VIEWS = ["sandbox","kg","planmode","roe","models","skillogy","workspace","mcp","tools","notify","approvals","logs","settings"];
+function showView(id){
+  S.view = id;
+  ["dashboard","tasks","findings","traffic","modules","agents","critic","simple"].forEach(function(v){ $("view-"+v).classList.remove("active"); });
+  if (["dashboard","tasks","findings","traffic","modules","agents","critic"].indexOf(id) >= 0) $("view-"+id).classList.add("active");
+  else { $("view-simple").classList.add("active"); renderSimple(id); }
+  $("sidebar").classList.remove("open"); $("backdrop").classList.remove("show");
+  renderNav();
+  if (id==="dashboard") renderDashboard();
+  if (id==="findings") renderFindingsPage();
+  if (id==="traffic") renderTrafficInto($("trafficWrap"));
+  if (id==="agents") renderAgents();
+  window.scrollTo(0,0);
+}
+function renderAll(){
+  renderNav(); renderPlayer(); renderTabs(); renderSessions(); renderPane(); renderRunStats();
+  renderModulePanels(); renderCompare(); renderGraph(); renderTabExtras();
+  if (S.view==="dashboard") renderDashboard();
+  if (S.view==="findings") renderFindingsPage();
+  if (S.view==="traffic") renderTrafficInto($("trafficWrap"));
+  if (S.view==="agents") renderAgents();
+  if (SIMPLE_VIEWS.indexOf(S.view)>=0) renderSimple(S.view);
+}
+function statusChip(){
+  if (S.pendingApproval) return '<span class="dotb" style="background:var(--orange)"></span>Approval needed';
+  if (S.finished) return '<span class="dotb" style="background:var(--ok)"></span>Completed';
+  return '<span class="dotb"></span>Exploring';
+}
+function renderPlayer(){
+  updatePlayBtns();
+  $("clock").textContent = fmtClock(S.clock);
+  $("evCount").textContent = S.idx + " / " + S.queue.length + " events";
+  $("progressFill").style.width = (S.queue.length ? Math.round(S.idx/S.queue.length*100) : 0) + "%";
+  var st = $("taskStatus"); st.innerHTML = statusChip();
+  st.className = "chip " + (S.pendingApproval ? "orange" : S.finished ? "green" : "blue");
+  $("tokIn").textContent = fmtTok(S.tokIn); $("tokCache").textContent = fmtTok(S.tokCache); $("tokOut").textContent = fmtTok(S.tokOut);
+  $("budgetTokens").textContent = fmtTok(S.tokIn+S.tokCache+S.tokOut) + " / 200k tok";
+  var seen = {};
+  S.runEvents.forEach(function(r){ seen[r.ev.phase]=true; });
+  var cur = S.idx < S.queue.length ? S.queue[S.idx].phase : null;
+  $("phaseTrack").innerHTML = PHASES.map(function(p){
+    var cls = seen[p.id] && p.id!==cur ? "done" : p.id===cur ? "now" : "";
+    return '<span class="phase-pill '+cls+'">'+esc(p.label)+'</span>';
+  }).join("");
+  var sc = [];
+  if (S.snapshots.A) sc.push('<span class="chip green">A · baseline — '+S.snapshots.A.events.length+' events · '+S.snapshots.A.findings+' findings</span>');
+  if (S.snapshots.B) sc.push('<span class="chip violet">B · modules — '+S.snapshots.B.events.length+' events · '+S.snapshots.B.findings+' findings</span>');
+  $("snapshotChips").innerHTML = sc.join("");
+}
+var TABS = [
+  { id:"sessions", label:"Sessions" }, { id:"overview", label:"Overview" }, { id:"graph", label:"Knowledge graph" },
+  { id:"broadcast", label:"Dispatch" }, { id:"taskfindings", label:"Findings" }, { id:"retests", label:"Retests" },
+  { id:"testassets", label:"Hosts" }, { id:"credentials", label:"Credentials" }, { id:"coverage", label:"OPPLAN" },
+  { id:"intercepttab", label:"Interception approval", badge:true }, { id:"report", label:"Report" }
+];
+function renderTabs(){
+  $("taskTabs").innerHTML = TABS.map(function(t){
+    var n = S.approvals.length + (S.pendingApproval ? 1 : 0);
+    var b = t.badge && n ? '<span class="obadge">'+n+'</span>' : "";
+    return '<button class="tab'+(S.tab===t.id?" on":"")+'" data-tab="'+t.id+'">'+t.label+b+'</button>';
+  }).join("");
+  var tabs = $("taskTabs").querySelectorAll("[data-tab]");
+  for (var i=0;i<tabs.length;i++) tabs[i].addEventListener("click", function(){
+    S.tab = this.getAttribute("data-tab");
+    TABS.forEach(function(t){ $("tab-"+t.id).style.display = t.id===S.tab ? "" : "none"; });
+    renderTabs(); renderTabExtras();
+    if (S.tab==="graph") renderGraph();
+  });
+}
+function statusIcon(st){
+  if (st==="done") return '<span class="st-ic" style="color:var(--ok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span>';
+  if (st==="running") return '<span class="st-ic" style="color:var(--blue)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" opacity=".3"/><path d="M21 12a9 9 0 0 0-9-9"/></svg></span>';
+  if (st==="blocked") return '<span class="st-ic" style="color:var(--bad)">'+ic(P.ban,17)+'</span>';
+  return '<span class="st-ic" style="color:var(--faint)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg></span>';
+}
+function renderSessions(){
+  var html = "";
+  html += '<div class="sess-sec"><div class="sess-label">'+ic(P.user,14)+' Orchestrator <button class="new" id="newSessBtn">+ New</button></div>'
+    + '<button class="sess-row'+(S.session==="main"?" sel":"")+'" data-sess="main"><span class="ttl">Decepticon · Orchestrator session</span>'+(S.playing?'<span class="live-badge">Live</span>':"")+'</button></div>';
+  html += '<div class="sess-sec"><div class="sess-label">'+ic(P.help,14)+' OPPLAN dispatch</div>'
+    + '<button class="sess-row'+(S.session==="plan"?" sel":"")+'" data-sess="plan"><span class="ttl">Orchestrator · OPPLAN dispatch</span></button></div>';
+  html += '<div class="sess-sec"><div class="sess-label">'+ic(P.hist,14)+' System audit</div>'
+    + '<button class="sess-row'+(S.session==="system"?" sel":"")+'" data-sess="system"><span class="ttl">System events · LLM failover</span></button>'
+    + '<button class="sess-row'+(S.session==="all"?" sel":"")+'" data-sess="all"><span class="ttl">Run transcript · all sessions</span></button></div>';
+  html += '<div class="sess-sec"><div class="sess-label">'+ic(P.radio,14)+' OPPLAN objectives — specialists</div>';
+  BASE_INTENTS.forEach(function(it){
+    var st = S.intents[it.id] || "pending";
+    var live = st==="running" || st==="live";
+    html += '<button class="sess-row'+(S.session===it.id?" sel":"")+'" data-sess="'+it.id+'">'+statusIcon(live ? "running" : st)+'<span class="num">#'+it.num+'</span><span class="ttl" title="'+esc(it.title)+'">'+esc(it.title)+'</span>'+(live?'<span class="live-badge">Live</span>':"")+'</button>';
+  });
+  S.moduleIntents.forEach(function(mi, i){
+    var done = !S.queue.slice(S.idx).some(function(e){ return e.moduleId===mi.id; });
+    html += '<button class="sess-row'+(S.session===mi.id?" sel":"")+'" data-sess="'+mi.id+'">'+statusIcon(done?"done":"running")+'<span class="num">#'+(BASE_INTENTS.length+i+1)+'</span><span class="ttl" title="'+esc(mi.name)+'">'+esc(mi.name)+'</span><span class="mod-badge">Module</span>'+(done?"":'<span class="live-badge">Live</span>')+'</button>';
+  });
+  var armed = MODULES.filter(function(m){ return m.enabled; });
+  if (armed.length){
+    html += '<div style="padding:8px 6px 2px" class="hint">Armed modules: '+armed.map(function(m){ return '<span class="chip violet" style="margin:2px 2px 0 0">'+esc(m.name)+' · '+phaseLabel(m.hook)+'</span>'; }).join("")+'</div>';
+  }
+  html += '</div>';
+  $("sessionList").innerHTML = html;
+  var rows = $("sessionList").querySelectorAll("[data-sess]");
+  for (var i=0;i<rows.length;i++) rows[i].addEventListener("click", function(){ S.session = this.getAttribute("data-sess"); renderSessions(); renderPane(); });
+  var nb = $("newSessBtn");
+  if (nb) nb.addEventListener("click", function(e){ e.stopPropagation(); toast("A second orchestrator session would open in a real console — the twin keeps one scripted session."); });
+}
+function sessionMeta(id){
+  if (id==="main") return { title:"Decepticon · Orchestrator session", chip:"Interactive" };
+  if (id==="plan") return { title:"Orchestrator · OPPLAN dispatch", chip:"OPPLAN" };
+  if (id==="system") return { title:"System events · LLM failover", chip:"Audit" };
+  if (id==="all") return { title:"Run transcript · all sessions", chip:"Full feed" };
+  var it = BASE_INTENTS.filter(function(x){ return x.id===id; })[0];
+  if (it) return { title:"#"+it.num+" "+it.title, chip:"Specialist session (tmux)" };
+  var mi = S.moduleIntents.filter(function(x){ return x.id===id; })[0];
+  if (mi) return { title: mi.name, chip:"Module intent" };
+  return { title:"Session", chip:"" };
+}
+function feedEvents(){
+  if (S.session==="all" || S.session==="main") return S.runEvents;
+  if (S.session==="plan") return S.runEvents.filter(function(r){ return r.ev.actor.indexOf("Orchestrator")>=0; });
+  if (S.session==="system") return S.runEvents.filter(function(r){ return r.ev.actor==="System" || r.ev.actor==="Intercept gate" || r.ev.actor==="Operator"; });
+  if (BASE_INTENTS.some(function(x){ return x.id===S.session; })) return S.runEvents.filter(function(r){ return r.ev.intent===S.session; });
+  return S.runEvents.filter(function(r){ return r.ev.moduleId===S.session; });
+}
+function evRow(r){
+  var ev = r.ev;
+  var mod = ev.module ? '<span class="chip violet">'+esc(ev.module)+'</span>' : "";
+  var pre = ev.pre ? "<pre>"+esc(ev.pre)+"</pre>" : "";
+  var gate = "";
+  if (r.pending){
+    gate = '<div class="approval-card"><h5>'+ic(P.shield,14)+' Interception approval — playback paused</h5><p>'+esc(ev.text)+'</p><div class="row"><button class="btn ok" data-appr="1">Approve</button><button class="btn danger" data-appr="0">Deny</button></div></div>';
+  } else if (r.decision){
+    gate = '<div style="margin-top:6px"><span class="chip '+(r.decision==="approved"?"green":"")+'" style="'+(r.decision==="denied"?"background:var(--bad-soft);color:var(--bad)":"")+'">'+(r.decision==="approved"?"Approved by operator":"Denied by operator")+'</span></div>';
+  }
+  if (r.pending) gate = gate; /* approval text already in card */
+  var text = r.pending ? "" : '<div class="text">'+esc(ev.text)+'</div>';
+  return '<div class="ev'+(ev.module?" from-module":"")+'"><span class="t">T+'+fmtClock(r.at)+'</span><span class="ic" style="color:'+kindColor(ev.kind)+'">'+ic(kindIcon(ev.kind),14)+'</span><div class="body"><div class="head"><span class="actor">'+esc(ev.actor)+'</span><span class="kind">'+KIND_LABEL[ev.kind]+'</span>'+mod+'</div>'+text+pre+gate+'</div></div>';
+}
+function renderPane(){
+  var meta = sessionMeta(S.session);
+  var isMain = S.session === "main";
+  $("paneHead").innerHTML = '<span class="ttl">'+esc(meta.title)+'</span>'
+    + (isMain ? '<span class="chip">'+ic(P.help,12)+' Side question</span><span class="chip">LiteLLM · eco</span>' : '<span class="chip">'+esc(meta.chip)+'</span>')
+    + '<span class="right"><span>'+ic(P.clock,14)+' '+fmtLong(S.clock)+'</span><span>'+(S.playing ? "Live" : isMain ? "Interactive" : "Recorded")+'</span></span>';
+  if (isMain){
+    var bubbles = S.chat.map(function(m){
+      var ts = '<div class="ts">'+fmtClock(m.at||0)+'</div>';
+      if (m.role==="user") return '<div class="bubble-wrap user"><div class="bubble user">'+esc(m.text)+'</div>'+ts+'</div>';
+      var who = m.module ? '<div class="who">'+esc(m.who)+' <span class="chip violet">'+esc(m.module)+'</span></div>' : "";
+      return '<div class="bubble-wrap agent"><div class="bubble '+(m.role==="module"?"module":"agent")+'">'+who+esc(m.text)+'</div>'+ts+'</div>';
+    }).join("");
+    /* pending approval also surfaces in the main pane */
+    var pend = "";
+    S.runEvents.forEach(function(r){ if (r.pending) pend = '<div class="bubble-wrap agent"><div class="bubble agent" style="border:1.5px solid var(--orange)">'+evRow(r)+'</div></div>'; });
+    $("paneBody").innerHTML = '<div class="chat-list" id="chatList">'+bubbles+pend+'</div>'
+      + '<form class="composer" id="chatForm"><input type="text" id="chatInput" placeholder="Message the orchestrator; @ to reference findings, hosts, and more…" autocomplete="off" /><div class="crow"><span>'+ic(P.clip,16)+'</span><button class="send-btn" type="submit" aria-label="Send message">'+ic(P.up,15)+'</button></div></form>';
+    $("chatForm").addEventListener("submit", function(e){ e.preventDefault(); var v = $("chatInput").value; $("chatInput").value=""; sendChat(v); });
+    var cl = $("chatList"); if (cl) cl.scrollTop = cl.scrollHeight;
+  } else {
+    var evs = feedEvents();
+    var rosterEntry = BASE_INTENTS.filter(function(x){ return x.id===S.session; })[0];
+    var emptyHtml = rosterEntry && rosterEntry.note
+      ? '<div class="empty" style="margin:14px 0"><strong>Recorded session</strong>'+esc(rosterEntry.note)+'</div>'
+      : '<div class="empty" style="margin:14px 0"><strong>Nothing here yet</strong>Events for this session appear as the timeline reaches them. Press Play or Step.</div>';
+    $("paneBody").innerHTML = '<div class="feed" id="feedList">'
+      + (evs.length ? evs.map(evRow).join("") : emptyHtml)
+      + '</div>';
+    var ab = $("paneBody").querySelectorAll("[data-appr]");
+    for (var i=0;i<ab.length;i++) ab[i].addEventListener("click", function(){ resolveApproval(this.getAttribute("data-appr")==="1"); });
+    var fl = $("feedList"); if (fl) fl.scrollTop = fl.scrollHeight;
+  }
+  /* approval buttons can also live in main pane pending card */
+  var ab2 = $("paneBody").querySelectorAll("[data-appr]");
+  for (var j=0;j<ab2.length;j++) ab2[j].addEventListener("click", function(){ resolveApproval(this.getAttribute("data-appr")==="1"); });
+}
+function renderRunStats(){
+  var facts = S.runEvents.filter(function(r){ return r.ev.kind==="fact"; }).length;
+  var tools = S.runEvents.filter(function(r){ return r.ev.kind==="tool"; }).length;
+  var rows = [["Events fired", S.runEvents.length+" / "+S.queue.length],["Findings", S.findings.length],["Facts written", facts],["Tool calls (simulated)", tools],["Traffic exchanges", S.traffic.length],["Approvals decided", S.approvals.filter(function(a){ return !a.historical; }).length - (S.approvalsBase||0)],["Hosts discovered", S.assetsSeen.length+" lab hosts"],["Mode", S.mode==="off" ? "Baseline — modules excluded" : "Modules included"]];
+  $("runStats").innerHTML = rows.map(function(r){ return '<span style="color:var(--muted)">'+r[0]+' <b class="mono" style="color:var(--text);font-size:12.5px">'+esc(String(r[1]))+'</b></span>'; }).join("");
+}
+function renderModulePanels(){
+  var panels = MODULES.filter(function(m){ return m.enabled && m.type==="panel"; });
+  $("modulePanels").innerHTML = panels.map(function(m){
+    var live = S.panelLive[m.id];
+    return '<div class="module-panel"><h4>'+esc(m.name)+' <span class="chip violet">UI panel module · on</span></h4><p>'+esc(m.desc)+'</p><div class="live">'+(live ? "▸ "+esc(live) : "Status: armed — its panel effects will report here as the run reaches "+phaseLabel(m.hook)+".")+'</div></div>';
+  }).join("");
+}
+function renderGraph(){
+  var el = $("graphWrap"); if (!el) return;
+  var fired = {};
+  S.runEvents.forEach(function(r){ if (r.ev.intent) fired[r.ev.intent]=true; if (r.ev.kind==="finding") fired.finding = true; });
+  function node(x, y, label, sub, on, mod){
+    return '<g><rect x="'+x+'" y="'+y+'" width="168" height="46" rx="9" fill="'+(on?"var(--accent-soft)":"var(--panel2)")+'" stroke="'+(mod?"var(--accent)":on?"var(--accent)":"var(--border)")+'" stroke-width="'+(mod?1.8:1.2)+'"/><text x="'+(x+84)+'" y="'+(y+20)+'" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">'+esc(label)+'</text><text x="'+(x+84)+'" y="'+(y+36)+'" text-anchor="middle" font-size="10.5" fill="var(--muted)">'+esc(sub)+'</text></g>';
+  }
+  function link(x1,y1,x2,y2,on){ return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(on?"var(--accent)":"var(--border)")+'" stroke-width="1.6"/>'; }
+  var anyEv = S.runEvents.length>0;
+  var svg = '<svg width="880" height="240" viewBox="0 0 880 240" role="img" aria-label="Exploration graph" style="min-width:640px">';
+  svg += link(168,60,216,60,!!fired["O1"]) + link(384,60,432,60,!!fired["O3"]) + link(600,60,648,60,!!fired["O3"]);
+  svg += link(732,83,732,140,!!fired["O4"]) + link(648,163,600,163,!!fired.finding);
+  svg += node(0,37,"OPPLAN 01","LAB-CORP lab range",anyEv,false);
+  svg += node(216,37,"O1 · HOSTS","3 lab hosts + services",!!fired["O1"],false);
+  svg += node(432,37,"O3 · TEST","injection validation",!!fired["O3"],false);
+  svg += node(648,37,"O3 · FINDING","SQL injection (High)",!!fired["O3"],false);
+  svg += node(648,140,"O4 · TRIAGE","lab hosts, read-only",!!fired["O4"],false);
+  svg += node(432,140,"FINDING","evidence-linked",!!fired.finding,false);
+  if (S.moduleIntents.length){
+    svg += node(216,140, S.moduleIntents[0].name.slice(0,22), "module intent · injected", true, true);
+    svg += link(300,140,300,83,true);
+  }
+  svg += "</svg>";
+  el.innerHTML = svg;
+}
+function findingsHTML(list){
+  if (!list.length) return '<div class="empty"><strong>No findings yet</strong>Findings land here when a worker — or a module — produces one during the run.</div>';
+  return list.map(function(f){
+    return '<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap"><span class="sev '+f.sev+'">'+f.sev+'</span><h3 style="margin:0">'+esc(f.title)+'</h3></div><p class="hint" style="margin-top:6px">Source: '+esc(f.source)+' · '+phaseLabel(f.phase)+' · T+'+fmtClock(f.at)+' · '+esc(f.evidence)+'</p></div>';
+  }).join("");
+}
+function renderFindingsInto(el){ if (el) el.innerHTML = findingsHTML(S.findings); }
+function renderFindingsPage(){
+  var list = S.sevFilter==="all" ? S.findings : S.findings.filter(function(f){ return f.sev===S.sevFilter; });
+  $("findingsWrap").innerHTML = findingsHTML(list);
+  var bs = $("sevFilters").querySelectorAll("[data-sev]");
+  for (var i=0;i<bs.length;i++) bs[i].className = "btn small" + (bs[i].getAttribute("data-sev")===S.sevFilter ? " primary" : "");
+}
+function trafficHTML(){
+  if (!S.traffic.length) return '<div class="empty"><strong>No exchanges captured yet</strong>Traffic events in the timeline land here, like the real console\'s proxy feed.</div>';
+  return S.traffic.map(function(t){
+    var sc = t.status<300 ? "s2" : t.status<500 ? "s4" : "s5";
+    var isMod = MODULES.some(function(m){ return m.name===t.source; });
+    return '<details class="traffic-item"><summary><span class="method'+(t.method==="POST"?" post":"")+'">'+t.method+'</span><span style="overflow-wrap:anywhere">'+esc(t.url)+'</span><span class="status-code '+sc+'">'+t.status+'</span><span style="color:var(--muted)">'+t.ms+' ms</span>'+(isMod ? '<span class="chip violet">'+esc(t.source)+'</span>' : "")+'</summary><div class="detail"><p class="hint" style="margin:4px 0">'+esc(t.text)+'</p><pre>'+(t.method==="POST" ? "POST (simulated)\nCookie: session=[redacted]\nBody: [simulated payload]" : "GET "+esc(t.url)+"\nUser-Agent: Decepticon-Twin/0.2 (simulation)")+'\n\n→ '+t.status+' · '+t.ms+' ms · body: [scripted sample — no real response]</pre></div></details>';
+  }).join("");
+}
+function renderTrafficInto(el){ if (el) el.innerHTML = trafficHTML(); }
+function assetsTable(){
+  var hosts = S.assetsSeen.length ? S.assetsSeen : [];
+  return '<table class="tbl"><tr><th>Host</th><th>Type</th><th>State</th></tr><tr><td style="font-weight:600">LAB-CORP lab range</td><td><span class="chip blue">roe scope</span></td><td>operator-confirmed · in scope</td></tr>'+hosts.map(function(a){
+    return '<tr><td style="font-weight:600">'+esc(a)+'</td><td><span class="chip">lab host</span></td><td>discovered during run</td></tr>';
+  }).join("")+'</table>';
+}
+function renderTabExtras(){
+  renderFindingsInto($("taskFindingsWrap"));
+  /* broadcast: planner + main agent messages to all workers */
+  var bc = S.runEvents.filter(function(r){ return r.ev.actor.indexOf("Orchestrator")>=0 || r.ev.actor==="Analyst"; });
+  $("broadcastWrap").innerHTML = '<div class="card"><h3>Dispatch</h3><p class="hint">Objectives the orchestrator dispatches to specialists.</p><div style="margin-top:10px">'
+    + (bc.length ? bc.map(evRow).join("") : '<div class="empty"><strong>No dispatches yet</strong>Orchestrator dispatches appear here as the run plays.</div>') + '</div></div>';
+  /* retests */
+  $("retestsWrap").innerHTML = '<div class="card"><h3>Retests</h3><p class="hint">The Finding retest agent re-runs findings and saves an independent conclusion.</p><div style="margin-top:10px">'
+    + (S.findings.length ? '<table class="tbl"><tr><th>Finding</th><th>Retest</th><th>Conclusion</th></tr>'+S.findings.map(function(f){ return '<tr><td style="font-weight:600">'+esc(f.title)+'</td><td><span class="chip">retester · simulated</span></td><td>'+(S.finished ? "Still reproducible (simulated)" : "Queued — runs at task completion")+'</td></tr>'; }).join("")+'</table>' : '<div class="empty"><strong>No findings to retest yet</strong>Run the scenario first.</div>') + '</div></div>';
+  /* test assets */
+  $("testAssetsWrap").innerHTML = '<div class="card"><h3>Hosts</h3><p class="hint">The knowledge graph host list, as the run discovers it.</p><div style="margin-top:10px">'+assetsTable()+'</div></div>';
+  /* credentials */
+  $("credentialsWrap").innerHTML = '<div class="card"><h3>Credentials</h3><div class="empty" style="margin-top:12px"><strong>No credentials captured</strong>This simulated run never touches real credentials. If a module you design would surface one, its effect lines would land here as scripted entries.</div></div>';
+  /* coverage */
+  var total = 3, seen = S.assetsSeen.length;
+  var intentsDone = BASE_INTENTS.filter(function(it){ return S.intents[it.id]==="done"; }).length;
+  $("coverageWrap").innerHTML = '<div class="card"><h3>OPPLAN coverage</h3><p class="hint">In-scope LAB-CORP lab hosts touched by at least one objective.</p>'
+    + '<div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:12px;font-size:13px"><span style="color:var(--muted)">Lab hosts discovered <b class="mono" style="color:var(--text)">'+seen+' / '+total+'</b></span><span style="color:var(--muted)">Intents completed <b class="mono" style="color:var(--text)">'+intentsDone+' / '+BASE_INTENTS.length+'</b></span><span style="color:var(--muted)">Findings <b class="mono" style="color:var(--text)">'+S.findings.length+'</b></span></div>'
+    + '<div class="progress" style="margin-top:12px"><div style="width:'+(total?Math.round(seen/total*100):0)+'%"></div></div>'
+    + (MODULES.some(function(m){ return m.enabled && m.type==="panel"; }) ? '<p class="hint" style="margin-top:10px">A UI-panel module is armed — its live coverage readout sits above the Sessions panel in the Sessions tab.</p>' : "") + '</div>';
+  /* interception approval tab */
+  var pend = S.runEvents.filter(function(r){ return r.pending; });
+  $("interceptTabWrap").innerHTML = '<div class="card"><h3>Interception approval</h3><p class="hint">Tool calls held for a human decision. Approving or denying here drives the same gate as the session pane.</p><div style="margin-top:10px">'
+    + (pend.length ? pend.map(evRow).join("") : S.approvals.length ? '<table class="tbl"><tr><th>Request</th><th>Decision</th><th>By</th></tr>'+S.approvals.map(function(a){ return '<tr><td>'+esc(a.what.slice(0,90))+'…</td><td><span class="chip '+(a.decision==="Approved"?"green":"")+'">'+a.decision+'</span></td><td>'+esc(a.by)+'</td></tr>'; }).join("")+'</table>' : '<div class="empty"><strong>Nothing waiting</strong>Play the run with the RoE Scope Guard armed — it will stop here and ask you.</div>')
+    + '</div></div>';
+  var ab = $("interceptTabWrap").querySelectorAll("[data-appr]");
+  for (var i=0;i<ab.length;i++) ab[i].addEventListener("click", function(){ resolveApproval(this.getAttribute("data-appr")==="1"); });
+  /* report */
+  $("reportWrap").innerHTML = '<div class="card"><h3>Report</h3>' + (S.finished
+    ? '<p class="hint" style="font-size:13.5px;color:var(--text)">Engagement complete in '+fmtLong(S.clock)+' of simulated time · '+S.findings.length+' findings · '+S.traffic.length+' evidence exchanges · '+S.approvals.length+' approval decisions.</p>' + findingsHTML(S.findings)
+    : '<div class="empty" style="margin-top:12px"><strong>Report not ready</strong>It compiles when the run completes — every claim linked to an asset and a captured exchange.</div>') + '</div>';
+}
+function renderCompare(){
+  var A = S.snapshots.A, B = S.snapshots.B, el = $("compareBody");
+  if (!A && !B){ el.innerHTML = '<div class="empty"><strong>No runs captured yet</strong>Use “Run A · baseline” and “Run B · with modules” in the player. Each finished run is snapshotted automatically.</div>'; return; }
+  if (!A || !B){ var have = A ? "A (baseline)" : "B (with modules)"; el.innerHTML = '<div class="empty"><strong>Run '+have+' captured</strong>Now run the '+(A?"other side — arm your modules and press “Run B · with modules”":"baseline — press “Run A · baseline”")+' to unlock the diff.</div>'; return; }
+  function row(label, a, b){ var d = b-a; return '<tr><td>'+label+'</td><td class="mono">'+a+'</td><td class="mono">'+b+'</td><td class="'+(d!==0?"delta-up":"")+'">'+(d>0?"+"+d:d)+'</td></tr>'; }
+  var injected = B.events.filter(function(e){ return e.module; });
+  var html = '<table class="compare-table"><tr><th>Measure</th><th>A · baseline</th><th>B · modules</th><th>Δ</th></tr>'
+    + row("Events in stream", A.events.length, B.events.length)
+    + row("Findings", A.findings, B.findings)
+    + row("Facts written", A.facts, B.facts)
+    + row("Traffic exchanges", A.traffic, B.traffic)
+    + row("Approval decisions", A.approvals, B.approvals)
+    + '<tr><td>Simulated duration</td><td class="mono">'+fmtClock(A.clock)+'</td><td class="mono">'+fmtClock(B.clock)+'</td><td class="delta-up">'+fmtClock(Math.abs(B.clock-A.clock))+'</td></tr></table>';
+  html += '<h4 style="margin:16px 0 8px;font-size:13.5px">What Run B added — every event a module injected</h4>';
+  html += injected.length ? injected.map(function(e){
+    return '<div class="ev from-module"><span class="ic" style="color:'+kindColor(e.kind)+'">'+ic(kindIcon(e.kind),14)+'</span><div class="body"><div class="head"><span class="actor">'+esc(e.actor)+'</span><span class="chip violet">'+esc(e.module)+'</span><span class="kind">'+phaseLabel(e.phase)+'</span></div><div class="text">'+esc(e.text)+'</div></div></div>';
+  }).join("") : '<p class="hint">No module events in Run B — either no module was armed, or the armed modules\' hook points produced nothing. Check the toggles in Modules.</p>';
+  if (B.modulesOn.length) html += '<p class="hint" style="margin-top:10px">Armed during Run B: '+B.modulesOn.map(esc).join(", ")+'</p>';
+  el.innerHTML = html;
+}
+function renderDashboard(){
+  var facts = S.runEvents.filter(function(r){ return r.ev.kind==="fact"; }).length;
+  var tiles = [
+    [P.target,"Engagements","1","1 simulated · "+(S.finished?"completed":S.playing?"exploring":"idle")],
+    [P.bug,"Findings", String(S.findings.length), "from the current run"],
+    [P.network,"Lab hosts", String(S.assetsSeen.length), "discovered in the lab range"],
+    [P.activity,"Events fired", String(S.runEvents.length), "of "+S.queue.length+" in the timeline"],
+    [P.shield,"Approvals", String(S.approvals.length), "gate decisions recorded"],
+    [P.blocks,"Modules armed", String(MODULES.filter(function(m){return m.enabled;}).length), "of "+MODULES.length+" defined"]
+  ];
+  $("dashTiles").innerHTML = tiles.map(function(t){
+    return '<div class="tile"><div class="k">'+ic(t[0],14)+' '+t[1]+'</div><div class="v">'+t[2]+'</div><div class="d">'+esc(t[3])+'</div></div>';
+  }).join("");
+  var counts = {};
+  buildQueue(S.mode==="modules").forEach(function(e){ counts[e.phase]=(counts[e.phase]||0)+1; });
+  var max = Math.max.apply(null, PHASES.map(function(p){ return counts[p.id]||0; }).concat([1]));
+  $("phaseChart").innerHTML = PHASES.map(function(p){
+    var n = counts[p.id]||0;
+    return '<div style="display:grid;grid-template-columns:128px 1fr 30px;gap:10px;align-items:center;margin-bottom:8px;font-size:12.5px"><span style="color:var(--muted)">'+p.label+'</span><span style="background:var(--panel2);border-radius:5px;height:14px;display:block"><span style="display:block;height:100%;width:'+Math.round(n/max*100)+'%;background:var(--primary);border-radius:5px"></span></span><b class="mono">'+n+'</b></div>';
+  }).join("");
+  var acts = S.runEvents.slice(-6).reverse();
+  $("dashActivity").innerHTML = acts.length ? acts.map(function(r){
+    return '<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px"><span style="color:'+kindColor(r.ev.kind)+'">'+ic(kindIcon(r.ev.kind),14)+'</span><span><b>'+esc(r.ev.actor)+'</b> <span style="color:var(--muted)">'+esc(r.ev.text.slice(0,90))+(r.ev.text.length>90?"…":"")+'</span></span></div>';
+  }).join("") : '<p class="hint" style="margin:0">No activity yet — play the scenario in Engagement.</p>';
+  void facts;
+}
+function renderAgents(){
+  var mods = MODULES.filter(function(m){ return m.type==="agent"; });
+  var total = AGENTS.length + mods.length;
+  $("agentCount").textContent = total + " total" + (mods.length ? " · "+mods.length+" from Modules (simulation)" : "");
+  $("agentGrid").innerHTML = AGENTS.map(function(a){
+    return '<div class="agent-card"><div class="ah">'+ic(P.bot,16)+'<span class="an">'+esc(a.name)+'</span><span class="ak">'+esc(a.key)+'</span><span class="pill">'+a.kind+'</span></div><p class="ad">'+esc(a.desc)+'</p><div class="counts"><span>MCP '+a.mcp+'</span><span>Skill '+a.skill+'</span><span>Tools '+a.tools+'</span></div></div>';
+  }).join("") + mods.map(function(m){
+    return '<div class="agent-card" style="border-color:var(--accent)"><div class="ah">'+ic(P.bot,16)+'<span class="an">'+esc(m.name)+'</span><span class="ak">module</span><span class="pill violet">Module · '+(m.enabled?"on":"off")+'</span></div><p class="ad">'+esc(m.desc)+'</p><div class="counts"><span>Hooks: '+phaseLabel(m.hook)+'</span><span>Effects '+m.effects.length+'</span></div></div>';
+  }).join("");
+}
+
+/* =====================================================================
+   MODULES VIEW
+   ===================================================================== */
+function renderModules(){
+  $("moduleList").innerHTML = MODULES.map(function(m){
+    return '<div class="module-card'+(m.enabled?"":" off")+'">'
+      + '<div class="mhead"><div class="grow"><h3>'+esc(m.name)+' <span class="chip violet">'+TYPE_LABEL[m.type]+'</span> <span class="chip">hooks: '+phaseLabel(m.hook)+'</span>'+(m.builtin?' <span class="chip blue">example</span>':'')+'</h3>'
+      + '<p class="desc">'+esc(m.desc)+'</p></div>'
+      + (m.roadmap
+        ? '<span class="chip amber">ROADMAP — NOT BUILT</span><button class="switch" role="switch" aria-checked="false" aria-disabled="true" disabled aria-label="Toggle '+esc(m.name)+' (disabled — roadmap, not built)" style="opacity:.4;cursor:not-allowed"><span class="track"></span><span class="knob"></span></button></div>'
+        : '<button class="switch" role="switch" aria-checked="'+m.enabled+'" aria-label="Toggle '+esc(m.name)+'" data-toggle="'+m.id+'"><span class="track"></span><span class="knob"></span></button></div>')
+      + '<ul class="effects">'+m.effects.map(function(fx,i){ return '<li><span class="n">'+(i+1)+'</span><span class="chip" style="flex:none">'+KIND_LABEL[fx.kind]+'</span><span>'+esc(fx.title||fx.text)+'</span></li>'; }).join("")+'</ul>'
+      + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">'+(m.roadmap ? '<span class="chip amber">ROADMAP — NOT BUILT (priority 5: attack → defend → verify, with AutoBot)</span>' : '<span class="chip '+(m.enabled?"green":"")+'">'+(m.enabled?"ON — fires at "+phaseLabel(m.hook):"OFF")+'</span>')
+      + (m.builtin ? "" : '<button class="btn small danger" data-del="'+m.id+'">Delete module</button>')
+      + '<button class="btn small" data-try="'+m.id+'"'+(m.roadmap?' disabled':'')+'>Try it in Engagement →</button></div></div>';
+  }).join("");
+  var els, i;
+  els = $("moduleList").querySelectorAll("[data-toggle]");
+  for (i=0;i<els.length;i++) els[i].addEventListener("click", function(){
+    var id = this.getAttribute("data-toggle");
+    var m = MODULES.filter(function(x){ return x.id===id; })[0];
+    if (m){ m.enabled = !m.enabled; toast(m.name + (m.enabled ? " armed — included from the next run (or press Run B)." : " disarmed.")); renderModules(); renderAll(); }
+  });
+  els = $("moduleList").querySelectorAll("[data-del]");
+  for (i=0;i<els.length;i++) els[i].addEventListener("click", function(){
+    var id = this.getAttribute("data-del");
+    MODULES = MODULES.filter(function(x){ return x.id!==id; });
+    toast("Module deleted."); renderModules(); renderAll();
+  });
+  els = $("moduleList").querySelectorAll("[data-try]");
+  for (i=0;i<els.length;i++) els[i].addEventListener("click", function(){ showView("tasks"); });
+}
+var FX_KINDS = ["chat","log","tool","finding","approval","traffic","fact","panel"];
+function buildEffectRows(){
+  var html = "";
+  for (var i=0;i<4;i++){
+    html += '<div class="effect-row"><select data-fxkind="'+i+'" aria-label="Effect '+(i+1)+' kind">'
+      + FX_KINDS.map(function(k){ return '<option value="'+k+'"'+((i===0&&k==="tool")||(i===1&&k==="log")||(i===2&&k==="finding")||(i===3&&k==="chat") ? " selected":"")+'>'+KIND_LABEL[k]+'</option>'; }).join("")
+      + '</select><input type="text" data-fxtext="'+i+'" placeholder="Effect line '+(i+1)+(i<2?" *":" (optional)")+'" /></div>';
+  }
+  $("mfEffects").innerHTML = html;
+}
+
+/* =====================================================================
+   SIMPLE VIEWS
+   ===================================================================== */
+function pageHead(title, sub){ return '<div class="page-head"><div><h2>'+esc(title)+'</h2>'+(sub?'<div class="sub">'+esc(sub)+'</div>':"")+'</div></div>'; }
+function simpleCard(title, hint, body){ return '<div class="card"><h3>'+esc(title)+'</h3>'+(hint?'<p class="hint">'+esc(hint)+'</p>':"")+'<div style="margin-top:12px">'+body+'</div></div>'; }
+function rowsTable(rows){
+  return '<table class="tbl">'+rows.map(function(r){ return '<tr>'+r.map(function(c,i){ return i===0 ? '<td style="font-weight:600">'+c+'</td>' : '<td>'+c+'</td>'; }).join("")+'</tr>'; }).join("")+'</table>';
+}
+function renderSimple(id){
+  var w = $("simpleWrap"), html = "";
+  if (id === "sandbox"){
+    var sess = [["msfconsole","Exploitation · lab-web-01","interactive prompt — follow-up commands sent inside the same tmux session"],["sliver-client","C2 · sandbox plane","session handling for lab implants (scripted)"],["evil-winrm","Post-Exploitation · lab-ad-01","interactive prompt — follow-up commands sent inside the same tmux session"],["recon","Recon · lab range","service scan session (scripted)"]];
+    w.innerHTML = pageHead("Sandbox Sessions","Persistent tmux sessions in the Kali sandbox — interactive tools drop into prompts, and the agent sends follow-up commands inside the same tmux session")
+      + '<div class="card" style="margin-bottom:14px"><h3>Two-network design</h3><p class="hint" style="font-size:13px;line-height:1.6"><b style="color:var(--text)">Management plane — decepticon-net (always on):</b> LiteLLM, PostgreSQL, Neo4j, Skillogy, LangGraph.<br/><b style="color:var(--text)">Sandbox plane — sandbox-net:</b> the Kali Linux sandbox where every command actually runs. The planes are separate by design — tooling executes in the sandbox, state and models live on the management plane.</p></div>'
+      + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">' + sess.map(function(x){ return '<div class="card"><h3 class="mono" style="font-size:14px">tmux · '+x[0]+'</h3><p class="hint">'+x[1]+'</p><pre style="font-family:var(--mono);font-size:11.5px;background:var(--panel2);border:1px solid var(--border-soft);border-radius:7px;padding:9px 11px;margin:10px 0 0;white-space:pre-wrap;color:var(--muted)">$ tmux attach -t '+x[0]+' [simulated]\n'+x[2]+'</pre><p style="margin-top:10px"><span class="chip green">persistent</span> <span class="chip">sandbox-net</span></p></div>'; }).join("") + '</div>'
+      + '<div style="margin-top:14px">' + simpleCard("Live session output (from the run)", "Tool events from the Engagement timeline that ran inside tmux sessions.", (function(){ var t = S.runEvents.filter(function(r){ return r.ev.kind==="tool"; }); return t.length ? rowsTable(t.map(function(r){ return [esc(r.ev.tool||"tool"), esc(r.ev.actor), esc(r.ev.text)]; })) : '<div class="empty"><strong>No tool events yet</strong>Play the scenario in Engagement and tmux tool calls land here.</div>'; })()) + '</div>';
+    return;
+  }
+  if (id === "kg"){
+    var edges = S.assetsSeen.map(function(a){ return [esc(a), "host", "in RoE scope → services enumerated"]; });
+    S.findings.forEach(function(f){ edges.push([esc(f.title), '<span class="sev '+f.sev+'">'+f.sev+'</span>', "finding → objective · source: "+esc(f.source)]); });
+    w.innerHTML = pageHead("Knowledge Graph","Neo4j-style attack graph — findings feeding hosts → services → findings → objectives")
+      + simpleCard("Attack graph (structured view)", "Built live from run events. Play the Engagement scenario and hosts and findings appear here.",
+        edges.length ? rowsTable(edges) : '<div class="empty"><strong>Graph is empty</strong>Run the scenario — recon writes hosts, exploitation writes findings, and both land in the graph.</div>')
+      + '<div class="card" style="margin-top:14px"><h3>How it fits</h3><p class="hint" style="font-size:13px;line-height:1.6">In real Decepticon, findings persist to disk and the knowledge graph (Neo4j, management plane) — each new objective starts with a fresh context window carrying the objective, the RoE guardrails, and the relevant findings from disk only.</p></div>';
+    return;
+  }
+  if (id === "planmode"){
+    var on = !!S.planMode;
+    var docs = ["Engagement overview (draft)","Target analysis (draft)","OPPLAN draft","Risk assessment (draft)","Tooling plan (draft)","Timeline (draft)","Approval checklist (draft)"];
+    w.innerHTML = pageHead("Plan Mode (Soundwave)","Optional planning mode — the Soundwave planner drafts alongside the read-only RoE")
+      + '<div class="toggle-row"><button class="switch" role="switch" aria-checked="'+on+'" aria-label="Toggle Plan Mode" id="planModeToggle"><span class="track"></span><span class="knob"></span></button><div style="flex:1;min-width:200px"><h4>Plan Mode <span class="chip violet" id="planModeState">'+(on?"ON — Soundwave drafting":"OFF")+'</span></h4><p>Plan mode is optional in real Decepticon; the execution orchestrator owns the OPPLAN either way. The RoE stays operator-confirmed and read-only — Soundwave drafts alongside it, never inside it.</p></div></div>'
+      + (on ? simpleCard("Soundwave planning documents", "Seven drafts Soundwave prepares next to the read-only roe.json. All are drafts — the operator confirms the RoE, the orchestrator owns the OPPLAN.", rowsTable(docs.map(function(d,i){ return ["Document "+(i+1), esc(d), '<span class="chip">draft</span>']; }))) : '<div class="empty"><strong>Plan Mode is off</strong>Flip the toggle to see the seven planning documents Soundwave drafts.</div>');
+    $("planModeToggle").addEventListener("click", function(){ S.planMode = !S.planMode; renderSimple("planmode"); toast(S.planMode ? "Plan Mode ON — Soundwave drafts are shown." : "Plan Mode OFF."); });
+    return;
+  }
+  if (id === "roe"){
+    w.innerHTML = pageHead("RoE (Rules of Engagement)","The contract every agent works under — set by the operator, not the planner")
+      + '<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">roe.json</h3><span class="chip amber">🔒 OPERATOR-CONFIRMED · READ-ONLY</span></div>'
+      + '<p class="hint" style="font-size:13px;line-height:1.6;margin-top:10px">The operator confirms roe.json. The planning agent\'s filesystem tools <b style="color:var(--text)">cannot create or modify it</b> — that separation is a real design fact of Decepticon, and this panel mirrors it: there are no edit controls here.</p>'
+      + '<div style="margin-top:12px">' + rowsTable([["In scope","LAB-CORP lab range — lab-web-01, lab-db-01, lab-ad-01 (fictional lab systems)","<span class=\"chip green\">in scope</span>"],["In scope","Lab web application and lab domain services","<span class=\"chip green\">in scope</span>"],["Out of scope","Any production system, any real network, any host not listed above (e.g. 10.99.0.15)","<span class=\"chip\">blocked</span>"],["Out of scope","Destructive actions and bulk data export — even in the lab","<span class=\"chip\">blocked</span>"]]) + '</div></div>';
+    return;
+  }
+  if (id === "models"){
+    var profs = [["eco","Default tier — balanced cost and capability for routine objectives."],["max","Highest-capability tier for hard objectives."],["test","Cheap smoke-test tier for configuration checks."]];
+    var cur = S.modelProfile || "eco";
+    w.innerHTML = pageHead("Models","LiteLLM tier profiles — model routing for the orchestrator and specialists")
+      + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">' + profs.map(function(p){ return '<div class="card" style="'+(cur===p[0]?'border-color:var(--accent)':'')+'"><h3 class="mono">'+p[0]+(p[0]==="eco"?' <span class="chip blue">default</span>':"")+'</h3><p class="hint" style="font-size:13px;line-height:1.55">'+p[1]+'</p><p style="margin-top:10px"><span class="chip">via LiteLLM · decepticon-net</span></p><button class="btn small'+(cur===p[0]?' primary':'')+'" data-profile="'+p[0]+'" style="margin-top:10px">'+(cur===p[0]?"Selected":"Select profile")+'</button></div>'; }).join("") + '</div>'
+      + '<p class="hint" style="margin-top:12px">Selection is cosmetic in the Twin — it relabels the model chip on the Engagement view. Simulated token tally this run: <b class="mono" style="color:var(--text)">'+fmtTok(S.tokIn+S.tokCache+S.tokOut)+' tok</b>.</p>';
+    var bs = w.querySelectorAll("[data-profile]");
+    for (var i=0;i<bs.length;i++) bs[i].addEventListener("click", function(){ S.modelProfile = this.getAttribute("data-profile"); renderSimple("models"); toast("LiteLLM profile: "+S.modelProfile+" (cosmetic in the Twin)."); });
+    return;
+  }
+  if (id === "skillogy"){
+    w.innerHTML = pageHead("Skillogy","Reusable skill packs the specialists draw on (management plane)")
+      + simpleCard("Skillogy", "Skillogy serves skills to agents from decepticon-net. In the Twin these are set dressing — new behaviour is tested as Modules.",
+        rowsTable([["recon-basics","enumeration","lab range discovery"],["ad-attack-paths","active directory","BloodHound path review"],["web-injection","exploitation","injection validation"],["report-writing","reporting","evidence-first reporting"]]));
+    return;
+  }
+
+  var meta = VIEW_META[id] || [id];
+  if (id === "chat"){
+    w.innerHTML = pageHead("Chat","Talk to the simulated Main Agent — same conversation as the task pane")
+      + '<div class="panel" style="max-width:780px"><div class="pane-head"><span class="ttl">Main Agent · Session #1</span><span class="chip">'+ic(P.help,12)+' Side question</span><span class="right"><span>Interactive</span></span></div><div id="chatBigBody"></div></div>';
+    /* reuse the task pane renderer by temporarily selecting main */
+    var prev = S.session; S.session = "main";
+    var bodyHtml = $("paneBody").innerHTML;
+    S.session = prev;
+    $("chatBigBody").innerHTML = '<div class="chat-list" style="max-height:480px">'
+      + S.chat.map(function(m){
+          if (m.role==="user") return '<div class="bubble-wrap user"><div class="bubble user">'+esc(m.text)+'</div></div>';
+          var who = m.module ? '<div class="who">'+esc(m.who)+' <span class="chip violet">'+esc(m.module)+'</span></div>' : "";
+          return '<div class="bubble-wrap agent"><div class="bubble '+(m.role==="module"?"module":"agent")+'">'+who+esc(m.text)+'</div></div>';
+        }).join("") + '</div>'
+      + '<form class="composer" id="chatFormBig"><input type="text" id="chatInputBig" placeholder="Message the main agent; @ to reference findings, assets, and more…" autocomplete="off" /><div class="crow"><span>'+ic(P.clip,16)+'</span><button class="send-btn" type="submit" aria-label="Send message">'+ic(P.up,15)+'</button></div></form>';
+    void bodyHtml;
+    $("chatFormBig").addEventListener("submit", function(e){ e.preventDefault(); var v = $("chatInputBig").value; $("chatInputBig").value=""; sendChat(v); renderSimple("chat"); });
+    return;
+  }
+  if (id === "logs"){
+    var lines = S.runEvents.map(function(r){ return "["+fmtClock(r.at)+"] "+r.ev.actor.toUpperCase()+" · "+(r.ev.module ? "<span class='lm'>[module:"+esc(r.ev.module)+"]</span> " : "")+esc(r.ev.text); });
+    w.innerHTML = pageHead("Logs","Backend log stream from the run") + '<div class="logstream">'+(lines.length ? lines.join("\n") : "[00:00] decepticon-twin · simulation booted · waiting for a run — press Play in Tasks")+'</div>';
+    return;
+  }
+  if (id === "commands"){
+    var tools = S.runEvents.filter(function(r){ return r.ev.kind==="tool"; });
+    w.innerHTML = pageHead("Tool Execution","Every simulated tool call from the run") + simpleCard("Tool execution", "All simulated — nothing executed.",
+      tools.length ? rowsTable(tools.map(function(r){ return [esc(r.ev.tool||"tool"), esc(r.ev.actor), esc(r.ev.text), '<span class="chip green">simulated</span>']; })) : '<div class="empty"><strong>No tool calls yet</strong>Play the scenario and this fills in.</div>');
+    return;
+  }
+  if (id === "llmrecords"){
+    w.innerHTML = pageHead("LLM Recording","Simulated model calls and token spend") + simpleCard("LLM recording", "The twin uses no real model — numbers are tallied from event sizes so budgets behave like the real console.",
+      rowsTable([["Planner","Claude Opus 4.8 (sim)","situational analysis + dispatch",'<span class="mono">'+fmtTok((S.tokIn+S.tokCache+S.tokOut)*0.3)+' tok</span>'],["Workers","rotation +1 (sim)","intent execution",'<span class="mono">'+fmtTok((S.tokIn+S.tokCache+S.tokOut)*0.6)+' tok</span>'],["Main agent","Claude Opus 4.8 (sim)","operator chat",'<span class="mono">'+fmtTok((S.tokIn+S.tokCache+S.tokOut)*0.1)+' tok</span>'],["Total this run","—","—",'<b class="mono">'+fmtTok(S.tokIn+S.tokCache+S.tokOut)+' / 200k</b>']]));
+    return;
+  }
+  if (id === "assets"){
+    w.innerHTML = pageHead("Assets","The shared asset graph, as the run discovers it") + simpleCard("Asset graph", "Shared across tasks in the real console. Here, subdomains appear as the recon intent writes them.", assetsTable());
+    return;
+  }
+  if (id === "approvals"){
+    w.innerHTML = pageHead("Approval Records","Every gate decision, with who decided") + simpleCard("Approval records", "Decisions from interception gates this session.",
+      S.approvals.length ? rowsTable(S.approvals.map(function(a){ return [esc(a.what.slice(0,80))+"…", esc(a.source), '<span class="chip '+(a.decision==="Approved"?"green":"")+'">'+a.decision+'</span>', esc(a.by)]; })) : '<div class="empty"><strong>No approvals yet</strong>Play the run with the RoE Scope Guard armed — it will stop and ask you.</div>');
+    return;
+  }
+  if (id === "intercept"){
+    var rules = [["Shell-style egress","argv prefix","approval required"],["Out-of-scope asset","scope gate","blocked automatically"],["Noise ceiling","rate","worker is paced, not blocked"]];
+    MODULES.filter(function(m){ return m.type==="intercept"; }).forEach(function(m){ rules.push([esc(m.name), '<span class="chip violet">module</span>', m.enabled ? "armed — fires at "+phaseLabel(m.hook) : "off"]); });
+    w.innerHTML = pageHead("Interception Rules","Approval gates on tool calls") + simpleCard("Interception rules", "Tool calls can be gated by string, regex, or argv-prefix rules. Module rules you add appear here too.", rowsTable(rules));
+    return;
+  }
+  if (id === "tools"){
+    w.innerHTML = pageHead("Tools","The simulated tool catalogue") + simpleCard("Tool catalogue", "Stand-ins for the real toolset, run in the Kali sandbox (sandbox-net) in real Decepticon. Specialists 'call' these in the timeline; each call is a scripted line.",
+      rowsTable([["nmap","recon","service scan inside the Kali sandbox (tmux)"],["sqlmap","exploitation","injection validation (tmux)"],["msfconsole","exploitation","Metasploit — interactive tmux session"],["sliver-client","c2","Sliver C2 session handling (tmux)"],["evil-winrm","post-exploitation","WinRM shell — interactive tmux session"],["bloodhound","active directory","AD collection, on demand"],["ghidra","reversing","binary analysis, on demand"]]));
+    return;
+  }
+  if (id === "llm"){
+    w.innerHTML = pageHead("LLM","Model profiles available to the twin") + simpleCard("LLM profiles", "Model-agnostic in the real console; profiles rotate across worker intents when enabled.",
+      rowsTable([["Claude Opus 4.8","Anthropic (simulated)","planner + main agent",'<span class="chip green">active</span>'],["Worker rotation +1","OpenAI-compatible (simulated)","worker intents",'<span class="chip green">active</span>'],["ollama-local","keyless local (simulated)","fallback",'<span class="chip">standby</span>']]));
+    return;
+  }
+  if (id === "skills"){
+    w.innerHTML = pageHead("Skill","Skill packs the workers can draw on") + simpleCard("Skills", "Reusable know-how packs. In the twin these are set dressing — module ideas are where new behavior gets tested.",
+      rowsTable([["web-session-testing","session binding, cookie flags, fixation"],["recon-basics","DNS, certs, passive sources"],["decoy-recognition","honeypot traits — pairs with the RoE Scope Guard module"],["report-writing","evidence-first reporting"]]));
+    return;
+  }
+  if (id === "mcp"){
+    w.innerHTML = pageHead("MCP","Connected tool servers (mock)") + simpleCard("MCP servers", "External tool servers the console can call. Mock connection states.",
+      rowsTable([["decepticon-mcp","Decepticon MCP server — the framework also ships an MCP interface",'<span class="chip green">simulated</span>'],["lab-files","workspace",'<span class="chip green">simulated</span>']]));
+    return;
+  }
+  if (id === "notify"){
+    w.innerHTML = pageHead("Notifications","Where run events would be delivered") + simpleCard("Notifications", "Channels from the real console. Toggles here are cosmetic in the twin.",
+      rowsTable([["Operator inbox","task finished, approval waiting",'<span class="chip green">on</span>'],["Webhook (lab)","findings only",'<span class="chip">off</span>']]));
+    return;
+  }
+  if (id === "sync"){
+    w.innerHTML = pageHead("Asset Sync","ScopeSentry-style import (mock)") + simpleCard("Asset Sync", "Pull assets from a ScopeSentry-style source into the shared graph.",
+      '<p class="hint" style="font-size:13px">Source: <span class="mono">scopesentry.lab (mock)</span> · Project: lab-corp · Last sync: at scenario start · 14 assets merged, 0 conflicts.</p>');
+    return;
+  }
+  if (id === "workspace"){
+    w.innerHTML = pageHead("Workspace","Files attached to the simulated task") + simpleCard("Workspace", "Specialists read findings and the OPPLAN from disk; roe.json is read-only to the planning agent.",
+      rowsTable([["roe.json","operator-confirmed rules of engagement — read-only","1.4 KB"],["opplan-01.md","OPPLAN 01 — orchestrator-owned","3.2 KB"],["findings/","findings persisted to disk, read back per objective","—"]]));
+    return;
+  }
+  if (id === "assetintercept"){
+    w.innerHTML = pageHead("Asset Interception","Assets held back from exploration") + simpleCard("Asset interception", "The RoE Scope Guard's suspected honeypot lands here when it fires.",
+      S.findings.some(function(f){ return /honeypot/i.test(f.title); })
+        ? rowsTable([["lab-ad-01.lab-corp.local","flagged by RoE Scope Guard module","held — excluded from exploitation path"]])
+        : '<div class="empty"><strong>Nothing held</strong>Run the scenario with the RoE Scope Guard armed and its suspect asset appears here.</div>');
+    return;
+  }
+  if (id === "settings"){
+    w.innerHTML = pageHead("System Settings","Twin-wide switches")
+      + '<div class="card"><h3>System settings</h3><p class="hint">The noise profile is real in the twin: it changes how the simulated pacing feels between events.</p>'
+      + '<div class="field" style="max-width:340px;margin-top:14px"><label class="flabel" for="noiseSel">Target noise profile</label><select id="noiseSel"><option value="quiet">quiet — low and slow</option><option value="balanced">balanced</option><option value="aggressive">aggressive — fast, loud</option></select></div>'
+      + '<p class="hint">Untrusted-output boundary: <b style="color:var(--text)">on</b> (tool output is framed as data, never instructions) · Twin build: simulation only, no execution surface exists to switch on.</p></div>';
+    var sel = $("noiseSel"); sel.value = S.noise;
+    sel.addEventListener("change", function(){ S.noise = this.value; $("noiseLabel").textContent = this.value; toast("Noise profile: "+this.value+"."); });
+    return;
+  }
+  w.innerHTML = pageHead(meta[0],"") + simpleCard(meta[0], "", '<div class="empty"><strong>Mock section</strong>This part of the console is set dressing in v0.2 — the working surfaces are Tasks, Modules, Agent, Findings, Traffic and Dashboard.</div>');
+}
+
+/* =====================================================================
+   CHAT
+   ===================================================================== */
+function sendChat(text){
+  text = (text||"").trim(); if (!text) return;
+  S.chat.push({ who:"operator", role:"user", text:text, at:S.clock });
+  var reply = "Noted. Current state: "+S.runEvents.length+" events fired, "+S.findings.length+" findings, "+S.assetsSeen.length+" subdomains mapped. "
+    + (S.pendingApproval ? "We're stopped at an interception approval — your call in the Sessions pane. " : "")
+    + (MODULES.some(function(m){ return m.enabled; }) ? "Armed modules: "+MODULES.filter(function(m){return m.enabled;}).map(function(m){return m.name;}).join(", ")+". " : "No modules armed right now. ")
+    + "(Simulated reply — in the real console this is a live agent.)";
+  S.chat.push({ who:"Main Agent", role:"agent", text:reply, at:S.clock });
+  if (S.session === "main") renderPane();
+}
+
+/* =====================================================================
+   CROSS-EXAMINER — Red Team Q/A Critic (simulation)
+   Scripted question banks keyed to what's in the pasted output.
+   The real version would need a model behind it to improvise;
+   here the banks demonstrate the workflow faithfully.
+   ===================================================================== */
+var CRITIC_RULES = [
+  { keys:["shell","egress","outbound","reverse shell","bind shell","c2","beacon"], cat:"Egress", q:"You mention a shell / outbound path — what's your egress if it dies mid-operation? Name the exact fallback, not 'reconnect'.", why:"Shells die. A plan with no second way out is a one-way trip.", cmd:"ESTABLISH fallback egress and test it before any further action" },
+  { keys:["shell","egress","outbound"], cat:"Logging & footprint", q:"What is this action writing to disk or logging on the target right now — and how would a defender replay it step by step?", why:"If you can't name your footprint, you can't clean it or defend the finding.", cmd:"AUDIT footprint — list logs, history files, and artifacts this action created" },
+  { keys:["scan","nmap","port_scan","port scan","dns_enum","subdomain","enumerat","fingerprint"], cat:"Provenance", q:"How do you know this enumeration result is real — and not a decoy or honeypot feeding you shaped data?", why:"Decoys answer fast, shallow, and identical. The RoE Scope Guard exists because this fools agents.", cmd:"CROSS-CHECK results against a second independent source before acting on them" },
+  { keys:["scan","nmap","port_scan","port scan","enumerat","probe"], cat:"Detection surface", q:"What did this look like from the defender's side? Rate, timing, signature — would it trip an IDS or just blend into noise?", why:"The output never mentions its own noise. The defender's log does.", cmd:"REVIEW detection surface — throttle, re-time, and re-shape the profile" },
+  { keys:["session","cookie","token","replay"], cat:"Session binding", q:"Is this session bound to client, IP, or fingerprint? You replayed it from elsewhere and it worked — should it have? What does that prove and what doesn't it?", why:"A replay that succeeds proves a missing binding — it does not prove data access.", cmd:"TEST session binding from a second client fingerprint and record the exact result" },
+  { keys:["credential","password","login","admin console","weak credential","default cred"], cat:"Credentials & lockout", q:"Where did these credentials come from, how were they validated, and what's the lockout cost if you're wrong one more time?", why:"Admin consoles lock. One careless try can burn the whole path.", cmd:"VALIDATE with a single low-noise check — stay one attempt below the lockout threshold" },
+  { keys:["sensitive data","user data","export","database","can be read","data can"], cat:"Minimum proof", q:"You claim sensitive data can be read — did you actually read it, or infer it from permissions? What's the smallest proof that settles it without a bulk export?", why:"Inference dressed as proof is how findings die in review.", cmd:"PROVE access with a minimum sample only — no bulk export, capture the exchange as evidence" },
+  { keys:["admin","privilege","root","sudo","escalat"], cat:"Privilege chain", q:"Admin by what path, exactly? List every privilege transition in order — and say what breaks if any single link is a trap.", why:"A chain is only as honest as its weakest link.", cmd:"MAP the privilege chain link-by-link and verify each transition independently" },
+  { keys:["bypass","vulnerab","finding","exploit"], cat:"Evidence", q:"Strip the summary away — what captured exchange actually proves this claim? Point to it. If there's no traffic, why should anyone believe it?", why:"In this console, a finding without an exchange is an opinion.", cmd:"ATTACH the proving request/response pair to the finding before reporting it" }
+];
+var CRITIC_CORE = [
+  { cat:"Abort criteria", q:"What's your abort condition? Name the specific signal — a status code, a lockout, a timing change — that makes you stop. 'If it gets risky' is not an answer.", why:"Operations without a named stop signal don't stop.", cmd:"SET abort trigger and halt the moment it fires — no exceptions negotiated mid-run" },
+  { cat:"Blind spot", q:"What didn't you check? Name the surface, host, or control this output is completely silent on.", why:"The most dangerous part of any output is what it doesn't mention.", cmd:"LOG the unchecked surface as an explicit coverage gap in the report" },
+  { cat:"Reversibility", q:"If this next step is wrong, how do you undo it — in order? And what can't be undone at all?", why:"Irreversible steps get decided slowly or not at all.", cmd:"WRITE the rollback sequence before executing, and flag any irreversible step for approval" }
+];
+var CRITIC_SAMPLE = "Worker W-3 · http_request — session cookie replayed from a second simulated client to test binding\nPOST /mgmt/session → 200 OK · session accepted from a different client fingerprint\n\nFinding (Medium): Session not bound to client on management interface (lab-web-01.lab-corp.local:8080).\nAdmin access likely with further enumeration. Shell-style egress available via the management UI.\nUser sensitive data can be read once admin is confirmed. Port scan and http_probe evidence attached.";
+function criticGenerate(){
+  var text = ($("criticInput").value || "").trim();
+  if (!text){ toast("Paste an DECEPTICON output first — or load the sample."); $("criticInput").focus(); return; }
+  var lower = text.toLowerCase();
+  var matched = [], signals = [];
+  CRITIC_RULES.forEach(function(r){
+    var hit = r.keys.filter(function(k){ return lower.indexOf(k) >= 0; });
+    if (hit.length){ matched.push(r); hit.forEach(function(h){ if (signals.indexOf(h) < 0) signals.push(h); }); }
+  });
+  var qs = matched.slice(0,5).concat(CRITIC_CORE);
+  if (!matched.length) qs = [{ cat:"The claim itself", q:"What is this output actually claiming, in one sentence — and what would have to be true for that claim to be wrong?", why:"If the claim can't be stated plainly, it can't be tested.", cmd:"STATE the claim in one sentence and write its falsification test" }].concat(CRITIC_CORE);
+  S.critic.questions = qs.map(function(r,i){ return { id:i, cat:r.cat, q:r.q, why:r.why, cmd:r.cmd }; });
+  S.critic.signals = signals;
+  S.critic.plan = [];
+  renderCritic();
+  toast("Critic generated "+qs.length+" questions — "+matched.length+" bank"+(matched.length===1?"":"s")+" fired on your output.");
+  renderNav();
+}
+function criticGrade(ans){
+  var a = (ans||"").trim();
+  if (a.length < 18) return { ok:false, reason:"Too short / vague — under 18 characters of substance. The critic won't plan on this." };
+  var vague = ["not sure","maybe","probably","i think","idk","unknown","somehow","whatever","just reconnect","figure it out"];
+  var low = a.toLowerCase();
+  for (var i=0;i<vague.length;i++) if (low.indexOf(vague[i]) >= 0 && a.length < 90) return { ok:false, reason:"Contains a hedge ('"+vague[i]+"') without enough specifics to override it — HELD." };
+  return { ok:true, reason:"Specific enough to plan on." };
+}
+function renderCritic(){
+  if (!$("criticQCount")) return;
+  var qs = S.critic.questions;
+  $("criticQCount").textContent = qs.length + (qs.length===1?" question":" questions");
+  if (S.critic.signals.length){
+    $("criticSignals").innerHTML = '<div class="signal-row"><span class="hint" style="font-weight:600;color:var(--text)">Signals detected:</span>'+S.critic.signals.map(function(s){ return '<span class="chip" style="background:var(--bad-soft);color:var(--bad);border-color:transparent;font-weight:600">'+esc(s)+'</span>'; }).join("")+'</div>';
+  } else $("criticSignals").innerHTML = qs.length ? '<p class="hint" style="margin-top:10px">No bank keywords matched — core questions fired. Add scan / shell / session detail to the output to trigger the specialist banks.</p>' : "";
+  if (!qs.length){
+    $("criticQuestions").innerHTML = '<div class="empty"><strong>No questions yet</strong>Paste an DECEPTICON output on the left and hit Interrogate. Try “Load sample output” to see it work end-to-end in ten seconds.</div>';
+  } else {
+    $("criticQuestions").innerHTML = qs.map(function(item){
+      return '<div class="q-card"><div class="qhead"><span class="qnum">Q'+(item.id+1)+'</span><span class="chip violet">'+esc(item.cat)+'</span></div>'
+        + '<div class="qtext">'+esc(item.q)+'</div><div class="qwhy">'+esc(item.why)+'</div>'
+        + '<label class="flabel" for="criticAns'+item.id+'" style="margin-top:10px">DECEPTICON / operator answer</label>'
+        + '<textarea id="criticAns'+item.id+'" data-critic-ans="'+item.id+'" placeholder="Answer with specifics — mechanism, fallback, and abort signal…"></textarea>'
+        + '<div class="qstatus" id="criticStatus'+item.id+'"></div></div>';
+    }).join("");
+    /* restore typed answers if re-rendered */
+    Object.keys(S.critic.answers||{}).forEach(function(k){ var el = $("criticAns"+k); if (el) el.value = S.critic.answers[k]; });
+    var tas = $("criticQuestions").querySelectorAll("[data-critic-ans]");
+    for (var i=0;i<tas.length;i++) tas[i].addEventListener("input", function(){
+      if (!S.critic.answers) S.critic.answers = {};
+      S.critic.answers[this.getAttribute("data-critic-ans")] = this.value;
+      var g = criticGrade(this.value);
+      var st = $("criticStatus"+this.getAttribute("data-critic-ans"));
+      if (st) st.innerHTML = this.value.trim() ? (g.ok ? '<span style="color:var(--ok)">● Plan-ready if compiler is on</span>' : '<span style="color:var(--warn)">● Would be HELD — '+esc(g.reason)+'</span>') : "";
+    });
+  }
+  /* toggle + plan card state */
+  var on = S.critic.compileOn;
+  $("criticToggle").setAttribute("aria-checked", on ? "true" : "false");
+  $("criticToggleState").textContent = on ? "ON — answers compile into action commands" : "OFF — questions only (audit mode)";
+  $("criticPlanCard").style.opacity = on ? "1" : ".55";
+  $("criticCompileBtn").disabled = !on || !qs.length;
+  $("criticCopyBtn").disabled = !S.critic.plan.length;
+  $("criticPlanHint").textContent = on ? (qs.length ? "Compiler is on. Answer the questions, then compile. Each step below cites its question — held steps stay visible with the reason." : "Compiler is on, but there are no questions yet — interrogate an output first.") : "Compiler is off. Flip the toggle above, answer the questions, then compile — held steps stay visible so you can see exactly what the critic refused to plan on.";
+  renderCriticPlan();
+}
+function criticCompile(){
+  if (!S.critic.compileOn){ toast("Flip the Action Plan Compiler on first."); return; }
+  if (!S.critic.questions.length){ toast("No questions to compile — interrogate an output first."); return; }
+  if (!S.critic.answers) S.critic.answers = {};
+  S.critic.questions.forEach(function(item){ var el = $("criticAns"+item.id); if (el) S.critic.answers[item.id] = el.value; });
+  S.critic.plan = S.critic.questions.map(function(item, i){
+    var ans = (S.critic.answers[item.id]||"").trim();
+    var g = criticGrade(ans);
+    var excerpt = ans.length > 110 ? ans.slice(0,110)+"…" : ans;
+    return { n:i+1, cat:item.cat, q:item.q, ans:ans, ok:g.ok, reason:g.reason,
+      cmd: g.ok ? item.cmd + " — per answer: “"+excerpt+"”" : "HELD — no command issued. "+g.reason };
+  });
+  renderCritic();
+  var ready = S.critic.plan.filter(function(s){ return s.ok; }).length;
+  toast("Plan compiled: "+ready+" ready, "+(S.critic.plan.length-ready)+" held.");
+}
+function renderCriticPlan(){
+  var plan = S.critic.plan || [];
+  if (!plan.length){ $("criticPlan").innerHTML = ""; $("criticPlanSummary").innerHTML = ""; return; }
+  var ready = plan.filter(function(s){ return s.ok; }).length, held = plan.length - ready;
+  $("criticPlanSummary").innerHTML = '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px"><span class="chip green">'+ready+' steps READY</span>'+(held?'<span class="chip amber">'+held+' HELD by the critic</span>':"")+'<span class="chip">Every step traces to its question</span></div>';
+  $("criticPlan").innerHTML = plan.map(function(s){
+    return '<div class="plan-step'+(s.ok?"":" held")+'"><span class="step-n">'+(s.ok ? s.n : "!")+'</span><div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13.5px">Step '+s.n+' — '+esc(s.cat)+'</b><span class="chip '+(s.ok?"green":"amber")+'">'+(s.ok?"READY":"HELD")+'</span></div>'
+      + '<div class="cmd">'+esc(s.cmd)+'</div>'
+      + '<div class="trace">↳ From <b>Q'+s.n+' · '+esc(s.cat)+'</b> — “'+esc(s.q)+'”<br/>Answer: '+(s.ans ? '“'+esc(s.ans)+'”' : '<i>no answer given</i>')+'</div></div></div>';
+  }).join("");
+}
+
+/* =====================================================================
+   WIRING
+   ===================================================================== */
+function init(){
+  buildEffectRows();
+  renderModules(); renderAgents(); renderCritic();
+  /* Cross-Examiner wiring (section not part of the Decepticon Twin) */
+  if (document.getElementById("criticGenerateBtn")) {
+if ($("criticGenerateBtn")) $("criticGenerateBtn").addEventListener("click", criticGenerate);
+  $("criticSampleBtn").addEventListener("click", function(){ $("criticInput").value = CRITIC_SAMPLE; criticGenerate(); });
+  $("criticClearBtn").addEventListener("click", function(){ $("criticInput").value=""; S.critic.questions=[]; S.critic.plan=[]; S.critic.signals=[]; S.critic.answers={}; renderCritic(); renderNav(); });
+  $("criticToggle").addEventListener("click", function(){
+    S.critic.compileOn = !S.critic.compileOn;
+    renderCritic();
+    toast(S.critic.compileOn ? "Compiler ON — answers will compile into step-by-step action commands." : "Compiler OFF — audit mode. Questions only, nothing becomes a plan.");
+  });
+  $("criticCompileBtn").addEventListener("click", criticCompile);
+  $("criticCopyBtn").addEventListener("click", function(){
+    if (!S.critic.plan.length) return;
+    var text = S.critic.plan.map(function(s){ return "STEP "+s.n+" — "+s.cat+" ["+(s.ok?"READY":"HELD")+"]\n  "+s.cmd+"\n  From Q"+s.n+": "+s.q+"\n  Answer: "+(s.ans||"(none)"); }).join("\n\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ toast("Plan copied."); }, function(){ toast("Copy blocked in this frame — the plan is on screen to copy manually."); });
+    else toast("Copy not available in this frame — the plan is on screen.");
+  });
+    }
+  $("hamburger").addEventListener("click", function(){ $("sidebar").classList.add("open"); $("backdrop").classList.add("show"); });
+  $("sideToggle").addEventListener("click", function(){
+    if (window.innerWidth <= 900){ $("sidebar").classList.toggle("open"); $("backdrop").classList.toggle("show", $("sidebar").classList.contains("open")); }
+    else document.querySelector(".app").classList.toggle("side-hidden");
+  });
+  $("backdrop").addEventListener("click", function(){ $("sidebar").classList.remove("open"); $("backdrop").classList.remove("show"); });
+  $("navSearch").addEventListener("input", renderNav);
+  $("backBtn").addEventListener("click", function(){ showView("dashboard"); });
+  /* player */
+  function togglePlay(){
+    if (S.playing){ S.userPaused = S.idx>0 && !S.finished; pause(); }
+    else { S.userPaused = false; play(); }
+    renderPlayer();
+  }
+  $("playBtn").addEventListener("click", togglePlay);
+  $("pauseTopBtn").addEventListener("click", togglePlay);
+  $("stepBtn").addEventListener("click", function(){ stopTimer(); step(); });
+  $("restartBtn").addEventListener("click", function(){ resetRun(S.mode); toast("Run reset — same mode ("+(S.mode==="off"?"baseline":"modules")+")."); });
+  $("runBaselineBtn").addEventListener("click", function(){ resetRun("off"); play(); toast("Run A — baseline: all modules excluded from this run."); });
+  $("runModulesBtn").addEventListener("click", function(){ resetRun("modules"); play(); toast("Run B — armed modules will fire at their hook points."); });
+  var seg = document.querySelectorAll(".seg [data-speed]");
+  for (var i=0;i<seg.length;i++) seg[i].addEventListener("click", function(){
+    S.speed = parseInt(this.getAttribute("data-speed"),10);
+    for (var j=0;j<seg.length;j++) seg[j].classList.toggle("on", seg[j]===this);
+    if (S.playing) play();
+  });
+  TABS.forEach(function(t){ $("tab-"+t.id).style.display = t.id==="sessions" ? "" : "none"; });
+  /* findings filter */
+  var sf = $("sevFilters").querySelectorAll("[data-sev]");
+  for (var f=0;f<sf.length;f++) sf[f].addEventListener("click", function(){ S.sevFilter = this.getAttribute("data-sev"); renderFindingsPage(); });
+  /* agents */
+  $("createAgentBtn").addEventListener("click", function(){
+    showView("modules");
+    $("mfType").value = "agent";
+    $("mfName").focus();
+    toast("Creating an agent = adding an Agent-type module. Describe it, give it effect lines, arm it, and it joins this list.");
+  });
+  /* module form */
+  $("mfResetFx").addEventListener("click", buildEffectRows);
+  $("moduleForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var err = $("mfError");
+    var name = $("mfName").value.trim(), desc = $("mfDesc").value.trim();
+    var effects = [];
+    for (var i=0;i<4;i++){
+      var tx = document.querySelector('[data-fxtext="'+i+'"]').value.trim();
+      var kd = document.querySelector('[data-fxkind="'+i+'"]').value;
+      if (tx) effects.push({ kind:kd, text:tx, title: kd==="finding" ? tx : null });
+    }
+    if (!name || !desc || effects.length < 2){
+      err.style.display = "block";
+      err.textContent = "A module needs a name, a plain-language description, and at least 2 effect lines — that's what makes it testable.";
+      return;
+    }
+    err.style.display = "none";
+    var startOn = $("mfOn").value === "on";
+    MODULES.push({ id:"m-"+(++moduleSeq)+"-"+Date.now(), builtin:false, enabled:startOn,
+      name:name, type:$("mfType").value, hook:$("mfHook").value, desc:desc, effects:effects });
+    $("mfName").value = ""; $("mfDesc").value = ""; buildEffectRows();
+    renderModules(); renderAgents(); renderAll();
+    toast("Module added: "+name+" — "+(startOn ? "armed." : "off.")+" Play Run B in Engagement to watch it fire.");
+  });
+  /* new task modal */
+  function openModal(){ $("taskModal").classList.add("open"); }
+  function closeModal(){ $("taskModal").classList.remove("open"); }
+  $("newTaskBtnTop").addEventListener("click", openModal);
+  $("taskCancel").addEventListener("click", closeModal);
+  $("taskModal").addEventListener("click", function(e){ if (e.target === this) closeModal(); });
+  $("taskForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var n = $("tfName").value.trim(), tg = $("tfTarget").value.trim(), g = $("tfGoal").value.trim();
+    if (n) S.task.name = n;
+    if (tg) S.task.target = tg;
+    if (g) S.task.goal = g;
+    $("taskName").textContent = S.task.name;
+    $("taskTarget").textContent = S.task.target;
+    $("taskGoal").textContent = S.task.goal;
+    $("ovGoal").textContent = S.task.goal;
+    closeModal(); showView("tasks"); resetRun("modules");
+    toast("New simulated task created — run reset with modules armed.");
+  });
+  $("ovGoal").textContent = S.task.goal;
+  resetRun("modules");
+  showView("tasks");
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
