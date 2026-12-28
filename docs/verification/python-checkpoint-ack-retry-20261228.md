@@ -54,11 +54,17 @@ inspection uses #2080's checked `ensurePostgres` to restart only the matching
 Compose container. The same Docker test passed for stopped matching bind and
 external-volume containers; sentinel rows 59 and 61 remained readable after
 restart. A direct bind configured in the base Compose file, with no override
-and no default Docker volume, is also detected. PostgreSQL-owned mode-0700
-bind directories are treated as existing/unknown state rather than absent.
+and no default Docker volume, is also detected. A source-missing direct-bind
+target with a synthetic receipt table is refused by the startup decision gate
+after the stopped Postgres container is safely restarted. PostgreSQL-owned
+mode-0700 bind directories are treated as existing/unknown state rather than absent.
 This exercises the internal startup decision gate, not a packaged
 launcher or macOS Docker Desktop. A changed mount/configuration and an
-unverifiable storage topology still fail closed. A fresh, empty external
+unverifiable storage topology still fail closed. A fresh install with a
+configured bind path that has not been created fails closed before Docker
+can create it implicitly; the operator must create and review the intended
+directory, as required by #2080's storage guard. A symlink bind is refused.
+A fresh, empty external
 volume may be started for marker inspection before ordinary authentication;
 that ordering is not qualified as a fresh-install success path.
 
