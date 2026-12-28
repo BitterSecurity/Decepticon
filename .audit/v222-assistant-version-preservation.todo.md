@@ -14,6 +14,7 @@ Repository remote main fetched and checked before worktree creation: `df5e9ca7c0
 - [x] Phase 3: pinned Quantum PgMeta API read/selection on a clone measured the three duplicate v1 rows in source order and first-match selection. Post-start framework update appended a new version and separate receipt verify passed. Orphan is a unit prewrite refusal; no official orphan target write was made.
 - [ ] Phase 4: exact image + launcher same-volume upgrade, receipt/ack failure and rollback from backup; preserve original SHA7 and disposable resources.
 - [ ] Phase 5: scoped draft PR and independent review, then rebase onto #2084→#2090 merged main and retest exact image/intent before ready/merge. #2034 stays open for unsupported records and full recovery proof.
+- [x] Follow-up root cause: post-receipt strict live assistant verification would reject legitimate `assistant_delete` (cascade removes current and versions) and could reject reseed on restart. New receipt row stores an imported-assistant baseline atomically with source hashes after initial strict live readback. Later verify checks source↔baseline; legacy receipts without baseline retain strict live verification. Provenance of later live deletion remains unknowable without a Quantum mutation journal and is a documented limit.
 - [ ] Skip arena now: all four agent slots occupied by active #2084/#55 implementation and independent review; no one-way contract accepted yet.
 
 ## Shape candidates

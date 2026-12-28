@@ -215,20 +215,27 @@ struct SourceFile {
     sha256: String,
 }
 
+struct MigrationReceipt {
+    files: Vec<SourceFile>,
+    /// Present on newly imported targets. Older receipts still use strict
+    /// live assistant verification because they have no imported baseline.
+    assistant_baseline: Option<Value>,
+}
+
 #[derive(Deserialize)]
 struct DecodedStore {
     threads: Vec<DecodedThread>,
     assistants: Vec<DecodedAssistant>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedAssistant {
     id: String,
     record: Value,
     versions: Vec<DecodedAssistantVersion>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct DecodedAssistantVersion {
     version: i32,
     /// Zero-based index in the whole v2 `assistant_versions` list, not a
@@ -670,14 +677,14 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
     }
-    verify_target(target, &decoded, true)?;
+    verify_target(target, &decoded, true, false)?;
     require_stopped(&target.uri, "target")?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other(
             "SOURCE hashes changed before receipt commit",
         ));
     }
-    write_receipt(target, &intent)?;
+    write_receipt(target, &intent, &decoded.assistants)?;
     verify(source, target)?;
     let mut readable = 0usize;
     let mut empty = 0usize;
@@ -714,7 +721,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
         ));
     }
     let recorded = read_receipt(target)?;
-    if recorded != store.files {
+    if recorded.files != store.files {
         return Err(io::Error::other("SOURCE differs from migration receipt"));
     }
     if let Some(intent) = intent {
@@ -722,24 +729,42 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     let work = WorkDir::create()?;
     copy_store(&store.dir, &work.source)?;
-    if open_source(&work.source)?.files != recorded {
+    if open_source(&work.source)?.files != recorded.files {
         return Err(io::Error::other(
             "copied SOURCE differs from migration receipt",
         ));
     }
-    if open_source(&store.dir)?.files != recorded {
+    if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
     let decoded = decode_copy(&work)?;
-    verify_target(target, &decoded, false)?;
-    if open_source(&store.dir)?.files != recorded {
+    if let Some(baseline) = &recorded.assistant_baseline {
+        let expected = serde_json::to_value(&decoded.assistants).map_err(io::Error::other)?;
+        if *baseline != expected {
+            return Err(io::Error::other(
+                "imported assistant baseline differs from SOURCE",
+            ));
+        }
+    }
+    verify_target(
+        target,
+        &decoded,
+        false,
+        recorded.assistant_baseline.is_some(),
+    )?;
+    if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
     println!("migration receipt verified");
     Ok(())
 }
 
-fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
+fn verify_target(
+    target: &TargetDb,
+    decoded: &DecodedStore,
+    initial: bool,
+    has_assistant_baseline: bool,
+) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -756,7 +781,9 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
                 .await
                 .map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
-        verify_assistants(&write_client, &decoded.assistants, initial).await?;
+        if initial || !has_assistant_baseline {
+            verify_assistants(&write_client, &decoded.assistants, initial).await?;
+        }
         for thread in &decoded.threads {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
                 return Err(io::Error::other("SOURCE has an unsupported thread"));
@@ -1154,7 +1181,7 @@ fn read_intent(target: &TargetDb) -> io::Result<Option<MigrationIntent>> {
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+        let (mut client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
             .await.map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
         let exists: bool = client.query_one("SELECT to_regclass('public.decepticon_python_migration_intent') IS NOT NULL", &[])
@@ -1221,8 +1248,13 @@ fn verify_intent(
     })
 }
 
-fn write_receipt(target: &TargetDb, intent: &MigrationIntent) -> io::Result<()> {
+fn write_receipt(
+    target: &TargetDb,
+    intent: &MigrationIntent,
+    assistants: &[DecodedAssistant],
+) -> io::Result<()> {
     let body = serde_json::to_value(&intent.source_files).map_err(io::Error::other)?;
+    let assistant_baseline = serde_json::to_value(assistants).map_err(io::Error::other)?;
     if intent.completed || intent.source_sha256 != source_manifest_sha256(&intent.source_files)? {
         return Err(io::Error::other(
             "migration intent is not pending or differs from SOURCE",
@@ -1241,9 +1273,9 @@ fn write_receipt(target: &TargetDb, intent: &MigrationIntent) -> io::Result<()> 
             return Err(io::Error::other("migration target identity differs from intent"));
         }
         let transaction = client.transaction().await.map_err(io::Error::other)?;
-        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE public.decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
+        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE public.decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL, assistant_baseline jsonb NOT NULL)")
             .await.map_err(io::Error::other)?;
-        transaction.execute("INSERT INTO public.decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, $1)", &[&body])
+        transaction.execute("INSERT INTO public.decepticon_python_migration_receipt (id, format_version, source_files, assistant_baseline) VALUES (1, 1, $1, $2)", &[&body, &assistant_baseline])
             .await.map_err(io::Error::other)?;
         let changed = transaction.execute("UPDATE public.decepticon_python_migration_intent SET completed = true WHERE id = 1 AND format_version = 1 AND completed = false AND operation_id = $1 AND source_sha256 = $2 AND source_files = $3 AND cluster_system_id = $4 AND database_oid = $5 AND database_name = $6", &[&intent.operation_id, &intent.source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
             .await.map_err(io::Error::other)?;
@@ -1254,7 +1286,7 @@ fn write_receipt(target: &TargetDb, intent: &MigrationIntent) -> io::Result<()> 
     })
 }
 
-fn read_receipt(target: &TargetDb) -> io::Result<Vec<SourceFile>> {
+fn read_receipt(target: &TargetDb) -> io::Result<MigrationReceipt> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -1262,11 +1294,14 @@ fn read_receipt(target: &TargetDb) -> io::Result<Vec<SourceFile>> {
         let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
             .await.map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
-        let row = client.query_opt("SELECT source_files FROM public.decepticon_python_migration_receipt WHERE id = 1 AND format_version = 1", &[])
+        let row = client.query_opt("SELECT source_files, to_jsonb(r)->'assistant_baseline' FROM public.decepticon_python_migration_receipt AS r WHERE id = 1 AND format_version = 1", &[])
             .await.map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?
             .ok_or_else(|| io::Error::other("migration receipt is missing"))?;
         let body: Value = row.get(0);
-        serde_json::from_value(body).map_err(io::Error::other)
+        Ok(MigrationReceipt {
+            files: serde_json::from_value(body).map_err(io::Error::other)?,
+            assistant_baseline: row.get(1),
+        })
     })
 }
 

@@ -87,3 +87,46 @@ fn framework_update_appends_a_new_version_without_reordering_source() {
         );
     });
 }
+
+#[test]
+#[ignore = "requires an isolated PostgreSQL fixture clone named pcm_api_*"]
+fn framework_delete_removes_live_assistant_without_touching_receipt() {
+    let uri = std::env::var("DECEPTICON_ASSISTANT_PG_URI").expect("fixture PostgreSQL URI");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+            .await
+            .unwrap();
+        tokio::spawn(async move { connection.await.unwrap() });
+        let database: String = client
+            .query_one("SELECT current_database()", &[])
+            .await
+            .unwrap()
+            .get(0);
+        assert!(
+            database.starts_with("pcm_api_"),
+            "refuse non-fixture database"
+        );
+        let id = "b4beb031-4e87-5408-99e1-66c7ab19cfeb";
+        let meta = PgMeta::connect(&uri, 1).await.unwrap();
+        assert!(meta.assistant_delete(id).await.unwrap());
+        assert!(
+            meta.assistant_versions(id, &|_| true)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let receipt = client
+            .query_one(
+                "SELECT assistant_baseline FROM decepticon_python_migration_receipt WHERE id=1",
+                &[],
+            )
+            .await
+            .unwrap();
+        let baseline: serde_json::Value = receipt.get(0);
+        assert_eq!(baseline.as_array().unwrap().len(), 21);
+    });
+}

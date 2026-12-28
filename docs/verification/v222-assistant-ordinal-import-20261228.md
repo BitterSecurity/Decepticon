@@ -13,10 +13,15 @@ JSON/timestamps, and unconverted runs/crons/store records remain prewrite
 refusals.
 
 The target API sorts versions by `version DESC, ordinal ASC` and selects the
-lowest ordinal for `set_latest`. Post-receipt verification rejects a new
+lowest ordinal for `set_latest`. Initial strict live readback rejects a new
 same-version row inserted before or between source ordinals; a later append
 can retain the source order. A normal framework update may add a new higher
 version and advance the current row while all imported rows remain intact.
+The migration writes the imported assistant rows as a baseline in the same
+transaction as the seven-file receipt, after strict initial live readback.
+Later `verify` compares the unchanged source with that baseline, while normal
+live Quantum assistant edits and deletions are allowed. Older receipts without
+this baseline continue using the earlier strict live check.
 
 ## Disposable PostgreSQL 16 measurements
 
@@ -51,7 +56,29 @@ receipt `verify` still passed. A clone with an extra version 1 row at ordinal
 failed verification with `version order differs from SOURCE`. A clone
 missing original ordinal 0 failed with `version set differs from SOURCE`.
 The original 21/43 target still passed `verify` with 43 rows after those
-clone-only mutations.
+clone-only mutations. Those front/middle/missing-row refusals used the
+pre-baseline receipt and demonstrate the initial/legacy live check; they are
+not claims that the new baseline mode authenticates later live edits.
+
+With the new receipt shape, a fresh stopped 21/43 source migrated and then
+verified with one row containing seven source hashes and 21 full imported
+assistant baselines. On a clone, pinned `PgMeta::assistant_delete` removed one
+live assistant and its three versions (20 current/40 version rows remained),
+yet `verify` passed against the unchanged baseline. On another clone,
+`assistant_update` appended version 2 and `verify` passed before and after a
+PostgreSQL container restart. A clone with a changed baseline name failed
+`verify` with `imported assistant baseline differs from SOURCE`. A separate
+seven-file source copy with one changed byte failed with `SOURCE differs from
+migration receipt`; the original seven source hashes stayed unchanged. The
+pre-baseline receipt target still passed the new helper's legacy strict path.
+
+A live assistant's deletion provenance is not recorded by the Quantum API.
+The new baseline proves the imported rows were checked and retained in the
+receipt, but it cannot distinguish a legitimate API deletion from direct SQL
+deletion after migration, or certify every later live assistant state. A
+framework mutation journal or equivalent authenticated provenance would be
+needed for that stronger guarantee. This limitation blocks any claim of
+complete post-start live-data integrity.
 
 The existing #2075 opaque archive/verify/export tool ran on the stopped
 21/43 source. Each command passed with manifest SHA-256
@@ -60,8 +87,8 @@ and all seven exported file hashes equaled the source. This is a file-level
 rollback artifact, not a complete installed application rollback.
 
 The exact pinned focused Rust package tests passed 14 unit and 9 CLI checks;
-two PostgreSQL API tests are explicitly ignored in the default suite and each
-passed when invoked against its disposable clone. Focused Clippy with
+three PostgreSQL API tests are explicitly ignored in the default suite and
+each passed when invoked against its disposable clone. Focused Clippy with
 `-D warnings` passed. These results are local. A full release image, installed
 `decepticon migrate` flow, actual Quantum server startup/restart and user
 resume have not been qualified by this unit. #2034 remains open for cron,
