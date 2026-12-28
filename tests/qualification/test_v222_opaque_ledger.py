@@ -3,8 +3,11 @@
 import importlib.util
 import os
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts/qualification/v222_opaque_ledger.py"
 SPEC = importlib.util.spec_from_file_location("v222_opaque_ledger", SCRIPT)
@@ -52,7 +55,7 @@ class OpaqueLedgerTest(unittest.TestCase):
         name = ledger.FILES[0]
         (self.source / name).unlink()
         (self.source / name).symlink_to(self.source / ledger.FILES[1])
-        with self.assertRaises(OSError):
+        with self.assertRaises(ledger.LedgerError):
             ledger.archive(self.source, self.root / "archive")
         alias = self.root / "alias"
         alias.symlink_to(self.source, target_is_directory=True)
@@ -71,6 +74,34 @@ class OpaqueLedgerTest(unittest.TestCase):
             ledger.archive(self.source, self.root / "archive")
         self.assertFalse((self.root / "archive").exists())
 
+    def test_fifo_refuses_without_blocking_or_publishing(self) -> None:
+        name = ledger.FILES[0]
+        (self.source / name).unlink()
+        os.mkfifo(self.source / name)
+        archive = self.root / "archive"
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "archive", str(self.source), str(archive)],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse(archive.exists())
+
+        (self.source / name).unlink()
+        (self.source / name).write_bytes(b"ordinary")
+        ledger.archive(self.source, archive)
+        (archive / "files" / name).unlink()
+        os.mkfifo(archive / "files" / name)
+        for action in ("verify", "export"):
+            args = [sys.executable, str(SCRIPT), action, str(archive)]
+            if action == "export":
+                args.append(str(self.root / "exported"))
+            result = subprocess.run(args, capture_output=True, text=True, timeout=2, check=False)
+            self.assertEqual(result.returncode, 1)
+        self.assertFalse((self.root / "exported").exists())
+
     def test_corruption_and_destination_collision_refuse(self) -> None:
         archive = self.root / "archive"
         ledger.archive(self.source, archive)
@@ -83,6 +114,30 @@ class OpaqueLedgerTest(unittest.TestCase):
         with self.assertRaises(ledger.LedgerError):
             ledger.export(archive, self.root / "exported")
         self.assertFalse((self.root / "exported").exists())
+
+    def test_archived_file_mode_tamper_refuses(self) -> None:
+        archive = self.root / "archive"
+        ledger.archive(self.source, archive)
+        (archive / "files" / ledger.FILES[0]).chmod(0o644)
+        with self.assertRaises(ledger.LedgerError):
+            ledger.verify(archive)
+        with self.assertRaises(ledger.LedgerError):
+            ledger.export(archive, self.root / "exported")
+        self.assertFalse((self.root / "exported").exists())
+
+    def test_cleanup_uses_parent_fd_after_parent_rename(self) -> None:
+        parent = self.root / "output-parent"
+        renamed = self.root / "renamed-parent"
+        parent.mkdir()
+
+        def move_parent_then_fail(*_args: object, **_kwargs: object) -> None:
+            parent.rename(renamed)
+            raise ledger.LedgerError("injected copy failure")
+
+        with mock.patch.object(ledger, "copy_file", side_effect=move_parent_then_fail):
+            with self.assertRaises(ledger.LedgerError):
+                ledger.archive(self.source, parent / "archive")
+        self.assertEqual(list(renamed.iterdir()), [])
 
     def test_export_never_replaces_existing_destination(self) -> None:
         archive = self.root / "archive"

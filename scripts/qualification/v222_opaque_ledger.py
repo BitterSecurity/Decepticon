@@ -27,12 +27,29 @@ FILES = (
 )
 FORMAT = "decepticon-v2.2.2-opaque-seven-file-ledger-v1"
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+FILE_FLAGS = os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC
 RENAME_NOREPLACE = 1
 
 
 class LedgerError(Exception):
     pass
+
+
+def open_regular(dir_fd: int, name: str) -> int:
+    # O_PATH checks the inode type without opening a FIFO or device for I/O.
+    probe = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd)
+    try:
+        info = os.fstat(probe)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise LedgerError(f"not an independent regular file: {name}")
+        reader = os.open(f"/proc/self/fd/{probe}", FILE_FLAGS)
+        opened = os.fstat(reader)
+        if (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino):
+            os.close(reader)
+            raise LedgerError(f"source inode changed during open: {name}")
+        return reader
+    finally:
+        os.close(probe)
 
 
 def directory_fd(path: pathlib.Path) -> int:
@@ -51,7 +68,7 @@ def directory_fd(path: pathlib.Path) -> int:
 
 
 def read_file(dir_fd: int, name: str, limit: int | None = None) -> bytes:
-    fd = os.open(name, FILE_FLAGS, dir_fd=dir_fd)
+    fd = open_regular(dir_fd, name)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
@@ -96,7 +113,7 @@ def sha(data: bytes) -> str:
 
 
 def file_hash(dir_fd: int, name: str) -> tuple[int, str, int]:
-    fd = os.open(name, FILE_FLAGS, dir_fd=dir_fd)
+    fd = open_regular(dir_fd, name)
     try:
         before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
@@ -127,7 +144,7 @@ def file_hash(dir_fd: int, name: str) -> tuple[int, str, int]:
 
 
 def copy_file(source_fd: int, target_fd: int, name: str, mode: int) -> tuple[int, str, int]:
-    reader = os.open(name, FILE_FLAGS, dir_fd=source_fd)
+    reader = open_regular(source_fd, name)
     try:
         before = os.fstat(reader)
         if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
@@ -215,9 +232,11 @@ def archive_files(archive_fd: int) -> list[dict[str, object]]:
             if set(row) != {"name", "bytes", "sha256", "mode"}:
                 raise LedgerError("invalid ledger file metadata")
             name = row["name"]
-            size, digest, _mode = file_hash(contents_fd, name)
+            size, digest, archived_mode = file_hash(contents_fd, name)
             if type(row["bytes"]) is not int or row["bytes"] != size or row["sha256"] != digest:
                 raise LedgerError(f"ledger checksum differs: {name}")
+            if archived_mode != 0o600:
+                raise LedgerError(f"unsafe archived file mode: {name}")
             if type(row["mode"]) is not int or row["mode"] < 0 or row["mode"] > 0o777:
                 raise LedgerError(f"invalid ledger file mode: {name}")
     finally:
@@ -267,7 +286,6 @@ def copy_to_stage(
 ) -> None:
     stage = f".v222-ledger-{secrets.token_hex(12)}"
     os.mkdir(stage, 0o700, dir_fd=parent_fd)
-    stage_path = pathlib.Path(os.readlink(f"/proc/self/fd/{parent_fd}")) / stage
     try:
         stage_fd = os.open(stage, DIR_FLAGS, dir_fd=parent_fd)
         try:
@@ -335,7 +353,7 @@ def copy_to_stage(
             os.close(stage_fd)
         publish(parent_fd, stage, destination)
     except BaseException:
-        shutil.rmtree(stage_path)
+        shutil.rmtree(stage, dir_fd=parent_fd)
         raise
 
 

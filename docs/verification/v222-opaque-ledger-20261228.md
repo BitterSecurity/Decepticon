@@ -17,7 +17,12 @@ files, lengths and hashes. `export` verifies the ledger, then writes the seven
 original filenames and bytes into a new destination with the recorded file
 modes. Every path component is opened without following symlinks. Existing
 destinations, unknown/missing files, malformed manifests and path escapes are
-refused. Keep the printed manifest SHA-256 in an **independent** record.
+refused. Each candidate file is checked with Linux `O_PATH` before it is
+opened for I/O, so a named FIFO or device cannot block or cause a device read.
+Archived bytes must remain mode `0600`; export restores the recorded source
+mode under a private directory. Failure cleanup is relative to the already
+opened destination parent, even if its pathname changes. Keep the printed
+manifest SHA-256 in an **independent** record.
 
 Example, only after stopping the v2 writer and making a separate installation
 backup:
@@ -59,5 +64,9 @@ an archive. Manifest SHA-256 values of the three final ledgers were:
 
 Synthetic local unit tests cover exact byte/mode export, unknown/missing
 entries, source and parent symlinks, traversal, corruption, destination
-collision and a rehashed manifest with an escaping member name. These tests
+collision, a rehashed manifest with an escaping member name, and a named FIFO
+at source/archive paths. The FIFO case exits 1 within a two-second test limit
+without publishing a destination. An archive chmod to `0644` is refused, and
+a renamed output parent still has its private failed stage removed. The ten
+focused tests
 exercise archive mechanics, not safe migration or old-binary recovery.
