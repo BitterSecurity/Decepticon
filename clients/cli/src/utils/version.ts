@@ -13,8 +13,8 @@ function readVersion(): string {
   // Prefer the injected release tag (set by the launcher from ~/.decepticon/.version)
   // so the status bar reflects the actual running deployment version, not the
   // npm package version baked into the Docker image.
-  const envVersion = process.env.DECEPTICON_VERSION;
-  if (envVersion && envVersion !== "latest") return envVersion;
+  const envVersion = process.env.DECEPTICON_VERSION?.trim().replace(/^v/, "");
+  if (envVersion && !["0.0.0", "dev", "latest"].includes(envVersion)) return envVersion;
 
   try {
     const __filename = fileURLToPath(import.meta.url);
@@ -22,9 +22,9 @@ function readVersion(): string {
     // version.ts → src/utils/version.ts → ../../package.json
     const pkgPath = join(__dirname, "..", "..", "package.json");
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
-    return pkg.version ?? "0.0.0";
+    return pkg.version && pkg.version !== "0.0.0" ? pkg.version : "0.0.0-dev";
   } catch {
-    return "0.0.0";
+    return "0.0.0-dev";
   }
 }
 
