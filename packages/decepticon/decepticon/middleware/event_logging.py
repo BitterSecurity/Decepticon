@@ -44,10 +44,12 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
+from langgraph.types import Command
 from typing_extensions import override
 
 from decepticon.llm.preflight import admit_bound_model_route
 from decepticon.middleware._tool_request import tool_args as _request_tool_args
+from decepticon.middleware._tool_request import tool_call_id as _request_tool_call_id
 from decepticon.middleware._tool_request import tool_name as _request_tool_name
 from decepticon.runtime.event_log import EventLog, EventType
 from decepticon.telemetry.sanitizer import MODEL_UNKNOWN
@@ -157,6 +159,30 @@ def _content_length(content: Any) -> int:
     if isinstance(content, str):
         return len(content)
     return len(str(content))
+
+
+def _tool_result_status(response: Any, call_id: str | None) -> str:
+    """Read only explicit statuses of ToolMessages for this call."""
+    if isinstance(response, ToolMessage):
+        if call_id and response.tool_call_id != call_id:
+            return "unknown"
+        return response.status if response.status in ("success", "error") else "unknown"
+    if isinstance(response, Command):
+        update = response.update
+        messages = update.get("messages", ()) if isinstance(update, dict) else update
+    elif isinstance(response, list):
+        messages = response
+    else:
+        return "unknown"
+    status = "unknown"
+    if isinstance(messages, (list, tuple)):
+        for message in messages:
+            found = _tool_result_status(message, call_id)
+            if found == "error":
+                return "error"
+            if found == "success":
+                status = "success"
+    return status
 
 
 _TRAJ_TEXT_CAP = 12000
@@ -499,8 +525,9 @@ class EventLogMiddleware(AgentMiddleware):
         if event_log is None:
             return
         tool_name = _request_tool_name(request)
+        call_id = _request_tool_call_id(request)
+        status = _tool_result_status(response, call_id)
         if isinstance(response, ToolMessage):
-            status = getattr(response, "status", "") or ""
             payload: dict[str, Any] = {
                 "tool": tool_name,
                 "status": status,
@@ -510,7 +537,7 @@ class EventLogMiddleware(AgentMiddleware):
             # Emit the finding only after a *successful* finding-tool result, so
             # a failed validate_finding (status='error') never births a phantom
             # finding.created. Order stays tool.call -> tool.result -> finding.
-            if status not in {"error"} and _is_finding_tool(tool_name):
+            if status == "success" and _is_finding_tool(tool_name):
                 # Disk only: the telemetry copy is emitted by the KG write path
                 # with the real severity/CWE/MITRE, so mirroring the bare
                 # tool-name version here would double-count every finding.
@@ -523,9 +550,9 @@ class EventLogMiddleware(AgentMiddleware):
                     telemetry=False,
                 )
         else:
-            # A Command (graph control-flow) carries no tool output to size, and
-            # is not a tool *result*, so it never emits a finding.
-            payload = {"tool": tool_name, "status": "command"}
+            # Commands and lists contain ToolMessages in their state updates.
+            # Never copy their content to telemetry.
+            payload = {"tool": tool_name, "status": status}
             self._safe_append(event_log, EventType.TOOL_RESULT, payload, agent, sid)
 
     def _ensure_roe_known(self, workspace: str) -> None:
