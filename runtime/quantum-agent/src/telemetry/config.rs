@@ -203,8 +203,6 @@ fn normalize_version(raw: &str) -> Option<String> {
 fn resolve_version(env: &HashMap<String, String>) -> String {
     match env.get("DECEPTICON_VERSION") {
         Some(value) => normalize_version(value).unwrap_or_else(|| DEV_VERSION.into()),
-        None => {
-            normalize_version(env!("CARGO_PKG_VERSION")).unwrap_or_else(|| DEV_VERSION.into())
-        }
+        None => normalize_version(env!("CARGO_PKG_VERSION")).unwrap_or_else(|| DEV_VERSION.into()),
     }
 }
