@@ -93,7 +93,7 @@ impl PolicyOptions {
     }
 
     pub fn from_values(env: &HashMap<String, String>) -> Result<Self, String> {
-        let ports = if let Some(raw) = env.get("DECEPTICON_OPENSHELL_ROE_PORTS") {
+        let ports = if let Some(raw) = env.get("DECEPTICON_OPENSHELL_ROE_PORTS").filter(|raw| !raw.trim().is_empty()) {
             let mut ports = BTreeSet::new();
             for token in raw
                 .split(',')
@@ -114,7 +114,7 @@ impl PolicyOptions {
         } else {
             DEFAULT_PORTS.to_vec()
         };
-        let binaries = if let Some(raw) = env.get("DECEPTICON_OPENSHELL_ROE_BINARIES") {
+        let binaries = if let Some(raw) = env.get("DECEPTICON_OPENSHELL_ROE_BINARIES").filter(|raw| !raw.trim().is_empty()) {
             raw.split(',')
                 .map(str::trim)
                 .filter(|path| !path.is_empty())
