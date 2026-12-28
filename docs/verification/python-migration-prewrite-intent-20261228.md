@@ -92,6 +92,18 @@ full migration command, whose assistant-version prewrite gate still refuses
 the official v2.2.2 source before target access. Both disposable containers
 were removed.
 
+After launcher PR #2084 merged, this branch was rebased onto Decepticon
+`main` `a36d5efa0fbb098f66b4102348706a70a45f9628`. The migrator now uses
+the exact Quantum Agent 0.0.5 Git revision `99b31c2fd208fe1a0698f0816fdffe507bca2af3`.
+Its complete local package suite passed 12 unit and 8 integration tests, with
+the two PostgreSQL tests ignored by default. Both ignored tests were then
+run explicitly against separate databases in a new disposable PostgreSQL 16
+container: 2 passed, 0 failed. The successful intent/receipt database had
+two public tables; the database with `pg_control_system()` execution revoked
+had zero. That container was removed. This proves the actual Rust intent and
+receipt functions on the new dependency pin, not an installed launcher or
+process-kill recovery path.
+
 No current-main paired image, killed-process stage, old-source restore, Windows
 power-cut, same-named storage replacement, or installed launcher retry was
 measured. A past helper's marker-negative partial target remains ambiguous
