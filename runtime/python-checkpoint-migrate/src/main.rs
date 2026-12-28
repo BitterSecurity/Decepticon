@@ -668,6 +668,12 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
     }
     verify_target(target, &decoded, true)?;
+    require_stopped(&target.uri, "target")?;
+    if hashes(&open_source(&store.dir)?) != before {
+        return Err(io::Error::other(
+            "SOURCE hashes changed before receipt commit",
+        ));
+    }
     write_receipt(target, &intent)?;
     verify(source, target)?;
     let mut readable = 0usize;
@@ -1081,7 +1087,11 @@ async fn target_identity(client: &tokio_postgres::Client) -> io::Result<TargetId
             &[],
         )
         .await
-        .map_err(io::Error::other)?;
+        .map_err(|error| {
+            io::Error::other(format!(
+                "target identity unavailable before migration writes (pg_control_system() access required): {error}"
+            ))
+        })?;
     Ok(TargetIdentity {
         cluster_system_id: row.get(0),
         database_oid: row.get(1),

@@ -31,6 +31,27 @@ receipts from older source-built helpers without an intent keep their full
 source/target verification path; an absent intent does not turn a missing
 receipt into success.
 
+The default Compose service uses `postgres:17-alpine` with
+`POSTGRES_USER=decepticon`, and the helper connects as `decepticon` to
+`decepticon_quantum`. The [official PostgreSQL image](https://hub.docker.com/_/postgres)
+creates `POSTGRES_USER` as a superuser on a fresh volume. An existing or
+externally managed PostgreSQL role may have different privileges. The helper
+queries [`pg_control_system()`](https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-INFO-CONTROL)
+before creating the intent and fails with an explicit identity-access error
+if the role cannot read it; no target DDL has occurred at that point. The
+disposable SQL prototype used PostgreSQL 16's default superuser. The actual
+Compose 17 role and a restricted-role negative case remain unmeasured.
+
+The launcher in draft PR #2084 holds a local migration lock across its start
+decision, and the helper refuses a target with another PostgreSQL client
+session at its initial empty-target check. This PR adds the same session check
+after target verification, before receipt commit, plus another source hash
+check. Those checks cannot exclude a client that connects between checks or
+an external PostgreSQL writer that ignores the launcher's local lock. A
+database shared with external writers is outside this receipt guarantee;
+installed-flow tests must keep the source and target stopped throughout the
+migration.
+
 ## Measured SQL prototype
 
 An isolated `postgres:16-alpine` container from image `e7642ac3e515`, with a
