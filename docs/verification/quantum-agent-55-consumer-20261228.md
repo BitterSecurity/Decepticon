@@ -37,7 +37,15 @@ historical pin alias or stored-run rewrite is present.
 
 ## Unverified release gates
 
-No Cargo build/check/test or Docker image build was run at this head. Windows
+The hosted Rust Quantum check at PR head `37dd5d08` passed formatting and
+all-targets check, then failed one library test: `misrouted_backend_response_cannot_record_wrong_file`
+(1326 passed, 1 failed, 32 ignored). Its synthetic sandbox listing omitted
+`is_symlink`, which Quantum Agent 0.0.5 requires. The test stopped before the
+misrouted download response it was meant to check. The fixture now supplies
+`is_symlink: false` and counts download calls to verify that it reaches the
+intended boundary. The corrected test and full Rust gate have not yet run.
+
+No local Cargo build/check/test or Docker image build was run at this head. Windows
 C: had 6.9 GiB free and its WSL VHDX was non-sparse. Fresh Work start/restart,
 PostgreSQL migration, installed upgrade, and previous-production WorkV1
 checkpoint continuation remain unverified. Issue #2044 records that the only
