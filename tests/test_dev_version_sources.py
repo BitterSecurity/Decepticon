@@ -106,3 +106,9 @@ def test_quantum_work_graph_inventory_covers_version_files() -> None:
     for name in ("Cargo.toml", "Cargo.lock"):
         digest = hashlib.sha256((ROOT / "runtime/quantum-agent" / name).read_bytes()).hexdigest()
         assert entries[name] == digest, f"refresh work graph inventory digest for {name}"
+    manifest = json.loads(
+        (ROOT / "runtime/quantum-agent/assets/work_graph_manifest.json").read_text()
+    )
+    canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
+    pin = (ROOT / "runtime/quantum-agent/assets/work_graph_pin.sha256").read_text().strip()
+    assert pin == hashlib.sha256(canonical.encode()).hexdigest(), "refresh work graph pin"
