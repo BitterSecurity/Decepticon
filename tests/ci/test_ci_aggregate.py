@@ -391,8 +391,7 @@ class CiAggregateTests(unittest.TestCase):
         self.assertEqual(security["needs"], "changes")
         self.assertEqual(
             security["if"],
-            "github.event_name == 'push' || "
-            "needs.changes.outputs.security-qualification == 'true'",
+            "github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true'",
         )
         actionlint = jobs["actionlint"]
         self.assertEqual(actionlint["needs"], "changes")
@@ -417,13 +416,10 @@ class CiAggregateTests(unittest.TestCase):
 
         # The security.yml copy is the scheduled/manual full-history
         # audit only; reusable-workflow calls must not rescan the diff.
-        security_workflow = yaml.safe_load(
-            (ROOT / ".github/workflows/security.yml").read_text()
-        )
+        security_workflow = yaml.safe_load((ROOT / ".github/workflows/security.yml").read_text())
         self.assertEqual(
             security_workflow["jobs"]["secrets"]["if"],
-            "github.event_name == 'schedule' || "
-            "github.event_name == 'workflow_dispatch'",
+            "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'",
         )
         ci_trufflehog = trufflehog["uses"]
         scheduled_trufflehog = security_workflow["jobs"]["secrets"]["steps"][1]["uses"]
