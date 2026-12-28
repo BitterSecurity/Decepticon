@@ -117,8 +117,7 @@ Item source is still refused before target writes.
 The source at `59907729d75fdb28645cc76ce0b90c5c93cfca7f` produced
 `decepticon-quantum-agent:pr2090-599077`, image ID
 `sha256:dd51a8f8c28ff28610909af75e2a23ccf32fa17c03cc1c607daa73e1982e6898`.
-The Docker build exited 0 through the shared build slot. Only this document
-changed in the worktree after that build. The test unpacked a stopped,
+The Docker build exited 0 through the shared build slot. The test unpacked a stopped,
 synthetic seven-file v2 source into a disposable read-only bind mount and used
 the packaged `/usr/local/bin/python_checkpoint_migrate` against PostgreSQL 16
 on disposable tmpfs. In one database, packaged `migrate` and `verify` both
@@ -145,6 +144,51 @@ test-owned container was removed. These runs prove the helper's marker and
 refusal at one controlled crash stage and the Compose 17 role path; they do
 not prove the installed launcher's choice flow, an actual host power cut, or
 full rollback.
+
+## Nondefault PostgreSQL schema boundary
+
+Independent review found that `require_empty_target` inspected only `public`
+tables while the Quantum metadata and Store code issues unqualified table SQL.
+In a disposable `postgres:17-alpine` database with `search_path=custom,public`
+and an existing `custom.sentinel` row, the previous packaged helper returned
+`migrate` exit 0. It created thirteen Quantum tables in `custom`, put its
+intent and receipt in `public`, left the sentinel value 73, and left all seven
+source hashes unchanged. This is an incorrect empty-target success on an
+already populated external database; it does not prove that every possible
+existing table would survive. The test-owned container was removed.
+
+The helper now requires the effective schema list to be only `public` and the
+configured path to be the PostgreSQL default (`"$user", public`) or `public`
+before the empty-target check, and applies the same requirement to `verify`.
+An existing schema named for the current user also causes refusal. The
+disposable PostgreSQL 16 custom-path ignored Rust test passed 1/1 with zero
+public tables and no intent created. The local current-source unit suite
+passed 13/0/3 ignored, integration passed 9/0, and Clippy with `-D warnings`
+passed. The revised exact-source Docker build exited 0 and produced
+`decepticon-quantum-agent:pr2090-search-path`, image ID
+`sha256:63c30434b5aaf97abdcad2830095ad3397792e01b0d7a4ae39c36f36dc99bf6b`.
+The source file SHA-256 was
+`75a9dca4a520f2b6d6dbca5dfa597eb06c40c34b21097de2b9c044646be66ffe`
+at build and after the packaged tests.
+
+With the revised image, a disposable PostgreSQL 17 Compose-role database
+and read-only seven-file source returned packaged `migrate`/`verify` exits
+0/0, a complete intent, and unchanged source hashes. Changing that database's
+path to `custom,public` made the next packaged `verify` exit 1 with the
+explicit `search_path` refusal. A second disposable database began with
+`custom.sentinel(73)` and `search_path=custom,public`; packaged `migrate`
+exited 1 before any target table or intent was created. The table list
+remained only `custom.sentinel`, its value remained 73, and the source hashes
+were unchanged.
+
+The revised image also repeated the separate controlled kill after intent
+commit. The helper container exited 137; after the PostgreSQL client drained,
+the target retained pending intent plus `lgs_migrations` and no receipt.
+Retry exited 1 on the nonempty target. Table names, intent row and all seven
+source hashes matched before and after retry. The test-owned containers were
+removed; the read-only source clone and receipt remain under
+`/tmp/dc-intent-pkg-v62sl54m`. Existing external installations with a custom
+path must be reviewed; this unit does not relocate their data.
 
 Old-source restore, Windows power-cut, same-named storage replacement, and
 installed launcher retry have not been measured. A past helper's

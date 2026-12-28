@@ -703,6 +703,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
+    require_public_search_path(&target.uri)?;
     let intent = read_intent(target)?;
     if intent.as_ref().is_some_and(|intent| !intent.completed) {
         return Err(io::Error::other(
@@ -3167,12 +3168,24 @@ fn unsupported_key(values: Option<&Value>) -> Option<String> {
 
 fn require_empty_target(target: &TargetDb) -> io::Result<()> {
     require_stopped(&target.uri, "target")?;
+    require_public_search_path(&target.uri)?;
     if !public_tables(&target.uri)?.is_empty() {
         return Err(io::Error::other(
             "target database already has tables; migrate only into an empty database",
         ));
     }
     Ok(())
+}
+
+fn require_public_search_path(uri: &str) -> io::Result<()> {
+    let sql = "SELECT (current_schemas(false) = ARRAY['public']::name[] AND replace(current_setting('search_path'), ' ', '') IN ('\"$user\",public', 'public'))::text";
+    if pg_rows(uri, sql)? == ["true"] {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            "target database search_path must resolve only to public before migration",
+        ))
+    }
 }
 
 fn write_target(target: &TargetDb, decoded: &DecodedStore) -> io::Result<()> {
@@ -3724,6 +3737,8 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(target_os = "linux")]
+    use super::public_tables;
     use super::{
         HashableValue, OPS, PickleValue, SourceFile, V2_2_2_DEFAULT_GRAPH_IDS,
         assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, jsonable, pickle_int,
@@ -3822,6 +3837,21 @@ mod tests {
                 .contains("pg_control_system() access required"),
             "{error}"
         );
+        assert!(read_intent(&target).unwrap().is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires a disposable PostgreSQL database with custom search_path and one existing custom table"]
+    fn migration_refuses_custom_search_path_before_ddl() {
+        let uri = std::env::var("DECEPTICON_INTENT_CUSTOM_PATH_PG_URI").expect(
+            "set DECEPTICON_INTENT_CUSTOM_PATH_PG_URI to a disposable custom-path database",
+        );
+        let target = super::uri(&uri.into()).unwrap();
+        assert!(target.name.starts_with("decepticon_intent_test_"));
+        assert!(public_tables(&target.uri).unwrap().is_empty());
+        let error = require_empty_target(&target).unwrap_err();
+        assert!(error.to_string().contains("search_path"), "{error}");
         assert!(read_intent(&target).unwrap().is_none());
     }
 
