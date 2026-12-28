@@ -144,8 +144,8 @@ jobs:
             --clobber
 
   # Multi-arch images that build well under QEMU (Python wheels, simple
-  # binaries). Sandbox + c2-sliver are split out (docker-heavy) because
-  # their Kali base + ~25-package apt layers are too slow under QEMU.
+  # binaries). Rust public-web and the heavier images use docker-heavy
+  # with native arm64 runners to avoid long emulated builds.
   docker:
     name: Build & push ${{ matrix.image }}
     if: github.event_name == 'push'
@@ -160,9 +160,6 @@ jobs:
             platforms: linux/amd64,linux/arm64
           - image: decepticon-quantum-agent
             dockerfile: containers/quantum-agent.Dockerfile
-            platforms: linux/amd64,linux/arm64
-          - image: decepticon-public-web
-            dockerfile: containers/public-web.Dockerfile
             platforms: linux/amd64,linux/arm64
           - image: decepticon-cli
             dockerfile: containers/cli.Dockerfile
@@ -307,12 +304,10 @@ jobs:
           name: sbom-${{ matrix.image }}
           path: sbom-${{ matrix.image }}.cdx.json
 
-  # Sandbox + c2-sliver: split per platform onto native runners. These
-  # images sit on Kali rolling with heavy apt layers (Python, Node, sliver, ~25 dpkg postinst
-  # scripts), which under QEMU emulation pushed sandbox's arm64 build
-  # over 25 minutes. Native runners drop it to ~5 min. Per-image,
-  # per-platform digests are stitched into a manifest by
-  # docker-heavy-merge.
+  # Split heavy images per platform onto native runners. Sandbox and
+  # c2-sliver have costly Kali apt layers; public-web compiles Rust and
+  # exceeded 30 minutes under QEMU in PR CI. Per-platform digests are
+  # stitched into a manifest by docker-heavy-merge.
   docker-heavy:
     name: Build & push ${{ matrix.image }} (${{ matrix.platform }})
     if: github.event_name == 'push'
@@ -341,6 +336,14 @@ jobs:
             dockerfile: containers/rea.Dockerfile
             platform: amd64
             runs-on: ubuntu-latest
+          - image: decepticon-public-web
+            dockerfile: containers/public-web.Dockerfile
+            platform: amd64
+            runs-on: ubuntu-latest
+          - image: decepticon-public-web
+            dockerfile: containers/public-web.Dockerfile
+            platform: arm64
+            runs-on: ubuntu-24.04-arm
     runs-on: ${{ matrix.runs-on }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -394,7 +397,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea]
+        image: [decepticon-sandbox, decepticon-c2-sliver, decepticon-rea, decepticon-public-web]
     runs-on: ubuntu-latest
     environment: pypi-release
     steps:

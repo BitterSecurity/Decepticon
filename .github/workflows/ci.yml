@@ -681,9 +681,10 @@ jobs:
           if-no-files-found: ignore
 
   # Build arm64 images before release; LiteLLM executes its Prisma CLI
-  # during the build. Sandbox is validated in the release pipeline.
+  # during the build. Public-web compiles Rust on a native arm64 runner;
+  # the QEMU build exceeded 30 minutes. Sandbox is validated in release.
   #
-  # No Trivy step here: `load: false` means the foreign-arch image stays
+  # No Trivy step here: `load: false` means the image stays
   # in the buildx cache and isn't materialized into the host Docker, so
   # there's nothing for Trivy to scan. The release pipeline scans the
   # arm64 images post-push.
@@ -691,7 +692,7 @@ jobs:
     name: Docker arm64 smoke (${{ matrix.image }})
     needs: changes
     if: needs.changes.outputs.docker-images != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.image == 'public-web' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -700,6 +701,7 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
+        if: matrix.image != 'public-web'
       - uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
       - name: Build linux/arm64 image (no push)
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
@@ -708,10 +710,8 @@ jobs:
           file: containers/${{ matrix.image }}.Dockerfile
           push: false
           # `load: false` with --platform linux/arm64 keeps the image in
-          # the buildx cache without trying to load a foreign-arch image
-          # into the host's local Docker (which would error on amd64
-          # runners). The build itself still validates the entire
-          # Dockerfile path on the target arch.
+          # the buildx cache without loading it into host Docker. The
+          # build validates the full Dockerfile on the target arch.
           load: false
           platforms: linux/arm64
           tags: decepticon-${{ matrix.image }}:ci-arm64
