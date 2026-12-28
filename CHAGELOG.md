@@ -14,7 +14,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed read-only v2.2.2 assistant-version catalog with source ordinals, old API ordering and comparison hashes for duplicate system versions; unsupported migration remains refused ([proposed PR](https://github.com/BitterSecurity/Decepticon/compare/main...feat/v222-duplicate-system-ledger-20261228); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
+- Proposed read-only v2.2.2 assistant-version catalog with source ordinals, old API ordering and comparison hashes for duplicate system versions; unsupported migration remains refused ([PR #2083](https://github.com/BitterSecurity/Decepticon/pull/2083); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Proposed protected changelog synchronization recording the merged status of the private checkpoint snapshot fix ([PR #2082](https://github.com/BitterSecurity/Decepticon/pull/2082)).
 - Merged private temporary snapshots for stopped Python checkpoint migration and verification, with exclusive paths and restricted directory/file modes; unsupported data still refuses migration ([PR #2081](https://github.com/BitterSecurity/Decepticon/pull/2081); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Proposed fail-closed verification of the configured PostgreSQL data mount before checkpoint migration starts or accepts an existing Compose container; fresh starts preserve the user Compose override, while changed bind or external volumes require operator review. Full migration and rollback remain unqualified ([PR #2080](https://github.com/BitterSecurity/Decepticon/pull/2080); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
