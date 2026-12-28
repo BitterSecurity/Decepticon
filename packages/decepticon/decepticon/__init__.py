@@ -7,10 +7,12 @@ from importlib.metadata import version as _version
 try:
     # pyproject.toml carries a "0.0.0" sentinel; release.yml stamps the
     # real tag into the package metadata at Docker build time, and
-    # importlib.metadata reads it back here. Local checkouts read 0.0.0.
+    # importlib.metadata reads it back here. Local checkouts read 0.0.0-dev.
     __version__ = _version("decepticon")
+    if __version__ in {"0.0.0", "0.0.0.dev0"}:
+        __version__ = "0.0.0-dev"
 except PackageNotFoundError:
-    __version__ = "0.0.0"
+    __version__ = "0.0.0-dev"
 
 __package_name__ = "decepticon"
 
