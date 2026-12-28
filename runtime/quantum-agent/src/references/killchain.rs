@@ -246,7 +246,7 @@ pub fn suggest(objective: &str, limit: i64, root: Option<&Path>) -> Vec<Entry> {
 pub fn tool() -> ToolRef {
     tool_fn(
         "killchain_lookup",
-        "List red-team tools for a MITRE ATT&CK kill-chain phase from the local catalog and cached RedTeam-Tools reference.",
+        "List red-team tools for a kill-chain phase.\n\nPhase can be any MITRE ATT&CK tactic: recon, weaponization,\ndelivery, exploitation, persistence, privilege-escalation,\ndefense-evasion, credential-access, discovery, lateral-movement,\ncollection, command-and-control, exfiltration, impact.\n\nData source is the committed ``killchain.yaml`` overlaid by the\ncached ``redteam-tools`` README when present.",
         json!({"type":"object","properties":{"phase":{"type":"string"},"limit":{"type":"integer","default":20}},"required":["phase"]}),
         |args, _runtime| async move {
             let phase = args.get("phase").and_then(Value::as_str).unwrap_or("");

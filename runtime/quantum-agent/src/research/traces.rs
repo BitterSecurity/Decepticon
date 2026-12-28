@@ -1204,7 +1204,7 @@ mod tests {
     }
 
     #[test]
-    fn tools_stay_unattached_on_live_roles() {
+    fn trace_tools_attach_to_recon_only() {
         let backend: BackendRef = Arc::new(StateBackend);
         for role in ["analyst", "recon", "exploit"] {
             let names: Vec<_> = roles::standard_tools(role, &[], &[], &[], &backend)
@@ -1218,9 +1218,10 @@ mod tests {
                 "get_agent_trace",
                 "agent_coordination_brief",
             ] {
-                assert!(
-                    !names.iter().any(|attached| attached == name),
-                    "{role} attached {name}"
+                assert_eq!(
+                    names.iter().any(|attached| attached == name),
+                    role == "recon",
+                    "{role} and {name}"
                 );
             }
         }

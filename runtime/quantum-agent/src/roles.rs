@@ -173,6 +173,7 @@ pub fn standard_tools(
         }
         if name == "recon" {
             tools.extend(crate::research::noise::tools());
+            tools.extend(crate::research::traces::tools());
         }
         if matches!(name, "recon" | "osint_operator") {
             tools.extend_from_slice(admitted_browser);
@@ -510,6 +511,11 @@ mod tests {
                 "acquire_request_slot",
                 "release_request_slot",
                 "noise_status",
+                "append_agent_trace",
+                "list_agent_traces",
+                "search_agent_traces",
+                "get_agent_trace",
+                "agent_coordination_brief",
             ]
         );
         let analyst_references: Vec<_> = standard_tools("analyst", &[], &[], &[], &backend)
@@ -608,6 +614,11 @@ mod tests {
                     "acquire_request_slot",
                     "release_request_slot",
                     "noise_status",
+                    "append_agent_trace",
+                    "list_agent_traces",
+                    "search_agent_traces",
+                    "get_agent_trace",
+                    "agent_coordination_brief",
                 ],
             ),
             (
