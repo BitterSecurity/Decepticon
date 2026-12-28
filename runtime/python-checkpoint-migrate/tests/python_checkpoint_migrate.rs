@@ -105,6 +105,25 @@ for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
         "{stderr}"
     );
     assert_eq!(fs::read(source.join("store.pckl")).unwrap(), item_bytes);
+
+    let mut malformed = item_bytes.to_vec();
+    let key_field = malformed
+        .windows(3)
+        .position(|part| part == b"key")
+        .unwrap();
+    malformed[key_field + 2] = b'z';
+    fs::write(source.join("store.pckl"), &malformed).unwrap();
+    let refused = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("store.pckl Item slots are not the published five fields")
+    );
+    assert_eq!(fs::read(source.join("store.pckl")).unwrap(), malformed);
 }
 
 #[cfg(target_os = "linux")]
