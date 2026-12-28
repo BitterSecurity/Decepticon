@@ -72,8 +72,10 @@ The first hosted macOS launcher job for this PR failed a marker-policy unit
 test because its synthetic missing-source case still called the real Docker
 volume probe, and the runner had no container runtime. The test now explicitly
 stubs source-volume absence while exercising marker and target policy. The
-focused corrected test passed locally; a new exact-head macOS hosted result
-is required before treating that gate as verified.
+focused corrected test passed locally. At exact code head `8159c7ef`, hosted
+launcher jobs on macOS, Ubuntu, and Windows passed, as did the required CI OK
+status. A later documentation-only head requires its own status check; these
+jobs do not qualify the current-main paired image or macOS Docker Desktop.
 
 ## Unresolved recovery states
 
