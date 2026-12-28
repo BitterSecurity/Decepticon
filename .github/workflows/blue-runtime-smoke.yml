@@ -27,6 +27,7 @@ jobs:
       BHCE_NEO4J_PASSWORD: ci-fixture-bhce-neo4j
       BHCE_DEFAULT_ADMIN_PASSWORD: ci-fixture-bhce-admin
       BHCE_JWT_SIGNING_KEY: ci-fixture-bhce-jwt
+      DECEPTICON_QUANTUM_API_TOKEN: ci-fixture-quantum-api-token
       DECEPTICON_ENABLE_BLUE: "1"
       DECEPTICON_BLUE_MODEL: ollama_chat/qwen2.5:0.5b
       OLLAMA_MODEL: qwen2.5:0.5b
@@ -49,6 +50,7 @@ jobs:
                   'BHCE_NEO4J_PASSWORD=ci-fixture-bhce-neo4j',
                   'BHCE_DEFAULT_ADMIN_PASSWORD=ci-fixture-bhce-admin',
                   'BHCE_JWT_SIGNING_KEY=ci-fixture-bhce-jwt',
+                  'DECEPTICON_QUANTUM_API_TOKEN=ci-fixture-quantum-api-token',
                   'OLLAMA_MODEL=qwen2.5:0.5b',
                   '',
               ]),
@@ -113,6 +115,7 @@ jobs:
           test "$ready" -eq 1
           printf 'Quantum API ready after probe %s\n' "$attempt"
           curl -fsS -X POST -H 'Content-Type: application/json' \
+            -H "x-api-key: $DECEPTICON_QUANTUM_API_TOKEN" \
             -d '{"graph_id":"autobot","limit":1}' http://127.0.0.1:2024/assistants/search \
             > /tmp/decepticon-blue-assistants.json
           python - <<'PY'
@@ -123,7 +126,8 @@ jobs:
           assert any(item.get('graph_id') == 'autobot' for item in assistants), assistants
           print('Live API advertises AutoBot assistant')
           PY
-          curl -fsS http://127.0.0.1:2024/_decepticon/roles/autobot/purpose \
+          curl -fsS -H "x-api-key: $DECEPTICON_QUANTUM_API_TOKEN" \
+            http://127.0.0.1:2024/_decepticon/roles/autobot/purpose \
             > /tmp/decepticon-blue-purpose.json
           python - <<'PY'
           import json

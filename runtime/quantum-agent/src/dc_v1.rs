@@ -131,6 +131,7 @@ fn http_client(timeout: Option<Duration>) -> reqwest::Client {
     if let Some(timeout) = timeout {
         builder = builder.timeout(timeout);
     }
+    builder = crate::api_auth::with_client_token(builder);
     builder.build().unwrap_or_else(|_| reqwest::Client::new())
 }
 

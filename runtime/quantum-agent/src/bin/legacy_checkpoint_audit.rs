@@ -217,8 +217,13 @@ fn inventory_identity_matches(id: Uuid, current: &Value, state: &Value) -> bool 
         && state.pointer("/checkpoint/thread_id").is_none_or(&matches)
 }
 
-async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSummary, String> {
-    let (assistant_id, state_schema) = target_state_schema(client, target).await?;
+async fn audit(
+    legacy_client: &Client,
+    target_client: &Client,
+    legacy: &Url,
+    target: &Url,
+) -> Result<AuditSummary, String> {
+    let (assistant_id, state_schema) = target_state_schema(target_client, target).await?;
     let supported_keys = state_schema
         .get("properties")
         .and_then(Value::as_object)
@@ -231,7 +236,7 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
     let mut offset = 0;
     loop {
         let page = get_json(
-            client,
+            legacy_client,
             Method::POST,
             legacy,
             "/threads/search",
@@ -256,7 +261,7 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
                 return Err("legacy thread search changed during pagination".into());
             }
             let state = get_json(
-                client,
+                legacy_client,
                 Method::GET,
                 legacy,
                 &format!("/threads/{id}/state"),
@@ -265,7 +270,7 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
             )
             .await?;
             let current = get_json(
-                client,
+                legacy_client,
                 Method::GET,
                 legacy,
                 &format!("/threads/{id}"),
@@ -285,7 +290,7 @@ async fn audit(client: &Client, legacy: &Url, target: &Url) -> Result<AuditSumma
             Some(next) => offset = next,
             None => {
                 let (current_assistant_id, current_state_schema) =
-                    target_state_schema(client, target).await?;
+                    target_state_schema(target_client, target).await?;
                 if current_assistant_id != assistant_id {
                     return Err("Quantum assistant changed during audit".into());
                 }
@@ -306,6 +311,10 @@ fn audit_client_builder() -> reqwest::ClientBuilder {
 
 fn audit_client() -> Result<Client, reqwest::Error> {
     audit_client_builder().build()
+}
+
+fn target_client() -> Result<Client, reqwest::Error> {
+    decepticon_quantum_runtime::api_auth::with_client_token(audit_client_builder()).build()
 }
 
 fn loopback_origin(input: &str) -> Option<Url> {
@@ -587,22 +596,26 @@ async fn verify_saved_session(legacy: &str, target: &str, id: &str) -> Result<Va
     if legacy.origin() == target.origin() {
         return Err("session verification requires distinct origins".into());
     }
-    let client = audit_client_builder()
+    let legacy_client = audit_client_builder()
         .no_proxy()
         .build()
         .map_err(|_| "cannot initialize session verification client")?;
+    let target_client =
+        decepticon_quantum_runtime::api_auth::with_client_token(audit_client_builder().no_proxy())
+            .build()
+            .map_err(|_| "cannot initialize session verification client")?;
     let thread_path = format!("/threads/{id}");
     let state_path = format!("{thread_path}/state");
-    let read = async |base: &Url, label: &str| {
-        let thread = get_json(&client, Method::GET, base, &thread_path, None, label).await?;
-        let state = get_json(&client, Method::GET, base, &state_path, None, label).await?;
+    let read = async |client: &Client, base: &Url, label: &str| {
+        let thread = get_json(client, Method::GET, base, &thread_path, None, label).await?;
+        let state = get_json(client, Method::GET, base, &state_path, None, label).await?;
         check_snapshot(&thread, &state, id).map_err(|cause| format!("{label}: {cause}"))?;
         let (scope, run) = if let Some(scope) = session_scope(&thread, &state)? {
             (scope, None)
         } else {
             let run_id = saved_uuid(&state["metadata"]["run_id"]).ok_or(UNSUPPORTED_SESSION)?;
             let run_path = format!("{thread_path}/runs/{run_id}");
-            let run = get_json(&client, Method::GET, base, &run_path, None, label)
+            let run = get_json(client, Method::GET, base, &run_path, None, label)
                 .await
                 .map_err(|error| format!("cannot verify saved run: {error}"))?;
             let scope = run_scope(&thread, &state, &run, run_id).ok_or(UNSUPPORTED_SESSION)?;
@@ -615,11 +628,11 @@ async fn verify_saved_session(legacy: &str, target: &str, id: &str) -> Result<Va
             run,
         })
     };
-    let original = read(&legacy, "legacy session").await?;
-    let upgraded = read(&target, "Quantum session").await?;
+    let original = read(&legacy_client, &legacy, "legacy session").await?;
+    let upgraded = read(&target_client, &target, "Quantum session").await?;
     // Detect changes between the first and second reads from either server.
-    if read(&legacy, "legacy session").await? != original
-        || read(&target, "Quantum session").await? != upgraded
+    if read(&legacy_client, &legacy, "legacy session").await? != original
+        || read(&target_client, &target, "Quantum session").await? != upgraded
     {
         return Err("saved session changed while reading".into());
     }
@@ -675,23 +688,22 @@ async fn main() -> ExitCode {
 }
 
 async fn run_inventory(legacy: &str, target: &str) -> ExitCode {
-    let (Ok(legacy), Ok(target)) = (Url::parse(legacy), Url::parse(target)) else {
-        eprintln!("both API addresses must be absolute URLs");
+    let (Ok(legacy), Some(target)) = (Url::parse(legacy), loopback_origin(target)) else {
+        eprintln!("legacy must be an absolute URL and Quantum target must be a loopback IP origin");
         return ExitCode::FAILURE;
     };
-    if !matches!(legacy.scheme(), "http" | "https") || !matches!(target.scheme(), "http" | "https")
-    {
-        eprintln!("both API addresses must use HTTP or HTTPS");
+    if !matches!(legacy.scheme(), "http" | "https") {
+        eprintln!("legacy API address must use HTTP or HTTPS");
         return ExitCode::FAILURE;
     }
-    let client = match audit_client() {
-        Ok(client) => client,
-        Err(_) => {
+    let (legacy_client, target_client) = match (audit_client(), target_client()) {
+        (Ok(legacy_client), Ok(target_client)) => (legacy_client, target_client),
+        _ => {
             eprintln!("cannot initialize HTTP client");
             return ExitCode::FAILURE;
         }
     };
-    match audit(&client, &legacy, &target).await {
+    match audit(&legacy_client, &target_client, &legacy, &target).await {
         Ok(summary) => match serde_json::to_string_pretty(&summary) {
             Ok(report) => {
                 println!("{report}");
@@ -715,7 +727,7 @@ mod tests {
     use axum::{
         Json, Router,
         extract::Path,
-        http::StatusCode as AxumStatus,
+        http::{HeaderMap, StatusCode as AxumStatus},
         routing::{get, post},
     };
     use std::sync::{
@@ -729,6 +741,77 @@ mod tests {
     const UNBOUND: &str =
         "unsupported saved session: missing thread binding or verifiable saved run";
     type Fixture = (Value, Value, Option<Value>);
+
+    #[tokio::test]
+    async fn inventory_never_sends_quantum_token_to_legacy_source() {
+        let legacy_auth_seen = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&legacy_auth_seen);
+        let legacy_app = Router::new().route(
+            "/threads/search",
+            post(move |headers: HeaderMap| {
+                let seen = Arc::clone(&seen);
+                async move {
+                    if headers.contains_key("x-api-key") {
+                        seen.fetch_add(1, Ordering::Relaxed);
+                    }
+                    Json(json!([]))
+                }
+            }),
+        );
+        let target_auth_seen = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&target_auth_seen);
+        let target_app = Router::new()
+            .route(
+                "/assistants/search",
+                post(move |headers: HeaderMap| {
+                    let seen = Arc::clone(&seen);
+                    async move {
+                        if headers.get("x-api-key").and_then(|v| v.to_str().ok())
+                            == Some("fixture-token")
+                        {
+                            seen.fetch_add(1, Ordering::Relaxed);
+                        }
+                        Json(json!([{"assistant_id": ASSISTANT_ID, "graph_id": "decepticon"}]))
+                    }
+                }),
+            )
+            .route(
+                "/assistants/{id}/schemas",
+                get(|| async { Json(json!({"state_schema": {"properties": {"messages": {}}}})) }),
+            );
+        let legacy_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let legacy_url =
+            Url::parse(&format!("http://{}", legacy_listener.local_addr().unwrap())).unwrap();
+        let target_url =
+            Url::parse(&format!("http://{}", target_listener.local_addr().unwrap())).unwrap();
+        let legacy_server =
+            tokio::spawn(async move { axum::serve(legacy_listener, legacy_app).await.unwrap() });
+        let target_server =
+            tokio::spawn(async move { axum::serve(target_listener, target_app).await.unwrap() });
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(
+            "x-api-key",
+            reqwest::header::HeaderValue::from_static("fixture-token"),
+        );
+        let target_client = audit_client_builder()
+            .default_headers(headers)
+            .build()
+            .unwrap();
+        let summary = audit(
+            &audit_client().unwrap(),
+            &target_client,
+            &legacy_url,
+            &target_url,
+        )
+        .await
+        .unwrap();
+        legacy_server.abort();
+        target_server.abort();
+        assert_eq!(summary.total, 0);
+        assert_eq!(legacy_auth_seen.load(Ordering::Relaxed), 0);
+        assert_eq!(target_auth_seen.load(Ordering::Relaxed), 2);
+    }
 
     fn saved_fixture() -> Fixture {
         (
@@ -1249,7 +1332,7 @@ mod tests {
             let address =
                 Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
             let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-            let error = audit(&Client::new(), &address, &address)
+            let error = audit(&Client::new(), &Client::new(), &address, &address)
                 .await
                 .err()
                 .unwrap();
@@ -1325,9 +1408,14 @@ mod tests {
             let address =
                 Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
             let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-            let audit_error = audit(&audit_client().unwrap(), &address, &address)
-                .await
-                .err();
+            let audit_error = audit(
+                &audit_client().unwrap(),
+                &audit_client().unwrap(),
+                &address,
+                &address,
+            )
+            .await
+            .err();
             server.abort();
             assert_eq!(audit_error.as_deref(), expected_error);
         }
@@ -1369,7 +1457,9 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
         let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        let summary = audit(&Client::new(), &address, &address).await.unwrap();
+        let summary = audit(&Client::new(), &Client::new(), &address, &address)
+            .await
+            .unwrap();
         server.abort();
         assert_eq!(summary.total, 101);
         assert_eq!(summary.completed, 101);

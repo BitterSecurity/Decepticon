@@ -1,5 +1,6 @@
 import { runtimeWorkspace, acceptsRuntimeWorkspace } from "./runtimeWorkspace.js";
 import { Client } from "@langchain/langgraph-sdk";
+import { quantumClientConfig } from "./apiAuth.js";
 
 export interface ThreadEntry {
   readonly threadId: string;
@@ -18,7 +19,8 @@ export interface ThreadListOptions {
 }
 let client: Client | undefined;
 function getClient(): Client {
-  return client ??= new Client({ apiUrl: process.env.DECEPTICON_API_URL || "http://localhost:2024" });
+  const apiUrl = process.env.DECEPTICON_API_URL || "http://localhost:2024";
+  return client ??= new Client(quantumClientConfig(apiUrl));
 }
 function entry(thread: { thread_id: string; updated_at: string; metadata?: Record<string, unknown> | null }): ThreadEntry {
   const metadata = thread.metadata ?? {};

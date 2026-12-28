@@ -133,7 +133,14 @@ DECEPTICON_SKIP_BOOT=1 decepticon-mcp --transport stdio
 > RoE is enforced inside that server, not in this process.
 
 The bridge connects to `DECEPTICON_API_URL` (default `http://localhost:2024`).
-Override with `--langgraph-url` or the env var.
+Override with `--langgraph-url` or the env var. For the local Quantum server,
+pass its `DECEPTICON_QUANTUM_API_TOKEN`; the bridge sends it as `x-api-key` only
+to a loopback origin or the Compose `langgraph:2024` service. If you point the
+bridge or CLI at a remote API, set `DECEPTICON_QUANTUM_REMOTE_API_TOKEN`
+explicitly for that server. The local installation token and Compose's
+`LANGGRAPH_API_KEY` alias are not sent to remote URLs by the Rust bridge,
+current TypeScript CLI or Python CLI/MCP clients. Those authenticated clients
+do not follow HTTP redirects, so configure the final API URL directly.
 
 ## 3. OpenClaw
 

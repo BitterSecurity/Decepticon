@@ -84,6 +84,7 @@ func latestRunEngagementName(ctx context.Context, client *http.Client, baseURL, 
 	if err != nil {
 		return "", err
 	}
+	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -141,6 +142,7 @@ func searchThreadIDs(ctx context.Context, client *http.Client, baseURL, query st
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("thread search: %w", err)
@@ -172,6 +174,7 @@ func FetchThreadState(ctx context.Context, client *http.Client, baseURL, threadI
 	if err != nil {
 		return nil, err
 	}
+	ApplyAPIToken(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("thread state: %w", err)
@@ -262,5 +265,7 @@ func ReplayLimit(messages []TranscriptMessage, limit int) []TranscriptMessage {
 // DefaultLogsClient is the HTTP client used by the logs command (bounded so
 // a stalled API cannot hang the CLI).
 func DefaultLogsClient() *http.Client {
-	return &http.Client{Timeout: 30 * time.Second}
+	return &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
 }

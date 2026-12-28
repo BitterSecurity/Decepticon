@@ -35,6 +35,27 @@ func TestProbeQuantumProtocolRequiresSchemaAndRuntime(t *testing.T) {
 	}
 }
 
+func TestProbeQuantumProtocolUsesInstallationToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-api-key") != "synthetic-token" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"schemaVersion": 1, "runtime": "quantum-rust"})
+	}))
+	defer server.Close()
+	port := strings.TrimPrefix(server.URL, "http://127.0.0.1:")
+	t.Setenv("LANGGRAPH_PORT", port)
+	t.Setenv("DECEPTICON_QUANTUM_API_TOKEN", "synthetic-token")
+	if err := ProbeQuantumProtocol(context.Background(), map[string]string{"DECEPTICON_QUANTUM_API_TOKEN": "wrong-saved-token"}); err != nil {
+		t.Fatalf("authenticated Quantum protocol rejected: %v", err)
+	}
+	t.Setenv("DECEPTICON_QUANTUM_API_TOKEN", "")
+	if err := ProbeQuantumProtocol(context.Background(), nil); err == nil || !strings.Contains(err.Error(), "401") {
+		t.Fatalf("missing token did not fail: %v", err)
+	}
+}
+
 func TestProbeKGRejectsUnauthorizedAndHonorsCredentials(t *testing.T) {
 	var sawAuth bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

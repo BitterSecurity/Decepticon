@@ -14,7 +14,9 @@ from decepticon.runtime.time_window_resume import list_paused, resume_due, watch
 def _client(url: str):
     from langgraph_sdk import get_client
 
-    return get_client(url=url)
+    from decepticon.runtime.quantum_api_auth import quantum_api_key
+
+    return get_client(url=url, api_key=quantum_api_key(url))
 
 
 def main(argv: list[str] | None = None) -> int:
