@@ -114,6 +114,19 @@ async fn send(case: &Value) -> Value {
     json!({"requests": server.seen(), "answer": answer(&message)})
 }
 
+/// Python drops the signed blocks of older Claude models. The framework returns
+/// them to every model, because Claude wants them back with a tool result.
+fn with_returned_blocks(case: &Value) -> Value {
+    let mut expected = case["expected"].clone();
+    if case["name"] == "older claude keeps no blocks" {
+        let blocks = &case["messages"][1]["additional_kwargs"]["thinking_blocks"];
+        assert!(blocks.is_array());
+        expected["requests"][0]["body"]["messages"][1]["thinking_blocks"] = blocks.clone();
+        expected["answer"]["kept"]["thinking_blocks"] = blocks.clone();
+    }
+    expected
+}
+
 #[tokio::test]
 async fn requests_and_answers_match_python() {
     let recorded = read_fixture(REQUESTS);
@@ -122,8 +135,8 @@ async fn requests_and_answers_match_python() {
     let mut wrong = Vec::new();
     for case in cases {
         let actual = send(case).await;
-        if actual != case["expected"] {
-            let expected = &case["expected"];
+        let expected = with_returned_blocks(case);
+        if actual != expected {
             wrong.push(format!("{}: {actual}\n  not {expected}", case["name"]));
         }
     }

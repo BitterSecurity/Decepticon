@@ -10,7 +10,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" logs \"*) echo \"a line\"; echo \"an error\" >&2 ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\" logs \"*) echo \"a line\"; echo \"an error\" >&2 ;;\nesac\nexit 0\n"
    }
   },
   "result": {
@@ -35,7 +35,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" logs \"*) exit 7 ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\" logs \"*) exit 7 ;;\nesac\nexit 0\n"
    }
   },
   "result": {
@@ -60,7 +60,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\n  *\" logs \"*) echo \"a line\"; echo \"an error\" >&2 ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\n  *\" logs \"*) echo \"a line\"; echo \"an error\" >&2 ;;\nesac\nexit 0\n"
    }
   },
   "result": {
@@ -85,7 +85,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\nesac\nexit 0\n"
    }
   },
   "result": {
@@ -110,7 +110,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo broken >&2; exit 3 ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\"config --services\") echo broken >&2; exit 3 ;;\nesac\nexit 0\n"
    }
   },
   "result": {
@@ -136,7 +136,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\"config --services\") echo cli; echo langgraph; echo c2-sliver ;;\nesac\nexit 0\n"
    }
   },
   "result": {
@@ -411,7 +411,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" exec \"*) read -r line; echo \"answer to $line\"; echo notice >&2 ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\" exec \"*) read -r line; echo \"answer to $line\"; echo notice >&2 ;;\nesac\nexit 0\n"
    },
    "stdin": "request\n"
   },
@@ -437,7 +437,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\" exec \"*) exit 9 ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\" exec \"*) exit 9 ;;\nesac\nexit 0\n"
    }
   },
   "result": {
@@ -528,7 +528,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\nesac\nexit 0\n"
    },
    "http": [
     [
@@ -610,7 +610,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n  *\"compose version\") exit 1 ;;\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\n  *\"compose version\") exit 1 ;;\nesac\nexit 0\n"
    },
    "http": [
     [
@@ -694,7 +694,7 @@
     "home/.decepticon/docker-compose.yml": "services: {}\n"
    },
    "bin": {
-    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\nesac\nexit 0\n"
+    "docker": "#!/bin/sh\nprintf \"docker %s\\n\" \"$*\" >> \"$ROOT/calls\"\ncase \"$*\" in\n*'config --format json'*) printf '%s\\n' '{\"services\": {\"postgres\": {\"volumes\": [{\"type\": \"volume\", \"source\": \"postgres_data\", \"target\": \"/var/lib/postgresql/data\"}]}}, \"volumes\": {\"postgres_data\": {\"name\": \"decepticon_postgres_data\"}}}'\n;;\nesac\nexit 0\n"
    },
    "http": [
     [

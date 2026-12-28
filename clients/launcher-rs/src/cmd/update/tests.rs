@@ -44,6 +44,7 @@ struct Case {
     force: bool,
     current: bool,
     install: bool,
+    older: bool,
 }
 
 #[derive(Default)]
@@ -88,7 +89,8 @@ fn answer(case: Case, requests: &Requests, base: &str, path: &str) -> Reply {
                 file("checksums.txt", "/binary-checksums"),
                 file("config-checksums.txt", "/config-checksums"),
             ];
-            let release = json!({"tag_name": "v9.9.9", "assets": assets});
+            let tag = if case.older { "v2.2.2" } else { "v9.9.9" };
+            let release = json!({"tag_name": tag, "assets": assets});
             reply(200, release.to_string())
         }
         "/config-checksums" => {
@@ -151,7 +153,11 @@ fn prepare_home(case: Case, home: &Path, version: &str) {
 }
 
 fn update(case: Case, home: &Path, bin: &Path, launcher: &Path) -> Outcome {
-    let version = if case.current { "9.9.9" } else { "9.9.8" };
+    let version = match case {
+        Case { current: true, .. } => "9.9.9",
+        Case { older: true, .. } => "3.0.0-rc.1",
+        _ => "9.9.8",
+    };
     prepare_home(case, home, version);
     let pull = if case.failure == "pull" { "23" } else { "0" };
     write_script(bin, "docker", &DOCKER.replace("PULL", pull));
@@ -300,4 +306,33 @@ fn an_upgrade_installs_the_launcher_and_records_the_version() {
 fn an_upgrade_without_its_version_brings_the_launcher_back() {
     let error = "binary restored after version stamp failure";
     check(failing("stamp", error));
+}
+
+#[test]
+fn a_forced_refresh_does_not_go_back_to_an_older_release() {
+    let case = Case {
+        force: true,
+        older: true,
+        ..Case::default()
+    };
+    let home = tempfile::tempdir().unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    std::fs::create_dir(home.path().join("config")).unwrap();
+    let kept = ["docker-compose.yml", "config/litellm.yaml"].map(|name| home.path().join(name));
+    for file in &kept {
+        std::fs::write(file, "keep previous config").unwrap();
+    }
+    let launcher = std::env::current_exe().unwrap();
+    let outcome = update(case, home.path(), bin.path(), &launcher);
+    let text = &outcome.text;
+    assert_eq!(outcome.output.status.code(), Some(1), "{text}");
+    let refusal = "selected release v2.2.2 is older than installed launcher 3.0.0-rc.1; --force only refreshes the same version";
+    assert!(text.contains(refusal), "{text}");
+    assert_eq!(outcome.requests.config.load(SeqCst), 0);
+    assert_eq!(outcome.requests.binary.load(SeqCst), 0);
+    assert_eq!(outcome.calls, None);
+    for file in &kept {
+        let text = std::fs::read_to_string(file).unwrap();
+        assert_eq!(text, "keep previous config");
+    }
 }

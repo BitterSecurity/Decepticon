@@ -121,8 +121,13 @@ authorization to publish; follow the user's or maintainer's actual release scope
 
 ## 4. Publication and change history
 
-1. Each PR adds a Proposed entry with its link to [CHAGELOG.md](CHAGELOG.md)
-   under Unreleased. Review the
+1. Each ordinary PR adds a Proposed entry with its link to [CHAGELOG.md](CHAGELOG.md)
+   under Unreleased. A dedicated `docs(changelog): sync` PR adds a concise
+   status-neutral review record with its link; the linked PR is the source of
+   its current merge state. This avoids an endless protected-PR chain of
+   self-corrections while keeping the maintenance work recorded. The generator
+   fills missing sync review records from PR #2092 onward; older omitted sync
+   PRs remain omitted to avoid rewriting earlier release history. Review the
    [daily batch](https://github.com/BitterSecurity/Decepticon/actions/workflows/changelog-append.yml).
    When no sync PR is open it generates a review patch for missing merged entries
    and merged-status corrections without repository write access. Use one
@@ -132,7 +137,8 @@ authorization to publish; follow the user's or maintainer's actual release scope
    worktree; keep ordinary review and required checks. Before qualification,
    run `python3 scripts/changelog/sync.py --require-current` at the proposed
    SHA. A nonzero exit blocks qualification. Unlike `--check`, this fails on
-   pending entries and merged-status corrections. Neither check writes files.
+   pending entries and merged-status corrections, including older Proposed
+   sync records. Neither check writes files.
 2. Record the selected SHA and version rationale. Tag only after the source gates
    pass and a maintainer authorizes building a candidate:
    ```bash

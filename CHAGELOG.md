@@ -6,7 +6,10 @@ follows [Semantic Versioning](https://semver.org/) from `1.0.0`
 onward (the `0.x` cycle is pre-stable per the core/framework/sdk split
 design spec, §13.4).
 
-Each PR adds a concise **Proposed** entry with its link under Unreleased.
+Each ordinary PR adds a concise **Proposed** entry with its link under
+Unreleased. Dedicated changelog sync PRs use a status-neutral linked review
+record because a protected PR cannot record its own merge before it happens;
+follow the link for its current status.
 `python3 scripts/changelog/sync.py` corrects merged status and generates any
 missing merged entries in a protected sync PR. Existing entries and dated
 release history are preserved; at release, move included merged entries into a
@@ -14,9 +17,16 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
-- Proposed protected changelog synchronization recording the merged status of the private checkpoint snapshot fix ([PR #2082](https://github.com/BitterSecurity/Decepticon/pull/2082)).
+- Proposed preservation and validation of published v2.2.2 store Item slot fields during checkpoint preflight; nonempty stores still refuse migration before target writes ([PR #2095](https://github.com/BitterSecurity/Decepticon/pull/2095); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
+- Changelog sync review for the protected status-convergence rule and correction of merged #2091 ([PR #2092](https://github.com/BitterSecurity/Decepticon/pull/2092)).
+- Merged mechanical synchronization of four already-merged PR statuses in this version history; no product behavior or release status changes ([PR #2091](https://github.com/BitterSecurity/Decepticon/pull/2091)).
+- Merged refusal of `decepticon update --force` when a release channel selects a version older than the installed launcher, preserving configuration and image compatibility for RC installs ([PR #2088](https://github.com/BitterSecurity/Decepticon/pull/2088); [issue #2087](https://github.com/BitterSecurity/Decepticon/issues/2087)).
+- Proposed immutable Quantum Agent 0.0.5 source pin for the Rust runtime and Python checkpoint migrator, with the stale 0.0.1 vendor snapshot removed, a recalculated Work graph pin, and a corrected sandbox listing test fixture. Existing Work pins remain unsupported pending recovery proof ([PR #2086](https://github.com/BitterSecurity/Decepticon/pull/2086); [issue #2044](https://github.com/BitterSecurity/Decepticon/issues/2044); [issue #2089](https://github.com/BitterSecurity/Decepticon/issues/2089)).
+- Merged read-only v2.2.2 assistant-version catalog with source ordinals, old API ordering and comparison hashes for duplicate system versions; unsupported migration remains refused ([PR #2083](https://github.com/BitterSecurity/Decepticon/pull/2083); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
+- Proposed guarded recovery of a verified Python checkpoint target after a late launcher acknowledgment failure, atomic decline provenance bound to configured PostgreSQL storage, serialized start/migrate acknowledgment writes, and Unix parent-directory sync after acknowledgment replacement; historical ambiguous targets fail closed. Current-main image, power-loss behavior, Windows directory durability, and full rollback remain unqualified ([PR #2084](https://github.com/BitterSecurity/Decepticon/pull/2084); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
+- Merged protected changelog synchronization recording the merged status of the private checkpoint snapshot fix ([PR #2082](https://github.com/BitterSecurity/Decepticon/pull/2082)).
 - Merged private temporary snapshots for stopped Python checkpoint migration and verification, with exclusive paths and restricted directory/file modes; unsupported data still refuses migration ([PR #2081](https://github.com/BitterSecurity/Decepticon/pull/2081); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
-- Proposed fail-closed verification of the configured PostgreSQL data mount before checkpoint migration starts or accepts an existing Compose container; fresh starts preserve the user Compose override, while changed bind or external volumes require operator review. Full migration and rollback remain unqualified ([PR #2080](https://github.com/BitterSecurity/Decepticon/pull/2080); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
+- Merged fail-closed verification of the configured PostgreSQL data mount before checkpoint migration starts or accepts an existing Compose container; fresh starts preserve the user Compose override, while changed bind or external volumes require operator review. Full migration and rollback remain unqualified ([PR #2080](https://github.com/BitterSecurity/Decepticon/pull/2080); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Merged disposable v2.2.2 late acknowledgment failure and previous-binary readback qualification from a synthetic one-start source assembly; full v3 rollback and published-RC recovery remain unverified ([PR #2076](https://github.com/BitterSecurity/Decepticon/pull/2076); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Merged verified opaque archive/export of the seven stopped v2.2.2 checkpoint files, preserving duplicate system assistant version history as raw source bytes while unsupported migration remains refused; this is not a full rollback or v3 upgrade ([PR #2075](https://github.com/BitterSecurity/Decepticon/pull/2075); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Merged PostgreSQL startup guard for the published legacy BHCE admin password on every Compose start, including existing volumes and restarts after failed initialization. Existing installations using that password must set a new value in `.env` before startup and reset the existing BHCE admin account; rejected starts leave database files untouched ([PR #2072](https://github.com/BitterSecurity/Decepticon/pull/2072); [issue #2070](https://github.com/BitterSecurity/Decepticon/issues/2070)).

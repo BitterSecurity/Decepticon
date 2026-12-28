@@ -380,6 +380,7 @@ fn starts_leave_the_same_files_as_go() {
                 Ok(start.answer)
             };
             let mut ctx = Ctx::new(&mut env, start.tty, &mut confirm).unwrap();
+            ctx.acks.lock().unwrap();
             run(&mut ctx, &registry());
         }
         assert_eq!(prompts, case.prompts, "{}", case.name);
@@ -402,4 +403,60 @@ fn an_answer_that_cannot_be_written_does_not_count() {
     std::fs::write(&blocked, "not a directory").unwrap();
     assert!(acks.add("id").is_err());
     assert!(acks.entries.is_empty());
+}
+
+const HELD: &str = "another checkpoint migration is in progress or its lock is unavailable: ";
+
+#[test]
+fn a_held_lock_blocks_every_decision_and_its_file_stays() {
+    let home = Home::new("DECEPTICON_TELEMETRY=off\n", &[]);
+    let lock = DecisionLock::acquire(home.path()).unwrap();
+    let env = &mut home.env();
+    let blocked = [
+        prepare_start(env).map(drop),
+        migrate_checkpoints(env).map(drop),
+        mark_acked(home.path(), "a"),
+    ];
+    for result in blocked {
+        assert!(result.unwrap_err().to_string().starts_with(HELD));
+    }
+    assert!(!home.acked("a"));
+    let file = home.path().join(".python-checkpoint-migration.lock");
+    assert!(file.exists());
+    drop(lock);
+    mark_acked(home.path(), "a").unwrap();
+    assert!(file.exists());
+
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    let failure = "checkpoint migration lock is not a regular file";
+    let result = mark_acked(home.path(), "b");
+    assert_eq!(result.unwrap_err().to_string(), failure);
+}
+
+#[test]
+fn an_answer_keeps_those_of_other_launchers() {
+    let home = Home::new("", &["first"]);
+    let mut acks = Acks::load(home.path()).unwrap();
+    mark_acked(home.path(), "second").unwrap();
+    acks.replace(&["third"], |id| id == "first").unwrap();
+    assert_eq!(
+        ["first", "second", "third"].map(|id| home.acked(id)),
+        [false, true, true]
+    );
+    // The lock was only taken for the change.
+    DecisionLock::acquire(home.path()).unwrap();
+}
+
+#[test]
+fn an_answer_that_may_not_survive_a_crash_is_reported_but_visible() {
+    let home = Home::new("", &["first"]);
+    let mut acks = Acks::load(home.path()).unwrap();
+    let entries = BTreeMap::from([("second".to_string(), ACKED.to_string())]);
+    let result = acks.write(entries, |_| Err(Error::new("no")));
+    let failure =
+        "migration acknowledgment replacement is visible but its durability is unknown: no";
+    assert_eq!(result.unwrap_err().to_string(), failure);
+    assert_eq!(acks.entries.keys().collect::<Vec<_>>(), ["second"]);
+    assert_eq!([home.acked("first"), home.acked("second")], [false, true]);
 }

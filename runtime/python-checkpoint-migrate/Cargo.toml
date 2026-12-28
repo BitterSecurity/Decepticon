@@ -11,9 +11,9 @@ path = "src/main.rs"
 
 [dependencies]
 base64 = "0.22"
-quantum-agent-api = { version = "=0.0.1", default-features = false, features = ["postgres"] }
-quantum-agent-checkpoint = "=0.0.1"
-quantum-agent-checkpoint-postgres = "=0.0.1"
+quantum-agent-api = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3", default-features = false, features = ["postgres"] }
+quantum-agent-checkpoint = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
+quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "99b31c2fd208fe1a0698f0816fdffe507bca2af3" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 sha2 = "0.10"
@@ -21,8 +21,3 @@ tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 tokio-postgres = { version = "0.7", features = ["with-serde_json-1"] }
 uuid = { version = "1", features = ["v5"] }
-
-[patch.crates-io]
-quantum-agent-api = { path = "../quantum-agent/vendor/quantum-agent-api" }
-quantum-agent-checkpoint = { path = "../quantum-agent/vendor/quantum-agent-checkpoint" }
-quantum-agent-checkpoint-postgres = { path = "../quantum-agent/vendor/quantum-agent-checkpoint-postgres" }
