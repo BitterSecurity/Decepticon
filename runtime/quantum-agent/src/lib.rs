@@ -36,11 +36,16 @@ pub mod orchestration;
 pub mod planning;
 pub mod prompt_injection_shield;
 pub(crate) mod proxy_key;
+pub(crate) mod python_text;
 pub(crate) mod python_tool;
+pub(crate) mod python_url;
 pub mod quantum_invocation;
+#[cfg(test)]
+mod recorded;
 pub mod references;
 pub mod reporting;
 pub mod research;
+pub mod roe;
 pub mod role_models;
 pub mod roles;
 pub mod run_controls;

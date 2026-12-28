@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use decepticon_quantum_runtime::engagement::scope::normalize_scope;
+use decepticon_quantum_runtime::roe::{matches_domain_glob, wildcard_base_domain};
 use serde_json::json;
 
 use super::workspace::resolve_workspace_path_at;
@@ -89,13 +90,14 @@ async fn expand_targets(targets: &[String]) -> Vec<String> {
         let root = if is_plain_hostname(&candidate) {
             candidate.clone()
         } else {
-            wildcard_base(&candidate)
+            wildcard_base_domain(&candidate)
         };
         if root.is_empty() {
             continue;
         }
         for host in discover_subdomains(&root).await {
-            if (wildcard_base(&candidate).is_empty() || glob_matches(&candidate, &host))
+            if (wildcard_base_domain(&candidate).is_empty()
+                || matches_domain_glob(&candidate, &host))
                 && !out.iter().any(|item| item == &host)
             {
                 out.push(host);
@@ -194,27 +196,6 @@ fn normalize_candidate(target: &str) -> String {
         .ok()
         .and_then(|scope| scope.in_scope.into_iter().next())
         .unwrap_or_else(|| target.trim().to_ascii_lowercase())
-}
-
-fn wildcard_base(pattern: &str) -> String {
-    let value = pattern.trim();
-    let Some(base) = value.strip_prefix("*.") else {
-        return String::new();
-    };
-    let base = base.trim_end_matches('.').to_ascii_lowercase();
-    if base.is_empty() || base.contains(['*', '?', ':', '/']) || base.split('.').any(str::is_empty)
-    {
-        String::new()
-    } else {
-        base
-    }
-}
-
-fn glob_matches(pattern: &str, host: &str) -> bool {
-    let Some(base) = pattern.strip_prefix("*.") else {
-        return pattern == host;
-    };
-    host.ends_with(&format!(".{base}")) && host != base
 }
 
 pub(crate) fn materialize_blue_config(blue_target: &str) -> Result<(), String> {
