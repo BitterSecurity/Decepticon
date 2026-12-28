@@ -1,0 +1,54 @@
+# Python checkpoint prewrite intent, 2026-12-28
+
+Issue [#2034](https://github.com/BitterSecurity/Decepticon/issues/2034) and the
+v3 recovery gate [#1254](https://github.com/BitterSecurity/Decepticon/issues/1254)
+remain open. A target database can be created and populated before the old
+helper writes `decepticon_python_migration_receipt`. If that process stops,
+the next launcher sees a database without a receipt. It cannot infer that the
+rows are a fresh Quantum installation. Draft launcher PR
+[#2084](https://github.com/BitterSecurity/Decepticon/pull/2084) detects a table
+named `decepticon_python_migration_intent` and refuses a Declined decision
+when it exists. That launcher change must merge before the helper in this PR.
+
+The helper first checks the stopped seven-file source and empty target. It then
+commits one `decepticon_python_migration_intent` row before PgMeta, PgSaver or
+PostgresStore creates any public runtime table. The row contains the ordered
+source file names, sizes and SHA-256 values, a SHA-256 of their JSON manifest,
+the PostgreSQL cluster system identifier, database OID/name, a random operation
+identifier, and a pending flag. The helper refuses a target whose public tables
+are no longer empty, including an intent-only partial migration. It does not
+delete or replay partial rows.
+
+The helper checks `fsync=on` and sets `synchronous_commit=on` for the intent
+transaction. After source and target verification, it creates the final receipt
+and marks the matching intent complete in one PostgreSQL transaction. A crash
+before that transaction commits leaves a pending intent and no successful
+receipt. A successful `verify` requires a complete intent, matching source
+manifest and current PG identity when an intent exists. Existing complete
+receipts from older source-built helpers without an intent keep their full
+source/target verification path; an absent intent does not turn a missing
+receipt into success.
+
+## Measured SQL prototype
+
+An isolated `postgres:16-alpine` container from image `e7642ac3e515`, with a
+128 MiB tmpfs data directory and a synthetic `decepticon_quantum` database,
+returned a cluster identifier, DB OID, `fsync=on` and
+`synchronous_commit=on` from the planned identity query. A transaction that
+created and inserted the intent then rolled back left `to_regclass(intent)`
+null. The same transaction committed left one pending row. With that row
+present, a transaction that created the receipt and set the intent complete
+then rolled back left the receipt absent and the intent pending. Repeating and
+committing left the receipt present and the intent complete. Every `psql`
+command exited 0. The disposable container was stopped and removed; no named
+volume was created.
+
+This checks PostgreSQL transaction shape only. The new Rust code has passed
+`rustfmt`, `git diff --check`, and offline no-dependency Cargo metadata parsing;
+it has **not** been compiled or run. A focused disposable PostgreSQL test is
+present but ignored until an explicit empty test database is provided. No
+current-main paired image, killed-process stage, old-source restore, Windows
+power-cut, same-named storage replacement, or installed launcher retry was
+measured. A past helper's marker-negative partial target remains ambiguous
+and must be preserved for manual review. The intent does not prove source
+quiescence, external target writer exclusion, or full installation rollback.

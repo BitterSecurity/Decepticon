@@ -304,6 +304,22 @@ struct TargetDb {
     name: String,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct TargetIdentity {
+    cluster_system_id: String,
+    database_oid: String,
+    database_name: String,
+}
+
+#[derive(Clone, Debug)]
+struct MigrationIntent {
+    operation_id: String,
+    source_sha256: String,
+    source_files: Vec<SourceFile>,
+    target: TargetIdentity,
+    completed: bool,
+}
+
 fn main() -> std::process::ExitCode {
     match parse_args() {
         Ok(None) => {
@@ -641,12 +657,18 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
         }
     }
     require_empty_target(target)?;
+    if hashes(&open_source(&store.dir)?) != before {
+        return Err(io::Error::other(
+            "SOURCE hashes changed before target intent",
+        ));
+    }
+    let intent = write_intent(target, &store.files)?;
     write_target(target, &decoded)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other("SOURCE hashes changed during migrate"));
     }
     verify_target(target, &decoded, true)?;
-    write_receipt(target, &store.files)?;
+    write_receipt(target, &intent)?;
     verify(source, target)?;
     let mut readable = 0usize;
     let mut empty = 0usize;
@@ -675,9 +697,18 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
+    let intent = read_intent(target)?;
+    if intent.as_ref().is_some_and(|intent| !intent.completed) {
+        return Err(io::Error::other(
+            "migration intent is incomplete; preserve the original and partial target",
+        ));
+    }
     let recorded = read_receipt(target)?;
     if recorded != store.files {
         return Err(io::Error::other("SOURCE differs from migration receipt"));
+    }
+    if let Some(intent) = intent {
+        verify_intent(target, &store.files, &intent)?;
     }
     let work = WorkDir::create()?;
     copy_store(&store.dir, &work.source)?;
@@ -1032,8 +1063,79 @@ fn verify_checkpoint_backed_values(
     Ok(())
 }
 
-fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {
+fn source_manifest_sha256(files: &[SourceFile]) -> io::Result<String> {
+    let bytes = serde_json::to_vec(files).map_err(io::Error::other)?;
+    Ok(hex(&Sha256::digest(bytes)))
+}
+
+fn new_operation_id() -> io::Result<String> {
+    let mut bytes = [0_u8; 16];
+    File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    Ok(hex(&bytes))
+}
+
+async fn target_identity(client: &tokio_postgres::Client) -> io::Result<TargetIdentity> {
+    let row = client
+        .query_one(
+            "SELECT s.system_identifier::text, d.oid::text, current_database()::text FROM pg_control_system() AS s CROSS JOIN pg_database AS d WHERE d.datname = current_database()",
+            &[],
+        )
+        .await
+        .map_err(io::Error::other)?;
+    Ok(TargetIdentity {
+        cluster_system_id: row.get(0),
+        database_oid: row.get(1),
+        database_name: row.get(2),
+    })
+}
+
+async fn require_durable_commit(client: &tokio_postgres::Client) -> io::Result<()> {
+    let fsync: String = client
+        .query_one("SHOW fsync", &[])
+        .await
+        .map_err(io::Error::other)?
+        .get(0);
+    if fsync != "on" {
+        return Err(io::Error::other(
+            "target PostgreSQL fsync is off; migration intent cannot be durable",
+        ));
+    }
+    Ok(())
+}
+
+fn write_intent(target: &TargetDb, files: &[SourceFile]) -> io::Result<MigrationIntent> {
     let body = serde_json::to_value(files).map_err(io::Error::other)?;
+    let source_sha256 = source_manifest_sha256(files)?;
+    let operation_id = new_operation_id()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (mut client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await.map_err(io::Error::other)?;
+        tokio::spawn(async move { let _ = connection.await; });
+        require_durable_commit(&client).await?;
+        let identity = target_identity(&client).await?;
+        if identity.database_name != target.name {
+            return Err(io::Error::other("target database identity differs from URI"));
+        }
+        let transaction = client.transaction().await.map_err(io::Error::other)?;
+        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE decepticon_python_migration_intent (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), operation_id text NOT NULL, source_sha256 text NOT NULL, source_files jsonb NOT NULL, cluster_system_id text NOT NULL, database_oid text NOT NULL, database_name text NOT NULL, completed boolean NOT NULL DEFAULT false)")
+            .await.map_err(io::Error::other)?;
+        transaction.execute("INSERT INTO decepticon_python_migration_intent (id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name) VALUES (1, 1, $1, $2, $3, $4, $5, $6)", &[&operation_id, &source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
+            .await.map_err(io::Error::other)?;
+        transaction.commit().await.map_err(io::Error::other)?;
+        Ok(MigrationIntent {
+            operation_id,
+            source_sha256,
+            source_files: files.to_vec(),
+            target: identity,
+            completed: false,
+        })
+    })
+}
+
+fn read_intent(target: &TargetDb) -> io::Result<Option<MigrationIntent>> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -1041,11 +1143,100 @@ fn write_receipt(target: &TargetDb, files: &[SourceFile]) -> io::Result<()> {
         let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
             .await.map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
-        client.batch_execute("CREATE TABLE decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
-            .await.map_err(io::Error::other)?;
-        client.execute("INSERT INTO decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, $1)", &[&body])
-            .await.map_err(io::Error::other)?;
+        let exists: bool = client.query_one("SELECT to_regclass('public.decepticon_python_migration_intent') IS NOT NULL", &[])
+            .await.map_err(io::Error::other)?.get(0);
+        if !exists {
+            return Ok(None);
+        }
+        let rows = client.query("SELECT id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name, completed FROM decepticon_python_migration_intent", &[])
+            .await.map_err(|_| io::Error::other("migration intent is unreadable"))?;
+        if rows.len() != 1
+            || rows[0].try_get::<_, i32>(0).ok() != Some(1)
+            || rows[0].try_get::<_, i32>(1).ok() != Some(1)
+        {
+            return Err(io::Error::other("migration intent is missing or malformed"));
+        }
+        let row = &rows[0];
+        let body: Value = row.try_get(4).map_err(io::Error::other)?;
+        let source_files = serde_json::from_value(body)
+            .map_err(|_| io::Error::other("migration intent source manifest is malformed"))?;
+        Ok(Some(MigrationIntent {
+            operation_id: row.try_get(2).map_err(io::Error::other)?,
+            source_sha256: row.try_get(3).map_err(io::Error::other)?,
+            source_files,
+            target: TargetIdentity {
+                cluster_system_id: row.try_get(5).map_err(io::Error::other)?,
+                database_oid: row.try_get(6).map_err(io::Error::other)?,
+                database_name: row.try_get(7).map_err(io::Error::other)?,
+            },
+            completed: row.try_get(8).map_err(io::Error::other)?,
+        }))
+    })
+}
+
+fn verify_intent(
+    target: &TargetDb,
+    files: &[SourceFile],
+    intent: &MigrationIntent,
+) -> io::Result<()> {
+    if !intent.completed
+        || intent.source_files != files
+        || intent.source_sha256 != source_manifest_sha256(files)?
+    {
+        return Err(io::Error::other(
+            "migration intent differs from SOURCE or is incomplete",
+        ));
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await
+            .map_err(io::Error::other)?;
+        tokio::spawn(async move {
+            let _ = connection.await;
+        });
+        let identity = target_identity(&client).await?;
+        if identity != intent.target || identity.database_name != target.name {
+            return Err(io::Error::other(
+                "migration target identity differs from intent",
+            ));
+        }
         Ok(())
+    })
+}
+
+fn write_receipt(target: &TargetDb, intent: &MigrationIntent) -> io::Result<()> {
+    let body = serde_json::to_value(&intent.source_files).map_err(io::Error::other)?;
+    if intent.completed || intent.source_sha256 != source_manifest_sha256(&intent.source_files)? {
+        return Err(io::Error::other(
+            "migration intent is not pending or differs from SOURCE",
+        ));
+    }
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let (mut client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+            .await.map_err(io::Error::other)?;
+        tokio::spawn(async move { let _ = connection.await; });
+        require_durable_commit(&client).await?;
+        let identity = target_identity(&client).await?;
+        if identity != intent.target || identity.database_name != target.name {
+            return Err(io::Error::other("migration target identity differs from intent"));
+        }
+        let transaction = client.transaction().await.map_err(io::Error::other)?;
+        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
+            .await.map_err(io::Error::other)?;
+        transaction.execute("INSERT INTO decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, $1)", &[&body])
+            .await.map_err(io::Error::other)?;
+        let changed = transaction.execute("UPDATE decepticon_python_migration_intent SET completed = true WHERE id = 1 AND format_version = 1 AND completed = false AND operation_id = $1 AND source_sha256 = $2 AND source_files = $3 AND cluster_system_id = $4 AND database_oid = $5 AND database_name = $6", &[&intent.operation_id, &intent.source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
+            .await.map_err(io::Error::other)?;
+        if changed != 1 {
+            return Err(io::Error::other("migration intent changed before receipt commit"));
+        }
+        transaction.commit().await.map_err(io::Error::other)
     })
 }
 
@@ -3526,12 +3717,80 @@ mod tests {
     use super::{
         HashableValue, OPS, PickleValue, SourceFile, V2_2_2_DEFAULT_GRAPH_IDS,
         assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, jsonable, pickle_int,
-        unpickle, v2_2_2_default_assistant_id,
+        read_intent, read_receipt, require_empty_target, source_manifest_sha256, unpickle,
+        v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
     use std::collections::BTreeMap;
+
+    #[test]
+    fn source_manifest_digest_changes_with_file_order_or_bytes() {
+        let first = SourceFile {
+            name: ".langgraph_ops.pckl".to_owned(),
+            bytes: 12,
+            sha256: "a".repeat(64),
+        };
+        let second = SourceFile {
+            name: "store.pckl".to_owned(),
+            bytes: 6,
+            sha256: "b".repeat(64),
+        };
+        let original = source_manifest_sha256(&[first.clone(), second.clone()]).unwrap();
+        assert_ne!(
+            original,
+            source_manifest_sha256(&[second, first.clone()]).unwrap()
+        );
+        let changed = SourceFile { bytes: 13, ..first };
+        assert_ne!(original, source_manifest_sha256(&[changed]).unwrap());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires a dedicated empty disposable PostgreSQL database"]
+    fn intent_pending_and_receipt_transaction_are_fail_closed() {
+        let uri = std::env::var("DECEPTICON_INTENT_TEST_PG_URI")
+            .expect("set DECEPTICON_INTENT_TEST_PG_URI to a disposable empty database");
+        let target = super::uri(&uri.into()).unwrap();
+        assert!(target.name.starts_with("decepticon_intent_test_"));
+        require_empty_target(&target).unwrap();
+        let files = [
+            ".langgraph_checkpoint.1.pckl",
+            ".langgraph_checkpoint.2.pckl",
+            ".langgraph_checkpoint.3.pckl",
+            ".langgraph_ops.pckl",
+            ".langgraph_retry_counter.pckl",
+            "store.pckl",
+            "store.vectors.pckl",
+        ]
+        .iter()
+        .map(|name| SourceFile {
+            name: (*name).to_owned(),
+            bytes: 6,
+            sha256: "a".repeat(64),
+        })
+        .collect::<Vec<_>>();
+        let pending = write_intent(&target, &files).unwrap();
+        assert!(!read_intent(&target).unwrap().unwrap().completed);
+        assert!(require_empty_target(&target).is_err());
+        assert!(read_receipt(&target).is_err());
+
+        let mut wrong_operation = pending.clone();
+        wrong_operation.operation_id = "f".repeat(32);
+        assert!(write_receipt(&target, &wrong_operation).is_err());
+        assert!(!read_intent(&target).unwrap().unwrap().completed);
+        assert!(read_receipt(&target).is_err());
+
+        write_receipt(&target, &pending).unwrap();
+        let completed = read_intent(&target).unwrap().unwrap();
+        assert!(completed.completed);
+        assert_eq!(read_receipt(&target).unwrap(), files);
+        verify_intent(&target, &files, &completed).unwrap();
+        let mut altered = files.clone();
+        altered[0].bytes += 1;
+        assert!(verify_intent(&target, &altered, &completed).is_err());
+    }
 
     fn field(name: &str, value: PickleValue) -> (HashableValue, PickleValue) {
         (HashableValue::String(name.to_owned()), value)
