@@ -188,6 +188,18 @@ task; both database probe records read back. A benign HTTP 200 state
 write/read created checkpoint `1f2025ab-2984-66cd-8000-23e0f4cdcb2a`.
 The final stack was stopped.
 
+At source head `c4df581f` (the final safety implementation before this
+evidence-only update), a fresh `full-v2-exact` snapshot again had the same
+complete manifest SHA-256 above. Restore into a new `dcrollback2067exact`
+project and `/tmp/decepticon-rollback-2067-exact` root exited 0. Before
+startup, all source and restored file hashes matched for the four volume
+counts: 7, 1669, 90 and 5. All six published v2 services reached healthy;
+the old checkpoint `1f201fcc-f3e7-6568-8000-29fadc02bb26` had two messages
+and no next task; PostgreSQL and Neo4j probe records read back. The previous
+API accepted a separate benign HTTP 200 state write/read at checkpoint
+`1f2025c0-9a59-6d9a-8000-81bca3285552`. This exact-source stack was
+stopped. The duplicate `full-v2-exact` archive can be removed after review.
+
 ## Candidate migration refusal before receipt
 
 A second disposable clone of the untouched stopped backup was restored at
