@@ -34,6 +34,24 @@ fixture was modified. No model, agent run, or target workload was invoked.
   37000 port ranges. B and C's four pre-start manifests matched A byte for
   byte; D's seven source files matched A.
 
+The safe helper was run through the shared build slot. The actual archive
+calls (each root/project was unused before restore) were:
+
+```sh
+bash scripts/qualification/v222_rollback_snapshot.sh restore \
+  /tmp/decepticon-rollback-2067-FZP7P4/backups/full-v2-default \
+  /tmp/decepticon-rollback-latea-20261228 dcrollbacklatea 34000
+bash scripts/qualification/v222_rollback_snapshot.sh snapshot \
+  /tmp/decepticon-rollback-latea-20261228 dcrollbacklatea \
+  /tmp/decepticon-rollback-latea-20261228/backups/one-start-baseline
+bash scripts/qualification/v222_rollback_snapshot.sh restore \
+  /tmp/decepticon-rollback-latea-20261228/backups/one-start-baseline \
+  /tmp/decepticon-rollback-lated-20261228 dcrollbacklated 37000
+```
+
+B and C used the same baseline archive and unique roots/projects/ports noted
+above. A was stopped before its LangGraph volume replacement and snapshot.
+
 ## Failed injection, then measured late failure
 
 The candidate launcher and image are **historical source builds** from #2045:
@@ -69,6 +87,14 @@ source file hashes remained equal to the pre-run manifest; the ack remained
 `ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356`.
 D's PostgreSQL container was stopped and all D state retained.
 
+The actual TTY command used `HOME`, `DECEPTICON_HOME`,
+`DECEPTICON_COMPOSE_PROJECT`, and `DECEPTICON_STACK_NAME` set to D's unique
+clone and project, then ran D's installed historical candidate `decepticon
+migrate`; the operator selected **Yes**. `python_checkpoint_migrate verify`
+ran separately in the paired candidate image with D's LangGraph volume
+read-only and its Postgres container network. The target URI password came
+from D's private `.env` and was redacted from the recorded output.
+
 ## Previous-binary reopen
 
 C was independently restored from the same pre-migration A backup. Before
@@ -97,3 +123,6 @@ Local file manifests, D verify output, and B diagnostic counts are retained
 under `/tmp/decepticon-late-ack-evidence-20261228/`. The A baseline archive,
 B/C/D disposable volumes and homes, original official backup, and one-start
 source remain available for independent review. No real installation was used.
+`pytest -q scripts/changelog/test_sync.py` passed 13 tests; `git diff --check`
+passed. The local pytest run emitted one pre-existing `asyncio_mode` config
+warning. Hosted checks and independent review are separate gates.
