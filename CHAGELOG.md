@@ -14,6 +14,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed PostgreSQL startup guard for the published legacy BHCE admin password on every Compose start, including existing volumes and restarts after failed initialization. Existing installations using that password must set a new value in `.env` before startup and reset the existing BHCE admin account; rejected starts leave database files untouched ([PR pending](https://github.com/BitterSecurity/Decepticon/pulls); [issue #2070](https://github.com/BitterSecurity/Decepticon/issues/2070)).
 - Proposed executable PostgreSQL first-boot scripts for macOS Docker Desktop bind mounts, preserving the existing database and sidecar startup paths; the separate restart guard gap remains open in issue #2070 ([PR #2071](https://github.com/BitterSecurity/Decepticon/pull/2071)).
 - Proposed installer and launcher version marker consistency: stage and verify launcher downloads before replacement, preserve the previous executable on tested failures, write `.version` through a staged replacement, and retain the Go launcher recovery copy if restoring it fails; full data and image rollback remains a separate release gate ([PR #2066](https://github.com/BitterSecurity/Decepticon/pull/2066)).
 - Proposed stopped v2.2.2 UUIDv4 `decepticon` custom assistant and complete version-history migration with source-field readback; unsupported cron/run or unknown records still stop before target writes ([PR #2064](https://github.com/BitterSecurity/Decepticon/pull/2064)).

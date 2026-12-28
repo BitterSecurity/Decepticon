@@ -173,6 +173,22 @@ def test_postgres_init_receives_bhce_admin_password() -> None:
         or "postgres-init" in str(mount.get("source", ""))
     ]
     assert init_mounts, "postgres must mount the init scripts that run the admin guard"
+    entrypoint = postgres["entrypoint"]
+    assert entrypoint[:2] == ["bash", "-ec"]
+    assert entrypoint[3] == "--"
+    assert postgres["command"][:2] == ["postgres", "-c"]
+    guard = (ROOT / "containers/postgres-init/reject-legacy-bhce-admin.sh").read_text()
+    script = entrypoint[2].replace("$$", "$")
+    assert script == guard + 'exec /usr/local/bin/docker-entrypoint.sh "$@"'
+    rejected = subprocess.run(
+        ["bash", "-ec", script, "--", "postgres"],
+        env={"PATH": os.environ["PATH"], "BHCE_DEFAULT_ADMIN_PASSWORD": "DecepticonBhceLocal2026!"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert rejected.returncode == 1
+    assert "published legacy default" in rejected.stderr
 
 
 def test_bhce_sidecar_invokes_admin_guard() -> None:
