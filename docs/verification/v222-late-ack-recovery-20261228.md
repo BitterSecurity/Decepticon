@@ -121,8 +121,9 @@ PostgreSQL `rollback_probe_2067` retained its benign marker row; Neo4j
 retained one `RollbackProbe2067` node among 2142 nodes. C's services were
 stopped without deleting volumes. This was readback only; no state update,
 agent/model request or target operation occurred.
-The second read-only C startup produced `C-api-redacted.json` with HTTP 200,
-the exact checkpoint ID, two-message count and empty `next` list;
+The second read-only C startup produced `C-api-redacted.json`, a **derived
+redacted summary** of the HTTP response (status 200, exact checkpoint ID,
+two-message count and empty `next` list), not the raw response body;
 `C-pg-probe.txt` and `C-neo4j-probe.txt` record the benign marker counts.
 
 ## Limits and retained evidence
