@@ -149,6 +149,81 @@ ops = {'runs': [run], 'threads': [], 'assistants': [],
     );
 }
 
+#[test]
+fn run_catalog_keeps_orphan_retry_attempts_without_exposing_payloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let script = r#"
+import pickle, sys, uuid
+from pathlib import Path
+root = Path(sys.argv[1]); root.mkdir()
+empty = pickle.dumps({}, protocol=2)
+for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
+             '.langgraph_checkpoint.3.pckl', 'store.pckl', 'store.vectors.pckl'):
+    (root / name).write_bytes(empty)
+live = uuid.UUID('12345678-1234-5678-1234-567812345678')
+orphan = uuid.UUID('87654321-4321-8765-4321-876543218765')
+thread = uuid.UUID('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
+ops = {'runs': [{'run_id': live, 'thread_id': thread, 'status': 'pending',
+                 'kwargs': {'input': 'private-synthetic-payload'}}],
+       'threads': [], 'assistants': [], 'assistant_versions': [], 'crons': []}
+(root / '.langgraph_ops.pckl').write_bytes(pickle.dumps(ops, protocol=2))
+(root / '.langgraph_retry_counter.pckl').write_bytes(
+    pickle.dumps({live: 2, orphan: 1}, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", script, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let originals = fs::read_dir(&source)
+        .unwrap()
+        .map(|entry| {
+            let path = entry.unwrap().path();
+            (path.clone(), fs::read(path).unwrap())
+        })
+        .collect::<Vec<_>>();
+    let output = cli(&["run-catalog", source.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["format"], "decepticon-v2.2.2-run-inventory-v1");
+    assert_eq!(report["run_rows"][0]["status"], "pending");
+    assert_eq!(report["run_rows"][0]["claimed_attempts"], 2);
+    assert_eq!(report["counter_rows"][0]["present_in_runs"], true);
+    assert_eq!(report["counter_rows"][1]["present_in_runs"], false);
+    assert_eq!(report["counter_rows"][1]["claimed_attempts"], 1);
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("private-synthetic-payload"));
+    for (path, bytes) in originals {
+        assert_eq!(fs::read(path).unwrap(), bytes);
+    }
+    let invalid = r#"
+import pickle, sys
+from pathlib import Path
+path = Path(sys.argv[1]) / '.langgraph_ops.pckl'
+ops = pickle.loads(path.read_bytes())
+ops['runs'][0]['status'] = 'private-synthetic-status'
+path.write_bytes(pickle.dumps(ops, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", invalid, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let output = cli(&["run-catalog", source.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("run status is invalid"));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("private-synthetic-status"));
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn official_item_store_stays_unsupported_before_target_connection() {
