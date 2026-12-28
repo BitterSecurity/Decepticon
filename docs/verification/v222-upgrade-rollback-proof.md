@@ -76,9 +76,9 @@ from old run IDs and attempts to Quantum execution state.
 
 The same pinned `langgraph-runtime-inmem==0.30.0` wheel shows another
 preservation case: `ops.py:2690-2724` removes a run from `ops.runs` but does not
-remove its UUID from the retry counter. The wheel's only counter mutation is
-the claim-time increment at `ops.py:2366`; `database.py:138-145` clears all
-counters only when the entire in-memory connection is cleared. A stopped,
+remove its UUID from the retry counter. The wheel's ordinary per-run counter
+update is the claim-time increment at `ops.py:2366`; `database.py:138-145`
+clears all counters when the entire in-memory connection is cleared. A stopped,
 otherwise valid source can therefore have a counter for a run no longer in
 `ops.runs`. The separate synthetic #2136 test with an empty ops file and a
 nonempty retry counter models this shape and correctly refuses it. This is
