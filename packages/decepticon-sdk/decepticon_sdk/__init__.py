@@ -56,12 +56,14 @@ from decepticon_core.registry import (
 )
 
 # Read the installed distribution version — release.yml stamps the git
-# tag into wheel metadata at build time; local checkouts read 0.0.0.
+# tag into wheel metadata at build time; local checkouts read 0.0.0-dev.
 # Mirrors decepticon-core / decepticon so all three report consistently.
 try:
     __version__ = _version("decepticon-sdk")
+    if __version__ in {"0.0.0", "0.0.0.dev0"}:
+        __version__ = "0.0.0-dev"
 except PackageNotFoundError:
-    __version__ = "0.0.0"
+    __version__ = "0.0.0-dev"
 
 __all__ = [
     # Protocols (decepticon_core.protocols)
