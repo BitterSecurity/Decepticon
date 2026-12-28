@@ -9,16 +9,6 @@ const ROOT_ENV: &str = "DECEPTICON_TRUSTED_STATE_ROOT";
 const DIR_ENV: &str = "DECEPTICON_TRUSTED_STATE_DIR";
 const BOUND_ENV: &str = "DECEPTICON_RUNTIME_ENGAGEMENT";
 
-pub(crate) fn enabled() -> bool {
-    [ROOT_ENV, DIR_ENV]
-        .into_iter()
-        .any(|key| match std::env::var(key) {
-            Ok(value) => !value.trim().is_empty(),
-            Err(std::env::VarError::NotUnicode(_)) => true,
-            Err(std::env::VarError::NotPresent) => false,
-        })
-}
-
 fn environment_value(key: &str) -> Result<String, String> {
     match std::env::var(key) {
         Ok(value) => Ok(value),
@@ -117,19 +107,12 @@ pub(crate) fn read_regular(path: &Path) -> io::Result<Vec<u8>> {
 }
 
 pub(crate) fn roe_bytes(workspace: &Path) -> Result<Vec<u8>, String> {
-    roe_bytes_with(workspace, &read_regular)
-}
-
-pub(crate) fn roe_bytes_with(
-    workspace: &Path,
-    reader: &dyn Fn(&Path) -> io::Result<Vec<u8>>,
-) -> Result<Vec<u8>, String> {
     roe_bytes_with_values(
         workspace,
         &environment_value(DIR_ENV)?,
         &environment_value(ROOT_ENV)?,
         &environment_value(BOUND_ENV)?,
-        reader,
+        &read_regular,
     )
 }
 

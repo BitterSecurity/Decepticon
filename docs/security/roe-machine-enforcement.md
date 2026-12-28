@@ -128,13 +128,15 @@ When `DECEPTICON_TRUSTED_STATE_ROOT` or `DECEPTICON_TRUSTED_STATE_DIR` is set,
 the Rust runtime reads a host-owned `roe.json` and requires the workspace's
 `plan/roe.json` to contain identical bytes. OpenShell admission repeats that
 comparison on every admitted operation, including after the first binding.
-The time-window middleware uses the same reader; a missing or differing copy
-refuses execution. The trusted root must be mounted only into the runtime,
+The trusted root must be mounted only into the runtime,
 never into an agent-writable sandbox. For a runtime mounted at `/workspace`,
 `DECEPTICON_RUNTIME_ENGAGEMENT` selects the engagement under that root; an
 unbound `/workspace` is refused. The current default Compose stack does
 not set this variable. The separate Python/Compose trusted-state change is
 tracked in [#2116](https://github.com/BitterSecurity/Decepticon/pull/2116).
+The Rust time-window middleware still reads workspace RoE; changing that
+WorkV1 graph source requires the paused-checkpoint compatibility proof in
+[#2044](https://github.com/BitterSecurity/Decepticon/issues/2044).
 
 ## Execution time windows
 
