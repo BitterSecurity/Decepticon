@@ -74,6 +74,28 @@ marker. Dropping a nonempty counter could change retry and observable stream
 behavior. These source observations do not by themselves define a safe mapping
 from old run IDs and attempts to Quantum execution state.
 
+The same pinned `langgraph-runtime-inmem==0.30.0` wheel shows another
+preservation case: `ops.py:2690-2724` removes a run from `ops.runs` but does not
+remove its UUID from the retry counter. The wheel's only counter mutation is
+the claim-time increment at `ops.py:2366`; `database.py:138-145` clears all
+counters only when the entire in-memory connection is cleared. A stopped,
+otherwise valid source can therefore have a counter for a run no longer in
+`ops.runs`. The separate synthetic #2136 test with an empty ops file and a
+nonempty retry counter models this shape and correctly refuses it. This is
+not evidence that every such source can be resumed, but it rules out a
+lossless one-to-one mapping that keeps only counters joined to current runs.
+
+QuantumAgent's target `Run.attempt` starts at 1, represents the next attempt
+while pending, and increments when a running orphan is requeued
+(`model.rs:303-317`, `runs.rs:2511-2539` in its current main). The v2 counter
+instead records the number of claims already made. A direct copy of a v2
+pending run's count into `Run.attempt` would repeat an attempt number; a
+running row has a different recovery path, and the counter alone cannot
+derive target `drains` or `resume`. Before allowing nonempty counters, qualify
+pending, running, finished and deleted run cases at the retry limit, including
+restart and stream metadata. Preserve or explicitly account for orphan
+counter entries in the receipt; do not silently discard them during import.
+
 Separate PR #2136 teaches the decoder to read a protocol 2 UUID key and the
 zero-argument empty `bytes()` reduce. A synthetic nonempty retry source then
 reaches the explicit `contains unmapped data` refusal before target connection,
