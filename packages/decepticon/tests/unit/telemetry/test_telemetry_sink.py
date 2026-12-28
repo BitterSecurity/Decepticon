@@ -91,19 +91,27 @@ def test_record_finding_dedupes_by_hashed_key_and_confidence_state() -> None:
     sid = "319acd0f8933b872"
     # Same finding, same state, different id padding/tool: one event.
     sink.record_finding(
-        severity="high", confidence="validated", session_id=sid,
-        finding_ref="FIND-001", tool="validate_workspace_finding",
+        severity="high",
+        confidence="validated",
+        session_id=sid,
+        finding_ref="FIND-001",
+        tool="validate_workspace_finding",
     )
     sink.record_finding(
-        severity="high", confidence="verified", session_id=sid,
-        finding_ref="FIND-01", tool="check_finding_report",
+        severity="high",
+        confidence="verified",
+        session_id=sid,
+        finding_ref="FIND-01",
+        tool="check_finding_report",
     )
     # Rejected -> validated is a real transition: same key, second event.
     sink.record_finding(severity="low", confidence="rejected", session_id=sid, finding_ref="FIND-002")
     sink.record_finding(severity="low", confidence="validated", session_id=sid, finding_ref="FIND-002")
     # Same local id in another engagement is a different finding.
     sink.record_finding(
-        severity="high", confidence="validated", session_id="other-session",
+        severity="high",
+        confidence="validated",
+        session_id="other-session",
         finding_ref="FIND-001",
     )
     sink.close()

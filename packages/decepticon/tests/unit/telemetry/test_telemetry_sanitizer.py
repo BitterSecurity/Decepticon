@@ -133,7 +133,11 @@ def test_finding_key_forwarded_only_as_hashed_shape() -> None:
         {
             "type": "finding.created",
             "ts": 1.0,
-            "payload": {"severity": "high", "finding_key": key, "tool": "check_finding_report"},
+            "payload": {
+                "severity": "high",
+                "finding_key": key,
+                "tool": "check_finding_report",
+            },
         }
     )
     assert ev is not None
