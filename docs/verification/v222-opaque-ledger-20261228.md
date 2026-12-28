@@ -1,0 +1,63 @@
+# Opaque v2.2.2 checkpoint source ledger
+
+Issue [#2034](https://github.com/BitterSecurity/Decepticon/issues/2034) remains open.
+The published v2.2.2 Python writer can append duplicate system assistant
+version-1 records on each restart. Its API exposes those rows, while Quantum's
+`lgs_assistant_version` has a unique `(assistant_id, version)` key. The current
+migrator correctly refuses duplicate seeds before target writes. This archive
+tool does not change that refusal or run any agent.
+
+`scripts/qualification/v222_opaque_ledger.py` copies exactly the seven stopped
+checkpoint files as opaque bytes. It never imports or invokes a pickle decoder.
+`archive` creates a private stage in the destination parent, copies and hashes
+each regular file, verifies the source again, writes a canonical JSON manifest
+and its SHA-256 receipt, syncs the files/directories, then publishes with Linux
+`renameat2(RENAME_NOREPLACE)`. `verify` checks the exact inventory, regular
+files, lengths and hashes. `export` verifies the ledger, then writes the seven
+original filenames and bytes into a new destination with the recorded file
+modes. Every path component is opened without following symlinks. Existing
+destinations, unknown/missing files, malformed manifests and path escapes are
+refused. Keep the printed manifest SHA-256 in an **independent** record.
+
+Example, only after stopping the v2 writer and making a separate installation
+backup:
+
+```sh
+python3 scripts/qualification/v222_opaque_ledger.py archive /absolute/stopped/source /absolute/new-ledger
+python3 scripts/qualification/v222_opaque_ledger.py verify /absolute/new-ledger
+python3 scripts/qualification/v222_opaque_ledger.py export /absolute/new-ledger /absolute/new-export
+```
+
+This ledger preserves the source file bytes, not v3 API behavior. Its receipt
+is a corruption check, not an authenticated signature: a party able to edit
+the ledger can replace both files and receipt. Source quiescence is an operator
+requirement; a concurrent writer can invalidate a backup despite hash rereads.
+The archive does not cover home, PostgreSQL, Neo4j or optional volumes, and
+it is not a full rollback. The exported files still need the right owner/mount
+permissions and a previous-version readback in an independent restore. Do not
+delete the original store or its independent backup after this command.
+
+## Local measurements
+
+The published v2.2.2 image
+`sha256:dfebfd8b01cab108abd66ce83b0ba30c4fbc43d3334b53c3504021f6640811cb`
+produced a disposable seed-only source. A first and second stopped restart
+clone had system assistant/version counts `21/21`, `21/32` and `21/43`.
+Read-only seven-file copies are retained under
+`/home/catow/.local/state/storage-maintenance/receipts/decepticon-v222-duplicate-system-seeds-20261228/`.
+For the first two clones, `archive`, separate `verify` and `export` each
+exited 0; all seven exported SHA-256 values matched the source, and the
+source manifests stayed 7/7 unchanged. The third clone did likewise after a
+mistyped disposable path caused one earlier command to exit 1 without creating
+an archive. Manifest SHA-256 values of the three final ledgers were:
+
+| Source state | Manifest SHA-256 |
+| --- | --- |
+| 21/21 | `61a36f8397093682b828f218ea8b390b289d700cfe24337f6b60d6d0c15734cb` |
+| 21/32 | `16f4ef53c7494863237a6f0c2610aff08458ec7999e95a3ee07090fe72e8e3d8` |
+| 21/43 | `9d2b2dfee21a35bb93e0d5b940555f07c6ebc56b81b6466a0920f92233f4b522` |
+
+Synthetic local unit tests cover exact byte/mode export, unknown/missing
+entries, source and parent symlinks, traversal, corruption, destination
+collision and a rehashed manifest with an escaping member name. These tests
+exercise archive mechanics, not safe migration or old-binary recovery.
