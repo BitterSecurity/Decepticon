@@ -82,6 +82,9 @@ On a separate restarted clone, canonical SHA-256 of every complete old-API
 JSON row also matched the catalog's normalized field SHA: 21/21 current
 assistant rows and 43/43 version rows. This checks decoded fields without
 printing config or metadata in the catalog or committing the API response.
+The 21/21 and 43/43 field-hash comparison passed again after the private
+snapshot prerequisite #2081 merged. The catalog canonicalizes UUID text
+before grouping and hashing; a synthetic mixed-case UUID regression passed.
 An independently modified default generated a visible edited v2; after a
 published restart its current row reset to new v1 while the catalog retained
 the edited v2 and three distinct v1 source ordinals. An official custom
@@ -102,7 +105,8 @@ official 21/32 and 21/43 sources, the modified-default clone and the
 custom-rollback clone. Each migration exited 1 on duplicate system versions,
 left zero public target tables and kept seven source hashes unchanged. No
 duplicate version conversion write was made. Focused Rust unit and CLI tests
-passed 8/8 and 8/8; the catalog CLI test includes a synthetic config secret
+passed 10/10 and 8/8 on main after #2081; focused Clippy `-D warnings` also
+passed. The catalog CLI test includes a synthetic config secret
 that must be absent from output and an unknown-file refusal. Full image,
 installed launcher, real user volume and any v3 API conversion of duplicate
 rows remain unverified.
