@@ -75,3 +75,38 @@ describe("operator scope registration", () => {
     await expect(validateRoe(validRoe)).rejects.toThrow("does not match");
   });
 });
+describe("operator scope trusted state", () => {
+  let root: string;
+  let trusted: string;
+  let server: Awaited<ReturnType<typeof validationServer>>;
+  let messages: string[];
+  let ctx: CommandContext;
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "scope-trusted-ws-"));
+    trusted = await mkdtemp(path.join(tmpdir(), "scope-trusted-state-"));
+    server = await validationServer();
+    vi.stubEnv("DECEPTICON_API_URL", server.url);
+    vi.stubEnv("DECEPTICON_ENGAGEMENT", "direct");
+    vi.stubEnv("DECEPTICON_WORKSPACE_PATH", root);
+    vi.stubEnv("DECEPTICON_TRUSTED_STATE_ROOT", trusted);
+    vi.stubEnv("DECEPTICON_RUNTIME_ENGAGEMENT", "direct");
+    await writeFile(path.join(root, "candidate.json"), validRoe);
+    messages = [];
+    ctx = { addSystemEvent: (message) => { messages.push(message); }, clearEvents: () => {}, submit: () => {}, resume: () => {}, exit: () => {}, mutateWorkspace: async (commit) => { await commit(); return true; } };
+  });
+  afterEach(async () => { await server.close(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  it("copies the imported scope into trusted state outside the workspace", async () => {
+    await scope.execute("import candidate.json --confirm", ctx);
+    expect(await readFile(path.join(root, "plan", "roe.json"))).toEqual(validRoe);
+    expect(await readFile(path.join(trusted, "direct", "roe.json"))).toEqual(validRoe);
+  });
+
+  it("rolls back the workspace scope when trusted state already has different bytes", async () => {
+    await mkdir(path.join(trusted, "direct"), { recursive: true });
+    await writeFile(path.join(trusted, "direct", "roe.json"), "different");
+    await scope.execute("import candidate.json --confirm", ctx);
+    await expect(stat(path.join(root, "plan", "roe.json"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(messages.at(-1)).toMatch(/already exists with different bytes/);
+  });
+});

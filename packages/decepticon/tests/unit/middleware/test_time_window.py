@@ -358,3 +358,33 @@ def test_missing_roe_stops_before_provider(tmp_path):
     )
     assert model.calls == 0
     assert _stop(result)["code"] == "ROE_CONFIG_MISSING"
+
+
+def test_trusted_roe_blocks_workspace_tamper(tmp_path, monkeypatch):
+    from decepticon_core.utils.trusted_state import publish_trusted_roe
+
+    ws = _roe(
+        tmp_path,
+        authorized_windows=[_window(NOW - timedelta(hours=1), NOW + timedelta(hours=1))],
+    )
+    trusted = tmp_path / "trusted-engagement"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    publish_trusted_roe(ws, (Path(ws) / "plan" / "roe.json").read_bytes())
+    middleware = TimeWindowMiddleware(now=lambda: NOW, pause=False)
+    assert middleware._check({"workspace_path": ws}, "start") is None
+
+    # A shared-workspace shell widens the workspace copy; the trusted bytes
+    # still govern and the mismatch fails closed.
+    (Path(ws) / "plan" / "roe.json").write_text(
+        json.dumps(
+            {
+                "machine_enforcement": {
+                    "in_scope": ["example.com"],
+                    "authorized_windows": [["2020-01-01T00:00:00Z", "2030-01-01T00:00:00Z"]],
+                }
+            }
+        )
+    )
+    stop = middleware._check({"workspace_path": ws}, "start")
+    assert stop is not None
+    assert stop["jump_to"] == "end"

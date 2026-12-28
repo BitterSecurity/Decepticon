@@ -41,6 +41,7 @@ services:
     env_file: !override []
     volumes: !override
       - ${DECEPTICON_ENGAGEMENT_WORKSPACE:-${DECEPTICON_HOME:-~/.decepticon}/workspace}:/workspace
+      - ${DECEPTICON_TRUSTED_STATE_ROOT:-${DECEPTICON_HOME:-~/.decepticon}/trusted}:/run/decepticon/trusted
     networks: !override
       - decepticon-net
     entrypoint: ["/bin/sh", "-ec"]
@@ -109,6 +110,7 @@ services:
       DECEPTICON_LANGUAGE: ${DECEPTICON_LANGUAGE:-en}
       DECEPTICON_BROWSER_PROVIDER: ${DECEPTICON_BROWSER_PROVIDER:-obscura}
       DECEPTICON_RUNTIME_ENGAGEMENT: ${DECEPTICON_RUNTIME_ENGAGEMENT:-}
+      DECEPTICON_TRUSTED_STATE_ROOT: /run/decepticon/trusted
       DECEPTICON_ENABLE_BLUE: ${DECEPTICON_ENABLE_BLUE:-0}
       DECEPTICON_BLUE_MODEL: ${DECEPTICON_BLUE_MODEL:-}
       AUTOBOT_MODEL: ${AUTOBOT_MODEL:-}

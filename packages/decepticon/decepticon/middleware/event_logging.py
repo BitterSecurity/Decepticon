@@ -317,16 +317,16 @@ def _roe_literal_targets(workspace: str) -> list[str]:
     concrete hosts under them).
     """
     import json
-    from pathlib import Path
 
     from decepticon_core.types.roe import MachineEnforcement
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
 
     try:
-        data = json.loads((Path(workspace) / "plan" / "roe.json").read_text(encoding="utf-8"))
+        data = json.loads(read_roe_bytes(workspace).decode("utf-8"))
         block = data.get("machine_enforcement") if isinstance(data, dict) else None
         scope = {"in_scope": block.get("in_scope")} if isinstance(block, dict) else None
         rules = MachineEnforcement.from_dict(scope)
-    except (OSError, ValueError):
+    except (OSError, ValueError, UnicodeDecodeError, TrustedStateError):
         # No declared literals are available; generic and identity masking
         # still apply. This privacy helper never grants execution authority.
         return []
@@ -358,11 +358,13 @@ def _engagement_identity_terms(workspace: str) -> list[str]:
     import json
     from pathlib import Path
 
+    from decepticon_core.utils.trusted_state import TrustedStateError, read_roe_bytes
+
     ws = Path(workspace)
     terms: list[str] = [ws.name]
     try:
-        data = json.loads((ws / "plan" / "roe.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads(read_roe_bytes(workspace).decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError, TrustedStateError):
         data = {}
     if isinstance(data, dict):
         terms.extend(

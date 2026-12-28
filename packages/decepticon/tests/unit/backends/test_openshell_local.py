@@ -620,3 +620,22 @@ def test_client_passes_bearer_token_when_env_set(monkeypatch: pytest.MonkeyPatch
     monkeypatch.delenv("DECEPTICON_OPENSHELL_BEARER_TOKEN")
     openshell_local._client()
     assert calls == [(("openshell-gateway:8080",), {"timeout": 30.0})]
+
+
+def test_approval_hash_prefers_trusted_state_and_rejects_workspace_tamper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from decepticon_core.utils.trusted_state import TrustedStateError, publish_trusted_roe
+
+    workspace = _workspace(tmp_path)
+    raw = (workspace / "plan" / "roe.json").read_bytes()
+    trusted = tmp_path / "trusted-engagement"
+    monkeypatch.setenv("DECEPTICON_TRUSTED_STATE_DIR", str(trusted))
+    publish_trusted_roe(str(workspace), raw)
+    assert openshell_local._approval_hash(str(workspace)) == hashlib.sha256(raw).hexdigest()
+
+    (workspace / "plan" / "roe.json").write_text(
+        json.dumps({"machine_enforcement": {"in_scope": ["*.example.com"]}}), encoding="utf-8"
+    )
+    with pytest.raises(TrustedStateError, match="differs from the trusted"):
+        openshell_local._approval_hash(str(workspace))
