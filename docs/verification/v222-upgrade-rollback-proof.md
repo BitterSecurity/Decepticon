@@ -121,3 +121,18 @@ and leaves its `/tmp/decepticon-rollback-*` directories, which hold the backup.
 Windows and macOS, a real model, the interactive CLI session, web, C2 and BHCE
 profiles, custom assistants, crons, Store items, an interrupted migration, and
 the published v3 images, which do not exist yet.
+
+## Rebase review, 2026-12-29 KST
+
+The two PR #2119 commits were replayed on Decepticon `main`
+`64b1e9af26bca25162e4761b95b93c98d115a091`. Only the root CHAGELOG
+entry conflicted; both Proposed entries were retained. The test script and
+the historical measurements above were not changed. Local Ruff check,
+Ruff format check, Python compilation, CLI `--help`, and Git whitespace check
+passed on the rebased head.
+
+No candidate Decepticon images were present in this cloud Docker image store.
+The installed upgrade and rollback test was not rerun on this head. The
+measurements above remain explicitly tied to `2b567789` and cannot qualify
+the current candidate. PR #2133's public-web release image work is still
+separate and has not been published or exercised by this test.
