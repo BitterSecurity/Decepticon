@@ -87,6 +87,19 @@ source file hashes remained equal to the pre-run manifest; the ack remained
 `ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356`.
 D's PostgreSQL container was stopped and all D state retained.
 
+The initial D terminal stream was not captured to a file. To close that
+evidence gap without changing A/B/C/D, two more unique clones were restored
+from A: E (`dcrollbacklatee`, 38000-range ports) and F (`dcrollbacklatef`,
+39000-range ports). Saved interactive transcripts show E reproduced the 0400
+existing-ack false injection: success, `COMMAND_EXIT_CODE="0"`, and an ack
+replacement. F reproduced the 0500 parent-directory injection: `.env`/ack
+readable, same-UID CreateTemp denied before migration, then actual
+`.migrations-*.tmp: permission denied`, `COMMAND_EXIT_CODE="1"`. Both targets
+had 3 threads, 4 checkpoints, 16 blobs, 0 writes and one receipt. F's ack and
+all seven source hashes stayed unchanged; separate paired-image `verify`
+exited 0. E/F PostgreSQL containers were stopped; their state was retained.
+These are independent replays, not a rewrite of the original D result.
+
 The actual TTY command used `HOME`, `DECEPTICON_HOME`,
 `DECEPTICON_COMPOSE_PROJECT`, and `DECEPTICON_STACK_NAME` set to D's unique
 clone and project, then ran D's installed historical candidate `decepticon
@@ -108,6 +121,9 @@ PostgreSQL `rollback_probe_2067` retained its benign marker row; Neo4j
 retained one `RollbackProbe2067` node among 2142 nodes. C's services were
 stopped without deleting volumes. This was readback only; no state update,
 agent/model request or target operation occurred.
+The second read-only C startup produced `C-api-redacted.json` with HTTP 200,
+the exact checkpoint ID, two-message count and empty `next` list;
+`C-pg-probe.txt` and `C-neo4j-probe.txt` record the benign marker counts.
 
 ## Limits and retained evidence
 
@@ -120,9 +136,13 @@ itself mutates ops assistant version history as tracked in #2034, so post-start
 volume bytes are not expected to equal pre-start hashes. #1254 remains open.
 
 Local file manifests, D verify output, and B diagnostic counts are retained
-under `/tmp/decepticon-late-ack-evidence-20261228/`. The A baseline archive,
-B/C/D disposable volumes and homes, original official backup, and one-start
+under `/tmp/decepticon-late-ack-evidence-20261228/`. Its `replay/` subdirectory
+holds E/F redacted terminal transcripts and exit files, F independent verify,
+D ack-after SHA and target SQL counts, and C's redacted API/DB readback. The A
+baseline archive, B/C/D/E/F disposable volumes and homes, original backup, and one-start
 source remain available for independent review. No real installation was used.
+A compact copy excluding raw terminal recordings and private `.env` data is
+under `~/.local/state/storage-maintenance/receipts/decepticon-pr2076-late-ack-20261228/`.
 `pytest -q scripts/changelog/test_sync.py` passed 13 tests; `git diff --check`
 passed. The local pytest run emitted one pre-existing `asyncio_mode` config
 warning. Hosted checks and independent review are separate gates.
