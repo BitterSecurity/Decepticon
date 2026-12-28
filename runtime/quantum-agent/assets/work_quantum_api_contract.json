@@ -1,10 +1,14 @@
 {
-  "quantum_api_contract_version": "0.0.1",
+  "quantum_api_contract_version": "0.0.5",
   "cargo_packages": {
-    "quantum-agent-api": "=0.0.1",
-    "quantum-agent-checkpoint": "=0.0.1",
-    "quantum-agent-checkpoint-sqlite": "=0.0.1",
-    "quantum-agent-harness": "=0.0.3",
-    "quantum-agent-sdk": "=0.0.1"
-  }
+    "quantum-agent-api": "=0.0.5",
+    "quantum-agent-checkpoint": "=0.0.5",
+    "quantum-agent-checkpoint-postgres": "=0.0.5",
+    "quantum-agent-checkpoint-sqlite": "=0.0.5",
+    "quantum-agent-harness": "=0.0.5",
+    "quantum-agent-sdk": "=0.0.5"
+  },
+  "source_repository": "https://github.com/BitterSecurity/QuantumAgent",
+  "source_revision": "99b31c2fd208fe1a0698f0816fdffe507bca2af3",
+  "source_tree": "2c60629e7fbfcc222d32a1d3a67d9731a944316a"
 }

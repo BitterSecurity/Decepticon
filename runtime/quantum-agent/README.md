@@ -347,13 +347,11 @@ fewer remaining supersteps, it clears the model's tool list and asks for a
 final answer, even if the per-turn message budget has not been reached.
 Run-level overrides and checkpoint resume still need parity validation.
 
-The runtime uses published
-[`quantum-agent-harness` 0.0.3](https://crates.io/crates/quantum-agent-harness/0.0.3),
-[`quantum-agent-api` 0.0.1](https://crates.io/crates/quantum-agent-api/0.0.1), and
-[`quantum-agent-sdk` 0.0.1](https://crates.io/crates/quantum-agent-sdk/0.0.1).
+The runtime uses Quantum Agent 0.0.5 from the immutable Git commit recorded
+in `assets/work_quantum_api_contract.json`.
 It calls the Harness agent constructor with Decepticon's explicit tools and
-middleware, rather than the preassembled preset. Exact versions are declared
-in `Cargo.toml`; registry checksums are locked in `Cargo.lock`.
+middleware, rather than the preassembled preset. Exact versions and Git source
+are declared in `Cargo.toml` and resolved in `Cargo.lock`.
 Rust 1.100 or newer is required.
 
 ## Legacy checkpoint preflight
