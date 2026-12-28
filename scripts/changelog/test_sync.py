@@ -152,6 +152,34 @@ def test_unlabeled_mechanical_sync_does_not_generate_another_sync_entry():
     assert "[PR #71]" in changes.text
 
 
+def test_sync_record_converges_without_premature_merge_claim():
+    old_sync = row(70, title="docs(changelog): sync previous changes")
+    new_sync = row(72, title="docs(changelog): sync current changes", merged=None)
+    original = (
+        "## [Unreleased]\n\n"
+        "- Proposed previous sync ([PR #70](https://github.com/BitterSecurity/Decepticon/pull/70)).\n"
+        "- Changelog sync review for this batch ([PR #72](https://github.com/BitterSecurity/Decepticon/pull/72)).\n"
+    )
+    changes = sync.generate(original, [old_sync, new_sync])
+    assert changes.added == []
+    assert changes.corrected == [70]
+    assert "- Merged previous sync" in changes.text
+    assert "- Changelog sync review for this batch" in changes.text
+    assert sync.generate(changes.text, [old_sync, row(72, title=new_sync["title"])]) == (
+        changes.text, [], []
+    )
+
+
+def test_existing_proposed_sync_is_not_silently_ignored():
+    original = (
+        "## [Unreleased]\n\n"
+        "- Proposed sync ([PR #80](https://github.com/BitterSecurity/Decepticon/pull/80)).\n"
+    )
+    changes = sync.generate(original, [row(80, title="docs(changelog): sync statuses")])
+    assert changes.corrected == [80]
+    assert changes.text == original.replace("- Proposed ", "- Merged ")
+
+
 def test_rejects_malformed_heading_and_untrusted_url():
     with pytest.raises(ValueError, match="exactly one"):
         sync.generate("## [Unreleased]\n## [Unreleased]\n", [])

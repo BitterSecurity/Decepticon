@@ -19,6 +19,13 @@ immutable release identifier. Do not invent dates, bump unrelated versions or
 edit another dirty worktree. SaaS releases and OSS package versions are
 independent.
 
+For a dedicated `docs(changelog): sync` PR only, use a concise, status-neutral
+Unreleased review record with its PR link. A protected PR cannot truthfully mark
+its own merge before it happens, and requiring a follow-up status correction for
+every sync PR would never converge. The link gives its current review/merge
+state. The generator still corrects any older Proposed sync entries after merge;
+status-neutral sync records remain under Unreleased until an actual release.
+
 For each task, fetch and confirm the latest remote main, then create a separate
 task branch/worktree from it. Preserve other dirty worktrees. After confirming
 the task PR merged, remove its worktree only after checking for uncommitted,
