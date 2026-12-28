@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed append-only snapshot anchoring for `OpplanStateMiddleware` and `KgContextMiddleware` in the Quantum Rust runtime so LLM prefix caches survive OPPLAN and KG revision updates without mutating `request.system` or `state["messages"]` ([PR #2100](https://github.com/BitterSecurity/Decepticon/pull/2100); [issue #2068](https://github.com/BitterSecurity/Decepticon/issues/2068)).
 - Proposed clarification of telemetry defaults for current CLI and Desktop installs, correction of the historical v2.2.2 disclosure, and alignment of the gateway runbook ([PR #2203](https://github.com/BitterSecurity/Decepticon/pull/2203)).
 - Proposed macOS desktop packaging that uses `npm` from `PATH` and finds the app bundle under `CARGO_TARGET_DIR`, plus temp-path test setup that passes under a symlinked `TMPDIR` ([PR #2217](https://github.com/BitterSecurity/Decepticon/pull/2217); [issue #2137](https://github.com/BitterSecurity/Decepticon/issues/2137)).
 - Proposed recording the launcher `version` command in the A1 system map, running its source inventory check in every CI changes job, and checking desktop question rendering at its new component boundary ([PR #2227](https://github.com/BitterSecurity/Decepticon/pull/2227); [PR #2224](https://github.com/BitterSecurity/Decepticon/pull/2224); [PR #2226](https://github.com/BitterSecurity/Decepticon/pull/2226)).
