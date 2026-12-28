@@ -62,3 +62,18 @@ The source and compact logs remain in `/tmp/pcm-item-pr2095-2li3Xn`.
 `rustfmt --check` and `git diff --check` passed. The release changelog gate
 currently requests the separate mechanical Merged-status correction for #2086;
 this PR does not edit another PR's status.
+
+## Post-#2084 main rebase
+
+After #2084 merged, the branch rebased onto Decepticon `main`
+`a36d5efa0fbb098f66b4102348706a70a45f9628`. The migrator source,
+integration test, and binary fixture patch SHA-256 remained identical before
+and after rebase:
+`933a176179284555c2215981d40b41d8b389c7926bdd7df89f5d84bd54ddd59b`.
+The full focused migrator package test passed again under the shared build
+slot: 12 unit and 9 integration tests, 0 failed. The rebuilt helper refused
+the stopped seven-file source before target connection with the same
+`store.pckl contains unmapped data` error (exit 1); seven source SHA-256 lines
+were identical before and after, and the sorted manifest SHA-256 remained
+`846b5964cab5bc4839e2c1e68af83aedf5770a3a976e432fea408830de17c20f`.
+The compact rerun receipts are in `/tmp/pcm-item-pr2095-2li3Xn`.
