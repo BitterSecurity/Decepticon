@@ -349,16 +349,20 @@ func hasExistingPostgresStateLive(c *Ctx) (bool, error) {
 	}
 	engine := containerEngine()
 	if engine == "" {
-		if _, ok := infracontrol.UserComposeOverrideFile(filepath.Join(c.Home, "docker-compose.yml")); ok {
+		if _, err := os.Stat(filepath.Join(c.Home, "docker-compose.yml")); err == nil {
 			return false, fmt.Errorf("cannot inspect configured Postgres storage without a container runtime")
 		}
 		return false, nil
 	}
 	composeFile := filepath.Join(c.Home, "docker-compose.yml")
-	if _, ok := infracontrol.UserComposeOverrideFile(composeFile); ok {
+	defaultName := infracontrol.ComposeProjectName() + "_postgres_data"
+	if _, err := os.Stat(composeFile); err == nil {
 		storage, err := postgresComposeStorage(c, engine, composeFile)
 		if err != nil {
 			return false, err
+		}
+		if storage.Kind == "volume" && storage.Name == defaultName {
+			return postgresVolumeExists(engine, defaultName)
 		}
 		ps := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "ps", "-a", "-q", "postgres")...)
 		ps.Dir = c.Home
@@ -376,14 +380,18 @@ func hasExistingPostgresStateLive(c *Ctx) (bool, error) {
 		if storage.Kind == "bind" {
 			entries, err := os.ReadDir(storage.Source)
 			if err != nil {
+				if os.IsPermission(err) {
+					// PGDATA is often mode 0700 and owned by the container user.
+					// Its unreadability cannot establish that the target is absent.
+					return true, nil
+				}
 				return false, fmt.Errorf("inspect configured Postgres bind storage: %w", err)
 			}
 			return len(entries) != 0, nil
 		}
 		return postgresVolumeExists(engine, storage.Name)
 	}
-	volume := infracontrol.ComposeProjectName() + "_postgres_data"
-	return postgresVolumeExists(engine, volume)
+	return postgresVolumeExists(engine, defaultName)
 }
 
 func postgresVolumeExists(engine, volume string) (bool, error) {

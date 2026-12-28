@@ -53,7 +53,10 @@ existing container or storage without starting it. When state exists, marker
 inspection uses #2080's checked `ensurePostgres` to restart only the matching
 Compose container. The same Docker test passed for stopped matching bind and
 external-volume containers; sentinel rows 59 and 61 remained readable after
-restart. This exercises the internal startup decision gate, not a packaged
+restart. A direct bind configured in the base Compose file, with no override
+and no default Docker volume, is also detected. PostgreSQL-owned mode-0700
+bind directories are treated as existing/unknown state rather than absent.
+This exercises the internal startup decision gate, not a packaged
 launcher or macOS Docker Desktop. A changed mount/configuration and an
 unverifiable storage topology still fail closed. A fresh, empty external
 volume may be started for marker inspection before ordinary authentication;

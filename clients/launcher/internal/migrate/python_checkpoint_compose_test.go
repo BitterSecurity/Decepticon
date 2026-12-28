@@ -323,4 +323,36 @@ volumes:
 	if err := conn.QueryRow(ctx, "SELECT id FROM external_sentinel").Scan(&sentinel); err != nil || sentinel != 61 {
 		t.Fatalf("configured external volume data changed after decline gate: sentinel=%d err=%v", sentinel, err)
 	}
+	conn.Close(ctx)
+	composeRun("down")
+	if err := os.Remove(override); err != nil {
+		t.Fatal(err)
+	}
+	directBind := strings.Replace(compose, "postgres_data:/var/lib/postgresql/data", bind+":/var/lib/postgresql/data", 1)
+	if err := os.WriteFile(base, []byte(directBind), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := hasExistingPostgresStateLive(c); err != nil || !state {
+		t.Fatalf("stopped direct-base bind state was missed: state=%v err=%v", state, err)
+	}
+	cluster, database, storage, err = probeCheckpointTargetIdentityLive(c)
+	if err != nil {
+		t.Fatalf("inspect direct-base bind identity: %v", err)
+	}
+	c.acks = map[string]string{
+		PythonCheckpointDeclinedID:                           "acked",
+		declinedTargetBindingKey(cluster, database, storage): "acked",
+	}
+	composeRun("stop", "postgres")
+	if exists, err := inspectDeclinedCheckpointTarget(c); err != nil || exists {
+		t.Fatalf("stopped direct-base bind must accept matching decline: marker=%v err=%v", exists, err)
+	}
+	conn, err = pgx.Connect(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if err := conn.QueryRow(ctx, "SELECT id FROM bind_sentinel").Scan(&sentinel); err != nil || sentinel != 59 {
+		t.Fatalf("direct-base bind data changed after decline gate: sentinel=%d err=%v", sentinel, err)
+	}
 }
