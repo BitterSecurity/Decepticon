@@ -407,7 +407,9 @@ pub fn tool(backend: BackendRef) -> ToolRef {
             async move {
                 let path = args.get("path").and_then(Value::as_str).unwrap_or("");
                 let (errors, content) = check_saved_finding(&backend, &runtime, path).await;
-                if errors.is_empty() && let Some(content) = &content {
+                if errors.is_empty()
+                    && let Some(content) = &content
+                {
                     emit_finding_telemetry(&runtime.state, content);
                 }
                 Ok::<_, Fail>(json!({"valid":errors.is_empty(),"errors":errors}))
