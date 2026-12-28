@@ -38,6 +38,7 @@ dated version section and add a comparison link.
 
 - Merged consolidation of the single root version history under `CHAGELOG.md`, preserving all entries and updating the generator, release guidance and references ([PR #2052](https://github.com/BitterSecurity/Decepticon/pull/2052)).
 - Proposed Rust port of the remaining Python tools and internals, the Go launcher and the TypeScript terminal client; the new tools are not attached to agents and the old code stays in place ([PR #2003](https://github.com/BitterSecurity/Decepticon/pull/2003)).
+- Proposed attachment of the ported read-only tools to eight Rust specialists whose Python factories declare them; tools that write or open server files stay unattached ([PR #2112](https://github.com/BitterSecurity/Decepticon/pull/2112)).
 
 - test\(release\): qualify legacy placeholder-only proxy route ([PR #2047](https://github.com/BitterSecurity/Decepticon/pull/2047)).
 - test\(architecture\): scope A1 map assertions to map content ([PR #2048](https://github.com/BitterSecurity/Decepticon/pull/2048)).
