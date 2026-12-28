@@ -738,12 +738,12 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
     let decoded = decode_copy(&work)?;
-    if let Some(baseline) = &recorded.assistant_baseline {
-        if !assistant_baseline_matches(baseline, &decoded.assistants)? {
-            return Err(io::Error::other(
-                "imported assistant baseline differs from SOURCE; preserve SOURCE and target, then inspect the receipt digests",
-            ));
-        }
+    if let Some(baseline) = &recorded.assistant_baseline
+        && !assistant_baseline_matches(baseline, &decoded.assistants)?
+    {
+        return Err(io::Error::other(
+            "imported assistant baseline differs from SOURCE; preserve SOURCE and target, then inspect the receipt digests",
+        ));
     }
     verify_target(
         target,
