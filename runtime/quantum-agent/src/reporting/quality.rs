@@ -340,10 +340,7 @@ fn finding_telemetry(content: &str) -> Option<FindingTelemetry> {
     } else if let Some(severity) = string(&metadata, "severity")
         .map(str::to_ascii_lowercase)
         .filter(|severity| {
-            matches!(
-                severity.as_str(),
-                "critical" | "high" | "medium" | "low" | "informational"
-            )
+            matches!(severity.as_str(), "critical" | "high" | "medium" | "low" | "informational")
         })
     {
         Some(severity)

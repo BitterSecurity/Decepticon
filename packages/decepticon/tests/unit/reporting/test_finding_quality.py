@@ -188,6 +188,7 @@ def test_model_visible_description_documents_the_relative_path_contract():
     assert "findings/FIND-" in description
     assert "/workspace/" in description and "not" in description.lower()
 
+
 def _capture_sink(mode):
     sent = []
     sink = TelemetrySink(
