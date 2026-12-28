@@ -4,7 +4,7 @@ use super::*;
 use crate::internal::platform::http::HttpClient;
 use crate::internal::platform::{goarch, goos};
 use crate::internal::updater::config_files::{download_file, sync_from};
-use crate::internal::updater::self_update::{binary_asset_name, self_update_at};
+use crate::internal::updater::self_update::{binary_asset_name, self_update};
 
 fn mode(path: &Path) -> u32 {
     #[cfg(unix)]
@@ -165,6 +165,15 @@ fn binaries_have_their_published_names() {
     }
 }
 
+/// The files in a directory whose names start with a prefix.
+fn left(dir: &Path, prefix: &str) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(dir).unwrap().map(|entry| entry.unwrap());
+    entries
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(prefix))
+        .map(|entry| entry.path())
+        .collect()
+}
+
 /// A launcher in a directory of its own, which updates replace.
 struct Launcher {
     dir: tempfile::TempDir,
@@ -174,7 +183,7 @@ struct Launcher {
 impl Launcher {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let temporary = dir.path().join("decepticon.tmp");
+        let parent = dir.path().to_path_buf();
         let server = serve(move |request| {
             let name = binary_asset_name(goos(), goarch());
             match path(request).as_str() {
@@ -182,7 +191,9 @@ impl Launcher {
                 "/empty" => reply(200, ""),
                 "/good" => {
                     if cfg!(unix) {
-                        assert_eq!(mode(&temporary), 0o600, "usable before it is verified");
+                        let temporary = left(&parent, ".decepticon.download-");
+                        assert_eq!(temporary.len(), 1);
+                        assert_eq!(mode(&temporary[0]), 0o600, "usable before it is verified");
                     }
                     reply(200, checksums(&[(&name, "new launcher")]))
                 }
@@ -195,12 +206,33 @@ impl Launcher {
         Self { dir, server }
     }
 
-    fn update(&self, binary: &str, manifest: Option<&str>) -> std::result::Result<(), String> {
+    fn release(&self, binary: &str, manifest: Option<&str>) -> Release {
         let url = |path: &str| format!("{}/{path}", self.server);
         let mut assets = vec![asset(&binary_asset_name(goos(), goarch()), &url(binary))];
         assets.extend(manifest.map(|path| asset(BINARY_CHECKSUMS_ASSET, &url(path))));
-        let executable = self.dir.path().join("decepticon");
-        self_update_at(&release("v9.9.9", assets), || Ok(executable)).map_err(|err| err.to_string())
+        release("v9.9.9", assets)
+    }
+
+    fn path(&self) -> PathBuf {
+        self.dir.path().join("decepticon")
+    }
+
+    fn update(&self, binary: &str, manifest: Option<&str>) -> std::result::Result<(), String> {
+        let release = self.release(binary, manifest);
+        self_update(&release, || Ok(self.path()), |_| Ok(())).map_err(|err| err.to_string())
+    }
+
+    /// Updates the launcher while the version cannot be recorded.
+    fn update_without_version(&self, restore: impl FnOnce(&Path, &Path) -> Result<()>) -> String {
+        let release = self.release("binary", Some("good"));
+        let unwritten = |_: &str| Err(Error::new("no version"));
+        apply_binary_and_version(&release, || Ok(self.path()), unwritten, restore)
+            .unwrap_err()
+            .to_string()
+    }
+
+    fn backups(&self) -> Vec<PathBuf> {
+        left(self.dir.path(), ".decepticon.rollback-")
     }
 
     fn content(&self) -> String {
@@ -208,7 +240,7 @@ impl Launcher {
     }
 
     fn has_temporary(&self) -> bool {
-        self.dir.path().join("decepticon.tmp").exists()
+        !left(self.dir.path(), ".decepticon.download-").is_empty()
     }
 }
 
@@ -264,15 +296,17 @@ fn a_failed_download_leaves_the_launcher() {
     let err = launcher.update("missing", Some("good")).unwrap_err();
     assert_eq!(err, "download binary: HTTP 403");
     assert_eq!(read(&temporary), "of someone else");
-    std::fs::remove_file(&temporary).unwrap();
-    std::fs::create_dir(&temporary).unwrap();
-    let err = launcher.update("binary", Some("good")).unwrap_err();
-    let want = format!("create temp file: open {}: ", temporary.display());
-    assert!(err.starts_with(&want), "{err}");
     assert_eq!(launcher.content(), "old launcher");
+    launcher.update("binary", Some("good")).unwrap();
+    assert_eq!(read(&temporary), "of someone else");
+    let nowhere = launcher.dir.path().join("none/decepticon");
+    let candidate = launcher.release("binary", Some("good"));
+    let err = self_update(&candidate, || Ok(nowhere), |_| Ok(())).unwrap_err();
+    let want = "create temp file: open ";
+    assert!(err.to_string().starts_with(want), "{err}");
 
     let failure = |release: &Release| {
-        let result = self_update_at(release, || Err(Error::new("lost")));
+        let result = self_update(release, || Err(Error::new("lost")), |_| Ok(()));
         result.unwrap_err().to_string()
     };
     let other = release(
@@ -291,6 +325,82 @@ fn a_failed_download_leaves_the_launcher() {
         vec![asset(&binary_asset_name(goos(), goarch()), &url)],
     );
     assert_eq!(failure(&mine), "get executable path: lost");
+}
+
+#[test]
+fn an_update_without_its_version_brings_the_launcher_back() {
+    let launcher = Launcher::new();
+    #[cfg(unix)]
+    rollback::set_mode(&launcher.path(), 0o711).unwrap();
+    let err = launcher.update_without_version(rollback::restore);
+    let want = "configuration and Docker images refreshed; binary restored after version stamp failure: no version";
+    assert_eq!(err, want);
+    assert_eq!(launcher.content(), "old launcher");
+    assert_eq!(launcher.backups(), [] as [PathBuf; 0]);
+    if cfg!(unix) {
+        assert_eq!(mode(&launcher.path()), 0o711);
+    }
+
+    let err = launcher.update_without_version(|_, _| Err(Error::new("stuck")));
+    let backups = launcher.backups();
+    assert_eq!(backups.len(), 1);
+    let want = format!(
+        "write version stamp: no version; binary restore failed: stuck; previous binary retained at {}",
+        backups[0].display()
+    );
+    assert_eq!(err, want);
+    assert_eq!(read(&backups[0]), "old launcher");
+    assert_eq!(launcher.content(), "new launcher");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_launcher_stays_a_link() {
+    let launcher = Launcher::new();
+    let target = launcher.dir.path().join("linked");
+    std::fs::rename(launcher.path(), &target).unwrap();
+    std::os::unix::fs::symlink(&target, launcher.path()).unwrap();
+    launcher.update_without_version(rollback::restore);
+    assert_eq!(std::fs::read_link(launcher.path()).unwrap(), target);
+    assert_eq!(read(target), "old launcher");
+    assert_eq!(launcher.backups(), [] as [PathBuf; 0]);
+}
+
+#[test]
+fn a_directory_is_no_launcher() {
+    let launcher = Launcher::new();
+    std::fs::remove_file(launcher.path()).unwrap();
+    std::fs::create_dir(launcher.path()).unwrap();
+    let kept = launcher.path().join("kept");
+    std::fs::write(&kept, "keep").unwrap();
+    let err = launcher.update_without_version(rollback::restore);
+    let want = format!(
+        "configuration and Docker images refreshed; binary update: preserve current binary: launcher path is not a regular file or symlink: {}",
+        launcher.path().display()
+    );
+    assert_eq!(err, want);
+    assert_eq!(read(kept), "keep");
+    assert!(!launcher.has_temporary());
+}
+
+#[test]
+fn a_version_replaces_the_earlier_one_as_a_whole() {
+    let mut env = TestEnv::lock();
+    let home = tempfile::tempdir().unwrap();
+    env.set("DECEPTICON_HOME", home.path());
+    let stamp = home.path().join(".version");
+    std::fs::write(&stamp, "2.2.2").unwrap();
+    write_version("v3.0.0-rc").unwrap();
+    assert_eq!(read(&stamp), "3.0.0-rc");
+    if cfg!(unix) {
+        assert_eq!(mode(&stamp), 0o644);
+    }
+    std::fs::remove_file(&stamp).unwrap();
+    std::fs::create_dir(&stamp).unwrap();
+    std::fs::write(stamp.join("kept"), "keep").unwrap();
+    assert!(write_version("v3.0.0").is_err());
+    assert_eq!(read(stamp.join("kept")), "keep");
+    assert_eq!(left(home.path(), ".version.tmp-"), [] as [PathBuf; 0]);
 }
 
 #[cfg(windows)]

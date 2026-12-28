@@ -367,9 +367,19 @@ download_files() {
     # vector that previously let an attacker swap docker-compose.yml.
     verify_config_manifest "$install_dir"
 
-    # Version marker
-    echo "$DECEPTICON_VERSION" > "$install_dir/.version"
 }
+
+# Keep the previous marker intact if staging or replacement fails. This is
+# committed only after the launcher download and verification succeed.
+write_version_marker() (
+    local install_dir="$1" stage
+    [[ ! -d "$install_dir/.version" ]] || exit 1
+    stage=$(mktemp "$install_dir/.version.tmp.XXXXXX")
+    trap 'rm -f "$stage"' EXIT
+    printf '%s\n' "$DECEPTICON_VERSION" > "$stage" || exit 1
+    chmod 644 "$stage" || exit 1
+    mv -f "$stage" "$install_dir/.version" || exit 1
+)
 
 # Download config-checksums.txt for the resolved release tag, then verify
 # every config file we wrote in download_files. The manifest is in
@@ -419,7 +429,7 @@ verify_config_manifest() {
 }
 
 # ── Download launcher binary ─────────────────────────────────────
-create_launcher() {
+create_launcher() (
     local bin_dir="$1"
 
     mkdir -p "$bin_dir"
@@ -450,7 +460,10 @@ create_launcher() {
 
     local download_url="$RELEASE_BASE/v${DECEPTICON_VERSION}/${binary_name}"
     info "Downloading launcher binary ($binary_name)..."
-    if ! curl -fsSL "$download_url" -o "$bin_dir/decepticon" 2>/dev/null; then
+    local stage
+    stage=$(mktemp "$bin_dir/.decepticon.download.XXXXXX")
+    trap 'rm -f "$stage"' EXIT
+    if ! curl -fsSL "$download_url" -o "$stage" 2>/dev/null; then
         error "No launcher binary for ${os}/${arch} in v${DECEPTICON_VERSION}."
         error "Supported targets: linux/amd64, linux/arm64, darwin/amd64, darwin/arm64."
         error "If you need another target, please open an issue."
@@ -461,10 +474,40 @@ create_launcher() {
     # asset for the same tag. The OSS launcher executes as the user's
     # session entry point — pinning its integrity is the highest-value
     # check in the installer.
-    verify_launcher_binary "$bin_dir/decepticon" "$binary_name"
+    verify_launcher_binary "$stage" "$binary_name" || exit 1
 
-    chmod 755 "$bin_dir/decepticon"
-}
+    chmod 755 "$stage" || exit 1
+    mv -f "$stage" "$bin_dir/decepticon" || exit 1
+)
+
+install_launcher_and_marker() (
+    local bin_dir="$1" install_dir="$2" backup_dir="" old_binary
+    old_binary="$bin_dir/decepticon"
+    if [[ -e "$old_binary" || -L "$old_binary" ]]; then
+        backup_dir=$(mktemp -d "$bin_dir/.decepticon.rollback.XXXXXX")
+        if ! cp -Pp "$old_binary" "$backup_dir/decepticon"; then
+            rm -rf "$backup_dir"
+            exit 1
+        fi
+    fi
+    if ! create_launcher "$bin_dir"; then
+        [[ -z "$backup_dir" ]] || rm -rf "$backup_dir"
+        exit 1
+    fi
+    if ! write_version_marker "$install_dir"; then
+        if [[ -n "$backup_dir" ]]; then
+            mv -f "$backup_dir/decepticon" "$old_binary" || {
+                error "Could not restore launcher; previous binary retained at $backup_dir/decepticon"
+                exit 1
+            }
+        else
+            rm -f "$old_binary"
+        fi
+        [[ -z "$backup_dir" ]] || rmdir "$backup_dir"
+        exit 1
+    fi
+    [[ -z "$backup_dir" ]] || rm -rf "$backup_dir"
+)
 
 # Download the GoReleaser-produced checksums.txt, extract the line for
 # our binary, and compare. Aborts on mismatch.
@@ -643,7 +686,7 @@ main() {
     success "Configuration files downloaded."
 
     # Launcher
-    create_launcher "$bin_dir"
+    install_launcher_and_marker "$bin_dir" "$install_dir"
     success "Launcher installed to $bin_dir/decepticon"
 
     # PATH

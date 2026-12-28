@@ -113,7 +113,7 @@ fn answer(case: Case, requests: &Requests, base: &str, path: &str) -> Reply {
         }
         "/binary" => {
             requests.binary.fetch_add(1, SeqCst);
-            match case.install || case.failure == "checksum" {
+            match case.install || ["checksum", "stamp"].contains(&case.failure) {
                 true => reply(200, PAYLOAD),
                 false => reply(503, "fixture binary failure"),
             }
@@ -140,7 +140,10 @@ struct Outcome {
 fn prepare_home(case: Case, home: &Path, version: &str) {
     let stamp = home.join(".version");
     match case.failure {
-        "stamp" => std::fs::create_dir(stamp).unwrap(),
+        "stamp" => {
+            std::fs::create_dir(&stamp).unwrap();
+            std::fs::write(stamp.join("kept"), "keep").unwrap();
+        }
         _ => std::fs::write(stamp, version).unwrap(),
     }
     std::fs::write(home.join(".env"), SETTINGS).unwrap();
@@ -204,7 +207,9 @@ fn check(case: Case) {
         assert_eq!(launcher.metadata().unwrap().len(), size);
         assert!(!bin.path().join("launcher.exe.old").exists());
     }
-    assert!(!bin.path().join("launcher.exe.tmp").exists());
+    let names = std::fs::read_dir(bin.path()).unwrap();
+    let mut names = names.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    assert!(!names.any(|name| name.starts_with(".decepticon.")));
     let read = |name: &str| std::fs::read_to_string(home.path().join(name)).unwrap();
     if case.failure != "stamp" {
         let updated = case.install || case.current;
@@ -289,6 +294,10 @@ fn an_upgrade_installs_the_launcher_and_records_the_version() {
         ..case
     };
     check(install(Case::default()));
-    let error = "binary updated to v9.9.9; write version stamp";
-    check(install(failing("stamp", error)));
+}
+
+#[test]
+fn an_upgrade_without_its_version_brings_the_launcher_back() {
+    let error = "binary restored after version stamp failure";
+    check(failing("stamp", error));
 }

@@ -93,7 +93,7 @@ func TestUpdateCommandBoundary(t *testing.T) {
 		{name: "force_refresh", force: true, current: true},
 		{name: "already_current", current: true},
 		{name: "install_and_stamp", install: true},
-		{name: "stamp_failure_reports_installed_binary", install: true, failure: "stamp", wantError: "binary updated to v9.9.9; write version stamp"},
+		{name: "stamp_failure_restores_previous_binary", install: true, failure: "stamp", wantError: "binary restored after version stamp failure"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := t.TempDir()
@@ -104,6 +104,9 @@ func TestUpdateCommandBoundary(t *testing.T) {
 			stamp := filepath.Join(home, ".version")
 			if tc.failure == "stamp" {
 				if err := os.Mkdir(stamp, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(stamp, "user-file"), []byte("keep"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			} else if err := os.WriteFile(stamp, []byte(initialVersion), 0o644); err != nil {
@@ -184,6 +187,14 @@ func TestUpdateCommandBoundary(t *testing.T) {
 				executable = filepath.Join(binDir, "launcher.exe")
 				copyUpdateTestExecutable(t, executable)
 			}
+			var previousBinaryHash [32]byte
+			if tc.failure == "stamp" {
+				previousBinary, err := os.ReadFile(executable)
+				if err != nil {
+					t.Fatal(err)
+				}
+				previousBinaryHash = sha256.Sum256(previousBinary)
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
 			child := exec.CommandContext(ctx, executable, "-test.run=^TestUpdateCommandProcess$")
@@ -253,12 +264,28 @@ func TestUpdateCommandBoundary(t *testing.T) {
 					t.Fatalf("checksum failure moved original executable: %v", err)
 				}
 			}
+			if tc.failure == "stamp" {
+				if strings.Contains(string(out), "Binary updated to") {
+					t.Fatalf("failed marker commit announced a completed binary update:\n%s", out)
+				}
+				if got, err := os.ReadFile(filepath.Join(stamp, "user-file")); err != nil || string(got) != "keep" {
+					t.Fatalf("previous stamp directory changed: %q, %v", got, err)
+				}
+				got, err := os.ReadFile(executable)
+				if err != nil || sha256.Sum256(got) != previousBinaryHash {
+					t.Fatalf("previous executable not restored after stamp failure: %v", err)
+				}
+				backups, err := filepath.Glob(filepath.Join(binDir, ".decepticon.rollback-*"))
+				if err != nil || len(backups) != 0 {
+					t.Fatalf("rollback backups left after successful restore: %v, %v", backups, err)
+				}
+			}
 			if isolatedBinary {
 				if _, err := os.Stat(executable + ".tmp"); !os.IsNotExist(err) {
 					t.Fatalf("temporary binary left after update: %v", err)
 				}
 			}
-			if tc.install {
+			if tc.install && tc.failure != "stamp" {
 				got, err := os.ReadFile(executable)
 				if err != nil || string(got) != payload {
 					t.Fatalf("binary not replaced: %v", err)

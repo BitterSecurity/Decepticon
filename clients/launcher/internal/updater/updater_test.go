@@ -396,6 +396,9 @@ func TestSelfUpdate_WritesAndRenames(t *testing.T) {
 	if err := os.WriteFile(fakeBin, previousContent, 0o755); err != nil {
 		t.Fatalf("seed current binary: %v", err)
 	}
+	if err := os.WriteFile(fakeBin+".tmp", []byte("keep unrelated temp"), 0o600); err != nil {
+		t.Fatalf("seed unrelated temp: %v", err)
+	}
 
 	// Redirect executableFn so SelfUpdate writes into our temp dir instead
 	// of clobbering the running test binary. Matches the isWSLFn pattern.
@@ -419,9 +422,13 @@ func TestSelfUpdate_WritesAndRenames(t *testing.T) {
 	if string(got) != string(binaryContent) {
 		t.Errorf("binary content = %q, want %q", got, binaryContent)
 	}
-	// The temp file must be cleaned up by the rename.
-	if _, statErr := os.Stat(fakeBin + ".tmp"); !os.IsNotExist(statErr) {
-		t.Error(".tmp file should not exist after a successful rename")
+	unrelated, readErr := os.ReadFile(fakeBin + ".tmp")
+	if readErr != nil || string(unrelated) != "keep unrelated temp" {
+		t.Fatalf("unrelated .tmp file = %q, error = %v", unrelated, readErr)
+	}
+	stages, globErr := filepath.Glob(filepath.Join(dir, ".decepticon.download-*"))
+	if globErr != nil || len(stages) != 0 {
+		t.Fatalf("leftover staged downloads = %v, error = %v", stages, globErr)
 	}
 	if runtime.GOOS == "windows" {
 		previous, readErr := os.ReadFile(fakeBin + ".old")
@@ -520,7 +527,157 @@ func TestWriteVersion_NoPrefix(t *testing.T) {
 	}
 }
 
+func TestWriteVersion_ReplacesExistingMarker(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", dir)
+	path := filepath.Join(dir, ".version")
+	if err := os.WriteFile(path, []byte("2.2.2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteVersion("v3.0.0-rc"); err != nil {
+		t.Fatalf("WriteVersion over existing marker: %v", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "3.0.0-rc" {
+		t.Fatalf("updated marker = %q, error = %v", got, err)
+	}
+}
+
+func TestWriteVersion_RenameFailurePreservesPriorMarker(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".version")
+	if err := os.WriteFile(path, []byte("2.2.2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := writeVersionFile(path, "v3.0.0-rc", func(_, _ string) error {
+		return fmt.Errorf("injected rename failure")
+	})
+	if err == nil || !strings.Contains(err.Error(), "injected rename failure") {
+		t.Fatalf("writeVersionFile error = %v", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != "2.2.2" {
+		t.Fatalf("prior marker = %q, error = %v", got, err)
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, ".version.tmp-*"))
+	if err != nil || len(matches) != 0 {
+		t.Fatalf("leftover marker staging files = %v, error = %v", matches, err)
+	}
+}
+
 // ---- ApplyUpdate ----
+
+func binaryVersionFixture(t *testing.T) (*Release, string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", dir)
+	execPath := filepath.Join(dir, "decepticon")
+	if err := os.WriteFile(execPath, []byte("previous binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stamp := filepath.Join(dir, ".version")
+	if err := os.WriteFile(stamp, []byte("2.2.2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	orig := executableFn
+	executableFn = func() (string, error) { return execPath, nil }
+	t.Cleanup(func() { executableFn = orig })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte("candidate binary"))
+	}))
+	t.Cleanup(server.Close)
+	release := &Release{TagName: "v3.0.0-rc", Assets: []Asset{{Name: binaryAssetName(runtime.GOOS, runtime.GOARCH), BrowserDownloadURL: server.URL}}}
+	return release, execPath, stamp
+}
+
+func TestApplyBinaryAndVersion_StampFailureRestoresBinary(t *testing.T) {
+	release, execPath, stamp := binaryVersionFixture(t)
+	err := applyBinaryAndVersion(release, func(string) error { return fmt.Errorf("injected marker failure") }, restoreExecutable)
+	if err == nil || !strings.Contains(err.Error(), "binary restored") {
+		t.Fatalf("expected restored binary error, got %v", err)
+	}
+	for path, want := range map[string]string{execPath: "previous binary", stamp: "2.2.2"} {
+		got, readErr := os.ReadFile(path)
+		if readErr != nil || string(got) != want {
+			t.Fatalf("%s = %q, error = %v; want %q", path, got, readErr, want)
+		}
+	}
+	backups, err := filepath.Glob(filepath.Join(filepath.Dir(execPath), ".decepticon.rollback-*"))
+	if err != nil || len(backups) != 0 {
+		t.Fatalf("rollback files after successful restore = %v, error = %v", backups, err)
+	}
+}
+
+func TestApplyBinaryAndVersion_RestoreFailureRetainsPriorBinary(t *testing.T) {
+	release, execPath, stamp := binaryVersionFixture(t)
+	err := applyBinaryAndVersion(release, func(string) error { return fmt.Errorf("injected marker failure") }, func(_, _ string) error {
+		return fmt.Errorf("injected restore failure")
+	})
+	if err == nil || !strings.Contains(err.Error(), "binary restore failed") {
+		t.Fatalf("expected restore failure, got %v", err)
+	}
+	backups, globErr := filepath.Glob(filepath.Join(filepath.Dir(execPath), ".decepticon.rollback-*"))
+	if globErr != nil || len(backups) != 1 || !strings.Contains(err.Error(), backups[0]) {
+		t.Fatalf("previous binary backup = %v, error = %v; update error = %v", backups, globErr, err)
+	}
+	for path, want := range map[string]string{backups[0]: "previous binary", execPath: "candidate binary", stamp: "2.2.2"} {
+		got, readErr := os.ReadFile(path)
+		if readErr != nil || string(got) != want {
+			t.Fatalf("%s = %q, error = %v; want %q", path, got, readErr, want)
+		}
+	}
+}
+
+func TestApplyBinaryAndVersion_RefusesLauncherDirectory(t *testing.T) {
+	release, execPath, stamp := binaryVersionFixture(t)
+	if err := os.Remove(execPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(execPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	userFile := filepath.Join(execPath, "user-file")
+	if err := os.WriteFile(userFile, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := applyBinaryAndVersion(release, WriteVersion, restoreExecutable)
+	if err == nil || !strings.Contains(err.Error(), "not a regular file or symlink") {
+		t.Fatalf("expected directory refusal, got %v", err)
+	}
+	for path, want := range map[string]string{userFile: "keep", stamp: "2.2.2"} {
+		got, readErr := os.ReadFile(path)
+		if readErr != nil || string(got) != want {
+			t.Fatalf("%s = %q, error = %v; want %q", path, got, readErr, want)
+		}
+	}
+}
+
+func TestApplyBinaryAndVersion_StampFailureRestoresSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation requires separate Windows privilege coverage")
+	}
+	release, execPath, stamp := binaryVersionFixture(t)
+	target := filepath.Join(filepath.Dir(execPath), "linked-launcher")
+	if err := os.Rename(execPath, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, execPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyBinaryAndVersion(release, func(string) error { return fmt.Errorf("injected marker failure") }, restoreExecutable); err == nil {
+		t.Fatal("expected marker failure")
+	}
+	link, err := os.Readlink(execPath)
+	if err != nil || link != target {
+		t.Fatalf("restored launcher link = %q, error = %v", link, err)
+	}
+	for path, want := range map[string]string{target: "previous binary", stamp: "2.2.2"} {
+		got, readErr := os.ReadFile(path)
+		if readErr != nil || string(got) != want {
+			t.Fatalf("%s = %q, error = %v; want %q", path, got, readErr, want)
+		}
+	}
+}
 
 func TestApplyAndReexec_ReportsIncompleteUpdate(t *testing.T) {
 	t.Setenv("DECEPTICON_HOME", t.TempDir())
