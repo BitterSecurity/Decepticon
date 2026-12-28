@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed telemetry version fix: unstamped builds report identifiable `0.0.0-dev` instead of bare `0.0.0` across Python, Rust quantum, CLI and package versions; quantum image bakes the release tag and Compose forwards telemetry env with a persistent telemetry-only mount so `install_id` survives recreation ([PR #2101](https://github.com/BitterSecurity/Decepticon/pull/2101); [issue #2098](https://github.com/BitterSecurity/Decepticon/issues/2098); [issue #2097](https://github.com/BitterSecurity/Decepticon/issues/2097)).
 - Changelog sync review for the protected status-convergence rule and correction of merged #2091 ([PR #2092](https://github.com/BitterSecurity/Decepticon/pull/2092)).
 - Merged mechanical synchronization of four already-merged PR statuses in this version history; no product behavior or release status changes ([PR #2091](https://github.com/BitterSecurity/Decepticon/pull/2091)).
 - Merged refusal of `decepticon update --force` when a release channel selects a version older than the installed launcher, preserving configuration and image compatibility for RC installs ([PR #2088](https://github.com/BitterSecurity/Decepticon/pull/2088); [issue #2087](https://github.com/BitterSecurity/Decepticon/issues/2087)).
