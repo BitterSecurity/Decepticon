@@ -135,9 +135,16 @@ pending and the receipt absent. Retrying the packaged helper exited 1 with
 The public table list and intent row were identical before and after retry;
 all seven source hashes were unchanged. The test-owned containers were removed.
 The synthetic source and compact receipt remain under
-`/tmp/dc-intent-pkg-tevc20fs` for audit. This proves the packaged helper's
-marker and refusal at one controlled crash stage; it does not prove the
-installed launcher's choice flow, an actual host power cut, or full rollback.
+`/tmp/dc-intent-pkg-tevc20fs` for audit. A separate packaged-helper run used
+`postgres:17-alpine` image
+`sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`
+with the default Compose role/database names (`decepticon` and
+`decepticon_quantum`). Packaged `migrate` and `verify` both exited 0, the
+intent was complete and the seven source file hashes were unchanged. Its
+test-owned container was removed. These runs prove the helper's marker and
+refusal at one controlled crash stage and the Compose 17 role path; they do
+not prove the installed launcher's choice flow, an actual host power cut, or
+full rollback.
 
 Old-source restore, Windows power-cut, same-named storage replacement, and
 installed launcher retry have not been measured. A past helper's
