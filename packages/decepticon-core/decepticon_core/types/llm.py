@@ -262,7 +262,8 @@ METHOD_MODELS: dict[AuthMethod, dict[Tier, str]] = {
     AuthMethod.OPENAI_API: {
         Tier.HIGH: "openai/gpt-5.5",
         Tier.MID: "openai/gpt-5.4",
-        Tier.LOW: "openai/gpt-5-nano",
+        # gpt-5-nano was shut down; luna is the LOW-tier default (issue #2077)
+        Tier.LOW: "openai/gpt-6-luna",
     },
     AuthMethod.GOOGLE_API: {
         # Public 2.5 API access is limited to previously active users. Current

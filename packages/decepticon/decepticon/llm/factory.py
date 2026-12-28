@@ -1215,6 +1215,9 @@ def _model_drops_temperature(model: str) -> bool:
         or _model_is_kimi_coding(model)
         or model.endswith("/gemini-3.8-flash")
         or model.startswith("openai/gpt-5.6-")
+        # gpt-5-nano and gpt-5.3-codex only accept temperature 1 (issue #2077)
+        or model.endswith("/gpt-5-nano")
+        or model.endswith("/gpt-5.3-codex")
         or _model_uses_responses_api(model)
     )
 

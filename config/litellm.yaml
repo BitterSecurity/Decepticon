@@ -200,6 +200,9 @@ model_list:
   - model_name: openai/gpt-5-nano
     litellm_params:
       model: openai/gpt-5-nano
+      additional_drop_params:
+        - temperature
+        - top_p
       api_key: os.environ/OPENAI_API_KEY
     model_info:
       input_cost_per_token: 5.0e-08
@@ -207,6 +210,9 @@ model_list:
   - model_name: openai/gpt-5.3-codex
     litellm_params:
       model: openai/gpt-5.3-codex
+      additional_drop_params:
+        - temperature
+        - top_p
       api_key: os.environ/OPENAI_API_KEY
     model_info:
       input_cost_per_token: 1.75e-06

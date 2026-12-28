@@ -898,7 +898,8 @@ class TestLLMFactoryEmptyChainValidation:
         # OPENAI_API covers all three tiers — no empty chain, no regression.
         creds = Credentials(methods=[AuthMethod.OPENAI_API])
         factory = LLMFactory(self.proxy, credentials=creds, profile=ModelProfile.ECO)
-        assert factory.get_model("recon").model_name == "openai/gpt-5-nano"
+        # gpt-5-nano was shut down; LOW must resolve to luna (issue #2077).
+        assert factory.get_model("recon").model_name == "openai/gpt-6-luna"
         assert factory.get_model("decepticon").model_name == "openai/gpt-5.5"
 
     def test_minimax_only_eco_constructs_with_highspeed_low(self) -> None:
@@ -1274,6 +1275,18 @@ class TestTemperatureDrop:
 
     def test_gpt_5_6_drops_temperature(self):
         assert self._drops("openai/gpt-5.6-sol") is True
+
+    # gpt-5-nano and gpt-5.3-codex only accept temperature 1; sending the
+    # role's temperature raises UnsupportedParamsError (issue #2077).
+
+    def test_gpt_5_nano_drops_temperature(self):
+        assert self._drops("openai/gpt-5-nano") is True
+
+    def test_gpt_5_3_codex_drops_temperature(self):
+        assert self._drops("openai/gpt-5.3-codex") is True
+
+    def test_gpt_6_luna_drops_temperature(self):
+        assert self._drops("openai/gpt-6-luna") is True
 
     def test_ollama_keeps_temperature(self):
         assert self._drops("ollama_chat/qwen3-coder:30b") is False

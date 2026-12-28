@@ -90,7 +90,7 @@
       "models": {
         "high": "openai/gpt-5.5",
         "mid": "openai/gpt-5.4",
-        "low": "openai/gpt-5-nano"
+        "low": "openai/gpt-6-luna"
       },
       "key_env": "OPENAI_API_KEY",
       "oauth_flag": null,
