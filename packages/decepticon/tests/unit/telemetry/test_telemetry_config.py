@@ -72,3 +72,9 @@ def test_host_os_falls_back_when_unset_or_invalid(monkeypatch) -> None:
     assert resolve_config({"DECEPTICON_HOST_OS": "freebsd"}).os_name == "darwin"
     monkeypatch.setattr("decepticon.telemetry.config.platform.system", lambda: "FreeBSD")
     assert resolve_config({"DECEPTICON_HOST_OS": "plan9"}).os_name == "linux"
+
+
+def test_unstamped_version_is_identifiable_dev_cohort() -> None:
+    for raw in ("", "0.0.0", "0.0.0.dev0", "dev", "latest"):
+        assert resolve_config({"DECEPTICON_VERSION": raw}).version == "0.0.0-dev"
+    assert resolve_config({"DECEPTICON_VERSION": "v2.2.2"}).version == "2.2.2"
