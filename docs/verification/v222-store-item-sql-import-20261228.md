@@ -98,7 +98,7 @@ receipt (`format_version=9`) and wrong imported Item value. Its role/database
 default `search_path` was `shadow, public`. The previous helper's separate
 `verify` exited 1 with `migration receipt is missing`, reproducing the
 unqualified read. This PR now qualifies every receipt and imported Item
-baseline CREATE/INSERT/SELECT with `public.`. After integration with #2090,
+baseline CREATE/INSERT/SELECT with `public.`. Before integration with #2090,
 the required behavior for a non-public-only effective search path is prewrite
 refusal, not successful migration or verification.
 
@@ -114,10 +114,39 @@ The standalone helper's full `verify` under that same search path still
 exited 1 (`migrated target thread is missing`): Quantum `PgMeta::connect`
 created empty `shadow.lgs_*` tables and resolved those instead of the three
 public threads. This test database now contains those shadow tables and is
-not a successful full CLI verification. #2090's target search-path guard
-must reject this configuration before any target DDL when the branches are
-integrated; that combined behavior has not yet been measured on #2105.
+not a successful full CLI verification. The #2090 target search-path guard
+is measured after rebase below.
 
 The Item JSONB preflight recursively rejects NUL bytes in all string values
 and object keys. It also rejects NUL in Item keys and namespace labels before
 target writes. The unit test exercises a NUL string value.
+
+## Rebase on current main, 2026-12-29 KST
+
+The three PR #2105 commits were replayed on Decepticon `main`
+`64b1e9af26bca25162e4761b95b93c98d115a091`. The Item baseline
+inserts and source receipt now share the transaction that marks #2090's
+previously durable migration intent complete. The pre-commit target-stop and
+source-hash rechecks remain in place. The `public.` SQL qualification remains.
+
+Focused Rust formatting, Clippy with `-D warnings`, the default package tests
+(14 passed unit, 9 passed integration), and binary build passed. An ignored
+PostgreSQL 16 test on a disposable empty database checked that a mismatched
+intent operation ID rolls back both the receipt and Item baseline table; the
+correct operation ID commits both and passes Item baseline readback. A second
+disposable test confirmed that a custom `search_path` with a shadow table is
+refused before public target DDL.
+
+A new stopped seven-file synthetic source used the 21 seed assistant records
+from the earlier local disabled-cron fixture, removed its custom assistant and
+cron, kept six empty protocol-2 dictionaries, and substituted the published
+400-byte Item fixture. It is an assembled test input, not an untouched v2.2.2
+user volume. `inspect`, `migrate`, and separate `verify` passed against a
+fresh isolated PostgreSQL 16 database. The target had one live Store Item,
+one imported Item baseline, one source receipt, and one completed intent.
+The source hashes stayed the same. Changing the imported baseline JSON made
+`verify` exit 1 with `imported Item baseline differs from SOURCE`.
+
+This local check covers the rebased transaction and source-built CLI. It does
+not establish an installed release migration, real user volume recovery,
+post-start mutation provenance, or complete rollback.

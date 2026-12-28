@@ -1167,7 +1167,7 @@ fn read_intent(target: &TargetDb) -> io::Result<Option<MigrationIntent>> {
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let (mut client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
             .await.map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
         let exists: bool = client.query_one("SELECT to_regclass('public.decepticon_python_migration_intent') IS NOT NULL", &[])
@@ -4005,21 +4005,34 @@ mod tests {
         })
         .collect::<Vec<_>>();
         let pending = write_intent(&target, &files).unwrap();
+        let item_source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
+        let items = decode_store_items(&unpickle(item_source).unwrap()).unwrap();
         assert!(!read_intent(&target).unwrap().unwrap().completed);
         assert!(require_empty_target(&target).is_err());
         assert!(read_receipt(&target).is_err());
 
         let mut wrong_operation = pending.clone();
         wrong_operation.operation_id = "f".repeat(32);
-        assert!(write_receipt(&target, &wrong_operation, &[]).is_err());
+        assert!(write_receipt(&target, &wrong_operation, &items).is_err());
         assert!(!read_intent(&target).unwrap().unwrap().completed);
         assert!(read_receipt(&target).is_err());
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls).await.unwrap();
+            tokio::spawn(async move { let _ = connection.await; });
+            assert!(client.query_one("SELECT to_regclass('public.decepticon_python_migration_store_item') IS NULL", &[]).await.unwrap().get::<_, bool>(0));
+        });
 
-        write_receipt(&target, &pending, &[]).unwrap();
+        write_receipt(&target, &pending, &items).unwrap();
         let completed = read_intent(&target).unwrap().unwrap();
         assert!(completed.completed);
         assert_eq!(read_receipt(&target).unwrap(), files);
         verify_intent(&target, &files, &completed).unwrap();
+        rt.block_on(async {
+            let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls).await.unwrap();
+            tokio::spawn(async move { let _ = connection.await; });
+            super::verify_imported_items(&client, &items).await.unwrap();
+        });
         let mut altered = files.clone();
         altered[0].bytes += 1;
         assert!(verify_intent(&target, &altered, &completed).is_err());
