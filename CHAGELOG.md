@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed opt-in Rust enforcement of host-owned RoE bytes and HITL approval paths, with fail-closed mismatches; Rust time-window parity and historical Work recovery remain separate gates ([PR #2140](https://github.com/BitterSecurity/Decepticon/pull/2140); [issues #2115](https://github.com/BitterSecurity/Decepticon/issues/2115), [#2044](https://github.com/BitterSecurity/Decepticon/issues/2044)).
 - Proposed host-only trusted authorization state outside the sandbox-writable workspace for the Python runtime, HITL approvals, launcher/CLI provisioning and Compose, with fail-closed workspace-copy verification when configured ([PR #2116](https://github.com/BitterSecurity/Decepticon/pull/2116); [issue #2115](https://github.com/BitterSecurity/Decepticon/issues/2115)).
 - Merged rebased trusted-state integration with explicit approval of legacy workspace scope, a read-only runtime RoE mount, a writable approvals mount, and host-owned runtime/TUI scope files. Rust time-window parity remains open ([PR #2200](https://github.com/BitterSecurity/Decepticon/pull/2200)).
 - Changelog sync review for the merged #2204 Rust scope clarification ([PR #2205](https://github.com/BitterSecurity/Decepticon/pull/2205)).
