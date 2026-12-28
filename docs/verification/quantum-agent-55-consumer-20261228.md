@@ -44,6 +44,7 @@ all-targets check, then failed one library test: `misrouted_backend_response_can
 misrouted download response it was meant to check. The fixture now supplies
 `is_symlink: false` and counts download calls to verify that it reaches the
 intended boundary. The corrected test and full Rust gate have not yet run.
+The fixture failure is tracked in [issue #2089](https://github.com/BitterSecurity/Decepticon/issues/2089).
 
 No local Cargo build/check/test or Docker image build was run at this head. Windows
 C: had 6.9 GiB free and its WSL VHDX was non-sparse. Fresh Work start/restart,
