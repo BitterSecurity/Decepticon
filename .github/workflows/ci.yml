@@ -20,11 +20,11 @@ on:
   # The workflow therefore always starts.  Per-scope cost gating lives
   # in the `changes` job below (dorny/paths-filter) and the
   # `if: needs.changes.outputs.<scope> == 'true'` guard on every
-  # expensive job, so docs-only PRs hit the cheap `changes` step,
-  # every expensive job ends in `skipped`, and the required-check
-  # ruleset clears.  Each scope still runs only when its lane is
-  # actually touched — the original "don't run unnecessary lanes"
-  # intent is preserved by the job-level guards, not by the trigger.
+  # expensive job, so docs-only PRs run the `changes` job and the
+  # required secret scan while unrelated jobs skip.  The required-check
+  # ruleset clears only after the selected jobs succeed. Each scope runs
+  # only when its lane is actually touched. Job guards preserve the
+  # original intent to avoid unnecessary lanes.
   push:
     branches: [main]
   pull_request:
@@ -739,8 +739,8 @@ jobs:
           cache-dependency-path: telemetry-gateway/package-lock.json
       - run: make quality-telemetry
 
-  # Security scans always run regardless of which paths changed —
-  # vulnerability databases update independently of repo state.
+  # Audit dependencies on pushes and PRs that change relevant files.
+  # The required secret scan below runs on every PR independently.
   security:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true'
