@@ -190,6 +190,14 @@ removed; the read-only source clone and receipt remain under
 `/tmp/dc-intent-pkg-v62sl54m`. Existing external installations with a custom
 path must be reviewed; this unit does not relocate their data.
 
+After unrelated install-guide PR #2111 merged, this branch was rebased onto
+`main` `2b567789abf2c7ed460b7ce0af6b0b70de383018`. The migrator source
+patch between each respective base and this branch stayed byte-identical
+(SHA-256 `c71194866703095695503fe989a9beffc79540596736e080546e3bc46430b0d9`),
+and the Dockerfile, runtime, migrator and packaged skills tree IDs match the
+tested source. The changed main paths were only three README files and
+`docs/setup-guide.md`; no runtime or Docker input changed.
+
 Old-source restore, Windows power-cut, same-named storage replacement, and
 installed launcher retry have not been measured. A past helper's
 marker-negative partial target remains ambiguous
