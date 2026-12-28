@@ -29,30 +29,62 @@ const (
 	pythonCheckpointSourceEnv    = "DECEPTICON_PYTHON_CHECKPOINT_SOURCE"
 	pythonCheckpointBinEnv       = "PYTHON_CHECKPOINT_MIGRATE"
 	quantumDatabaseName          = "decepticon_quantum"
+	declinedTargetBindingPrefix  = "python-checkpoint-declined-target-2026-12:"
 	pythonStoreOpsFile           = ".langgraph_ops.pckl"
 	pythonCheckpointConsentTitle = "Migrate existing Python checkpoint data?"
 	pythonCheckpointConsentBlurb = "Yes copies verified idle threads into Quantum Postgres and leaves the original store unchanged. Unsupported histories are refused before copying.\n\nNo starts without those threads. The original store stays readable and exportable."
 )
 
 var (
-	findPythonCheckpointStore  = locatePythonCheckpointStore
-	probePythonVolume          = dockerVolumeHasPythonStore
-	migratePythonCheckpoints   = migratePythonCheckpointsLive
-	askPythonCheckpointConsent = askPythonCheckpointConsentLive
+	findPythonCheckpointStore      = locatePythonCheckpointStore
+	probePythonVolume              = dockerVolumeHasPythonStore
+	migratePythonCheckpoints       = migratePythonCheckpointsLive
+	askPythonCheckpointConsent     = askPythonCheckpointConsentLive
+	probeExistingCheckpointTarget  = probeExistingCheckpointTargetLive
+	probeCheckpointMigrationMarker = probeCheckpointMigrationMarkerLive
+	probeCheckpointTargetIdentity  = probeCheckpointTargetIdentityLive
+	hasExistingPostgresState       = hasExistingPostgresStateLive
 )
 
 func applyPythonCheckpointMigrateConsent(c *Ctx) (string, error) {
+	return applyPythonCheckpointMigrateConsentWithReview(c, false)
+}
+
+func applyPythonCheckpointMigrateConsentWithReview(c *Ctx, explicit bool) (string, error) {
 	if c.Acked(PythonCheckpointMigratedID) {
 		return "", verifyMigratedCheckpointTarget(c)
-	}
-	if c.Acked(PythonCheckpointDeclinedID) {
-		return "", nil
 	}
 	store, err := findPythonCheckpointStore(c)
 	if err != nil {
 		return "", err
 	}
+	if c.Acked(PythonCheckpointDeclinedID) {
+		exists, err := inspectDeclinedCheckpointTarget(c)
+		if err != nil {
+			return "", err
+		}
+		if !exists {
+			return "", nil
+		}
+		if store == "" {
+			return "", fmt.Errorf("original Python checkpoint store is unavailable; existing Quantum migration marker cannot be declined")
+		}
+		if !explicit {
+			return "", fmt.Errorf("declined Python checkpoint choice conflicts with an existing Quantum target; run decepticon migrate to review it")
+		}
+	}
 	if store == "" {
+		inspect, err := hasExistingPostgresState(c)
+		if err != nil || !inspect {
+			return "", err
+		}
+		exists, err := probeCheckpointMigrationMarker(c)
+		if err != nil {
+			return "", err
+		}
+		if exists {
+			return "", fmt.Errorf("original Python checkpoint store is unavailable; existing Quantum migration marker cannot be verified")
+		}
 		return "", nil
 	}
 	if !c.IsTTY {
@@ -63,7 +95,20 @@ func applyPythonCheckpointMigrateConsent(c *Ctx) (string, error) {
 		return "", fmt.Errorf("Python checkpoint migration choice: %w", err)
 	}
 	if !yes {
-		if err := c.ack(PythonCheckpointDeclinedID); err != nil {
+		exists, err := probeExistingCheckpointTarget(c)
+		if err != nil {
+			return "", err
+		}
+		if exists {
+			return "", fmt.Errorf("Quantum checkpoint target has existing tables; choose Yes to verify it before recording a decision")
+		}
+		cluster, database, err := probeCheckpointTargetIdentity(c)
+		if err != nil {
+			return "", err
+		}
+		if err := c.ackChanges([]string{PythonCheckpointDeclinedID, declinedTargetBindingKey(cluster, database)}, func(key string) bool {
+			return strings.HasPrefix(key, declinedTargetBindingPrefix)
+		}); err != nil {
 			return "", err
 		}
 		return "Python checkpoints were not migrated. Originals stay readable.", nil
@@ -71,7 +116,9 @@ func applyPythonCheckpointMigrateConsent(c *Ctx) (string, error) {
 	if err := migratePythonCheckpoints(c, store); err != nil {
 		return "", err
 	}
-	if err := c.ack(PythonCheckpointMigratedID); err != nil {
+	if err := c.ackChanges([]string{PythonCheckpointMigratedID}, func(key string) bool {
+		return key == PythonCheckpointDeclinedID || strings.HasPrefix(key, declinedTargetBindingPrefix)
+	}); err != nil {
 		return "", err
 	}
 	return "Migrated and verified Python checkpoints in Postgres. Originals were not modified. Verified threads can resume.", nil
@@ -88,6 +135,13 @@ func RequirePythonCheckpointDecision(env map[string]string) error {
 		return verifyMigratedCheckpointTarget(c)
 	}
 	if c.Acked(PythonCheckpointDeclinedID) {
+		exists, err := inspectDeclinedCheckpointTarget(c)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return fmt.Errorf("declined Python checkpoint choice conflicts with an existing Quantum migration marker; run decepticon migrate to review it")
+		}
 		return nil
 	}
 	store, err := findPythonCheckpointStore(c)
@@ -97,7 +151,69 @@ func RequirePythonCheckpointDecision(env map[string]string) error {
 	if store != "" {
 		return fmt.Errorf("existing Python checkpoints need an upgrade choice; run decepticon migrate")
 	}
+	inspect, err := hasExistingPostgresState(c)
+	if err != nil || !inspect {
+		return err
+	}
+	exists, err := probeCheckpointMigrationMarker(c)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("original Python checkpoint store is unavailable; existing Quantum migration marker cannot be verified")
+	}
 	return nil
+}
+
+func declinedTargetBindingKey(cluster, database string) string {
+	return declinedTargetBindingPrefix + cluster + ":" + database
+}
+
+func hasDeclinedTargetBinding(c *Ctx) bool {
+	for key := range c.acks {
+		if strings.HasPrefix(key, declinedTargetBindingPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// A historical decline alone cannot distinguish a normal fresh target from
+// an incomplete copy written before the migration receipt existed.
+func inspectDeclinedCheckpointTarget(c *Ctx) (bool, error) {
+	state, err := hasExistingPostgresState(c)
+	if err != nil {
+		return false, err
+	}
+	if !state {
+		if hasDeclinedTargetBinding(c) {
+			return false, fmt.Errorf("Quantum target storage recorded at the decline is unavailable; restore it before starting")
+		}
+		return false, nil
+	}
+	marker, err := probeCheckpointMigrationMarker(c)
+	if err != nil || marker {
+		return marker, err
+	}
+	populated, err := probeExistingCheckpointTarget(c)
+	if err != nil {
+		return false, err
+	}
+	if !populated && !hasDeclinedTargetBinding(c) {
+		return false, nil
+	}
+	cluster, database, err := probeCheckpointTargetIdentity(c)
+	if err != nil {
+		return false, err
+	}
+	if c.Acked(declinedTargetBindingKey(cluster, database)) ||
+		(database != "absent" && c.Acked(declinedTargetBindingKey(cluster, "absent"))) {
+		return false, nil
+	}
+	if populated && !hasDeclinedTargetBinding(c) {
+		return false, fmt.Errorf("historical decline has an ambiguous nonempty Quantum target without provenance; preserve both stores and review issue #1254 before starting")
+	}
+	return false, fmt.Errorf("Quantum target storage differs from the recorded decline; preserve both stores and review issue #1254 before starting")
 }
 
 // RunPythonCheckpointMigration makes the one-time upgrade an explicit launcher
@@ -107,7 +223,129 @@ func RunPythonCheckpointMigration(env map[string]string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return applyPythonCheckpointMigrateConsent(c)
+	release, err := acquireCheckpointMigrationLock(c.Home)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	// Another launcher may have completed its decision before we acquired the
+	// lock. Never act on the acknowledgment snapshot loaded by newCtx.
+	if err := c.loadAcks(); err != nil {
+		return "", err
+	}
+	return applyPythonCheckpointMigrateConsentWithReview(c, true)
+}
+
+func probeExistingCheckpointTargetLive(c *Ctx) (bool, error) {
+	if err := ensurePostgres(c); err != nil {
+		return false, fmt.Errorf("cannot inspect existing Quantum target: %w", err)
+	}
+	exists, targetURI, err := quantumTargetExists(c)
+	if err != nil || !exists {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, targetURI)
+	if err != nil {
+		return false, fmt.Errorf("connect Quantum target: %w", err)
+	}
+	defer conn.Close(ctx)
+	var populated bool
+	if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_tables WHERE schemaname = 'public')").Scan(&populated); err != nil {
+		return false, fmt.Errorf("inspect Quantum target tables: %w", err)
+	}
+	return populated, nil
+}
+
+func probeCheckpointTargetIdentityLive(c *Ctx) (string, string, error) {
+	if err := ensurePostgres(c); err != nil {
+		return "", "", fmt.Errorf("cannot inspect Quantum target identity: %w", err)
+	}
+	adminURI, _, err := quantumURIs(c)
+	if err != nil {
+		return "", "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, adminURI)
+	if err != nil {
+		return "", "", fmt.Errorf("connect postgres for target identity: %w", err)
+	}
+	defer conn.Close(ctx)
+	var cluster, database string
+	if err := conn.QueryRow(ctx, "SELECT system_identifier::text FROM pg_control_system()").Scan(&cluster); err != nil {
+		return "", "", fmt.Errorf("inspect Postgres system identity: %w", err)
+	}
+	if err := conn.QueryRow(ctx, "SELECT COALESCE((SELECT oid::text FROM pg_database WHERE datname = $1), 'absent')", quantumDatabaseName).Scan(&database); err != nil {
+		return "", "", fmt.Errorf("inspect Quantum database identity: %w", err)
+	}
+	return cluster, database, nil
+}
+
+func probeCheckpointMigrationMarkerLive(c *Ctx) (bool, error) {
+	if override, ok := infracontrol.UserComposeOverrideFile(filepath.Join(c.Home, "docker-compose.yml")); ok {
+		adminURI, _, err := quantumURIs(c)
+		if err != nil {
+			return false, err
+		}
+		if !postgresReady(adminURI) {
+			return false, fmt.Errorf("cannot inspect Quantum migration marker while user Compose override %s is stopped; start the configured Postgres service and retry", override)
+		}
+	}
+	if err := ensurePostgres(c); err != nil {
+		return false, fmt.Errorf("cannot inspect Quantum migration marker: %w", err)
+	}
+	exists, targetURI, err := quantumTargetExists(c)
+	if err != nil || !exists {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, targetURI)
+	if err != nil {
+		return false, fmt.Errorf("connect Quantum target: %w", err)
+	}
+	defer conn.Close(ctx)
+	var marker bool
+	if err := conn.QueryRow(ctx, "SELECT to_regclass('public.decepticon_python_migration_receipt') IS NOT NULL OR to_regclass('public.decepticon_python_migration_intent') IS NOT NULL").Scan(&marker); err != nil {
+		return false, fmt.Errorf("inspect Quantum migration marker: %w", err)
+	}
+	return marker, nil
+}
+
+// Fresh installs have neither a source nor Postgres state. Avoid starting
+// Postgres before normal authentication/config validation only to seek a
+// historical receipt; existing local state still needs inspection.
+func hasExistingPostgresStateLive(c *Ctx) (bool, error) {
+	adminURI, _, err := quantumURIs(c)
+	if err != nil {
+		return false, err
+	}
+	if postgresReady(adminURI) {
+		return true, nil
+	}
+	if override, ok := infracontrol.UserComposeOverrideFile(filepath.Join(c.Home, "docker-compose.yml")); ok {
+		return false, fmt.Errorf("cannot infer Quantum target absence while user Compose override %s is stopped; start the configured Postgres service and retry", override)
+	}
+	if strings.TrimSpace(os.Getenv("COMPOSE_FILE")) != "" {
+		return false, fmt.Errorf("cannot infer Quantum target absence with COMPOSE_FILE override; start the configured Postgres service and retry")
+	}
+	engine := containerEngine()
+	if engine == "" {
+		return false, nil
+	}
+	volume := infracontrol.ComposeProjectName() + "_postgres_data"
+	out, err := exec.Command(engine, "volume", "ls", "--filter", "name="+volume, "--format", "{{.Name}}").CombinedOutput()
+	if err != nil {
+		return false, fmt.Errorf("inspect existing Postgres volume: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	for _, name := range strings.Fields(string(out)) {
+		if name == volume {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func verifyMigratedCheckpointTarget(c *Ctx) error {

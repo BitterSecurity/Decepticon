@@ -164,11 +164,24 @@ func (c *Ctx) loadAcks() error {
 }
 
 func (c *Ctx) ack(id string) error {
-	next := make(map[string]string, len(c.acks)+1)
+	return c.ackReplacing(id, "")
+}
+
+func (c *Ctx) ackReplacing(id, removeID string) error {
+	return c.ackChanges([]string{id}, func(key string) bool { return key == removeID })
+}
+
+// ackChanges publishes every related decision in one atomic file replacement.
+func (c *Ctx) ackChanges(addIDs []string, remove func(string) bool) error {
+	next := make(map[string]string, len(c.acks)+len(addIDs))
 	for key, value := range c.acks {
-		next[key] = value
+		if remove == nil || !remove(key) {
+			next[key] = value
+		}
 	}
-	next[id] = "acked"
+	for _, id := range addIDs {
+		next[id] = "acked"
+	}
 	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return err

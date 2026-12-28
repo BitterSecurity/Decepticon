@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -512,6 +513,10 @@ func swapPythonCheckpointHooks(t *testing.T, store string, migrateErr error) (as
 	restoreFind := findPythonCheckpointStore
 	restoreMigrate := migratePythonCheckpoints
 	restoreAsk := askPythonCheckpointConsent
+	restoreTarget := probeExistingCheckpointTarget
+	restoreMarker := probeCheckpointMigrationMarker
+	restoreIdentity := probeCheckpointTargetIdentity
+	restorePostgresState := hasExistingPostgresState
 	findPythonCheckpointStore = func(_ *Ctx) (string, error) {
 		return store, nil
 	}
@@ -526,10 +531,18 @@ func swapPythonCheckpointHooks(t *testing.T, store string, migrateErr error) (as
 		*asked = true
 		return false, nil
 	}
+	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return false, nil }
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return false, nil }
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "fixture-cluster", "absent", nil }
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return false, nil }
 	t.Cleanup(func() {
 		findPythonCheckpointStore = restoreFind
 		migratePythonCheckpoints = restoreMigrate
 		askPythonCheckpointConsent = restoreAsk
+		probeExistingCheckpointTarget = restoreTarget
+		probeCheckpointMigrationMarker = restoreMarker
+		probeCheckpointTargetIdentity = restoreIdentity
+		hasExistingPostgresState = restorePostgresState
 	})
 	return asked, migrated
 }
@@ -624,6 +637,9 @@ func TestPythonCheckpointConsent_NoKeepsOriginals(t *testing.T) {
 	if !c.Acked(PythonCheckpointDeclinedID) {
 		t.Fatal("No did not record the decline")
 	}
+	if !c.Acked(declinedTargetBindingKey("fixture-cluster", "absent")) {
+		t.Fatal("No did not atomically record the target binding")
+	}
 	after, err := os.ReadFile(filepath.Join(store, ".langgraph_ops.pckl"))
 	if err != nil {
 		t.Fatal(err)
@@ -632,11 +648,159 @@ func TestPythonCheckpointConsent_NoKeepsOriginals(t *testing.T) {
 		t.Fatal("No modified the Python store")
 	}
 	asked2, migrated2 := swapPythonCheckpointHooks(t, store, nil)
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return true, nil }
 	if _, err := applyPythonCheckpointMigrateConsent(c); err != nil {
 		t.Fatal(err)
 	}
 	if *asked2 || *migrated2 != 0 {
 		t.Fatal("declined consent was asked again")
+	}
+}
+
+func TestPythonCheckpointDecision_HistoricalDeclineNeedsTargetProvenance(t *testing.T) {
+	c := newTestCtx(t, map[string]string{}, true)
+	store := seedPythonStore(t, c.Home)
+	swapPythonCheckpointHooks(t, store, nil)
+	t.Setenv("DECEPTICON_HOME", c.Home)
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return true, nil }
+	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return true, nil }
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "cluster-a", "42", nil }
+	if err := c.ack(PythonCheckpointDeclinedID); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil || !strings.Contains(err.Error(), "ambiguous") {
+		t.Fatalf("historical decline with nonempty target = %v", err)
+	}
+	if err := c.ackChanges([]string{PythonCheckpointDeclinedID, declinedTargetBindingKey("cluster-a", "absent")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
+		t.Fatalf("bound decline after first target creation = %v", err)
+	}
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "cluster-b", "42", nil }
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil || !strings.Contains(err.Error(), "differs") {
+		t.Fatalf("changed Postgres cluster = %v", err)
+	}
+	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return false, nil }
+	if err := c.ackChanges([]string{PythonCheckpointDeclinedID}, func(key string) bool {
+		return strings.HasPrefix(key, declinedTargetBindingPrefix)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
+		t.Fatalf("historical decline with empty target = %v", err)
+	}
+}
+
+func TestPythonCheckpointConsent_ExistingTargetNeedsExplicitVerifiedChoice(t *testing.T) {
+	c := newTestCtx(t, map[string]string{}, true)
+	store := seedPythonStore(t, c.Home)
+	asked, migrated := swapPythonCheckpointHooks(t, store, nil)
+	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return true, nil }
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return true, nil }
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return true, nil }
+	if _, err := applyPythonCheckpointMigrateConsent(c); err == nil || !strings.Contains(err.Error(), "choose Yes") {
+		t.Fatalf("No with target = %v", err)
+	}
+	if !*asked || *migrated != 0 || c.Acked(PythonCheckpointDeclinedID) {
+		t.Fatal("No recorded a decline or migrated an existing target")
+	}
+	if err := c.ack(PythonCheckpointDeclinedID); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DECEPTICON_HOME", c.Home)
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil || !strings.Contains(err.Error(), "conflicts") {
+		t.Fatalf("startup with historical decline and target = %v", err)
+	}
+	if _, err := applyPythonCheckpointMigrateConsent(c); err == nil || !strings.Contains(err.Error(), "conflicts") {
+		t.Fatalf("automatic review of historical decline = %v", err)
+	}
+	askPythonCheckpointConsent = func() (bool, error) { return true, nil }
+	if _, err := applyPythonCheckpointMigrateConsentWithReview(c, true); err != nil {
+		t.Fatalf("explicit Yes verification = %v", err)
+	}
+	if *migrated != 1 || !c.Acked(PythonCheckpointMigratedID) || c.Acked(PythonCheckpointDeclinedID) {
+		t.Fatal("verified explicit choice did not replace declined ack")
+	}
+	if !ackRecorded(t, c.Home, PythonCheckpointMigratedID) || ackRecorded(t, c.Home, PythonCheckpointDeclinedID) {
+		t.Fatal("repaired acknowledgment did not persist")
+	}
+}
+
+func TestPythonCheckpointConsent_UnverifiedTargetCannotBeAcknowledged(t *testing.T) {
+	c := newTestCtx(t, map[string]string{}, true)
+	store := seedPythonStore(t, c.Home)
+	_, migrated := swapPythonCheckpointHooks(t, store, errors.New("target receipt mismatch"))
+	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return true, nil }
+	askPythonCheckpointConsent = func() (bool, error) { return true, nil }
+	if _, err := applyPythonCheckpointMigrateConsentWithReview(c, true); err == nil || !strings.Contains(err.Error(), "receipt mismatch") {
+		t.Fatalf("unverified target = %v", err)
+	}
+	if *migrated != 1 || c.Acked(PythonCheckpointMigratedID) || c.Acked(PythonCheckpointDeclinedID) {
+		t.Fatal("unverified target changed the acknowledgment")
+	}
+}
+
+func TestPythonCheckpointConsent_FailedAckReplacementKeepsDecline(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory mode failure injection requires an unprivileged Unix user")
+	}
+	c := newTestCtx(t, map[string]string{}, true)
+	store := seedPythonStore(t, c.Home)
+	_, migrated := swapPythonCheckpointHooks(t, store, nil)
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return true, nil }
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return true, nil }
+	if err := c.ack(PythonCheckpointDeclinedID); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(c.ackPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(c.Home, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(c.Home, 0o700) })
+	askPythonCheckpointConsent = func() (bool, error) { return true, nil }
+	if _, err := applyPythonCheckpointMigrateConsentWithReview(c, true); err == nil || !os.IsPermission(err) {
+		t.Fatalf("failed ack replacement = %v", err)
+	}
+	if *migrated != 1 || !c.Acked(PythonCheckpointDeclinedID) || c.Acked(PythonCheckpointMigratedID) {
+		t.Fatal("failed ack replacement changed in-memory choice")
+	}
+	after, err := os.ReadFile(c.ackPath)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("failed ack replacement changed saved choice: %v", err)
+	}
+}
+
+func TestPythonCheckpointConsent_FailedBoundDeclineKeepsPriorAck(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("directory mode failure injection requires an unprivileged Unix user")
+	}
+	c := newTestCtx(t, map[string]string{}, true)
+	store := seedPythonStore(t, c.Home)
+	_, migrated := swapPythonCheckpointHooks(t, store, nil)
+	if err := c.ack("prior-interactive-choice"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(c.ackPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(c.Home, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(c.Home, 0o700) })
+	if _, err := applyPythonCheckpointMigrateConsent(c); err == nil || !os.IsPermission(err) {
+		t.Fatalf("failed bound decline = %v", err)
+	}
+	if *migrated != 0 || c.Acked(PythonCheckpointDeclinedID) || hasDeclinedTargetBinding(c) {
+		t.Fatal("failed No choice changed in-memory decision")
+	}
+	after, err := os.ReadFile(c.ackPath)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("failed No choice changed saved acknowledgments: %v", err)
 	}
 }
 
@@ -759,6 +923,20 @@ func TestLooksLikePythonStore(t *testing.T) {
 }
 
 func TestPythonCheckpointCommandClearsStartGate(t *testing.T) {
+	restoreTarget := probeExistingCheckpointTarget
+	restoreMarker := probeCheckpointMigrationMarker
+	restoreIdentity := probeCheckpointTargetIdentity
+	restorePostgresState := hasExistingPostgresState
+	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return false, nil }
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return false, nil }
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "fixture-cluster", "absent", nil }
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return false, nil }
+	t.Cleanup(func() {
+		probeExistingCheckpointTarget = restoreTarget
+		probeCheckpointMigrationMarker = restoreMarker
+		probeCheckpointTargetIdentity = restoreIdentity
+		hasExistingPostgresState = restorePostgresState
+	})
 	home := t.TempDir()
 	envPath := filepath.Join(home, ".env")
 	if err := os.WriteFile(envPath, []byte("DECEPTICON_TELEMETRY=off\n"), 0o600); err != nil {
@@ -820,12 +998,21 @@ func TestPythonCheckpointCommandClearsStartGate(t *testing.T) {
 	if !ackRecorded(t, home, PythonCheckpointDeclinedID) {
 		t.Fatal("migrate command did not record the decline")
 	}
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return true, nil }
 	if err := RequirePythonCheckpointDecision(env); err != nil {
 		t.Fatalf("start after explicit choice: %v", err)
 	}
 }
 
 func TestFreshInstallHasNoPythonCheckpointStartGate(t *testing.T) {
+	restoreMarker := probeCheckpointMigrationMarker
+	restorePostgresState := hasExistingPostgresState
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return false, nil }
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return false, nil }
+	t.Cleanup(func() {
+		probeCheckpointMigrationMarker = restoreMarker
+		hasExistingPostgresState = restorePostgresState
+	})
 	home := t.TempDir()
 	t.Setenv("DECEPTICON_HOME", home)
 	t.Setenv("DECEPTICON_STACK_NAME", "fresh-gate-test")
@@ -835,6 +1022,42 @@ func TestFreshInstallHasNoPythonCheckpointStartGate(t *testing.T) {
 	t.Cleanup(func() { probePythonVolume = old })
 	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
 		t.Fatalf("fresh install blocked: %v", err)
+	}
+}
+
+func TestPythonCheckpointDecision_MissingSourceChecksMigrationMarker(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DECEPTICON_HOME", home)
+	restoreMarker := probeCheckpointMigrationMarker
+	restoreTarget := probeExistingCheckpointTarget
+	restorePostgresState := hasExistingPostgresState
+	hasExistingPostgresState = func(*Ctx) (bool, error) { return true, nil }
+	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return false, nil }
+	t.Cleanup(func() {
+		probeCheckpointMigrationMarker = restoreMarker
+		probeExistingCheckpointTarget = restoreTarget
+		hasExistingPostgresState = restorePostgresState
+	})
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return false, nil }
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
+		t.Fatalf("fresh target without marker = %v", err)
+	}
+	if err := MarkAcked(home, PythonCheckpointDeclinedID); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
+		t.Fatalf("prior decline without marker = %v", err)
+	}
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return true, nil }
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil || !strings.Contains(err.Error(), "conflicts") {
+		t.Fatalf("lost source with marker and decline = %v", err)
+	}
+	if _, err := RunPythonCheckpointMigration(map[string]string{}); err == nil || !strings.Contains(err.Error(), "unavailable") {
+		t.Fatalf("lost source with marker and decline command = %v", err)
+	}
+	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return false, os.ErrPermission }
+	if err := RequirePythonCheckpointDecision(map[string]string{}); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("unavailable Postgres was accepted: %v", err)
 	}
 }
 
