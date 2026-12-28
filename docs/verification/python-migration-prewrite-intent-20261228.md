@@ -198,8 +198,35 @@ and the Dockerfile, runtime, migrator and packaged skills tree IDs match the
 tested source. The changed main paths were only three README files and
 `docs/setup-guide.md`; no runtime or Docker input changed.
 
+## Paired launcher and image, one controlled restart
+
+An additional fresh, synthetic stopped v2.2.2 clone used a diagnostic launcher
+from the unchanged launcher source tree
+`84c0b300bee50c5d25ab1af16b874a3f3be5cd1b`. Its embedded version was
+`intent-0506c2e` and binary SHA-256 was
+`bfc070391848bb4ca9f4a7bf30649d0f7711b3e277497edad2c04a8af27a0f50`.
+Only the test clone used a matching local tag for the exact image
+`sha256:63c30434b5aaf97abdcad2830095ad3397792e01b0d7a4ae39c36f36dc99bf6b`;
+no existing tag was overwritten. The test-owned project was
+`dcrollbackintent2090a`, separate from earlier six-volume replays.
+
+During `decepticon migrate` Yes, a test-owned DDL trigger paused the helper
+after its intent commit and before the first runtime table. Killing that
+helper produced container exit 137 and launcher exit 1. The same PostgreSQL
+volume was restarted after its sleeping test backend was cancelled. It retained
+one public intent table with one pending row, no receipt and an unchanged
+empty acknowledgment file. Launcher No retry exited 1 because the target had
+existing tables; Yes retry exited 1 because the intent was incomplete and
+required preservation of the original and partial target. The target marker
+state and all seven original source hashes were unchanged after both retries.
+The test-owned container, network and four volumes were removed after a final
+read-only capture; compact evidence and source SHA-256 manifests remain at
+`/tmp/decepticon-intent-launcher-2090-receipt/`. This measured one installed
+launcher-to-image choice/restart path with a diagnostic version, not a
+downloaded release candidate or a host power cut.
+
 Old-source restore, Windows power-cut, same-named storage replacement, and
-installed launcher retry have not been measured. A past helper's
+other installed launcher recovery stages have not been measured. A past helper's
 marker-negative partial target remains ambiguous
 and must be preserved for manual review. The intent does not prove source
 quiescence, external target writer exclusion, or full installation rollback.
