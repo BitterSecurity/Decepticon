@@ -69,6 +69,7 @@ enum PickleValue {
     Set(BTreeSet<HashableValue>),
     FrozenSet(BTreeSet<HashableValue>),
     Dict(BTreeMap<HashableValue, PickleValue>),
+    Item(BTreeMap<HashableValue, PickleValue>),
     Global(String, String),
 }
 
@@ -2533,6 +2534,7 @@ fn jsonable(value: &PickleValue) -> io::Result<Value> {
         PickleValue::Global(module, name) => {
             return Err(decode_error(format!("unresolved global {module}.{name}")));
         }
+        PickleValue::Item(_) => return Err(decode_error("store Item outside store preflight")),
         PickleValue::F64(number) => json!(*number),
         PickleValue::Bytes(bytes) => Value::String(python_bytes_repr(bytes)),
         PickleValue::String(text) => Value::String(text.clone()),
@@ -3466,15 +3468,18 @@ mod tests {
                 _ => None,
             })
             .expect("official writer item");
-        let fields = jsonable(item).expect("Item BUILD must preserve slot fields");
-        assert_eq!(fields["namespace"], serde_json::json!(["qa", "profile"]));
-        assert_eq!(fields["key"], "user-defined");
+        let PickleValue::Item(fields) = item else {
+            panic!("Item BUILD must retain the source class and slot fields");
+        };
+        let field = |name| jsonable(super::dict_get(fields, name).unwrap()).unwrap();
+        assert_eq!(field("namespace"), serde_json::json!(["qa", "profile"]));
+        assert_eq!(field("key"), "user-defined");
         assert_eq!(
-            fields["value"],
+            field("value"),
             serde_json::json!({"role": "analyst", "active": true})
         );
-        assert!(fields["created_at"].as_str().unwrap().contains("T"));
-        assert_ne!(fields["created_at"], fields["updated_at"]);
+        assert!(field("created_at").as_str().unwrap().contains("T"));
+        assert_ne!(field("created_at"), field("updated_at"));
     }
 
     fn version_row(id: &str, version: i64, name: &str, timestamp: &str) -> PickleValue {
