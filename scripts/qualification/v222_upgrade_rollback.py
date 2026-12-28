@@ -1,0 +1,693 @@
+#!/usr/bin/env python3
+"""Upgrade a disposable v2.2.2 install to a candidate build, then roll it back.
+
+Installs the published v2.2.2 release with its own installer, creates throwaway
+data through the running product, upgrades it the way `decepticon update` does
+(launcher, Compose file, LiteLLM config and version marker), and rolls it back
+two ways. Every model reply comes from a stub in this process, so no provider is
+called and no engagement runs against a target.
+
+See docs/verification/v222-upgrade-rollback-proof.md for prerequisites.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import itertools
+import json
+import os
+import pty
+import re
+import secrets
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import termios
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SNAPSHOT_HELPER = Path(__file__).resolve().parent / "v222_rollback_snapshot.sh"
+OLD_TAG = "v2.2.2"
+ENGAGEMENT = "upgrade-proof"
+QUESTION = "upgrade proof: saved question"
+ANSWER = "upgrade proof: saved answer"
+UPGRADED_FILES = ("docker-compose.yml", "config/litellm.yaml", ".version")
+ANSI = re.compile(rb"\x1b(\[[0-9;?<>=]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[@-_])")
+# Active lines in the v2.2.2 .env template that the candidate comments out.
+STOCK_PLACEHOLDERS = {
+    "LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+    "LMSTUDIO_MODEL": "your-lmstudio-model-here",
+    "LMSTUDIO_API_KEY": "lm-studio",
+}
+# Keys the launcher may add to an existing .env. Anything else that changes is a failure.
+PORT_KEYS = (
+    "LITELLM_PORT",
+    "POSTGRES_PORT",
+    "NEO4J_HTTP_PORT",
+    "NEO4J_BOLT_PORT",
+    "LANGGRAPH_PORT",
+)
+
+
+class Stub(BaseHTTPRequestHandler):
+    """OpenAI-compatible chat endpoint that always answers with ANSWER."""
+
+    def log_message(self, *args: object) -> None:
+        return
+
+    def do_GET(self) -> None:
+        self._json({"object": "list", "data": [{"id": "proof-model", "object": "model"}]})
+
+    def do_POST(self) -> None:
+        body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
+        base = {"id": "chatcmpl-proof", "created": 0, "model": body.get("model", "proof-model")}
+        usage = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+        if not body.get("stream"):
+            message = {"role": "assistant", "content": ANSWER}
+            choice = {"index": 0, "message": message, "finish_reason": "stop"}
+            self._json({**base, "object": "chat.completion", "choices": [choice], "usage": usage})
+            return
+        self.send_response(200)
+        self.send_header("content-type", "text/event-stream")
+        self.end_headers()
+        for delta, finish in (({"role": "assistant", "content": ANSWER}, None), ({}, "stop")):
+            chunk = {
+                **base,
+                "object": "chat.completion.chunk",
+                "choices": [{"index": 0, "delta": delta, "finish_reason": finish}],
+            }
+            self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+        self.wfile.write(b"data: [DONE]\n\n")
+
+    def _json(self, value: object) -> None:
+        payload = json.dumps(value).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+
+def chat_input() -> dict[str, object]:
+    """The first turn as the CLI sends it: a message bound to the engagement."""
+    return {
+        "messages": [{"role": "user", "content": QUESTION}],
+        "engagement_name": ENGAGEMENT,
+        "workspace_path": "/workspace",
+    }
+
+
+def lost_env_keys(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """Keys whose value changed, ignoring stock placeholders the launcher comments out."""
+    return sorted(
+        key
+        for key, value in before.items()
+        if after.get(key) != value
+        and not (key not in after and STOCK_PLACEHOLDERS.get(key) == value)
+    )
+
+
+def read_env(path: Path) -> dict[str, str]:
+    pairs = (
+        line.split("=", 1)
+        for line in path.read_text().splitlines()
+        if line and not line.startswith("#") and "=" in line
+    )
+    return {key: value for key, value in pairs}
+
+
+def tree_contents(root: Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(root)): path.read_bytes()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def lost_files(before: dict[str, bytes], root: Path) -> list[str]:
+    """Earlier files that are gone or rewritten. Event logs may only grow."""
+    after = tree_contents(root)
+    return sorted(
+        name
+        for name, content in before.items()
+        if name not in after
+        or after[name] != content
+        and not (name.endswith(".jsonl") and after[name].startswith(content))
+    )
+
+
+def command_names(help_text: str) -> set[str]:
+    listing = help_text.partition("Available Commands:")[2].partition("Flags:")[0]
+    return {line.split()[0] for line in listing.splitlines() if line.strip()}
+
+
+class Install:
+    commands = itertools.count(1)
+
+    def __init__(self, root: Path, log_dir: Path) -> None:
+        self.root = root
+        self.user = root / "user"
+        self.home = self.user / ".decepticon"
+        self.launcher = self.user / ".local/bin/decepticon"
+        self.log_dir = log_dir
+
+    @property
+    def env(self) -> dict[str, str]:
+        return read_env(self.home / ".env")
+
+    def process_env(self) -> dict[str, str]:
+        keep = ("PATH", "DOCKER_HOST", "HTTPS_PROXY", "https_proxy", "SSL_CERT_FILE")
+        env = {key: os.environ[key] for key in keep if key in os.environ}
+        env.update(HOME=str(self.user), DECEPTICON_HOME=str(self.home), TERM="xterm")
+        if (self.home / ".env").exists():
+            for key in ("DECEPTICON_COMPOSE_PROJECT", "DECEPTICON_STACK_NAME"):
+                env[key] = self.env[key]
+        return env
+
+    def log(self, label: str, output: str) -> None:
+        (self.log_dir / f"{next(self.commands):02d}-{label}.log").write_text(output)
+
+    def run(self, label: str, args: list[str], timeout: int = 900) -> tuple[int, str]:
+        done = subprocess.run(
+            args,
+            env=self.process_env(),
+            cwd=self.root,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        self.log(label, done.stdout)
+        return done.returncode, done.stdout
+
+    def answer_prompt(
+        self, label: str, args: list[str], key: bytes, timeout: int = 600
+    ) -> tuple[int, str]:
+        """Run `migrate` on a terminal and answer its consent prompt with y or n."""
+        pid, fd = pty.fork()
+        if pid == 0:
+            # A pty starts at 0x0, where the prompt draws nothing.
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
+            os.chdir(self.root)
+            os.execve(args[0], args, self.process_env())
+        output = bytearray()
+        answered = False
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not select.select([fd], [], [], 1)[0]:
+                continue
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            output += chunk
+            # The launcher queries the terminal before drawing its prompt.
+            if b"\x1b[6n" in chunk:
+                os.write(fd, b"\x1b[1;1R")
+            screen = ANSI.sub(b"", bytes(output))
+            if not answered and b"Yes, migrate" in screen:
+                time.sleep(1)
+                os.write(fd, key)
+                answered = True
+        else:
+            os.kill(pid, 9)
+            output += b"\n[harness] timed out waiting for the command\n"
+        status = os.waitpid(pid, 0)[1]
+        text = ANSI.sub(b"", bytes(output)).decode(errors="replace")
+        self.log(label, text)
+        return os.waitstatus_to_exitcode(status), text
+
+    def request(
+        self, method: str, path: str, body: object = None, token: str | None = None
+    ) -> tuple[int, object]:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.env['LANGGRAPH_PORT']}{path}",
+            data=None if body is None else json.dumps(body).encode(),
+            method=method,
+            headers={"content-type": "application/json"},
+        )
+        if token:
+            request.add_header("authorization", f"Bearer {token}")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open(request, timeout=180) as response:
+                status, raw = response.status, response.read()
+        except urllib.error.HTTPError as error:
+            status, raw = error.code, error.read()
+        except (urllib.error.URLError, OSError) as error:
+            return 0, str(error)
+        try:
+            return status, json.loads(raw) if raw else None
+        except json.JSONDecodeError:
+            return status, raw.decode(errors="replace")
+
+    def serve(self, label: str) -> tuple[int, str]:
+        return self.run(
+            label,
+            [str(self.launcher), "serve", "--engagement", ENGAGEMENT, "--no-update"],
+        )
+
+    def stop(self, label: str) -> None:
+        self.run(label, [str(self.launcher), "stop"])
+
+
+class Proof:
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.args = args
+        suffix = secrets.token_hex(3)
+        self.project = f"dcrollback{suffix}"
+        self.report_dir = Path(args.report_dir).resolve()
+        self.report_dir.mkdir(parents=True, exist_ok=True)
+        self.install = Install(Path(f"/tmp/decepticon-rollback-{suffix}"), self.report_dir)
+        self.restored = Install(Path(f"/tmp/decepticon-rollback-{suffix}-back"), self.report_dir)
+        self.restored_project = f"{self.project}b"
+        self.checks: list[dict[str, object]] = []
+        self.candidate_thread = ""
+
+    def check(self, phase: str, name: str, passed: bool, detail: object = "") -> bool:
+        self.checks.append({"phase": phase, "name": name, "passed": passed, "detail": detail})
+        print(f"{'PASS' if passed else 'FAIL'} [{phase}] {name} {detail if not passed else ''}")
+        sys.stdout.flush()
+        return passed
+
+    def require(self, phase: str, name: str, passed: bool, detail: object = "") -> None:
+        if not self.check(phase, name, passed, detail):
+            raise RuntimeError(f"cannot continue after: {name}")
+
+    # v2.2.2
+
+    def install_old(self) -> None:
+        install = self.install
+        install.user.mkdir(parents=True)
+        script = install.root / "install.sh"
+        script.write_bytes(
+            subprocess.check_output(
+                ["git", "-C", str(REPO), "show", f"{OLD_TAG}:scripts/install.sh"]
+            )
+        )
+        done = subprocess.run(
+            ["bash", str(script)],
+            env={**install.process_env(), "VERSION": "2.2.2", "SKIP_PULL": "true"},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        )
+        install.log("install", done.stdout)
+        self.require("install", "published v2.2.2 installer succeeds", done.returncode == 0)
+
+        base = self.args.port_base
+        settings = {
+            "DECEPTICON_HOME": str(install.home),
+            "DECEPTICON_VERSION": "2.2.2",
+            "DECEPTICON_COMPOSE_PROJECT": self.project,
+            "DECEPTICON_STACK_NAME": self.project,
+            **{key: str(base + offset) for offset, key in enumerate(PORT_KEYS)},
+            "CUSTOM_OPENAI_API_BASE": f"http://host.docker.internal:{self.args.stub_port}/v1",
+            "CUSTOM_OPENAI_API_KEY": f"sk-proof-{secrets.token_hex(16)}",
+            "CUSTOM_OPENAI_MODEL": "proof-model",
+            "DECEPTICON_LITELLM_MODELS": "custom/proof-model",
+            "DECEPTICON_AUTH_PRIORITY": "custom_openai_api",
+            "DECEPTICON_TELEMETRY": "off",
+            "AUTO_UPDATE": "false",
+            "LITELLM_MASTER_KEY": f"sk-{secrets.token_hex(16)}",
+            "LITELLM_SALT_KEY": f"sk-{secrets.token_hex(16)}",
+            "POSTGRES_PASSWORD": secrets.token_hex(16),
+            "NEO4J_PASSWORD": secrets.token_hex(16),
+            "BHCE_POSTGRES_PASSWORD": secrets.token_hex(16),
+            "BHCE_DEFAULT_ADMIN_PASSWORD": f"Aa1!{secrets.token_hex(12)}",
+            "UPGRADE_PROOF_OPERATOR_VALUE": "keep-me",
+        }
+        lines = [
+            line
+            for line in (install.home / ".env.example").read_text().splitlines()
+            if line.split("=", 1)[0] not in settings
+        ]
+        lines += [f"{key}={value}" for key, value in settings.items()]
+        env_path = install.home / ".env"
+        env_path.write_text("\n".join(lines) + "\n")
+        env_path.chmod(0o600)
+
+        plan = install.home / "workspace" / ENGAGEMENT / "plan"
+        plan.mkdir(parents=True)
+        # TEST-NET-1: a scope that cannot name a real host.
+        roe = {
+            "engagement_name": ENGAGEMENT,
+            "machine_enforcement": {
+                "in_scope": [{"pattern": "192.0.2.10", "type": "ip"}],
+                "out_of_scope": [],
+                "authorized_windows": [
+                    {"start": "2026-01-01T00:00:00Z", "end": "2027-12-31T00:00:00Z"}
+                ],
+            },
+        }
+        (plan / "roe.json").write_text(json.dumps(roe, indent=2) + "\n")
+        (plan.parent / "operator-note.md").write_text("upgrade proof workspace note\n")
+
+    def seed(self) -> dict[str, object]:
+        install = self.install
+        code, _ = install.serve("old-serve")
+        self.require("seed", "v2.2.2 `serve` starts the stack", code == 0)
+        status, assistants = install.request("POST", "/assistants/search", {"limit": 100})
+        self.require("seed", "v2.2.2 lists assistants", status == 200, status)
+        main_agent = next(a for a in assistants if a["graph_id"] == "decepticon")
+
+        def new_thread() -> str:
+            status, thread = install.request(
+                "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}
+            )
+            self.require("seed", "v2.2.2 creates a thread", status == 200, status)
+            return thread["thread_id"]
+
+        threads = []
+        if self.args.dataset == "conversation":
+            thread = new_thread()
+            status, result = install.request(
+                "POST",
+                f"/threads/{thread}/runs/wait",
+                {
+                    "assistant_id": main_agent["assistant_id"],
+                    "input": chat_input(),
+                },
+            )
+            self.require(
+                "seed",
+                "v2.2.2 completes a chat run",
+                status == 200 and ANSWER in json.dumps(result),
+                str(result)[:600],
+            )
+        else:
+            thread = new_thread()
+            status, result = install.request(
+                "POST",
+                f"/threads/{thread}/state",
+                {
+                    "values": {
+                        "messages": [
+                            {"type": "human", "content": QUESTION},
+                            {"type": "ai", "content": ANSWER},
+                        ]
+                    },
+                    "as_node": "SearchRuntimeMiddleware.after_model",
+                },
+            )
+            self.require("seed", "v2.2.2 saves thread state", status == 200, str(result)[:600])
+        threads.append(thread)
+        return {
+            "threads": {t: self.conversation(install, t) for t in threads},
+            "workspace": tree_contents(install.home / "workspace"),
+            "env": install.env,
+        }
+
+    def conversation(self, install: Install, thread: str, token: str | None = None) -> object:
+        status, state = install.request("GET", f"/threads/{thread}/state", token=token)
+        if status != 200 or not isinstance(state, dict):
+            return {"status": status, "error": str(state)[:300]}
+        messages = (state.get("values") or {}).get("messages") or []
+        return {
+            "status": 200,
+            "checkpoint_id": (state.get("checkpoint") or {}).get("checkpoint_id")
+            or state.get("checkpoint_id"),
+            "messages": [[m.get("type"), m.get("content")] for m in messages],
+        }
+
+    def snapshot(self) -> None:
+        code, output = self.install.run(
+            "snapshot",
+            [
+                "bash",
+                str(SNAPSHOT_HELPER),
+                "snapshot",
+                str(self.install.root),
+                self.project,
+                str(self.install.root / "backups/pre-upgrade"),
+            ],
+        )
+        self.require("backup", "stopped install is archived", code == 0, output[-600:])
+
+    # Candidate
+
+    def upgrade(self, before: dict[str, object]) -> None:
+        install = self.install
+        old = self.report_dir / "old-files"
+        for name in UPGRADED_FILES:
+            (old / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(install.home / name, old / name)
+        shutil.copy2(install.launcher, old / "decepticon")
+        shutil.copy2(self.args.launcher, install.launcher)
+        for name in UPGRADED_FILES[:-1]:
+            shutil.copy2(REPO / name, install.home / name)
+        (install.home / ".version").write_text(self.args.tag + "\n")
+
+        migrate = [str(install.launcher), "migrate"]
+        code, output = install.answer_prompt("migrate-yes", migrate, b"y")
+        migrated = self.check(
+            "upgrade", "`decepticon migrate` keeps saved conversations", code == 0, output[-900:]
+        )
+        if not migrated:
+            # What an operator can still do: keep the old history where it is.
+            code, output = install.answer_prompt("migrate-no", migrate, b"n")
+            self.check(
+                "upgrade",
+                "`decepticon migrate` accepts 'No, start fresh' after the refusal",
+                code == 0,
+                output[-900:],
+            )
+        code, output = install.serve("new-serve")
+        started = self.check(
+            "upgrade", "candidate `serve` starts after `migrate`", code == 0, output[-1500:]
+        )
+        if not started and self.args.gateway_image_workaround:
+            subprocess.run(
+                [
+                    "docker",
+                    "tag",
+                    self.args.gateway_image_workaround,
+                    "decepticon-public-web:local",
+                ],
+                check=True,
+            )
+            code, output = install.serve("new-serve-with-workaround")
+            started = self.check(
+                "upgrade",
+                "candidate `serve` starts once decepticon-public-web:local is supplied by hand",
+                code == 0,
+                output[-1500:],
+            )
+        _, help_text = install.run("new-help", [str(install.launcher), "--help"])
+        _, old_help = install.run("old-help", [str(old / "decepticon"), "--help"])
+        removed = sorted(command_names(old_help) - command_names(help_text))
+        self.check(
+            "upgrade",
+            "every v2.2.2 launcher command still exists",
+            bool(command_names(old_help)) and not removed,
+            removed,
+        )
+        if started:
+            code, output = install.run("new-status", [str(install.launcher), "status"])
+            self.check("upgrade", "`decepticon status` succeeds", code == 0, output[-600:])
+        self.probe_candidate(before, started, migrated)
+        install.stop("new-stop")
+
+    def probe_candidate(self, before: dict[str, object], started: bool, migrated: bool) -> None:
+        install = self.install
+        env = install.env
+        changed = lost_env_keys(before["env"], env)
+        self.check("upgrade", ".env keeps every operator value", not changed, changed)
+        lost = lost_files(before["workspace"], install.home / "workspace")
+        self.check("upgrade", "workspace files and plan/roe.json are kept", not lost, lost)
+        if not started:
+            self.check("upgrade", "API on port 2024 is reachable", False, "stack did not start")
+            return
+        token = env.get("DECEPTICON_QUANTUM_API_TOKEN")
+        status, _ = install.request("GET", "/ok")
+        self.check("upgrade", "GET /ok answers", status == 200, status)
+        status, _ = install.request("POST", "/threads/search", {"limit": 10})
+        self.check(
+            "upgrade",
+            "a client that sends no token still reaches /threads/search",
+            status == 200,
+            status,
+        )
+        status, assistants = install.request(
+            "POST", "/assistants/search", {"limit": 100}, token=token
+        )
+        self.check("upgrade", "POST /assistants/search lists assistants", status == 200, status)
+        for thread, saved in before["threads"].items():
+            now = self.conversation(install, thread, token)
+            self.check(
+                "upgrade",
+                "saved conversation reads back with the same messages",
+                migrated and now.get("messages") == saved["messages"],
+                now,
+            )
+        status, thread = install.request(
+            "POST", "/threads", {"metadata": {"graph_id": "decepticon"}}, token=token
+        )
+        if not self.check("upgrade", "POST /threads creates a thread", status == 200, status):
+            return
+        self.candidate_thread = thread["thread_id"]
+        agent = next((a for a in assistants if a.get("graph_id") == "decepticon"), {})
+        status, result = install.request(
+            "POST",
+            f"/threads/{thread['thread_id']}/runs/wait",
+            {
+                "assistant_id": agent.get("assistant_id", "decepticon"),
+                "input": chat_input(),
+            },
+            token=token,
+        )
+        self.check(
+            "upgrade",
+            "a new chat run completes",
+            status == 200 and ANSWER in json.dumps(result),
+            f"{status} {str(result)[:600]}",
+        )
+
+    # Rollback
+
+    def verify_old(self, phase: str, install: Install, before: dict[str, object]) -> None:
+        code, output = install.serve(f"{phase}-serve")
+        if not self.check(phase, "v2.2.2 `serve` starts again", code == 0, output[-900:]):
+            return
+        for thread, saved in before["threads"].items():
+            now = self.conversation(install, thread)
+            self.check(phase, "saved conversation is identical", now == saved, [saved, now])
+        if self.candidate_thread:
+            status, _ = install.request("GET", f"/threads/{self.candidate_thread}/state")
+            self.check(
+                phase,
+                "a conversation started on the candidate survives the rollback",
+                status == 200,
+                status,
+            )
+        status, _ = install.request("POST", "/threads", {"metadata": {"graph_id": "decepticon"}})
+        self.check(phase, "v2.2.2 accepts new writes", status == 200, status)
+        lost = lost_files(before["workspace"], install.home / "workspace")
+        self.check(phase, "workspace files are kept", not lost, lost)
+        install.stop(f"{phase}-stop")
+
+    def rollback_in_place(self, before: dict[str, object]) -> None:
+        old = self.report_dir / "old-files"
+        for name in UPGRADED_FILES:
+            shutil.copy2(old / name, self.install.home / name)
+        shutil.copy2(old / "decepticon", self.install.launcher)
+        changed = lost_env_keys(before["env"], self.install.env)
+        self.check("rollback-in-place", ".env keeps every operator value", not changed, changed)
+        self.verify_old("rollback-in-place", self.install, before)
+
+    def rollback_from_backup(self, before: dict[str, object]) -> None:
+        code, output = self.install.run(
+            "restore",
+            [
+                "bash",
+                str(SNAPSHOT_HELPER),
+                "restore",
+                str(self.install.root / "backups/pre-upgrade"),
+                str(self.restored.root),
+                self.restored_project,
+                str(self.args.port_base + 1000),
+            ],
+        )
+        if self.check(
+            "rollback-from-backup", "backup restores into a fresh root", code == 0, output[-900:]
+        ):
+            self.verify_old("rollback-from-backup", self.restored, before)
+
+    def cleanup(self) -> None:
+        for project in (self.project, self.restored_project):
+            label = f"label=com.docker.compose.project={project}"
+            for list_args, remove_args in (
+                (["ps", "-aq"], ["rm", "-f"]),
+                (["volume", "ls", "-q"], ["volume", "rm"]),
+                (["network", "ls", "-q"], ["network", "rm"]),
+            ):
+                ids = subprocess.check_output(
+                    ["docker", *list_args, "--filter", label], text=True
+                ).split()
+                if ids:
+                    subprocess.run(["docker", *remove_args, *ids], stdout=subprocess.DEVNULL)
+
+    def run(self) -> int:
+        gateway = subprocess.check_output(
+            [
+                "docker",
+                "network",
+                "inspect",
+                "bridge",
+                "--format",
+                "{{(index .IPAM.Config 0).Gateway}}",
+            ],
+            text=True,
+        ).strip()
+        stub = ThreadingHTTPServer((gateway, self.args.stub_port), Stub)
+        threading.Thread(target=stub.serve_forever, daemon=True).start()
+        try:
+            self.install_old()
+            before = self.seed()
+            self.install.stop("old-stop")
+            if self.args.restart_before_upgrade:
+                code, _ = self.install.serve("old-serve-again")
+                self.require("seed", "v2.2.2 restarts", code == 0)
+                before["threads"] = {
+                    t: self.conversation(self.install, t) for t in before["threads"]
+                }
+                self.install.stop("old-stop-again")
+            before["env"] = self.install.env
+            self.snapshot()
+            self.upgrade(before)
+            self.rollback_in_place(before)
+            self.rollback_from_backup(before)
+        except (RuntimeError, subprocess.SubprocessError, OSError) as error:
+            self.check("harness", "run completed", False, repr(error))
+        finally:
+            for install in (self.install, self.restored):
+                if install.launcher.exists() and (install.home / ".env").exists():
+                    install.stop("final-stop")
+            if not self.args.keep:
+                self.cleanup()
+            stub.shutdown()
+            report = {
+                "dataset": self.args.dataset,
+                "restart_before_upgrade": self.args.restart_before_upgrade,
+                "candidate_tag": self.args.tag,
+                "root": str(self.install.root),
+                "checks": self.checks,
+            }
+            (self.report_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        failed = [c for c in self.checks if not c["passed"]]
+        print(f"{len(self.checks) - len(failed)} passed, {len(failed)} failed")
+        return 1 if failed else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--launcher", required=True, help="candidate launcher binary")
+    parser.add_argument("--tag", required=True, help="candidate image tag present locally")
+    parser.add_argument("--report-dir", required=True)
+    parser.add_argument("--dataset", choices=("conversation", "state-only"), default="conversation")
+    parser.add_argument("--restart-before-upgrade", action="store_true")
+    parser.add_argument("--port-base", type=int, default=31000)
+    parser.add_argument("--stub-port", type=int, default=18099)
+    parser.add_argument(
+        "--gateway-image-workaround",
+        help="local image to tag as decepticon-public-web:local if the candidate cannot start",
+    )
+    parser.add_argument("--keep", action="store_true", help="keep containers and volumes")
+    return Proof(parser.parse_args()).run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
