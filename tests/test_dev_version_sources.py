@@ -10,6 +10,7 @@ Release builds stamp the exact git tag over the dev fields.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import tomllib
@@ -94,3 +95,14 @@ def test_gateway_schema_allows_dev_version() -> None:
     pattern = schema["properties"]["client"]["properties"]["decepticon_version"]["pattern"]
     assert re.fullmatch(pattern, DEV)
     assert re.fullmatch(pattern, BASE)
+
+
+def test_quantum_work_graph_inventory_covers_version_files() -> None:
+    """Cargo version bumps must refresh the build.rs inventory digests."""
+    inventory = json.loads(
+        (ROOT / "runtime/quantum-agent/assets/work_graph_inventory.json").read_text()
+    )
+    entries = {entry["path"]: entry["sha256"] for entry in inventory["groups"]["quantum_api"]}
+    for name in ("Cargo.toml", "Cargo.lock"):
+        digest = hashlib.sha256((ROOT / "runtime/quantum-agent" / name).read_bytes()).hexdigest()
+        assert entries[name] == digest, f"refresh work graph inventory digest for {name}"
