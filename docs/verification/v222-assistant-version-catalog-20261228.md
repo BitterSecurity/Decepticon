@@ -43,6 +43,9 @@ reported rank is explicitly **unfiltered**. V2 `set_latest` updates config,
 metadata, version, name, description and timestamp, but leaves graph ID and
 context; Quantum's current method also changes graph ID. Thus this catalog
 does not establish target API parity or make duplicate rows safe to insert.
+`old_api_set_latest_first_match` names the unfiltered source row that would
+be chosen **after** current-assistant lookup and authorization succeed; it is
+not an authorization result or a guarantee that the request can run.
 An orphan version row remains in the catalog with a null API rank and false
 first-match marker: the published v2.2.2 `get_versions` and `set_latest`
 implementations first look up a current assistant and return 404 if absent.
