@@ -42,6 +42,40 @@ volumes. Temporary Go probe test files were removed after the actual function
 calls; the retained M and O logs contain their exit results. Sensitive `.env`
 values and raw database rows are not included here.
 
+## Rebased #2084 paired-image replay (2026-12-28)
+
+After #2086 merged to main `30c70fdff`, #2084 was rebased to
+`8e7d3b1c73699dd7dc0b15345eff7ec35b6880a6`. Its Dockerfile, Rust runtime,
+Python migrator, and packaged skills Git trees exactly match those at the
+locally built #2086 source `aa91f1c9f`. The reused local image ID is
+`sha256:39dd45fe807576f1a4b042ec9e06c64ab2a4ff8b504070d4b38b42944f3a8896`;
+it was tagged only locally as `ghcr.io/bittersecurity/decepticon-quantum-agent:ack-8e7d3b1c7`.
+The exact rebased launcher built with that diagnostic version has SHA-256
+`544efc8849fafb1a9088dd80461956d57a2b713d9bc8f11929d3db29f11891d5`.
+This pairs local source and image inputs, not an immutable published RC.
+
+Six new disposable restores from the verified one-start archive used private
+`dcrollbackack*28` projects and volumes. Docker's default address pools were
+exhausted; after comparing existing Docker subnets and host routes, a single
+temporary network `dcrollbackack2084_replay` used `10.248.0.0/24`. Only these
+clones' Compose override files referenced that external network. The archived
+source and other projects were not edited.
+
+| Replay | Exact-source observation |
+| --- | --- |
+| H/J | Initial Yes committed 3 threads, 4 checkpoints, 16 blobs and 1 receipt, then exited 1 at `.migrations-*.tmp: permission denied`. The new lock file had been created before making home mode 0500. Ack stayed `{}` and all seven source hashes matched. After restoring home mode 0700, No exited 1 on existing target tables with ack unchanged. Yes exited 0 after verification, wrote Migrated and kept the normalized data-only target dump SHA `799fa4f2cb1ca498ca0e98b5051fb885f375cead1566ca319e8b4c2845d14a75` and source SHA7 unchanged; counts remained 3/4/16/1. |
+| L | Precreated empty Quantum DB, No exited 0 and recorded Declined; target DB remained present. |
+| M | Marker-negative Quantum DB with one `preserved_sentinel=59` table, No exited 1, ack remained `{}`, sentinel stayed 59. |
+| N | Absent Quantum DB, No exited 0 and recorded Declined; DB remained absent. |
+| O | Absent DB, No exited 0; after a new DB/table was created on the same storage, a live Go call to `RequirePythonCheckpointDecision` passed and sentinel 61 was readable. This measures the launcher gate, not a Quantum app startup. |
+| Q | First real launcher held the Yes prompt and lock. Second `migrate` and `start` both exited 1 at the lock, ack stayed `{}`, and no service was running at the barrier. First Yes exited 0; target counts were 3/4/16/1 and source SHA7 still matched. |
+
+The seven source file hashes matched the baseline in all six clones. Raw PTY
+logs, ack checks, normalized target dumps and source manifests are retained as
+`2084-*` in `/tmp/decepticon-ack-retry-20261228/`. These synthetic Linux
+checks do not qualify a real user installation, Windows or macOS storage,
+physical power loss, old Work pin, optional stores, or full v3 rollback.
+
 ## Stopped custom PostgreSQL storage
 
 The first #2084 draft refused a stopped user Compose override before invoking
