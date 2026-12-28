@@ -1181,7 +1181,7 @@ fn read_intent(target: &TargetDb) -> io::Result<Option<MigrationIntent>> {
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let (mut client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+        let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
             .await.map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
         let exists: bool = client.query_one("SELECT to_regclass('public.decepticon_python_migration_intent') IS NOT NULL", &[])
@@ -3744,10 +3744,9 @@ mod tests {
     use super::{
         DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
         V2_2_2_DEFAULT_GRAPH_IDS, assistant_version_catalog, bridge_checkpoint_id, catalog_row,
-        decode_assistants, hex, jsonable, pickle_int, preserves_source_version_order,
-        read_intent, read_receipt, require_empty_target, require_jsonb_assistant,
-        source_manifest_sha256, unpickle, v2_2_2_default_assistant_id, verify_intent,
-        write_intent, write_receipt,
+        decode_assistants, hex, jsonable, pickle_int, preserves_source_version_order, read_intent,
+        read_receipt, require_empty_target, require_jsonb_assistant, source_manifest_sha256,
+        unpickle, v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
@@ -3807,14 +3806,16 @@ mod tests {
 
         let mut wrong_operation = pending.clone();
         wrong_operation.operation_id = "f".repeat(32);
-        assert!(write_receipt(&target, &wrong_operation).is_err());
+        assert!(write_receipt(&target, &wrong_operation, &[]).is_err());
         assert!(!read_intent(&target).unwrap().unwrap().completed);
         assert!(read_receipt(&target).is_err());
 
-        write_receipt(&target, &pending).unwrap();
+        write_receipt(&target, &pending, &[]).unwrap();
         let completed = read_intent(&target).unwrap().unwrap();
         assert!(completed.completed);
-        assert_eq!(read_receipt(&target).unwrap(), files);
+        let receipt = read_receipt(&target).unwrap();
+        assert_eq!(receipt.files, files);
+        assert_eq!(receipt.assistant_baseline, Some(serde_json::json!([])));
         verify_intent(&target, &files, &completed).unwrap();
         let mut altered = files.clone();
         altered[0].bytes += 1;

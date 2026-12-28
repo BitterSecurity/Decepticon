@@ -111,3 +111,33 @@ run, store/vector/retry and complete upgrade/rollback paths. The later #2090
 intent changes, including its target schema/search-path preflight, must be
 integrated and retested on the exact merged image
 before any RC qualification.
+
+## Rebased #2099 measurement, 2026-12-29 KST
+
+The isolated branch was rebased onto main `64b1e9af`, including #2090 target
+intent and #2095 store preflight. The published-v2.2.2 two-restart source
+was copied into a disposable directory. All seven SHA-256 values were unchanged
+after migration. On a fresh PostgreSQL 16 target, `migrate` and a separate
+`verify` each exited 0. Independent catalog-to-SQL comparison matched every
+current assistant payload hash (21/21) and version payload hash, ID, version,
+and absolute source ordinal (43/43). The receipt held seven source hashes and
+21 assistant baselines; the target intent was completed. The pinned Quantum API
+returned three duplicate version-1 rows in source order and selected the first
+match on a disposable target clone.
+
+Seven synthetic sources with an unknown ops collection, orphan version,
+nonempty cron, run, store, vector, and retry each exited 1 before target DDL;
+each fresh target kept zero public tables and each source kept its seven file
+hashes. The pending-intent/wrong-receipt/completion transaction test and
+focused Clippy `-D warnings` also passed. A cloned PostgreSQL target is **not**
+a receipt recovery test: #2090 binds the intent to the original database
+identity, and `verify` refused the clone with `migration target identity differs
+from intent`.
+
+**Blocked integrity finding:** On a fresh same-identity target, direct SQL
+deletion of one imported assistant cascaded current/version counts from 21/43
+to 20/40. The current helper's `verify` still exited 0 with `migration receipt
+verified`. The baseline only proves import-time readback and unchanged source;
+it does not prove current live state or deletion provenance. #2099 cannot be
+marked ready while this false success remains. A fail-closed live-state check
+or authenticated provenance is required before merging. #2034 remains open.
