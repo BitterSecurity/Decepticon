@@ -208,10 +208,7 @@ impl TelemetrySink {
         if let Some(tool) = finding.tool.filter(|value| !value.is_empty()) {
             payload.insert("tool".into(), json!(tool));
         }
-        if let Some(finding_ref) = finding
-            .finding_ref
-            .filter(|value| !value.trim().is_empty())
-        {
+        if let Some(finding_ref) = finding.finding_ref.filter(|value| !value.trim().is_empty()) {
             let mut hasher = Sha256::new();
             hasher.update(self.config.install_id.as_bytes());
             hasher.update([0]);

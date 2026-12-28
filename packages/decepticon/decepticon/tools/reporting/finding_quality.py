@@ -231,7 +231,9 @@ def build_finding_quality_tool(backend: Any, telemetry_sink: Any = None) -> Base
             return evidence.error is None and evidence.file_data is not None
 
         errors, metadata = _check_finding_content(
-            path, result.file_data["content"], evidence_exists=exists
+            path,
+            result.file_data["content"],
+            evidence_exists=exists,
         )
         if not errors and metadata is not None:
             _emit_finding_telemetry(metadata, telemetry_sink)
