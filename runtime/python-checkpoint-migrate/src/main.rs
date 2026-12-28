@@ -1234,7 +1234,11 @@ fn verify_intent(
     })
 }
 
-fn write_receipt(target: &TargetDb, intent: &MigrationIntent, items: &[DecodedItem]) -> io::Result<()> {
+fn write_receipt(
+    target: &TargetDb,
+    intent: &MigrationIntent,
+    items: &[DecodedItem],
+) -> io::Result<()> {
     let body = serde_json::to_value(&intent.source_files).map_err(io::Error::other)?;
     if intent.completed || intent.source_sha256 != source_manifest_sha256(&intent.source_files)? {
         return Err(io::Error::other(
@@ -3949,9 +3953,10 @@ mod tests {
     use super::public_tables;
     use super::{
         HashableValue, OPS, PickleValue, SourceFile, V2_2_2_DEFAULT_GRAPH_IDS,
-        assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, jsonable, pickle_int,
-        decode_store_items, read_intent, read_receipt, require_empty_target, source_manifest_sha256, unpickle,
-        v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, decode_store_items, hex,
+        jsonable, pickle_int, read_intent, read_receipt, require_empty_target,
+        source_manifest_sha256, unpickle, v2_2_2_default_assistant_id, verify_intent, write_intent,
+        write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
@@ -4016,7 +4021,10 @@ mod tests {
         assert!(write_receipt(&target, &wrong_operation, &items).is_err());
         assert!(!read_intent(&target).unwrap().unwrap().completed);
         assert!(read_receipt(&target).is_err());
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
         rt.block_on(async {
             let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls).await.unwrap();
             tokio::spawn(async move { let _ = connection.await; });
@@ -4029,8 +4037,12 @@ mod tests {
         assert_eq!(read_receipt(&target).unwrap(), files);
         verify_intent(&target, &files, &completed).unwrap();
         rt.block_on(async {
-            let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls).await.unwrap();
-            tokio::spawn(async move { let _ = connection.await; });
+            let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+                .await
+                .unwrap();
+            tokio::spawn(async move {
+                let _ = connection.await;
+            });
             super::verify_imported_items(&client, &items).await.unwrap();
         });
         let mut altered = files.clone();

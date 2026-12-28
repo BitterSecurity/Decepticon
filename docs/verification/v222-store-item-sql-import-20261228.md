@@ -150,3 +150,17 @@ The source hashes stayed the same. Changing the imported baseline JSON made
 This local check covers the rebased transaction and source-built CLI. It does
 not establish an installed release migration, real user volume recovery,
 post-start mutation provenance, or complete rollback.
+
+### Hosted formatting correction
+
+The first rebased head `7c11add5` failed the hosted Rust job at **Check
+migration helper formatting**. Its Quantum workspace formatting, check, test,
+and lint stages had passed; helper check/test/lint did not run after the format
+failure. The local formatting command had covered only the Quantum workspace,
+so the earlier formatting claim above did not cover this helper.
+
+After applying `cargo +1.100 fmt` to the helper manifest, the exact helper
+`fmt --all --check`, `check --locked --all-targets`, `test --locked
+--all-targets` (14 unit and 9 integration passed; 6 disposable tests ignored),
+and `clippy --locked --all-targets -- -D warnings` all passed locally. The
+format-only correction does not change the measured migration behavior.
