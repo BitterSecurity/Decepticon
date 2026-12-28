@@ -266,4 +266,61 @@ volumes:
 	if err := conn.QueryRow(ctx, "SELECT id FROM bind_sentinel").Scan(&sentinel); err != nil || sentinel != 59 {
 		t.Fatalf("configured bind data was not preserved: sentinel=%d err=%v", sentinel, err)
 	}
+	cluster, database, storage, err := probeCheckpointTargetIdentityLive(c)
+	if err != nil {
+		t.Fatalf("inspect configured bind identity: %v", err)
+	}
+	c.acks = map[string]string{
+		PythonCheckpointDeclinedID:                           "acked",
+		declinedTargetBindingKey(cluster, database, storage): "acked",
+	}
+	composeRun("stop", "postgres")
+	if exists, err := inspectDeclinedCheckpointTarget(c); err != nil || exists {
+		t.Fatalf("stopped matching bind must safely restart and accept prior decline: marker=%v err=%v", exists, err)
+	}
+	conn.Close(ctx)
+	conn, err = pgx.Connect(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if err := conn.QueryRow(ctx, "SELECT id FROM bind_sentinel").Scan(&sentinel); err != nil || sentinel != 59 {
+		t.Fatalf("configured bind data changed after decline gate: sentinel=%d err=%v", sentinel, err)
+	}
+	conn.Close(ctx)
+	composeRun("down")
+	if err := os.WriteFile(override, []byte(externalOverride), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensurePostgres(c); err != nil {
+		t.Fatalf("fresh configured external volume did not start: %v", err)
+	}
+	conn, err = pgx.Connect(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, "CREATE TABLE external_sentinel (id integer PRIMARY KEY); INSERT INTO external_sentinel VALUES (61)"); err != nil {
+		t.Fatal(err)
+	}
+	conn.Close(ctx)
+	cluster, database, storage, err = probeCheckpointTargetIdentityLive(c)
+	if err != nil {
+		t.Fatalf("inspect configured external volume identity: %v", err)
+	}
+	c.acks = map[string]string{
+		PythonCheckpointDeclinedID:                           "acked",
+		declinedTargetBindingKey(cluster, database, storage): "acked",
+	}
+	composeRun("stop", "postgres")
+	if exists, err := inspectDeclinedCheckpointTarget(c); err != nil || exists {
+		t.Fatalf("stopped matching external volume must safely restart and accept prior decline: marker=%v err=%v", exists, err)
+	}
+	conn, err = pgx.Connect(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if err := conn.QueryRow(ctx, "SELECT id FROM external_sentinel").Scan(&sentinel); err != nil || sentinel != 61 {
+		t.Fatalf("configured external volume data changed after decline gate: sentinel=%d err=%v", sentinel, err)
+	}
 }

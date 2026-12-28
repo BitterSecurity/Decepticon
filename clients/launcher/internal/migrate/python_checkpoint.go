@@ -312,15 +312,6 @@ func probeCheckpointTargetIdentityLive(c *Ctx) (string, string, string, error) {
 }
 
 func probeCheckpointMigrationMarkerLive(c *Ctx) (bool, error) {
-	if override, ok := infracontrol.UserComposeOverrideFile(filepath.Join(c.Home, "docker-compose.yml")); ok {
-		adminURI, _, err := quantumURIs(c)
-		if err != nil {
-			return false, err
-		}
-		if !postgresReady(adminURI) {
-			return false, fmt.Errorf("cannot inspect Quantum migration marker while user Compose override %s is stopped; start the configured Postgres service and retry", override)
-		}
-	}
 	if err := ensurePostgres(c); err != nil {
 		return false, fmt.Errorf("cannot inspect Quantum migration marker: %w", err)
 	}
@@ -353,17 +344,49 @@ func hasExistingPostgresStateLive(c *Ctx) (bool, error) {
 	if postgresReady(adminURI) {
 		return true, nil
 	}
-	if override, ok := infracontrol.UserComposeOverrideFile(filepath.Join(c.Home, "docker-compose.yml")); ok {
-		return false, fmt.Errorf("cannot infer Quantum target absence while user Compose override %s is stopped; start the configured Postgres service and retry", override)
-	}
 	if strings.TrimSpace(os.Getenv("COMPOSE_FILE")) != "" {
 		return false, fmt.Errorf("cannot infer Quantum target absence with COMPOSE_FILE override; start the configured Postgres service and retry")
 	}
 	engine := containerEngine()
 	if engine == "" {
+		if _, ok := infracontrol.UserComposeOverrideFile(filepath.Join(c.Home, "docker-compose.yml")); ok {
+			return false, fmt.Errorf("cannot inspect configured Postgres storage without a container runtime")
+		}
 		return false, nil
 	}
+	composeFile := filepath.Join(c.Home, "docker-compose.yml")
+	if _, ok := infracontrol.UserComposeOverrideFile(composeFile); ok {
+		storage, err := postgresComposeStorage(c, engine, composeFile)
+		if err != nil {
+			return false, err
+		}
+		ps := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "ps", "-a", "-q", "postgres")...)
+		ps.Dir = c.Home
+		out, err := ps.Output()
+		if err != nil {
+			return false, fmt.Errorf("inspect configured Postgres container: %w", err)
+		}
+		ids := strings.Fields(string(out))
+		if len(ids) > 1 {
+			return false, fmt.Errorf("multiple configured Postgres containers; review storage before starting")
+		}
+		if len(ids) == 1 {
+			return true, nil
+		}
+		if storage.Kind == "bind" {
+			entries, err := os.ReadDir(storage.Source)
+			if err != nil {
+				return false, fmt.Errorf("inspect configured Postgres bind storage: %w", err)
+			}
+			return len(entries) != 0, nil
+		}
+		return postgresVolumeExists(engine, storage.Name)
+	}
 	volume := infracontrol.ComposeProjectName() + "_postgres_data"
+	return postgresVolumeExists(engine, volume)
+}
+
+func postgresVolumeExists(engine, volume string) (bool, error) {
 	out, err := exec.Command(engine, "volume", "ls", "--filter", "name="+volume, "--format", "{{.Name}}").CombinedOutput()
 	if err != nil {
 		return false, fmt.Errorf("inspect existing Postgres volume: %w: %s", err, strings.TrimSpace(string(out)))
