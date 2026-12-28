@@ -29,7 +29,7 @@ func TestLMStudioContainerRouteBlocksUnreachableModelBeforeEngagement(t *testing
 		return []byte("unreachable\n"), nil
 	}
 	err := verifyLMStudioContainerRoute(context.Background(), env, probe)
-	if err == nil || !strings.Contains(err.Error(), "LiteLLM container") || !strings.Contains(err.Error(), "Serve on Local Network") {
+	if err == nil || !strings.Contains(err.Error(), "LiteLLM container") || !strings.Contains(err.Error(), "Serve on Local Network") || !strings.Contains(err.Error(), "API token") {
 		t.Fatalf("expected container-reachability guidance, got %v", err)
 	}
 	if called != 1 {
@@ -42,6 +42,18 @@ func TestLMStudioContainerRouteBlocksUnreachableModelBeforeEngagement(t *testing
 		if (err == nil) != (status == "ready") {
 			t.Fatalf("status %s: got %v", status, err)
 		}
+	}
+	checks := 0
+	probe = func(context.Context, string, ...string) ([]byte, error) {
+		checks++
+		if checks == 1 {
+			return []byte("ready\n"), nil
+		}
+		return []byte("route_missing\n"), nil
+	}
+	if err := verifyLMStudioContainerRoute(context.Background(), env, probe); err == nil ||
+		!strings.Contains(err.Error(), "LiteLLM has no route") {
+		t.Fatalf("upstream-only success must not pass without a proxy route, got %v", err)
 	}
 	probe = func(context.Context, string, ...string) ([]byte, error) {
 		return nil, errors.New("compose exec failed")
@@ -59,6 +71,22 @@ func TestLMStudioContainerRouteSkippedWithoutSelection(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLMStudioContainerRouteOnlyBlocksPrimary(t *testing.T) {
+	env := map[string]string{
+		"LMSTUDIO_API_BASE": "http://host.docker.internal:1234/v1",
+		"LMSTUDIO_MODEL":    "fixture-model",
+		"ANTHROPIC_API_KEY": "sk-ant-" + strings.Repeat("a", 32),
+	}
+	env["DECEPTICON_AUTH_PRIORITY"] = "anthropic_api,lmstudio_local"
+	if lmStudioIsPrimary(env) {
+		t.Fatal("working cloud primary must not be blocked by an unavailable local fallback")
+	}
+	env["DECEPTICON_AUTH_PRIORITY"] = "lmstudio_local,anthropic_api"
+	if !lmStudioIsPrimary(env) {
+		t.Fatal("LM Studio primary must be blocked when it is unavailable")
 	}
 }
 
@@ -99,6 +127,9 @@ func TestLMStudioContainerRouteBridgeQualification(t *testing.T) {
 			probe := func(ctx context.Context, service string, command ...string) ([]byte, error) {
 				if service != "litellm" {
 					t.Fatalf("wrong service %s", service)
+				}
+				if command[2] == lmStudioProxyRouteProbe {
+					return []byte("ready\n"), nil // this case qualifies the bridge path only
 				}
 				args := []string{
 					"run", "--rm", "--network", "bridge", "--add-host", "host.docker.internal:host-gateway",

@@ -550,7 +550,10 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	}
 	if desktopRuntime == nil {
 		if err := verifyLMStudioContainerRoute(cmd.Context(), env, c.ExecCapture); err != nil {
-			return err
+			if lmStudioIsPrimary(env) {
+				return err
+			}
+			ui.Warning("LM Studio fallback is unavailable: " + err.Error())
 		}
 	}
 	// Keep the selected history stable until the configured services are ready.

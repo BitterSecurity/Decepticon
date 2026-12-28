@@ -30,6 +30,18 @@ except Exception:
     print("unreachable")
 `
 
+const lmStudioProxyRouteProbe = `import json, os, urllib.request
+model = os.environ.get("LMSTUDIO_MODEL", "qwen2.5-coder-7b-instruct").removeprefix("lm_studio/")
+request = urllib.request.Request("http://127.0.0.1:4000/v1/models", headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]})
+try:
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=2) as response:
+        entries = json.load(response).get("data", [])
+    routes = [entry.get("id") for entry in entries if isinstance(entry, dict)]
+    print("ready" if "lm_studio/" + model in routes else "route_missing")
+except Exception:
+    print("proxy_unreachable")
+`
+
 func verifyLMStudioContainerRoute(
 	ctx context.Context,
 	env map[string]string,
@@ -59,14 +71,41 @@ func verifyLMStudioContainerRoute(
 	}
 	switch strings.TrimSpace(string(out)) {
 	case "ready":
-		return nil
+		// A reachable upstream is insufficient when the proxy did not
+		// register lm_studio/<model> from the selected .env settings.
+		routes, routeErr := execCapture(probeCtx, "litellm", "python", "-c", lmStudioProxyRouteProbe)
+		if routeErr != nil {
+			return fmt.Errorf("cannot inspect the LM Studio route in the LiteLLM container: %w", routeErr)
+		}
+		switch strings.TrimSpace(string(routes)) {
+		case "ready":
+			return nil
+		case "route_missing":
+			return fmt.Errorf("LiteLLM has no route for LMSTUDIO_MODEL; check LMSTUDIO_API_BASE, LMSTUDIO_MODEL, and LMSTUDIO_API_KEY in .env, then restart")
+		default:
+			return fmt.Errorf("could not read LM Studio routes from the LiteLLM proxy")
+		}
 	case "no_models":
 		return fmt.Errorf("LM Studio answered inside the LiteLLM container but listed no models; load a model in LM Studio, then retry")
 	case "model_missing":
 		return fmt.Errorf("LM Studio did not list the configured LMSTUDIO_MODEL inside the LiteLLM container; select an available model with 'decepticon onboard --reset', then retry")
 	case "unreachable":
-		return fmt.Errorf("LM Studio is not reachable from the LiteLLM container; check LMSTUDIO_API_BASE and enable 'Serve on Local Network' in LM Studio when using host.docker.internal, then retry")
+		return fmt.Errorf("LM Studio is not reachable from the LiteLLM container; check LMSTUDIO_API_BASE and the server bind. If 'Serve on Local Network' is needed, require an LM Studio API token and set LMSTUDIO_API_KEY in .env, then retry")
 	default:
 		return fmt.Errorf("LM Studio model probe inside the LiteLLM container returned an unrecognized result")
 	}
+}
+
+func lmStudioIsPrimary(env map[string]string) bool {
+	if priority := strings.TrimSpace(env["DECEPTICON_AUTH_PRIORITY"]); priority != "" {
+		for _, method := range strings.Split(priority, ",") {
+			method = strings.TrimSpace(method)
+			if config.ProviderProblem(env, "", method) == "" {
+				return method == methodLMStudioLocal
+			}
+		}
+		return false
+	}
+	usable := config.UsableProviders(env, "")
+	return len(usable) == 1 && usable[0] == methodLMStudioLocal
 }
