@@ -133,8 +133,8 @@ pending and the receipt absent. Retrying the packaged helper exited 1 with
 `target database already has tables; migrate only into an empty database`.
 The public table list and intent row were identical before and after retry;
 all seven source hashes were unchanged. The test-owned containers were removed.
-The synthetic source and compact receipt remain under
-`/tmp/dc-intent-pkg-tevc20fs` for audit. A separate packaged-helper run used
+The synthetic source and compact receipt were kept temporarily under
+`/tmp/dc-intent-pkg-tevc20fs` and later cleaned. A separate packaged-helper run used
 `postgres:17-alpine` image
 `sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`
 with the default Compose role/database names (`decepticon` and
@@ -186,8 +186,8 @@ commit. The helper container exited 137; after the PostgreSQL client drained,
 the target retained pending intent plus `lgs_migrations` and no receipt.
 Retry exited 1 on the nonempty target. Table names, intent row and all seven
 source hashes matched before and after retry. The test-owned containers were
-removed; the read-only source clone and receipt remain under
-`/tmp/dc-intent-pkg-v62sl54m`. Existing external installations with a custom
+removed; the read-only source clone and receipt were kept temporarily under
+`/tmp/dc-intent-pkg-v62sl54m` and later cleaned. Existing external installations with a custom
 path must be reviewed; this unit does not relocate their data.
 
 After unrelated install-guide PR #2111 merged, this branch was rebased onto
@@ -220,8 +220,8 @@ existing tables; Yes retry exited 1 because the intent was incomplete and
 required preservation of the original and partial target. The target marker
 state and all seven original source hashes were unchanged after both retries.
 The test-owned container, network and four volumes were removed after a final
-read-only capture; compact evidence and source SHA-256 manifests remain at
-`/tmp/decepticon-intent-launcher-2090-receipt/`. This measured one installed
+read-only capture; compact evidence and source SHA-256 manifests were kept at
+`/tmp/decepticon-intent-launcher-2090-receipt/` and later cleaned. This measured one installed
 launcher-to-image choice/restart path with a diagnostic version, not a
 downloaded release candidate or a host power cut.
 
@@ -230,3 +230,57 @@ other installed launcher recovery stages have not been measured. A past helper's
 marker-negative partial target remains ambiguous
 and must be preserved for manual review. The intent does not prove source
 quiescence, external target writer exclusion, or full installation rollback.
+
+## Requalification after version and telemetry changes on main
+
+Unrelated PR #2101 changed the Quantum image Dockerfile and runtime Cargo inputs,
+so the previous image is not evidence for the rebased branch. This branch was
+rebased onto `main` `07b2fa689be8b2578caf5533ab03fbccb828bf46` at
+`9fff0df8fa0494c5dfa0446f018c830ece03d611`. The migrator source patch
+against the respective base remained byte-identical, SHA-256
+`c71194866703095695503fe989a9beffc79540596736e080546e3bc46430b0d9`.
+The new shared-slot Docker build exited 0 and produced
+`decepticon-quantum-agent:pr2090-2101`, image ID
+`sha256:3285a1241c2e2290526e2adf6d7ce1209e7327694f145d5ad744caa0a12cd66c`.
+Its embedded `DECEPTICON_VERSION` is `2.2.2-dev`.
+
+The previous temporary fixture had been cleaned, so these tests used a new
+isolated seven-file source serialized by the cached published v2.2.2 LangGraph
+image's Python writer. Its archive SHA-256 is
+`4a29a56bddb8ab96252cfbb93840236496c23f2046bec48dba00ae76c2d5e243`;
+the source and individual file hashes are retained at
+`/home/catow/.local/state/storage-maintenance/2090-2101-replay-20261228`.
+No existing installation volume or source was used. Against disposable
+PostgreSQL 17 with the Compose role/database names, the exact image's packaged
+`migrate` and `verify` exited 0/0, the intent was complete, and all seven source
+hashes were unchanged. A later `verify` with `search_path=custom,public` exited
+1. In a second PostgreSQL 17 database that already had
+`custom.sentinel(73)`, the custom-first path made `migrate` exit 1 before any
+target DDL; the table list remained only that sentinel, its value remained 73,
+and source hashes were unchanged.
+
+A third disposable PostgreSQL 16 run paused the first runtime DDL after intent
+commit. The packaged helper exited 137 when stopped. The target then held the
+pending intent and `lgs_migrations` only, without a receipt. Retry exited 1;
+the two table names and intent row matched before and after, and the seven
+source hashes remained unchanged. The test-owned containers were removed.
+These are packaged helper and one controlled process-kill measurements, not a
+downloaded release candidate or full rollback qualification.
+
+The same exact image was paired with a source-built diagnostic launcher from
+this branch's launcher tree, version `intent-2101`, binary SHA-256
+`a80a485f5ffc9b94b96a3d271df9f4978eb7a93260f604d90b51f71b122c98c7`.
+The new synthetic Compose project `dcrollbackintent2101a` started only its
+PostgreSQL service. Its seven-file source was mounted read-only. During the
+first `decepticon migrate` Yes, a test-owned DDL pause let the helper commit
+the intent before it was killed: helper exit 137 and launcher exit 1. Restarting
+the same PostgreSQL volume retained one public table, the pending intent, with
+no receipt. The acknowledgment file was still `{}`. Launcher No retry exited
+1 on existing target tables; Yes retry exited 1 on the incomplete intent and
+instructed preservation of both stores. Target table/intent state and all seven
+source file hashes matched before and after the retries. The compact fixture,
+launcher, logs and hashes remain under the storage-maintenance path above.
+The test-owned container and network were removed; PostgreSQL volume
+`dcrollbackintent2101a_postgres_data` is retained temporarily for review.
+This verifies one installed launcher choice/restart path for the source-built
+diagnostic pair. It is not a published installer or an actual power cut.
