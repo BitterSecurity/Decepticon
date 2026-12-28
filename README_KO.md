@@ -87,46 +87,25 @@
 
 ## 설치
 
-아래 명령은 현재 공개된 OSS 버전을 설치합니다. 런처가 Docker Compose로
-로컬 서비스를 시작하고 터미널 CLI를 엽니다.
+**필수:** Compose v2를 포함한 [Docker](https://docs.docker.com/get-docker/) 실행 중이어야 합니다.
 
-**사전 요구사항**: [Docker](https://docs.docker.com/get-docker/) 와 Docker Compose v2.
-
-**macOS / Linux / WSL2**
-
-설치 스크립트를 내려받아 읽은 뒤, 확인한 파일을 실행합니다:
+**macOS, Linux, WSL2**
 
 ```bash
-curl -fsSL https://decepticon.red/install -o /tmp/decepticon-install.sh
-less /tmp/decepticon-install.sh
-bash /tmp/decepticon-install.sh
-decepticon onboard   # 대화형 설정 위자드 (프로바이더, API 키, 모델 프로필)
-decepticon           # 코어 서비스와 터미널 CLI 실행
-```
-
-`curl -fsSL https://decepticon.red/install | bash`는 검토 없이 원격 스크립트를 실행합니다. 그 주소를 신뢰할 때만 사용하세요.
-
-**Windows (PowerShell)**
-
-설치 스크립트를 파일로 내려받고 실행 전에 내용을 확인합니다:
-
-```powershell
-$installer = Join-Path $env:TEMP 'decepticon-install.ps1'
-Invoke-WebRequest https://decepticon.red/install.ps1 -OutFile $installer
-$installerSource = Get-Content -Raw -Encoding UTF8 -LiteralPath $installer
-$installerSource
-```
-
-표시된 스크립트를 검토한 뒤 같은 PowerShell 세션에서 동일한 검토
-텍스트를 실행하고 Decepticon을 시작합니다:
-
-```powershell
-& ([scriptblock]::Create($installerSource))
+curl -fsSL https://decepticon.red/install | bash
 decepticon onboard
 decepticon
 ```
 
-→ **[빠른 시작](docs/getting-started.md)** · **[전체 셋업 가이드](docs/setup-guide.md)**
+**Windows (PowerShell)**
+
+```powershell
+irm https://decepticon.red/install.ps1 | iex
+decepticon onboard
+decepticon
+```
+
+`onboard`에서 모델과 API 키를 설정합니다. 수동 설치: [셋업 가이드](docs/setup-guide.md).
 
 ### 라이브러리로 사용 (pip)
 
