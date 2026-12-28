@@ -35,7 +35,7 @@ historical pin alias or stored-run rewrite is present.
   `Cargo.lock`. All resolved to the same 0.0.5 Git commit.
 - `git diff --check` exited 0.
 
-## Unverified release gates
+## Measured Rust checks and remaining release gates
 
 The hosted Rust Quantum check at PR head `37dd5d08` passed formatting and
 all-targets check, then failed one library test: `misrouted_backend_response_cannot_record_wrong_file`
@@ -43,11 +43,26 @@ all-targets check, then failed one library test: `misrouted_backend_response_can
 `is_symlink`, which Quantum Agent 0.0.5 requires. The test stopped before the
 misrouted download response it was meant to check. The fixture now supplies
 `is_symlink: false` and counts download calls to verify that it reaches the
-intended boundary. The corrected test and full Rust gate have not yet run.
+intended boundary. At corrected PR head
+`783e4c33538564a4a4a95fd508c476b2a0f55770`, local
+`DECEPTICON_BUILD_SLOT=/home/catow/.local/bin/with-build-slot bash
+scripts/dev-rust.sh --focused check -p decepticon-quantum-runtime` exited 0
+in 29.12 seconds. The corresponding focused `test -p
+decepticon-quantum-runtime --lib` exited 0: 1,327 passed, 0 failed, 32
+ignored; the test process finished in 144.42 seconds. The corrected misrouting
+fixture passed in that run. The shared Git-common Cargo target and dev/test
+profiles were used. The branch was subsequently rebased to `main`
+`ba6d5c755d576b77e8812de8c835fb4384406c32`; a tree comparison found
+no changes under either Rust runtime or migrator directory between the tested
+and rebased heads. This is local Rust proof for the tested code, not an
+installed-product or PostgreSQL recovery test.
 The fixture failure is tracked in [issue #2089](https://github.com/BitterSecurity/Decepticon/issues/2089).
 
-No local Cargo build/check/test or Docker image build was run at this head. Windows
-C: had 6.9 GiB free and its WSL VHDX was non-sparse. Fresh Work start/restart,
+No local Docker image build was run at this head. Windows C: free space rose
+from about 5.3 to 17.3 GiB after generated native Cargo intermediates were
+compressed and other possible delayed host reclaim; the causal share is
+inconclusive. Exact-head hosted Docker and Windows checks need separate
+results. Fresh Work start/restart,
 PostgreSQL migration, installed upgrade, and previous-production WorkV1
 checkpoint continuation remain unverified. Issue #2044 records that the only
 retained paused old-pin checkpoint came from a test-injected StateGraph, not
