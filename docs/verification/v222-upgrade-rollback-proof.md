@@ -58,6 +58,29 @@ part of this change), main refuses with `ops runs is not an empty list`.
 The one passing case writes thread state through the API without running the
 agent, which is how the earlier fixtures were made.
 
+### Retry counter provenance and recovery meaning
+
+The published v2.2.2 `uv.lock` pins `langgraph-runtime-inmem==0.30.0`
+(wheel SHA-256 `08a36b83b5e32fe6e30cb25062a1e671a42e2a0206e4043cc95f41198dcbbb12`)
+and `langgraph-api==0.10.0` (wheel SHA-256
+`f4b545bf1936c4e90bed1cc07a6852b1be37e1667007ab4736d800cc18e9f9b3`).
+Both downloaded wheels matched those lockfile digests. In the pinned in-memory
+runtime, `database.py:99-116` stores a UUID-keyed persistent attempt counter,
+and `ops.py:2339-2369` increments it when a pending run becomes running. The
+pinned API's `worker.py:223-245` uses the attempt to enforce
+`BG_JOB_MAX_RETRIES`; `stream.py:246-260,282` records the attempt in run
+metadata and the stream response. This is execution state, not an empty-file
+marker. Dropping a nonempty counter could change retry and observable stream
+behavior. These source observations do not by themselves define a safe mapping
+from old run IDs and attempts to Quantum execution state.
+
+Separate PR #2136 teaches the decoder to read a protocol 2 UUID key and the
+zero-argument empty `bytes()` reduce. A synthetic nonempty retry source then
+reaches the explicit `contains unmapped data` refusal before target connection,
+with its original bytes preserved. #2136 does not migrate the counter or the
+nonempty `runs` collection; the installed measurements in this document have
+not been rerun against it.
+
 Answering **No, start fresh** works after the refusal. The new server then
 returns 404 for the old thread. The Python store is left unchanged.
 
