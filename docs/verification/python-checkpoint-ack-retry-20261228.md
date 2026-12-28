@@ -107,6 +107,8 @@ directory were removed. [Microsoft's `MoveFileExW` documentation](https://learn.
 describes `MOVEFILE_WRITE_THROUGH`, but its explicit flush guarantee names
 copy-and-delete moves. That documentation and a successful native rename
 would not establish power-cut survival for this same-volume replacement.
+Go 1.25.8 implements `os.Rename` on Windows with
+`MoveFileExW(MOVEFILE_REPLACE_EXISTING)` without `MOVEFILE_WRITE_THROUGH`.
 
 ## Unresolved recovery states
 
