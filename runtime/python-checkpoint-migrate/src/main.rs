@@ -3261,9 +3261,11 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 #[cfg(test)]
 mod tests {
     use super::{
-        PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, WorkDir, bridge_checkpoint_id, copy_store, hex,
-        pickle_int, unpickle, v2_2_2_default_assistant_id,
+        PickleValue, V2_2_2_DEFAULT_GRAPH_IDS, bridge_checkpoint_id, hex, pickle_int, unpickle,
+        v2_2_2_default_assistant_id,
     };
+    #[cfg(unix)]
+    use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
 
     #[cfg(unix)]
