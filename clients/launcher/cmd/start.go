@@ -548,6 +548,11 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := waitForStartupServices(cmd.Context(), c, env, existingEngagement); err != nil {
 		return fmt.Errorf("service readiness: %w; inspect `decepticon doctor` and `decepticon logs` (services kept)", err)
 	}
+	if desktopRuntime == nil {
+		if err := verifyLMStudioContainerRoute(cmd.Context(), env, c.ExecCapture); err != nil {
+			return err
+		}
+	}
 	// Keep the selected history stable until the configured services are ready.
 	releaseCheckpointDecision()
 
