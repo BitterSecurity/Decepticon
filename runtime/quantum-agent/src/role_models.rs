@@ -640,7 +640,7 @@ mod tests {
             "anthropic/claude-haiku-4-5",
             "openai/gpt-5.5",
             "openai/gpt-5.4",
-            "openai/gpt-5-nano",
+            "openai/gpt-6-luna",
         ]
         .into_iter()
         .map(str::to_owned)
@@ -656,7 +656,7 @@ mod tests {
             .expect("proxy aliases select roles");
         assert_eq!(selected["decepticon"].primary, "anthropic/claude-opus-4-8");
         assert_eq!(selected["recon"].primary, "anthropic/claude-haiku-4-5");
-        assert_eq!(selected["recon"].fallbacks, ["openai/gpt-5-nano"]);
+        assert_eq!(selected["recon"].fallbacks, ["openai/gpt-6-luna"]);
         assert!(
             RoleModelCatalog::builtin()
                 .resolve_with_routes(&fixture(&[]), &BTreeSet::new())
@@ -754,7 +754,7 @@ mod tests {
         assert_eq!(result["decepticon"].primary, "anthropic/claude-opus-4-8");
         assert_eq!(result["decepticon"].fallbacks, ["openai/gpt-5.5"]);
         assert_eq!(result["recon"].primary, "anthropic/claude-haiku-4-5");
-        assert_eq!(result["recon"].fallbacks, ["openai/gpt-5-nano"]);
+        assert_eq!(result["recon"].fallbacks, ["openai/gpt-6-luna"]);
         assert_eq!(result["detector"].primary, "anthropic/claude-sonnet-5");
         assert_eq!(result["decepticon"].temperature, 0.4);
     }
@@ -1096,7 +1096,7 @@ mod tests {
         ]);
         let result = RoleModelCatalog::builtin().resolve(&forced).unwrap();
         assert_eq!(result["decepticon"].primary, "openai/gpt-5.5");
-        assert_eq!(result["recon"].primary, "openai/gpt-5-nano");
+        assert_eq!(result["recon"].primary, "openai/gpt-6-luna");
         assert_eq!(result["autobot"].temperature, 0.2);
     }
 
