@@ -735,8 +735,8 @@ jobs:
   # Security scans always run regardless of which paths changed —
   # vulnerability databases update independently of repo state.
   security:
-  needs: changes
-  if: github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true'
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true'
     name: Security (pip-audit)
     runs-on: ubuntu-latest
     timeout-minutes: 15
