@@ -11,8 +11,10 @@ named `decepticon_python_migration_intent` and refuses a Declined decision
 when it exists. That launcher change must merge before the helper in this PR.
 
 The helper first checks the stopped seven-file source and empty target. It then
-commits one `decepticon_python_migration_intent` row before PgMeta, PgSaver or
-PostgresStore creates any public runtime table. The row contains the ordered
+commits one `public.decepticon_python_migration_intent` row before PgMeta,
+PgSaver or PostgresStore creates any public runtime table. The explicit schema
+matches the launcher's marker probe even when a connection changes
+`search_path`. The row contains the ordered
 source file names, sizes and SHA-256 values, a SHA-256 of their JSON manifest,
 the PostgreSQL cluster system identifier, database OID/name, a random operation
 identifier, and a pending flag. The helper refuses a target whose public tables

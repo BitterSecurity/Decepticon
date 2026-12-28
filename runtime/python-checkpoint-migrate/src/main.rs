@@ -1120,9 +1120,9 @@ fn write_intent(target: &TargetDb, files: &[SourceFile]) -> io::Result<Migration
             return Err(io::Error::other("target database identity differs from URI"));
         }
         let transaction = client.transaction().await.map_err(io::Error::other)?;
-        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE decepticon_python_migration_intent (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), operation_id text NOT NULL, source_sha256 text NOT NULL, source_files jsonb NOT NULL, cluster_system_id text NOT NULL, database_oid text NOT NULL, database_name text NOT NULL, completed boolean NOT NULL DEFAULT false)")
+        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE public.decepticon_python_migration_intent (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), operation_id text NOT NULL, source_sha256 text NOT NULL, source_files jsonb NOT NULL, cluster_system_id text NOT NULL, database_oid text NOT NULL, database_name text NOT NULL, completed boolean NOT NULL DEFAULT false)")
             .await.map_err(io::Error::other)?;
-        transaction.execute("INSERT INTO decepticon_python_migration_intent (id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name) VALUES (1, 1, $1, $2, $3, $4, $5, $6)", &[&operation_id, &source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
+        transaction.execute("INSERT INTO public.decepticon_python_migration_intent (id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name) VALUES (1, 1, $1, $2, $3, $4, $5, $6)", &[&operation_id, &source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
             .await.map_err(io::Error::other)?;
         transaction.commit().await.map_err(io::Error::other)?;
         Ok(MigrationIntent {
@@ -1148,7 +1148,7 @@ fn read_intent(target: &TargetDb) -> io::Result<Option<MigrationIntent>> {
         if !exists {
             return Ok(None);
         }
-        let rows = client.query("SELECT id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name, completed FROM decepticon_python_migration_intent", &[])
+        let rows = client.query("SELECT id, format_version, operation_id, source_sha256, source_files, cluster_system_id, database_oid, database_name, completed FROM public.decepticon_python_migration_intent", &[])
             .await.map_err(|_| io::Error::other("migration intent is unreadable"))?;
         if rows.len() != 1
             || rows[0].try_get::<_, i32>(0).ok() != Some(1)
@@ -1227,11 +1227,11 @@ fn write_receipt(target: &TargetDb, intent: &MigrationIntent) -> io::Result<()> 
             return Err(io::Error::other("migration target identity differs from intent"));
         }
         let transaction = client.transaction().await.map_err(io::Error::other)?;
-        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
+        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE public.decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
             .await.map_err(io::Error::other)?;
-        transaction.execute("INSERT INTO decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, $1)", &[&body])
+        transaction.execute("INSERT INTO public.decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, $1)", &[&body])
             .await.map_err(io::Error::other)?;
-        let changed = transaction.execute("UPDATE decepticon_python_migration_intent SET completed = true WHERE id = 1 AND format_version = 1 AND completed = false AND operation_id = $1 AND source_sha256 = $2 AND source_files = $3 AND cluster_system_id = $4 AND database_oid = $5 AND database_name = $6", &[&intent.operation_id, &intent.source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
+        let changed = transaction.execute("UPDATE public.decepticon_python_migration_intent SET completed = true WHERE id = 1 AND format_version = 1 AND completed = false AND operation_id = $1 AND source_sha256 = $2 AND source_files = $3 AND cluster_system_id = $4 AND database_oid = $5 AND database_name = $6", &[&intent.operation_id, &intent.source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
             .await.map_err(io::Error::other)?;
         if changed != 1 {
             return Err(io::Error::other("migration intent changed before receipt commit"));
@@ -1248,7 +1248,7 @@ fn read_receipt(target: &TargetDb) -> io::Result<Vec<SourceFile>> {
         let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
             .await.map_err(io::Error::other)?;
         tokio::spawn(async move { let _ = connection.await; });
-        let row = client.query_opt("SELECT source_files FROM decepticon_python_migration_receipt WHERE id = 1 AND format_version = 1", &[])
+        let row = client.query_opt("SELECT source_files FROM public.decepticon_python_migration_receipt WHERE id = 1 AND format_version = 1", &[])
             .await.map_err(|_| io::Error::other("migration receipt is missing or unreadable"))?
             .ok_or_else(|| io::Error::other("migration receipt is missing"))?;
         let body: Value = row.get(0);
