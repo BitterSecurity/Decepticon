@@ -231,6 +231,9 @@ struct DecodedAssistant {
 #[derive(Deserialize)]
 struct DecodedAssistantVersion {
     version: i32,
+    /// Zero-based index in the whole v2 `assistant_versions` list, not a
+    /// per-assistant or per-version sequence.
+    source_ordinal: i64,
     record: Value,
 }
 
@@ -1626,9 +1629,9 @@ fn validate_store_items(value: &PickleValue) -> io::Result<()> {
     Ok(())
 }
 
-/// Classify the exact 21 v2.2.2 system seeds separately from supported
-/// user-created assistants. Cron and run records still require another
-/// migration unit and are refused before target writes.
+/// Decode every visible v2.2.2 assistant row before touching the target.
+/// Cron and run records still require another migration unit and are refused
+/// before target writes.
 fn decode_assistants(
     ops: &BTreeMap<HashableValue, PickleValue>,
 ) -> io::Result<Vec<DecodedAssistant>> {
@@ -1682,171 +1685,122 @@ fn decode_assistants(
             "ops assistants or versions differ from the v2.2.2 system seeds; migration refused before target writes",
         ));
     }
-    for graph_id in V2_2_2_DEFAULT_GRAPH_IDS {
-        let id = v2_2_2_default_assistant_id(graph_id);
-        let name = if *graph_id == "finding_verifier" {
-            "verifier"
-        } else {
-            graph_id
-        };
-        let matching_assistants = assistants
-            .iter()
-            .filter(|record| {
-                pickle_dict(record)
-                    .and_then(|map| dict_get(map, "assistant_id"))
-                    .and_then(uuid_text)
-                    .as_deref()
-                    == Some(id.as_str())
-            })
-            .collect::<Vec<_>>();
-        let matching_versions = versions
-            .iter()
-            .filter(|record| {
-                pickle_dict(record)
-                    .and_then(|map| dict_get(map, "assistant_id"))
-                    .and_then(uuid_text)
-                    .as_deref()
-                    == Some(id.as_str())
-            })
-            .collect::<Vec<_>>();
-        if matching_assistants.len() != 1 || matching_versions.len() != 1 {
-            return Err(decode_error(format!(
-                "ops system assistant {graph_id} ID {id} matches assistants {} versions {}; migration refused before target writes",
-                matching_assistants.len(),
-                matching_versions.len()
-            )));
-        }
-        let assistant = seed_fields(matching_assistants[0], true)?;
-        let version = seed_fields(matching_versions[0], false)?;
-        let expected_assistant = json!({
-            "assistant_id": id, "graph_id": graph_id, "config": {}, "context": {},
-            "metadata": {"created_by": "system"}, "name": name, "description": null,
-            "version": 1
-        });
-        let expected_version = json!({
-            "assistant_id": id, "graph_id": graph_id, "config": {}, "context": {},
-            "metadata": {"created_by": "system"}, "name": name, "description": null,
-            "version": 1
-        });
-        if assistant.0 != expected_assistant
-            || version.0 != expected_version
-            || assistant.1 != assistant.2
-            || assistant.1 != version.1
-        {
-            return Err(decode_error(format!(
-                "ops assistant {graph_id} differs from its v2.2.2 system seed; migration refused before target writes"
-            )));
-        }
-    }
-    let default_ids = V2_2_2_DEFAULT_GRAPH_IDS
+    let default_graphs = V2_2_2_DEFAULT_GRAPH_IDS
         .iter()
-        .map(|graph_id| v2_2_2_default_assistant_id(graph_id))
-        .collect::<BTreeSet<_>>();
-    let mut custom = BTreeMap::new();
+        .map(|graph_id| (v2_2_2_default_assistant_id(graph_id), *graph_id))
+        .collect::<BTreeMap<_, _>>();
+    let mut decoded = Vec::with_capacity(assistants.len());
+    let mut positions = BTreeMap::new();
     for record in assistants {
-        let id = pickle_dict(record)
-            .and_then(|map| dict_get(map, "assistant_id"))
-            .and_then(uuid_text)
-            .ok_or_else(|| decode_error("malformed ops assistant ID"))?;
-        if default_ids.contains(&id) {
-            continue;
+        let mut fields = assistant_fields(record, true)?;
+        let id = canonical_assistant_id(&mut fields)?;
+        let assistant: Assistant = serde_json::from_value(fields.clone())
+            .map_err(|_| decode_error("malformed ops assistant"))?;
+        if serde_json::to_value(&assistant).map_err(io::Error::other)? != fields
+            || assistant.assistant_id != id
+        {
+            return Err(decode_error("malformed ops assistant"));
         }
-        // v2's auto-created user assistants use UUIDv4. Restrict this first
-        // conversion unit to that identity class so a user-supplied UUIDv5
-        // cannot collide with a target graph's startup seed.
-        if uuid::Uuid::parse_str(&id)
+        if let Some(graph_id) = default_graphs.get(&id) {
+            if assistant.graph_id != *graph_id {
+                return Err(decode_error(
+                    "system assistant graph ID differs from SOURCE roster",
+                ));
+            }
+        } else if uuid::Uuid::parse_str(&id)
             .ok()
             .map(|id| id.get_version_num())
             != Some(4)
+            || assistant.graph_id != "decepticon"
         {
             return Err(decode_error(
-                "custom assistant ID is not a v2 auto-created UUIDv4",
+                "unsupported custom assistant identity or graph",
             ));
         }
-        let fields = assistant_fields(record, true)?;
-        if fields.get("assistant_id").and_then(Value::as_str) != Some(&id)
-            || fields.get("graph_id").and_then(Value::as_str) != Some("decepticon")
-            || serde_json::from_value::<Assistant>(fields.clone()).is_err()
-            || custom
-                .insert(
-                    id.clone(),
-                    DecodedAssistant {
-                        id,
-                        record: fields,
-                        versions: Vec::new(),
-                    },
-                )
-                .is_some()
-        {
-            return Err(decode_error("malformed or duplicate custom assistant"));
+        if positions.insert(id.clone(), decoded.len()).is_some() {
+            return Err(decode_error("duplicate current assistant ID"));
         }
+        decoded.push(DecodedAssistant {
+            id,
+            record: fields,
+            versions: Vec::new(),
+        });
     }
-    for record in versions {
-        let id = pickle_dict(record)
-            .and_then(|map| dict_get(map, "assistant_id"))
-            .and_then(uuid_text)
-            .ok_or_else(|| decode_error("malformed ops assistant version ID"))?;
-        if default_ids.contains(&id) {
-            continue;
-        }
+    if default_graphs.keys().any(|id| !positions.contains_key(id)) {
+        return Err(decode_error("missing v2.2.2 system assistant"));
+    }
+    for (source_index, record) in versions.iter().enumerate() {
         let mut fields = assistant_fields(record, false)?;
-        if fields
+        let id = canonical_assistant_id(&mut fields)?;
+        fields
             .as_object_mut()
-            .and_then(|fields| fields.remove("assistant_id"))
-            .and_then(|value| value.as_str().map(str::to_owned))
-            != Some(id.clone())
-        {
-            return Err(decode_error("custom assistant version ID differs"));
-        }
+            .expect("assistant fields is an object")
+            .remove("assistant_id");
         let version: AssistantVersion = serde_json::from_value(fields.clone())
-            .map_err(|_| decode_error("malformed custom assistant version"))?;
-        if version.graph_id != "decepticon" {
-            return Err(decode_error("unsupported custom assistant graph"));
-        }
+            .map_err(|_| decode_error("malformed ops assistant version"))?;
         let version_number = i32::try_from(version.version)
-            .map_err(|_| decode_error("custom assistant version exceeds target range"))?;
-        let assistant = custom
-            .get_mut(&id)
-            .ok_or_else(|| decode_error("orphan custom assistant version"))?;
+            .map_err(|_| decode_error("assistant version exceeds target range"))?;
+        let source_ordinal = i64::try_from(source_index)
+            .map_err(|_| decode_error("assistant source ordinal exceeds target range"))?;
+        let position = *positions
+            .get(&id)
+            .ok_or_else(|| decode_error("orphan assistant version"))?;
+        let assistant = &mut decoded[position];
+        let expected_graph = default_graphs.get(&id).copied().unwrap_or("decepticon");
         if version_number < 1
-            || assistant
-                .versions
-                .iter()
-                .any(|v| v.version == version_number)
+            || version.graph_id != expected_graph
+            || serde_json::to_value(&version).map_err(io::Error::other)? != fields
         {
-            return Err(decode_error(
-                "duplicate or invalid custom assistant version",
-            ));
+            return Err(decode_error("malformed or unsupported assistant version"));
         }
         assistant.versions.push(DecodedAssistantVersion {
             version: version_number,
+            source_ordinal,
             record: fields,
         });
     }
-    for assistant in custom.values_mut() {
-        assistant.versions.sort_by_key(|version| version.version);
+    for assistant in &decoded {
         let current = assistant
             .record
             .get("version")
             .and_then(Value::as_i64)
-            .ok_or_else(|| decode_error("custom assistant has no current version"))?;
-        if assistant.versions.is_empty()
-            || assistant
-                .versions
-                .last()
-                .is_none_or(|version| i64::from(version.version) != current)
-            || assistant
-                .versions
-                .iter()
-                .enumerate()
-                .any(|(index, version)| version.version != index as i32 + 1)
+            .ok_or_else(|| decode_error("assistant has no current version"))?;
+        if !assistant
+            .versions
+            .iter()
+            .any(|version| i64::from(version.version) == current)
         {
             return Err(decode_error(
-                "custom assistant version history is incomplete",
+                "assistant current version is missing from SOURCE",
             ));
         }
     }
-    Ok(custom.into_values().collect())
+    Ok(decoded)
+}
+
+fn canonical_assistant_id(fields: &mut Value) -> io::Result<String> {
+    let id = fields
+        .get("assistant_id")
+        .and_then(Value::as_str)
+        .and_then(|id| uuid::Uuid::parse_str(id).ok())
+        .ok_or_else(|| decode_error("malformed ops assistant ID"))?
+        .to_string();
+    fields["assistant_id"] = json!(id);
+    Ok(id)
+}
+
+/// A later Quantum version may extend a source version's tie group only at
+/// its end. Inserting before or between source ordinals changes both the old
+/// API's stable order and `set_latest`'s first matching row.
+fn preserves_source_version_order(
+    source: &[DecodedAssistantVersion],
+    version: i32,
+    ordinal: i64,
+) -> bool {
+    source
+        .iter()
+        .filter(|row| row.version == version)
+        .all(|row| row.source_ordinal < ordinal)
 }
 
 fn assistant_fields(record: &PickleValue, current: bool) -> io::Result<Value> {
@@ -1926,31 +1880,6 @@ fn plain_json_pickle(value: &PickleValue) -> bool {
         }),
         _ => false,
     }
-}
-
-fn seed_fields(record: &PickleValue, is_assistant: bool) -> io::Result<(Value, String, String)> {
-    let map =
-        pickle_dict(record).ok_or_else(|| decode_error("malformed ops system assistant record"))?;
-    if map
-        .keys()
-        .any(|key| !matches!(key, HashableValue::String(_)))
-    {
-        return Err(decode_error("malformed ops system assistant fields"));
-    }
-    let created = seed_timestamp(dict_get(map, "created_at"), "created_at")?;
-    let updated = if is_assistant {
-        seed_timestamp(dict_get(map, "updated_at"), "updated_at")?
-    } else {
-        created.clone()
-    };
-    let Value::Object(mut fields) = jsonable(record)? else {
-        return Err(decode_error("malformed ops system assistant record"));
-    };
-    fields.remove("created_at");
-    if is_assistant {
-        fields.remove("updated_at");
-    }
-    Ok((Value::Object(fields), created, updated))
 }
 
 fn seed_timestamp(value: Option<&PickleValue>, name: &str) -> io::Result<String> {
@@ -3272,8 +3201,8 @@ async fn write_assistants(uri: &str, assistants: &[DecodedAssistant]) -> io::Res
             .map_err(io::Error::other)?;
         for version in &assistant.versions {
             transaction.execute(
-                "INSERT INTO lgs_assistant_version (assistant_id, version, data) VALUES ($1, $2, $3)",
-                &[&assistant.id, &version.version, &version.record],
+                "INSERT INTO lgs_assistant_version (assistant_id, version, ordinal, data) VALUES ($1, $2, $3, $4)",
+                &[&assistant.id, &version.version, &version.source_ordinal, &version.record],
             ).await.map_err(io::Error::other)?;
         }
     }
@@ -3293,63 +3222,80 @@ async fn verify_assistants(
             )
             .await
             .map_err(io::Error::other)?
-            .ok_or_else(|| io::Error::other("migrated custom assistant is missing"))?;
+            .ok_or_else(|| io::Error::other("migrated assistant is missing"))?;
         let stored: Value = row.get(0);
         let current: Assistant = serde_json::from_value(stored.clone())
-            .map_err(|_| io::Error::other("migrated custom assistant is malformed"))?;
+            .map_err(|_| io::Error::other("migrated assistant is malformed"))?;
+        let source_graph = assistant.record["graph_id"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("SOURCE assistant has no graph ID"))?;
         if serde_json::to_value(&current).map_err(io::Error::other)? != stored
             || current.assistant_id != assistant.id
-            || current.graph_id != "decepticon"
+            || current.graph_id != source_graph
             || stored.get("created_at") != assistant.record.get("created_at")
         {
-            return Err(io::Error::other(
-                "migrated custom assistant differs from SOURCE",
-            ));
+            return Err(io::Error::other("migrated assistant differs from SOURCE"));
         }
         if initial && stored != assistant.record {
-            return Err(io::Error::other(
-                "migrated custom assistant differs from SOURCE",
-            ));
+            return Err(io::Error::other("migrated assistant differs from SOURCE"));
         }
         let rows = client.query(
-            "SELECT version, COALESCE(doc::jsonb, data) FROM lgs_assistant_version WHERE assistant_id=$1 ORDER BY version",
+            "SELECT version, ordinal, COALESCE(doc::jsonb, data) FROM lgs_assistant_version WHERE assistant_id=$1 ORDER BY version DESC, ordinal ASC",
             &[&assistant.id],
         ).await.map_err(io::Error::other)?;
         if rows.len() < assistant.versions.len()
             || (initial && rows.len() != assistant.versions.len())
         {
             return Err(io::Error::other(
-                "migrated custom assistant version set differs from SOURCE",
+                "migrated assistant version set differs from SOURCE",
             ));
         }
+        let expected = assistant
+            .versions
+            .iter()
+            .map(|row| ((row.version, row.source_ordinal), &row.record))
+            .collect::<BTreeMap<_, _>>();
+        let mut matched = BTreeSet::new();
         let mut versions = Vec::new();
-        for (index, row) in rows.iter().enumerate() {
+        for row in &rows {
             let version: i32 = row.get(0);
-            let record: Value = row.get(1);
+            let ordinal: i64 = row.get(1);
+            let record: Value = row.get(2);
             let parsed: AssistantVersion = serde_json::from_value(record.clone())
-                .map_err(|_| io::Error::other("migrated custom assistant version is malformed"))?;
-            if version != index as i32 + 1
-                || parsed.version != i64::from(version)
-                || parsed.graph_id != "decepticon"
+                .map_err(|_| io::Error::other("migrated assistant version is malformed"))?;
+            if parsed.version != i64::from(version)
+                || parsed.graph_id != source_graph
                 || quantum_agent_api::crons::parse_iso(&parsed.created_at).is_none()
                 || serde_json::to_value(&parsed).map_err(io::Error::other)? != record
             {
                 return Err(io::Error::other(
-                    "migrated custom assistant version differs from SOURCE",
+                    "migrated assistant version differs from SOURCE",
                 ));
             }
-            if let Some(expected) = assistant.versions.get(index)
-                && (version != expected.version || record != expected.record)
+            if let Some(source) = expected.get(&(version, ordinal)) {
+                if **source != record {
+                    return Err(io::Error::other(
+                        "migrated assistant version differs from SOURCE",
+                    ));
+                }
+                matched.insert((version, ordinal));
+            } else if initial
+                || !preserves_source_version_order(&assistant.versions, version, ordinal)
             {
                 return Err(io::Error::other(
-                    "migrated custom assistant version differs from SOURCE",
+                    "migrated assistant version order differs from SOURCE",
                 ));
             }
             versions.push(parsed);
         }
+        if matched.len() != expected.len() {
+            return Err(io::Error::other(
+                "migrated assistant version set differs from SOURCE",
+            ));
+        }
         if !initial && rows.len() > assistant.versions.len() && stored == assistant.record {
             return Err(io::Error::other(
-                "migrated custom assistant has unselected later versions",
+                "migrated assistant has unselected later versions",
             ));
         }
         if !initial && stored != assistant.record {
@@ -3378,7 +3324,7 @@ async fn verify_assistants(
                     .any(|version| version.context == current.context)
             {
                 return Err(io::Error::other(
-                    "migrated custom assistant current version is not backed by history",
+                    "migrated assistant current version is not backed by history",
                 ));
             }
         }
@@ -3740,8 +3686,9 @@ mod tests {
     #[cfg(target_os = "linux")]
     use super::public_tables;
     use super::{
-        HashableValue, OPS, PickleValue, SourceFile, V2_2_2_DEFAULT_GRAPH_IDS,
-        assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, jsonable, pickle_int,
+        DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
+        V2_2_2_DEFAULT_GRAPH_IDS, assistant_version_catalog, bridge_checkpoint_id, catalog_row,
+        decode_assistants, hex, jsonable, pickle_int, preserves_source_version_order,
         read_intent, read_receipt, require_empty_target, source_manifest_sha256, unpickle,
         v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
     };
@@ -3903,6 +3850,207 @@ mod tests {
             field("version", PickleValue::I64(version)),
             field("created_at", PickleValue::String(timestamp.to_owned())),
         ]))
+    }
+
+    fn source_row(
+        id: &str,
+        graph_id: &str,
+        version: i64,
+        name: &str,
+        stamp: &str,
+        current: bool,
+    ) -> PickleValue {
+        let PickleValue::Dict(mut fields) = version_row(id, version, name, stamp) else {
+            unreachable!()
+        };
+        fields.insert(
+            HashableValue::String("graph_id".to_owned()),
+            PickleValue::String(graph_id.to_owned()),
+        );
+        if current {
+            fields.insert(
+                HashableValue::String("updated_at".to_owned()),
+                PickleValue::String(stamp.to_owned()),
+            );
+        }
+        PickleValue::Dict(fields)
+    }
+
+    fn source_ops(
+        assistants: Vec<PickleValue>,
+        versions: Vec<PickleValue>,
+    ) -> BTreeMap<HashableValue, PickleValue> {
+        BTreeMap::from([
+            field("runs", PickleValue::List(vec![])),
+            field("threads", PickleValue::List(vec![])),
+            field("crons", PickleValue::List(vec![])),
+            field("assistants", PickleValue::List(assistants)),
+            field("assistant_versions", PickleValue::List(versions)),
+        ])
+    }
+
+    fn seed_ops() -> BTreeMap<HashableValue, PickleValue> {
+        let stamp = "2026-12-28T00:00:00+00:00";
+        let mut assistants = Vec::new();
+        let mut versions = Vec::new();
+        for graph_id in V2_2_2_DEFAULT_GRAPH_IDS {
+            let id = v2_2_2_default_assistant_id(graph_id);
+            let name = if *graph_id == "finding_verifier" {
+                "verifier"
+            } else {
+                *graph_id
+            };
+            assistants.push(source_row(&id, graph_id, 1, name, stamp, true));
+            versions.push(source_row(&id, graph_id, 1, name, stamp, false));
+        }
+        source_ops(assistants, versions)
+    }
+
+    #[test]
+    fn decode_preserves_absolute_interleaved_version_ordinals_and_selected_rollback() {
+        let mut ops = seed_ops();
+        let stamp = "2026-12-28T00:00:00+00:00";
+        let system_id = v2_2_2_default_assistant_id("decepticon");
+        let custom_id = "1b56311f-82e0-4d47-8434-b043f07916ea";
+        let PickleValue::List(assistants) = ops
+            .get_mut(&HashableValue::String("assistants".to_owned()))
+            .unwrap()
+        else {
+            unreachable!()
+        };
+        assistants[0] = source_row(&system_id, "decepticon", 2, "edited", stamp, true);
+        assistants.push(source_row(
+            custom_id,
+            "decepticon",
+            1,
+            "selected-v1",
+            stamp,
+            true,
+        ));
+        let PickleValue::List(versions) = ops
+            .get_mut(&HashableValue::String("assistant_versions".to_owned()))
+            .unwrap()
+        else {
+            unreachable!()
+        };
+        versions.push(source_row(
+            &system_id,
+            "decepticon",
+            1,
+            "restart-v1",
+            stamp,
+            false,
+        ));
+        versions.push(source_row(
+            custom_id,
+            "decepticon",
+            1,
+            "selected-v1",
+            stamp,
+            false,
+        ));
+        versions.push(source_row(
+            &system_id,
+            "decepticon",
+            2,
+            "edited",
+            stamp,
+            false,
+        ));
+        versions.push(source_row(
+            custom_id,
+            "decepticon",
+            2,
+            "later-v2",
+            stamp,
+            false,
+        ));
+        let decoded = decode_assistants(&ops).unwrap();
+        assert_eq!(decoded.len(), 22);
+        assert_eq!(decoded[0].id, system_id);
+        assert_eq!(decoded[0].record["version"], 2);
+        assert_eq!(
+            decoded[0]
+                .versions
+                .iter()
+                .map(|row| (row.version, row.source_ordinal))
+                .collect::<Vec<_>>(),
+            [(1, 0), (1, 21), (2, 23)]
+        );
+        assert_eq!(decoded[0].versions[1].record["name"], "restart-v1");
+        assert_eq!(decoded[21].id, custom_id);
+        assert_eq!(decoded[21].record["version"], 1);
+        assert_eq!(
+            decoded[21]
+                .versions
+                .iter()
+                .map(|row| (row.version, row.source_ordinal))
+                .collect::<Vec<_>>(),
+            [(1, 22), (2, 24)]
+        );
+    }
+
+    #[test]
+    fn decode_refuses_orphan_version_and_changed_system_graph_before_target_access() {
+        let mut ops = seed_ops();
+        let PickleValue::List(versions) = ops
+            .get_mut(&HashableValue::String("assistant_versions".to_owned()))
+            .unwrap()
+        else {
+            unreachable!()
+        };
+        versions.push(source_row(
+            "1b56311f-82e0-4d47-8434-b043f07916ea",
+            "decepticon",
+            1,
+            "orphan",
+            "2026-12-28T00:00:00+00:00",
+            false,
+        ));
+        assert!(
+            decode_assistants(&ops)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("orphan assistant version")
+        );
+        let mut ops = seed_ops();
+        let PickleValue::List(assistants) = ops
+            .get_mut(&HashableValue::String("assistants".to_owned()))
+            .unwrap()
+        else {
+            unreachable!()
+        };
+        let id = v2_2_2_default_assistant_id("decepticon");
+        assistants[0] = source_row(
+            &id,
+            "recon",
+            1,
+            "decepticon",
+            "2026-12-28T00:00:00+00:00",
+            true,
+        );
+        assert!(
+            decode_assistants(&ops)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("system assistant graph ID")
+        );
+    }
+
+    #[test]
+    fn post_start_version_extension_cannot_precede_or_split_source_ties() {
+        let source = [0, 21].map(|source_ordinal| DecodedAssistantVersion {
+            version: 1,
+            source_ordinal,
+            record: serde_json::json!({"name": "source"}),
+        });
+        assert!(!preserves_source_version_order(&source, 1, -1));
+        assert!(!preserves_source_version_order(&source, 1, 10));
+        assert!(!preserves_source_version_order(&source, 1, 21));
+        assert!(preserves_source_version_order(&source, 1, 22));
+        assert!(preserves_source_version_order(&source, 2, 0));
     }
 
     #[test]
