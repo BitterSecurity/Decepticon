@@ -3802,6 +3802,29 @@ mod tests {
         assert!(verify_intent(&target, &altered, &completed).is_err());
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires a disposable PostgreSQL database with pg_control_system() EXECUTE revoked from PUBLIC"]
+    fn intent_refuses_revoked_target_identity_privilege_before_ddl() {
+        let uri = std::env::var("DECEPTICON_INTENT_LIMITED_PG_URI")
+            .expect("set DECEPTICON_INTENT_LIMITED_PG_URI to a disposable empty database");
+        let target = super::uri(&uri.into()).unwrap();
+        assert!(target.name.starts_with("decepticon_intent_test_"));
+        let files = vec![SourceFile {
+            name: ".langgraph_ops.pckl".to_owned(),
+            bytes: 6,
+            sha256: "a".repeat(64),
+        }];
+        let error = write_intent(&target, &files).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("pg_control_system() access required"),
+            "{error}"
+        );
+        assert!(read_intent(&target).unwrap().is_none());
+    }
+
     fn field(name: &str, value: PickleValue) -> (HashableValue, PickleValue) {
         (HashableValue::String(name.to_owned()), value)
     }

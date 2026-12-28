@@ -40,7 +40,9 @@ queries [`pg_control_system()`](https://www.postgresql.org/docs/17/functions-inf
 before creating the intent and fails with an explicit identity-access error
 if the role cannot read it; no target DDL has occurred at that point. The
 disposable SQL prototype used PostgreSQL 16's default superuser. The actual
-Compose 17 role and a restricted-role negative case remain unmeasured.
+Compose 17 role remains unmeasured. PostgreSQL 16's default function grant lets
+a newly created login role call `pg_control_system()`; role name or lack of
+superuser status alone is therefore not a denial test.
 
 The launcher in draft PR #2084 holds a local migration lock across its start
 decision, and the helper refuses a target with another PostgreSQL client
@@ -76,9 +78,21 @@ operation ID without a receipt, atomic receipt/completion commit, and refusal
 of a modified source manifest. The container was removed. This executes the
 actual Rust/PostgreSQL path, while the SQL prototype above remains separate
 evidence. `rustfmt`, `git diff --check`, and offline no-dependency Cargo
-metadata parsing also passed. The test role was the container's superuser;
-restricted-role failure remains unmeasured. No
-current-main paired image, killed-process stage, old-source restore, Windows
+metadata parsing also passed. The test role was the container's superuser.
+
+A separate disposable `postgres:16` database granted a login role schema
+creation but revoked `pg_control_system()` execution from `PUBLIC`. The role's
+`has_function_privilege` returned false. The focused ignored Rust test
+`intent_refuses_revoked_target_identity_privilege_before_ddl` passed 1/1;
+the target had zero public tables afterward. A first attempt with the default
+function grant had passed the identity query and created one intent table,
+which exposed the incorrect test assumption; that disposable container was
+removed. Neither attempt used an actual Decepticon source or entered the
+full migration command, whose assistant-version prewrite gate still refuses
+the official v2.2.2 source before target access. Both disposable containers
+were removed.
+
+No current-main paired image, killed-process stage, old-source restore, Windows
 power-cut, same-named storage replacement, or installed launcher retry was
 measured. A past helper's marker-negative partial target remains ambiguous
 and must be preserved for manual review. The intent does not prove source
