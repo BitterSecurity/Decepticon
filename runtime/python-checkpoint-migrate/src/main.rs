@@ -3436,8 +3436,8 @@ fn file_digest(path: &Path) -> io::Result<(String, u64)> {
 mod tests {
     use super::{
         HashableValue, OPS, PickleValue, SourceFile, V2_2_2_DEFAULT_GRAPH_IDS,
-        assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, pickle_int, unpickle,
-        v2_2_2_default_assistant_id,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, hex, jsonable, pickle_int,
+        unpickle, v2_2_2_default_assistant_id,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
@@ -3446,6 +3446,35 @@ mod tests {
 
     fn field(name: &str, value: PickleValue) -> (HashableValue, PickleValue) {
         (HashableValue::String(name.to_owned()), value)
+    }
+
+    #[test]
+    fn official_v222_item_slot_state_keeps_all_fields() {
+        let source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
+        assert_eq!(
+            hex(&Sha256::digest(source)),
+            "c1128e811bcdf75468589aede3fe960fdb06d05da891acdf2fc354e89399ea5e"
+        );
+        let PickleValue::Dict(namespaces) = unpickle(source).unwrap() else {
+            panic!("store is not a namespace map");
+        };
+        let item = namespaces
+            .values()
+            .next()
+            .and_then(|v| match v {
+                PickleValue::Dict(items) => items.values().next(),
+                _ => None,
+            })
+            .expect("official writer item");
+        let fields = jsonable(item).expect("Item BUILD must preserve slot fields");
+        assert_eq!(fields["namespace"], serde_json::json!(["qa", "profile"]));
+        assert_eq!(fields["key"], "user-defined");
+        assert_eq!(
+            fields["value"],
+            serde_json::json!({"role": "analyst", "active": true})
+        );
+        assert!(fields["created_at"].as_str().unwrap().contains("T"));
+        assert_ne!(fields["created_at"], fields["updated_at"]);
     }
 
     fn version_row(id: &str, version: i64, name: &str, timestamp: &str) -> PickleValue {
