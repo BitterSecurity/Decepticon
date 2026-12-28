@@ -66,7 +66,7 @@ pub struct RoleModelCatalog {
 /// `your-lmstudio-model-here` next to a real local base URL; treating
 /// those as configured sends the first request to a model that does not
 /// exist.
-fn is_placeholder(value: &str) -> bool {
+pub(crate) fn is_placeholder(value: &str) -> bool {
     let lower = value.trim().to_ascii_lowercase();
     if lower.is_empty()
         || matches!(
@@ -220,7 +220,7 @@ fn truthy(value: Option<String>) -> bool {
     })
 }
 
-fn clean_compat_model(value: Option<String>) -> Option<String> {
+pub(crate) fn clean_compat_model(value: Option<String>) -> Option<String> {
     let raw = configured(value)?;
     let prefixed = raw
         .get(..7)

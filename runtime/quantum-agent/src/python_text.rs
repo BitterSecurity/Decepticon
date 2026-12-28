@@ -9,7 +9,6 @@ const SPACE: &str = r"\s\x1c-\x1f";
 /// Python folds these two to `i` when it ignores case; Rust does not.
 const DOTTED_I: &str = "\u{130}\u{131}";
 
-#[allow(dead_code)] // the model-call rules use it
 /// Compiles a fixed Python pattern so that it matches the same text. A Python
 /// search never gives up, so the backtracking limit is off.
 pub(crate) fn regex(pattern: &str) -> Regex {

@@ -1,0 +1,1709 @@
+{
+ "families": [
+  {
+   "model": "anthropic/claude-opus-4-7",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "auth/claude-opus-4-8",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "openrouter/anthropic/claude-opus-4.7",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "openrouter/anthropic/claude-opus-4-8",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-opus-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-opus-5-6",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "auth/claude-opus-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "bedrock/anthropic.claude-opus-4-7",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "bedrock/us.anthropic.claude-opus-5-20260101-v1:0",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "bedrock/anthropic.claude-sonnet-4-6",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "vertex_ai/claude-opus-4-7@latest",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "vertex_ai/claude-sonnet-5-5@20260601",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-sonnet-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-sonnet-5-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-sonnet-4-6",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-haiku-4-5",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-haiku-5-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "anthropic/claude-fable-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "ANTHROPIC/CLAUDE-OPUS-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "custom/claude-opus-5",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": true,
+    "class": "_ClaudeThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "openai/gpt-5.5",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "openai/gpt-5.6-sol",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "openai/gpt-6-astra",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": true,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "openai/gpt-6.1-sol",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": true,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "auth/gpt-6-astra",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "openrouter/openai/gpt-6-astra",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "gemini/gemini-3.8-flash",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "openrouter/google/gemini-3.8-flash",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "gemini/gemini-3.8-flash-lite",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "kimi/k3",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "kimi/k3-256k",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "kimi/K3",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "kimi/kimi-for-coding",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "kimi/kimi-for-coding-highspeed",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "custom/kimi-for-coding",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "moonshot/kimi-k3",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "custom/k3",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "kilo/openai/gpt-5.4",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "KILO/openai/gpt-5.4",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "vercel/moonshotai/kimi-k3",
+   "expected": {
+    "drops_temperature": true,
+    "responses_api": false,
+    "disabled": [
+     "temperature",
+     "top_k",
+     "top_p"
+    ],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "deepseek/deepseek-v4-pro",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_DeepSeekThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "deepseek/deepseek-v4-flash",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_DeepSeekThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "deepseek/deepseek-reasoner",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_DeepSeekThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "deepseek/DeepSeek-V4-Pro",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_DeepSeekThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "openrouter/deepseek/deepseek-v4-pro",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_DeepSeekThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "nvidia_nim/deepseek-ai/deepseek-v4-pro",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": false,
+    "class": "_DeepSeekThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "deepseek/deepseek-chat",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "deepseek/deepseek-v4-pro-max",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "nvidia_nim/meta/llama-3.3-70b-instruct",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_NvidiaNIMChatOpenAI"
+   }
+  },
+  {
+   "model": "NVIDIA_NIM/meta/llama",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_NvidiaNIMChatOpenAI"
+   }
+  },
+  {
+   "model": "openrouter/nvidia_nim/x",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "ollama_chat/llama3.2",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": true,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "OLLAMA_CHAT/llama3.2",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": true,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "ollama_chat/deepseek-v4-pro",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [
+     "temperature"
+    ],
+    "buffers_tools": true,
+    "class": "_DeepSeekThinkingChatOpenAI"
+   }
+  },
+  {
+   "model": "ollama_cloud/llama3.3",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "lm_studio/qwen-coder",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "zai/glm-5",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "groq/llama-3.3",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  },
+  {
+   "model": "plainmodel",
+   "expected": {
+    "drops_temperature": false,
+    "responses_api": false,
+    "disabled": [],
+    "buffers_tools": false,
+    "class": "_ProxiedChatOpenAI"
+   }
+  }
+ ],
+ "settings": [
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "  ",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "{\"HTTP-Referer\":\"https://app.test\"}",
+   "expected": {
+    "value": {
+     "HTTP-Referer": "https://app.test"
+    }
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "{}",
+   "expected": {
+    "value": {}
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "[]",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS must be a JSON object of string headers"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "not json",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS must be a JSON object"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "{\"a\":1}",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS must be a JSON object of string headers"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "{\"a\":null}",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS must be a JSON object of string headers"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "\"x\"",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS must be a JSON object of string headers"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "null",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS must be a JSON object of string headers"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "{\"Authorization\":\"secret-value\"}",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS cannot override Authorization"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "{\"host\":\"h\",\"AUTHORIZATION\":\"s\",\"x\":\"y\"}",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS cannot override AUTHORIZATION, host"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": "{\"Content-Length\":\"3\"}",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_EXTRA_HEADERS cannot override Content-Length"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_EXTRA_HEADERS",
+   "raw": " {\"b\":\"2\",\"a\":\"1\",\"b\":\"3\"} ",
+   "expected": {
+    "value": {
+     "b": "3",
+     "a": "1"
+    }
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "",
+   "expected": {
+    "value": false
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "0",
+   "expected": {
+    "value": false
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "false",
+   "expected": {
+    "value": false
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "No",
+   "expected": {
+    "value": false
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "OFF",
+   "expected": {
+    "value": false
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "1",
+   "expected": {
+    "value": true
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "true",
+   "expected": {
+    "value": true
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": " YES ",
+   "expected": {
+    "value": true
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "on",
+   "expected": {
+    "value": true
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "maybe",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_DISABLE_STREAMING must be a boolean"
+   }
+  },
+  {
+   "name": "DECEPTICON_LLM_DISABLE_STREAMING",
+   "raw": "2",
+   "expected": {
+    "error": "ValueError",
+    "message": "DECEPTICON_LLM_DISABLE_STREAMING must be a boolean"
+   }
+  }
+ ],
+ "callable": [
+  {
+   "model": "",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model '<empty>' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "  ",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model '<empty>' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "none",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'none' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "your-lmstudio-model-here",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'your-lmstudio-model-here' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "lm_studio/your-lmstudio-model-here",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'lm_studio/your-lmstudio-model-here' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "lm_studio/__MODEL__",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'lm_studio/__MODEL__' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "lm_studio/none",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'lm_studio/none' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "<your-model>",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model '<your-model>' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "custom/example-model",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'custom/example-model' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "it's/none",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model \"it's/none\" is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": " openai/dummy ",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'openai/dummy' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  },
+  {
+   "model": "openai/gpt-5.5",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "model": "ollama_chat/qwen3-coder:30b",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "model": "openrouter/anthropic/claude-opus-4-8",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "model": "vertex_ai/claude-opus-4-7@latest",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "model": "custom/my-model",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "model": "hosted_vllm/Qwen2.5-Coder",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "model": "a/b/none",
+   "expected": {
+    "value": null
+   }
+  },
+  {
+   "model": "openai/",
+   "expected": {
+    "error": "ModelPreflightError",
+    "message": "Model 'openai/' is missing or a placeholder, not a configured model. Run `decepticon onboard` to select a provider and a real model id, or set the matching *_MODEL value in ~/.decepticon/.env."
+   }
+  }
+ ],
+ "secrets": [
+  {
+   "text": "Error code: 401 - Authorization: Bearer sk-ant-<cut>FAKETOKEN12345",
+   "expected": "Error code: 401 - Authorization: [REDACTED] [REDACTED]"
+  },
+  {
+   "text": "Error code: 400 - api_key=sk-<cut>FAKETOKEN12345 bad",
+   "expected": "Error code: 400 - api_key=[REDACTED] bad"
+  },
+  {
+   "text": "{\"authorization\": \"abc def\", 'x-api-key': 'zz'}",
+   "expected": "{\"authorization\": \"abc def\", 'x-api-key': '[REDACTED]'}"
+  },
+  {
+   "text": "API-KEY : value, next",
+   "expected": "API-KEY : [REDACTED], next"
+  },
+  {
+   "text": "bearer abc.def+/= tail",
+   "expected": "Bearer [REDACTED] tail"
+  },
+  {
+   "text": "plain text with claude-opus-4-7 only",
+   "expected": "plain text with claude-opus-4-7 only"
+  },
+  {
+   "text": "id 0123456789abcdef0123456789 end",
+   "expected": "id [REDACTED] end"
+  },
+  {
+   "text": "anthropic/claude-opus-4-7-experimental-long-name",
+   "expected": "anthropic/[REDACTED]"
+  },
+  {
+   "text": "ünï sk-kurz sk-12345678",
+   "expected": "ünï sk-kurz [REDACTED]"
+  },
+  {
+   "text": "api_key='mixed\" x",
+   "expected": "api_key='mixed\" x"
+  },
+  {
+   "text": "Authorization: Bearer  FAKETOKEN12345FAKETOKEN12345FAKETOKEN12345",
+   "expected": "Authorization: [REDACTED] [REDACTED]"
+  },
+  {
+   "text": "x-api-key=\"quoted\" y",
+   "expected": "x-api-key=\"[REDACTED]\" y"
+  },
+  {
+   "text": "apikey:}",
+   "expected": "apikey:}"
+  },
+  {
+   "text": "",
+   "expected": ""
+  }
+ ],
+ "urls": [
+  {
+   "url": "http://user:secret@litellm:4000",
+   "expected": {
+    "value": "http://***@litellm:4000"
+   }
+  },
+  {
+   "url": "http://user@litellm:4000",
+   "expected": {
+    "value": "http://***@litellm:4000"
+   }
+  },
+  {
+   "url": "http://litellm:4000",
+   "expected": {
+    "value": "http://litellm:4000"
+   }
+  },
+  {
+   "url": "https://u:p@host.example.com:443/v1/chat",
+   "expected": {
+    "value": "https://***@host.example.com:443/v1/chat"
+   }
+  },
+  {
+   "url": "http://admin:hunter2@proxy:4000",
+   "expected": {
+    "value": "http://***@proxy:4000"
+   }
+  },
+  {
+   "url": "not a url",
+   "expected": {
+    "value": "not a url"
+   }
+  },
+  {
+   "url": "",
+   "expected": {
+    "value": ""
+   }
+  },
+  {
+   "url": "//u:p@h/x",
+   "expected": {
+    "value": "//u:p@h/x"
+   }
+  },
+  {
+   "url": "http://u:p@H.Test/a?b=c#d",
+   "expected": {
+    "value": "http://***@h.test/a?b=c#d"
+   }
+  },
+  {
+   "url": "http://u:p@h:bad/",
+   "expected": {
+    "error": "ValueError",
+    "message": "Port could not be cast to integer value as 'bad'"
+   }
+  },
+  {
+   "url": "http://u:p@h:99999/",
+   "expected": {
+    "error": "ValueError",
+    "message": "Port out of range 0-65535"
+   }
+  },
+  {
+   "url": "http://u:p@[::1]:4000/x",
+   "expected": {
+    "value": "http://***@::1:4000/x"
+   }
+  },
+  {
+   "url": "http://[bad",
+   "expected": {
+    "value": "http://[bad"
+   }
+  },
+  {
+   "url": "http://a@b@c/",
+   "expected": {
+    "value": "http://***@c/"
+   }
+  },
+  {
+   "url": "http://@h/",
+   "expected": {
+    "value": "http://***@h/"
+   }
+  }
+ ],
+ "errors": [
+  {
+   "class": "RateLimitError",
+   "message": "Error code: 429",
+   "model": "openai/gpt-5.5",
+   "status": 429,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' hit the provider's rate limit (429). Add another method to DECEPTICON_AUTH_PRIORITY so the agent can fall back when this happens.\nUnderlying: Error code: 429"
+   }
+  },
+  {
+   "class": "ServiceUnavailableError",
+   "message": "Error code: 503",
+   "model": "openai/gpt-5.5",
+   "status": 503,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "InternalServerError",
+   "message": "Error code: 500",
+   "model": "openai/gpt-5.5",
+   "status": 500,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "LLMTimeoutError",
+   "message": "timed out after 600s",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "LLM proxy unreachable (LLMTimeoutError): timed out after 600s. Check 'decepticon logs litellm' for details."
+   }
+  },
+  {
+   "class": "ConnectError",
+   "message": "connection refused",
+   "model": "custom/missing",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "LLM proxy unreachable (ConnectError): connection refused. Check 'decepticon logs litellm' for details."
+   }
+  },
+  {
+   "class": "ReadTimeout",
+   "message": "read timed out",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "LLM proxy unreachable (ReadTimeout): read timed out. Check 'decepticon logs litellm' for details."
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "litellm.APIError: Error code: 502 - upstream bad gateway",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "BadRequestError",
+   "message": "Error code: 400",
+   "model": "openai/gpt-5.5",
+   "status": 400,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' rejected the request (400). This usually means a parameter the model no longer supports (e.g. temperature on Claude Opus 4.7). Underlying: Error code: 400"
+   }
+  },
+  {
+   "class": "AuthenticationError",
+   "message": "Error code: 401",
+   "model": "openai/gpt-5.5",
+   "status": 401,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' rejected your credentials (401). Check the API key for that provider in ~/.decepticon/.env, or run 'decepticon onboard --reset'.\nUnderlying: Error code: 401"
+   }
+  },
+  {
+   "class": "PermissionDeniedError",
+   "message": "Error code: 403",
+   "model": "openai/gpt-5.5",
+   "status": 403,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' refused access (403). The provider accepted your credentials but forbids this model (region lock, plan tier, or org policy). Verify your account can use that model, or route to another method via DECEPTICON_AUTH_PRIORITY.\nUnderlying: Error code: 403"
+   }
+  },
+  {
+   "class": "NotFoundError",
+   "message": "Error code: 404",
+   "model": "openai/gpt-5.5",
+   "status": 404,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' is not registered in the LiteLLM proxy (404). For local Ollama, set OLLAMA_MODEL to something you actually pulled ('ollama list'). For cloud providers, check that the model id matches config/litellm.yaml.\nUnderlying: Error code: 404"
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "Error code: 400 - parameter 'temperature' is deprecated",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' rejected the request (400). This usually means a parameter the model no longer supports (e.g. temperature on Claude Opus 4.7). Underlying: Error code: 400 - parameter 'temperature' is deprecated"
+   }
+  },
+  {
+   "class": "BadRequestError",
+   "message": "Error code: 400 - temperature is deprecated",
+   "model": "anthropic/claude-opus-4-7",
+   "status": 400,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'anthropic/claude-opus-4-7' rejected the request (400). This usually means a parameter the model no longer supports (e.g. temperature on Claude Opus 4.7). Underlying: Error code: 400 - temperature is deprecated"
+   }
+  },
+  {
+   "class": "ProxyModelNotFoundError",
+   "message": "Error code: 400 - Invalid model name passed in model=custom/missing. Call /v1/models on the proxy.",
+   "model": "custom/missing",
+   "status": 400,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'custom/missing' is not available through the LiteLLM proxy. Verify its static route in config/litellm.yaml or dynamic environment configuration (DECEPTICON_MODEL*, DECEPTICON_LITELLM_MODELS, CUSTOM_OPENAI_*, or OLLAMA_MODEL). Restart the proxy, inspect its startup logs, and query /v1/models for the models available to your key.\nUnderlying: Error code: 400 - Invalid model name passed in model=custom/missing. Call /v1/models on the proxy."
+   }
+  },
+  {
+   "class": "BadRequestError",
+   "message": "Error code: 400 - Invalid model name passed in model=custom/k. Authorization: Bearer FAKETOKEN12345. Call `/v1/models`",
+   "model": "custom/k",
+   "status": 400,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'custom/k' is not available through the LiteLLM proxy. Verify its static route in config/litellm.yaml or dynamic environment configuration (DECEPTICON_MODEL*, DECEPTICON_LITELLM_MODELS, CUSTOM_OPENAI_*, or OLLAMA_MODEL). Restart the proxy, inspect its startup logs, and query /v1/models for the models available to your key.\nUnderlying: Error code: 400 - Invalid model name passed in model=custom/k. Authorization: [REDACTED] [REDACTED] Call `/v1/models`"
+   }
+  },
+  {
+   "class": "ServiceUnavailableError",
+   "message": "Error code: 503 - upstream temporarily returned Invalid model name",
+   "model": "custom/k",
+   "status": 503,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "ValueError",
+   "message": "parser captured provider text: Invalid model name",
+   "model": "custom/k",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "BadRequestError",
+   "message": "Error code: 400 - Invalid model name passed in model=custom/k. No fallback model group found for original model_group=custom/k",
+   "model": "custom/k",
+   "status": 400,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'custom/k' is not available through the LiteLLM proxy. Verify its static route in config/litellm.yaml or dynamic environment configuration (DECEPTICON_MODEL*, DECEPTICON_LITELLM_MODELS, CUSTOM_OPENAI_*, or OLLAMA_MODEL). Restart the proxy, inspect its startup logs, and query /v1/models for the models available to your key.\nUnderlying: Error code: 400 - Invalid model name passed in model=custom/k. No fallback model group found for original model_group=custom/k"
+   }
+  },
+  {
+   "class": "AuthenticationError",
+   "message": "Error code: 401 - invalid_api_key",
+   "model": "openai/gpt-5.5",
+   "status": 401,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' rejected your credentials (401). Check the API key for that provider in ~/.decepticon/.env, or run 'decepticon onboard --reset'.\nUnderlying: Error code: 401 - invalid_api_key"
+   }
+  },
+  {
+   "class": "AuthenticationError",
+   "message": "Error code: 401 - Authorization: Bearer sk-ant-<cut>FAKETOKEN12345",
+   "model": "anthropic/claude-opus-4-7",
+   "status": 401,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'anthropic/claude-opus-4-7' rejected your credentials (401). Check the API key for that provider in ~/.decepticon/.env, or run 'decepticon onboard --reset'.\nUnderlying: Error code: 401 - Authorization: [REDACTED] [REDACTED]"
+   }
+  },
+  {
+   "class": "BadRequestError",
+   "message": "Error code: 400 - bad api_key=sk-<cut>FAKETOKEN12345",
+   "model": "openai/gpt-5.5",
+   "status": 400,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' rejected the request (400). This usually means a parameter the model no longer supports (e.g. temperature on Claude Opus 4.7). Underlying: Error code: 400 - bad api_key=[REDACTED]"
+   }
+  },
+  {
+   "class": "NotFoundError",
+   "message": "Error code: 404 - model not found",
+   "model": "ollama_chat/nope",
+   "status": 404,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'ollama_chat/nope' is not registered in the LiteLLM proxy (404). For local Ollama, set OLLAMA_MODEL to something you actually pulled ('ollama list'). For cloud providers, check that the model id matches config/litellm.yaml.\nUnderlying: Error code: 404 - model not found"
+   }
+  },
+  {
+   "class": "RateLimitError",
+   "message": "Error code: 429",
+   "model": "anthropic/claude-opus-4-7",
+   "status": 429,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'anthropic/claude-opus-4-7' hit the provider's rate limit (429). Add another method to DECEPTICON_AUTH_PRIORITY so the agent can fall back when this happens.\nUnderlying: Error code: 429"
+   }
+  },
+  {
+   "class": "RouterRateLimitError",
+   "message": "Error code: 429 - No deployments available for selected model, Try again in 60 seconds. cooldown_list=['abc123']",
+   "model": "custom/z-ai/glm-5.3-flash",
+   "status": 429,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'custom/z-ai/glm-5.3-flash' has no available deployments — LiteLLM cooled it down after repeated failures. This is usually a masked upstream error (e.g. a 400/401/404 from the provider on the previous attempt), not a true quota rate limit, so retrying alone may not clear it. Check the LiteLLM proxy logs for the cooled-down deployment's underlying exception and fix the root cause (model id, endpoint URL, or credentials), or add a fallback method to DECEPTICON_AUTH_PRIORITY.\nUnderlying: Error code: 429 - No deployments available for selected model, Try again in 60 seconds. cooldown_list=['abc123']"
+   }
+  },
+  {
+   "class": "PermissionDeniedError",
+   "message": "Error code: 403 - Authorization: Bearer sk-ant-<cut>FAKETOKEN12345",
+   "model": "anthropic/claude-opus-4-7",
+   "status": 403,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'anthropic/claude-opus-4-7' refused access (403). The provider accepted your credentials but forbids this model (region lock, plan tier, or org policy). Verify your account can use that model, or route to another method via DECEPTICON_AUTH_PRIORITY.\nUnderlying: Error code: 403 - Authorization: [REDACTED] [REDACTED]"
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "litellm.PermissionDeniedError: Error code: 403 - region not allowed",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider error: Model 'openai/gpt-5.5' refused access (403). The provider accepted your credentials but forbids this model (region lock, plan tier, or org policy). Verify your account can use that model, or route to another method via DECEPTICON_AUTH_PRIORITY.\nUnderlying: litellm.PermissionDeniedError: Error code: 403 - region not allowed"
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "Error code: 500 - upstream error; sent Authorization: Bearer sk-<cut>FAKETOKEN12345",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' failed with an unclassified provider error. Underlying: Error code: 500 - upstream error; sent Authorization: [REDACTED] [REDACTED]"
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "weird upstream blob api_key=sk-<cut>FAKETOKEN12345 happened",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' failed with an unclassified provider error. Underlying: weird upstream blob api_key=[REDACTED] happened"
+   }
+  },
+  {
+   "class": "ValueError",
+   "message": "planner produced no model for anthropic/claude-opus-4-7-experimental",
+   "model": "anthropic/claude-opus-4-7",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "Error code: 500 - No fallback model group found for x",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' failed and no provider fallback was available for it. Either configure another auth method in DECEPTICON_AUTH_PRIORITY or fix the upstream error.\nUnderlying: Error code: 500 - No fallback model group found for x"
+   }
+  },
+  {
+   "class": "BadRequestError",
+   "message": "No fallback model group found",
+   "model": "openai/x",
+   "status": 400,
+   "expected": {
+    "class": "fatal",
+    "advice": "Model 'openai/x' failed and no provider fallback was available for it. Either configure another auth method in DECEPTICON_AUTH_PRIORITY or fix the upstream error.\nUnderlying: No fallback model group found"
+   }
+  },
+  {
+   "class": "RuntimeError",
+   "message": "Error code: 500 - litellm.MidStreamFallbackError: This content was flagged for possible cybersecurity risk. No fallback model group found for origin auth/gpt-6-astra Authorization: Bearer sk-<cut>FAKETOKEN12345",
+   "model": "auth/gpt-6-astra",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider policy rejection: Model 'auth/gpt-6-astra' was blocked by the upstream provider's cybersecurity/content safeguards. Review the request and verify access for this account, model and product surface. This auth/ route uses subscription/OAuth access; API-project Daybreak approval does not establish access on this product surface. Changing authentication priority is not a policy-access fix. Details: decepticon logs litellm. https://developers.openai.com/api/docs/guides/safety-checks/cybersecurity"
+   }
+  },
+  {
+   "class": "RuntimeError",
+   "message": "Error code: 500 - litellm.MidStreamFallbackError: {\"error\": {\"code\": \"cyber_policy\"}} No fallback model group found for origin auth/gpt-6-astra Authorization: Bearer sk-<cut>FAKETOKEN12345",
+   "model": "auth/gpt-6-astra",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider policy rejection: Model 'auth/gpt-6-astra' was blocked by the upstream provider's cybersecurity/content safeguards. Review the request and verify access for this account, model and product surface. This auth/ route uses subscription/OAuth access; API-project Daybreak approval does not establish access on this product surface. Changing authentication priority is not a policy-access fix. Details: decepticon logs litellm. https://developers.openai.com/api/docs/guides/safety-checks/cybersecurity"
+   }
+  },
+  {
+   "class": "RuntimeError",
+   "message": "Error code: 500 - litellm.MidStreamFallbackError: litellm.ContentPolicyViolationError: content_policy_violation No fallback model group found for origin auth/gpt-6-astra Authorization: Bearer sk-<cut>FAKETOKEN12345",
+   "model": "auth/gpt-6-astra",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider policy rejection: Model 'auth/gpt-6-astra' was blocked by the upstream provider's cybersecurity/content safeguards. Review the request and verify access for this account, model and product surface. This auth/ route uses subscription/OAuth access; API-project Daybreak approval does not establish access on this product surface. Changing authentication priority is not a policy-access fix. Details: decepticon logs litellm. https://developers.openai.com/api/docs/guides/safety-checks/cybersecurity"
+   }
+  },
+  {
+   "class": "RuntimeError",
+   "message": "cyber_policy",
+   "model": "openai/gpt-6-astra",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider policy rejection: Model 'openai/gpt-6-astra' was blocked by the upstream provider's cybersecurity/content safeguards. Review the request and verify access for this account, model and product surface. For approved API Daybreak access, verify the exact project and model. Changing authentication priority is not a policy-access fix. Details: decepticon logs litellm. https://developers.openai.com/api/docs/guides/safety-checks/cybersecurity"
+   }
+  },
+  {
+   "class": "ContentPolicyViolationError",
+   "message": "no",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "non-retryable provider policy rejection: Model 'openai/gpt-5.5' was blocked by the upstream provider's cybersecurity/content safeguards. Review the request and verify access for this account, model and product surface. For approved API Daybreak access, verify the exact project and model. Changing authentication priority is not a policy-access fix. Details: decepticon logs litellm. https://developers.openai.com/api/docs/guides/safety-checks/cybersecurity"
+   }
+  },
+  {
+   "class": "RuntimeError",
+   "message": "Error code: 500 - rate limit policy service is unavailable",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "RuntimeError",
+   "message": "upstream unreachable; status 404",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "fatal",
+    "advice": "LLM proxy unreachable (RuntimeError): upstream unreachable; status 404. Check 'decepticon logs litellm' for details."
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "all routes in cooldown",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' has no available deployments — LiteLLM cooled it down after repeated failures. This is usually a masked upstream error (e.g. a 400/401/404 from the provider on the previous attempt), not a true quota rate limit, so retrying alone may not clear it. Check the LiteLLM proxy logs for the cooled-down deployment's underlying exception and fix the root cause (model id, endpoint URL, or credentials), or add a fallback method to DECEPTICON_AUTH_PRIORITY.\nUnderlying: all routes in cooldown"
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "x forbidden",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "Code: 401",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' rejected your credentials (401). Check the API key for that provider in ~/.decepticon/.env, or run 'decepticon onboard --reset'.\nUnderlying: Code: 401"
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "code: 404",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' is not registered in the LiteLLM proxy (404). For local Ollama, set OLLAMA_MODEL to something you actually pulled ('ollama list'). For cloud providers, check that the model id matches config/litellm.yaml.\nUnderlying: code: 404"
+   }
+  },
+  {
+   "class": "Exception",
+   "message": "code: 429 x",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' hit the provider's rate limit (429). Add another method to DECEPTICON_AUTH_PRIORITY so the agent can fall back when this happens.\nUnderlying: code: 429 x"
+   }
+  },
+  {
+   "class": "ForbiddenError",
+   "message": "y",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "Model 'openai/gpt-5.5' refused access (403). The provider accepted your credentials but forbids this model (region lock, plan tier, or org policy). Verify your account can use that model, or route to another method via DECEPTICON_AUTH_PRIORITY.\nUnderlying: y"
+   }
+  },
+  {
+   "class": "APIConnectionError",
+   "message": "Connection error.",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "LLM proxy unreachable (APIConnectionError): Connection error.. Check 'decepticon logs litellm' for details."
+   }
+  },
+  {
+   "class": "APITimeoutError",
+   "message": "Request timed out.",
+   "model": "openai/gpt-5.5",
+   "status": null,
+   "expected": {
+    "class": "retryable",
+    "advice": "LLM proxy unreachable (APITimeoutError): Request timed out.. Check 'decepticon logs litellm' for details."
+   }
+  },
+  {
+   "class": "UnprocessableEntityError",
+   "message": "Error code: 422 - x",
+   "model": "openai/gpt-5.5",
+   "status": 422,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "ConflictError",
+   "message": "Error code: 409 - http status=400",
+   "model": "openai/gpt-5.5",
+   "status": 409,
+   "expected": {
+    "class": "retryable",
+    "advice": null
+   }
+  },
+  {
+   "class": "APITimeoutError",
+   "message": "x",
+   "model": "openai/gpt-5.5",
+   "status": 404,
+   "expected": {
+    "class": "fatal",
+    "advice": null
+   }
+  }
+ ],
+ "served": [
+  {
+   "requested": "a/b",
+   "metadata": {
+    "model_name": "a/b-2026"
+   },
+   "expected": [
+    "llm.attribution requested=a/b served=a/b-2026"
+   ]
+  },
+  {
+   "requested": "a/b",
+   "metadata": {
+    "model_name": "a/b"
+   },
+   "expected": []
+  },
+  {
+   "requested": "a/b",
+   "metadata": {
+    "model": "c"
+   },
+   "expected": [
+    "llm.attribution requested=a/b served=c"
+   ]
+  },
+  {
+   "requested": "a/b",
+   "metadata": {},
+   "expected": []
+  },
+  {
+   "requested": "a/b",
+   "metadata": {
+    "model_name": "",
+    "model": "d"
+   },
+   "expected": [
+    "llm.attribution requested=a/b served=d"
+   ]
+  }
+ ]
+}

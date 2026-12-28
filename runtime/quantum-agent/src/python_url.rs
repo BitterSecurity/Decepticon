@@ -163,6 +163,33 @@ impl SplitUrl {
             .rsplit_once('@')
             .is_some_and(|(userinfo, _)| !matches!(userinfo, "" | ":"))
     }
+
+    /// Python `urlunsplit(parts)`.
+    pub(crate) fn unsplit(&self) -> String {
+        let path = &self.path;
+        let mut url = if !self.netloc.is_empty() {
+            let slash = if path.is_empty() || path.starts_with('/') {
+                ""
+            } else {
+                "/"
+            };
+            format!("//{}{slash}{path}", self.netloc)
+        } else if path.starts_with("//") || (!self.scheme.is_empty() && absolute_or_empty(path)) {
+            format!("//{path}")
+        } else {
+            path.clone()
+        };
+        if !self.scheme.is_empty() {
+            url = format!("{}:{url}", self.scheme);
+        }
+        if !self.query.is_empty() {
+            url = format!("{url}?{}", self.query);
+        }
+        if !self.fragment.is_empty() {
+            url = format!("{url}#{}", self.fragment);
+        }
+        url
+    }
 }
 
 fn is_scheme(text: &str) -> bool {
@@ -170,4 +197,8 @@ fn is_scheme(text: &str) -> bool {
         && text
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || "+-.".contains(ch))
+}
+
+fn absolute_or_empty(path: &str) -> bool {
+    path.is_empty() || path.starts_with('/')
 }
