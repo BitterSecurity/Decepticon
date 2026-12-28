@@ -1,6 +1,6 @@
 {
   "name": "@decepticon/cli",
-  "version": "0.0.0",
+  "version": "2.2.2-dev",
   "description": "Decepticon Ink CLI — terminal interface for LangGraph Platform agents",
   "type": "module",
   "main": "dist/index.js",

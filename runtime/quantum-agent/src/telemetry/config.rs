@@ -7,7 +7,8 @@ use uuid::Uuid;
 const TRUTHY: &[&str] = &["1", "true", "yes", "on"];
 const OS_FAMILIES: &[&str] = &["linux", "darwin", "windows"];
 const NIL_INSTALL_ID: &str = "00000000-0000-0000-0000-000000000000";
-pub const DEV_VERSION: &str = "0.0.0-dev";
+/// `<root VERSION>-dev`; kept in sync by tests/test_dev_version_sources.py.
+pub const DEV_VERSION: &str = "2.2.2-dev";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TelemetryMode {
@@ -190,8 +191,14 @@ fn arch_slug() -> String {
 fn normalize_version(raw: &str) -> Option<String> {
     let value = raw.trim().strip_prefix('v').unwrap_or(raw.trim());
     match value.to_ascii_lowercase().as_str() {
-        "" | "0.0.0" | "0.0.0.dev0" | "dev" | "latest" => None,
-        _ => Some(value.to_owned()),
+        "" | "0.0.0" | "dev" | "latest" => None,
+        // PEP 440 dev form from Python package metadata.
+        _ => Some(
+            value
+                .strip_suffix(".dev0")
+                .map(|base| format!("{base}-dev"))
+                .unwrap_or_else(|| value.to_owned()),
+        ),
     }
 }
 

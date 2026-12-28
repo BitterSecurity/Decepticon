@@ -33,8 +33,9 @@ from pathlib import Path
 _TRUTHY = {"1", "true", "yes", "on"}
 _OS_FAMILIES = frozenset({"linux", "darwin", "windows"})
 _SYS_MAP = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
-DEV_VERSION = "0.0.0-dev"
-_UNSTAMPED_VERSIONS = {"", "0.0.0", "0.0.0.dev0", "dev", "latest"}
+DEV_VERSION = "2.2.2-dev"  # <root VERSION>-dev; sync-tested
+_UNSTAMPED_VERSIONS = {"", "0.0.0", "dev", "latest"}
+_DEV0_VERSION = re.compile(r"^(\d+\.\d+\.\d+)\.dev0$")
 
 
 class TelemetryMode(str, Enum):
@@ -243,13 +244,16 @@ def _arch() -> str:
 def _normalize_version(raw: str | None) -> str:
     """Return a stamped version, or "" for unstamped/channel aliases.
 
-    Source checkouts carry the ``0.0.0`` sentinel in package metadata and
-    Compose image tags may say ``latest``. Neither identifies the running
-    build, so telemetry must label those cohorts as dev instead of letting
-    a bare sentinel masquerade as a release version (#2098).
+    Source checkouts carry ``<latest-final>.dev0`` in package metadata
+    (PEP 440 form of ``<latest-final>-dev``); Compose image tags may say
+    ``latest`` and old builds may still send the bare ``0.0.0`` sentinel.
+    Normalize all of those to the identifiable dev cohort instead of
+    letting a sentinel masquerade as a release version (#2098).
     """
     value = (raw or "").strip().removeprefix("v")
-    return "" if value.lower() in _UNSTAMPED_VERSIONS else value
+    if value.lower() in _UNSTAMPED_VERSIONS:
+        return ""
+    return _DEV0_VERSION.sub(r"\1-dev", value)
 
 
 def _detect_version() -> str:

@@ -108,16 +108,25 @@ fn consent_defaults_off_and_fails_closed() {
 }
 
 #[test]
-fn unstamped_version_is_identifiable_dev_cohort() {
-    for raw in ["", "0.0.0", "0.0.0.dev0", "dev", "latest"] {
+fn unstamped_version_is_latest_release_dev_cohort() {
+    for raw in ["", "0.0.0", "dev", "latest"] {
         assert_eq!(
             resolve_config(&env(&[("DECEPTICON_VERSION", raw)])).version,
-            "0.0.0-dev"
+            "2.2.2-dev"
         );
     }
+    // PEP 440 dev metadata and stamped releases normalize/pass through.
+    assert_eq!(
+        resolve_config(&env(&[("DECEPTICON_VERSION", "2.2.2.dev0")])).version,
+        "2.2.2-dev"
+    );
     assert_eq!(
         resolve_config(&env(&[("DECEPTICON_VERSION", "v2.2.2")])).version,
         "2.2.2"
+    );
+    assert_eq!(
+        resolve_config(&env(&[("DECEPTICON_VERSION", "v2.3.0")])).version,
+        "2.3.0"
     );
 }
 

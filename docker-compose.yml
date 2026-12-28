@@ -809,7 +809,7 @@ services:
       context: .
       dockerfile: containers/cli.Dockerfile
       args:
-        VERSION: ${VERSION:-0.0.0-dev}
+        VERSION: ${VERSION:-2.2.2-dev}
     container_name: decepticon${DECEPTICON_STACK_NAME:+-${DECEPTICON_STACK_NAME}}-cli
     stdin_open: true
     tty: true

@@ -1,11 +1,11 @@
 [project]
 name = "decepticon-workspace"
-# Workspace umbrella — never published. Per-package versions are stamped
-# from the git tag at Docker build time. This root carries only the
+# Workspace umbrella — never published. Dev version is <VERSION>.dev0;
+# per-package versions are stamped from the git tag at Docker build time. This root carries only the
 # shared tooling config (ruff/basedpyright/pytest/coverage) so the dev
 # workflow runs uniformly across the three published packages under
 # ``packages/``.
-version = "0.0.0"
+version = "2.2.2.dev0"
 description = "Decepticon monorepo workspace (core / framework / sdk split)"
 requires-python = ">=3.13"
 dependencies = [

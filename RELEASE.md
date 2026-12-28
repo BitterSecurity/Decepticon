@@ -35,9 +35,15 @@ must pass the same gates; a preview is not permission to skip verification.
 
 ## 2. Version source and immutable artifacts
 
-Source version fields in workspace `pyproject.toml` files and the CLI
-`package.json` file remain the `0.0.0` sentinel. The git tag supplies build-time
-versions; do not make unrelated version-bump commits. The three PyPI packages
+The root `VERSION` file records the latest published final version and is the
+dev-version base: source fields carry `<base>.dev0` (Python) or `<base>-dev`
+(Rust, CLI and desktop), so unstamped builds report e.g. `2.2.2-dev`, never a
+bare `0.0.0`. The git tag supplies the exact build-time version for releases
+and stamps over the dev fields; do not make unrelated version-bump commits.
+After a final release is published, open one sync PR that updates `VERSION`
+and every dev source field to the new final version (the
+`tests/test_dev_version_sources.py` sync test fails until they agree, and the
+readiness report flags a stale base). The three PyPI packages
 (`decepticon-core`, `decepticon`, `decepticon-sdk`) ship in lockstep with the OSS
 launcher and versioned images; sibling dependency pins are stamped by CI.
 
