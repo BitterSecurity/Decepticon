@@ -122,6 +122,37 @@ pub fn default_step_budget(name: &str) -> Option<usize> {
     })
 }
 
+/// Tools that neither write nor open server files, for roles whose Python
+/// factory declares them. The remaining tools of each bundle stay unattached.
+fn read_only_tools(name: &str) -> Vec<ToolRef> {
+    let (bundle, attached): (Vec<ToolRef>, &[&str]) = match name {
+        "cloud_hunter" => return crate::cloud::tools(),
+        "ad_operator" => return crate::ad::kerberos::tools(),
+        "contract_auditor" => (
+            crate::contracts::tools(),
+            &[
+                "solidity_scan",
+                "foundry_reentrancy_test",
+                "foundry_access_test",
+                "foundry_flashloan_test",
+            ],
+        ),
+        "reverser" => (
+            crate::reversing::tools(),
+            &["bin_symbols_report", "bin_ghidra_script", "bin_r2_script"],
+        ),
+        "supply_chain_operator" | "iot_operator" | "ics_operator" | "forensicator" => (
+            crate::research::kg_compat::tools(),
+            &["kg_query", "kg_neighbors", "kg_stats"],
+        ),
+        _ => return Vec::new(),
+    };
+    bundle
+        .into_iter()
+        .filter(|tool| attached.contains(&tool.name()))
+        .collect()
+}
+
 pub fn standard_tools(
     name: &str,
     admitted_bash: &[ToolRef],
@@ -147,7 +178,7 @@ pub fn standard_tools(
             crate::reporting::quality::tool(backend.clone()),
         ]
     } else {
-        Vec::new()
+        read_only_tools(name)
     };
     if has_open_web(name) {
         // Keep the Python factories' relative order for the tools ported so far.
@@ -544,6 +575,107 @@ mod tests {
                 "references_hydrate",
             ]
         );
+    }
+
+    #[test]
+    fn read_only_tools_attach_only_to_their_python_roles() {
+        const GRAPH_READS: &[&str] = &["kg_query", "kg_neighbors", "kg_stats"];
+        let expected = |role: &str| -> &[&str] {
+            match role {
+                "cloud_hunter" => &[
+                    "iam_policy_audit",
+                    "s3_buckets_from_text",
+                    "user_data_secrets",
+                    "k8s_audit",
+                    "tfstate_audit",
+                    "metadata_endpoints",
+                ],
+                "contract_auditor" => &[
+                    "solidity_scan",
+                    "foundry_reentrancy_test",
+                    "foundry_access_test",
+                    "foundry_flashloan_test",
+                ],
+                "reverser" => &["bin_symbols_report", "bin_ghidra_script", "bin_r2_script"],
+                "ad_operator" => &["kerberos_classify"],
+                "supply_chain_operator" | "iot_operator" | "ics_operator" | "forensicator" => {
+                    GRAPH_READS
+                }
+                "osint_operator" => &[
+                    "kg_add_node",
+                    "kg_add_edge",
+                    "kg_query",
+                    "kg_neighbors",
+                    "kg_stats",
+                ],
+                _ => &[],
+            }
+        };
+        let bundled: Vec<String> = [
+            crate::cloud::tools(),
+            crate::contracts::tools(),
+            crate::reversing::tools(),
+            crate::ad::tools(),
+            crate::research::kg_compat::tools(),
+        ]
+        .iter()
+        .flatten()
+        .map(|tool| tool.name().to_owned())
+        .collect();
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        let roster = builtin_roster();
+        assert_eq!(roster.specs.len(), 23);
+        for role in roster.specs.iter().map(|spec| spec.name.as_str()).chain([
+            "decepticon",
+            "soundwave",
+            "vulnresearch",
+            "verifier",
+        ]) {
+            let selected = tools_for_role(role, &[], &[], &[], &backend);
+            let names: Vec<_> = selected
+                .iter()
+                .map(|tool| tool.name())
+                .filter(|name| bundled.iter().any(|bundled| bundled == name))
+                .collect();
+            assert_eq!(names, expected(role), "{role}");
+        }
+    }
+
+    #[tokio::test]
+    async fn attached_offline_tools_run_in_a_role_graph() {
+        let policy = r#"{"Statement":{"Effect":"Allow","Action":"iam:PassRole"}}"#;
+        let calls = [
+            (
+                "cloud_hunter",
+                "iam_policy_audit",
+                json!({"policy_json": policy}),
+                "iam:PassRole primitive",
+            ),
+            (
+                "contract_auditor",
+                "solidity_scan",
+                json!({"source": "require(tx.origin == owner);"}),
+                "tx.origin",
+            ),
+            (
+                "reverser",
+                "bin_symbols_report",
+                json!({"symbols": "strcpy"}),
+                "strcpy",
+            ),
+            (
+                "ad_operator",
+                "kerberos_classify",
+                json!({"hash_or_ticket": "$krb5tgs$23$*svc$CORP.LOCAL$spn*$ck$ci"}),
+                "13100",
+            ),
+        ];
+        let backend: BackendRef = Arc::new(quantum_agent_harness::prelude::StateBackend);
+        for (role, tool, args, expected) in calls {
+            let tools = tools_for_role(role, &[], &[], &[], &backend);
+            let reply = crate::python_tool::parity::invoke_in_graph(tools, tool, args, None).await;
+            assert!(reply.contains(expected), "{role}: {reply}");
+        }
     }
 
     #[test]

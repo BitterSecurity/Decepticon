@@ -543,6 +543,9 @@ in the same change, keeping the user workspace and checkpoint migration safe.
 - `role_roster.json` and `src/roles.rs` preserve the 23 registered built-in
   subagent descriptions, parent/bundle filters and priority ordering. The
   server constructs the 18 standard specialists from this roster.
+  `read_only_tools` in `src/roles.rs` gives a specialist only tools its Python
+  factory declares. Tools that write, or that open a path on the server
+  without a workspace check, stay unattached.
 - Harness `task()` invokes compiled specialists after OPPLAN admission checks.
   Delegated runs emit Decepticon `subagent_*` custom events and append capped
   transcripts to the coordinator checkpoint. Error and cancellation events,
