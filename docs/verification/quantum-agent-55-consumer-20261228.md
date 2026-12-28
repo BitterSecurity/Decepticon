@@ -56,14 +56,46 @@ profiles were used. The branch was subsequently rebased to `main`
 no changes under either Rust runtime or migrator directory between the tested
 and rebased heads. This is local Rust proof for the tested code, not an
 installed-product or PostgreSQL recovery test.
+
 The fixture failure is tracked in [issue #2089](https://github.com/BitterSecurity/Decepticon/issues/2089).
 
-No local Docker image build was run at this head. Windows C: free space rose
-from about 5.3 to 17.3 GiB after generated native Cargo intermediates were
-compressed and other possible delayed host reclaim; the causal share is
-inconclusive. Exact-head hosted Docker and Windows checks need separate
-results. Fresh Work start/restart,
-PostgreSQL migration, installed upgrade, and previous-production WorkV1
+## Local source-image verification
+
+At the rebased source head `aa91f1c9fa2d8cf7d643338bc7ecc6275cd8d3bc`, a
+shared-slot `docker build --progress=plain -f
+containers/quantum-agent.Dockerfile -t
+decepticon-quantum-agent:pr2086-aa91f1 .` exited 0. The resulting local
+manifest/image ID was
+`sha256:39dd45fe807576f1a4b042ec9e06c64ab2a4ff8b504070d4b38b42944f3a8896`.
+The four packaged binaries had SHA-256 values:
+
+| Binary | SHA-256 |
+| --- | --- |
+| `decepticon-quantum-server` | `c9727038d0ee10ef788b8616f6cb9b5a4b706d17efc7ef560890ff73bf367a9d` |
+| `decepticon-time-window-resume` | `2eaf7107eefd530b958d533b524e2f580d6fbe05b295f7d05182f7b38f190547` |
+| `decepticon-mcp` | `fa37a009da1dd50a5d3358ce77f1880f557605f2fc009ad4da777403b628cc21` |
+| `python_checkpoint_migrate` | `447a21241ea469d4e1232bc682f49e9ac32a7a613f7196b951fecbf3ad91bfb2` |
+
+With no network, no host port, a read-only container filesystem and an
+isolated synthetic direct-model key/URL, the server healthcheck succeeded on
+the second attempt. Without the required model URL, it refused startup as
+expected. The packaged migrator's `inspect` command exited 0 against a
+read-only mount of the stopped published v2.2.2 seven-file seed-only fixture;
+all seven source SHA-256 values matched before and after. These checks did
+not invoke a model, copy old records into PostgreSQL, resume Work, or test an
+installed launcher.
+
+The exact source head `aa91f1c9f` also completed all reported hosted checks,
+including Rust fmt/check/test/clippy, Quantum Docker build, Windows WorkStore
+and named-pipe qualification, desktop packaging and the default Blue-enabled
+Compose startup. Those checks do not replace the separate local installed
+upgrade or old Work continuation proof.
+
+Windows C: free space rose from about 5.3 to 17.3 GiB after generated native
+Cargo intermediates were compressed and other possible delayed host reclaim;
+the causal share is
+inconclusive. Fresh Work start/restart, PostgreSQL migration, installed upgrade,
+and previous-production WorkV1
 checkpoint continuation remain unverified. Issue #2044 records that the only
 retained paused old-pin checkpoint came from a test-injected StateGraph, not
 the production WorkV1Builder. The old pin stays unsupported. Quantum Agent
