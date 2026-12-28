@@ -88,3 +88,36 @@ This is source-built helper and direct Quantum Store library API evidence.
 It is not an exact packaged image, installed launcher, HTTP API, Windows,
 real model, or full RC release qualification. Post-start live mutation
 provenance remains a separate release gate.
+
+## Custom PostgreSQL search path follow-up
+
+Independent review found that the receipt and imported Item baseline SQL
+used unqualified table names. A disposable `pcmitem_searchpath` database
+cloned the verified target, then added a `shadow` schema with a counterfeit
+receipt (`format_version=9`) and wrong imported Item value. Its role/database
+default `search_path` was `shadow, public`. The previous helper's separate
+`verify` exited 1 with `migration receipt is missing`, reproducing the
+unqualified read. This PR now qualifies every receipt and imported Item
+baseline CREATE/INSERT/SELECT with `public.`. After integration with #2090,
+the required behavior for a non-public-only effective search path is prewrite
+refusal, not successful migration or verification.
+
+At this branch head, a focused disposable PostgreSQL test called only the
+helper's `read_receipt` and `verify_imported_items` through a fresh connection
+with `search_path=shadow, public`. It observed the counterfeit unqualified
+receipt version 9, then passed both public-qualified checks against the real
+seven-file receipt and Item baseline (1/1 test passed). The full migrator
+package suite passed again: 13 unit and 9 integration tests, with three
+disposable tests ignored by default.
+
+The standalone helper's full `verify` under that same search path still
+exited 1 (`migrated target thread is missing`): Quantum `PgMeta::connect`
+created empty `shadow.lgs_*` tables and resolved those instead of the three
+public threads. This test database now contains those shadow tables and is
+not a successful full CLI verification. #2090's target search-path guard
+must reject this configuration before any target DDL when the branches are
+integrated; that combined behavior has not yet been measured on #2105.
+
+The Item JSONB preflight recursively rejects NUL bytes in all string values
+and object keys. It also rejects NUL in Item keys and namespace labels before
+target writes. The unit test exercises a NUL string value.

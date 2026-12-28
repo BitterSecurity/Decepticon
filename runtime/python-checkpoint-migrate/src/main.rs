@@ -3433,7 +3433,7 @@ async fn verify_imported_items(
     }
     let row = client
         .query_one(
-            "SELECT count(*) FROM decepticon_python_migration_store_item",
+            "SELECT count(*) FROM public.decepticon_python_migration_store_item",
             &[],
         )
         .await
@@ -3447,7 +3447,7 @@ async fn verify_imported_items(
     for item in items {
         let prefix = item.namespace.join(".");
         let row = client.query_opt(
-            "SELECT value, created_at = $3::text::timestamptz, updated_at = $4::text::timestamptz FROM decepticon_python_migration_store_item WHERE prefix=$1 AND key=$2",
+            "SELECT value, created_at = $3::text::timestamptz, updated_at = $4::text::timestamptz FROM public.decepticon_python_migration_store_item WHERE prefix=$1 AND key=$2",
             &[&prefix, &item.key, &item.created_at, &item.updated_at],
         ).await.map_err(io::Error::other)?
             .ok_or_else(|| io::Error::other("imported Item baseline row is missing"))?;
@@ -4274,6 +4274,44 @@ mod tests {
                     .unwrap()
                     .is_none()
             );
+        });
+    }
+
+    /// Isolates this helper's receipt/baseline SQL from Quantum's own schema setup.
+    #[test]
+    #[ignore]
+    fn disposable_public_item_receipt_ignores_shadow_search_path() {
+        let uri = std::env::var("DECEPTICON_ITEM_SEARCH_PATH_PROOF_URI").expect(
+            "set DECEPTICON_ITEM_SEARCH_PATH_PROOF_URI to a disposable shadow-schema clone",
+        );
+        let target = super::TargetDb {
+            uri: uri.clone(),
+            name: "search-path-proof".into(),
+        };
+        assert_eq!(super::read_receipt(&target).unwrap().len(), 7);
+        let source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
+        let items = decode_store_items(&unpickle(source).unwrap()).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+                .await
+                .unwrap();
+            tokio::spawn(async move {
+                let _ = connection.await;
+            });
+            let shadow_version: i32 = client
+                .query_one(
+                    "SELECT format_version FROM decepticon_python_migration_receipt",
+                    &[],
+                )
+                .await
+                .unwrap()
+                .get(0);
+            assert_eq!(shadow_version, 9);
+            super::verify_imported_items(&client, &items).await.unwrap();
         });
     }
 
