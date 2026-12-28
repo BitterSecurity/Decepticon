@@ -10,7 +10,7 @@ const UNITS: &str = include_str!("../../fixtures/parity-units/internals_roe.json
 
 /// Times that Python reads and this parser refuses, so the whole block counts
 /// as malformed.
-const STRICTER_TIMES: [&str; 7] = [
+const STRICTER_TIMES: [&str; 8] = [
     "2026-01-02T03Z",
     "2026-01-02T03:04:05 +00:00",
     "20260102T030405Z",
@@ -18,6 +18,8 @@ const STRICTER_TIMES: [&str; 7] = [
     "2026-01-02t03:04:05+00:00",
     "2026-01-02T03:04:05+0000",
     "2026-01-02T03:04:05.5+00:00:30",
+    // Python accepts an empty fractional part; the Rust policy parser refuses it.
+    "2026-01-02T03:04:05.Z",
 ];
 
 fn shown(decision: Decision) -> Value {
