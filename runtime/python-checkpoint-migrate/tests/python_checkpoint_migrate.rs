@@ -155,6 +155,7 @@ fn run_catalog_keeps_orphan_retry_attempts_without_exposing_payloads() {
     let source = dir.path().join("source");
     let script = r#"
 import pickle, sys, uuid
+from datetime import datetime, timezone
 from pathlib import Path
 root = Path(sys.argv[1]); root.mkdir()
 empty = pickle.dumps({}, protocol=2)
@@ -164,8 +165,14 @@ for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
 live = uuid.UUID('12345678-1234-5678-1234-567812345678')
 orphan = uuid.UUID('87654321-4321-8765-4321-876543218765')
 thread = uuid.UUID('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
-ops = {'runs': [{'run_id': live, 'thread_id': thread, 'status': 'pending',
-                 'kwargs': {'input': 'private-synthetic-payload'}}],
+assistant = uuid.UUID('11111111-2222-3333-4444-555555555555')
+created = datetime(2026, 12, 29, tzinfo=timezone.utc)
+ops = {'runs': [{'run_id': live, 'thread_id': thread,
+                 'assistant_id': assistant, 'created_at': created,
+                 'updated_at': created, 'status': 'pending',
+                 'metadata': {'private': 'private-synthetic-metadata'},
+                 'kwargs': {'input': 'private-synthetic-payload', 'empty': b''},
+                 'multitask_strategy': 'reject'}],
        'threads': [], 'assistants': [], 'assistant_versions': [], 'crons': []}
 (root / '.langgraph_ops.pckl').write_bytes(pickle.dumps(ops, protocol=2))
 (root / '.langgraph_retry_counter.pckl').write_bytes(
@@ -199,6 +206,7 @@ ops = {'runs': [{'run_id': live, 'thread_id': thread, 'status': 'pending',
     assert_eq!(report["counter_rows"][1]["present_in_runs"], false);
     assert_eq!(report["counter_rows"][1]["claimed_attempts"], 1);
     assert!(!String::from_utf8_lossy(&output.stdout).contains("private-synthetic-payload"));
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("private-synthetic-metadata"));
     for (path, bytes) in originals {
         assert_eq!(fs::read(path).unwrap(), bytes);
     }
