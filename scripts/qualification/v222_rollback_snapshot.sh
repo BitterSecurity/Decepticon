@@ -11,11 +11,22 @@ usage() {
 safe_root() {
     local path
     path=$(realpath -m -- "$1")
-    [[ "$path" =~ ^/tmp/decepticon-rollback-[A-Za-z0-9-]+$ ]] || {
+    [[ "$1" == "$path" && "$path" =~ ^/tmp/decepticon-rollback-[A-Za-z0-9-]+$ ]] || {
         echo "refusing non-disposable root: $path" >&2
         exit 1
     }
     printf '%s\n' "$path"
+}
+
+require_plain_source_paths() {
+    local root=$1 path
+    for path in "$root/user" "$root/user/.decepticon" "$root/user/.local" \
+                "$root/user/.local/bin" "$root/user/.local/bin/decepticon"; do
+        [[ ! -L "$path" && "$(realpath -e -- "$path")" == "$path" ]] || {
+            echo "refusing symlink or outside-root installed path: $path" >&2
+            exit 1
+        }
+    done
 }
 
 safe_project() {
@@ -62,6 +73,7 @@ require_owned_volume() {
 }
 
 volumes=(langgraph_data postgres_data neo4j_data neo4j_logs)
+archive_image=alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
 [[ $# -ge 4 ]] || usage
 action=$1
 case "$action" in
@@ -75,12 +87,13 @@ case "$action" in
             echo "backup must be a new directory under $root/backups" >&2
             exit 1
         }
-        [[ -f "$root/user/.decepticon/.version" && -f "$root/user/.decepticon/.env" && -f "$root/user/.local/bin/decepticon" ]] || {
-            echo "configured official installed home and launcher are required" >&2
+        require_plain_source_paths "$root"
+        [[ ! -e "$root/user/.decepticon/.env.unbound" && ! -L "$root/user/.decepticon/.env.unbound" ]] || {
+            echo "source home already has an .env.unbound file" >&2
             exit 1
         }
-        [[ ! -L "$root/user/.decepticon" && ! -L "$root/user/.local/bin/decepticon" ]] || {
-            echo "external launcher/home symlinks need a separate backup plan" >&2
+        [[ -f "$root/user/.decepticon/.version" && -f "$root/user/.decepticon/.env" && -f "$root/user/.local/bin/decepticon" ]] || {
+            echo "configured official installed home and launcher are required" >&2
             exit 1
         }
         if find "$root/user/.decepticon" -type l -print -quit | grep -q .; then
@@ -98,6 +111,13 @@ case "$action" in
             echo "launcher is not the published v2.2.2 Linux asset" >&2
             exit 1
         }
+        [[ "$(sha256sum "$root/user/.decepticon/docker-compose.yml" | cut -d' ' -f1)" == \
+            37c9cf130b37dba4af6fccf8443a8985c51b85e566fff3f79cce466e89ebc394 ]] || {
+            echo "Compose file differs from the v2.2.2 tag" >&2
+            exit 1
+        }
+        python3 "$(dirname "$0")/check_v222_compose_mounts.py" \
+            "$root/user/.decepticon" "$root/user/.decepticon" "$project"
         require_stopped "$project"
         python3 "$(dirname "$0")/check_v222_running_mounts.py" "$root/user/.decepticon"
         actual_volumes=$(docker volume ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}' | sort)
@@ -116,7 +136,7 @@ case "$action" in
             docker run --rm \
                 --mount "type=volume,src=${project}_${suffix},dst=/source,readonly" \
                 --mount "type=bind,src=$backup,dst=/backup" \
-                alpine:3.20 tar -C /source -cpf "/backup/${suffix}.tar" .
+                "$archive_image" tar -C /source -cpf "/backup/${suffix}.tar" .
         done
         printf 'source_project=%s\nsource_root=%s\n' "$project" "$root" > "$backup/provenance.txt"
         (cd "$backup" && sha256sum home.tar launcher.tar "${volumes[@]/%/.tar}" provenance.txt > SHA256SUMS)
@@ -134,7 +154,7 @@ case "$action" in
             echo "target port base must be 20000..60000" >&2
             exit 1
         }
-        [[ "$backup" =~ ^/tmp/decepticon-rollback-[A-Za-z0-9-]+/backups/[A-Za-z0-9-]+$ && ! -e "$root/user" && ! -L "$root/user" ]] || {
+        [[ "$backup" =~ ^/tmp/decepticon-rollback-[A-Za-z0-9-]+/backups/[A-Za-z0-9-]+$ && ! -e "$root" && ! -L "$root" ]] || {
             echo "restore requires this script's backup and a fresh disposable root" >&2
             exit 1
         }
@@ -146,24 +166,51 @@ case "$action" in
             exit 1
         }
         require_fresh_project "$project"
-        mkdir -p -- "$root/user"
-        tar -C "$root/user" -xpf "$backup/home.tar"
-        tar -C "$root/user" -xpf "$backup/launcher.tar"
-        # A clone must never start with the source's absolute mounts/project.
-        mv "$root/user/.decepticon/.env" "$root/user/.decepticon/.env.unbound"
+        for suffix in "${volumes[@]}"; do
+            if docker volume inspect "${project}_${suffix}" >/dev/null 2>&1; then
+                echo "refusing existing target volume ${project}_${suffix}" >&2
+                exit 1
+            fi
+        done
+        mkdir -- "$root"
+        stage=$(mktemp -d "$root/.user-restore-XXXXXXXX")
+        tar -C "$stage" -xpf "$backup/home.tar"
+        tar -C "$stage" -xpf "$backup/launcher.tar"
+        # The active home is published only after its env and all volumes are ready.
+        [[ ! -e "$stage/.decepticon/.env.unbound" && ! -L "$stage/.decepticon/.env.unbound" ]] || {
+            echo "staged home already has an .env.unbound file" >&2
+            exit 1
+        }
+        mv "$stage/.decepticon/.env" "$stage/.decepticon/.env.unbound"
         python3 "$(dirname "$0")/rebind_v222_restore.py" \
-            "$backup/provenance.txt" "$root/user/.decepticon" "$project" \
-            "$port_base" "$root/user/.decepticon/.env.unbound"
+            "$backup/provenance.txt" "$stage/.decepticon" \
+            "$root/user/.decepticon" "$project" "$port_base" \
+            "$stage/.decepticon/.env.unbound"
+        python3 "$(dirname "$0")/check_v222_compose_mounts.py" \
+            "$stage/.decepticon" "$root/user/.decepticon" "$project"
         for suffix in "${volumes[@]}"; do
             docker volume create \
                 --label "com.docker.compose.project=$project" \
                 --label "com.docker.compose.volume=$suffix" \
                 "${project}_${suffix}" >/dev/null
+            require_owned_volume "$project" "$suffix"
+            docker run --rm \
+                --mount "type=volume,src=${project}_${suffix},dst=/target,readonly" \
+                "$archive_image" sh -c 'test -z "$(find /target -mindepth 1 -print -quit)"'
             docker run --rm \
                 --mount "type=volume,src=${project}_${suffix},dst=/target" \
                 --mount "type=bind,src=$backup,dst=/backup,readonly" \
-                alpine:3.20 tar -C /target -xpf "/backup/${suffix}.tar"
+                "$archive_image" tar -C /target -xpf "/backup/${suffix}.tar"
         done
+        [[ ! -e "$root/user" && ! -L "$root/user" ]] || {
+            echo "target user appeared during restore; staged home retained" >&2
+            exit 1
+        }
+        mv -Tn -- "$stage" "$root/user"
+        [[ ! -e "$stage" && -d "$root/user" ]] || {
+            echo "could not publish bound home; staged home retained" >&2
+            exit 1
+        }
         echo "restored previous installation into $root; start only with the previous launcher and isolated project $project"
         ;;
     *) usage ;;

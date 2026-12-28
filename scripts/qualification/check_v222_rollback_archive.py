@@ -8,6 +8,7 @@ import sys
 import tarfile
 
 LAUNCHER_SHA256 = "0916498688d10eafd751d1a11a4c153fe01c056c3945d607c06c8e6c6dfd7f93"
+COMPOSE_SHA256 = "37c9cf130b37dba4af6fccf8443a8985c51b85e566fff3f79cce466e89ebc394"
 ARCHIVES = (
     "home.tar",
     "launcher.tar",
@@ -41,9 +42,14 @@ def check_archive(path: pathlib.Path, prefix: str | None = None) -> tarfile.TarF
         if name in ("", ".") and prefix is None and member.isdir():
             continue
         parts = pathlib.PurePosixPath(name).parts
-        if (not name or name.startswith("/") or ".." in parts or
-                pathlib.PurePosixPath(name).as_posix() != name or
-                not (member.isfile() or member.isdir()) or name in seen):
+        if (
+            not name
+            or name.startswith("/")
+            or ".." in parts
+            or pathlib.PurePosixPath(name).as_posix() != name
+            or not (member.isfile() or member.isdir())
+            or name in seen
+        ):
             fail(f"unsafe tar member in {path.name}: {member.name}")
         if path.name == "launcher.tar":
             if name not in (".local", ".local/bin", ".local/bin/decepticon"):
@@ -51,6 +57,8 @@ def check_archive(path: pathlib.Path, prefix: str | None = None) -> tarfile.TarF
         elif prefix and name != prefix and not name.startswith(prefix + "/"):
             fail(f"unexpected tar member in {path.name}: {member.name}")
         seen.add(name)
+    if path.name == "home.tar" and ".decepticon/.env.unbound" in seen:
+        fail("the archived home already has an .env.unbound file")
     return archive
 
 
@@ -84,7 +92,11 @@ def verify(backup: pathlib.Path) -> None:
         if digest(backup / name) != value:
             fail(f"checksum mismatch: {name}")
     meta_lines = (backup / "provenance.txt").read_text().splitlines()
-    if len(meta_lines) != 2 or not meta_lines[0].startswith("source_project=") or not meta_lines[1].startswith("source_root="):
+    if (
+        len(meta_lines) != 2
+        or not meta_lines[0].startswith("source_project=")
+        or not meta_lines[1].startswith("source_root=")
+    ):
         fail("invalid source provenance")
     project = meta_lines[0].split("=", 1)[1]
     root = meta_lines[1].split("=", 1)[1]
@@ -101,8 +113,16 @@ def verify(backup: pathlib.Path) -> None:
         fail("source home binding mismatch")
     if f"DECEPTICON_COMPOSE_PROJECT={project}" not in env.splitlines():
         fail("source project binding mismatch")
-    if hashlib.sha256(read_member(launcher, ".local/bin/decepticon")).hexdigest() != LAUNCHER_SHA256:
+    if (
+        hashlib.sha256(read_member(launcher, ".local/bin/decepticon")).hexdigest()
+        != LAUNCHER_SHA256
+    ):
         fail("launcher is not the published v2.2.2 Linux asset")
+    if (
+        hashlib.sha256(read_member(home, ".decepticon/docker-compose.yml")).hexdigest()
+        != COMPOSE_SHA256
+    ):
+        fail("Compose file is not the v2.2.2 tag bytes")
     for name in ARCHIVES[2:]:
         check_archive(backup / name)
 

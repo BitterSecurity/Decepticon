@@ -29,7 +29,10 @@ def main() -> int:
             if not isinstance(source, str) or not source:
                 raise ValueError(f"unreadable bind source on {container}")
             if overlaps(source, home):
-                print(f"stop container {container} with a bind mount overlapping {home}", file=sys.stderr)
+                print(
+                    f"stop container {container} with a bind mount overlapping {home}",
+                    file=sys.stderr,
+                )
                 return 1
     return 0
 

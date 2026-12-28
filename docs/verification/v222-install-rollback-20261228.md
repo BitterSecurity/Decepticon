@@ -32,6 +32,8 @@ and Skillogy to
 `sha256:408b52a672160f85c3e16b685292f651937c712208cc3565df1e7fe4337d0aa0`.
 The exact v2 Compose render has six default services: PostgreSQL, LiteLLM,
 Neo4j, Skillogy, Sandbox and LangGraph.
+The release tag `v2.2.2` (`d839e0ab`) and installed Compose bytes both have
+SHA-256 `37c9cf130b37dba4af6fccf8443a8985c51b85e566fff3f79cce466e89ebc394`.
 
 ## Archive rehearsal
 
@@ -43,6 +45,8 @@ no optional-profile volume exists, and the configured v2.2.2 home and launcher
 are present. It archives the full
 home and launcher separately from `langgraph_data`, `postgres_data`,
 `neo4j_data` and `neo4j_logs`, then records archive and provenance hashes.
+The archive helper image is pinned to Alpine digest
+`sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc`.
 Restore validates tar member paths and types, original project/home binding,
 published launcher SHA and version before creating anything. It requires a
 fresh target root and a project with no existing containers, volumes or
@@ -50,11 +54,19 @@ networks. A stopped but previously used project was refused before creating
 the target root. A fresh `dcrollback2067r5` synthetic restore then exited 0
 with the published launcher hash; that superseded probe root and its four
 volumes were removed after verification. The restored `.env` is rebound
-to that root, project and distinct ports; the original is retained as
+to that root, project and distinct ports in a private staging directory.
+The four volumes are restored before the bound home is published at `user/`.
+The original source `.env` is retained as
 `.env.unbound` and cannot direct the clone back to the source installation.
 It never deletes a source volume or installation. External symlinks are
 refused, since copying a link alone would omit its target. Backups use mode
 `0700` directories and `0600` archives because `.env` contains credentials.
+The operator must keep the source stopped exclusively during the snapshot;
+the preflight does not lock out a concurrent restart, which was not tested.
+An archived `.env.unbound` is refused before restore so no existing user file
+can be overwritten by that rename. Snapshot and restore check official
+Compose bytes and rendered default-service bind sources; only paths inside
+the archived home and `/dev/null` credential placeholders are accepted.
 
 The first disposable rehearsal seeded an official v2.2.2 stopped seven-file
 checkpoint fixture into `dcrollback2067s_langgraph_data`, plus synthetic
@@ -82,6 +94,21 @@ probe and `dcrollback2067r4` after the atomic `.env` stage change. Its LangGraph
 workspace and telemetry binds resolved under the restored root, not the
 source root. The restored launcher printed `Decepticon 2.2.2` with
 `--version`. No restored service was started in this rehearsal.
+
+Later defensive probes refused a `user` parent symlink and a `.local`
+launcher parent symlink before backup, and an unlabeled volume with a
+colliding target name before target-root creation. A rehashed archive with
+modified Compose bytes failed the tag-byte check. A workspace override
+outside the archived home failed the rendered-mount check. A rehashed archive
+with a benign existing `.env.unbound` file was refused before target creation;
+that archived file remained unchanged. A controlled failure on the second
+target-volume creation left `root/user` absent, with the source `.env` only
+under the staged `.env.unbound` name and a target-bound `.env` in the stage.
+The first partial volume was retained for inspection. This tests interruption
+during restore, not a crash or power loss.
+After pinning the helper image digest, a fresh synthetic `dcrollback2067r6`
+restore exited 0; the final launcher hash and rendered Compose mounts matched.
+Its superseded root and four volumes were removed after verification.
 
 The measured archive commands, with disposable names, were:
 
@@ -146,6 +173,20 @@ the original fixture hash `e457b6f0...` became `6a5f189f...` on the source
 startup, then `d9806ed4...` after restored startup. This matches the known
 non-idempotent default assistant registration tracked by #2034; it is not a
 byte-for-byte post-start restore claim. The pre-start volume copies matched.
+
+With the final staged-restore code, the stopped full source was snapshotted
+again as `full-v2-final`; its complete `SHA256SUMS` manifest matched the
+earlier full backup byte for byte (manifest SHA-256
+`73c8bd6c80b9b7d887706ebc60745cb5ab30435201be49e20015a53fcb953ae8`).
+The duplicate `full-v2-final` archive was removed after that equality check;
+`full-v2-default` remains the retained copy.
+The final code restored the full backup to a fresh `dcrollback2067final`
+project and root. The published home passed the rendered Compose mount check
+and retained the published launcher hash. All six previous-version services
+became healthy. The historical checkpoint again had two messages and no next
+task; both database probe records read back. A benign HTTP 200 state
+write/read created checkpoint `1f2025ab-2984-66cd-8000-23e0f4cdcb2a`.
+The final stack was stopped.
 
 ## Candidate migration refusal before receipt
 
