@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -563,41 +564,295 @@ func ensurePostgres(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	if postgresReady(admin) {
-		return nil
-	}
 	engine := containerEngine()
 	if engine == "" {
 		return fmt.Errorf("postgres is not reachable and no container runtime is available")
 	}
-	if exec.Command(engine, "start", infracontrol.ComposeProjectName()+"-postgres").Run() != nil {
-		composeFile := filepath.Join(c.Home, "docker-compose.yml")
-		if _, statErr := os.Stat(composeFile); statErr != nil {
-			return fmt.Errorf("postgres is not reachable")
+	composeFile := filepath.Join(c.Home, "docker-compose.yml")
+	if _, statErr := os.Stat(composeFile); statErr != nil {
+		return fmt.Errorf("postgres Compose file is unavailable: %w", statErr)
+	}
+	storage, err := postgresComposeStorage(c, engine, composeFile)
+	if err != nil {
+		return err
+	}
+	ps := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "ps", "-a", "-q", "postgres")...)
+	ps.Dir = c.Home
+	idsOutput, psErr := ps.Output()
+	if psErr != nil {
+		return fmt.Errorf("inspect postgres Compose service: %w", psErr)
+	}
+	ids := strings.Fields(string(idsOutput))
+	if len(ids) > 1 {
+		return fmt.Errorf("multiple postgres Compose containers; review storage before migration")
+	}
+	if len(ids) == 1 {
+		running, err := verifyPostgresComposeContainer(c, engine, composeFile, ids[0], storage)
+		if err != nil {
+			return err
 		}
-		cmd := exec.Command(engine, postgresComposeUpArgs(composeFile, c.EnvPath)...)
+		if postgresReady(admin) {
+			if !running {
+				return fmt.Errorf("reachable postgres endpoint does not belong to the configured Compose container")
+			}
+			return verifyPostgresReadyContainer(c, engine, composeFile, ids[0])
+		}
+		if !running {
+			start := exec.Command(engine, "start", ids[0])
+			if out, startErr := start.CombinedOutput(); startErr != nil {
+				return fmt.Errorf("start postgres: %v: %s", startErr, strings.TrimSpace(string(out)))
+			}
+		}
+	} else {
+		if postgresReady(admin) {
+			return fmt.Errorf("reachable postgres endpoint has no container in the configured Compose project")
+		}
+		if err := refuseOrphanedDefaultPostgresVolume(engine, storage); err != nil {
+			return err
+		}
+		cmd := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "up", "-d", "postgres")...)
 		cmd.Dir = c.Home
 		out, upErr := cmd.CombinedOutput()
 		if upErr != nil {
 			return fmt.Errorf("start postgres: %v: %s", upErr, strings.TrimSpace(string(out)))
 		}
 	}
+	postStart := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "ps", "-a", "-q", "postgres")...)
+	postStart.Dir = c.Home
+	startedIDs, err := postStart.Output()
+	started := strings.Fields(string(startedIDs))
+	if err != nil || len(started) != 1 {
+		return fmt.Errorf("cannot verify started postgres Compose container")
+	}
+	running, err := verifyPostgresComposeContainer(c, engine, composeFile, started[0], storage)
+	if err != nil {
+		return err
+	}
+	if !running {
+		return fmt.Errorf("postgres Compose container did not remain running")
+	}
 	deadline := time.Now().Add(45 * time.Second)
 	for time.Now().Before(deadline) {
 		if postgresReady(admin) {
-			return nil
+			return verifyPostgresReadyContainer(c, engine, composeFile, started[0])
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 	return fmt.Errorf("postgres did not become ready")
 }
 
-func postgresComposeUpArgs(composeFile, envPath string) []string {
+func verifyPostgresReadyContainer(c *Ctx, engine, composeFile, expectedID string) error {
+	ps := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "ps", "-a", "-q", "postgres")...)
+	ps.Dir = c.Home
+	output, err := ps.Output()
+	ids := strings.Fields(string(output))
+	if err != nil || len(ids) != 1 || ids[0] != expectedID {
+		return fmt.Errorf("postgres Compose container changed before migration")
+	}
+	storage, err := postgresComposeStorage(c, engine, composeFile)
+	if err != nil {
+		return err
+	}
+	running, err := verifyPostgresComposeContainer(c, engine, composeFile, expectedID, storage)
+	if err != nil {
+		return err
+	}
+	if !running {
+		return fmt.Errorf("postgres Compose container stopped before migration")
+	}
+	return nil
+}
+
+func postgresComposeArgs(composeFile, envPath string, command ...string) []string {
 	args := []string{"compose", "-p", infracontrol.ComposeProjectName(), "-f", composeFile, "--env-file", envPath}
 	if override, ok := infracontrol.UserComposeOverrideFile(composeFile); ok {
 		args = append(args, "-f", override)
 	}
-	return append(args, "up", "-d", "postgres")
+	return append(args, command...)
+}
+
+type postgresStorage struct {
+	Kind   string
+	Source string
+	Name   string
+}
+
+func refuseOrphanedDefaultPostgresVolume(engine string, storage postgresStorage) error {
+	// A removed Compose container can leave its old default data volume behind.
+	// Starting a new bind or external volume must not hide those records.
+	defaultName := infracontrol.ComposeProjectName() + "_postgres_data"
+	if storage.Kind == "volume" && storage.Name == defaultName {
+		return nil
+	}
+	listed, err := exec.Command(engine, "volume", "ls", "--format", "{{.Name}}").Output()
+	if err != nil {
+		return fmt.Errorf("list postgres data volumes: %w", err)
+	}
+	for _, name := range strings.Fields(string(listed)) {
+		if name != defaultName {
+			continue
+		}
+		inspected, err := exec.Command(engine, "volume", "inspect", defaultName).Output()
+		if err != nil {
+			return fmt.Errorf("verify existing postgres data volume: %w", err)
+		}
+		var volumes []struct {
+			Name string `json:"Name"`
+		}
+		if err := json.Unmarshal(inspected, &volumes); err != nil || len(volumes) != 1 || volumes[0].Name != defaultName {
+			return fmt.Errorf("cannot verify existing postgres data volume")
+		}
+		return fmt.Errorf("existing default postgres data volume %q is not configured; review storage before migration", defaultName)
+	}
+	return nil
+}
+
+func postgresComposeStorage(c *Ctx, engine, composeFile string) (postgresStorage, error) {
+	render := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "config", "--format", "json")...)
+	render.Dir = c.Home
+	rendered, err := render.Output()
+	if err != nil {
+		return postgresStorage{}, fmt.Errorf("render postgres Compose storage: %w", err)
+	}
+	var model struct {
+		Services map[string]struct {
+			Volumes []struct {
+				Type   string `json:"type"`
+				Source string `json:"source"`
+				Target string `json:"target"`
+			} `json:"volumes"`
+		} `json:"services"`
+		Volumes map[string]struct {
+			Name string `json:"name"`
+		} `json:"volumes"`
+	}
+	if err := json.Unmarshal(rendered, &model); err != nil {
+		return postgresStorage{}, fmt.Errorf("decode postgres Compose storage: %w", err)
+	}
+	const dataTarget = "/var/lib/postgresql/data"
+	var storage postgresStorage
+	for _, mount := range model.Services["postgres"].Volumes {
+		if mount.Target == dataTarget {
+			if storage.Kind != "" {
+				return postgresStorage{}, fmt.Errorf("multiple postgres data mounts in Compose configuration")
+			}
+			storage.Kind, storage.Source = mount.Type, mount.Source
+		}
+	}
+	switch storage.Kind {
+	case "volume":
+		storage.Name = model.Volumes[storage.Source].Name
+		if storage.Name == "" {
+			return postgresStorage{}, fmt.Errorf("postgres data volume name is unavailable")
+		}
+	case "bind":
+		resolved, err := filepath.EvalSymlinks(storage.Source)
+		if err != nil || resolved != filepath.Clean(storage.Source) {
+			return postgresStorage{}, fmt.Errorf("postgres data bind path is missing or contains a symlink")
+		}
+	default:
+		return postgresStorage{}, fmt.Errorf("missing or unsupported postgres data mount type %q", storage.Kind)
+	}
+	return storage, nil
+}
+
+func verifyPostgresComposeContainer(c *Ctx, engine, composeFile, id string, storage postgresStorage) (bool, error) {
+	config := exec.Command(engine, postgresComposeArgs(composeFile, c.EnvPath, "config", "--hash", "postgres")...)
+	config.Dir = c.Home
+	output, err := config.Output()
+	if err != nil {
+		return false, fmt.Errorf("render postgres Compose configuration: %w", err)
+	}
+	fields := strings.Fields(string(output))
+	if len(fields) != 2 || fields[0] != "postgres" || len(fields[1]) != 64 {
+		return false, fmt.Errorf("cannot verify postgres Compose configuration hash")
+	}
+	if _, err := hex.DecodeString(fields[1]); err != nil {
+		return false, fmt.Errorf("invalid postgres Compose configuration hash: %w", err)
+	}
+	output, err = exec.Command(engine, "inspect", id).Output()
+	if err != nil {
+		return false, fmt.Errorf("inspect postgres container: %w", err)
+	}
+	var containers []struct {
+		Config struct {
+			Labels map[string]string `json:"Labels"`
+		} `json:"Config"`
+		HostConfig struct {
+			PortBindings map[string][]struct {
+				HostIP   string `json:"HostIp"`
+				HostPort string `json:"HostPort"`
+			} `json:"PortBindings"`
+		} `json:"HostConfig"`
+		State struct {
+			Running bool `json:"Running"`
+		} `json:"State"`
+		NetworkSettings struct {
+			Ports map[string][]struct {
+				HostIP   string `json:"HostIp"`
+				HostPort string `json:"HostPort"`
+			} `json:"Ports"`
+		} `json:"NetworkSettings"`
+		Mounts []struct {
+			Type        string `json:"Type"`
+			Name        string `json:"Name"`
+			Source      string `json:"Source"`
+			Destination string `json:"Destination"`
+		} `json:"Mounts"`
+	}
+	if err := json.Unmarshal(output, &containers); err != nil || len(containers) != 1 {
+		return false, fmt.Errorf("cannot verify postgres container identity")
+	}
+	if containers[0].Config.Labels["com.docker.compose.config-hash"] != fields[1] {
+		return false, fmt.Errorf("postgres Compose configuration changed; review existing database storage before migration")
+	}
+	// Compose's service hash does not include the top-level named volume's
+	// resolved name, so a changed external volume needs a separate comparison.
+	const dataTarget = "/var/lib/postgresql/data"
+	var actualType, actualName, actualSource string
+	for _, mount := range containers[0].Mounts {
+		if mount.Destination == dataTarget {
+			if actualType != "" {
+				return false, fmt.Errorf("multiple postgres data mounts on existing container")
+			}
+			actualType, actualName, actualSource = mount.Type, mount.Name, mount.Source
+		}
+	}
+	if actualType != storage.Kind {
+		return false, fmt.Errorf("postgres data mount type changed; review existing storage before migration")
+	}
+	switch storage.Kind {
+	case "volume":
+		if storage.Name != actualName {
+			return false, fmt.Errorf("postgres data volume changed; review existing storage before migration")
+		}
+	case "bind":
+		actualPath, err := filepath.EvalSymlinks(actualSource)
+		if err != nil || actualPath != filepath.Clean(storage.Source) {
+			return false, fmt.Errorf("postgres data bind path cannot be verified against the existing container")
+		}
+	default:
+		return false, fmt.Errorf("unsupported postgres data mount type %q", storage.Kind)
+	}
+	admin, _, err := quantumURIs(c)
+	if err != nil {
+		return false, err
+	}
+	parsed, err := url.Parse(admin)
+	if err != nil {
+		return false, fmt.Errorf("parse postgres endpoint: %w", err)
+	}
+	bindings := containers[0].HostConfig.PortBindings["5432/tcp"]
+	if containers[0].State.Running {
+		bindings = containers[0].NetworkSettings.Ports["5432/tcp"]
+	}
+	for _, binding := range bindings {
+		ip := net.ParseIP(binding.HostIP)
+		if binding.HostPort == parsed.Port() && (binding.HostIP == "" || ip != nil && (ip.IsLoopback() || ip.IsUnspecified())) {
+			return containers[0].State.Running, nil
+		}
+	}
+	return false, fmt.Errorf("postgres Compose container does not expose the configured loopback port")
 }
 
 func postgresReady(admin string) bool {
