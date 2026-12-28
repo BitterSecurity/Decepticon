@@ -134,7 +134,7 @@ func evaluateOnboardGate(in onboardGateInput) onboardGateResult {
 	}
 	if !anyUsable {
 		res.Problems = append(res.Problems,
-			"no usable model provider is configured yet — onboarding needs at least one working method:")
+			"no usable model provider is configured yet — enter at least one model API key, complete a subscription login, or select a model that is actually loaded in a local server (LM Studio/Ollama). Placeholder values do not count:")
 		for _, m := range in.Methods {
 			res.Problems = append(res.Problems,
 				fmt.Sprintf("  %s: %s", m, config.ProviderProblem(in.Env, in.HomeDir, m)))
