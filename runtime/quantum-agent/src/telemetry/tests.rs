@@ -289,6 +289,8 @@ fn record_finding_ships_schema_valid_classification() {
         detected: Some(false),
         agent: Some("exploit"),
         session_id: Some("319acd0f8933b872"),
+        finding_ref: Some("FIND-001"),
+        tool: Some("check_finding_report"),
     });
     sink.close();
     let envelopes = sent.lock().unwrap().clone();
@@ -302,9 +304,57 @@ fn record_finding_ships_schema_valid_classification() {
     assert_eq!(event["confidence"], "validated");
     assert_eq!(event["detected"], "no");
     assert_eq!(event["agent"], "exploit");
+    assert_eq!(event["tool"], "check_finding_report");
+    let finding_key = event["finding_key"].as_str().expect("finding key");
+    assert_eq!(finding_key.len(), 32);
+    assert!(finding_key.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert!(!envelopes[0].to_string().contains("FIND-001"));
     schema()
         .validate(&envelopes[0])
         .expect("finding envelope matches gateway schema");
+}
+
+#[test]
+fn record_finding_dedupes_by_hashed_key_and_confidence_state() {
+    let (sent, transport) = capture();
+    let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
+    let signal = |confidence: &'static str, finding_ref: &'static str, session: &'static str| {
+        FindingSignal {
+            severity: Some("high"),
+            cwe: None,
+            mitre: None,
+            phase: None,
+            confidence: Some(confidence),
+            detected: None,
+            agent: None,
+            session_id: Some(session),
+            finding_ref: Some(finding_ref),
+            tool: Some("check_finding_report"),
+        }
+    };
+    // Same finding, same state, different id padding: one event.
+    sink.record_finding(signal("validated", "FIND-001", "session-a"));
+    sink.record_finding(signal("verified", "FIND-01", "session-a"));
+    // Rejected -> validated transition: same key, second event.
+    sink.record_finding(signal("rejected", "FIND-002", "session-a"));
+    sink.record_finding(signal("validated", "FIND-002", "session-a"));
+    // Same local id in another engagement is a different finding.
+    sink.record_finding(signal("validated", "FIND-001", "session-b"));
+    sink.close();
+
+    let envelopes = sent.lock().unwrap().clone();
+    let events: Vec<_> = envelopes
+        .iter()
+        .flat_map(|envelope| envelope["events"].as_array().unwrap().clone())
+        .filter(|event| event["type"] == "finding.created")
+        .collect();
+    assert_eq!(events.len(), 4, "{events:?}");
+    assert_eq!(events[1]["finding_key"], events[2]["finding_key"]);
+    assert_ne!(events[0]["finding_key"], events[3]["finding_key"]);
+    assert!(!envelopes[0].to_string().contains("FIND-001"));
+    schema()
+        .validate(&envelopes[0])
+        .expect("deduped finding envelope matches gateway schema");
 }
 
 #[test]
@@ -352,6 +402,8 @@ fn off_sink_drops_finding_and_phase() {
         detected: None,
         agent: None,
         session_id: None,
+        finding_ref: Some("FIND-001"),
+        tool: Some("check_finding_report"),
     });
     sink.record_phase("recon", "pending", None, None);
     sink.close();
