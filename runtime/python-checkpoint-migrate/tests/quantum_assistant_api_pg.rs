@@ -127,6 +127,6 @@ fn framework_delete_removes_live_assistant_without_touching_receipt() {
             .await
             .unwrap();
         let baseline: serde_json::Value = receipt.get(0);
-        assert_eq!(baseline.as_array().unwrap().len(), 21);
+        assert_eq!(baseline["rows"].as_array().unwrap().len(), 21);
     });
 }

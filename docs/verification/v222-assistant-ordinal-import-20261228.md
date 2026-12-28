@@ -20,8 +20,11 @@ lowest ordinal for `set_latest`. Initial strict live readback rejects a new
 same-version row inserted before or between source ordinals; a later append
 can retain the source order. A normal framework update may add a new higher
 version and advance the current row while all imported rows remain intact.
-The migration writes the imported assistant rows as a baseline in the same
-transaction as the seven-file receipt, after strict initial live readback.
+The migration writes an imported assistant baseline in the same transaction
+as the seven-file receipt, after strict initial live readback. The latest WIP
+shape stores only row keys, absolute ordinals and canonical payload SHA-256
+digests; the earlier pre-digest image stored full assistant JSON and can retain
+configuration secrets after live deletion.
 Later `verify` compares the unchanged source with that baseline, while normal
 live Quantum assistant edits and deletions are allowed. Older receipts without
 this baseline continue using the earlier strict live check.
@@ -141,3 +144,66 @@ verified`. The baseline only proves import-time readback and unchanged source;
 it does not prove current live state or deletion provenance. #2099 cannot be
 marked ready while this false success remains. A fail-closed live-state check
 or authenticated provenance is required before merging. #2034 remains open.
+
+The exact pre-digest #2099 image at source head `58d0ae10e` was
+`sha256:c85bbc1ed4d3b1760ef8bc05c957159ad40d849393c33a9c5bdfef45916a7445`,
+bundling helper SHA-256
+`907aab74e53c094e85ff5a60c2db24d9a818d4db0165841a8ccabd3193b19d30`.
+With the exported published 21/43 source mounted read-only, image `migrate`
+and a separate image `verify` each exited 0 on a fresh PG16 target; independent
+current/version full JSON and ordinal parity was 21/21 and 43/43, with source
+SHA7 unchanged. The source inventory SHA-256 was
+`e42a6e48fb32129f2c5b821ee85f8a6a8abe1f44332f7a4307c6b8066ae88d46`;
+the seven individual hashes are in the source catalog/manifest retained in the
+local verification receipt. Their values, unchanged before and after both
+image runs, were:
+
+| Source file | SHA-256 |
+| --- | --- |
+| `.langgraph_checkpoint.1.pckl` | `7511df6229aee2bcbf4f71b0ea0e675ec299edae07035f4cdf7e55b61347e53e` |
+| `.langgraph_checkpoint.2.pckl` | `ad2598304a8af697d0c335a50a3e5a1ba06c82d9b63ef5f9d3e730b54cf9148a` |
+| `.langgraph_checkpoint.3.pckl` | `c01837b130f39460fa2cdf43e54c954a2cbe16df2b20d4328d5dc4f539096d38` |
+| `.langgraph_ops.pckl` | `9d979a35e03001b5dc19aad1adbac998197460a1e33796e8b91a5b4f50d2429b` |
+| `.langgraph_retry_counter.pckl` | `ad2598304a8af697d0c335a50a3e5a1ba06c82d9b63ef5f9d3e730b54cf9148a` |
+| `store.pckl` | `ad2598304a8af697d0c335a50a3e5a1ba06c82d9b63ef5f9d3e730b54cf9148a` |
+| `store.vectors.pckl` | `ad2598304a8af697d0c335a50a3e5a1ba06c82d9b63ef5f9d3e730b54cf9148a` |
+
+A **second fresh same-identity image target** then imported the
+same source, suffered one direct SQL assistant deletion and cascaded to 20/40,
+yet the same image `verify` again exited 0. This reproduces the release
+blocker in the bundled artifact, not merely a debug helper or cloned target.
+The image does not contain the later digest-only receipt privacy work.
+
+The later local digest-only WIP helper SHA-256
+`274c7dcaaace7291cb4e17672496eb91a2a9c2782a9e861aa70efbcdd28a7913`
+passed 18 default unit and 11 CLI tests. A new unit check put a synthetic
+secret in current/version config and confirmed the receipt value contains only
+keys, ordinals and hashes. A fresh 21/43 PG16 import plus separate `verify`
+passed with 21/21 and 43/43 independent full-payload/ordinal parity and SHA7
+unchanged. Its receipt held 21 assistant key/digest rows and 43 version
+key/ordinal/digest entries; SQL inspection showed no `config` or `metadata`
+field text. Tampering with one stored SHA-256 caused `verify` exit 1 with
+`imported assistant baseline differs from SOURCE`. A separate
+trusted synthetic source put a harmless secret marker into one current and
+one version config. After import, each corresponding live table contained
+one marker row, while the receipt contained zero; separate `verify` passed
+and the synthetic source SHA7 was unchanged. This checks content nonretention
+in the actual receipt write, in addition to the unit test. An old #2090 receipt without
+the column remained readable in a disposable PostgreSQL test; early unmerged
+full-row #2099 baselines also passed a separate new-helper `verify` on their
+original target identity. They are accepted for read compatibility and are not
+rewritten automatically. They may still retain prior raw content in database
+storage and backups. This privacy change has **not** been built into the
+image above. On a separate same-identity digest-only target, direct SQL
+deletion still changed 21/43 to 20/40 and `verify` still exited 0. The
+live-integrity release blocker is unchanged.
+PostgreSQL reported 3,414 bytes for the earlier full baseline and 5,796 bytes
+for the digest inventory on this synthetic seed fixture. Repeated full JSON
+compresses well; the change reduces sensitive content retention, not stored
+bytes in this measured case.
+On a fresh database in this task's isolated PostgreSQL 17 Compose container,
+the digest-only helper migrated the same stopped source, the container
+restarted and became ready, and a separate `verify` exited 0. The receipt
+remained digest-v1 with 21 assistant entries and no `config` field text.
+This is a database restart check only; it does not prove launcher, server or
+user-session restart behavior.

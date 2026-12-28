@@ -217,8 +217,8 @@ struct SourceFile {
 
 struct MigrationReceipt {
     files: Vec<SourceFile>,
-    /// Present on newly imported targets. Older receipts still use strict
-    /// live assistant verification because they have no imported baseline.
+    /// Digest-only on new imports. Early unmerged receipts may contain full
+    /// rows; #2090 receipts without this column use legacy live checks.
     assistant_baseline: Option<Value>,
 }
 
@@ -739,10 +739,9 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     let decoded = decode_copy(&work)?;
     if let Some(baseline) = &recorded.assistant_baseline {
-        let expected = serde_json::to_value(&decoded.assistants).map_err(io::Error::other)?;
-        if *baseline != expected {
+        if !assistant_baseline_matches(baseline, &decoded.assistants)? {
             return Err(io::Error::other(
-                "imported assistant baseline differs from SOURCE",
+                "imported assistant baseline differs from SOURCE; preserve SOURCE and target, then inspect the receipt digests",
             ));
         }
     }
@@ -1248,13 +1247,69 @@ fn verify_intent(
     })
 }
 
+fn canonical_json_sha256(value: &Value) -> io::Result<String> {
+    fn sorted(value: &Value) -> Value {
+        match value {
+            Value::Array(items) => Value::Array(items.iter().map(sorted).collect()),
+            Value::Object(fields) => {
+                let mut keys = fields.keys().collect::<Vec<_>>();
+                keys.sort_unstable();
+                let mut output = Map::new();
+                for key in keys {
+                    output.insert(key.clone(), sorted(&fields[key]));
+                }
+                Value::Object(output)
+            }
+            _ => value.clone(),
+        }
+    }
+    let bytes = serde_json::to_vec(&sorted(value)).map_err(io::Error::other)?;
+    Ok(hex(&Sha256::digest(bytes)))
+}
+
+/// Import-time evidence only. Keep assistant content in its original source
+/// and live row, not a second copy in the long-lived migration receipt.
+fn assistant_baseline(assistants: &[DecodedAssistant]) -> io::Result<Value> {
+    let mut rows = Vec::with_capacity(assistants.len());
+    for assistant in assistants {
+        let mut versions = Vec::with_capacity(assistant.versions.len());
+        for version in &assistant.versions {
+            versions.push(json!({
+                "version": version.version,
+                "source_ordinal": version.source_ordinal,
+                "payload_sha256": canonical_json_sha256(&version.record)?,
+            }));
+        }
+        rows.push(json!({
+            "assistant_id": assistant.id,
+            "current_sha256": canonical_json_sha256(&assistant.record)?,
+            "versions": versions,
+        }));
+    }
+    Ok(json!({"format": "decepticon-assistant-digest-v1", "rows": rows}))
+}
+
+fn assistant_baseline_matches(
+    baseline: &Value,
+    assistants: &[DecodedAssistant],
+) -> io::Result<bool> {
+    // Early unmerged #2099 test receipts used the full decoded rows. Read them
+    // without rewriting customer tables or retaining additional raw content.
+    let expected = if baseline.is_array() {
+        serde_json::to_value(assistants).map_err(io::Error::other)?
+    } else {
+        assistant_baseline(assistants)?
+    };
+    Ok(*baseline == expected)
+}
+
 fn write_receipt(
     target: &TargetDb,
     intent: &MigrationIntent,
     assistants: &[DecodedAssistant],
 ) -> io::Result<()> {
     let body = serde_json::to_value(&intent.source_files).map_err(io::Error::other)?;
-    let assistant_baseline = serde_json::to_value(assistants).map_err(io::Error::other)?;
+    let assistant_baseline = assistant_baseline(assistants)?;
     if intent.completed || intent.source_sha256 != source_manifest_sha256(&intent.source_files)? {
         return Err(io::Error::other(
             "migration intent is not pending or differs from SOURCE",
@@ -3742,16 +3797,60 @@ mod tests {
     #[cfg(target_os = "linux")]
     use super::public_tables;
     use super::{
-        DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
-        V2_2_2_DEFAULT_GRAPH_IDS, assistant_version_catalog, bridge_checkpoint_id, catalog_row,
-        decode_assistants, hex, jsonable, pickle_int, preserves_source_version_order, read_intent,
-        read_receipt, require_empty_target, require_jsonb_assistant, source_manifest_sha256,
-        unpickle, v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
+        DecodedAssistant, DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
+        V2_2_2_DEFAULT_GRAPH_IDS, assistant_baseline, assistant_baseline_matches,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, decode_assistants, hex,
+        jsonable, pickle_int, preserves_source_version_order, read_intent, read_receipt,
+        require_empty_target, require_jsonb_assistant, source_manifest_sha256, unpickle,
+        v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
     use sha2::{Digest, Sha256};
     use std::collections::BTreeMap;
+
+    #[test]
+    fn receipt_baseline_keeps_only_keys_ordinals_and_digests() {
+        let secret = "synthetic-secret-must-not-survive-in-receipt";
+        let mut assistant = DecodedAssistant {
+            id: "b4beb031-4e87-5408-99e1-66c7ab19cfeb".to_owned(),
+            record: serde_json::json!({"config": {"api_key": secret}, "version": 1}),
+            versions: vec![DecodedAssistantVersion {
+                version: 1,
+                source_ordinal: 32,
+                record: serde_json::json!({"config": {"api_key": secret}, "version": 1}),
+            }],
+        };
+        let first = assistant_baseline(std::slice::from_ref(&assistant)).unwrap();
+        let old_full_baseline = serde_json::to_value(std::slice::from_ref(&assistant)).unwrap();
+        assert!(assistant_baseline_matches(&first, std::slice::from_ref(&assistant)).unwrap());
+        assert!(
+            assistant_baseline_matches(&old_full_baseline, std::slice::from_ref(&assistant))
+                .unwrap()
+        );
+        let encoded = first.to_string();
+        assert!(!encoded.contains(secret));
+        assert_eq!(first["format"], "decepticon-assistant-digest-v1");
+        assert_eq!(
+            first["rows"][0]["assistant_id"],
+            "b4beb031-4e87-5408-99e1-66c7ab19cfeb"
+        );
+        assert_eq!(first["rows"][0]["versions"][0]["source_ordinal"], 32);
+        assert_eq!(
+            first["rows"][0]["current_sha256"].as_str().unwrap().len(),
+            64
+        );
+        assistant.record["config"]["api_key"] = serde_json::json!("changed");
+        assert_ne!(
+            assistant_baseline(std::slice::from_ref(&assistant)).unwrap(),
+            first
+        );
+        assert!(!assistant_baseline_matches(&first, std::slice::from_ref(&assistant)).unwrap());
+        assert!(
+            !assistant_baseline_matches(&old_full_baseline, std::slice::from_ref(&assistant))
+                .unwrap()
+        );
+    }
 
     #[test]
     fn source_manifest_digest_changes_with_file_order_or_bytes() {
@@ -3815,11 +3914,44 @@ mod tests {
         assert!(completed.completed);
         let receipt = read_receipt(&target).unwrap();
         assert_eq!(receipt.files, files);
-        assert_eq!(receipt.assistant_baseline, Some(serde_json::json!([])));
+        assert_eq!(
+            receipt.assistant_baseline,
+            Some(serde_json::json!({
+                "format": "decepticon-assistant-digest-v1", "rows": []
+            }))
+        );
         verify_intent(&target, &files, &completed).unwrap();
         let mut altered = files.clone();
         altered[0].bytes += 1;
         assert!(verify_intent(&target, &altered, &completed).is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires a dedicated empty disposable PostgreSQL database"]
+    fn old_receipt_without_assistant_baseline_remains_readable() {
+        let uri = std::env::var("DECEPTICON_LEGACY_RECEIPT_TEST_PG_URI")
+            .expect("set DECEPTICON_LEGACY_RECEIPT_TEST_PG_URI to a disposable empty database");
+        let target = super::uri(&uri.into()).unwrap();
+        assert!(target.name.starts_with("decepticon_legacy_receipt_test_"));
+        require_empty_target(&target).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+                .await
+                .unwrap();
+            tokio::spawn(async move { connection.await.unwrap() });
+            client.batch_execute("CREATE TABLE public.decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL)")
+                .await.unwrap();
+            client.execute("INSERT INTO public.decepticon_python_migration_receipt (id, format_version, source_files) VALUES (1, 1, '[]'::jsonb)", &[])
+                .await.unwrap();
+        });
+        let receipt = read_receipt(&target).unwrap();
+        assert!(receipt.files.is_empty());
+        assert!(receipt.assistant_baseline.is_none());
     }
 
     #[cfg(target_os = "linux")]
