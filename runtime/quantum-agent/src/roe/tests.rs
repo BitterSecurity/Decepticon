@@ -116,6 +116,14 @@ fn malformed_blocks_match_recorded_python_errors() {
 }
 
 #[test]
+fn empty_fractional_seconds_are_refused() {
+    // Python 3.12 accepts this spelling, while Python 3.13 rejects it.
+    // Keep the Rust safety contract without recording version-dependent Python output.
+    let block = json!({"authorized_windows": [["2026-01-02T03:04:05.Z", "9999-01-01T00:00:00Z"]]});
+    assert!(MachineEnforcement::from_block(block.as_object().unwrap()).is_err());
+}
+
+#[test]
 fn patterns_match_recorded_python_calls() {
     each_unit(UNITS, "matches_domain_glob", |args, expected| {
         let [pattern, host] = [0, 1].map(|at| args[at].as_str().unwrap());
