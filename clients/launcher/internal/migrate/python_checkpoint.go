@@ -575,7 +575,7 @@ func ensurePostgres(c *Ctx) error {
 		if _, statErr := os.Stat(composeFile); statErr != nil {
 			return fmt.Errorf("postgres is not reachable")
 		}
-		cmd := exec.Command(engine, "compose", "-p", infracontrol.ComposeProjectName(), "-f", composeFile, "--env-file", c.EnvPath, "up", "-d", "postgres")
+		cmd := exec.Command(engine, postgresComposeUpArgs(composeFile, c.EnvPath)...)
 		cmd.Dir = c.Home
 		out, upErr := cmd.CombinedOutput()
 		if upErr != nil {
@@ -590,6 +590,14 @@ func ensurePostgres(c *Ctx) error {
 		time.Sleep(500 * time.Millisecond)
 	}
 	return fmt.Errorf("postgres did not become ready")
+}
+
+func postgresComposeUpArgs(composeFile, envPath string) []string {
+	args := []string{"compose", "-p", infracontrol.ComposeProjectName(), "-f", composeFile, "--env-file", envPath}
+	if override, ok := infracontrol.UserComposeOverrideFile(composeFile); ok {
+		args = append(args, "-f", override)
+	}
+	return append(args, "up", "-d", "postgres")
 }
 
 func postgresReady(admin string) bool {
