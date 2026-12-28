@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 )
 
 // The lock file is retained between runs: removing it could let a second
@@ -32,8 +33,11 @@ func acquireCheckpointMigrationLock(home string) (func(), error) {
 		file.Close()
 		return nil, err
 	}
+	var once sync.Once
 	return func() {
-		unlock()
-		file.Close()
+		once.Do(func() {
+			unlock()
+			file.Close()
+		})
 	}, nil
 }

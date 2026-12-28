@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -102,11 +103,11 @@ func applyPythonCheckpointMigrateConsentWithReview(c *Ctx, explicit bool) (strin
 		if exists {
 			return "", fmt.Errorf("Quantum checkpoint target has existing tables; choose Yes to verify it before recording a decision")
 		}
-		cluster, database, err := probeCheckpointTargetIdentity(c)
+		cluster, database, storage, err := probeCheckpointTargetIdentity(c)
 		if err != nil {
 			return "", err
 		}
-		if err := c.ackChanges([]string{PythonCheckpointDeclinedID, declinedTargetBindingKey(cluster, database)}, func(key string) bool {
+		if err := c.ackChanges([]string{PythonCheckpointDeclinedID, declinedTargetBindingKey(cluster, database, storage)}, func(key string) bool {
 			return strings.HasPrefix(key, declinedTargetBindingPrefix)
 		}); err != nil {
 			return "", err
@@ -131,6 +132,19 @@ func RequirePythonCheckpointDecision(env map[string]string) error {
 	if err != nil {
 		return err
 	}
+	release, err := acquireCheckpointMigrationLock(c.Home)
+	if err != nil {
+		return err
+	}
+	defer release()
+	c.ackLockHeld = true
+	if err := c.loadAcks(); err != nil {
+		return err
+	}
+	return requirePythonCheckpointDecision(c)
+}
+
+func requirePythonCheckpointDecision(c *Ctx) error {
 	if c.Acked(PythonCheckpointMigratedID) {
 		return verifyMigratedCheckpointTarget(c)
 	}
@@ -165,8 +179,8 @@ func RequirePythonCheckpointDecision(env map[string]string) error {
 	return nil
 }
 
-func declinedTargetBindingKey(cluster, database string) string {
-	return declinedTargetBindingPrefix + cluster + ":" + database
+func declinedTargetBindingKey(cluster, database, storage string) string {
+	return declinedTargetBindingPrefix + cluster + ":" + database + ":" + storage
 }
 
 func hasDeclinedTargetBinding(c *Ctx) bool {
@@ -202,12 +216,12 @@ func inspectDeclinedCheckpointTarget(c *Ctx) (bool, error) {
 	if !populated && !hasDeclinedTargetBinding(c) {
 		return false, nil
 	}
-	cluster, database, err := probeCheckpointTargetIdentity(c)
+	cluster, database, storage, err := probeCheckpointTargetIdentity(c)
 	if err != nil {
 		return false, err
 	}
-	if c.Acked(declinedTargetBindingKey(cluster, database)) ||
-		(database != "absent" && c.Acked(declinedTargetBindingKey(cluster, "absent"))) {
+	if c.Acked(declinedTargetBindingKey(cluster, database, storage)) ||
+		(database != "absent" && c.Acked(declinedTargetBindingKey(cluster, "absent", storage))) {
 		return false, nil
 	}
 	if populated && !hasDeclinedTargetBinding(c) {
@@ -228,6 +242,7 @@ func RunPythonCheckpointMigration(env map[string]string) (string, error) {
 		return "", err
 	}
 	defer release()
+	c.ackLockHeld = true
 	// Another launcher may have completed its decision before we acquired the
 	// lock. Never act on the acknowledgment snapshot loaded by newCtx.
 	if err := c.loadAcks(); err != nil {
@@ -258,29 +273,42 @@ func probeExistingCheckpointTargetLive(c *Ctx) (bool, error) {
 	return populated, nil
 }
 
-func probeCheckpointTargetIdentityLive(c *Ctx) (string, string, error) {
+func probeCheckpointTargetIdentityLive(c *Ctx) (string, string, string, error) {
 	if err := ensurePostgres(c); err != nil {
-		return "", "", fmt.Errorf("cannot inspect Quantum target identity: %w", err)
+		return "", "", "", fmt.Errorf("cannot inspect Quantum target identity: %w", err)
 	}
 	adminURI, _, err := quantumURIs(c)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	conn, err := pgx.Connect(ctx, adminURI)
 	if err != nil {
-		return "", "", fmt.Errorf("connect postgres for target identity: %w", err)
+		return "", "", "", fmt.Errorf("connect postgres for target identity: %w", err)
 	}
 	defer conn.Close(ctx)
 	var cluster, database string
 	if err := conn.QueryRow(ctx, "SELECT system_identifier::text FROM pg_control_system()").Scan(&cluster); err != nil {
-		return "", "", fmt.Errorf("inspect Postgres system identity: %w", err)
+		return "", "", "", fmt.Errorf("inspect Postgres system identity: %w", err)
 	}
 	if err := conn.QueryRow(ctx, "SELECT COALESCE((SELECT oid::text FROM pg_database WHERE datname = $1), 'absent')", quantumDatabaseName).Scan(&database); err != nil {
-		return "", "", fmt.Errorf("inspect Quantum database identity: %w", err)
+		return "", "", "", fmt.Errorf("inspect Quantum database identity: %w", err)
 	}
-	return cluster, database, nil
+	engine := containerEngine()
+	if engine == "" {
+		return "", "", "", fmt.Errorf("cannot inspect configured Postgres storage without a container runtime")
+	}
+	storage, err := postgresComposeStorage(c, engine, filepath.Join(c.Home, "docker-compose.yml"))
+	if err != nil {
+		return "", "", "", err
+	}
+	physical := storage.Source
+	if storage.Kind == "volume" {
+		physical = storage.Name
+	}
+	digest := sha256.Sum256([]byte(storage.Kind + "\x00" + physical))
+	return cluster, database, hex.EncodeToString(digest[:]), nil
 }
 
 func probeCheckpointMigrationMarkerLive(c *Ctx) (bool, error) {

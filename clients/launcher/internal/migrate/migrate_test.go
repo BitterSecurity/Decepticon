@@ -533,7 +533,7 @@ func swapPythonCheckpointHooks(t *testing.T, store string, migrateErr error) (as
 	}
 	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return false, nil }
 	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return false, nil }
-	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "fixture-cluster", "absent", nil }
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, string, error) { return "fixture-cluster", "absent", "fixture-storage", nil }
 	hasExistingPostgresState = func(*Ctx) (bool, error) { return false, nil }
 	t.Cleanup(func() {
 		findPythonCheckpointStore = restoreFind
@@ -637,7 +637,7 @@ func TestPythonCheckpointConsent_NoKeepsOriginals(t *testing.T) {
 	if !c.Acked(PythonCheckpointDeclinedID) {
 		t.Fatal("No did not record the decline")
 	}
-	if !c.Acked(declinedTargetBindingKey("fixture-cluster", "absent")) {
+	if !c.Acked(declinedTargetBindingKey("fixture-cluster", "absent", "fixture-storage")) {
 		t.Fatal("No did not atomically record the target binding")
 	}
 	after, err := os.ReadFile(filepath.Join(store, ".langgraph_ops.pckl"))
@@ -664,22 +664,26 @@ func TestPythonCheckpointDecision_HistoricalDeclineNeedsTargetProvenance(t *test
 	t.Setenv("DECEPTICON_HOME", c.Home)
 	hasExistingPostgresState = func(*Ctx) (bool, error) { return true, nil }
 	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return true, nil }
-	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "cluster-a", "42", nil }
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, string, error) { return "cluster-a", "42", "storage-a", nil }
 	if err := c.ack(PythonCheckpointDeclinedID); err != nil {
 		t.Fatal(err)
 	}
 	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil || !strings.Contains(err.Error(), "ambiguous") {
 		t.Fatalf("historical decline with nonempty target = %v", err)
 	}
-	if err := c.ackChanges([]string{PythonCheckpointDeclinedID, declinedTargetBindingKey("cluster-a", "absent")}, nil); err != nil {
+	if err := c.ackChanges([]string{PythonCheckpointDeclinedID, declinedTargetBindingKey("cluster-a", "absent", "storage-a")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := RequirePythonCheckpointDecision(map[string]string{}); err != nil {
 		t.Fatalf("bound decline after first target creation = %v", err)
 	}
-	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "cluster-b", "42", nil }
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, string, error) { return "cluster-b", "42", "storage-a", nil }
 	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil || !strings.Contains(err.Error(), "differs") {
 		t.Fatalf("changed Postgres cluster = %v", err)
+	}
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, string, error) { return "cluster-a", "42", "storage-b", nil }
+	if err := RequirePythonCheckpointDecision(map[string]string{}); err == nil || !strings.Contains(err.Error(), "differs") {
+		t.Fatalf("changed Compose storage with copied Postgres cluster = %v", err)
 	}
 	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return false, nil }
 	if err := c.ackChanges([]string{PythonCheckpointDeclinedID}, func(key string) bool {
@@ -929,7 +933,7 @@ func TestPythonCheckpointCommandClearsStartGate(t *testing.T) {
 	restorePostgresState := hasExistingPostgresState
 	probeExistingCheckpointTarget = func(*Ctx) (bool, error) { return false, nil }
 	probeCheckpointMigrationMarker = func(*Ctx) (bool, error) { return false, nil }
-	probeCheckpointTargetIdentity = func(*Ctx) (string, string, error) { return "fixture-cluster", "absent", nil }
+	probeCheckpointTargetIdentity = func(*Ctx) (string, string, string, error) { return "fixture-cluster", "absent", "fixture-storage", nil }
 	hasExistingPostgresState = func(*Ctx) (bool, error) { return false, nil }
 	t.Cleanup(func() {
 		probeExistingCheckpointTarget = restoreTarget

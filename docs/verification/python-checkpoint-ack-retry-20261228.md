@@ -10,7 +10,7 @@ A–F clones from #2076 were not changed.
 
 The retained A `one-start-baseline` archive under
 `/tmp/decepticon-rollback-latea-20261228/backups/one-start-baseline` supplied
-each new, unique G–O clone. Each clone had its own `dcrollbacklate*` Compose
+each new, unique G–Q clone. Each clone had its own `dcrollbacklate*` Compose
 project, four volumes, and private home. The source is the published-v2-writer
 one-start LangGraph store assembled with the otherwise official v2.2.2 backup;
 it is not an ordinary published installation. The migration launcher/image
@@ -32,9 +32,11 @@ Migrated acknowledgment is written. No target copy should run on that retry.
 | M | Fresh source and a receipt-negative target with one synthetic public table, choose No. | WIP refused with exit 1; ack remained `{}`, table and source unchanged. With a historical Declined ack instead, the pre-provenance WIP startup gate returned nil. The revised gate returns an ambiguous-target error and preserves the ack and source. |
 | N | Fresh source and **absent** Quantum DB, choose No. | Pre-provenance WIP exited 0, wrote Declined, and left the target DB absent. Creating a DB at No time would change existing behavior. |
 | O | Fresh source and absent Quantum DB, choose No with provisional single-file provenance; then create a synthetic fresh DB and table. | No exited 0 and left DB absent. Subsequent `RequirePythonCheckpointDecision` accepted the same-cluster first target creation, with unchanged ack/source hashes. This is launcher-gate evidence, not an actual Quantum app first run. |
+| P | Two real launchers: hold one Yes prompt; run a second migrate and then start; complete the first Yes. | Second migrate refused on the migration lock, and start refused at the source gate **after** `RunAll` recorded `telemetry-hold`. The first process then wrote Migrated from its stale ack snapshot and erased that unrelated acknowledgment. Target reached 3 threads / 4 checkpoints / 16 blobs / 1 receipt; source SHA7 was unchanged. This is a measured cross-process ack loss. |
+| Q | Same two-launcher/start barrier after locking all ack writers and startup preparation. | Second migrate and start both exited 1 at the held lock; ack remained `{}` and no service started at the barrier. First Yes exited 0 with Migrated ack and the same 3 / 4 / 16 / 1 target counts; source SHA7 stayed unchanged. The historical image pairing makes this a local diagnostic, not a current-main image qualification. |
 
-G/H/J logs and target digests, K/L/M/N/O TTY records, source SHA manifests and
-probe output are retained in `/tmp/decepticon-ack-retry-20261228/`. G/H/J/K/L/M/N/O
+G/H/J/P/Q logs and target digests, K/L/M/N/O TTY records, source SHA manifests
+and probe output are retained in `/tmp/decepticon-ack-retry-20261228/`. G–Q
 PostgreSQL containers and networks were stopped without removing their
 volumes. Temporary Go probe test files were removed after the actual function
 calls; the retained M and O logs contain their exit results. Sensitive `.env`
@@ -48,14 +50,16 @@ written. Historical states lack a distinguishing provenance marker. The WIP
 gate refuses that ambiguous state without altering either store and directs
 the operator to preserve both stores for review. Issue #1254 remains open.
 
-The provisional new Declined provenance records PostgreSQL's
-`system_identifier` and target DB OID or `absent` in the **same atomic ack file
-replacement** as the decision. Restoring the same PostgreSQL data archive to
-L and O produced the *same* system identifier in different Docker volumes, so
-that database value alone does not bind the configured physical storage. The
-final implementation must include the rendered/verified Compose mount identity
-from #2080 and be replayed after #2080 merges. An `absent` target that is later
+The new Declined provenance records PostgreSQL's `system_identifier`, target
+DB OID or `absent`, and a digest of the configured Compose volume name or bind
+source in the **same atomic ack file replacement** as the decision. Restoring
+the same PostgreSQL data archive to L and O produced the *same* system
+identifier in different Docker volumes; the Compose storage digest distinguishes
+them after #2080's configured-storage validation. An `absent` target that is later
 created on the same cluster remains ambiguous if an older helper directly
 writes partial migrated rows without a prewrite intent marker. Full
 pre-receipt crash recovery and parent-directory fsync durability are not
-established here.
+established here. The acknowledgment file is synced before rename, but its
+parent directory is not fsynced afterward; power-loss durability remains a
+separate #1254 blocker. A live actor replacing the same volume name or bind
+directory after the storage preflight also lies outside this measured boundary.

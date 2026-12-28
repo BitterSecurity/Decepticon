@@ -45,8 +45,9 @@ type Ctx struct {
 	Home    string
 	IsTTY   bool
 
-	ackPath string
-	acks    map[string]string
+	ackPath     string
+	ackLockHeld bool
+	acks        map[string]string
 }
 
 // Step is one upgrade applied at start. See the package doc for the
@@ -75,8 +76,41 @@ func RunAll(env map[string]string) error {
 	if err != nil {
 		return err
 	}
+	release, err := acquireCheckpointMigrationLock(c.Home)
+	if err != nil {
+		return err
+	}
+	defer release()
+	c.ackLockHeld = true
+	if err := c.loadAcks(); err != nil {
+		return err
+	}
 	Run(c, Registry())
 	return nil
+}
+
+// PrepareStart keeps checkpoint decisions and all other migration acks under
+// one lock until the caller has brought the target services to readiness.
+func PrepareStart(env map[string]string) (func(), error) {
+	c, err := newCtx(env)
+	if err != nil {
+		return nil, err
+	}
+	release, err := acquireCheckpointMigrationLock(c.Home)
+	if err != nil {
+		return nil, err
+	}
+	c.ackLockHeld = true
+	if err := c.loadAcks(); err != nil {
+		release()
+		return nil, err
+	}
+	Run(c, Registry())
+	if err := requirePythonCheckpointDecision(c); err != nil {
+		release()
+		return nil, err
+	}
+	return release, nil
 }
 
 func newCtx(env map[string]string) (*Ctx, error) {
@@ -173,6 +207,16 @@ func (c *Ctx) ackReplacing(id, removeID string) error {
 
 // ackChanges publishes every related decision in one atomic file replacement.
 func (c *Ctx) ackChanges(addIDs []string, remove func(string) bool) error {
+	if !c.ackLockHeld {
+		release, err := acquireCheckpointMigrationLock(filepath.Dir(c.ackPath))
+		if err != nil {
+			return err
+		}
+		defer release()
+		if err := c.loadAcks(); err != nil {
+			return err
+		}
+	}
 	next := make(map[string]string, len(c.acks)+len(addIDs))
 	for key, value := range c.acks {
 		if remove == nil || !remove(key) {
