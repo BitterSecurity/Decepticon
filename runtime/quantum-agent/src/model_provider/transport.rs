@@ -231,9 +231,13 @@ async fn read_message(
 ) -> Result<Value, Fail> {
     let text = response.text().await;
     let text = text.map_err(|error| connection_error(&error))?;
+    // A malformed provider response may contain user text or credentials.
+    // The parse location is useful without reflecting any response bytes.
     let raw: Value = serde_json::from_str(&text).map_err(|error| {
-        let start: String = text.chars().take(500).collect();
-        python_error("APIResponseValidationError", format!("{error}: {start}"))
+        python_error(
+            "APIResponseValidationError",
+            format!("invalid JSON response: {error}"),
+        )
     })?;
     let messages = chat_result(&raw, run, Map::new(), parsed)?;
     let mut message = messages.into_iter().next().unwrap_or_else(|| json!({}));

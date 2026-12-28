@@ -289,6 +289,28 @@ async fn refused_requests_keep_their_kind_and_hide_secrets() {
 }
 
 #[tokio::test]
+async fn malformed_provider_json_does_not_echo_response_bytes() {
+    let marker = "private-user-text-short";
+    let server = Loopback::start(&json!([{"text": format!("not-json {marker}")}])).await;
+    let model = model(
+        &server,
+        "deepseek/deepseek-v4-pro",
+        0.4,
+        &json!({"DECEPTICON_LLM_DISABLE_STREAMING": "true"}),
+    );
+    let error = model
+        .invoke(ModelRequest::new(hello(), vec![]))
+        .await
+        .unwrap_err();
+    let Fail::Py(kind, message) = error else {
+        panic!("expected a provider validation error");
+    };
+    assert_eq!(kind, "APIResponseValidationError");
+    assert!(message.contains("invalid JSON response"), "{message}");
+    assert!(!message.contains(marker), "{message}");
+}
+
+#[tokio::test]
 async fn failed_requests_are_sent_again_as_configured() {
     let done =
         json!({"choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}]});
