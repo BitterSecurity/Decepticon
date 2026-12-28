@@ -318,7 +318,11 @@ fn record_finding_ships_schema_valid_classification() {
 fn record_finding_dedupes_by_hashed_key_and_confidence_state() {
     let (sent, transport) = capture();
     let sink = TelemetrySink::new(cfg(TelemetryMode::Basic), Some(transport));
-    let signal = |confidence: &'static str, finding_ref: &'static str, session: &'static str| {
+    fn signal(
+        confidence: &'static str,
+        finding_ref: &'static str,
+        session: &'static str,
+    ) -> FindingSignal<'static> {
         FindingSignal {
             severity: Some("high"),
             cwe: None,
@@ -331,7 +335,7 @@ fn record_finding_dedupes_by_hashed_key_and_confidence_state() {
             finding_ref: Some(finding_ref),
             tool: Some("check_finding_report"),
         }
-    };
+    }
     // Same finding, same state, different id padding: one event.
     sink.record_finding(signal("validated", "FIND-001", "session-a"));
     sink.record_finding(signal("verified", "FIND-01", "session-a"));

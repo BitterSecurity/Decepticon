@@ -65,7 +65,8 @@ fn normalize_finding_ref(finding_ref: &str) -> String {
 /// still records, while re-checking an already-validated finding does not
 /// double-count.
 fn confidence_state(confidence: Option<&str>) -> String {
-    match confidence.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+    let normalized = confidence.map(str::trim).map(str::to_ascii_lowercase);
+    match normalized.as_deref() {
         Some("validated" | "verified") => "validated".into(),
         Some("rejected" | "false-positive" | "false_positive") => "rejected".into(),
         Some(other) => other.to_owned(),
