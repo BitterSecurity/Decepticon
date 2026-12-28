@@ -34,6 +34,18 @@ require_stopped() {
     }
 }
 
+require_fresh_project() {
+    local project=$1
+    local containers volumes networks
+    containers=$(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.ID}}')
+    volumes=$(docker volume ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}')
+    networks=$(docker network ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}')
+    [[ -z "$containers" && -z "$volumes" && -z "$networks" ]] || {
+        echo "restore requires a new Compose project without existing containers, volumes or networks: $project" >&2
+        exit 1
+    }
+}
+
 require_owned_volume() {
     local name="${1}_${2}" owner kind users
     owner=$(docker volume inspect --format '{{ index .Labels "com.docker.compose.project" }}' "$name")
@@ -133,13 +145,7 @@ case "$action" in
             echo "restore requires a different disposable root and project" >&2
             exit 1
         }
-        require_stopped "$project"
-        for suffix in "${volumes[@]}"; do
-            if docker volume inspect "${project}_${suffix}" >/dev/null 2>&1; then
-                echo "refusing existing target volume ${project}_${suffix}" >&2
-                exit 1
-            fi
-        done
+        require_fresh_project "$project"
         mkdir -p -- "$root/user"
         tar -C "$root/user" -xpf "$backup/home.tar"
         tar -C "$root/user" -xpf "$backup/launcher.tar"

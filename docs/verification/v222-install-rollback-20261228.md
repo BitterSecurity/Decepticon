@@ -38,14 +38,16 @@ Neo4j, Skillogy, Sandbox and LangGraph.
 `scripts/qualification/v222_rollback_snapshot.sh` accepts only a disposable
 root and Compose project. It checks that the project is stopped, each of the
 four default state volumes belong to that project and have no running user,
-and no other running container has a bind mount overlapping the installed home,
-and no optional-profile volume exists,
-and the configured v2.2.2 home and launcher are present. It archives the full
+no other running container has a bind mount overlapping the installed home,
+no optional-profile volume exists, and the configured v2.2.2 home and launcher
+are present. It archives the full
 home and launcher separately from `langgraph_data`, `postgres_data`,
 `neo4j_data` and `neo4j_logs`, then records archive and provenance hashes.
 Restore validates tar member paths and types, original project/home binding,
 published launcher SHA and version before creating anything. It requires a
-fresh target root and fresh project volumes. The restored `.env` is rebound
+fresh target root and a project with no existing containers, volumes or
+networks. A stopped but previously used project was refused before creating
+the target root. The restored `.env` is rebound
 to that root, project and distinct ports; the original is retained as
 `.env.unbound` and cannot direct the clone back to the source installation.
 It never deletes a source volume or installation. External symlinks are
