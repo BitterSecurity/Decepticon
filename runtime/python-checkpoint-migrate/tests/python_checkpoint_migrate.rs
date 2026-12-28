@@ -69,7 +69,7 @@ fn inspect_prints_hashes_and_no_pickle_values() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn official_item_store_stays_unsupported_before_target_connection() {
+fn official_item_store_preflights_before_target_connection() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source");
     let script = r#"
@@ -93,6 +93,19 @@ for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
     );
     let item_bytes = include_bytes!("fixtures/v222_item_store_protocol2.pckl");
     fs::write(source.join("store.pckl"), item_bytes).unwrap();
+    let source_bytes = || {
+        fs::read_dir(&source)
+            .unwrap()
+            .map(|entry| {
+                let path = entry.unwrap().path();
+                (
+                    path.file_name().unwrap().to_owned(),
+                    fs::read(path).unwrap(),
+                )
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let before = source_bytes();
     let output = cli(&[
         "migrate",
         source.to_str().unwrap(),
@@ -100,11 +113,57 @@ for name in ('.langgraph_checkpoint.1.pckl', '.langgraph_checkpoint.2.pckl',
     ]);
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
+    // Valid Item data passed auxiliary preflight; this minimal test's empty
+    // assistant roster is deliberately insufficient for a full migration.
     assert!(
-        stderr.contains("store.pckl contains unmapped data"),
+        stderr.contains("ops assistants or versions differ from the v2.2.2 system seeds"),
         "{stderr}"
     );
-    assert_eq!(fs::read(source.join("store.pckl")).unwrap(), item_bytes);
+    assert_eq!(source_bytes(), before);
+
+    let nonempty = Command::new("python3").args(["-c", "import pickle,sys; open(sys.argv[1], 'wb').write(pickle.dumps({'unknown': 1}, protocol=2))", source.join("store.vectors.pckl").to_str().unwrap()]).status().unwrap();
+    assert!(nonempty.success());
+    let vector_before = source_bytes();
+    let refused = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("store.vectors.pckl contains unmapped data")
+    );
+    assert_eq!(source_bytes(), vector_before);
+    fs::write(
+        source.join("store.vectors.pckl"),
+        before
+            .get(&std::ffi::OsString::from("store.vectors.pckl"))
+            .unwrap(),
+    )
+    .unwrap();
+
+    let nonempty = Command::new("python3").args(["-c", "import pickle,sys; open(sys.argv[1], 'wb').write(pickle.dumps({'unknown': 1}, protocol=2))", source.join(".langgraph_retry_counter.pckl").to_str().unwrap()]).status().unwrap();
+    assert!(nonempty.success());
+    let retry_before = source_bytes();
+    let refused = cli(&[
+        "migrate",
+        source.to_str().unwrap(),
+        "postgresql://synthetic@127.0.0.1:1/absent",
+    ]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains(".langgraph_retry_counter.pckl contains unmapped data")
+    );
+    assert_eq!(source_bytes(), retry_before);
+    fs::write(
+        source.join(".langgraph_retry_counter.pckl"),
+        before
+            .get(&std::ffi::OsString::from(".langgraph_retry_counter.pckl"))
+            .unwrap(),
+    )
+    .unwrap();
 
     let mut malformed = item_bytes.to_vec();
     let key_field = malformed

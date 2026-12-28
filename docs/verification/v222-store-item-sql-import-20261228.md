@@ -1,0 +1,90 @@
+# v2.2.2 Item-only store import: bounded evidence
+
+## Source and scope
+
+The published v2.2.2 stopped writer produced a protocol-2, 400-byte
+`store.pckl` with one `langgraph.store.base.Item`, namespace
+`("qa", "profile")`, key `user-defined`, JSON value
+`{"role":"analyst","active":true}`, and distinct microsecond creation and
+update times. The bytes are committed as the #2095 fixture, SHA-256
+`c1128e811bcdf75468589aede3fe960fdb06d05da891acdf2fc354e89399ea5e`.
+The seven-file stopped source clone is disposable and remains outside the
+repository. No user volume is used.
+
+Quantum Agent 0.0.5 stores Items in PostgreSQL `store(prefix, key, value,
+created_at, updated_at, expires_at, ttl_minutes)`. Its normal `put` stamps
+new times. This conversion validates the exact Item class and five slots,
+enclosing namespace/key equality, JSON object, target namespace rules,
+nonempty SQL-safe key, and canonical Quantum UTC microsecond timestamps in
+order before target writes. Alternate timezone spellings are refused because
+the target API normalizes them and cannot return the original string exactly.
+It inserts original times with parameters and verifies every SQL row, exact
+table cardinality, and a fresh Quantum `Store::get` readback before writing
+the receipt. The receipt and imported Item baseline commit in one PostgreSQL
+transaction. Later `verify` compares that baseline and the seven source
+hashes, while allowing normal Quantum Store put/delete changes to live rows.
+A changed, missing, or extra baseline row makes `verify` fail.
+
+Nonempty vectors and retry counters, unknown auxiliary files or shapes,
+unrepresentable namespace buckets, and unsupported ops/checkpoints still
+fail before target writes. The baseline proves the imported original, not
+the integrity or provenance of post-start live Store mutations. That requires
+an atomic runtime mutation history or equivalent framework-level evidence.
+This does not establish vector/retry conversion, a complete installation
+rollback, or full #2034 recovery.
+
+## Verification
+
+All measurements below used only a disposable PostgreSQL 16 container
+`pcm-item-sql-20261228`, separate database names and stopped source clones.
+The positive input was a **synthetic assembly**: the official published
+v2.2.2 three-thread/21-system-seed positive seven-file source, with its empty
+`store.pckl` replaced by the official 400-byte Item writer file. It was not
+claimed to be a single untouched published volume. The first attempted
+source clone included a disabled cron and correctly refused before target
+writes (`ops crons is not an empty list`).
+
+An initial debug build revealed that a Rust String cannot be serialized by
+`tokio-postgres` as a `timestamptz` parameter; its attempt exited 1 with
+`error serializing parameter 3`, before any receipt. The corrected SQL binds
+text and casts it server-side. The corrected helper passed the full focused
+package suite: 13 unit and 9 integration tests, 0 failures, with two
+disposable-DB tests ignored in the default suite. Both ignored tests were
+then run explicitly and passed, one measured put/delete and one measured
+fresh API readback after PostgreSQL restart. `cargo fmt --check` and
+`git diff --check` passed.
+
+On fresh `pcmitem2`, `migrate` exited 0: two readable and one empty thread,
+zero unsupported; its internal initial SQL and Quantum `Store::get` readback
+passed. A separate `verify` exited 0. SQL counted exactly one live `store`
+row, one imported baseline row, and one receipt. The live row had prefix
+`qa.profile`, key `user-defined`, value
+`{"role":"analyst","active":true}`, creation
+`2026-12-27T17:44:05.869648+00:00`, update
+`2026-12-27T17:44:05.869652+00:00`, and both TTL columns NULL. Its
+`row_to_json` line SHA-256 was
+`e767aae25501943e9533d30cdaabdc2ccd314dae41cfcf7b237ad1381b01dd7e`.
+
+The actual Quantum Store API then put `new-key={"post_start":true}` and
+deleted the imported `user-defined` key; both API operations/readbacks
+passed. Separate helper `verify` exited 0. After restarting PostgreSQL,
+a fresh Quantum Store API connection found `new-key` with that value and
+found no original live key. Separate helper `verify` again exited 0. SQL
+showed the new key only in live `store`, and the original key/value only in
+the imported baseline.
+
+On an isolated target database clone, changing the imported baseline value
+to `{"role":"corrupted"}` made `verify` exit 1 (`imported Item baseline
+differs from SOURCE`). On a separate source clone, replacing the Item value
+string `analyst` with same-length `tamper!` made verification against the
+untouched positive target exit 1 (`SOURCE differs from migration receipt`).
+The original positive source's seven SHA-256 lines matched before and after
+all measurements; its sorted manifest SHA-256 was
+`eb763d1a9c09d0dc387b3062982957f215d221f47f566b5c080e5b4defec4a38`.
+The disposable sources and manifests remain under
+`/tmp/pcm-item-sql-20261228-KP8Oie` for review.
+
+This is source-built helper and direct Quantum Store library API evidence.
+It is not an exact packaged image, installed launcher, HTTP API, Windows,
+real model, or full RC release qualification. Post-start live mutation
+provenance remains a separate release gate.
