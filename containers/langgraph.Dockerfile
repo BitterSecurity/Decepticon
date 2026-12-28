@@ -28,7 +28,7 @@ COPY packages/ packages/
 # pyprojects carry a "0.0.0" sentinel; release.yml passes the real
 # version via --build-arg so the installed package metadata matches the
 # tag in lockstep across all three wheels.
-ARG VERSION=0.0.0
+ARG VERSION=0.0.0.dev0
 RUN sed -i 's/^version = "[^"]*"/version = "'"$VERSION"'"/' \
         pyproject.toml \
         packages/decepticon-core/pyproject.toml \
