@@ -132,9 +132,9 @@ jobs:
             compose:
               - 'docker-compose*.yml'
               - '.github/workflows/ci.yml'
-          workflows:
-            - '.github/workflows/**'
-            - '.github/actions/**'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: qualifications
         with:
