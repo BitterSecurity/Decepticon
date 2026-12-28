@@ -57,6 +57,7 @@ jobs:
       rust: ${{ steps.app.outputs.rust }}
       scanner: ${{ steps.app.outputs.scanner }}
       docker-images: ${{ steps.docker.outputs.changes }}
+      workflows: ${{case(steps.app.outputs.workflows }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
@@ -131,6 +132,9 @@ jobs:
             compose:
               - 'docker-compose*.yml'
               - '.github/workflows/ci.yml'
+          workflows:
+            - '.github/workflows/**'
+            - '.github/actions/**'
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: qualifications
         with:
@@ -738,6 +742,8 @@ jobs:
   # Security scans always run regardless of which paths changed —
   # vulnerability databases update independently of repo state.
   security:
+  needs: changes
+  if: github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true'
     name: Security (pip-audit)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -796,6 +802,8 @@ jobs:
   # bundles shellcheck for the embedded ``run:`` scripts.
   actionlint:
     name: actionlint (workflows)
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -873,6 +881,7 @@ jobs:
       - security-qualification
       - work-store-qualification
       - work-attach-qualification
+      - secret-scan
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -884,7 +893,10 @@ jobs:
           SECURITY_SELECTED: ${{ needs.changes.outputs.security-qualification }}
           WINDOWS_STORE_SELECTED: ${{ needs.changes.outputs.windows-store }}
           WINDOWS_ATTACH_SELECTED: ${{ needs.changes.outputs.windows-attach }}
-          REQUIRED_JOBS: '["changes","rust","sandbox-scanner","compose-validate","python","cli","launcher","docker-build","docker-build-arm64","security","telemetry","actionlint","desktop-qualification","security-qualification","work-store-qualification","work-attach-qualification"]'
+          SECURITY_LANE_SELECTED: ${{ github.event_name == 'push' || needs.changes.outputs.security-qualification == 'true' }}
+          ACTIONLINT_SELECTED: ${{ github.event_name == 'push' || needs.changes.outputs.workflows == 'true' }}
+          SECRET_SCAN_SELECTED: 'true'
+          REQUIRED_JOBS: '["changes","rust","sandbox-scanner","compose-validate","python","cli","launcher","docker-build","docker-build-arm64","security","telemetry","actionlint","desktop-qualification","security-qualification","work-store-qualification","work-attach-qualification","secret-scan"]'
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           bad=$(echo "$RESULTS" | jq -er --argjson required "$REQUIRED_JOBS" '
@@ -899,7 +911,7 @@ jobs:
             echo "::error::$bad required job(s) did not succeed or intentionally skip."
             exit 1
           fi
-          for selection in "rust:$RUST_SELECTED" "desktop-qualification:$DESKTOP_SELECTED" "security-qualification:$SECURITY_SELECTED" "work-store-qualification:$WINDOWS_STORE_SELECTED" "work-attach-qualification:$WINDOWS_ATTACH_SELECTED"; do
+          for selection in "rust:$RUST_SELECTED" "desktop-qualification:$DESKTOP_SELECTED" "security-qualification:$SECURITY_SELECTED" "work-store-qualification:$WINDOWS_STORE_SELECTED" "work-attach-qualification:$WINDOWS_ATTACH_SELECTED" "security:$SECURITY_LANE_SELECTED" "actionlint:$ACTIONLINT_SELECTED" "secret-scan:$SECRET_SCAN_SELECTED"; do
             job=${selection%%:*}
             selected=${selection#*:}
             if [ "$selected" != "true" ] && [ "$selected" != "false" ]; then
@@ -911,3 +923,19 @@ jobs:
               exit 1
             fi
           done
+
+  secret-scan:
+    name: Secret scan (TruffleHog)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: trufflesecurity/trufflehog@v3.82.13
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          head: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          extra_args: --only-verified
