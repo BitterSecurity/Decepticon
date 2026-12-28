@@ -30,6 +30,7 @@ import { getAssistantOverride, setAssistantOverride } from "../commands/assistan
 import { restoredQuestion } from "../utils/sessionQuestion.js";
 import { blueMonitorReady } from "../commands/blue.js";
 import { assistantGraphRegistered } from "../commands/assistantGraph.js";
+import { apiAuthHeaders, quantumClientConfig } from "../utils/apiAuth.js";
 import { rolePurpose, type RolePurpose } from "../commands/rolePurpose.js";
 import { assertRedApproved } from "../commands/planMode.js";
 import { readRunControls, runControlInput, runtimeEvent, type RuntimeStatus } from "../utils/runControls.js";
@@ -227,7 +228,8 @@ async function assertSavedAssistantAvailable(assistant: string, apiUrl: string):
   try {
     const response = await fetch(`${apiUrl}/assistants/search`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...apiAuthHeaders(apiUrl) },
+      redirect: "manual",
       body: JSON.stringify({ graph_id: assistant, limit: 1 }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -267,7 +269,7 @@ export function useAgent({
   apiUrl = process.env.DECEPTICON_API_URL || "http://localhost:2024",
   resumeThread = process.env.DECEPTICON_RESUME_LATEST === "true",
 }: UseAgentOptions = {}): UseAgentReturn {
-  const clientRef = useRef(new Client({ apiUrl }));
+  const clientRef = useRef(new Client(quantumClientConfig(apiUrl)));
   // Thread ID priority: env var (from web terminal) > --resume flag > new thread
   const envThreadId = process.env.DECEPTICON_THREAD_ID || null;
   const threadIdRef = useRef<string | null>(null);

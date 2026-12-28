@@ -8,7 +8,8 @@ use super::launch::{RUNTIME_ENGAGEMENT, bind_runtime_engagement, inventory_dsn};
 use super::request::Request;
 use super::services::wait_until_ready;
 use super::settings::{
-    check_default_credentials, ensure_openshell_loopback_opt_in, is_missing, persist_host_os,
+    check_default_credentials, ensure_openshell_loopback_opt_in, ensure_quantum_api_token,
+    is_missing, persist_host_os,
 };
 use super::updates::check_with;
 use crate::cmd::compose_probe::check_compose_version;
@@ -247,6 +248,45 @@ fn a_chosen_admission_stays_and_the_process_wins() {
         assert_eq!(getenv(OPT_IN), expected);
         assert_eq!(saved(home.path()), text);
     }
+}
+
+#[test]
+fn an_earlier_installation_gets_one_token() {
+    const TOKEN: &str = "DECEPTICON_QUANTUM_API_TOKEN";
+    let mut process = TestEnv::lock();
+    process.set(TOKEN, "");
+    let home = home(&mut process, "EXISTING=keep\n");
+    let mut env = env([("EXISTING", "keep")]);
+    ensure_quantum_api_token(&mut env).unwrap();
+    let token = getenv(TOKEN);
+    assert_eq!((token.len(), &env[TOKEN]), (64, &token));
+    let saved_env = config::load_env(config::env_path()).unwrap();
+    assert_eq!(saved_env[TOKEN], token);
+    assert_eq!(saved_env["EXISTING"], "keep");
+
+    let written = saved(home.path());
+    process.set(TOKEN, "");
+    ensure_quantum_api_token(&mut env).unwrap();
+    assert_eq!(getenv(TOKEN), token);
+    process.set(TOKEN, " mine ");
+    ensure_quantum_api_token(&mut env).unwrap();
+    assert_eq!(env[TOKEN], "mine");
+    assert_eq!(saved(home.path()), written);
+}
+
+/// A token that only this process knows would lock out later commands.
+#[test]
+fn a_token_that_cannot_be_saved_is_not_used() {
+    const TOKEN: &str = "DECEPTICON_QUANTUM_API_TOKEN";
+    let mut process = TestEnv::lock();
+    process.set(TOKEN, "");
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir(home.path().join(".env")).unwrap();
+    process.set("DECEPTICON_HOME", home.path());
+    let mut env = Env::default();
+    ensure_quantum_api_token(&mut env).unwrap_err();
+    assert_eq!(getenv(TOKEN), "");
+    assert!(!env.contains_key(TOKEN));
 }
 
 #[test]

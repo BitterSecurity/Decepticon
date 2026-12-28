@@ -7,6 +7,7 @@ use futures::StreamExt;
 use reqwest::Method;
 
 use super::EventStream;
+use super::auth::same_origin;
 use super::caller::{AsyncCaller, random};
 use super::sse::{LineDecoder, SseDecoder, StreamPart};
 use crate::error::{Error, Result};
@@ -103,6 +104,9 @@ impl State {
             let joiner = if request.url.contains('?') { '&' } else { '?' };
             request.url = format!("{}{joiner}{}", request.url, self.request.query);
         }
+        if !same_origin(&request.url, &self.request.base_url) {
+            return Err(Error::new("Quantum API request changed origin"));
+        }
         let response = self
             .request
             .caller
@@ -135,6 +139,7 @@ impl State {
             method: Method::GET,
             url: format!("{}{path}", self.request.base_url),
             headers,
+            redirect: self.request.initial.redirect,
             ..Request::default()
         }
     }

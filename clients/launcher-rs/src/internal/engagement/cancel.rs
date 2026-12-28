@@ -1,5 +1,6 @@
 //! Finds and cancels an engagement's active run through the LangGraph API.
 
+use super::auth::with_api_token;
 use crate::internal::platform::go::{Context, Error};
 use crate::internal::platform::gojson::go_struct;
 use crate::internal::platform::http::{HttpClient, Request};
@@ -33,7 +34,7 @@ pub fn find_active_run(
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/runs?limit=10");
     let response = client
-        .send(ctx, &Request::get(url), REPLY_LIMIT)
+        .send(ctx, &with_api_token(Request::get(url)), REPLY_LIMIT)
         .map_err(|failure| failure.named("run list"))?;
     response.require_ok("run list")?;
     let runs: Vec<RunRow> = response
@@ -60,7 +61,7 @@ pub fn cancel_run(
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/runs/{run_id}/cancel");
     let response = client
-        .send(ctx, &Request::post(url, ""), REFUSAL_LIMIT)
+        .send(ctx, &with_api_token(Request::post(url, "")), REFUSAL_LIMIT)
         .map_err(|failure| failure.named("run cancel"))?;
     if matches!(response.status, 200 | 202 | 204) {
         return Ok(());

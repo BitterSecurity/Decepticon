@@ -11,8 +11,11 @@ use decepticon_tui::api::{
     EventStream, GraphApi, JoinOptions, LangGraphClient, RecoverOptions, RunPayload, StreamPart,
     ThreadSearch, api_key, recover_stream,
 };
+use decepticon_tui::commands::assistant_graph::assistant_graph_registered;
+use decepticon_tui::commands::role_purpose::role_purpose;
 use decepticon_tui::env::Env;
 use decepticon_tui::error::{Error, Result};
+use decepticon_tui::host::Host;
 use decepticon_tui::http::Http;
 use decepticon_tui::signal::AbortSignal;
 use futures::StreamExt;
@@ -55,8 +58,9 @@ fn recording_reply(request: &common::Seen) -> axum::response::Response {
 #[tokio::test]
 async fn sends_the_same_requests_as_the_sdk() -> Result<()> {
     let server = Server::start(recording_reply).await;
-    let env = Env::from_pairs([("LANGGRAPH_API_KEY", " \"secret-key\" ")]);
-    let client = LangGraphClient::new(Http::new()?, &format!("{}/", server.url), api_key(&env));
+    let env = Env::from_pairs([("DECEPTICON_QUANTUM_API_TOKEN", " secret-key ")]);
+    let url = format!("{}/", server.url);
+    let client = LangGraphClient::new(Http::new()?, &url, api_key(&env, &url));
     let metadata = json!({ "assistantId": "decepticon", "title": "né" });
     let none = AbortSignal::default;
     client.create_thread(metadata.clone()).await?;
@@ -101,6 +105,53 @@ async fn sends_the_same_requests_as_the_sdk() -> Result<()> {
         .collect();
     assert_eq!(Value::Array(events), golden["events"]);
     Ok(())
+}
+
+/// The key would go along with the request.
+#[tokio::test]
+async fn never_follows_the_api_to_another_server() {
+    let destination = Server::start(|_| reply_json(200, &json!([]))).await;
+    let location = destination.url.clone();
+    let redirector = Server::start(move |_| {
+        let mut response = reply_json(403, &json!({}));
+        *response.status_mut() = axum::http::StatusCode::TEMPORARY_REDIRECT;
+        let location = location.parse().expect("header");
+        response.headers_mut().insert("location", location);
+        response
+    })
+    .await;
+    let env = Env::from_pairs([
+        ("DECEPTICON_QUANTUM_API_TOKEN", "secret-key"),
+        ("DECEPTICON_API_URL", redirector.url.as_str()),
+    ]);
+    let host = Host::new(env).expect("host");
+    let registered = assistant_graph_registered(&host, "decepticon", &redirector.url).await;
+    assert!(!registered.expect("answer"));
+    role_purpose(&host, "decepticon", &redirector.url)
+        .await
+        .expect_err("redirect");
+    for request in redirector.requests() {
+        assert_eq!(request.to_golden()["headers"]["x-api-key"], "secret-key");
+    }
+    assert!(destination.requests().is_empty());
+}
+
+/// The server names the path of a stream that broke, which must not lead away.
+#[tokio::test]
+async fn a_broken_stream_does_not_continue_elsewhere() {
+    let server = Server::start(|_| {
+        let body = broken_stream("id: 1\nevent: metadata\ndata: {}\n\n");
+        let mut response = reply(200, SSE, body);
+        let location = "@localhost:1/stream".parse().expect("header");
+        response.headers_mut().insert("location", location);
+        response
+    })
+    .await;
+    let payload = RunPayload::default();
+    let stream = client(&server.url).stream_run("t", "decepticon", payload);
+    let error = collect(stream).await.expect_err("another origin");
+    assert_eq!(error.message, "Quantum API request changed origin");
+    assert_eq!(server.requests().len(), 1);
 }
 
 async fn collect(mut stream: EventStream) -> Result<Vec<StreamPart>> {

@@ -10,7 +10,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::{StatusCode, Uri, header};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::IntoResponse;
 use decepticon_quantum_runtime::cli::Console;
 use decepticon_quantum_runtime::cli::argparse::Stop;
@@ -70,9 +70,18 @@ fn arguments_are_read_as_recorded() {
 struct Server {
     case: Value,
     seen: Mutex<Vec<Value>>,
+    keys: Mutex<Vec<Option<String>>>,
 }
 
-async fn answer(State(server): State<Arc<Server>>, uri: Uri, body: Bytes) -> impl IntoResponse {
+async fn answer(
+    State(server): State<Arc<Server>>,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let key = headers.get("x-api-key");
+    let key = key.map(|key| key.to_str().unwrap().to_owned());
+    server.keys.lock().unwrap().push(key);
     let body: Value = serde_json::from_slice(&body).unwrap();
     let seen = json!({"path": uri.path(), "body": body});
     server.seen.lock().unwrap().push(seen);
@@ -97,6 +106,7 @@ async fn serve(case: &Value) -> (Arc<Server>, String) {
     let server = Arc::new(Server {
         case: case.clone(),
         seen: Mutex::default(),
+        keys: Mutex::default(),
     });
     let app = Router::new().fallback(answer).with_state(server.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -207,6 +217,42 @@ async fn scans_match_the_recorded_runs() {
         wrong.len(),
         wrong.join("\n")
     );
+}
+
+#[tokio::test]
+async fn a_scan_sends_the_key_of_its_server() {
+    let recorded: Value = serde_json::from_str(CASES).unwrap();
+    let mut cases = recorded["cases"].as_array().unwrap().iter();
+    let case = cases.find(|case| case["code"] == 0).unwrap();
+    let (local, remote) = (
+        "DECEPTICON_QUANTUM_API_TOKEN",
+        "DECEPTICON_QUANTUM_REMOTE_API_TOKEN",
+    );
+    let env = HashMap::from([(local.to_owned(), "local"), (remote.to_owned(), "remote")]);
+    let env = env.into_iter().map(|(name, key)| (name, key.to_owned()));
+    let env: HashMap<_, _> = env.collect();
+    for (name, key) in [("", "local"), ("me@", "remote")] {
+        let (server, url) = serve(case).await;
+        let url = url.replace("//", &format!("//{name}"));
+        let mut console = Console {
+            out: &mut Vec::new(),
+            err: &mut Vec::new(),
+            env: env.clone(),
+        };
+        let request = super::Request {
+            url: &url,
+            assistant: "decepticon",
+            engagement: "acme",
+            workspace: "/workspace/acme",
+            scan_mode: "standard",
+            targets: &[],
+            instruction: "",
+            events: false,
+        };
+        super::dispatch(&request, &mut console).await.unwrap();
+        let expected = vec![Some(key.to_owned()); 2];
+        assert_eq!(*server.keys.lock().unwrap(), expected);
+    }
 }
 
 #[test]

@@ -35,12 +35,12 @@ pub const AGENT: Command = Command {
 
 /// Graph IDs registered on the server, across all pages and within one deadline.
 async fn orchestrators(host: &Host) -> Result<IndexSet<String>> {
-    let signal = AbortSignal::timeout(TIMEOUT);
+    let (api_url, signal) = (host.env.api_url(), AbortSignal::timeout(TIMEOUT));
     let mut graphs = IndexSet::new();
     for page in 0.. {
-        let request = Request::post(format!("{}/assistants/search", host.env.api_url()))
+        let request = Request::post(format!("{api_url}/assistants/search"))
             .json(&json!({ "limit": PAGE_SIZE, "offset": page * PAGE_SIZE }));
-        let response = host.http.fetch(request, &signal).await?;
+        let response = host.fetch_api(request, &api_url, &signal).await?;
         if !response.ok() {
             let status = response.status();
             return Err(Error::new(format!(

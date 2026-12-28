@@ -9,6 +9,7 @@ use serde::Serialize;
 
 use super::{
     DEFAULT_LANGGRAPH_PORT, DEFAULT_NEO4J_HTTP_PORT, local_client, probe_langgraph, published_port,
+    quantum_api_token, with_token,
 };
 use crate::internal::config::{self, Env};
 use crate::internal::platform::go::{Context, Error, Result, quote};
@@ -84,7 +85,7 @@ go_struct! {
 pub fn probe_quantum_protocol(ctx: &Context, env: &Env) -> Result<()> {
     let port = published_port(env, "LANGGRAPH_PORT", DEFAULT_LANGGRAPH_PORT)?;
     let endpoint = format!("http://127.0.0.1:{port}/_decepticon/local/protocol");
-    let (body, status) = host_get(ctx, &endpoint)
+    let (body, status) = host_get_with_token(ctx, &endpoint, &quantum_api_token(env))
         .map_err(|err| err.wrap(format!("Quantum protocol request failed ({endpoint})")))?;
     if status != 200 {
         return Err(Error::new(format!(
@@ -222,7 +223,11 @@ fn probe_status(ctx: &Context, what: &str, endpoint: &str) -> ProbeResult {
 }
 
 fn host_get(ctx: &Context, endpoint: &str) -> Result<(Vec<u8>, u16)> {
-    let request = Request::get(endpoint);
+    host_get_with_token(ctx, endpoint, "")
+}
+
+fn host_get_with_token(ctx: &Context, endpoint: &str, token: &str) -> Result<(Vec<u8>, u16)> {
+    let request = with_token(Request::get(endpoint), token);
     let response = local_client().send(ctx, &request, MAX_PROTOCOL_BYTES + 1)?;
     let body = response.read_all()?;
     if body.len() > MAX_PROTOCOL_BYTES {

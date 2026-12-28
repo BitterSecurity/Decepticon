@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::error::{Error, Result};
 use crate::host::Host;
-use crate::http::{Redirect, Request};
+use crate::http::Request;
 use crate::signal::AbortSignal;
 use crate::utils::sha256_hex;
 
@@ -16,13 +16,16 @@ pub async fn validate_roe(host: &Host, raw: &[u8]) -> Result<String> {
     if raw.len() > MAX_ROE_BYTES {
         return Err(Error::new("RoE exceeds the 1 MiB limit."));
     }
-    let mut request = Request::post(format!("{}/_decepticon/roe/validate", host.env.api_url()))
-        .header("content-type", "application/json")
-        .redirect(Redirect::Manual);
+    let api_url = host.env.api_url();
+    let mut request = Request::post(format!("{api_url}/_decepticon/roe/validate"))
+        .header("content-type", "application/json");
     request.body = Some(raw.to_vec());
     let response = host
-        .http
-        .fetch(request, &AbortSignal::timeout(Duration::from_secs(10)))
+        .fetch_api(
+            request,
+            &api_url,
+            &AbortSignal::timeout(Duration::from_secs(10)),
+        )
         .await?;
     if !response.ok() {
         return Err(Error::new(format!(

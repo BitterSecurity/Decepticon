@@ -1,6 +1,7 @@
 //! Port of `clients/launcher/internal/engagement`: which engagement a session
 //! runs, its enforced scope, and its threads on the LangGraph server.
 
+mod auth;
 mod cancel;
 mod direct_scope;
 mod discovery;
@@ -21,6 +22,7 @@ use std::path::{Path, PathBuf};
 
 use crate::internal::platform::go::join;
 
+pub use auth::API_TOKEN_ENV;
 pub use cancel::{cancel_run, find_active_run};
 pub use lifecycle::mark_started;
 pub use scope_read::ScopeSummary;

@@ -7,6 +7,14 @@ const timer = setTimeout(() => {
 }, timeout);
 (async () => {
   const base = (process.env.DECEPTICON_API_URL || "http://localhost:2024").replace(/\/$/, "");
+  const url = new URL(base);
+  const host = url.hostname.toLowerCase();
+  const local = (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password &&
+    (host === "localhost" || host === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(host) ||
+      (host === "langgraph" && url.port === "2024"));
+  const apiToken = ((local
+    ? process.env.DECEPTICON_QUANTUM_API_TOKEN || process.env.LANGGRAPH_API_KEY
+    : process.env.DECEPTICON_QUANTUM_REMOTE_API_TOKEN) || "").trim();
   for (const path of ["/ok", "/assistants/search"]) {
     let response;
     try {
@@ -14,7 +22,7 @@ const timer = setTimeout(() => {
         method: path === "/ok" ? "GET" : "POST",
         redirect: "manual",
         ...(path === "/ok" ? {} : {
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(apiToken ? { "x-api-key": apiToken } : {}) },
           body: JSON.stringify({ graph_id: "decepticon", limit: 1 }),
         }),
       });

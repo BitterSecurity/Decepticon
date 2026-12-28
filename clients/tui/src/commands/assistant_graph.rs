@@ -17,9 +17,12 @@ pub async fn search_assistants(
 ) -> Result<Response> {
     let request = Request::post(format!("{api_url}/assistants/search"))
         .json(&json!({ "graph_id": assistant, "limit": limit }));
-    host.http
-        .fetch(request, &AbortSignal::timeout(Duration::from_secs(10)))
-        .await
+    host.fetch_api(
+        request,
+        api_url,
+        &AbortSignal::timeout(Duration::from_secs(10)),
+    )
+    .await
 }
 
 pub fn lists_graph(rows: &[Value], assistant: &str) -> bool {

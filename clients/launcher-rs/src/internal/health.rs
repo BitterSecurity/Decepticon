@@ -9,6 +9,7 @@ use std::time::Duration;
 pub use quantum::{diagnose_quantum_and_kg, probe_host_sandbox, probe_skillogy};
 
 use super::config::{self, Env};
+use super::engagement::API_TOKEN_ENV;
 use super::platform::go::{Context, Error, Result, getenv, quote};
 use super::platform::gojson::{self, go_struct};
 use super::platform::http::{HttpClient, Request, Response};
@@ -118,16 +119,36 @@ fn local_client() -> HttpClient {
     HttpClient::new(REQUEST_TIMEOUT).without_redirects()
 }
 
+/// The token of the agent API. As in Compose, the process environment wins.
+fn quantum_api_token(env: &Env) -> String {
+    let token = match std::env::var_os(API_TOKEN_ENV) {
+        Some(token) => token.to_string_lossy().into_owned(),
+        None => config::get(env, API_TOKEN_ENV, ""),
+    };
+    token.trim().to_owned()
+}
+
+fn with_token(request: Request, token: &str) -> Request {
+    match token {
+        "" => request,
+        token => request.header("x-api-key", token),
+    }
+}
+
 /// One try of what [`check_langgraph`] waits for.
 pub fn probe_langgraph(ctx: &Context, env: &Env) -> Result<()> {
     let port = published_port(env, "LANGGRAPH_PORT", DEFAULT_LANGGRAPH_PORT)
         .map_err(|err| Error::new(format!("LangGraph {err}")))?;
     let base = format!("http://127.0.0.1:{port}");
-    langgraph_request(ctx, "GET", &base, "/ok", |url| Request::get(url))?;
+    let token = quantum_api_token(env);
+    langgraph_request(ctx, "GET", &base, "/ok", |url| {
+        with_token(Request::get(url), &token)
+    })?;
     let path = "/assistants/search";
     let response = langgraph_request(ctx, "POST", &base, path, |url| {
-        Request::post(url, r#"{"graph_id":"decepticon","limit":1}"#)
-            .header("Content-Type", "application/json")
+        let request = Request::post(url, r#"{"graph_id":"decepticon","limit":1}"#)
+            .header("Content-Type", "application/json");
+        with_token(request, &token)
     })?;
     let endpoint = format!("{base}{path}");
     let body = response.read_all().map_err(|err| {

@@ -626,6 +626,10 @@ services:
       DECEPTICON_DESKTOP_MODEL: ${DECEPTICON_DESKTOP_MODEL:-}
       DECEPTICON_QUANTUM_MODEL: ${DECEPTICON_QUANTUM_MODEL:-}
       DECEPTICON_QUANTUM_MODEL_KEY_FILE: /run/secrets/decepticon_litellm_key
+      # Shared bearer token for the local agent API. The server refuses an
+      # unauthenticated non-loopback bind; `decepticon onboard`/`start`
+      # generates and persists this value in .env.
+      DECEPTICON_QUANTUM_API_TOKEN: ${DECEPTICON_QUANTUM_API_TOKEN:-}
       DECEPTICON_QUANTUM_MODEL_ROUTE_MODE: litellm
       DECEPTICON_MODEL_PROFILE: ${DECEPTICON_MODEL_PROFILE:-eco}
       DECEPTICON_PLUGINS: ${DECEPTICON_PLUGINS:-standard}
@@ -747,6 +751,9 @@ services:
     image: ghcr.io/bittersecurity/decepticon-quantum-agent:${DECEPTICON_VERSION:-latest}
     entrypoint: ["decepticon-time-window-resume"]
     command: ["--watch", "--url", "http://langgraph:2024"]
+    environment:
+      - QUANTUM_AGENT_API_KEY=${DECEPTICON_QUANTUM_API_TOKEN:-}
+      - DECEPTICON_QUANTUM_API_TOKEN=${DECEPTICON_QUANTUM_API_TOKEN:-}
     depends_on:
       langgraph:
         condition: service_healthy
@@ -784,6 +791,8 @@ services:
     environment:
       - DECEPTICON_RUNTIME_ENGAGEMENT=${DECEPTICON_RUNTIME_ENGAGEMENT:-}
       - DECEPTICON_API_URL=http://langgraph:2024
+      - DECEPTICON_QUANTUM_API_TOKEN=${DECEPTICON_QUANTUM_API_TOKEN:-}
+      - LANGGRAPH_API_KEY=${DECEPTICON_QUANTUM_API_TOKEN:-}
       - DECEPTICON_LITELLM_URL=http://litellm:4000
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY is required - set it in .env (decepticon onboard generates installation secrets)}
       - BLUE_SENSOR_URL=http://blue-receiver:8082

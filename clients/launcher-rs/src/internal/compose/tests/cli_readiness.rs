@@ -62,6 +62,26 @@ fn script_uses_the_configured_url_and_rejects_invalid_answers() {
 }
 
 #[test]
+fn script_sends_the_token_to_the_local_api_only() {
+    let mut env = plain_env();
+    env.set("DECEPTICON_QUANTUM_API_TOKEN", " secret ")
+        .set("DECEPTICON_QUANTUM_REMOTE_API_TOKEN", "remote");
+    let server = serve(|request| {
+        let sent = request.headers.iter().find(|(name, _)| name == "x-api-key");
+        match (request.line.starts_with("GET /ok "), sent) {
+            (true, None) => reply(200, ""),
+            (false, Some((_, token))) if token == "secret" => reply(200, READY),
+            _ => reply(401, ""),
+        }
+    });
+    let output = node(&server, "5000");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), READY);
+    // Credentials in the URL make it no local one, and `fetch` refuses them.
+    let output = node(&server.replace("http://", "http://me@"), "5000");
+    assert!(output.result.is_err());
+}
+
+#[test]
 fn script_bounds_a_request_without_answer() {
     let _env = plain_env();
     let (server, requests) = serve_raw(Vec::new(), true);

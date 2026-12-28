@@ -8,10 +8,8 @@ use serde_json::{Map, Value, json};
 use super::caller::AsyncCaller;
 use super::stream::{self, StreamRequest};
 use super::{ApiFuture, EventStream};
-use crate::env::Env;
 use crate::error::Result;
-use crate::http::{Http, Request};
-use crate::js;
+use crate::http::{Http, Redirect, Request};
 use crate::signal::AbortSignal;
 
 /// Body of a new run. Absent members are omitted from the request.
@@ -65,21 +63,6 @@ pub struct LangGraphClient {
     headers: Rc<Vec<(String, String)>>,
 }
 
-/// The first non-empty LangGraph API key variable, trimmed and unquoted.
-pub fn api_key(env: &Env) -> Option<String> {
-    let raw = [
-        "LANGGRAPH_API_KEY",
-        "LANGSMITH_API_KEY",
-        "LANGCHAIN_API_KEY",
-    ]
-    .iter()
-    .find_map(|name| env.non_empty(name))?;
-    let key = js::trim(&raw);
-    let key = key.strip_prefix(['"', '\'']).unwrap_or(key);
-    let key = key.strip_suffix(['"', '\'']).unwrap_or(key);
-    (!key.is_empty()).then(|| key.into())
-}
-
 impl LangGraphClient {
     pub fn new(http: Http, api_url: &str, api_key: Option<String>) -> Self {
         Self {
@@ -99,6 +82,7 @@ impl LangGraphClient {
             method,
             url: format!("{}{path}", self.api_url),
             headers: self.headers.to_vec(),
+            redirect: Redirect::Manual,
             ..Request::default()
         }
     }

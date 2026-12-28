@@ -177,15 +177,25 @@ def _failed() -> list[dict[str, Any]]:
 def _configured() -> list[dict[str, Any]]:
     url = ["--url", "{url}/base/", "list"]
     keys = {
-        "LANGGRAPH_API_KEY": "",
-        "LANGSMITH_API_KEY": " \"'key-b'\" ",
-        "LANGCHAIN_API_KEY": "key-c",
+        "DECEPTICON_QUANTUM_API_TOKEN": " ",
+        "LANGGRAPH_API_KEY": " 'key-b' ",
+        "QUANTUM_AGENT_API_KEY": "key-c",
     }
+    token = {"DECEPTICON_QUANTUM_API_TOKEN": " token "}
+    # A name in the address makes it one that is not this installation's.
+    remote = ["--url", "http://me@{host}", "list"]
+    remote_token = {"DECEPTICON_QUANTUM_REMOTE_API_TOKEN": " remote "}
     return [
         _case("url option", url, _reply([]), DECEPTICON_API_URL="http://127.0.0.1:1"),
         _case("url without a scheme", ["--url", "", "list"]),
         _case("api key", ["list"], _reply([]), **keys),
         _case("api key of spaces", ["list"], _reply([]), LANGGRAPH_API_KEY="  "),
+        _case("tracing key", ["list"], _reply([]), LANGSMITH_API_KEY="key-d"),
+        _case("token", ["list"], _reply([]), **(keys | token)),
+        _case("empty token file", ["list"], DECEPTICON_QUANTUM_API_TOKEN_FILE="/dev/null"),
+        _case("no token file", ["list"], DECEPTICON_QUANTUM_API_TOKEN_FILE="/none/token"),
+        _case("remote", remote, _reply([]), **token),
+        _case("remote token", remote, _reply([]), **token, **remote_token),
         _case("proxies are ignored", ["list"], _reply([]), HTTP_PROXY="http://127.0.0.1:1"),
     ]
 
@@ -217,7 +227,8 @@ def _run(case: dict[str, Any]) -> dict[str, Any]:
     out, err, seen = io.StringIO(), io.StringIO(), []
     with _server(case["replies"], seen) as url:
         env = {"DECEPTICON_API_URL": url, "COLUMNS": "80"} | case["env"]
-        args = [arg.replace("{url}", url) for arg in case["args"]]
+        host = url.removeprefix("http://")
+        args = [arg.replace("{url}", url).replace("{host}", host) for arg in case["args"]]
         with (
             mock.patch.dict(os.environ, env, clear=True),
             contextlib.redirect_stdout(out),
@@ -230,7 +241,7 @@ def _run(case: dict[str, Any]) -> dict[str, Any]:
             except Exception as error:  # noqa: BLE001 — Python would print a traceback
                 code = 1
                 # orjson words these its own way.
-                text = "<text>" if isinstance(error, ValueError) else error
+                text = "<text>" if isinstance(error, json.JSONDecodeError) else error
                 err.write(f"{type(error).__name__}: {text}\n")
     return {**case, "code": code, "out": out.getvalue(), "err": err.getvalue(), "requests": seen}
 

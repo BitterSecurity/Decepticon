@@ -66,7 +66,7 @@ func ProbeQuantumProtocol(ctx context.Context, env map[string]string) error {
 		return err
 	}
 	endpoint := "http://127.0.0.1:" + strconv.Itoa(port) + "/_decepticon/local/protocol"
-	body, status, err := hostGET(ctx, endpoint)
+	body, status, err := hostGETWithToken(ctx, endpoint, quantumAPIToken(env))
 	if err != nil {
 		return fmt.Errorf("Quantum protocol request failed (%s): %w", endpoint, err)
 	}
@@ -211,9 +211,16 @@ func publishedPort(env map[string]string, key, fallback string) (int, error) {
 }
 
 func hostGET(ctx context.Context, endpoint string) ([]byte, int, error) {
+	return hostGETWithToken(ctx, endpoint, "")
+}
+
+func hostGETWithToken(ctx context.Context, endpoint, token string) ([]byte, int, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, 0, err
+	}
+	if token != "" {
+		request.Header.Set("x-api-key", token)
 	}
 	response, err := diagnosticClient().Do(request)
 	if err != nil {

@@ -8,7 +8,6 @@ import { pathToFileURL } from "node:url";
 
 const require = createRequire(`${process.cwd()}/package.json`);
 const { Client } = await import(pathToFileURL(require.resolve("@langchain/langgraph-sdk")));
-process.env.LANGGRAPH_API_KEY = ' "secret-key" ';
 
 const requests = [];
 const skipped = new Set(["host", "connection", "content-length", "accept-encoding"]);
@@ -26,7 +25,12 @@ const server = createServer((request, response) => {
   });
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const client = new Client({ apiUrl: `http://127.0.0.1:${server.address().port}/` });
+// As `quantumClientConfig` of the terminal client in `clients/cli` does.
+const client = new Client({
+  apiUrl: `http://127.0.0.1:${server.address().port}/`,
+  apiKey: "secret-key",
+  onRequest: (_url, init) => ({ ...init, redirect: "manual" }),
+});
 const metadata = { assistantId: "decepticon", title: "né" };
 await client.threads.create({ metadata });
 await client.threads.update("t", { metadata });

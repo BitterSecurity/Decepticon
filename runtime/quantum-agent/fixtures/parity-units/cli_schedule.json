@@ -1825,9 +1825,9 @@
     "list"
    ],
    "env": {
-    "LANGGRAPH_API_KEY": "",
-    "LANGSMITH_API_KEY": " \"'key-b'\" ",
-    "LANGCHAIN_API_KEY": "key-c"
+    "DECEPTICON_QUANTUM_API_TOKEN": " ",
+    "LANGGRAPH_API_KEY": " 'key-b' ",
+    "QUANTUM_AGENT_API_KEY": "key-c"
    },
    "replies": [
     {
@@ -1845,7 +1845,7 @@
      "path": "/runs/crons/search",
      "headers": {
       "user-agent": "langgraph-sdk-py/0.4.9",
-      "x-api-key": "key-b",
+      "x-api-key": "'key-b'",
       "content-type": "application/json",
       "content-length": "24",
       "accept": "*/*"
@@ -1878,6 +1878,171 @@
      "path": "/runs/crons/search",
      "headers": {
       "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "tracing key",
+   "args": [
+    "list"
+   ],
+   "env": {
+    "LANGSMITH_API_KEY": "key-d"
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "token",
+   "args": [
+    "list"
+   ],
+   "env": {
+    "DECEPTICON_QUANTUM_API_TOKEN": " token ",
+    "LANGGRAPH_API_KEY": " 'key-b' ",
+    "QUANTUM_AGENT_API_KEY": "key-c"
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "x-api-key": "token",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "empty token file",
+   "args": [
+    "list"
+   ],
+   "env": {
+    "DECEPTICON_QUANTUM_API_TOKEN_FILE": "/dev/null"
+   },
+   "replies": [],
+   "code": 1,
+   "out": "",
+   "err": "ValueError: Quantum API token file is empty\n",
+   "requests": []
+  },
+  {
+   "name": "no token file",
+   "args": [
+    "list"
+   ],
+   "env": {
+    "DECEPTICON_QUANTUM_API_TOKEN_FILE": "/none/token"
+   },
+   "replies": [],
+   "code": 1,
+   "out": "",
+   "err": "ValueError: Quantum API token file is unreadable\n",
+   "requests": []
+  },
+  {
+   "name": "remote",
+   "args": [
+    "--url",
+    "http://me@{host}",
+    "list"
+   ],
+   "env": {
+    "DECEPTICON_QUANTUM_API_TOKEN": " token "
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "content-type": "application/json",
+      "content-length": "24",
+      "accept": "*/*"
+     },
+     "body": "{\"limit\":100,\"offset\":0}"
+    }
+   ]
+  },
+  {
+   "name": "remote token",
+   "args": [
+    "--url",
+    "http://me@{host}",
+    "list"
+   ],
+   "env": {
+    "DECEPTICON_QUANTUM_API_TOKEN": " token ",
+    "DECEPTICON_QUANTUM_REMOTE_API_TOKEN": " remote "
+   },
+   "replies": [
+    {
+     "status": 200,
+     "reason": "Told",
+     "body": "[]"
+    }
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "requests": [
+    {
+     "method": "POST",
+     "path": "/runs/crons/search",
+     "headers": {
+      "user-agent": "langgraph-sdk-py/0.4.9",
+      "x-api-key": "remote",
       "content-type": "application/json",
       "content-length": "24",
       "accept": "*/*"

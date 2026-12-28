@@ -114,9 +114,10 @@ fn a_method_that_is_not_selected_any_more_loses_its_key() {
     assert_eq!(settings["OPENAI_API_KEY"], "key-b");
 }
 
-const SECRETS: [&str; 8] = [
+const SECRETS: [&str; 9] = [
     "LITELLM_MASTER_KEY",
     "LITELLM_SALT_KEY",
+    "DECEPTICON_QUANTUM_API_TOKEN",
     "POSTGRES_PASSWORD",
     "NEO4J_PASSWORD",
     "BHCE_POSTGRES_PASSWORD",

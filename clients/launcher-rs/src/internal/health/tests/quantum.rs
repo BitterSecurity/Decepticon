@@ -49,6 +49,37 @@ fn protocol_requires_schema_and_runtime() {
     );
 }
 
+#[test]
+fn the_agent_api_gets_the_token_of_the_installation() {
+    const TOKEN: &str = "DECEPTICON_QUANTUM_API_TOKEN";
+    let mut env = clean_env();
+    let server = serve(move |request| {
+        let token = request.headers.iter().find(|(name, _)| name == "x-api-key");
+        match (token, request.line.as_str()) {
+            (Some((_, token)), line) if token == "secret" => match line {
+                "GET /ok HTTP/1.1" => reply(200, ""),
+                "POST /assistants/search HTTP/1.1" => reply(200, READY),
+                _ => reply(200, PROTOCOL),
+            },
+            _ => reply(401, ""),
+        }
+    });
+    env.set("LANGGRAPH_PORT", port(&server));
+    let mut probe = |process: Option<&str>, file: &str| {
+        match process {
+            Some(token) => env.set(TOKEN, token),
+            None => env.unset(TOKEN),
+        };
+        let file = settings(&[(TOKEN, file)]);
+        let ctx = Context::background();
+        probe_langgraph(&ctx, &file).and_then(|()| probe_quantum_protocol(&ctx, &file))
+    };
+    probe(None, " secret ").unwrap();
+    probe(Some("secret"), "other").unwrap();
+    let err = probe(Some(""), "secret").unwrap_err().to_string();
+    assert!(err.contains("HTTP 401"), "{err}");
+}
+
 /// A Neo4j whose password is `secret`.
 fn neo4j(answer: &'static str) -> String {
     serve(move |request| match request.line.as_str() {

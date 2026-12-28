@@ -17,6 +17,8 @@ use std::path::{Component, Path, PathBuf};
 
 use argparse::{Parsed, Parser, Stop};
 
+use crate::api_auth;
+
 /// The exit code of a command line that cannot be used.
 pub const USAGE: u8 = 2;
 
@@ -34,6 +36,23 @@ impl Console<'_> {
     pub fn variable(&self, name: &str) -> Option<&str> {
         let value = self.env.get(name).map(String::as_str);
         value.filter(|value| !value.is_empty())
+    }
+
+    /// The key for the agent API at `url`, as `runtime/quantum_api_auth.py` gives
+    /// it. The installation's token goes only to this machine's API.
+    pub fn quantum_api_key(&self, url: &str) -> Result<Option<String>, &'static str> {
+        let env = |name: &str| self.env.get(name).cloned();
+        let read = |path: &str| fs::read_to_string(path).map_err(|error| error.to_string());
+        if api_auth::is_local_quantum_url(url)
+            && let Err(error) = api_auth::server_token_from(env, read)
+        {
+            return Err(if error.ends_with(" is empty") {
+                "Quantum API token file is empty"
+            } else {
+                "Quantum API token file is unreadable"
+            });
+        }
+        Ok(api_auth::client_token_for_url_from(url, env, read))
     }
 
     /// Parses `args`, or prints why it cannot and gives the exit code.

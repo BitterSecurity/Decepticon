@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use super::auth::with_api_token;
 use crate::internal::platform::go::{Context, Error, fold, quote};
 use crate::internal::platform::gojson::{self, Node, RawMessage, go_struct};
 use crate::internal::platform::http::{HttpClient, Request};
@@ -117,7 +118,7 @@ pub(super) fn latest_run_engagement_name(
 ) -> Result<String, Error> {
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/runs?limit=1");
-    let response = client.send(ctx, &Request::get(url), RUNS_LIMIT)?;
+    let response = client.send(ctx, &with_api_token(Request::get(url)), RUNS_LIMIT)?;
     response.require_ok("run list")?;
     let runs: Vec<InputRow> = response.decode()?;
     let newest = runs.into_iter().next().unwrap_or_default();
@@ -153,6 +154,7 @@ pub(super) fn search_thread_ids(
 ) -> Result<Vec<String>, Error> {
     let url = format!("{}/threads/search", base_url.trim_end_matches('/'));
     let request = Request::post(url, query).header("Content-Type", "application/json");
+    let request = with_api_token(request);
     let response = client
         .send(ctx, &request, SEARCH_LIMIT)
         .map_err(|failure| failure.named("thread search"))?;
@@ -173,7 +175,7 @@ pub fn fetch_thread_state(
     let base = base_url.trim_end_matches('/');
     let url = format!("{base}/threads/{thread_id}/state");
     let response = client
-        .send(ctx, &Request::get(url), STATE_LIMIT)
+        .send(ctx, &with_api_token(Request::get(url)), STATE_LIMIT)
         .map_err(|failure| failure.named("thread state"))?;
     response.require_ok("thread state")?;
     let reply: StateReply = gojson::unmarshal(response.read_all()?)
@@ -248,7 +250,8 @@ pub fn replay_limit(messages: &[TranscriptMessage], limit: i64) -> Vec<Transcrip
     rendered
 }
 
-/// Bounded, so that a stalled API cannot hang the CLI.
+/// Bounded, so that a stalled API cannot hang the CLI. It follows no redirect,
+/// which could take the token elsewhere.
 pub fn default_logs_client() -> HttpClient {
-    HttpClient::new(Duration::from_secs(30))
+    HttpClient::new(Duration::from_secs(30)).without_redirects()
 }

@@ -182,7 +182,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         );
         return Ok(());
     }
-    let client = get_client(Some(&args.url), ApiKey::FromEnv, None, None)?;
+    let api_key = decepticon_quantum_runtime::api_auth::client_token_for_url(&args.url)
+        .map_or(ApiKey::None, ApiKey::Key);
+    let client = get_client(Some(&args.url), api_key, None, None)?;
     match args.mode {
         Mode::List => {
             let paused = list_paused(&client).await?;

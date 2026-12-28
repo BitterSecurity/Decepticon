@@ -70,7 +70,10 @@ async fn replay(case: &Value) -> Value {
     }
     let args = case["args"].as_array().unwrap().iter();
     let args: Vec<_> = args
-        .map(|arg| arg.as_str().unwrap().replace("{url}", &url))
+        .map(|arg| {
+            let arg = arg.as_str().unwrap().replace("{url}", &url);
+            arg.replace("{host}", &address.to_string())
+        })
         .collect();
     let (code, out, mut err) = command(&args, env).await;
     if err.starts_with("JSONDecodeError: ") {

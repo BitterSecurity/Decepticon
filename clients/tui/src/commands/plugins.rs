@@ -55,8 +55,9 @@ async fn run(args: &str, context: &dyn CommandContext) {
 }
 
 /// The response body, or an error carrying the server's `detail`.
-async fn fetch_json(host: &Host, request: Request) -> Result<Value> {
-    let response = host.http.fetch(request, &AbortSignal::default()).await?;
+async fn fetch_json(host: &Host, api: &str, request: Request) -> Result<Value> {
+    let signal = AbortSignal::default();
+    let response = host.fetch_api(request, api, &signal).await?;
     let (ok, status) = (response.ok(), response.status());
     let text = response.text().await?;
     if !ok {
@@ -71,7 +72,12 @@ async fn fetch_json(host: &Host, request: Request) -> Result<Value> {
 }
 
 async fn inventory(host: &Host, api: &str) -> Result<Value> {
-    fetch_json(host, Request::get(format!("{api}/_decepticon/bundles"))).await
+    fetch_json(
+        host,
+        api,
+        Request::get(format!("{api}/_decepticon/bundles")),
+    )
+    .await
 }
 
 fn strings(value: &Value) -> Result<Vec<String>> {
@@ -127,7 +133,7 @@ async fn toggle(host: &Host, api: &str, action: &str, bundle: &str) -> Result<St
         "{api}/_decepticon/bundles/{}/{action}",
         js::encode_uri_component(bundle)
     );
-    let data = fetch_json(host, Request::post(url)).await?;
+    let data = fetch_json(host, api, Request::post(url)).await?;
     let (graphs, skipped) = (strings(&data["graphs"])?, strings(&data["skipped"])?);
     let enabled = action == "enable";
     let name = js::string(&data["bundle"]);

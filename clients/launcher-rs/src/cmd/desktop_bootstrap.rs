@@ -17,6 +17,7 @@ pub fn bootstrap_desktop_env() -> Result<()> {
             ("LANGSMITH_TRACING", "false".to_owned()),
             ("LITELLM_MASTER_KEY", secrets.litellm_master_key),
             ("LITELLM_SALT_KEY", secrets.litellm_salt_key),
+            ("DECEPTICON_QUANTUM_API_TOKEN", secrets.quantum_api_token),
             ("POSTGRES_PASSWORD", secrets.postgres_password),
             ("NEO4J_PASSWORD", secrets.neo4j_password),
             ("BHCE_POSTGRES_PASSWORD", secrets.bhce_postgres_password),
@@ -63,12 +64,14 @@ mod tests {
             "LANGSMITH_TRACING=false",
             "DECEPTICON_MODEL_PROFILE=eco",
             "LITELLM_MASTER_KEY=sk-",
+            "DECEPTICON_QUANTUM_API_TOKEN=",
             "POSTGRES_PASSWORD=",
             "BHCE_JWT_SIGNING_KEY=",
         ] {
             assert!(text.contains(setting), "missing {setting}");
         }
         assert!(!text.contains("\nBHCE_NEO4J_PASSWORD=\n"));
+        assert!(!text.contains("\nDECEPTICON_QUANTUM_API_TOKEN=\n"));
 
         std::fs::write(&path, "USER_SETTING=keep\n").unwrap();
         bootstrap_desktop_env().unwrap();

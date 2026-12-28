@@ -116,10 +116,11 @@ fn startup_timeout_is_normalized() {
     }
 }
 
-fn secret_values(secrets: &InstallationSecrets) -> [(&str, usize); 8] {
+fn secret_values(secrets: &InstallationSecrets) -> [(&str, usize); 9] {
     [
         (&secrets.litellm_master_key, 67),
         (&secrets.litellm_salt_key, 67),
+        (&secrets.quantum_api_token, 64),
         (&secrets.postgres_password, 48),
         (&secrets.neo4j_password, 64),
         (&secrets.bhce_postgres_password, 48),
@@ -158,5 +159,5 @@ fn installation_secrets_are_independent() {
         .chain(secret_values(&second))
         .map(|(value, _)| value)
         .collect();
-    assert_eq!(values.len(), 16);
+    assert_eq!(values.len(), 18);
 }

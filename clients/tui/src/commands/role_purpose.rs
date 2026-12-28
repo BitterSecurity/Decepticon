@@ -31,8 +31,11 @@ pub async fn role_purpose(host: &Host, assistant: &str, api_url: &str) -> Result
     let role = js::encode_uri_component(assistant);
     let request = Request::get(format!("{api_url}/_decepticon/roles/{role}/purpose"));
     let response = host
-        .http
-        .fetch(request, &AbortSignal::timeout(Duration::from_secs(10)))
+        .fetch_api(
+            request,
+            api_url,
+            &AbortSignal::timeout(Duration::from_secs(10)),
+        )
         .await?;
     if !response.ok() {
         let status = response.status();

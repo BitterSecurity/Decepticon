@@ -60,10 +60,14 @@ fn pin(value: &Value) -> Option<String> {
 }
 
 async fn read_bundles(host: &Host) -> Result<(String, Option<PluginResolution>)> {
-    let request = Request::get(format!("{}/_decepticon/bundles", host.env.api_url()));
+    let api_url = host.env.api_url();
+    let request = Request::get(format!("{api_url}/_decepticon/bundles"));
     let response = host
-        .http
-        .fetch(request, &AbortSignal::timeout(Duration::from_secs(10)))
+        .fetch_api(
+            request,
+            &api_url,
+            &AbortSignal::timeout(Duration::from_secs(10)),
+        )
         .await?;
     if !response.ok() {
         return Err(Error::new(format!("HTTP {}", response.status())));

@@ -151,10 +151,11 @@ fn telemetry_choice(stored: &str) -> &'static str {
     }
 }
 
-fn named_secrets(secrets: &InstallationSecrets) -> [(&'static str, &str); 8] {
+fn named_secrets(secrets: &InstallationSecrets) -> [(&'static str, &str); 9] {
     [
         ("LITELLM_MASTER_KEY", &secrets.litellm_master_key),
         ("LITELLM_SALT_KEY", &secrets.litellm_salt_key),
+        ("DECEPTICON_QUANTUM_API_TOKEN", &secrets.quantum_api_token),
         ("POSTGRES_PASSWORD", &secrets.postgres_password),
         ("NEO4J_PASSWORD", &secrets.neo4j_password),
         ("BHCE_POSTGRES_PASSWORD", &secrets.bhce_postgres_password),

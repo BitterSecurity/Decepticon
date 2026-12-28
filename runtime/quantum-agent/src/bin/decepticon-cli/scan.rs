@@ -229,8 +229,10 @@ fn run_options(request: &Request<'_>) -> RunOptions {
 
 /// Creates a thread and follows one run on it to its end.
 async fn dispatch(request: &Request<'_>, console: &mut Console<'_>) -> Result<Value, String> {
-    let client = get_client(Some(request.url), ApiKey::FromEnv, None, None)
-        .map_err(|error| describe(&error))?;
+    let key = console.quantum_api_key(request.url)?;
+    let key = key.map_or(ApiKey::None, ApiKey::Key);
+    let client =
+        get_client(Some(request.url), key, None, None).map_err(|error| describe(&error))?;
     let thread = client
         .threads
         .create(ThreadCreate {

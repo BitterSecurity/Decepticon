@@ -2,6 +2,7 @@
 
 pub mod ad;
 pub mod agent;
+pub mod api_auth;
 pub mod artifact;
 pub mod assistant_limits;
 pub mod attack_lookup;

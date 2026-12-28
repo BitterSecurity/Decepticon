@@ -17,7 +17,7 @@ use super::{Console, parse_or_return};
 use crate::httpx::{Body, Client, Flavor, Options, Response, header_list};
 use crate::python_json::{dumps_ascii, loads_bytes, pretty_ascii};
 use crate::python_object::{Py, error_line};
-use crate::python_tool::{python_error, strip, truthy, type_name};
+use crate::python_tool::{python_error, truthy, type_name};
 use crate::python_url::quote;
 use crate::python_value::{get_or, iterate, no_attribute};
 
@@ -134,15 +134,8 @@ impl Server {
             base.push('/');
         }
         let mut headers = json!({"User-Agent": "langgraph-sdk-py/0.4.9"});
-        let names = ["LANGGRAPH", "LANGSMITH", "LANGCHAIN"];
-        let mut keys = names
-            .iter()
-            .filter_map(|name| console.variable(&format!("{name}_API_KEY")));
-        let key = keys.next().map(|key| {
-            let key = strip(key).trim_matches('"');
-            key.trim_matches('\'')
-        });
-        if let Some(key) = key.filter(|key| !key.is_empty()) {
+        let key = console.quantum_api_key(&base);
+        if let Some(key) = key.map_err(|error| python_error("ValueError", error))? {
             headers["x-api-key"] = key.into();
         }
         let options = Options {

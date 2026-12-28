@@ -13,6 +13,7 @@ use crate::cmd::onboard::run_onboard;
 use crate::cmd::probe_urls::candidate_probe_urls;
 use crate::cmd::version;
 use crate::internal::config::{self, Env};
+use crate::internal::engagement::API_TOKEN_ENV;
 use crate::internal::migrate;
 use crate::internal::openshell::ALLOW_UNAUTHENTICATED_ENV;
 use crate::internal::platform::go::{self, Context, Error, Result, getenv, join, setenv};
@@ -98,6 +99,7 @@ pub fn prepare(request: &Request<'_>, env: &mut Env) -> Result<PathBuf> {
     // First the BloodHound credentials: the migration starts the databases, and
     // Compose refuses to render without these.
     ensure_bhce_credentials(env).map_err(|err| err.wrap("ensure BHCE credentials"))?;
+    ensure_quantum_api_token(env).map_err(|err| err.wrap("ensure Quantum API token"))?;
     migrate_legacy_credentials(env).map_err(|err| err.wrap("upgrade legacy credentials"))?;
     ensure_openshell_loopback_opt_in(env)
         .map_err(|err| err.wrap("ensure OpenShell admission opt-in"))?;
@@ -132,6 +134,27 @@ fn create_directories(home: &Path) -> Result<()> {
         drop(go::mkdir_all(join(&[home, Path::new(name)]), 0o755));
     }
     go::mkdir_all(join(&[home, Path::new("langgraph")]), 0o700)
+}
+
+/// The agent API refuses to listen for its containers without a token, which
+/// earlier installations lack. A value of the user stays.
+pub(super) fn ensure_quantum_api_token(env: &mut Env) -> Result<()> {
+    const KEY: &str = API_TOKEN_ENV;
+    let process = getenv(KEY);
+    if !process.trim().is_empty() {
+        env.insert(KEY.to_owned(), process.trim().to_owned());
+        return Ok(());
+    }
+    let saved = env.get(KEY).map_or("", |value| value.trim());
+    if !saved.is_empty() {
+        setenv(KEY, saved);
+        return Ok(());
+    }
+    let token = config::new_quantum_api_token()?;
+    config::set_env_key(config::env_path(), KEY, &token)?;
+    setenv(KEY, &token);
+    env.insert(KEY.to_owned(), token);
+    Ok(())
 }
 
 /// The OpenShell gateway is reachable only from this machine and the internal

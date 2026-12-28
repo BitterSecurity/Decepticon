@@ -8,6 +8,8 @@ use crate::internal::platform::go::{self, Result};
 pub struct InstallationSecrets {
     pub litellm_master_key: String,
     pub litellm_salt_key: String,
+    /// Authenticates clients of the local agent API.
+    pub quantum_api_token: String,
     pub postgres_password: String,
     pub neo4j_password: String,
     pub bhce_postgres_password: String,
@@ -25,6 +27,7 @@ pub fn new_installation_secrets() -> Result<InstallationSecrets> {
     Ok(InstallationSecrets {
         litellm_master_key: format!("sk-{master}"),
         litellm_salt_key: format!("sk-{salt}"),
+        quantum_api_token: new_quantum_api_token()?,
         postgres_password: generate("Postgres password", 24)?,
         neo4j_password: generate("Neo4j password", 32)?,
         bhce_postgres_password: generate("BHCE Postgres password", 24)?,
@@ -33,6 +36,10 @@ pub fn new_installation_secrets() -> Result<InstallationSecrets> {
         bhce_default_admin_password: format!("Bhce-{admin}-9!"),
         bhce_jwt_signing_key: generate("BHCE JWT signing key", 32)?,
     })
+}
+
+pub fn new_quantum_api_token() -> Result<String> {
+    generate("Quantum API token", 32)
 }
 
 fn generate(what: &str, byte_length: usize) -> Result<String> {

@@ -274,6 +274,10 @@ fn installation_secrets(existing: Option<&Env>) -> Result<InstallationSecrets> {
     for (name, secret) in [
         ("LITELLM_MASTER_KEY", &mut secrets.litellm_master_key),
         ("LITELLM_SALT_KEY", &mut secrets.litellm_salt_key),
+        (
+            "DECEPTICON_QUANTUM_API_TOKEN",
+            &mut secrets.quantum_api_token,
+        ),
         ("POSTGRES_PASSWORD", &mut secrets.postgres_password),
         ("NEO4J_PASSWORD", &mut secrets.neo4j_password),
         (

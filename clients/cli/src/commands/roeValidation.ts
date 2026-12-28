@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { apiAuthHeaders } from "../utils/apiAuth.js";
 
 export const MAX_ROE_BYTES = 1024 * 1024;
 
@@ -7,7 +8,7 @@ export async function validateRoe(raw: Buffer): Promise<string> {
   const response = await fetch(`${process.env.DECEPTICON_API_URL || "http://localhost:2024"}/_decepticon/roe/validate`, {
     method: "POST",
     redirect: "manual",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...apiAuthHeaders(process.env.DECEPTICON_API_URL || "http://localhost:2024") },
     body: new Uint8Array(raw),
     signal: AbortSignal.timeout(10_000),
   });

@@ -5,11 +5,12 @@ use std::rc::Rc;
 
 use tokio::sync::Notify;
 
-use crate::api::{GraphApi, LangGraphClient, api_key};
+use crate::api::{GraphApi, LangGraphClient, api_key, with_api_key};
 use crate::env::Env;
 use crate::error::Result;
-use crate::http::Http;
+use crate::http::{Http, Request, Response};
 use crate::js;
+use crate::signal::AbortSignal;
 
 pub struct Host {
     pub env: Env,
@@ -52,7 +53,18 @@ impl Host {
     }
 
     pub fn client(&self, api_url: &str) -> LangGraphClient {
-        LangGraphClient::new(self.http.clone(), api_url, api_key(&self.env))
+        LangGraphClient::new(self.http.clone(), api_url, api_key(&self.env, api_url))
+    }
+
+    /// Sends a request to the agent API, with its key.
+    pub async fn fetch_api(
+        &self,
+        request: Request,
+        api_url: &str,
+        signal: &AbortSignal,
+    ) -> Result<Response> {
+        let request = with_api_key(request, &self.env, api_url);
+        self.http.fetch(request, signal).await
     }
 
     /// Orchestrator selected by `/agent` or `/mode`; empty means none.

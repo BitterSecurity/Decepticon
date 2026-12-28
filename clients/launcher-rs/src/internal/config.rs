@@ -22,7 +22,7 @@ pub use envfile::{
 pub use private::{protect_private_file, write_private_file};
 pub use providers::{has_usable_provider, provider_problem, usable_providers};
 pub use role_coverage::profile_coverage_problem;
-pub use secrets::{InstallationSecrets, new_installation_secrets};
+pub use secrets::{InstallationSecrets, new_installation_secrets, new_quantum_api_token};
 pub use startup::startup_timeout_seconds;
 
 /// The `.env` file a new installation starts from.

@@ -406,7 +406,7 @@ fn session_status(
 }
 
 async fn run(args: Args) -> Result<String, String> {
-    let client = Client::builder()
+    let client = decepticon_quantum_runtime::api_auth::with_client_token(Client::builder())
         .timeout(REQUEST_TIMEOUT)
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())

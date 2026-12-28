@@ -2,12 +2,15 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::super::auth::with_api_token;
 use super::super::discovery::{DiscoveryConfig, fetch_ct_subdomains, fetch_passive_dns};
 use super::super::transcript::latest_run_engagement_name;
-use super::super::{cancel_run, find_active_run, find_busy_thread, resolve_thread_id};
+use super::super::{
+    cancel_run, default_logs_client, find_active_run, find_busy_thread, resolve_thread_id,
+};
 use super::{golden, strings};
 use crate::internal::platform::go::{Context, ErrorKind};
-use crate::internal::platform::http::HttpClient;
+use crate::internal::platform::http::{HttpClient, Request as ClientRequest};
 use crate::internal::platform::testenv::TestEnv;
 use crate::internal::platform::testserver::{Reply, Request, refusing, reply, serve};
 
@@ -53,6 +56,76 @@ fn requests_match_go() {
     fetch_passive_dns(&ctx, &config, "x_y.example.com").unwrap_err();
     let expected = strings(&golden("requests.json")["requests"]);
     assert_eq!(*seen.lock().unwrap(), expected);
+}
+
+#[test]
+fn a_later_command_finds_the_token_in_the_settings() {
+    const TOKEN: &str = "DECEPTICON_QUANTUM_API_TOKEN";
+    let mut env = TestEnv::lock();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(home.path().join(".env"), format!("{TOKEN}=saved\n")).unwrap();
+    env.set("DECEPTICON_HOME", home.path()).unset(TOKEN);
+    let run = r#"[{"run_id":"run-1","status":"running","assistant_id":"decepticon"}]"#;
+    let base = serve(move |request| {
+        let sent = request
+            .headers
+            .iter()
+            .any(|(name, value)| name == "x-api-key" && value == "saved");
+        match (sent, request.line.starts_with("GET ")) {
+            (true, true) => reply(200, run),
+            (true, false) => reply(204, ""),
+            _ => reply(401, ""),
+        }
+    });
+    let (ctx, client) = (Context::background(), default_logs_client());
+    let found = find_active_run(&ctx, &client, &base, THREAD).unwrap();
+    assert_eq!(found.unwrap().run_id, "run-1");
+    cancel_run(&ctx, &client, &base, THREAD, "run-1").unwrap();
+    // As in Compose, an empty variable wins over the file.
+    env.set(TOKEN, "");
+    find_active_run(&ctx, &client, &base, THREAD).unwrap_err();
+}
+
+#[test]
+fn only_this_machine_gets_the_token() {
+    let mut env = TestEnv::lock();
+    env.set("DECEPTICON_QUANTUM_API_TOKEN", "secret");
+    for (url, sent) in [
+        ("http://127.0.0.1:2024/threads", true),
+        ("http://[::1]:2024/threads", true),
+        ("http://LOCALHOST:2024/threads", true),
+        ("https://remote.example/threads", false),
+        ("http://localhost.example/threads", false),
+        ("ftp://localhost/threads", false),
+        ("no url", false),
+    ] {
+        let request = with_api_token(ClientRequest::get(url));
+        let plain = ClientRequest::get(url);
+        assert_eq!(
+            format!("{request:?}") != format!("{plain:?}"),
+            sent,
+            "{url}"
+        );
+    }
+}
+
+#[test]
+fn a_redirect_does_not_get_the_token() {
+    let mut env = TestEnv::lock();
+    env.set("DECEPTICON_QUANTUM_API_TOKEN", "secret");
+    let seen = Arc::new(Mutex::new(0));
+    let count = Arc::clone(&seen);
+    let elsewhere = serve(move |_| {
+        *count.lock().unwrap() += 1;
+        reply(200, "[]")
+    });
+    let base = serve(move |_| Reply {
+        headers: format!("Location: {elsewhere}\r\n"),
+        ..reply(302, "")
+    });
+    let (ctx, client) = (Context::background(), default_logs_client());
+    find_active_run(&ctx, &client, &base, THREAD).unwrap_err();
+    assert_eq!(*seen.lock().unwrap(), 0);
 }
 
 #[cfg(unix)]

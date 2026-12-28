@@ -94,7 +94,12 @@ class EngagementClient:
         if self._client is None:
             from langgraph_sdk import get_client
 
-            self._client = get_client(url=self._config.langgraph_url)
+            from decepticon.runtime.quantum_api_auth import quantum_api_key
+
+            self._client = get_client(
+                url=self._config.langgraph_url,
+                api_key=quantum_api_key(self._config.langgraph_url),
+            )
         return self._client
 
     async def list_graphs(self) -> list[GraphInfo]:
