@@ -1728,6 +1728,7 @@ fn decode_assistants(
     let mut positions = BTreeMap::new();
     for record in assistants {
         let mut fields = assistant_fields(record, true)?;
+        require_jsonb_assistant(&fields)?;
         let id = canonical_assistant_id(&mut fields)?;
         let assistant: Assistant = serde_json::from_value(fields.clone())
             .map_err(|_| decode_error("malformed ops assistant"))?;
@@ -1766,6 +1767,7 @@ fn decode_assistants(
     }
     for (source_index, record) in versions.iter().enumerate() {
         let mut fields = assistant_fields(record, false)?;
+        require_jsonb_assistant(&fields)?;
         let id = canonical_assistant_id(&mut fields)?;
         fields
             .as_object_mut()
@@ -1822,6 +1824,25 @@ fn canonical_assistant_id(fields: &mut Value) -> io::Result<String> {
         .to_string();
     fields["assistant_id"] = json!(id);
     Ok(id)
+}
+
+fn require_jsonb_assistant(value: &Value) -> io::Result<()> {
+    fn contains_nul(value: &Value) -> bool {
+        match value {
+            Value::String(text) => text.contains('\0'),
+            Value::Array(items) => items.iter().any(contains_nul),
+            Value::Object(fields) => fields
+                .iter()
+                .any(|(key, item)| key.contains('\0') || contains_nul(item)),
+            _ => false,
+        }
+    }
+    if contains_nul(value) {
+        return Err(decode_error(
+            "assistant JSON contains NUL unsupported by PostgreSQL JSONB; migration refused before target writes",
+        ));
+    }
+    Ok(())
 }
 
 /// A later Quantum version may extend a source version's tie group only at
@@ -3724,8 +3745,9 @@ mod tests {
         DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
         V2_2_2_DEFAULT_GRAPH_IDS, assistant_version_catalog, bridge_checkpoint_id, catalog_row,
         decode_assistants, hex, jsonable, pickle_int, preserves_source_version_order,
-        read_intent, read_receipt, require_empty_target, source_manifest_sha256, unpickle,
-        v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
+        read_intent, read_receipt, require_empty_target, require_jsonb_assistant,
+        source_manifest_sha256, unpickle, v2_2_2_default_assistant_id, verify_intent,
+        write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
@@ -4086,6 +4108,22 @@ mod tests {
         assert!(!preserves_source_version_order(&source, 1, 21));
         assert!(preserves_source_version_order(&source, 1, 22));
         assert!(preserves_source_version_order(&source, 2, 0));
+    }
+
+    #[test]
+    fn assistant_jsonb_preflight_rejects_nested_nul_values_and_keys() {
+        for value in [
+            serde_json::json!({"config": {"nested": [{"value": "a\u{0000}b"}]}}),
+            serde_json::json!({"context": {"nested\u{0000}key": 1}}),
+            serde_json::json!({"metadata": [{"nested": "\u{0000}"}]}),
+            serde_json::json!({"name": "a\u{0000}b"}),
+            serde_json::json!({"description": "\u{0000}"}),
+        ] {
+            assert!(require_jsonb_assistant(&value).is_err());
+        }
+        assert!(
+            require_jsonb_assistant(&serde_json::json!({"config": {"nested": ["ok"]}})).is_ok()
+        );
     }
 
     #[test]

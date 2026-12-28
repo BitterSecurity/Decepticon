@@ -10,7 +10,10 @@ and supported custom current row, keeps the absolute index of each source
 version row, writes it in a transaction, and checks each target payload and
 ordinal before the receipt. Unsupported graph IDs, orphan versions, malformed
 JSON/timestamps, and unconverted runs/crons/store records remain prewrite
-refusals.
+refusals. Recursive JSONB preflight also rejects NUL in assistant strings or
+object keys, including nested config, context and metadata, before connecting
+to the target. The receipt reads and writes explicitly use the `public`
+schema.
 
 The target API sorts versions by `version DESC, ordinal ASC` and selects the
 lowest ordinal for `set_latest`. Initial strict live readback rejects a new
@@ -72,6 +75,17 @@ seven-file source copy with one changed byte failed with `SOURCE differs from
 migration receipt`; the original seven source hashes stayed unchanged. The
 pre-baseline receipt target still passed the new helper's legacy strict path.
 
+At the current unmerged #2099 source, a synthetic seven-file source with a
+NUL inside a nested assistant config key returned `migrate` exit 1 with
+`assistant JSON contains NUL unsupported by PostgreSQL JSONB`. The disposable
+PostgreSQL 16 database `pcm_nul` had zero public tables before and after the
+attempt. All seven source SHA-256 values were unchanged; the ops-file hash was
+`c5ac60a066712e06f525812947fe864048e40284c04b32be94caeebac0ee6027`.
+The tested helper binary SHA-256 was
+`fc7d664c5f9f5911bc36dfae898b26575dbcb65c82e6adf94c7cd77bbfb845d7`.
+This proves a prewrite refusal for this assistant shape, not a complete
+PostgreSQL input domain proof.
+
 A live assistant's deletion provenance is not recorded by the Quantum API.
 The new baseline proves the imported rows were checked and retained in the
 receipt, but it cannot distinguish a legitimate API deletion from direct SQL
@@ -86,12 +100,14 @@ The existing #2075 opaque archive/verify/export tool ran on the stopped
 and all seven exported file hashes equaled the source. This is a file-level
 rollback artifact, not a complete installed application rollback.
 
-The exact pinned focused Rust package tests passed 14 unit and 9 CLI checks;
+The exact pinned focused Rust package tests passed 15 unit and 10 CLI checks,
+including recursive JSONB NUL preflight and its no-target-connection path;
 three PostgreSQL API tests are explicitly ignored in the default suite and
 each passed when invoked against its disposable clone. Focused Clippy with
 `-D warnings` passed. These results are local. A full release image, installed
 `decepticon migrate` flow, actual Quantum server startup/restart and user
 resume have not been qualified by this unit. #2034 remains open for cron,
 run, store/vector/retry and complete upgrade/rollback paths. The later #2090
-intent changes must be integrated and retested on the exact merged image
+intent changes, including its target schema/search-path preflight, must be
+integrated and retested on the exact merged image
 before any RC qualification.

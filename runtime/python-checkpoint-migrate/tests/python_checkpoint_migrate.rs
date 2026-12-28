@@ -314,6 +314,73 @@ for name, value in {'.langgraph_ops.pckl': ops,
 
 #[cfg(target_os = "linux")]
 #[test]
+fn migrate_refuses_nested_assistant_nul_before_target_connection() {
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = r#"
+import pickle, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID, uuid5
+root = Path(sys.argv[1]); root.mkdir()
+graphs = 'decepticon recon autohunt soundwave exploit finding_verifier finding_reporter postexploit analyst reverser contract_auditor cloud_hunter ad_operator phisher mobile_operator wireless_operator osint_operator iot_operator ics_operator forensicator supply_chain_operator'.split()
+namespace = UUID('6ba7b821-9dad-11d1-80b4-00c04fd430c8')
+now = datetime(2026, 12, 28, tzinfo=timezone.utc)
+assistants, versions = [], []
+for graph in graphs:
+    name = 'verifier' if graph == 'finding_verifier' else graph
+    row = {'assistant_id': uuid5(namespace, graph), 'graph_id': graph,
+           'config': {}, 'context': {}, 'metadata': {'created_by': 'system'},
+           'name': name, 'description': None, 'version': 1, 'created_at': now}
+    versions.append(row)
+    assistants.append(dict(row, updated_at=now))
+if sys.argv[2] == 'current':
+    assistants[0]['config'] = {'nested': [{'key\x00name': 'value'}]}
+else:
+    versions[0]['name'] = 'name\x00suffix'
+ops = {'runs': [], 'threads': [], 'assistants': assistants,
+       'assistant_versions': versions, 'crons': []}
+for name, value in {'.langgraph_ops.pckl': ops,
+                    '.langgraph_checkpoint.1.pckl': {},
+                    '.langgraph_checkpoint.2.pckl': {},
+                    '.langgraph_checkpoint.3.pckl': {},
+                    '.langgraph_retry_counter.pckl': {},
+                    'store.pckl': {}, 'store.vectors.pckl': {}}.items():
+    (root / name).write_bytes(pickle.dumps(value, protocol=2))
+"#;
+    for kind in ["current", "version"] {
+        let source = dir.path().join(kind);
+        assert!(
+            Command::new("python3")
+                .args(["-c", fixture, source.to_str().unwrap(), kind])
+                .status()
+                .unwrap()
+                .success()
+        );
+        let before = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
+        let output = cli(&[
+            "migrate",
+            source.to_str().unwrap(),
+            "postgresql://pcm:pcm@127.0.0.1:1/absent",
+        ]);
+        assert!(!output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("assistant JSON contains NUL unsupported by PostgreSQL JSONB"),
+            "{kind}: {stderr}"
+        );
+        assert!(
+            !stderr.contains("error connecting to server"),
+            "{kind}: {stderr}"
+        );
+        assert_eq!(
+            fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
+            before
+        );
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn migrate_refuses_unsupported_thread_before_writing_target() {
     let dir = tempfile::tempdir().expect("tempdir");
     let source = dir.path().join("source");

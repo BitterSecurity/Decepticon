@@ -121,7 +121,7 @@ fn framework_delete_removes_live_assistant_without_touching_receipt() {
         );
         let receipt = client
             .query_one(
-                "SELECT assistant_baseline FROM decepticon_python_migration_receipt WHERE id=1",
+                "SELECT assistant_baseline FROM public.decepticon_python_migration_receipt WHERE id=1",
                 &[],
             )
             .await
