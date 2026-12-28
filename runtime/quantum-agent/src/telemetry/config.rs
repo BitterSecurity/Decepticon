@@ -7,6 +7,7 @@ use uuid::Uuid;
 const TRUTHY: &[&str] = &["1", "true", "yes", "on"];
 const OS_FAMILIES: &[&str] = &["linux", "darwin", "windows"];
 const NIL_INSTALL_ID: &str = "00000000-0000-0000-0000-000000000000";
+pub const DEV_VERSION: &str = "0.0.0-dev";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TelemetryMode {
@@ -152,11 +153,7 @@ pub fn resolve_config(env: &HashMap<String, String>) -> TelemetryConfig {
         mode,
         endpoint,
         install_id,
-        version: env
-            .get("DECEPTICON_VERSION")
-            .cloned()
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| "0.0.0".into()),
+        version: resolve_version(env),
         os_name: os_family(env),
         arch: arch_slug(),
     }
@@ -188,4 +185,20 @@ fn arch_slug() -> String {
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'));
     if ok { raw } else { String::new() }
+}
+
+fn normalize_version(raw: &str) -> Option<String> {
+    let value = raw.trim().strip_prefix('v').unwrap_or(raw.trim());
+    match value.to_ascii_lowercase().as_str() {
+        "" | "0.0.0" | "0.0.0.dev0" | "dev" | "latest" => None,
+        _ => Some(value.to_owned()),
+    }
+}
+
+fn resolve_version(env: &HashMap<String, String>) -> String {
+    match env.get("DECEPTICON_VERSION") {
+        Some(value) => normalize_version(value).unwrap_or_else(|| DEV_VERSION.into()),
+        None => normalize_version(env!("CARGO_PKG_VERSION"))
+            .unwrap_or_else(|| DEV_VERSION.into()),
+    }
 }
