@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed bounded import of stopped v2.2.2 disabled custom-assistant crons; authenticated mutation verification and installed upgrade remain required before release ([PR #2107](https://github.com/BitterSecurity/Decepticon/pull/2107); [issue #2034](https://github.com/BitterSecurity/Decepticon/issues/2034)).
 - Changelog sync review for the merged full-source CI qualification ([PR #2185](https://github.com/BitterSecurity/Decepticon/pull/2185)).
 - Merged manual full-source CI qualification with all path-gated lanes selected and required aggregation refusing selected skips; published images and installed upgrade remain separate release gates ([PR #2181](https://github.com/BitterSecurity/Decepticon/pull/2181); [issue #1254](https://github.com/BitterSecurity/Decepticon/issues/1254)).
 - Changelog sync review for merged sandbox source fidelity and model catalog ([PR #2178](https://github.com/BitterSecurity/Decepticon/pull/2178)).

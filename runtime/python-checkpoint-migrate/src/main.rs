@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use quantum_agent_api::meta::MetaStore;
-use quantum_agent_api::model::{Assistant, AssistantVersion, Thread, ThreadStatus};
+use quantum_agent_api::model::{Assistant, AssistantVersion, Cron, Thread, ThreadStatus};
 use quantum_agent_api::pg::PgMeta;
 use quantum_agent_checkpoint::base::id::new_ckpt_id;
 use quantum_agent_checkpoint::base::{
@@ -232,6 +232,7 @@ struct DecodedStore {
     threads: Vec<DecodedThread>,
     assistants: Vec<DecodedAssistant>,
     items: Vec<DecodedItem>,
+    crons: Vec<Cron>,
 }
 
 #[derive(Deserialize)]
@@ -1034,6 +1035,15 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
         } else {
             verify_imported_items(&write_client, &decoded.items).await?;
         }
+        verify_crons(&write_client, &decoded.crons, initial).await?;
+        if initial {
+            for expected in &decoded.crons {
+                let actual = meta.cron_get(&expected.cron_id).await.map_err(io::Error::other)?;
+                if actual.as_ref().map(Cron::to_json) != Some(expected.to_json()) {
+                    return Err(io::Error::other("migrated cron API readback differs from SOURCE"));
+                }
+            }
+        }
         for thread in &decoded.threads {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
                 return Err(io::Error::other("SOURCE has an unsupported thread"));
@@ -1814,6 +1824,7 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
     let ops =
         pickle_dict(&ops).ok_or_else(|| decode_error("store pickles have the wrong shape"))?;
     let assistants = decode_assistants(ops)?;
+    let crons = decode_crons(ops, &assistants)?;
     let threads_in = match dict_get(ops, "threads") {
         None | Some(PickleValue::None) => &[][..],
         Some(PickleValue::List(items)) => items.as_slice(),
@@ -1869,6 +1880,7 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
         threads,
         assistants,
         items,
+        crons,
     })
 }
 
@@ -2041,8 +2053,7 @@ fn item_jsonb_representable(value: &Value) -> bool {
 }
 
 /// Decode every visible v2.2.2 assistant row before touching the target.
-/// Cron and run records still require another migration unit and are refused
-/// before target writes.
+/// Run records still require another migration unit and are refused before writes.
 fn decode_assistants(
     ops: &BTreeMap<HashableValue, PickleValue>,
 ) -> io::Result<Vec<DecodedAssistant>> {
@@ -2063,15 +2074,10 @@ fn decode_assistants(
             "unknown or missing ops collection; migration refused before target writes",
         ));
     }
-    for collection in ["runs", "crons"] {
-        match dict_get(ops, collection) {
-            Some(PickleValue::List(items)) if items.is_empty() => {}
-            _ => {
-                return Err(decode_error(format!(
-                    "ops {collection} is not an empty list; migration refused before target writes"
-                )));
-            }
-        }
+    if !matches!(dict_get(ops, "runs"), Some(PickleValue::List(items)) if items.is_empty()) {
+        return Err(decode_error(
+            "ops runs is not an empty list; migration refused before target writes",
+        ));
     }
     let assistants = match dict_get(ops, "assistants") {
         Some(PickleValue::List(items)) => items,
@@ -2233,6 +2239,116 @@ fn preserves_source_version_order(
         .iter()
         .filter(|row| row.version == version)
         .all(|row| row.source_ordinal < ordinal)
+}
+
+/// Preserve only stopped, threadless, disabled crons whose custom assistant is
+/// copied in the same migration. An enabled cron or a system-seed reference
+/// needs an execution and startup-seeding proof before it can be admitted.
+fn decode_crons(
+    ops: &BTreeMap<HashableValue, PickleValue>,
+    assistants: &[DecodedAssistant],
+) -> io::Result<Vec<Cron>> {
+    let rows = match dict_get(ops, "crons") {
+        Some(PickleValue::List(rows)) => rows,
+        _ => return Err(decode_error("ops crons is not a list")),
+    };
+    const FIELDS: [&str; 14] = [
+        "cron_id",
+        "assistant_id",
+        "thread_id",
+        "user_id",
+        "end_time",
+        "schedule",
+        "timezone",
+        "payload",
+        "next_run_date",
+        "metadata",
+        "on_run_completed",
+        "enabled",
+        "created_at",
+        "updated_at",
+    ];
+    let mut ids = BTreeSet::new();
+    let mut crons = Vec::with_capacity(rows.len());
+    for row in rows {
+        let fields = pickle_dict(row).ok_or_else(|| decode_error("ops cron is not a dict"))?;
+        if fields.len() != FIELDS.len()
+            || fields.keys().any(|key| match key {
+                HashableValue::String(name) => !FIELDS.contains(&name.as_str()),
+                _ => true,
+            })
+            || !["payload", "metadata"]
+                .into_iter()
+                .all(|field| dict_get(fields, field).is_some_and(plain_json_pickle))
+        {
+            return Err(decode_error("ops cron has unknown or non-JSON fields"));
+        }
+        let record = jsonable(row)?;
+        let cron: Cron = serde_json::from_value(record.clone())
+            .map_err(|_| decode_error("ops cron differs from Quantum Cron shape"))?;
+        if cron.to_json() != record
+            || !ids.insert(cron.cron_id.clone())
+            || uuid::Uuid::parse_str(&cron.cron_id)
+                .ok()
+                .as_ref()
+                .map(ToString::to_string)
+                != Some(cron.cron_id.clone())
+            || uuid::Uuid::parse_str(&cron.assistant_id)
+                .ok()
+                .as_ref()
+                .map(ToString::to_string)
+                != Some(cron.assistant_id.clone())
+        {
+            return Err(decode_error(
+                "ops cron ID or fields are malformed or duplicated",
+            ));
+        }
+        if cron.enabled || cron.thread_id.is_some() {
+            return Err(decode_error(
+                "enabled or thread-bound cron needs a separate execution proof; migration refused before target writes",
+            ));
+        }
+        if !assistants
+            .iter()
+            .any(|assistant| assistant.id == cron.assistant_id)
+        {
+            return Err(decode_error(
+                "cron assistant is not a migrated custom assistant; migration refused before target writes",
+            ));
+        }
+        if cron.payload.get("assistant_id").and_then(Value::as_str)
+            != Some(cron.assistant_id.as_str())
+            || cron
+                .payload
+                .get("config")
+                .and_then(|config| config.pointer("/configurable/cron_id"))
+                .and_then(Value::as_str)
+                != Some(cron.cron_id.as_str())
+            || !matches!(cron.on_run_completed.as_deref(), Some("delete" | "keep"))
+            || cron
+                .schedule
+                .parse::<quantum_agent_api::crons::Schedule>()
+                .is_err()
+            || quantum_agent_api::crons::parse_tz(cron.timezone.as_deref()).is_err()
+            || [
+                cron.created_at.as_str(),
+                cron.updated_at.as_str(),
+                cron.next_run_date.as_str(),
+            ]
+            .into_iter()
+            .any(|value| quantum_agent_api::crons::parse_iso(value).is_none())
+            || cron
+                .end_time
+                .as_deref()
+                .is_some_and(|value| quantum_agent_api::crons::parse_iso(value).is_none())
+        {
+            return Err(decode_error(
+                "ops cron schedule, payload, or timestamp is malformed",
+            ));
+        }
+        crons.push(cron);
+    }
+    Ok(crons)
 }
 
 fn assistant_fields(record: &PickleValue, current: bool) -> io::Result<Value> {
@@ -3645,6 +3761,102 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
             }
         }
     }
+    write_crons(&target.uri, &decoded.crons).await?;
+    Ok(())
+}
+
+async fn write_crons(uri: &str, crons: &[Cron]) -> io::Result<()> {
+    if crons.is_empty() {
+        return Ok(());
+    }
+    let (mut client, connection) = tokio_postgres::connect(uri, tokio_postgres::NoTls)
+        .await
+        .map_err(io::Error::other)?;
+    tokio::spawn(async move {
+        let _ = connection.await;
+    });
+    let transaction = client.transaction().await.map_err(io::Error::other)?;
+    transaction
+        .batch_execute(
+            "CREATE TABLE public.decepticon_python_migration_cron_baseline \
+         (cron_id text PRIMARY KEY, source_record jsonb NOT NULL)",
+        )
+        .await
+        .map_err(io::Error::other)?;
+    for cron in crons {
+        let record = cron.to_json();
+        transaction.execute(
+            "INSERT INTO lgs_cron (cron_id, data, assistant_id, thread_id) VALUES ($1, $2, $3, NULL)",
+            &[&cron.cron_id, &record, &cron.assistant_id],
+        ).await.map_err(io::Error::other)?;
+        transaction.execute(
+            "INSERT INTO public.decepticon_python_migration_cron_baseline (cron_id, source_record) VALUES ($1, $2)",
+            &[&cron.cron_id, &record],
+        ).await.map_err(io::Error::other)?;
+    }
+    transaction.commit().await.map_err(io::Error::other)
+}
+
+async fn verify_crons(
+    client: &tokio_postgres::Client,
+    crons: &[Cron],
+    initial: bool,
+) -> io::Result<()> {
+    if crons.is_empty() {
+        if initial {
+            let row = client
+                .query_one("SELECT count(*) FROM lgs_cron", &[])
+                .await
+                .map_err(io::Error::other)?;
+            if row.get::<_, i64>(0) != 0 {
+                return Err(io::Error::other("target has extra crons"));
+            }
+        }
+        return Ok(());
+    }
+    let baseline = client.query(
+        "SELECT cron_id, source_record FROM public.decepticon_python_migration_cron_baseline ORDER BY cron_id",
+        &[],
+    ).await.map_err(|_| io::Error::other("migrated cron baseline is missing or unreadable"))?;
+    if baseline.len() != crons.len() {
+        return Err(io::Error::other(
+            "migrated cron baseline count differs from SOURCE",
+        ));
+    }
+    let expected = crons
+        .iter()
+        .map(|cron| (cron.cron_id.as_str(), cron.to_json()))
+        .collect::<BTreeMap<_, _>>();
+    for row in baseline {
+        let id: String = row.get(0);
+        let stored: Value = row.get(1);
+        if expected.get(id.as_str()) != Some(&stored) {
+            return Err(io::Error::other(
+                "migrated cron baseline differs from SOURCE",
+            ));
+        }
+    }
+    if initial {
+        let rows = client
+            .query(
+                "SELECT cron_id, COALESCE(doc::jsonb, data) FROM lgs_cron",
+                &[],
+            )
+            .await
+            .map_err(io::Error::other)?;
+        if rows.len() != crons.len() {
+            return Err(io::Error::other("migrated cron count differs from SOURCE"));
+        }
+        for row in rows {
+            let id: String = row.get(0);
+            let stored: Value = row.get(1);
+            let parsed: Cron = serde_json::from_value(stored.clone())
+                .map_err(|_| io::Error::other("migrated cron is malformed"))?;
+            if parsed.to_json() != stored || expected.get(id.as_str()) != Some(&stored) {
+                return Err(io::Error::other("migrated cron differs from SOURCE"));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -4531,6 +4743,46 @@ mod tests {
 
     fn field(name: &str, value: PickleValue) -> (HashableValue, PickleValue) {
         (HashableValue::String(name.to_owned()), value)
+    }
+
+    #[test]
+    fn official_v222_custom_disabled_cron_keeps_fields_and_refuses_activation() {
+        let bytes = include_bytes!("../tests/fixtures/v222_custom_disabled_cron_ops.pckl");
+        let PickleValue::Dict(mut ops) = unpickle(bytes).unwrap() else {
+            panic!("official ops fixture is not a dict");
+        };
+        let assistants = super::decode_assistants(&ops).unwrap();
+        let crons = super::decode_crons(&ops, &assistants).unwrap();
+        assert_eq!(crons.len(), 1);
+        let cron = &crons[0];
+        assert_eq!(cron.cron_id, "01a2b812-d6ff-7f11-a34a-01f46e5b756f");
+        assert_eq!(cron.assistant_id, "b21c8652-698a-4e31-9f57-eb1e6336d863");
+        assert_eq!(cron.schedule, "0 0 1 1 *");
+        assert_eq!(cron.timezone.as_deref(), Some("UTC"));
+        assert_eq!(cron.metadata["qa"], "disposable-cron");
+        assert!(!cron.enabled);
+        assert_eq!(
+            cron.payload["config"]["configurable"]["cron_id"],
+            cron.cron_id
+        );
+
+        let Some(PickleValue::List(rows)) = ops.get_mut(&HashableValue::String("crons".into()))
+        else {
+            unreachable!();
+        };
+        let PickleValue::Dict(fields) = &mut rows[0] else {
+            unreachable!()
+        };
+        fields.insert(
+            HashableValue::String("enabled".into()),
+            PickleValue::Bool(true),
+        );
+        assert!(
+            super::decode_crons(&ops, &assistants)
+                .unwrap_err()
+                .to_string()
+                .contains("enabled")
+        );
     }
 
     #[test]
