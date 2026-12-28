@@ -69,6 +69,82 @@ fn inspect_prints_hashes_and_no_pickle_values() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn catalog_reports_every_source_ordinal_without_raw_fields() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source");
+    let fixture = r#"
+import pickle, sys
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID
+root = Path(sys.argv[1]); root.mkdir()
+aid = UUID('b4beb031-4e87-5408-99e1-66c7ab19cfeb')
+now = datetime(2026, 12, 28, tzinfo=timezone.utc)
+seed = {'assistant_id': aid, 'graph_id': 'decepticon',
+        'config': {'api_key': 'secret-do-not-print'}, 'context': {},
+        'metadata': {'created_by': 'system'}, 'name': 'decepticon',
+        'description': None, 'version': 1, 'created_at': now}
+current = dict(seed, updated_at=now)
+edited = dict(seed, version=2, name='edited')
+ops = {'runs': [], 'threads': [], 'assistants': [current],
+       'assistant_versions': [seed, edited, dict(seed)], 'crons': []}
+for name, data in {'.langgraph_ops.pckl': ops,
+                   '.langgraph_checkpoint.1.pckl': {},
+                   '.langgraph_checkpoint.2.pckl': {},
+                   '.langgraph_checkpoint.3.pckl': {},
+                   '.langgraph_retry_counter.pckl': {},
+                   'store.pckl': {}, 'store.vectors.pckl': {}}.items():
+    (root / name).write_bytes(pickle.dumps(data, protocol=2))
+"#;
+    assert!(
+        Command::new("python3")
+            .args(["-c", fixture, source.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let before = fs::read(source.join(".langgraph_ops.pckl")).unwrap();
+    let output = cli(&["catalog", source.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("secret-do-not-print"));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let versions = report["assistant_version_rows"].as_array().unwrap();
+    assert_eq!(versions.len(), 3);
+    assert_eq!(versions[0]["source_index"], 0);
+    assert_eq!(versions[1]["source_index"], 1);
+    assert_eq!(versions[2]["source_index"], 2);
+    assert_eq!(versions[1]["old_api_get_versions_rank_unfiltered"], 0);
+    assert_eq!(versions[0]["old_api_get_versions_rank_unfiltered"], 1);
+    assert_eq!(versions[2]["old_api_get_versions_rank_unfiltered"], 2);
+    assert_eq!(versions[0]["old_api_set_latest_first_match"], true);
+    assert_eq!(versions[2]["old_api_set_latest_first_match"], false);
+    assert_eq!(
+        fs::read(source.join(".langgraph_ops.pckl")).unwrap(),
+        before
+    );
+    fs::write(source.join("unknown.pckl"), b"unexpected").unwrap();
+    let refused = cli(&["catalog", source.to_str().unwrap()]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("exactly seven"));
+    fs::remove_file(source.join("unknown.pckl")).unwrap();
+    let mut writer = Command::new("sleep")
+        .arg("30")
+        .current_dir(&source)
+        .spawn()
+        .unwrap();
+    let live = cli(&["catalog", source.to_str().unwrap()]);
+    let _ = writer.kill();
+    let _ = writer.wait();
+    assert!(!live.status.success());
+    assert!(String::from_utf8_lossy(&live.stderr).contains("SOURCE is live"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn inspect_refuses_symlink_and_directory_entries() {
     let dir = tempfile::tempdir().unwrap();
     let outside = tempfile::NamedTempFile::new().unwrap();
