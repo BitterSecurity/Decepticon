@@ -364,6 +364,9 @@ Studio's [Serve on Local Network](https://lmstudio.ai/docs/developer/core/server
 may be needed for the container path. A non-loopback bind can expose the server
 to the local network: enable [LM Studio API-token authentication](https://lmstudio.ai/docs/developer/core/authentication)
 and put that token in `LMSTUDIO_API_KEY` in `~/.decepticon/.env` before retrying.
+In some rootless Docker setups, `host.docker.internal` points at an isolated
+bridge gateway. If it still cannot reach a network-bound LM Studio server, set
+`LMSTUDIO_API_BASE` to a host address reachable from the LiteLLM container.
 The onboarding wizard's `lm-studio` key is only a sentinel for servers without
 authentication; it is not an LM Studio token.
 | Custom gateway | `CUSTOM_OPENAI_API_KEY`, `CUSTOM_OPENAI_API_BASE`, `CUSTOM_OPENAI_MODEL` |

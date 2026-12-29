@@ -120,7 +120,7 @@ func verifyLMStudioContainerRoute(
 	case "model_missing":
 		return fmt.Errorf("LM Studio did not list the configured LMSTUDIO_MODEL inside the LiteLLM container; select an available model with 'decepticon onboard --reset', then retry")
 	case "unreachable":
-		return fmt.Errorf("LM Studio is not reachable from the LiteLLM container; check LMSTUDIO_API_BASE and the server bind. If 'Serve on Local Network' is needed, require an LM Studio API token and set LMSTUDIO_API_KEY in .env, then retry")
+		return fmt.Errorf("LM Studio is not reachable from the LiteLLM container; check LMSTUDIO_API_BASE and the server bind. With rootless Docker, host.docker.internal may be isolated; use a host address the container can reach. If 'Serve on Local Network' is needed, require an LM Studio API token and set LMSTUDIO_API_KEY in .env, then retry")
 	default:
 		return fmt.Errorf("LM Studio model probe inside the LiteLLM container returned an unrecognized result")
 	}

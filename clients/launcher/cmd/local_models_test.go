@@ -29,7 +29,7 @@ func TestLMStudioContainerRouteBlocksUnreachableModelBeforeEngagement(t *testing
 		return []byte("unreachable\n"), nil
 	}
 	err := verifyLMStudioContainerRoute(context.Background(), env, "", probe)
-	if err == nil || !strings.Contains(err.Error(), "LiteLLM container") || !strings.Contains(err.Error(), "Serve on Local Network") || !strings.Contains(err.Error(), "API token") {
+	if err == nil || !strings.Contains(err.Error(), "LiteLLM container") || !strings.Contains(err.Error(), "rootless Docker") || !strings.Contains(err.Error(), "host address") || !strings.Contains(err.Error(), "Serve on Local Network") || !strings.Contains(err.Error(), "API token") {
 		t.Fatalf("expected container-reachability guidance, got %v", err)
 	}
 	if called != 1 {

@@ -114,3 +114,12 @@ Python scripts against local redirect and destination servers, then asserts
 that neither script contacts the destination with the synthetic LM Studio or
 LiteLLM key. This checks credential handling in the actual probe scripts;
 it does not establish a successful real LM Studio generation.
+
+In a second rootless Docker probe, a disposable Alpine container with proxies
+disabled could not connect to the host fixture through
+`host.docker.internal:host-gateway` even when the fixture bound to `0.0.0.0`:
+the name resolved to the isolated `172.17.0.1` gateway and the connection was
+refused. The same fixture answered through two non-loopback host addresses
+visible in this cloud. The launcher and setup guide now direct rootless Docker
+users to set `LMSTUDIO_API_BASE` to an address reachable from the container;
+this is topology-dependent guidance, not a verified LM Studio model response.
