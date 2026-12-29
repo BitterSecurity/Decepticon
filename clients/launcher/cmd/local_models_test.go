@@ -105,7 +105,10 @@ func TestLMStudioProbesDoNotForwardCredentialsOnRedirect(t *testing.T) {
 		{"proxy", strings.Replace(lmStudioProxyRouteProbe, "http://127.0.0.1:4000/v1/models", redirect.URL+"/v1/models", 1), "proxy_unreachable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			// Bound Python process startup separately from the probe's own
+			// HTTP timeout; Windows CI can take longer than three seconds to
+			// start the interpreter under concurrent jobs.
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			out, err := exec.CommandContext(ctx, python, "-c", tc.script, "fixture-model").CombinedOutput()
 			if err != nil || strings.TrimSpace(string(out)) != tc.want {
