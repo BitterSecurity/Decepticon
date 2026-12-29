@@ -276,6 +276,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
     ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
         env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
+        env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
         if hide_python:
             stub = Path(self.scratch.name) / "no-python"
             stub.mkdir(exist_ok=True)
@@ -460,6 +461,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         create_database(self.dst)
         env = os.environ.copy()
         env.pop("QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", None)
+        env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
         result = subprocess.run(
             [self.bin, "migrate", str(self.source), db_uri(self.dst)],
             capture_output=True,
@@ -476,11 +478,33 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         )
         self.assertEqual(file_hashes(self.source), self.before)
 
+    def test_migrate_requires_store_signing_key_before_target_writes(self) -> None:
+        create_database(self.dst)
+        env = os.environ.copy()
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
+        env.pop("QUANTUM_STORE_JOURNAL_KEY_HEX", None)
+        result = subprocess.run(
+            [self.bin, "migrate", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Store journal signing key is missing", result.stderr)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT count(*) FROM pg_tables WHERE schemaname='public'"),
+            "0",
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+
     def test_verify_rejects_replaced_signing_key(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
         env = os.environ.copy()
         env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "22" * 32
+        env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
         result = subprocess.run(
             [self.bin, "verify", str(self.source), db_uri(self.dst)],
             capture_output=True,
@@ -626,6 +650,25 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 finally:
                     path.write_bytes(original)
         self.assertEqual(file_hashes(self.source), self.before)
+
+    def test_nonempty_item_import_rejects_same_credential_sql_spoof(self) -> None:
+        fixture = (
+            ROOT / "runtime/python-checkpoint-migrate/tests/fixtures/v222_item_store_protocol2.pckl"
+        )
+        (self.source / "store.pckl").write_bytes(fixture.read_bytes())
+        before = file_hashes(self.source)
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertGreater(int(psql(db_uri(self.dst), "SELECT count(*) FROM store")), 0)
+        psql(
+            db_uri(self.dst),
+            "BEGIN; SET LOCAL quantum.store_mutation_cause = 'api_batch'; "
+            "DELETE FROM store; COMMIT",
+        )
+        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("unsigned mutations", refused.stderr)
+        self.assertEqual(file_hashes(self.source), before)
 
     def test_unmapped_ops_and_auxiliary_data_refused_before_target_writes(self) -> None:
         cases = (

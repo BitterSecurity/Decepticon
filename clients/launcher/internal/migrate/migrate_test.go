@@ -581,6 +581,7 @@ func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 	joined := strings.Join(args, " ")
 	for _, want := range []string{
 		"--network container:decepticon-migration-test-postgres",
+		"--env QUANTUM_STORE_JOURNAL_KEY_HEX",
 		"type=bind,src=" + c.Home + ",dst=/source,readonly",
 		"--env QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
 		"ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1",

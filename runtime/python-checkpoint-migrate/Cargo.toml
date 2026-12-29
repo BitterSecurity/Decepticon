@@ -11,9 +11,9 @@ path = "src/main.rs"
 
 [dependencies]
 base64 = "0.22"
-quantum-agent-api = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "e2d460021d4de79e2f444cf964fc3eac61bc08ac", default-features = false, features = ["postgres"] }
-quantum-agent-checkpoint = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "e2d460021d4de79e2f444cf964fc3eac61bc08ac" }
-quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "e2d460021d4de79e2f444cf964fc3eac61bc08ac" }
+quantum-agent-api = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "e4cf08c32830a0594a8a1d466cbcd7be0f122535", default-features = false, features = ["postgres"] }
+quantum-agent-checkpoint = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "e4cf08c32830a0594a8a1d466cbcd7be0f122535" }
+quantum-agent-checkpoint-postgres = { version = "=0.0.5", git = "https://github.com/BitterSecurity/QuantumAgent", rev = "e4cf08c32830a0594a8a1d466cbcd7be0f122535" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
 sha2 = "0.10"

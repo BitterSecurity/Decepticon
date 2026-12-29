@@ -347,9 +347,9 @@ cases; four unit database cases and three API database cases were intentionally
 ignored in that invocation. The disposable PostgreSQL 16.16 migration suite
 passed 15/15 after the replaced-key assertion was updated for #65's new
 import-key error, and the focused Work graph pin test passed 1/1.
-This draft is not qualified for merge or v3 RC publication until that behavior,
-the full installed migration path, and remaining unsupported data classes are
-resolved. Earlier measurements in this file refer to pre-journal helper heads.
+At that head, integration with the later Store journal and an installed
+candidate had not yet been measured. Earlier measurements in this file refer
+to pre-journal helper heads.
 
 ### 2026-12-29 KST: exact-head CI schema-error regression
 
@@ -365,3 +365,25 @@ the Work graph inventory, so this change does not revise the persisted Work
 pin. The hosted log, rather than the local all-target rerun, established this
 cause: the local rerun ran out of cloud disk during linking and is not a code
 test result. A fresh exact-head hosted suite is required before any merge claim.
+
+### 2026-12-29 KST: Assistant and Store journal integration
+
+The PR branch was merged locally with main after Store Item import PR #2105
+and changelog sync PR #2170. The helper now retains both the Assistant
+baseline and the Item baseline in one receipt transaction. It seals both
+authenticated journals and rechecks the live target against SOURCE after
+sealing. Both independently generated installation keys reach the server and
+one-shot helper through the launcher environment. Missing or malformed keys
+are rejected before target writes.
+
+Measured on a disposable PostgreSQL 16 target with a helper built from this
+combined source: the Python migration and verification suite passed 17/17,
+including same-database-credential SQL spoof rejection, nonempty Item import,
+and missing Assistant or Store key before writes. The helper's focused Rust
+CLI suite passed 14/14, the launcher's `go test ./...` passed, Compose contract
+tests passed 20/20, and Compose YAML rendered. The PostgreSQL container and
+its temporary data were removed afterward. These are local source checks;
+exact-head hosted CI and installed candidate qualification must be recorded
+separately. Nonempty run/retry/cron, old production WorkV1 paused-run resume,
+backup/restore, whole-database rollback detection, and v3 RC publication are
+outside this bounded migration result.

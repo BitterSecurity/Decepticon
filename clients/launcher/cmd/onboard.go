@@ -799,7 +799,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			huh.NewGroup(
 				huh.NewNote().
 					Title("LM Studio").
-					Description("LM Studio runs a local OpenAI-compatible server.\nLaunch the LM Studio app, load a model, and start\nthe server (Developer tab → Start). The default\nport is 1234. If exactly one model is loaded, the\nwizard detects and selects it automatically."),
+					Description("LM Studio runs a local OpenAI-compatible server.\nLoad a model and start the server (Developer tab).\nThe LiteLLM container must reach that server;\ncheck its network bind if startup reports failure.\nIf one model is listed, the wizard selects it."),
 				huh.NewInput().
 					Title("LMSTUDIO_API_BASE").
 					Placeholder(defaultLMStudioAPIBase).
@@ -1053,6 +1053,7 @@ func runOnboard(cmd *cobra.Command, args []string) error {
 			"LITELLM_SALT_KEY":                  installationSecrets.LiteLLMSaltKey,
 			"DECEPTICON_QUANTUM_API_TOKEN":      installationSecrets.QuantumAPIToken,
 			"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": installationSecrets.AssistantJournalKey,
+			"QUANTUM_STORE_JOURNAL_KEY_HEX":     installationSecrets.StoreJournalKey,
 			"POSTGRES_PASSWORD":                 installationSecrets.PostgresPassword,
 			"NEO4J_PASSWORD":                    installationSecrets.Neo4jPassword,
 			"BHCE_POSTGRES_PASSWORD":            installationSecrets.BhcePostgresPassword,
@@ -1325,6 +1326,12 @@ func onboardingInstallationSecrets(existing map[string]string) (config.Installat
 			return config.InstallationSecrets{}, fmt.Errorf("assistant journal key must be 32 bytes of hex")
 		}
 		secrets.AssistantJournalKey = value
+	}
+	if value := strings.TrimSpace(existing["QUANTUM_STORE_JOURNAL_KEY_HEX"]); value != "" {
+		if !config.ValidStoreJournalKey(value) {
+			return config.InstallationSecrets{}, fmt.Errorf("Store journal key must be 32 bytes of hex")
+		}
+		secrets.StoreJournalKey = value
 	}
 	if value := strings.TrimSpace(existing["POSTGRES_PASSWORD"]); value != "" {
 		secrets.PostgresPassword = value

@@ -24,6 +24,9 @@ var migrateCmd = &cobra.Command{
 		if err := ensureAssistantJournalKey(env); err != nil {
 			return fmt.Errorf("ensure assistant journal key: %w", err)
 		}
+		if err := ensureStoreJournalKey(env); err != nil {
+			return fmt.Errorf("ensure Store journal key: %w", err)
+		}
 		note, err := migrate.RunPythonCheckpointMigration(env)
 		if err != nil {
 			return err

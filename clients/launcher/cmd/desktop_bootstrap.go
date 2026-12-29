@@ -23,6 +23,7 @@ func bootstrapDesktopEnv() error {
 		"LITELLM_SALT_KEY":                  secrets.LiteLLMSaltKey,
 		"DECEPTICON_QUANTUM_API_TOKEN":      secrets.QuantumAPIToken,
 		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": secrets.AssistantJournalKey,
+		"QUANTUM_STORE_JOURNAL_KEY_HEX":     secrets.StoreJournalKey,
 		"POSTGRES_PASSWORD":                 secrets.PostgresPassword,
 		"NEO4J_PASSWORD":                    secrets.Neo4jPassword,
 		"BHCE_POSTGRES_PASSWORD":            secrets.BhcePostgresPassword,

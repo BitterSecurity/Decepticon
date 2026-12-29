@@ -320,6 +320,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := ensureAssistantJournalKey(env); err != nil {
 		return fmt.Errorf("ensure assistant journal key: %w", err)
 	}
+	if err := ensureStoreJournalKey(env); err != nil {
+		return fmt.Errorf("ensure Store journal key: %w", err)
+	}
 	if err := migrateLegacyCredentials(env); err != nil {
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
@@ -551,6 +554,19 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := waitForStartupServices(cmd.Context(), c, env, existingEngagement); err != nil {
 		return fmt.Errorf("service readiness: %w; inspect `decepticon doctor` and `decepticon logs` (services kept)", err)
 	}
+	modelFlag, _ := cmd.Flags().GetString("model")
+	sessionModel := effectiveSessionModel(modelFlag, os.Getenv("DECEPTICON_MODEL_OVERRIDE"), env["DECEPTICON_MODEL_OVERRIDE"])
+	if backgroundRun || (existingEngagement != "" && !attachInteractive) {
+		sessionModel = "" // no interactive CLI receives a per-session model
+	}
+	if desktopRuntime == nil {
+		if err := verifyLMStudioContainerRoute(cmd.Context(), env, sessionModel, c.ExecCapture); err != nil {
+			if lmStudioIsPrimary(env, sessionModel) {
+				return err
+			}
+			ui.Warning("LM Studio fallback is unavailable: " + err.Error())
+		}
+	}
 	// Keep the selected history stable until the configured services are ready.
 	releaseCheckpointDecision()
 
@@ -609,8 +625,8 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	for key, value := range controlsEnv {
 		cliEnv[key] = value
 	}
-	if modelFlag, _ := cmd.Flags().GetString("model"); modelFlag != "" {
-		cliEnv["DECEPTICON_MODEL_OVERRIDE"] = modelFlag
+	if sessionModel != "" {
+		cliEnv["DECEPTICON_MODEL_OVERRIDE"] = sessionModel
 	}
 	applyResumeEnv(cliEnv, thread, continueThread)
 	if choice.Target != "" {
@@ -775,6 +791,31 @@ func ensureAssistantJournalKey(env map[string]string) error {
 	}
 	env[key] = value
 	return os.Setenv(key, value)
+}
+
+// Persist the signing key outside PostgreSQL. A replacement key cannot
+// authenticate an existing Store journal and must fail closed.
+func ensureStoreJournalKey(env map[string]string) error {
+	const name = "QUANTUM_STORE_JOURNAL_KEY_HEX"
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		value = strings.TrimSpace(env[name])
+	}
+	if value == "" {
+		generated, err := config.NewStoreJournalKey()
+		if err != nil {
+			return err
+		}
+		if err := config.SetEnvKey(config.EnvPath(), name, generated); err != nil {
+			return err
+		}
+		value = generated
+	}
+	if !config.ValidStoreJournalKey(value) {
+		return fmt.Errorf("Store journal key must be 32 bytes of hex")
+	}
+	env[name] = value
+	return os.Setenv(name, value)
 }
 
 // checkDefaultCredentials refuses to start when compose fallback credentials

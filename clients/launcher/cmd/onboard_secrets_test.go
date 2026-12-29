@@ -12,12 +12,13 @@ func TestOnboardingInstallationSecretsPreservesExistingValues(t *testing.T) {
 		"LITELLM_MASTER_KEY":                "existing-master",
 		"LITELLM_SALT_KEY":                  "existing-salt",
 		"POSTGRES_PASSWORD":                 "existing-postgres",
-		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("1", 64),
 		"NEO4J_PASSWORD":                    "existing-neo4j",
 		"BHCE_POSTGRES_PASSWORD":            "existing-bhce-postgres",
 		"BHCE_NEO4J_PASSWORD":               "existing-bhce-neo4j",
 		"BHCE_DEFAULT_ADMIN_PASSWORD":       "existing-bhce-admin",
 		"BHCE_JWT_SIGNING_KEY":              "existing-bhce-jwt",
+		"QUANTUM_STORE_JOURNAL_KEY_HEX":     strings.Repeat("1", 64),
+		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("2", 64),
 	}
 
 	// Given credentials already bound to persistent database volumes, when the
@@ -29,12 +30,13 @@ func TestOnboardingInstallationSecretsPreservesExistingValues(t *testing.T) {
 	if secrets.LiteLLMMasterKey != existing["LITELLM_MASTER_KEY"] ||
 		secrets.LiteLLMSaltKey != existing["LITELLM_SALT_KEY"] ||
 		secrets.PostgresPassword != existing["POSTGRES_PASSWORD"] ||
-		secrets.AssistantJournalKey != existing["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] ||
 		secrets.Neo4jPassword != existing["NEO4J_PASSWORD"] ||
 		secrets.BhcePostgresPassword != existing["BHCE_POSTGRES_PASSWORD"] ||
 		secrets.BhceNeo4jPassword != existing["BHCE_NEO4J_PASSWORD"] ||
 		secrets.BhceDefaultAdminPassword != existing["BHCE_DEFAULT_ADMIN_PASSWORD"] ||
-		secrets.BhceJWTSigningKey != existing["BHCE_JWT_SIGNING_KEY"] {
+		secrets.BhceJWTSigningKey != existing["BHCE_JWT_SIGNING_KEY"] ||
+		secrets.StoreJournalKey != existing["QUANTUM_STORE_JOURNAL_KEY_HEX"] ||
+		secrets.AssistantJournalKey != existing["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] {
 		t.Fatalf("reset rotated credentials: %#v", secrets)
 	}
 }
@@ -54,20 +56,27 @@ func TestOnboardingInstallationSecretsFillsMissingValues(t *testing.T) {
 	if secrets.LiteLLMMasterKey == "" || secrets.LiteLLMSaltKey == "" || secrets.Neo4jPassword == "" {
 		t.Fatal("missing installation credentials were not generated")
 	}
-	if len(secrets.AssistantJournalKey) != 64 {
-		t.Fatal("missing assistant journal key was not generated")
-	}
 	if secrets.BhcePostgresPassword == "" || secrets.BhceNeo4jPassword == "" ||
 		secrets.BhceDefaultAdminPassword == "" || secrets.BhceJWTSigningKey == "" {
 		t.Fatal("missing BHCE credentials were not generated")
 	}
 }
 
+func TestOnboardingRejectsInvalidStoreJournalKey(t *testing.T) {
+	_, err := onboardingInstallationSecrets(map[string]string{
+		"QUANTUM_STORE_JOURNAL_KEY_HEX": strings.Repeat("z", 64),
+	})
+	if err == nil || !strings.Contains(err.Error(), "Store journal key") {
+		t.Fatalf("invalid Store journal key = %v", err)
+	}
+}
+
 func TestOnboardingRejectsInvalidAssistantJournalKey(t *testing.T) {
-	if _, err := onboardingInstallationSecrets(map[string]string{
+	_, err := onboardingInstallationSecrets(map[string]string{
 		"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX": strings.Repeat("z", 64),
-	}); err == nil {
-		t.Fatal("invalid persisted journal key was accepted")
+	})
+	if err == nil || !strings.Contains(err.Error(), "assistant journal key") {
+		t.Fatalf("invalid assistant journal key = %v", err)
 	}
 }
 

@@ -16,6 +16,7 @@ use quantum_agent_checkpoint::base::{
 };
 use quantum_agent_checkpoint::indexmap::IndexMap;
 use quantum_agent_checkpoint::serde::Typed;
+use quantum_agent_checkpoint::store::base::{Store, validate_namespace};
 use quantum_agent_checkpoint::value::{CVal, version_n, version_str};
 use quantum_agent_checkpoint_postgres::{PgSaver, PostgresStore};
 use serde::{Deserialize, Serialize};
@@ -230,6 +231,16 @@ struct MigrationReceipt {
 struct DecodedStore {
     threads: Vec<DecodedThread>,
     assistants: Vec<DecodedAssistant>,
+    items: Vec<DecodedItem>,
+}
+
+#[derive(Deserialize)]
+struct DecodedItem {
+    namespace: Vec<String>,
+    key: String,
+    value: Map<String, Value>,
+    created_at: String,
+    updated_at: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -855,6 +866,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
         }
     }
     require_assistant_journal_key()?;
+    require_store_journal_key()?;
     require_empty_target(target)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other(
@@ -874,7 +886,12 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
         ));
     }
     seal_assistant_import(target, &intent.source_sha256)?;
-    write_receipt(target, &intent, &decoded.assistants)?;
+    write_receipt(target, &intent, &decoded.assistants, &decoded.items)?;
+    seal_store_journal(target, &source_manifest_sha256(&store.files)?)?;
+    // The seal authenticates target history, but cannot infer SOURCE rows from its digest.
+    // Recheck the live target after sealing so a write between the first check and
+    // the seal cannot become an authenticated, source-divergent baseline.
+    verify_target(target, &decoded, true)?;
     verify(source, target)?;
     let mut readable = 0usize;
     let mut empty = 0usize;
@@ -901,6 +918,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
 
 fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     require_assistant_journal_key()?;
+    require_store_journal_key()?;
     let store = open_source(source)?;
     refuse_missing(&store)?;
     refuse_live(&store)?;
@@ -939,6 +957,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     verify_assistant_import_anchor(target, &source_manifest_sha256(&store.files)?)?;
     verify_target(target, &decoded, false)?;
+    verify_store_journal(target, &source_manifest_sha256(&store.files)?)?;
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
@@ -983,6 +1002,15 @@ fn require_assistant_journal_key() -> io::Result<()> {
     Ok(())
 }
 
+fn require_store_journal_key() -> io::Result<()> {
+    let key = std::env::var("QUANTUM_STORE_JOURNAL_KEY_HEX")
+        .map_err(|_| io::Error::other("Store journal signing key is missing"))?;
+    if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(io::Error::other("Store journal signing key is invalid"));
+    }
+    Ok(())
+}
+
 fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -1002,6 +1030,9 @@ fn verify_target(target: &TargetDb, decoded: &DecodedStore, initial: bool) -> io
         tokio::spawn(async move { let _ = connection.await; });
         if initial {
             verify_assistants(&write_client, &decoded.assistants, true).await?;
+            verify_live_items(&write_client, &target.uri, &decoded.items).await?;
+        } else {
+            verify_imported_items(&write_client, &decoded.items).await?;
         }
         for thread in &decoded.threads {
             if matches!(classify(thread), ThreadDisposition::Unsupported { .. }) {
@@ -1527,6 +1558,7 @@ fn write_receipt(
     target: &TargetDb,
     intent: &MigrationIntent,
     assistants: &[DecodedAssistant],
+    items: &[DecodedItem],
 ) -> io::Result<()> {
     let body = serde_json::to_value(&intent.source_files).map_err(io::Error::other)?;
     let assistant_baseline = assistant_baseline(assistants)?;
@@ -1548,8 +1580,13 @@ fn write_receipt(
             return Err(io::Error::other("migration target identity differs from intent"));
         }
         let transaction = client.transaction().await.map_err(io::Error::other)?;
-        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE public.decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL, assistant_baseline jsonb NOT NULL)")
+        transaction.batch_execute("SET LOCAL synchronous_commit = on; CREATE TABLE public.decepticon_python_migration_receipt (id integer PRIMARY KEY CHECK (id = 1), format_version integer NOT NULL CHECK (format_version = 1), source_files jsonb NOT NULL, assistant_baseline jsonb NOT NULL); CREATE TABLE public.decepticon_python_migration_store_item (prefix text NOT NULL, key text NOT NULL, value jsonb NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, PRIMARY KEY (prefix, key))")
             .await.map_err(io::Error::other)?;
+        for item in items {
+            let prefix = item.namespace.join(".");
+            transaction.execute("INSERT INTO public.decepticon_python_migration_store_item (prefix, key, value, created_at, updated_at) VALUES ($1, $2, $3, $4::text::timestamptz, $5::text::timestamptz)",
+                &[&prefix, &item.key, &Value::Object(item.value.clone()), &item.created_at, &item.updated_at]).await.map_err(io::Error::other)?;
+        }
         transaction.execute("INSERT INTO public.decepticon_python_migration_receipt (id, format_version, source_files, assistant_baseline) VALUES (1, 1, $1, $2)", &[&body, &assistant_baseline])
             .await.map_err(io::Error::other)?;
         let changed = transaction.execute("UPDATE public.decepticon_python_migration_intent SET completed = true WHERE id = 1 AND format_version = 1 AND completed = false AND operation_id = $1 AND source_sha256 = $2 AND source_files = $3 AND cluster_system_id = $4 AND database_oid = $5 AND database_name = $6", &[&intent.operation_id, &intent.source_sha256, &body, &identity.cluster_system_id, &identity.database_oid, &identity.database_name])
@@ -1767,7 +1804,7 @@ impl WorkDir {
 }
 
 fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
-    refuse_unmapped_files(&work.source)?;
+    let items = preflight_auxiliary_files(&work.source)?;
     let storage = load_pickle(&work.source.join(".langgraph_checkpoint.1.pckl"))?;
     let writes = load_pickle(&work.source.join(".langgraph_checkpoint.2.pckl"))?;
     let blobs = load_pickle(&work.source.join(".langgraph_checkpoint.3.pckl"))?;
@@ -1831,10 +1868,11 @@ fn decode_copy(work: &WorkDir) -> io::Result<DecodedStore> {
     Ok(DecodedStore {
         threads,
         assistants,
+        items,
     })
 }
 
-fn refuse_unmapped_files(source: &Path) -> io::Result<()> {
+fn preflight_auxiliary_files(source: &Path) -> io::Result<Vec<DecodedItem>> {
     const CHECKPOINT_FILES: &[&str] = &[
         ".langgraph_checkpoint.1.pckl",
         ".langgraph_checkpoint.2.pckl",
@@ -1863,36 +1901,52 @@ fn refuse_unmapped_files(source: &Path) -> io::Result<()> {
             "unknown or missing source file; migration refused before target writes",
         ));
     }
+    let mut items = Vec::new();
     for name in AUXILIARY_FILES {
         let value = load_pickle(&source.join(name))?;
-        if *name == "store.pckl"
-            && !matches!(&value, PickleValue::Dict(entries) if entries.is_empty())
-        {
-            validate_store_items(&value)?;
-        }
-        if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
+        if *name == "store.pckl" {
+            items = decode_store_items(&value)?;
+        } else if !matches!(value, PickleValue::Dict(ref entries) if entries.is_empty()) {
             return Err(decode_error(format!(
                 "{name} contains unmapped data; migration refused before target writes"
             )));
         }
     }
-    Ok(())
+    Ok(items)
 }
 
-fn validate_store_items(value: &PickleValue) -> io::Result<()> {
+fn decode_store_items(value: &PickleValue) -> io::Result<Vec<DecodedItem>> {
     let namespaces = pickle_dict(value).ok_or_else(|| decode_error("store.pckl is not a dict"))?;
+    let mut decoded = Vec::new();
     for (namespace, items) in namespaces {
-        let string_tuple = matches!(namespace, HashableValue::Tuple(parts)
-            if parts.iter().all(|part| matches!(part, HashableValue::String(_))));
-        if !string_tuple {
+        let HashableValue::Tuple(parts) = namespace else {
             return Err(decode_error("store.pckl namespace is not a string tuple"));
-        }
+        };
+        let ns = parts
+            .iter()
+            .map(|part| match part {
+                HashableValue::String(label) => Ok(label.clone()),
+                _ => Err(decode_error("store.pckl namespace is not a string tuple")),
+            })
+            .collect::<io::Result<Vec<_>>>()?;
+        validate_namespace(&ns)
+            .map_err(|_| decode_error("store.pckl namespace is invalid for Quantum"))?;
         let items = pickle_dict(items)
             .ok_or_else(|| decode_error("store.pckl namespace value is not a dict"))?;
+        if items.is_empty() {
+            return Err(decode_error(
+                "store.pckl contains an empty namespace bucket that Quantum cannot preserve",
+            ));
+        }
         for (key, item) in items {
             let HashableValue::String(key) = key else {
                 return Err(decode_error("store.pckl item key is not a string"));
             };
+            if key.is_empty() || key.contains('\0') {
+                return Err(decode_error(
+                    "store.pckl Item key is invalid for Quantum/PostgreSQL",
+                ));
+            }
             let PickleValue::Item(fields) = item else {
                 return Err(decode_error("store.pckl record is not an Item"));
             };
@@ -1925,18 +1979,65 @@ fn validate_store_items(value: &PickleValue) -> io::Result<()> {
             {
                 return Err(decode_error("store.pckl Item value is not a JSON object"));
             }
+            let Value::Object(value) = jsonable(item_value.unwrap())? else {
+                unreachable!()
+            };
+            if !item_jsonb_representable(&Value::Object(value.clone())) {
+                return Err(decode_error(
+                    "store.pckl Item value contains a PostgreSQL JSONB-incompatible string",
+                ));
+            }
+            let mut times = Vec::new();
             for timestamp in ["created_at", "updated_at"] {
-                let valid_timestamp = matches!(dict_get(fields, timestamp),
-                    Some(PickleValue::String(text)) if quantum_agent_api::crons::parse_iso(text).is_some());
-                if !valid_timestamp {
+                let Some(PickleValue::String(text)) = dict_get(fields, timestamp) else {
                     return Err(decode_error(format!(
                         "store.pckl Item {timestamp} is not an ISO timestamp"
                     )));
+                };
+                let parsed = quantum_agent_api::crons::parse_iso(text).ok_or_else(|| {
+                    decode_error(format!(
+                        "store.pckl Item {timestamp} is not an ISO timestamp"
+                    ))
+                })?;
+                if parsed.timestamp_subsec_nanos() % 1000 != 0 {
+                    return Err(decode_error(
+                        "store.pckl Item timestamp exceeds PostgreSQL microsecond precision",
+                    ));
                 }
+                let micros = u64::try_from(parsed.timestamp_micros()).map_err(|_| {
+                    decode_error("store.pckl Item timestamp predates Quantum store range")
+                })?;
+                if *text != quantum_agent_checkpoint::time::iso_from_micros(micros) {
+                    return Err(decode_error(
+                        "store.pckl Item timestamp is not an exact Quantum UTC representation",
+                    ));
+                }
+                times.push((text.clone(), parsed));
             }
+            if times[0].1 > times[1].1 {
+                return Err(decode_error("store.pckl Item timestamps are reversed"));
+            }
+            decoded.push(DecodedItem {
+                namespace: ns.clone(),
+                key: key.clone(),
+                value,
+                created_at: times[0].0.clone(),
+                updated_at: times[1].0.clone(),
+            });
         }
     }
-    Ok(())
+    Ok(decoded)
+}
+
+fn item_jsonb_representable(value: &Value) -> bool {
+    match value {
+        Value::String(text) => !text.contains('\0'),
+        Value::Array(items) => items.iter().all(item_jsonb_representable),
+        Value::Object(fields) => fields
+            .iter()
+            .all(|(key, value)| !key.contains('\0') && item_jsonb_representable(value)),
+        _ => true,
+    }
 }
 
 /// Decode every visible v2.2.2 assistant row before touching the target.
@@ -3501,6 +3602,11 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
     meta.enable_assistant_mutation_journal()
         .await
         .map_err(io::Error::other)?;
+    store
+        .enable_mutation_journal()
+        .await
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    write_items(&target.uri, &decoded.items).await?;
     write_assistants(&target.uri, &decoded.assistants).await?;
 
     for thread in &decoded.threads {
@@ -3537,6 +3643,162 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
                     .await
                     .map_err(|error| io::Error::other(error.to_string()))?;
             }
+        }
+    }
+    Ok(())
+}
+
+async fn write_items(uri: &str, items: &[DecodedItem]) -> io::Result<()> {
+    let (mut client, connection) = tokio_postgres::connect(uri, tokio_postgres::NoTls)
+        .await
+        .map_err(io::Error::other)?;
+    tokio::spawn(async move {
+        let _ = connection.await;
+    });
+    let transaction = client.transaction().await.map_err(io::Error::other)?;
+    transaction
+        .batch_execute("SET LOCAL quantum.store_mutation_cause = 'migration_import'")
+        .await
+        .map_err(io::Error::other)?;
+    for item in items {
+        let prefix = item.namespace.join(".");
+        transaction.execute(
+            "INSERT INTO store (prefix, key, value, created_at, updated_at, expires_at, ttl_minutes) VALUES ($1, $2, $3, $4::text::timestamptz, $5::text::timestamptz, NULL, NULL)",
+            &[&prefix, &item.key, &Value::Object(item.value.clone()), &item.created_at, &item.updated_at],
+        ).await.map_err(io::Error::other)?;
+    }
+    transaction.commit().await.map_err(io::Error::other)
+}
+
+fn seal_store_journal(target: &TargetDb, source_digest: &str) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let store = PostgresStore::connect(&target.uri, 1, None, Default::default(), None)
+            .await
+            .map_err(io::Error::other)?;
+        store
+            .seal_mutation_journal_authenticated(source_digest)
+            .await
+            .map_err(io::Error::other)
+    })
+}
+
+fn verify_store_journal(target: &TargetDb, source_digest: &str) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let store = PostgresStore::connect(&target.uri, 1, None, Default::default(), None)
+            .await
+            .map_err(io::Error::other)?;
+        store
+            .verify_mutation_journal_authenticated(source_digest)
+            .await
+            .map_err(io::Error::other)
+    })
+}
+
+async fn verify_live_items(
+    client: &tokio_postgres::Client,
+    uri: &str,
+    items: &[DecodedItem],
+) -> io::Result<()> {
+    let row = client
+        .query_one("SELECT count(*) FROM store", &[])
+        .await
+        .map_err(io::Error::other)?;
+    let count: i64 = row.get(0);
+    if count != items.len() as i64 {
+        return Err(io::Error::other(
+            "migrated target store has missing or extra Items",
+        ));
+    }
+    let store = Store::new(
+        PostgresStore::connect(uri, 1, None, Default::default(), None)
+            .await
+            .map_err(io::Error::other)?,
+    );
+    for item in items {
+        let prefix = item.namespace.join(".");
+        let row = client.query_opt(
+            "SELECT value, created_at = $3::text::timestamptz, updated_at = $4::text::timestamptz, expires_at IS NULL, ttl_minutes IS NULL FROM store WHERE prefix=$1 AND key=$2",
+            &[&prefix, &item.key, &item.created_at, &item.updated_at],
+        ).await.map_err(io::Error::other)?
+            .ok_or_else(|| io::Error::other("migrated target store Item is missing"))?;
+        let value: Value = row.get(0);
+        if value != Value::Object(item.value.clone()) || !(1..=4).all(|idx| row.get::<_, bool>(idx))
+        {
+            return Err(io::Error::other(
+                "migrated target store Item differs from SOURCE",
+            ));
+        }
+        let api = store
+            .get(&item.namespace, &item.key)
+            .await
+            .map_err(io::Error::other)?
+            .ok_or_else(|| io::Error::other("Quantum store API cannot read migrated Item"))?;
+        if api.namespace != item.namespace
+            || api.key != item.key
+            || api.value != item.value
+            || api.created_at != item.created_at
+            || api.updated_at != item.updated_at
+        {
+            return Err(io::Error::other(
+                "Quantum store API Item differs from SOURCE",
+            ));
+        }
+    }
+    Ok(())
+}
+
+async fn verify_imported_items(
+    client: &tokio_postgres::Client,
+    items: &[DecodedItem],
+) -> io::Result<()> {
+    let present: Option<String> = client
+        .query_one(
+            "SELECT to_regclass('public.decepticon_python_migration_store_item')::text",
+            &[],
+        )
+        .await
+        .map_err(io::Error::other)?
+        .get(0);
+    if present.is_none() {
+        // Previous helper revisions only accepted an empty v2 store.
+        return if items.is_empty() {
+            Ok(())
+        } else {
+            Err(io::Error::other("imported Item baseline is missing"))
+        };
+    }
+    let row = client
+        .query_one(
+            "SELECT count(*) FROM public.decepticon_python_migration_store_item",
+            &[],
+        )
+        .await
+        .map_err(io::Error::other)?;
+    let count: i64 = row.get(0);
+    if count != items.len() as i64 {
+        return Err(io::Error::other(
+            "imported Item baseline has missing or extra rows",
+        ));
+    }
+    for item in items {
+        let prefix = item.namespace.join(".");
+        let row = client.query_opt(
+            "SELECT value, created_at = $3::text::timestamptz, updated_at = $4::text::timestamptz FROM public.decepticon_python_migration_store_item WHERE prefix=$1 AND key=$2",
+            &[&prefix, &item.key, &item.created_at, &item.updated_at],
+        ).await.map_err(io::Error::other)?
+            .ok_or_else(|| io::Error::other("imported Item baseline row is missing"))?;
+        let value: Value = row.get(0);
+        if value != Value::Object(item.value.clone()) || !(1..=2).all(|idx| row.get::<_, bool>(idx))
+        {
+            return Err(io::Error::other(
+                "imported Item baseline differs from SOURCE",
+            ));
         }
     }
     Ok(())
@@ -4054,10 +4316,10 @@ mod tests {
     use super::{
         DecodedAssistant, DecodedAssistantVersion, HashableValue, OPS, PickleValue, SourceFile,
         V2_2_2_DEFAULT_GRAPH_IDS, assistant_baseline, assistant_baseline_matches,
-        assistant_version_catalog, bridge_checkpoint_id, catalog_row, decode_assistants, hex,
-        jsonable, pickle_int, preserves_source_version_order, read_intent, read_receipt,
-        require_empty_target, require_jsonb_assistant, source_manifest_sha256, unpickle,
-        v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
+        assistant_version_catalog, bridge_checkpoint_id, catalog_row, decode_assistants,
+        decode_store_items, hex, jsonable, pickle_int, preserves_source_version_order, read_intent,
+        read_receipt, require_empty_target, require_jsonb_assistant, source_manifest_sha256,
+        unpickle, v2_2_2_default_assistant_id, verify_intent, write_intent, write_receipt,
     };
     #[cfg(unix)]
     use super::{WorkDir, copy_store};
@@ -4154,17 +4416,28 @@ mod tests {
         })
         .collect::<Vec<_>>();
         let pending = write_intent(&target, &files).unwrap();
+        let item_source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
+        let items = decode_store_items(&unpickle(item_source).unwrap()).unwrap();
         assert!(!read_intent(&target).unwrap().unwrap().completed);
         assert!(require_empty_target(&target).is_err());
         assert!(read_receipt(&target).is_err());
 
         let mut wrong_operation = pending.clone();
         wrong_operation.operation_id = "f".repeat(32);
-        assert!(write_receipt(&target, &wrong_operation, &[]).is_err());
+        assert!(write_receipt(&target, &wrong_operation, &[], &items).is_err());
         assert!(!read_intent(&target).unwrap().unwrap().completed);
         assert!(read_receipt(&target).is_err());
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls).await.unwrap();
+            tokio::spawn(async move { let _ = connection.await; });
+            assert!(client.query_one("SELECT to_regclass('public.decepticon_python_migration_store_item') IS NULL", &[]).await.unwrap().get::<_, bool>(0));
+        });
 
-        write_receipt(&target, &pending, &[]).unwrap();
+        write_receipt(&target, &pending, &[], &items).unwrap();
         let completed = read_intent(&target).unwrap().unwrap();
         assert!(completed.completed);
         let receipt = read_receipt(&target).unwrap();
@@ -4176,6 +4449,15 @@ mod tests {
             }))
         );
         verify_intent(&target, &files, &completed).unwrap();
+        rt.block_on(async {
+            let (client, connection) = tokio_postgres::connect(&target.uri, tokio_postgres::NoTls)
+                .await
+                .unwrap();
+            tokio::spawn(async move {
+                let _ = connection.await;
+            });
+            super::verify_imported_items(&client, &items).await.unwrap();
+        });
         let mut altered = files.clone();
         altered[0].bytes += 1;
         assert!(verify_intent(&target, &altered, &completed).is_err());
@@ -4281,6 +4563,222 @@ mod tests {
         );
         assert_eq!(field("created_at"), "2026-12-27T17:44:05.869648+00:00");
         assert_eq!(field("updated_at"), "2026-12-27T17:44:05.869652+00:00");
+        let decoded = decode_store_items(&unpickle(source).unwrap()).unwrap();
+        assert_eq!(decoded.len(), 1);
+        assert_eq!(decoded[0].namespace, ["qa", "profile"]);
+        assert_eq!(decoded[0].key, "user-defined");
+        assert_eq!(
+            decoded[0].value,
+            serde_json::json!({"role": "analyst", "active": true})
+                .as_object()
+                .unwrap()
+                .clone()
+        );
+        assert_eq!(decoded[0].created_at, "2026-12-27T17:44:05.869648+00:00");
+        assert_eq!(decoded[0].updated_at, "2026-12-27T17:44:05.869652+00:00");
+    }
+
+    #[test]
+    fn item_import_refuses_unrepresentable_namespace_and_timestamps() {
+        let source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
+        let original = unpickle(source).unwrap();
+        let PickleValue::Dict(namespaces) = original else {
+            unreachable!()
+        };
+        let (_, items) = namespaces.iter().next().unwrap();
+        for labels in [
+            vec![],
+            vec![HashableValue::String("qa.bad".into())],
+            vec![HashableValue::String("langgraph".into())],
+            vec![
+                HashableValue::String("qa".into()),
+                HashableValue::String("".into()),
+            ],
+        ] {
+            let invalid = PickleValue::Dict(BTreeMap::from([(
+                HashableValue::Tuple(labels),
+                items.clone(),
+            )]));
+            assert!(decode_store_items(&invalid).is_err());
+        }
+        let mut namespaces = namespaces;
+        let original = namespaces.clone();
+        for key in ["", "bad\0key"] {
+            let mut changed = original.clone();
+            let PickleValue::Dict(items) = changed.values_mut().next().unwrap() else {
+                unreachable!()
+            };
+            let (_, item) = items.pop_first().unwrap();
+            items.insert(HashableValue::String(key.into()), item);
+            assert!(decode_store_items(&PickleValue::Dict(changed)).is_err());
+        }
+        {
+            let PickleValue::Dict(items) = namespaces.values_mut().next().unwrap() else {
+                unreachable!()
+            };
+            let PickleValue::Item(fields) = items.values_mut().next().unwrap() else {
+                unreachable!()
+            };
+            fields.insert(
+                HashableValue::String("updated_at".into()),
+                PickleValue::String("2026-12-27T17:44:05.869648123+00:00".into()),
+            );
+        }
+        assert!(decode_store_items(&PickleValue::Dict(namespaces.clone())).is_err());
+        let PickleValue::Dict(items) = namespaces.values_mut().next().unwrap() else {
+            unreachable!()
+        };
+        let PickleValue::Item(fields) = items.values_mut().next().unwrap() else {
+            unreachable!()
+        };
+        fields.insert(
+            HashableValue::String("updated_at".into()),
+            PickleValue::String("2026-12-27T17:44:04+00:00".into()),
+        );
+        assert!(decode_store_items(&PickleValue::Dict(namespaces)).is_err());
+
+        let PickleValue::Dict(mut namespaces) = unpickle(source).unwrap() else {
+            unreachable!()
+        };
+        let PickleValue::Dict(items) = namespaces.values_mut().next().unwrap() else {
+            unreachable!()
+        };
+        let PickleValue::Item(fields) = items.values_mut().next().unwrap() else {
+            unreachable!()
+        };
+        fields.insert(
+            HashableValue::String("value".into()),
+            PickleValue::Dict(BTreeMap::from([(
+                HashableValue::String("bad".into()),
+                PickleValue::String("nul\0value".into()),
+            )])),
+        );
+        assert!(decode_store_items(&PickleValue::Dict(namespaces)).is_err());
+    }
+
+    /// Run only against a disposable, already-migrated PostgreSQL database.
+    #[test]
+    #[ignore]
+    fn disposable_quantum_store_put_delete_after_item_import() {
+        use quantum_agent_checkpoint::store::base::{IndexSpec, Store};
+        use quantum_agent_checkpoint_postgres::PostgresStore;
+        let uri = std::env::var("DECEPTICON_ITEM_SQL_PROOF_URI")
+            .expect("set DECEPTICON_ITEM_SQL_PROOF_URI to a disposable migrated database");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let store = Store::new(
+                PostgresStore::connect(&uri, 1, None, Default::default(), None)
+                    .await
+                    .unwrap(),
+            );
+            let namespace = ["qa".to_owned(), "profile".to_owned()];
+            let value = serde_json::json!({"post_start": true})
+                .as_object()
+                .unwrap()
+                .clone();
+            store
+                .put(&namespace, "new-key", value.clone(), IndexSpec::Off, None)
+                .await
+                .unwrap();
+            assert_eq!(
+                store
+                    .get(&namespace, "new-key")
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .value,
+                value
+            );
+            store.delete(&namespace, "user-defined").await.unwrap();
+            assert!(
+                store
+                    .get(&namespace, "user-defined")
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn disposable_quantum_store_readback_after_restart() {
+        use quantum_agent_checkpoint::store::base::Store;
+        use quantum_agent_checkpoint_postgres::PostgresStore;
+        let uri = std::env::var("DECEPTICON_ITEM_SQL_PROOF_URI")
+            .expect("set DECEPTICON_ITEM_SQL_PROOF_URI to a disposable migrated database");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let store = Store::new(
+                PostgresStore::connect(&uri, 1, None, Default::default(), None)
+                    .await
+                    .unwrap(),
+            );
+            let namespace = ["qa".to_owned(), "profile".to_owned()];
+            assert_eq!(
+                store
+                    .get(&namespace, "new-key")
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .value,
+                serde_json::json!({"post_start": true})
+                    .as_object()
+                    .unwrap()
+                    .clone()
+            );
+            assert!(
+                store
+                    .get(&namespace, "user-defined")
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        });
+    }
+
+    /// Isolates this helper's receipt/baseline SQL from Quantum's own schema setup.
+    #[test]
+    #[ignore]
+    fn disposable_public_item_receipt_ignores_shadow_search_path() {
+        let uri = std::env::var("DECEPTICON_ITEM_SEARCH_PATH_PROOF_URI").expect(
+            "set DECEPTICON_ITEM_SEARCH_PATH_PROOF_URI to a disposable shadow-schema clone",
+        );
+        let target = super::TargetDb {
+            uri: uri.clone(),
+            name: "search-path-proof".into(),
+        };
+        assert_eq!(super::read_receipt(&target).unwrap().len(), 7);
+        let source = include_bytes!("../tests/fixtures/v222_item_store_protocol2.pckl");
+        let items = decode_store_items(&unpickle(source).unwrap()).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            let (client, connection) = tokio_postgres::connect(&uri, tokio_postgres::NoTls)
+                .await
+                .unwrap();
+            tokio::spawn(async move {
+                let _ = connection.await;
+            });
+            let shadow_version: i32 = client
+                .query_one(
+                    "SELECT format_version FROM decepticon_python_migration_receipt",
+                    &[],
+                )
+                .await
+                .unwrap()
+                .get(0);
+            assert_eq!(shadow_version, 9);
+            super::verify_imported_items(&client, &items).await.unwrap();
+        });
     }
 
     fn version_row(id: &str, version: i64, name: &str, timestamp: &str) -> PickleValue {

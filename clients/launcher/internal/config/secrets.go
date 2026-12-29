@@ -14,6 +14,7 @@ type InstallationSecrets struct {
 	// QuantumAPIToken authenticates the local Quantum agent API (:2024).
 	QuantumAPIToken     string
 	AssistantJournalKey string
+	StoreJournalKey     string
 	PostgresPassword    string
 	Neo4jPassword       string
 	// BHCE (BloodHound CE, compose profile `ad`) credentials. Generated
@@ -40,9 +41,13 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 	if err != nil {
 		return InstallationSecrets{}, fmt.Errorf("generate Quantum API token: %w", err)
 	}
-	journalKey, err := randomHex(32)
+	assistantJournalKey, err := NewAssistantJournalKey()
 	if err != nil {
 		return InstallationSecrets{}, fmt.Errorf("generate assistant journal key: %w", err)
+	}
+	storeJournalKey, err := NewStoreJournalKey()
+	if err != nil {
+		return InstallationSecrets{}, fmt.Errorf("generate Store journal key: %w", err)
 	}
 	postgresPassword, err := randomHex(24)
 	if err != nil {
@@ -73,7 +78,8 @@ func NewInstallationSecrets() (InstallationSecrets, error) {
 		LiteLLMMasterKey:     "sk-" + masterKey,
 		LiteLLMSaltKey:       "sk-" + saltKey,
 		QuantumAPIToken:      apiToken,
-		AssistantJournalKey:  journalKey,
+		AssistantJournalKey:  assistantJournalKey,
+		StoreJournalKey:      storeJournalKey,
 		PostgresPassword:     postgresPassword,
 		Neo4jPassword:        neo4jPassword,
 		BhcePostgresPassword: bhcePostgresPassword,
@@ -90,13 +96,25 @@ func NewQuantumAPIToken() (string, error) {
 	return randomHex(32)
 }
 
-// NewAssistantJournalKey is independent of the PostgreSQL password and API token.
+// NewAssistantJournalKey is independent of the database password and API token.
 func NewAssistantJournalKey() (string, error) {
 	return randomHex(32)
 }
 
-// ValidAssistantJournalKey accepts exactly 32 bytes encoded as hex.
 func ValidAssistantJournalKey(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+// NewStoreJournalKey is independent of the database password and API token.
+func NewStoreJournalKey() (string, error) {
+	return randomHex(32)
+}
+
+func ValidStoreJournalKey(value string) bool {
 	if len(value) != 64 {
 		return false
 	}

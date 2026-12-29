@@ -77,6 +77,29 @@ func TestDesktopRuntimeRejectsProviderOrModelMismatch(t *testing.T) {
 	}
 }
 
+func TestDesktopRuntimeRejectsPlaceholderModelAndKey(t *testing.T) {
+	t.Setenv("DECEPTICON_DESKTOP_PROVIDER", "openai")
+	t.Setenv("DECEPTICON_DESKTOP_MODEL", "openai/your-model-here")
+	t.Setenv("DECEPTICON_DESKTOP_API_KEY", "test-key-with-enough-characters")
+	if _, err := parseDesktopRuntime(true); err == nil ||
+		!strings.Contains(err.Error(), "at least one real model API key") {
+		t.Fatalf("expected placeholder model guidance, got %v", err)
+	}
+	t.Setenv("DECEPTICON_DESKTOP_MODEL", "openai/gpt-5")
+	t.Setenv("DECEPTICON_DESKTOP_API_KEY", "your-api-key-here-123456")
+	if _, err := parseDesktopRuntime(true); err == nil ||
+		!strings.Contains(err.Error(), "at least one real model API key") {
+		t.Fatalf("expected placeholder key guidance, got %v", err)
+	}
+	t.Setenv("DECEPTICON_DESKTOP_PROVIDER", "ollama")
+	t.Setenv("DECEPTICON_DESKTOP_MODEL", "ollama_chat/your-model-here")
+	t.Setenv("DECEPTICON_DESKTOP_API_KEY", "")
+	if _, err := parseDesktopRuntime(true); err == nil ||
+		!strings.Contains(err.Error(), "actually loaded") {
+		t.Fatalf("expected loaded-local-model guidance, got %v", err)
+	}
+}
+
 func TestDesktopRuntimeOverlayReferencesProcessCredential(t *testing.T) {
 	t.Setenv("DECEPTICON_DESKTOP_PROVIDER", "vercel")
 	t.Setenv("DECEPTICON_DESKTOP_MODEL", "vercel/anthropic/claude-sonnet-4")
