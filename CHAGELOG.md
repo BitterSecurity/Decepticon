@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Proposed retry of pinned MITRE STIX response transfers after transient body read failures, restarting at byte zero before SHA-256 verification so Skillogy CI and bootstrap recover from interrupted downloads ([PR #2164](https://github.com/BitterSecurity/Decepticon/pull/2164)).
 - Proposed grouping of the Rust public-web and source-prefilter executables under `sandbox/tools`, updating the existing single sandbox image build and CI path contracts while retaining Python source under `packages/` ([PR #2163](https://github.com/BitterSecurity/Decepticon/pull/2163)).
 - Proposed rename of the interactive TypeScript client workspace to `clients/tui` and `@decepticon/tui`, with Docker build, CI, catalog and contributor paths updated; the installed command and image identity remain compatible ([PR #2162](https://github.com/BitterSecurity/Decepticon/pull/2162)).
 - Proposed v3 repository ownership plan for the Rust QuantumAgent consumer, migration helper, sandbox tools, clients and image delivery. It defines dependency direction and a measured Work-pin migration order; no paths or release behavior change in this documentation unit ([PR #2161](https://github.com/BitterSecurity/Decepticon/pull/2161)).
