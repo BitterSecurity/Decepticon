@@ -21,8 +21,10 @@ and test scratch on `/dev/shm`; Rust `cargo +1.100 check --tests` and formatting
 passed. The focused Rust CLI test link was interrupted by a full cloud overlay
 (`ld` signal 7); no Rust test success is claimed from that attempt. The
 Postgres guarded tests require a disposable Postgres 16 container and were not
-executed in the local Go run. Exact-head hosted CI and installed candidate
-verification remain required before merging or counting a release gate.
+executed in the local Go run. The Ubuntu CI launcher job runs them against an
+isolated Compose project; its exact-head result is recorded on PR #2188.
+Exact-head hosted CI must pass before merging. Installed candidate verification
+is a separate release gate.
 
 This changes failure timing only. It does not add support for nonempty v2 runs
 or retry counters, validate a published image digest, or prove a real installed
