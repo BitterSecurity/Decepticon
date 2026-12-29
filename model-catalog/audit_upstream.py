@@ -93,6 +93,7 @@ def main() -> None:
     source = args.map.read_bytes()
     report = build_report(json.loads(args.catalog.read_text()), json.loads(source))
     prior = json.loads(args.output.read_text()) if args.output.exists() else None
+
     def comparable(value: dict) -> dict:
         return {k: v for k, v in value.items() if k != "upstream_source"}
 
@@ -106,8 +107,10 @@ def main() -> None:
         "sha256": hashlib.sha256(source).hexdigest(),
     }
     args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
-    print(f"Review snapshot: {report['mapped_count']}/{report['catalog_count']} direct matches; "
-          f"{len(report['unlisted_upstream_keys'])} unlisted keys")
+    print(
+        f"Review snapshot: {report['mapped_count']}/{report['catalog_count']} direct matches; "
+        f"{len(report['unlisted_upstream_keys'])} unlisted keys"
+    )
 
 
 if __name__ == "__main__":
