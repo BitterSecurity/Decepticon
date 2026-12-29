@@ -135,6 +135,14 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=sandbo
     CARGO_TARGET_DIR=/build/target cargo build --release --locked --bin decepticon-sandbox-scanner && \
     install -Dm0755 /build/target/release/decepticon-sandbox-scanner /out/decepticon-sandbox-scanner
 
+# Export only the built bytes for CI comparison with the final image. These
+# stages do not change the default sandbox image, which remains the last stage.
+FROM scratch AS sandbox-obscura-proof
+COPY --from=obscura-build /out/obscura /obscura
+
+FROM scratch AS sandbox-scanner-proof
+COPY --from=sandbox-scanner-build /out/decepticon-sandbox-scanner /decepticon-sandbox-scanner
+
 # The public-web CLI runs in a separately policy-bound OpenShell sandbox,
 # using the same released image as engagement tools.
 FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS sandbox-web-build

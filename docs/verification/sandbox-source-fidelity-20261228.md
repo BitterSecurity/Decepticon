@@ -27,22 +27,22 @@ as before.
 
 ## Qualification and recovery gate
 
-The static Dockerfile check and diff check are recorded in the PR body. A full
-image build and packaged-binary comparison are **pending** the shared build
-slot. Before this PR becomes ready and before the RC uses the sandbox image:
+The current CI sandbox image lane builds the final image, then exports only
+the Obscura and scanner binaries from their builder stages. It compares their
+bytes with the corresponding binaries copied out of the final image, records
+both SHA-256 values, image ID, platform and checkout commit, and runs both
+packaged commands without network or write access. The Obscura builder checks
+out the declared commit before compiling. This exact-head hosted result is
+pending; a successful Dockerfile syntax check alone is not a full build.
 
-1. Build the exact PR head through the shared slot with the release build
-   arguments. Record the resulting image ID, platform, source commit and
-   Dockerfile hash. Run `decepticon-sandbox-scanner --help` and
-   `obscura --version` from that image.
-2. Build or inspect both source builder stages from that same head and record
-   SHA-256 of `/out/decepticon-sandbox-scanner` and `/out/obscura`. Verify that
-   each byte hash equals the corresponding `/usr/local/bin` in the final
-   image. Confirm the Obscura stage checked out the declared commit.
-3. Repeat source and packaged-binary checks for the release candidate's
+Before the RC uses the sandbox image:
+
+1. Confirm this PR's exact-head hosted image build, byte comparisons and
+   packaged-binary smoke succeed, then merge the reviewed source change.
+2. Repeat source and packaged-binary checks for the release candidate's
    amd64 and arm64 image digests. A local single-platform image is not proof
    of the other platform or of the published registry image.
-4. If a prior image packaged a stale binary, retain its digest as diagnostic
+3. If a prior image packaged a stale binary, retain its digest as diagnostic
    evidence and replace the candidate with a fresh image from the corrected
    source. Do not delete user workspaces, checkpoint stores or volumes to
    repair an image-provenance failure. Verify the replacement before promoting
@@ -51,3 +51,13 @@ slot. Before this PR becomes ready and before the RC uses the sandbox image:
 The two BuildKit cache mounts identified here are source-fidelity risks; this
 document does not claim that a stale sandbox binary was observed in a released
 image. Other downloaded tools and images need their own release qualification.
+
+### 2026-12-29 KST main integration
+
+Main's scanner moved to `sandbox/tools/scanner`. The merge retained that path
+and removed the two compiled-target cache mounts; the registry caches remain.
+Local `docker build --check -f containers/sandbox.Dockerfile .` reported no
+warnings, the CI image path test passed 8/8 with 897 subtests, and the
+changelog sync check found no pending entries. The root filesystem had about
+1 GiB free, so no local full sandbox image build or binary execution is
+claimed. The exact integrated PR head requires hosted build evidence.
