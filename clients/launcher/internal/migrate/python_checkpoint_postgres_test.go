@@ -143,6 +143,45 @@ func TestFailedPreflightDoesNotCreateQuantumTarget(t *testing.T) {
 	}
 }
 
+func TestMissingJournalKeyDoesNotCreateQuantumTarget(t *testing.T) {
+	for _, tc := range []struct {
+		key  string
+		want string
+	}{
+		{"QUANTUM_STORE_JOURNAL_KEY_HEX", "Store journal key"},
+		{"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX", "assistant journal key"},
+		{"QUANTUM_CRON_AUTH_KEY_HEX", "cron authentication key"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			c := startIsolatedPostgres(t)
+			source := seedPythonStore(t, c.Home)
+			before, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			bin := filepath.Join(c.Home, "accept-preflight")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = preflight ] || exit 8\nexit 0\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(pythonCheckpointBinEnv, bin)
+			delete(c.Env, tc.key)
+			if err := migratePythonCheckpointsLive(c, source); err == nil ||
+				!strings.Contains(err.Error(), "before target creation") ||
+				!strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("missing %s rejection = %v", tc.key, err)
+			}
+			exists, _, err := quantumTargetExists(c)
+			if err != nil || exists {
+				t.Fatalf("missing %s created Quantum database: exists=%v err=%v", tc.key, exists, err)
+			}
+			after, err := os.ReadFile(filepath.Join(source, pythonStoreOpsFile))
+			if err != nil || string(after) != string(before) {
+				t.Fatalf("missing %s changed SOURCE: %v", tc.key, err)
+			}
+		})
+	}
+}
+
 func startIsolatedPostgres(t *testing.T) *Ctx {
 	t.Helper()
 	if os.Getenv("DECEPTICON_DATA_GUARD_ISOLATED") != "YES" {

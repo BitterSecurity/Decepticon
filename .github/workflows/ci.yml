@@ -613,7 +613,7 @@ jobs:
           DECEPTICON_DATA_GUARD_ISOLATED: "YES"
         run: >-
           go test ./internal/migrate -count=1 -v
-          -run '^(TestPythonCheckpointFailurePreservesTargetAndSource|TestFailedPreflightDoesNotCreateQuantumTarget)$'
+          -run '^(TestPythonCheckpointFailurePreservesTargetAndSource|TestFailedPreflightDoesNotCreateQuantumTarget|TestMissingJournalKeyDoesNotCreateQuantumTarget)$'
       - name: POSIX installer regression
         if: runner.os != 'Windows'
         run: bash tests/test_install_transaction.sh
