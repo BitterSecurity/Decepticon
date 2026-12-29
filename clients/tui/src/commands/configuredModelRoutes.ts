@@ -27,6 +27,9 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "anthropic/claude-opus-5-5": [
     "ANTHROPIC_API_KEY"
   ],
+  "anthropic/claude-opus-5-6": [
+    "ANTHROPIC_API_KEY"
+  ],
   "anthropic/claude-sonnet-4-6": [
     "ANTHROPIC_API_KEY"
   ],
@@ -34,6 +37,9 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
     "ANTHROPIC_API_KEY"
   ],
   "anthropic/claude-sonnet-5-5": [
+    "ANTHROPIC_API_KEY"
+  ],
+  "anthropic/claude-sonnet-5-6": [
     "ANTHROPIC_API_KEY"
   ],
   "auth/claude-haiku-4-5": [],
@@ -160,6 +166,9 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
     "GEMINI_API_KEY"
   ],
   "gemini/gemini-4-argon": [
+    "GEMINI_API_KEY"
+  ],
+  "gemini/gemini-4-carbon": [
     "GEMINI_API_KEY"
   ],
   "gemini/gemini-embedding-001": [
@@ -358,6 +367,15 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
     "OPENAI_API_KEY"
   ],
   "openai/gpt-6.1-terra": [
+    "OPENAI_API_KEY"
+  ],
+  "openai/gpt-6.2-astra": [
+    "OPENAI_API_KEY"
+  ],
+  "openai/gpt-6.2-sol": [
+    "OPENAI_API_KEY"
+  ],
+  "openai/gpt-6.3-astra": [
     "OPENAI_API_KEY"
   ],
   "openai/mimo-7b": [

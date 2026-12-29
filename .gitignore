@@ -76,6 +76,7 @@ demo.tape
 # Decepticon runtime data
 .decepticon/
 .dogfood/
+.audit/
 workspace/
 .bg-shell/
 

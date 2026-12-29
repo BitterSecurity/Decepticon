@@ -20,9 +20,48 @@ from pathlib import Path
 import pytest
 import yaml
 from generate import Catalog
+from audit_upstream import build_report
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_costs_are_numeric_and_upstream_review_does_not_confuse_resellers() -> None:
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    for model in catalog["models"]:
+        for key, value in model["info"].items():
+            if "cost" in key:
+                assert isinstance(value, (int, float)) and not isinstance(value, bool)
+    invalid = copy.deepcopy(catalog)
+    invalid["models"][0]["info"]["input_cost_per_token"] = "1e-6"
+    with pytest.raises(ValidationError, match="Invalid numeric token cost"):
+        Catalog.model_validate(invalid)
+    report = build_report(
+        {"models": [
+            {"id": "groq/example", "info": {"input_cost_per_token": 1e-6}},
+            {"id": "openai/example", "info": {"input_cost_per_token": 1e-6}},
+        ]},
+        {"groq/example": {"litellm_provider": "openai", "input_cost_per_token": 2e-6},
+         "example": {"litellm_provider": "openai", "input_cost_per_token": 2e-6}},
+    )
+    assert "groq/example" not in report["records"]
+    assert report["records"]["openai/example"]["review_differences"]["input_cost_per_token"] == {
+        "catalog": 1e-6, "upstream": 2e-6
+    }
+
+
+def test_new_public_models_are_optional_until_proxy_qualified() -> None:
+    catalog = json.loads((ROOT / "model-catalog/catalog.json").read_text())
+    models = {model["id"]: model for model in catalog["models"]}
+    active = {row["model_name"] for row in yaml.safe_load((ROOT / "config/litellm.yaml").read_text())["model_list"]}
+    optional = {row["model_name"] for row in json.loads((ROOT / "config/litellm_prod_catalog.json").read_text())["routes"]}
+    for identity in (
+        "openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-6.3-astra",
+        "anthropic/claude-opus-5-6", "anthropic/claude-sonnet-5-6",
+    ):
+        assert identity in models and identity in optional and identity not in active
+    assert "gemini/gemini-4-carbon" in active
+    assert models["gemini/gemini-4-argon"]["info"]["input_cost_per_token"] == 4e-6
 
 
 def test_terra_is_a_responses_model_with_public_prices_and_reasoning() -> None:
