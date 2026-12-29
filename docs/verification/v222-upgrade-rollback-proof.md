@@ -307,3 +307,12 @@ one pending run, two counters, and one orphan without emitting private
 payload text. The ordinary-chat installed source still needs this inventory
 measured on the new head; no run/retry data is discarded or imported by this
 diagnostic step.
+
+The subsequent harness revision also returns the original project to the
+candidate launcher after testing both v2 rollback paths. It checks whether
+the candidate's completed conversation is still readable from the retained
+Quantum volume. This distinguishes an in-place rollback's v2 API incompatibility
+from loss of the candidate's stored data. The backup restored into a different
+project was captured before that candidate conversation existed, so it cannot
+contain it. Neither recovery observation would make candidate work readable by
+v2.2.2 or qualify the rollback gate on its own.

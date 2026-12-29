@@ -288,6 +288,7 @@ class Proof:
         self.restored_project = f"{self.project}b"
         self.checks: list[dict[str, object]] = []
         self.candidate_thread = ""
+        self.candidate_conversation: dict[str, object] = {}
         self.candidate_image_ids: dict[str, str] = {}
         self.stub_host = ""
         self.source_sha256: dict[str, dict[str, str]] = {}
@@ -686,6 +687,13 @@ class Proof:
 
     # Candidate
 
+    def install_candidate_files(self) -> None:
+        install = self.install
+        shutil.copy2(self.args.launcher, install.launcher)
+        for name in UPGRADED_FILES[:-1]:
+            shutil.copy2(REPO / name, install.home / name)
+        (install.home / ".version").write_text(self.args.tag + "\n")
+
     def upgrade(self, before: dict[str, object]) -> None:
         install = self.install
         old = self.report_dir / "old-files"
@@ -693,10 +701,7 @@ class Proof:
             (old / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(install.home / name, old / name)
         shutil.copy2(install.launcher, old / "decepticon")
-        shutil.copy2(self.args.launcher, install.launcher)
-        for name in UPGRADED_FILES[:-1]:
-            shutil.copy2(REPO / name, install.home / name)
-        (install.home / ".version").write_text(self.args.tag + "\n")
+        self.install_candidate_files()
 
         migrate = [str(install.launcher), "migrate"]
         code, output = install.answer_prompt("migrate-yes", migrate, b"y")
@@ -791,6 +796,15 @@ class Proof:
             status == 200 and ANSWER in json.dumps(result),
             f"{status} {str(result)[:600]}",
         )
+        if status == 200:
+            self.candidate_conversation = self.conversation(install, self.candidate_thread, token)
+            self.check(
+                "upgrade",
+                "candidate chat state reads back before rollback",
+                self.candidate_conversation.get("status") == 200
+                and bool(self.candidate_conversation.get("messages")),
+                self.candidate_conversation.get("status"),
+            )
 
     # Rollback
 
@@ -858,6 +872,29 @@ class Proof:
             )
             self.verify_old("rollback-from-backup", self.restored, before)
 
+    def recover_candidate_after_rollback(self) -> None:
+        """Test whether the original project's retained Quantum state reopens."""
+        if not self.candidate_conversation:
+            return
+        self.install_candidate_files()
+        code, output = self.install.serve("candidate-return-serve")
+        if not self.check(
+            "candidate-return",
+            "candidate starts again on the original project",
+            code == 0,
+            output[-900:],
+        ):
+            return
+        token = self.install.env.get("DECEPTICON_QUANTUM_API_TOKEN")
+        now = self.conversation(self.install, self.candidate_thread, token)
+        self.check(
+            "candidate-return",
+            "candidate-only conversation remains readable after an in-place rollback",
+            now == self.candidate_conversation,
+            now.get("status"),
+        )
+        self.install.stop("candidate-return-stop")
+
     def cleanup(self) -> None:
         for project in (self.project, self.restored_project):
             label = f"label=com.docker.compose.project={project}"
@@ -900,6 +937,7 @@ class Proof:
             self.upgrade(before)
             self.rollback_in_place(before)
             self.rollback_from_backup(before)
+            self.recover_candidate_after_rollback()
         except (RuntimeError, subprocess.SubprocessError, OSError) as error:
             self.check("harness", "run completed", False, repr(error))
         finally:
