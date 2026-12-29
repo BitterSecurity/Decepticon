@@ -798,6 +798,19 @@ mod tests {
     }
 
     #[test]
+    fn empty_ports_and_binaries_env_fall_back_to_defaults() {
+        for raw in ["", "   ", " , , "] {
+            let env = HashMap::from([
+                ("DECEPTICON_OPENSHELL_ROE_PORTS".into(), raw.into()),
+                ("DECEPTICON_OPENSHELL_ROE_BINARIES".into(), raw.into()),
+            ]);
+            let options = PolicyOptions::from_values(&env).expect("options");
+            assert_eq!(options.ports, DEFAULT_PORTS);
+            assert_eq!(options.binaries, vec!["**"]);
+        }
+    }
+
+    #[test]
     fn native_startup_policy_gets_a_new_immutable_sandbox_binding() {
         let options = PolicyOptions::from_values(&HashMap::new()).expect("options");
         let policy = compile_openshell_policy(&json!({"in_scope":["example.com"]}), &options);

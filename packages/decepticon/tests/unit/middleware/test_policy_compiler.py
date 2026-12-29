@@ -178,6 +178,20 @@ class TestPortsAndBinaries:
         compiled = _compile({"in_scope": ["example.com"]})
         assert _roe_section(compiled)["binaries"] == [{"path": "**"}]
 
+    @pytest.mark.parametrize("raw", ["", "   ", " , , "])
+    def test_empty_ports_and_binaries_env_fall_back_to_defaults(
+        self, monkeypatch: pytest.MonkeyPatch, raw: str
+    ) -> None:
+        monkeypatch.setenv("DECEPTICON_OPENSHELL_ROE_PORTS", raw)
+        monkeypatch.setenv("DECEPTICON_OPENSHELL_ROE_BINARIES", raw)
+        compiled = _compile({"in_scope": ["example.com"]})
+        assert compiled.errors == ()
+        assert roe_ports() == (80, 443, 8000, 8080, 8443)
+        assert roe_binaries() == ("**",)
+        endpoint = _roe_section(compiled)["endpoints"][0]
+        assert endpoint["ports"] == [80, 443, 8000, 8080, 8443]
+        assert _roe_section(compiled)["binaries"] == [{"path": "**"}]
+
 
 class TestSandboxName:
     def test_name_binds_workspace_and_roe(self, tmp_path: Path) -> None:
