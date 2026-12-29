@@ -46,6 +46,8 @@ function lookupError(error: unknown): string {
 
 let commandEpoch = 0;
 
+const NO_CONFIGURED_MODEL_GUIDANCE = "No model is configured for this installation. Enter at least one model API key, sign in to a subscription, or select a model that is actually loaded in a local server (LM Studio/Ollama), then restart. Placeholder values in .env do not count.";
+
 const SUPPORTED_MODELS: Record<string, string[]> = {
   // Cloud Anthropic
   "Anthropic API": [
@@ -233,6 +235,7 @@ const model: Command = {
       }
       const configured = Object.values(groups).flat();
       if (ctx.openPicker) {
+        if (!configured.length) ctx.addSystemEvent(NO_CONFIGURED_MODEL_GUIDANCE);
         ctx.openPicker({
           title: `Registered LiteLLM routes · provider entitlement unverified (current: ${current || "default"})`,
           options: [
@@ -261,7 +264,7 @@ const model: Command = {
           listed.add(id);
         }
       }
-      if (!configured.length) lines.push("  No model is configured for this installation. Enter at least one model API key, sign in to a subscription, or select a model that is actually loaded in a local server (LM Studio/Ollama), then restart. Placeholder values in .env do not count.");
+      if (!configured.length) lines.push(`  ${NO_CONFIGURED_MODEL_GUIDANCE}`);
       lines.push("");
       lines.push("Usage:");
       lines.push("  /model <id>     Switch the primary model for the next message");

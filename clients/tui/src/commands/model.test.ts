@@ -27,8 +27,12 @@ async function run(args: string): Promise<{ events: string[]; picker?: ChoicePic
 it("does not show the whole catalogue without configured providers", async () => {
   vi.stubEnv("DECEPTICON_COMPOSE_ENV_FILE", "/nonexistent/decepticon-test.env");
   stubInventory();
-  const picker = (await run("")).picker;
+  const result = await run("");
+  const picker = result.picker;
   expect(picker?.options).toEqual([{ label: "Default credential chain", value: "clear" }]);
+  expect(result.events).toHaveLength(1);
+  expect(result.events[0]).toContain("at least one model API key");
+  expect(result.events[0]).toContain("actually loaded");
 });
 
 it("offers only registered configured routes in the picker", async () => {
