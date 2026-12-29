@@ -61,7 +61,7 @@ make dogfood    # full OSS UX
 | `make test [ARGS=...]` | Run Python tests (`pytest`) inside the Docker container |
 | `make test-local [ARGS=...]` | Run Python tests locally (requires `uv sync --dev`) |
 
-CLI tests are part of `make quality-cli`. To run them in isolation: `npm run test --workspace=@decepticon/cli`.
+CLI tests are part of `make quality-cli`. To run them in isolation: `npm run test --workspace=@decepticon/tui`.
 
 ---
 
@@ -86,7 +86,7 @@ CLI tests are part of `make quality-cli`. To run them in isolation: `npm run tes
 
 ## Versioning (no manual step)
 
-There is no `make sync-version` or pre-tag commit. Source-tree version fields carry a `"0.0.0"` sentinel in `pyproject.toml`, and `clients/cli/package.json`. The release workflow stamps the real tag into the images at Docker build time via `--build-arg VERSION=<tag>`. The Go launcher is similarly stamped via GoReleaser ldflags.
+There is no `make sync-version` or pre-tag commit. Source-tree version fields carry a `"0.0.0"` sentinel in `pyproject.toml`, and `clients/tui/package.json`. The release workflow stamps the real tag into the images at Docker build time via `--build-arg VERSION=<tag>`. The Go launcher is similarly stamped via GoReleaser ldflags.
 
 Release channel policy (see [update-channels.md](./update-channels.md) for the user-facing view):
 

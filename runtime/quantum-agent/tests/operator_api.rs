@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use tokio::process::Command;
 
 const ROE_FIXTURE: &[u8] =
-    include_bytes!("../../../clients/cli/src/commands/__fixtures__/roe.json");
+    include_bytes!("../../../clients/tui/src/commands/__fixtures__/roe.json");
 const GO_DIRECT_ROE_FIXTURE: &[u8] =
     include_bytes!("../../../packages/decepticon-core/tests/testdata/go-direct-roe.json");
 const MAX_ROE_BYTES: usize = 1_048_576;
@@ -40,7 +40,7 @@ async fn live_cli_plugins_reads_rust_inventory() {
     let loader = workspace.path().join("ts-loader.mjs");
     std::fs::write(
         &loader,
-        "import { registerHooks } from 'node:module'; registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.includes('/clients/cli/src/')) return nextResolve(`${specifier.slice(0, -3)}.ts`, context); return nextResolve(specifier, context); } });",
+        "import { registerHooks } from 'node:module'; registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.includes('/clients/tui/src/')) return nextResolve(`${specifier.slice(0, -3)}.ts`, context); return nextResolve(specifier, context); } });",
     )
     .unwrap();
     let output = Command::new("node")
@@ -50,8 +50,8 @@ async fn live_cli_plugins_reads_rust_inventory() {
         .arg("--input-type=module")
         .arg("-e")
         .arg(r#"
-            import plugins from './clients/cli/src/commands/plugins.ts';
-            import { readSessionDoctor } from './clients/cli/src/commands/sessionDoctor.ts';
+            import plugins from './clients/tui/src/commands/plugins.ts';
+            import { readSessionDoctor } from './clients/tui/src/commands/sessionDoctor.ts';
             const events = [];
             const context = { addSystemEvent: value => events.push(value) };
             async function run(args) {
@@ -373,7 +373,7 @@ async fn live_cli_scope_import_uses_rust_roe_preflight() {
         .arg(&loader)
         .arg("--input-type=module")
         .arg("-e")
-        .arg("import { scope } from './clients/cli/src/commands/scope.ts'; const events = []; await scope.execute('import candidate.json --confirm', { addSystemEvent: value => events.push(value), clearEvents() {}, submit() {}, resume() {}, exit() {}, mutateWorkspace: async commit => { await commit(); return true; } }); if (events.at(-1) !== 'Scope imported to plan/roe.json. Red enforces this scope.') throw new Error(JSON.stringify(events));")
+        .arg("import { scope } from './clients/tui/src/commands/scope.ts'; const events = []; await scope.execute('import candidate.json --confirm', { addSystemEvent: value => events.push(value), clearEvents() {}, submit() {}, resume() {}, exit() {}, mutateWorkspace: async commit => { await commit(); return true; } }); if (events.at(-1) !== 'Scope imported to plan/roe.json. Red enforces this scope.') throw new Error(JSON.stringify(events));")
         .current_dir(repository)
         .env("DECEPTICON_API_URL", format!("http://{address}"))
         .env("DECEPTICON_ENGAGEMENT", "synthetic-local-test")
