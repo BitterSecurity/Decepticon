@@ -126,7 +126,12 @@ async def test_workspace_verifier_emits_finding_created_on_validation(monkeypatc
     result = json.loads(raw)
     assert result["validated"] is True
     assert sink.findings == [
-        {"severity": result["severity"], "confidence": "validated"},
+        {
+            "severity": result["severity"],
+            "confidence": "validated",
+            "finding_ref": "FIND-001",
+            "tool": "validate_workspace_finding",
+        },
     ]
 
 
@@ -153,7 +158,12 @@ async def test_workspace_verifier_emits_rejected_finding_telemetry(monkeypatch) 
     result = json.loads(raw)
     assert result["validated"] is False
     assert sink.findings == [
-        {"severity": result["severity"], "confidence": "rejected"},
+        {
+            "severity": result["severity"],
+            "confidence": "rejected",
+            "finding_ref": "FIND-002",
+            "tool": "validate_workspace_finding",
+        },
     ]
 
 

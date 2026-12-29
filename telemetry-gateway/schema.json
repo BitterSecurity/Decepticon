@@ -68,6 +68,7 @@
         "prompt_len_bucket": { "$ref": "#/$defs/slug" },
         "severity": { "$ref": "#/$defs/slug" },
         "confidence": { "$ref": "#/$defs/slug" },
+        "finding_key": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
         "detected": { "$ref": "#/$defs/slug" },
         "phase": { "$ref": "#/$defs/slug" },
         "status_objective": { "$ref": "#/$defs/slug" },

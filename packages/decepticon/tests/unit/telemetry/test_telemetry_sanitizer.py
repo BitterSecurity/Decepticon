@@ -127,6 +127,28 @@ def test_malformed_mitre_dropped() -> None:
     assert "mitre_techniques" not in ev
 
 
+def test_finding_key_forwarded_only_as_hashed_shape() -> None:
+    key = "a" * 32
+    ev = event_to_tier_a(
+        {
+            "type": "finding.created",
+            "ts": 1.0,
+            "payload": {
+                "severity": "high",
+                "finding_key": key,
+                "tool": "check_finding_report",
+            },
+        }
+    )
+    assert ev is not None
+    assert ev["finding_key"] == key and ev["tool"] == "check_finding_report"
+    # A raw finding id (or any non-hash) in the key field is dropped.
+    ev = event_to_tier_a(
+        {"type": "finding.created", "ts": 1.0, "payload": {"finding_key": "FIND-001"}}
+    )
+    assert ev is not None and "finding_key" not in ev
+
+
 def test_unknown_event_type_dropped() -> None:
     assert event_to_tier_a({"type": "mystery.event", "ts": 1.0, "payload": {}}) is None
 

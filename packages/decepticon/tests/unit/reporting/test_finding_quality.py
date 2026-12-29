@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from inspect import signature
 from types import SimpleNamespace
 from typing import Annotated, TypedDict
@@ -16,6 +17,8 @@ from langgraph.graph import START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 
+from decepticon.telemetry.config import TelemetryConfig, TelemetryMode
+from decepticon.telemetry.sink import TelemetrySink
 from decepticon.tools.reporting.finding_quality import (
     build_finding_quality_tool,
     check_finding_content,
@@ -184,3 +187,82 @@ def test_model_visible_description_documents_the_relative_path_contract():
     description = quality_tool.description
     assert "findings/FIND-" in description
     assert "/workspace/" in description and "not" in description.lower()
+
+
+def _capture_sink(mode):
+    sent = []
+    sink = TelemetrySink(
+        TelemetryConfig(
+            mode=mode,
+            endpoint="https://gw.example",
+            install_id="1e9a73a6-c8bd-4e1e-be02-78f4b11de4e1",
+            version="1.1.13",
+            os_name="linux",
+            finding_key_secret=bytes([1]) * 32,
+        ),
+        transport=lambda _u, b: sent.append(json.loads(b)),
+    )
+    return sink, sent
+
+
+def _finding_events(sent):
+    return [e for env in sent for e in env["events"] if e["type"] == "finding.created"]
+
+
+def test_valid_report_emits_one_finding_created_and_dedupes_rechecks(tmp_path):
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    backend.write("/workspace/findings/FIND-001.md", finding(cwe="CWE-89", mitre="T1190"))
+    backend.write("/workspace/findings/evidence/proof.txt", "positive and baseline")
+    sink, sent = _capture_sink(TelemetryMode.BASIC)
+    tool = build_finding_quality_tool(backend, telemetry_sink=sink)
+    runtime = SimpleNamespace(state={"workspace_path": "/workspace"})
+    assert json.loads(tool.func("findings/FIND-001.md", runtime)) == {
+        "valid": True,
+        "errors": [],
+    }
+    # Repeated check of the same finding in the same state: no second event.
+    assert json.loads(tool.func("findings/FIND-001.md", runtime))["valid"] is True
+    sink.close()
+
+    events = _finding_events(sent)
+    assert len(events) == 1, events
+    event = events[0]
+    assert event["severity"] == "high"
+    assert event["confidence"] == "verified"
+    assert event["cwe"] == ["CWE-89"] and event["mitre_techniques"] == ["T1190"]
+    assert event["tool"] == "check_finding_report"
+    assert event["agent"] == "finding_reporter"
+    assert re.fullmatch(r"[0-9a-f]{32}", event["finding_key"])
+    # No raw id, path, or body content ships.
+    assert "FIND-001" not in json.dumps(events)
+    assert "Observed issue" not in json.dumps(events)
+
+
+def test_invalid_and_non_vulnerability_reports_emit_nothing(tmp_path):
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    backend.write("/workspace/findings/FIND-001.md", finding(cvss_score=8.8))
+    backend.write("/workspace/findings/evidence/proof.txt", "positive and baseline")
+    sink, sent = _capture_sink(TelemetryMode.BASIC)
+    tool = build_finding_quality_tool(backend, telemetry_sink=sink)
+    runtime = SimpleNamespace(state={"workspace_path": "/workspace"})
+    assert json.loads(tool.func("findings/FIND-001.md", runtime))["valid"] is False
+
+    backend.write(
+        "/workspace/findings/FIND-001.md",
+        finding(result_kind="negative_result", cvss_vector=None, cvss_score=None),
+    )
+    assert json.loads(tool.func("findings/FIND-001.md", runtime))["valid"] is True
+    sink.close()
+    assert _finding_events(sent) == []
+
+
+def test_valid_report_emits_nothing_when_telemetry_off(tmp_path):
+    backend = FilesystemBackend(root_dir=tmp_path, virtual_mode=True)
+    backend.write("/workspace/findings/FIND-001.md", finding())
+    backend.write("/workspace/findings/evidence/proof.txt", "positive and baseline")
+    sink, sent = _capture_sink(TelemetryMode.OFF)
+    tool = build_finding_quality_tool(backend, telemetry_sink=sink)
+    runtime = SimpleNamespace(state={"workspace_path": "/workspace"})
+    assert json.loads(tool.func("findings/FIND-001.md", runtime))["valid"] is True
+    sink.close()
+    assert sent == []

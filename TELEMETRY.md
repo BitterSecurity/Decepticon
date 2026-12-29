@@ -66,7 +66,7 @@ Two consent modes map to the data that leaves the machine:
 
   | Event | Fields collected | Never collected |
   |---|---|---|
-  | `finding.created` | `severity`, `cwe`, `mitre_techniques`, `phase`, `confidence`, `detected` (purple-team), `agent` | finding title/description, `affected_target`, evidence, PoC |
+  | `finding.created` | `severity`, `cwe`, `mitre_techniques`, `phase`, `confidence`, `detected` (purple-team), `agent`, `tool` (emitting tool), `finding_key` (local keyed digest of the finding id — see below) | finding title/description, raw finding id, `affected_target`, evidence, PoC |
   | `opplan.update` | `phase` (recon→…→exfiltration), `status_objective` (pending/blocked/…) | objective title/notes |
   | `tool.result` | `tool`, `status`, `output_bucket` | tool output |
 
@@ -74,6 +74,27 @@ Two consent modes map to the data that leaves the machine:
   engagements stall** (e.g. CWE/severity distribution = what it detects; `blocked`
   clusters at a phase = where it fails) — entirely from the agent's structured
   artifacts.
+
+  `finding.created` is emitted when a finding is validated
+  (`validate_workspace_finding`, KG `validate_finding`), when a canonical
+  finding report passes its structural check (`check_finding_report`, the
+  `finding_reporter` path), and when a validated finding is formatted as a
+  bounty report. The same finding can pass through more than one of those
+  paths, so reporter, KG, and bounty events can carry `finding_key`: a truncated HMAC digest of
+  the engagement session hash and normalized local finding id. Its 32-byte
+  secret stays under `DECEPTICON_HOME/telemetry/finding_key_secret` and is
+  never sent with the install or session IDs. If that private file cannot be
+  read or created, the event omits `finding_key`. Losing the file starts a
+  new dedup identity and breaks cross-process continuity. The raw finding id
+  is never sent; the server cannot enumerate small `FIND-NNN` ids from public
+  envelope fields without the local secret. When a key is available, a repeat
+  emission for the same finding in the same confidence state is suppressed
+  within one process; a confidence transition (rejected to validated) emits
+  again under the same key. The Work graph's existing workspace verifier
+  emits without a key until its pinned source can be migrated safely. Count
+  distinct non-null keys only for keyed events, not all findings. Rejected and
+  false-positive results also emit, distinguished by `confidence`;
+  negative-result/observation/hypothesis reports do not.
 
   Basic also sends the red-team **reasoning**
   — your objectives, the agent's chain-of-thought / tactic rationale, the commands
