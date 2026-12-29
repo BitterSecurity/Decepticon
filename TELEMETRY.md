@@ -244,9 +244,11 @@ anonymization.
   `install_id` and the output of `decepticon-cli telemetry status` and
   `decepticon-cli telemetry preview` private. If you already opted out,
   leave sharing off and let the maintainers know if the ID is unavailable.
-  `telemetry-gateway/build_dashboard.py` records that PostHog cannot delete
-  these events. The gateway sets `$process_person_profile` to false, and
-  person deletion is the only supported removal path.
+  The gateway sets `$process_person_profile` to `false`. Deleting a person
+  alone cannot remove events captured without a profile.
+  [PostHog documents options for these events](https://posthog.com/docs/privacy/data-storage#deleting-events-without-a-person-profile).
+  Ask the maintainers which events they can remove and whether the request
+  also covers separate exports, training copies, and quarantine files.
 
 ## How it is sent
 
