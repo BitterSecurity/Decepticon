@@ -277,6 +277,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         env = os.environ.copy()
         env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
         env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
+        env["QUANTUM_CRON_AUTH_KEY_HEX"] = "33" * 32
         if hide_python:
             stub = Path(self.scratch.name) / "no-python"
             stub.mkdir(exist_ok=True)
@@ -499,6 +500,28 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         )
         self.assertEqual(file_hashes(self.source), self.before)
 
+    def test_migrate_requires_cron_auth_key_before_target_writes(self) -> None:
+        create_database(self.dst)
+        env = os.environ.copy()
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
+        env["QUANTUM_STORE_JOURNAL_KEY_HEX"] = "22" * 32
+        env.pop("QUANTUM_CRON_AUTH_KEY_HEX", None)
+        result = subprocess.run(
+            [self.bin, "migrate", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cron authentication key is missing", result.stderr)
+        self.assertEqual(
+            psql(db_uri(self.dst), "SELECT count(*) FROM pg_tables WHERE schemaname='public'"),
+            "0",
+        )
+        self.assertEqual(file_hashes(self.source), self.before)
+
     def test_verify_rejects_replaced_signing_key(self) -> None:
         create_database(self.dst)
         self.cli("migrate", str(self.source), db_uri(self.dst))
@@ -515,6 +538,18 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("assistant authenticated import anchor differs", result.stderr)
+        env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"] = "11" * 32
+        env["QUANTUM_CRON_AUTH_KEY_HEX"] = "44" * 32
+        result = subprocess.run(
+            [self.bin, "verify", str(self.source), db_uri(self.dst)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cron state differs from authenticated seal", result.stderr)
         self.assertEqual(file_hashes(self.source), self.before)
 
     def test_verify_rejects_receipt_without_assistant_baseline(self) -> None:
@@ -670,6 +705,29 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("unsigned mutations", refused.stderr)
         self.assertEqual(file_hashes(self.source), before)
 
+    def test_disabled_cron_import_rejects_same_credential_live_sql_edit(self) -> None:
+        fixture = (
+            ROOT
+            / "runtime/python-checkpoint-migrate/tests/fixtures/v222_custom_disabled_cron_ops.pckl"
+        )
+        ops_path = self.source / ".langgraph_ops.pckl"
+        original_ops = pickle.loads(ops_path.read_bytes())
+        cron_ops = pickle.loads(fixture.read_bytes())
+        cron_ops["threads"] = original_ops["threads"]
+        ops_path.write_bytes(pickle.dumps(cron_ops, protocol=2))
+        before = file_hashes(self.source)
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertEqual(psql(db_uri(self.dst), "SELECT count(*) FROM lgs_cron"), "1")
+        psql(
+            db_uri(self.dst),
+            "UPDATE lgs_cron SET data=jsonb_set(data, '{metadata,qa}', '\"tampered\"'::jsonb)",
+        )
+        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("cron state differs from authenticated seal", refused.stderr)
+        self.assertEqual(file_hashes(self.source), before)
+
     def test_unmapped_ops_and_auxiliary_data_refused_before_target_writes(self) -> None:
         cases = (
             ("orphan_custom_version", ".langgraph_ops.pckl", "orphan assistant version"),
@@ -685,7 +743,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 ".langgraph_ops.pckl",
                 "unsupported custom assistant identity or graph",
             ),
-            ("cron", ".langgraph_ops.pckl", "ops crons"),
+            ("cron", ".langgraph_ops.pckl", "ops cron has unknown or non-JSON fields"),
             ("run", ".langgraph_ops.pckl", "ops runs"),
             ("unknown_ops", ".langgraph_ops.pckl", "ops collection"),
             ("unknown_empty_thread_value", ".langgraph_ops.pckl", "unsupported key"),

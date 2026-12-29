@@ -27,6 +27,9 @@ var migrateCmd = &cobra.Command{
 		if err := ensureStoreJournalKey(env); err != nil {
 			return fmt.Errorf("ensure Store journal key: %w", err)
 		}
+		if err := ensureCronAuthKey(env); err != nil {
+			return fmt.Errorf("ensure cron authentication key: %w", err)
+		}
 		note, err := migrate.RunPythonCheckpointMigration(env)
 		if err != nil {
 			return err

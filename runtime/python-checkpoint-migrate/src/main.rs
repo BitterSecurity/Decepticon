@@ -868,6 +868,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     require_assistant_journal_key()?;
     require_store_journal_key()?;
+    require_cron_auth_key()?;
     require_empty_target(target)?;
     if hashes(&open_source(&store.dir)?) != before {
         return Err(io::Error::other(
@@ -887,6 +888,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
         ));
     }
     seal_assistant_import(target, &intent.source_sha256)?;
+    seal_cron_import(target, &intent.source_sha256, &decoded.crons)?;
     write_receipt(target, &intent, &decoded.assistants, &decoded.items)?;
     seal_store_journal(target, &source_manifest_sha256(&store.files)?)?;
     // The seal authenticates target history, but cannot infer SOURCE rows from its digest.
@@ -957,12 +959,13 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
         ));
     }
     verify_assistant_import_anchor(target, &source_manifest_sha256(&store.files)?)?;
+    verify_cron_auth(target, &source_manifest_sha256(&store.files)?)?;
     verify_target(target, &decoded, false)?;
     verify_store_journal(target, &source_manifest_sha256(&store.files)?)?;
     if open_source(&store.dir)?.files != recorded.files {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
-    println!("migration receipt verified; live assistant journal authenticated");
+    println!("migration receipt verified; live assistant and cron state authenticated");
     Ok(())
 }
 
@@ -994,6 +997,34 @@ fn verify_assistant_import_anchor(target: &TargetDb, source_sha256: &str) -> io:
     })
 }
 
+fn seal_cron_import(target: &TargetDb, source_sha256: &str, expected: &[Cron]) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let meta = PgMeta::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        meta.seal_cron_import(source_sha256, expected)
+            .await
+            .map_err(io::Error::other)
+    })
+}
+
+fn verify_cron_auth(target: &TargetDb, source_sha256: &str) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let meta = PgMeta::connect(&target.uri, 1)
+            .await
+            .map_err(io::Error::other)?;
+        meta.verify_cron_auth(source_sha256)
+            .await
+            .map_err(io::Error::other)
+    })
+}
+
 fn require_assistant_journal_key() -> io::Result<()> {
     let key = std::env::var("QUANTUM_ASSISTANT_JOURNAL_KEY_HEX")
         .map_err(|_| io::Error::other("assistant journal signing key is missing"))?;
@@ -1008,6 +1039,15 @@ fn require_store_journal_key() -> io::Result<()> {
         .map_err(|_| io::Error::other("Store journal signing key is missing"))?;
     if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(io::Error::other("Store journal signing key is invalid"));
+    }
+    Ok(())
+}
+
+fn require_cron_auth_key() -> io::Result<()> {
+    let key = std::env::var("QUANTUM_CRON_AUTH_KEY_HEX")
+        .map_err(|_| io::Error::other("cron authentication key is missing"))?;
+    if key.len() != 64 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(io::Error::other("cron authentication key is invalid"));
     }
     Ok(())
 }
@@ -3734,6 +3774,7 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
     meta.enable_assistant_mutation_journal()
         .await
         .map_err(io::Error::other)?;
+    meta.enable_cron_auth().await.map_err(io::Error::other)?;
     store
         .enable_mutation_journal()
         .await

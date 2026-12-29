@@ -584,6 +584,7 @@ func TestCheckpointContainerArgsUseReleaseImageAndReadOnlySource(t *testing.T) {
 		"--env QUANTUM_STORE_JOURNAL_KEY_HEX",
 		"type=bind,src=" + c.Home + ",dst=/source,readonly",
 		"--env QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+		"--env QUANTUM_CRON_AUTH_KEY_HEX",
 		"ghcr.io/bittersecurity/decepticon-quantum-agent:3.0.0-rc.1",
 		"migrate /source postgresql://decepticon:synthetic@127.0.0.1:5432/decepticon_quantum",
 	} {

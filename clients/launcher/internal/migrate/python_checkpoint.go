@@ -748,6 +748,7 @@ func runPythonCheckpointCommand(c *Ctx, action, source, target string) ([]byte, 
 	}
 	storeKey := strings.TrimSpace(c.Env["QUANTUM_STORE_JOURNAL_KEY_HEX"])
 	assistantKey := strings.TrimSpace(c.Env["QUANTUM_ASSISTANT_JOURNAL_KEY_HEX"])
+	cronKey := strings.TrimSpace(c.Env["QUANTUM_CRON_AUTH_KEY_HEX"])
 	journalEnv := func() ([]string, error) {
 		if !config.ValidStoreJournalKey(storeKey) {
 			return nil, fmt.Errorf("Store journal key is missing or invalid")
@@ -755,9 +756,13 @@ func runPythonCheckpointCommand(c *Ctx, action, source, target string) ([]byte, 
 		if !config.ValidAssistantJournalKey(assistantKey) {
 			return nil, fmt.Errorf("assistant journal key is missing or invalid")
 		}
+		if !config.ValidCronAuthKey(cronKey) {
+			return nil, fmt.Errorf("cron authentication key is missing or invalid")
+		}
 		return append(os.Environ(),
 			"QUANTUM_STORE_JOURNAL_KEY_HEX="+storeKey,
-			"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX="+assistantKey), nil
+			"QUANTUM_ASSISTANT_JOURNAL_KEY_HEX="+assistantKey,
+			"QUANTUM_CRON_AUTH_KEY_HEX="+cronKey), nil
 	}
 	if strings.TrimSpace(os.Getenv(pythonCheckpointBinEnv)) != "" {
 		bin, err := pythonCheckpointMigrateBin()
@@ -835,6 +840,7 @@ func checkpointContainerArgsForAction(c *Ctx, action, source, target string) ([]
 		"--user", "0:0", "--mount", mount,
 		"--env", "QUANTUM_STORE_JOURNAL_KEY_HEX",
 		"--env", "QUANTUM_ASSISTANT_JOURNAL_KEY_HEX",
+		"--env", "QUANTUM_CRON_AUTH_KEY_HEX",
 		"--entrypoint", "python_checkpoint_migrate", image, action, "/source", uri.String()}, nil
 }
 

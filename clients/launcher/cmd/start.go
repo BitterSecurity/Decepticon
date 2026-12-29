@@ -323,6 +323,9 @@ func runStartMode(cmd *cobra.Command, args []string, existingEngagement string, 
 	if err := ensureStoreJournalKey(env); err != nil {
 		return fmt.Errorf("ensure Store journal key: %w", err)
 	}
+	if err := ensureCronAuthKey(env); err != nil {
+		return fmt.Errorf("ensure cron authentication key: %w", err)
+	}
 	if err := migrateLegacyCredentials(env); err != nil {
 		return fmt.Errorf("upgrade legacy credentials: %w", err)
 	}
@@ -813,6 +816,30 @@ func ensureStoreJournalKey(env map[string]string) error {
 	}
 	if !config.ValidStoreJournalKey(value) {
 		return fmt.Errorf("Store journal key must be 32 bytes of hex")
+	}
+	env[name] = value
+	return os.Setenv(name, value)
+}
+
+// Persist the cron signing key outside PostgreSQL across start and upgrade.
+func ensureCronAuthKey(env map[string]string) error {
+	const name = "QUANTUM_CRON_AUTH_KEY_HEX"
+	value := strings.TrimSpace(os.Getenv(name))
+	if value == "" {
+		value = strings.TrimSpace(env[name])
+	}
+	if value == "" {
+		generated, err := config.NewCronAuthKey()
+		if err != nil {
+			return err
+		}
+		if err := config.SetEnvKey(config.EnvPath(), name, generated); err != nil {
+			return err
+		}
+		value = generated
+	}
+	if !config.ValidCronAuthKey(value) {
+		return fmt.Errorf("cron authentication key must be 32 bytes of hex")
 	}
 	env[name] = value
 	return os.Setenv(name, value)
