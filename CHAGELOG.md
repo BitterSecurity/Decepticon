@@ -17,6 +17,7 @@ dated version section and add a comparison link.
 
 ## [Unreleased]
 
+- Changelog sync review for the merged #2158 Docker-only signature verifier ([PR #2159](https://github.com/BitterSecurity/Decepticon/pull/2159)).
 - Merged Docker-only installer signature verification through a digest-pinned cosign container without host verifier setup ([PR #2158](https://github.com/BitterSecurity/Decepticon/pull/2158)).
 - Changelog sync review for the merged #2156 RC installer signature identity ([PR #2157](https://github.com/BitterSecurity/Decepticon/pull/2157)).
 - Merged exact release tag certificate identity verification for POSIX and Windows installers, including v3 RC tags ([PR #2156](https://github.com/BitterSecurity/Decepticon/pull/2156)).
