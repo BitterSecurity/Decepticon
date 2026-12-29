@@ -16,6 +16,7 @@ SERVICES = {
     "time-window-resumer": "decepticon-quantum-agent",
     "skillogy": "decepticon-skillogy",
 }
+PROFILE_SERVICES = {"openshell-public-web-image": ("decepticon-public-web", "openshell")}
 LIVE_LANGGRAPH_SCRIPT = """
 test -r /run/secrets/decepticon_litellm_key ||
 { echo 'Quantum model key is unreadable' >&2; exit 1; };
@@ -163,6 +164,17 @@ def verify(root, record, rendered, tag, registry):
         expected = f"{registry}/{name}:{tag[1:]}"
         if services[service].get("image") != expected or name not in images:
             raise ValueError(f"candidate image mismatch for {service}")
+    for service, (name, profile) in PROFILE_SERVICES.items():
+        expected = f"{registry}/{name}:{tag[1:]}"
+        if (
+            service not in services
+            or profile not in services[service].get("profiles", [])
+            or services[service].get("image") != expected
+            or name not in images
+            or services["langgraph"].get("environment", {}).get("DECEPTICON_PUBLIC_WEB_IMAGE")
+            != expected
+        ):
+            raise ValueError(f"candidate profile image mismatch for {service}")
     require_quantum_commands(services)
     for service, definition in services.items():
         image = definition.get("image", "")

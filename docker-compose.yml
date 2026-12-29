@@ -512,7 +512,7 @@ services:
   # make the plain `--profile openshell` path work unchanged.
   #
   openshell-public-web-image:
-    image: decepticon-public-web:local
+    image: ${DECEPTICON_PUBLIC_WEB_IMAGE:-ghcr.io/bittersecurity/decepticon-public-web:${DECEPTICON_VERSION:-latest}}
     build:
       context: .
       dockerfile: containers/public-web.Dockerfile
@@ -737,7 +737,7 @@ services:
       DECEPTICON_OPENSHELL_ENDPOINT: ${DECEPTICON_OPENSHELL_ENDPOINT:-}
       DECEPTICON_OPENSHELL_WORKSPACE: ${DECEPTICON_OPENSHELL_WORKSPACE:-default}
       DECEPTICON_OPENSHELL_IMAGE: ${DECEPTICON_OPENSHELL_IMAGE:-}
-      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-}
+      DECEPTICON_PUBLIC_WEB_IMAGE: ${DECEPTICON_PUBLIC_WEB_IMAGE:-ghcr.io/bittersecurity/decepticon-public-web:${DECEPTICON_VERSION:-latest}}
       DECEPTICON_OPENSHELL_ROE_PORTS: ${DECEPTICON_OPENSHELL_ROE_PORTS:-}
       DECEPTICON_OPENSHELL_ROE_BINARIES: ${DECEPTICON_OPENSHELL_ROE_BINARIES:-}
       DECEPTICON_OSINT_EGRESS_HOSTS: ${DECEPTICON_OSINT_EGRESS_HOSTS:-}

@@ -332,9 +332,11 @@ tools. The server accepts a full `http://` or `https://` URL as well. It uses
 `DECEPTICON_OPENSHELL_WORKSPACE` (default `default`), optional
 `DECEPTICON_OPENSHELL_IMAGE`, and the same RoE policy environment options as
 the Python host. An invalid or unavailable configured gateway stops startup.
-Public `web_search` and `web_fetch` use `decepticon-public-web:local` by default;
-set `DECEPTICON_PUBLIC_WEB_IMAGE` only when supplying a compatible web-only
-image. This setting is independent of `DECEPTICON_OPENSHELL_IMAGE`.
+Public `web_search` and `web_fetch` use `decepticon-public-web:local` for a
+direct server run. The released Compose stack sets
+`DECEPTICON_PUBLIC_WEB_IMAGE` to its versioned public-web image; this setting
+is independent of `DECEPTICON_OPENSHELL_IMAGE`. Set it to another image only
+when supplying a compatible web-only CLI.
 The web sandbox name and binding include that image reference. Rebuilding the
 mutable `:local` tag requires deleting existing `dcptw-*` sandboxes so
 the next request starts from the new image bytes.
