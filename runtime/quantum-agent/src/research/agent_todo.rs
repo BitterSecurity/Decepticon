@@ -800,6 +800,11 @@ mod tests {
             Some(workspace.path().to_str().unwrap()),
         )
         .await;
-        assert!(missing.contains("description: Field required"), "{missing}");
+        assert!(
+            missing.contains("Error invoking tool 'create_todo'")
+                && missing.contains("description")
+                && missing.to_lowercase().contains("required"),
+            "{missing}"
+        );
     }
 }

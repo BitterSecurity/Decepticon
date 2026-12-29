@@ -200,4 +200,18 @@ validly signed but source-divergent baseline. Migration now repeats the strict
 target equality check immediately after sealing, before its final independent
 `verify`. A write before sealing fails source equality; a write after sealing
 fails authenticated journal verification. Rust formatting and diff checks
-passed for this correction. The fresh exact-head hosted CI is pending.
+passed for this correction. A source-built helper on a disposable PostgreSQL
+16 target passed the focused nonempty Item spoof test and the full Python
+migration integration file (10/10). The first full run hit the cloud's root
+disk limit while creating many test databases; rerunning with the disposable
+database and temporary files on `/dev/shm` passed all ten tests. The test
+container and its data were removed afterward.
+
+The first hosted run on this branch's updated dependency pin passed Python
+and other jobs but failed eight Rust assertions: seven legacy tool error tests
+compared the old Python validation wording, and the WorkV1 pin fixture still
+contained the pre-upgrade manifest digest. The assertions now check the tool
+name, rejected field and validation meaning, and the fixture pin is recomputed
+from canonical manifest JSON. Exact-head hosted rerun is pending. Changing
+the WorkV1 pin still requires a separate old-Work resume qualification before
+the RC release.
