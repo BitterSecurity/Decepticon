@@ -466,6 +466,64 @@ class Proof:
         )
         print(f"v2 run catalog summary: {json.dumps(self.run_catalog_summary, sort_keys=True)}")
         sys.stdout.flush()
+        self.check(
+            "seed",
+            "ordinary v2 chat leaves one successful run and its retry counter",
+            len(runs) == 1
+            and statuses == {"success": 1}
+            and len(counters) == 1
+            and counters[0]["present_in_runs"],
+            self.run_catalog_summary,
+        )
+
+    def probe_source_preflight(self) -> None:
+        """Use the selected helper on the stopped source without touching a target."""
+        image = f"ghcr.io/bittersecurity/decepticon-quantum-agent:{self.args.tag}"
+        volume = f"{self.project}_langgraph_data"
+        done = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--pull=never",
+                "--network",
+                "none",
+                "--user",
+                "0:0",
+                "--mount",
+                f"type=volume,src={volume},dst=/source,readonly",
+                "--entrypoint",
+                "python_checkpoint_migrate",
+                image,
+                "preflight",
+                "/source",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        errors = [
+            line.removeprefix("python_checkpoint_migrate: ")
+            for line in done.stderr.splitlines()
+            if line.startswith("python_checkpoint_migrate: ")
+        ]
+        reason = errors[-1] if errors else f"helper exit {done.returncode}; no diagnostic"
+        reason = re.sub(
+            r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
+            "<uuid>",
+            reason,
+            flags=re.IGNORECASE,
+        )
+        reason = re.sub(r"unsupported key [^;)]+", "unsupported key <redacted>", reason)
+        reason = re.sub(r"/[^\s;,)]+", "<path>", reason)
+        reason = re.sub(r"[^\x20-\x7e]", "?", reason)[:240]
+        self.check(
+            "seed",
+            "selected helper preflights the stopped v2 chat",
+            done.returncode == 0,
+            reason,
+        )
 
     def start_stub(self) -> ThreadingHTTPServer:
         host = self.args.stub_host
@@ -998,6 +1056,7 @@ class Proof:
                 )
             self.source_sha256["before"] = self.source_hashes(self.project, "seed")
             self.catalog_source_runs()
+            self.probe_source_preflight()
             before["env"] = self.install.env
             self.snapshot()
             self.upgrade(before)

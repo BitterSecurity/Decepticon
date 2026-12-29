@@ -404,3 +404,33 @@ This synthetic proof does not establish that the installed v2.2.2 chat's
 actual checkpoint and run shapes migrate. The installed workflow must run
 against the exact candidate head and report that result. The test database is
 disposable; no operator data or existing PostgreSQL database was modified.
+
+## Hosted terminal-run candidate, 2026-12-30 KST
+
+The exact PR head `1b94b48dfed74d5e26496e0ed5bf79aeb149601d` passed
+[full CI](https://github.com/BitterSecurity/Decepticon/actions/runs/52622768966):
+38 successful jobs, one intentional duplicate security-scan skip, zero
+failures. The Rust job actually ran and passed the new disposable PostgreSQL
+terminal-run import and target-tamper verification test.
+
+Its separate [installed v2.2.2 run](https://github.com/BitterSecurity/Decepticon/actions/runs/52622768934)
+built all four candidate images and the launcher, then reported **62 passed,
+5 failed**. The source had one `success` run, one retry counter and no orphan
+counter, and the helper's seven source digests matched independent read-only
+hashes. The launcher still reported `Python checkpoint preflight failed before
+target creation` for the ordinary chat source; its safe generic error did not
+identify the helper's first unsupported shape. After explicit fresh start the
+old conversation was 404 on the candidate. Candidate-only work was 404 in
+both v2 rollback installations but remained readable on the original
+candidate project after in-place rollback. The v2 rollback-era conversation
+was 404 after that candidate re-entry. All seven original source files were
+preserved at the measured checkpoints. The local synthetic PostgreSQL result
+therefore does not qualify the installed migration.
+
+The next harness revision runs that same selected helper's read-only
+`preflight` directly on the stopped disposable v2 volume before the launcher
+asks for consent. It records a bounded, redacted first error while preserving
+the launcher's private operator-facing error and keeping the source mounted
+read-only with no network. It also requires the expected one successful run
+and matching retry counter so a fixture that stopped exercising this boundary
+cannot count as a passing upgrade. These checks still need a hosted result.
