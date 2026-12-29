@@ -99,9 +99,18 @@
       "info": {
         "supports_reasoning": true,
         "supports_xhigh_reasoning_effort": true,
-        "input_cost_per_token": 2.5e-06,
-        "output_cost_per_token": 1.5e-05,
-        "cache_read_input_token_cost": 2.5e-07
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1.2e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "input_cost_per_token_above_272k_tokens": 4e-06,
+        "output_cost_per_token_above_272k_tokens": 1.8e-05,
+        "cache_read_input_token_cost_above_272k_tokens": 4e-07,
+        "cache_creation_input_token_cost_above_272k_tokens": 5e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://developers.openai.com/api/docs/models/gpt-5.6-terra",
+        "pricing_checked_at": "2026-12-29"
       },
       "ui": {
         "id": "openai/gpt-5.6-terra",
@@ -132,9 +141,18 @@
       "info": {
         "supports_reasoning": true,
         "supports_xhigh_reasoning_effort": true,
-        "input_cost_per_token": 1e-06,
-        "output_cost_per_token": 6e-06,
-        "cache_read_input_token_cost": 1e-07
+        "input_cost_per_token": 2e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 2e-08,
+        "cache_creation_input_token_cost": 2.5e-07,
+        "input_cost_per_token_above_272k_tokens": 4e-07,
+        "output_cost_per_token_above_272k_tokens": 1.8e-06,
+        "cache_read_input_token_cost_above_272k_tokens": 4e-08,
+        "cache_creation_input_token_cost_above_272k_tokens": 5e-07,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://developers.openai.com/api/docs/models/gpt-5.6-luna",
+        "pricing_checked_at": "2026-12-29"
       },
       "ui": {
         "id": "openai/gpt-5.6-luna",
@@ -235,9 +253,9 @@
         "api_base": "https://api.minimax.io/v1"
       },
       "info": {
-        "input_cost_per_token": "3e-7",
+        "input_cost_per_token": 3e-07,
         "output_cost_per_token": 2.4e-06,
-        "cache_read_input_token_cost": "3e-8",
+        "cache_read_input_token_cost": 3e-08,
         "cache_creation_input_token_cost": 3.75e-07,
         "pricing_source": "https://github.com/BerriAI/litellm/blob/cfee0ffe4186e2ac36cfaee4c4e10f6c3daafd2f/model_prices_and_context_window.json",
         "pricing_checked_at": "2026-10-18"
@@ -339,7 +357,7 @@
       "info": {
         "input_cost_per_token": 4e-06,
         "output_cost_per_token": 2e-05,
-        "cache_read_input_token_cost": "2e-7",
+        "cache_read_input_token_cost": 2e-07,
         "cache_creation_input_token_cost": 5e-06,
         "pricing_source": "https://openrouter.ai/api/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -359,7 +377,7 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": "1e-7",
+        "cache_read_input_token_cost": 1e-07,
         "cache_creation_input_token_cost": 2.5e-06,
         "pricing_source": "https://openrouter.ai/api/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -379,7 +397,7 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": "1e-7",
+        "cache_read_input_token_cost": 1e-07,
         "cache_creation_input_token_cost": 2.5e-06,
         "input_cost_per_token_above_272k_tokens": 4e-06,
         "output_cost_per_token_above_272k_tokens": 1.5e-05,
@@ -551,7 +569,7 @@
         ]
       },
       "info": {
-        "cache_read_input_token_cost": "3e-7",
+        "cache_read_input_token_cost": 3e-07,
         "input_cost_per_token": 3e-06,
         "output_cost_per_token": 1.5e-05,
         "pricing_source": "https://platform.kimi.ai/docs/pricing/chat-k3",
@@ -742,11 +760,11 @@
         "api_base": "https://api.groq.com/openai/v1"
       },
       "info": {
-        "cache_read_input_token_cost": 3.75e-08,
-        "input_cost_per_token": 7.5e-08,
-        "output_cost_per_token": "3e-7",
-        "pricing_source": "https://github.com/BerriAI/litellm/blob/cfee0ffe4186e2ac36cfaee4c4e10f6c3daafd2f/model_prices_and_context_window.json",
-        "pricing_checked_at": "2026-10-18",
+        "cache_read_input_token_cost": 9e-08,
+        "input_cost_per_token": 1.7e-07,
+        "output_cost_per_token": 3.6e-07,
+        "pricing_source": "https://console.groq.com/docs/model/openai/gpt-oss-20b",
+        "pricing_checked_at": "2026-12-29",
         "mode": "chat",
         "supports_function_calling": true
       },
@@ -763,11 +781,11 @@
         "api_base": "https://api.groq.com/openai/v1"
       },
       "info": {
-        "cache_read_input_token_cost": 7.5e-08,
-        "input_cost_per_token": 1.5e-07,
-        "output_cost_per_token": "6e-7",
-        "pricing_source": "https://github.com/BerriAI/litellm/blob/cfee0ffe4186e2ac36cfaee4c4e10f6c3daafd2f/model_prices_and_context_window.json",
-        "pricing_checked_at": "2026-10-18",
+        "cache_read_input_token_cost": 1.7e-07,
+        "input_cost_per_token": 3.3e-07,
+        "output_cost_per_token": 7.1e-07,
+        "pricing_source": "https://console.groq.com/docs/model/openai/gpt-oss-120b",
+        "pricing_checked_at": "2026-12-29",
         "mode": "chat",
         "supports_function_calling": true
       },
@@ -824,8 +842,8 @@
         "api_base": "https://api.together.xyz/v1"
       },
       "info": {
-        "cache_read_input_token_cost": "6e-8",
-        "input_cost_per_token": "3e-7",
+        "cache_read_input_token_cost": 6e-08,
+        "input_cost_per_token": 3e-07,
         "output_cost_per_token": 1.2e-06,
         "pricing_source": "https://api.together.ai/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -845,11 +863,11 @@
         "api_base": "https://api.together.xyz/v1"
       },
       "info": {
-        "cache_read_input_token_cost": 2.6e-07,
-        "input_cost_per_token": 1.4e-06,
-        "output_cost_per_token": 4.4e-06,
-        "pricing_source": "https://api.together.ai/v1/models",
-        "pricing_checked_at": "2026-10-18",
+        "cache_read_input_token_cost": 2.34e-07,
+        "input_cost_per_token": 1.26e-06,
+        "output_cost_per_token": 3.96e-06,
+        "pricing_source": "https://docs.together.ai/docs/serverless/models",
+        "pricing_checked_at": "2026-12-29",
         "mode": "chat",
         "supports_function_calling": true
       },
@@ -866,7 +884,7 @@
         "api_base": "https://api.together.xyz/v1"
       },
       "info": {
-        "cache_read_input_token_cost": "3e-7",
+        "cache_read_input_token_cost": 3e-07,
         "input_cost_per_token": 3e-06,
         "output_cost_per_token": 1.5e-05,
         "pricing_source": "https://api.together.ai/v1/models",
@@ -887,9 +905,9 @@
         "api_base": "https://api.fireworks.ai/inference/v1"
       },
       "info": {
-        "cache_read_input_token_cost": "6e-9",
+        "cache_read_input_token_cost": 6e-09,
         "cache_read_input_token_cost_priority": 7.5e-09,
-        "input_cost_per_token": "3e-7",
+        "input_cost_per_token": 3e-07,
         "input_cost_per_token_priority": 3.75e-07,
         "output_cost_per_token": 1.2e-06,
         "output_cost_per_token_priority": 1.5e-06,
@@ -935,7 +953,7 @@
         "api_base": "https://api.fireworks.ai/inference/v1"
       },
       "info": {
-        "cache_read_input_token_cost": "7e-9",
+        "cache_read_input_token_cost": 7e-09,
         "cache_read_input_token_cost_priority": 8.75e-09,
         "input_cost_per_token": 2.2e-07,
         "input_cost_per_token_priority": 2.75e-07,
@@ -980,11 +998,11 @@
         "api_base": "https://api.deepinfra.com/v1/openai"
       },
       "info": {
-        "input_cost_per_token": 7.5e-08,
-        "output_cost_per_token": 2.5e-07,
-        "cache_read_input_token_cost": 1.5e-08,
-        "pricing_source": "https://api.deepinfra.com/models/list",
-        "pricing_checked_at": "2026-10-18",
+        "input_cost_per_token": 1.5e-07,
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 3e-08,
+        "pricing_source": "https://deepinfra.com/blog/glm-5-3-flash-deepinfra",
+        "pricing_checked_at": "2026-12-29",
         "mode": "chat",
         "supports_function_calling": true
       },
@@ -1001,7 +1019,7 @@
         "api_base": "https://api.deepinfra.com/v1/openai"
       },
       "info": {
-        "input_cost_per_token": "6e-8",
+        "input_cost_per_token": 6e-08,
         "output_cost_per_token": 1.8e-07,
         "cache_read_input_token_cost": 1.5e-08,
         "pricing_source": "https://api.deepinfra.com/models/list",
@@ -1022,7 +1040,7 @@
         "api_base": "https://api.sambanova.ai/v1"
       },
       "info": {
-        "input_cost_per_token": "6e-7",
+        "input_cost_per_token": 6e-07,
         "output_cost_per_token": 2.4e-06,
         "pricing_source": "https://cloud.sambanova.ai/plans/pricing",
         "pricing_checked_at": "2026-10-18",
@@ -1063,7 +1081,7 @@
         "api_base": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
       },
       "info": {
-        "cache_creation_input_token_cost": "2e-7",
+        "cache_creation_input_token_cost": 2e-07,
         "cache_read_input_token_cost": 1.6e-08,
         "input_cost_per_token": 1.5e-07,
         "output_cost_per_token": 4.7e-07,
@@ -1089,7 +1107,7 @@
         "output_cost_per_token": 1.28e-06,
         "input_cost_per_token_above_256k_tokens": 9.6e-07,
         "output_cost_per_token_above_256k_tokens": 3.84e-06,
-        "pricing_regular_input_cost_per_token": "4e-7",
+        "pricing_regular_input_cost_per_token": 4e-07,
         "pricing_regular_output_cost_per_token": 1.6e-06,
         "pricing_promotion": "International region 20% off; end date not published",
         "pricing_source": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
@@ -1110,7 +1128,7 @@
         "api_base": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
       },
       "info": {
-        "input_cost_per_token": "4e-7",
+        "input_cost_per_token": 4e-07,
         "output_cost_per_token": 1.2e-06,
         "pricing_source": "https://www.alibabacloud.com/help/en/model-studio/models",
         "pricing_checked_at": "2026-10-18",
@@ -1130,9 +1148,9 @@
         "api_base": "https://api.upstage.ai/v1"
       },
       "info": {
-        "input_cost_per_token": "3e-7",
+        "input_cost_per_token": 3e-07,
         "output_cost_per_token": 1.2e-06,
-        "cache_read_input_token_cost": "6e-8",
+        "cache_read_input_token_cost": 6e-08,
         "pricing_source": "https://www.upstage.ai/pricing/api",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1191,8 +1209,8 @@
         "api_base": "https://api.tokenfactory.nebius.com/v1"
       },
       "info": {
-        "input_cost_per_token": "2e-7",
-        "output_cost_per_token": "6e-7",
+        "input_cost_per_token": 2e-07,
+        "output_cost_per_token": 6e-07,
         "pricing_source": "https://tokenfactory.nebius.com/models/catalog/text2text/Qwen%2FQwen3-235B-A22B-Instruct-2507",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1212,8 +1230,8 @@
       },
       "info": {
         "input_cost_per_token": 1.5e-07,
-        "output_cost_per_token": "5e-7",
-        "cache_read_input_token_cost": "3e-8",
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 3e-08,
         "pricing_source": "https://novita.ai/pricing",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1233,8 +1251,8 @@
       },
       "info": {
         "input_cost_per_token": 1.5e-07,
-        "output_cost_per_token": "6e-7",
-        "cache_read_input_token_cost": "3e-9",
+        "output_cost_per_token": 6e-07,
+        "cache_read_input_token_cost": 3e-09,
         "pricing_source": "https://www.siliconflow.com/pricing",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1275,7 +1293,7 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": "2e-7",
+        "cache_read_input_token_cost": 2e-07,
         "cache_creation_input_token_cost": 2.5e-06,
         "pricing_source": "https://router.requesty.ai/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -1300,7 +1318,7 @@
       "info": {
         "input_cost_per_token": 5e-06,
         "output_cost_per_token": 2.5e-05,
-        "cache_read_input_token_cost": "5e-7",
+        "cache_read_input_token_cost": 5e-07,
         "cache_creation_input_token_cost": 6.25e-06,
         "pricing_source": "https://ai-gateway.vercel.sh/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -1328,7 +1346,7 @@
         "cache_read_input_token_cost": 2.5e-07,
         "input_cost_per_token_above_272k_tokens": 5e-06,
         "output_cost_per_token_above_272k_tokens": 2.25e-05,
-        "cache_read_input_token_cost_above_272k_tokens": "5e-7",
+        "cache_read_input_token_cost_above_272k_tokens": 5e-07,
         "pricing_source": "https://ai-gateway.vercel.sh/v1/models",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1376,7 +1394,7 @@
       "info": {
         "input_cost_per_token": 3e-06,
         "output_cost_per_token": 1.5e-05,
-        "cache_read_input_token_cost": "3e-7",
+        "cache_read_input_token_cost": 3e-07,
         "pricing_source": "https://ai-gateway.vercel.sh/v1/models",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1400,7 +1418,7 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": "2e-7",
+        "cache_read_input_token_cost": 2e-07,
         "cache_creation_input_token_cost": 2.5e-06,
         "pricing_source": "https://api.kilo.ai/api/gateway/models",
         "pricing_checked_at": "2026-10-18",
@@ -1425,7 +1443,7 @@
       "info": {
         "input_cost_per_token": 5e-06,
         "output_cost_per_token": 2.5e-05,
-        "cache_read_input_token_cost": "5e-7",
+        "cache_read_input_token_cost": 5e-07,
         "cache_creation_input_token_cost": 6.25e-06,
         "pricing_source": "https://api.kilo.ai/api/gateway/models",
         "pricing_checked_at": "2026-10-18",
@@ -1450,7 +1468,7 @@
       "info": {
         "input_cost_per_token": 1e-06,
         "output_cost_per_token": 5e-06,
-        "cache_read_input_token_cost": "1e-7",
+        "cache_read_input_token_cost": 1e-07,
         "cache_creation_input_token_cost": 1.25e-06,
         "pricing_source": "https://api.kilo.ai/api/gateway/models",
         "pricing_checked_at": "2026-10-18",
@@ -1524,7 +1542,7 @@
       "info": {
         "input_cost_per_token": 3e-06,
         "output_cost_per_token": 1.5e-05,
-        "cache_read_input_token_cost": "3e-7",
+        "cache_read_input_token_cost": 3e-07,
         "cache_creation_input_token_cost": 3.75e-06,
         "pricing_source": "https://api.kilo.ai/api/gateway/models",
         "pricing_checked_at": "2026-10-18",
@@ -1549,7 +1567,7 @@
       "info": {
         "input_cost_per_token": 3e-06,
         "output_cost_per_token": 1.5e-05,
-        "cache_read_input_token_cost": "3e-7",
+        "cache_read_input_token_cost": 3e-07,
         "pricing_source": "https://opencode.ai/v2/docs/console/models/",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1571,9 +1589,9 @@
         }
       },
       "info": {
-        "input_cost_per_token": "3e-7",
+        "input_cost_per_token": 3e-07,
         "output_cost_per_token": 1.2e-06,
-        "cache_read_input_token_cost": "6e-8",
+        "cache_read_input_token_cost": 6e-08,
         "pricing_source": "https://opencode.ai/v2/docs/console/models/",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1620,8 +1638,8 @@
       },
       "info": {
         "input_cost_per_token": 1.5e-07,
-        "output_cost_per_token": "5e-7",
-        "cache_read_input_token_cost": "3e-8",
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 3e-08,
         "pricing_source": "https://opencode.ai/v2/docs/console/models/",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -1811,7 +1829,7 @@
       },
       "ui": {
         "id": "kimi_code/k3",
-        "label": "Kimi K3 (plan context limit) \u00b7 Kimi Code",
+        "label": "Kimi K3 (plan context limit) · Kimi Code",
         "provider": "kimi_code",
         "reasoningEfforts": [
           "none",
@@ -1845,7 +1863,7 @@
       },
       "ui": {
         "id": "kimi_code/k3-256k",
-        "label": "Kimi K3 256K \u00b7 Kimi Code",
+        "label": "Kimi K3 256K · Kimi Code",
         "provider": "kimi_code",
         "reasoningEfforts": [
           "none",
@@ -1879,7 +1897,7 @@
       },
       "ui": {
         "id": "kimi_code/kimi-for-coding",
-        "label": "Kimi K2.8 Preview \u00b7 Kimi Code",
+        "label": "Kimi K2.8 Preview · Kimi Code",
         "provider": "kimi_code",
         "reasoningEfforts": [
           "none",
@@ -1910,7 +1928,7 @@
       },
       "ui": {
         "id": "kimi_code/kimi-for-coding-highspeed",
-        "label": "Kimi K2.7 Code Highspeed (Pro+) \u00b7 Kimi Code",
+        "label": "Kimi K2.7 Code Highspeed (Pro+) · Kimi Code",
         "provider": "kimi_code"
       }
     },
@@ -1935,7 +1953,7 @@
       },
       "ui": {
         "id": "minimax_plan/MiniMax-M3",
-        "label": "MiniMax M3 \u00b7 Token Plan",
+        "label": "MiniMax M3 · Token Plan",
         "provider": "minimax_plan"
       }
     },
@@ -1960,7 +1978,7 @@
       },
       "ui": {
         "id": "minimax_plan/MiniMax-M2.7",
-        "label": "MiniMax M2.7 \u00b7 Token Plan",
+        "label": "MiniMax M2.7 · Token Plan",
         "provider": "minimax_plan"
       }
     },
@@ -1976,7 +1994,7 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": "1e-7",
+        "cache_read_input_token_cost": 1e-07,
         "cache_creation_input_token_cost": 2.5e-06,
         "pricing_source": "https://ai-gateway.vercel.sh/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -2001,11 +2019,11 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": "1e-7",
+        "cache_read_input_token_cost": 1e-07,
         "cache_creation_input_token_cost": 2.5e-06,
         "input_cost_per_token_above_272k_tokens": 4e-06,
         "output_cost_per_token_above_272k_tokens": 1.5e-05,
-        "cache_read_input_token_cost_above_272k_tokens": "2e-7",
+        "cache_read_input_token_cost_above_272k_tokens": 2e-07,
         "pricing_source": "https://ai-gateway.vercel.sh/v1/models",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -2026,7 +2044,7 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": "2e-7",
+        "cache_read_input_token_cost": 2e-07,
         "cache_creation_input_token_cost": 2.5e-06,
         "pricing_source": "https://ai-gateway.vercel.sh/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -2145,9 +2163,9 @@
         }
       },
       "info": {
-        "input_cost_per_token": "6e-7",
+        "input_cost_per_token": 6e-07,
         "output_cost_per_token": 1.2e-06,
-        "cache_read_input_token_cost": "3e-8",
+        "cache_read_input_token_cost": 3e-08,
         "pricing_source": "https://api.synthetic.new/openai/v1/models",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -2170,8 +2188,8 @@
       },
       "info": {
         "input_cost_per_token": 1.5e-07,
-        "output_cost_per_token": "5e-7",
-        "cache_read_input_token_cost": "4e-8",
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 4e-08,
         "pricing_source": "https://api.synthetic.new/openai/v1/models",
         "pricing_checked_at": "2026-10-18",
         "mode": "chat",
@@ -2342,9 +2360,11 @@
       "info": {
         "input_cost_per_token": 2e-06,
         "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": 2e-07,
+        "cache_read_input_token_cost": 1e-07,
         "cache_creation_input_token_cost": 2.5e-06,
-        "supports_prompt_caching": true
+        "supports_prompt_caching": true,
+        "pricing_source": "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
+        "pricing_checked_at": "2026-12-29"
       },
       "ui": {
         "id": "anthropic/claude-sonnet-5-5",
@@ -2551,8 +2571,10 @@
         "output_cost_per_token_above_272k_tokens": 7.5e-06,
         "cache_read_input_token_cost_above_272k_tokens": 1e-07,
         "cache_creation_input_token_cost_above_272k_tokens": 2.5e-06,
-        "max_input_tokens": 1050000,
-        "max_output_tokens": 128000
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+        "pricing_checked_at": "2026-12-29"
       },
       "ui": {
         "id": "openai/gpt-6.1-terra",
@@ -2789,17 +2811,17 @@
         "model": "gemini/gemini-2.5-flash-lite"
       },
       "info": {
-        "cache_read_input_token_cost": "1e-8",
-        "cache_read_input_token_cost_batches": "1e-8",
-        "cache_read_input_token_cost_flex": "1e-8",
+        "cache_read_input_token_cost": 1e-08,
+        "cache_read_input_token_cost_batches": 1e-08,
+        "cache_read_input_token_cost_flex": 1e-08,
         "cache_read_input_token_cost_priority": 1.8e-08,
-        "input_cost_per_token": "1e-7",
-        "output_cost_per_token": "4e-7",
-        "input_cost_per_token_batches": "5e-8",
-        "input_cost_per_token_flex": "5e-8",
+        "input_cost_per_token": 1e-07,
+        "output_cost_per_token": 4e-07,
+        "input_cost_per_token_batches": 5e-08,
+        "input_cost_per_token_flex": 5e-08,
         "input_cost_per_token_priority": 1.8e-07,
-        "output_cost_per_token_batches": "2e-7",
-        "output_cost_per_token_flex": "2e-7",
+        "output_cost_per_token_batches": 2e-07,
+        "output_cost_per_token_flex": 2e-07,
         "output_cost_per_token_priority": 7.2e-07,
         "pricing_source": "https://ai.google.dev/gemini-api/docs/pricing",
         "pricing_checked_at": "2026-10-18"
@@ -3003,7 +3025,7 @@
       "info": {
         "input_cost_per_token": 5e-06,
         "output_cost_per_token": 2.5e-05,
-        "cache_read_input_token_cost": "5e-7",
+        "cache_read_input_token_cost": 5e-07,
         "cache_creation_input_token_cost": 6.25e-06,
         "pricing_source": "https://openrouter.ai/anthropic/claude-opus-4.8",
         "pricing_checked_at": "2026-10-18"
@@ -3020,7 +3042,7 @@
       "info": {
         "input_cost_per_token": 5e-06,
         "output_cost_per_token": 2.5e-05,
-        "cache_read_input_token_cost": "5e-7",
+        "cache_read_input_token_cost": 5e-07,
         "cache_creation_input_token_cost": 6.25e-06,
         "pricing_source": "https://openrouter.ai/anthropic/claude-opus-4.7",
         "pricing_checked_at": "2026-10-18"
@@ -3192,7 +3214,7 @@
       "info": {
         "input_cost_per_token": 1e-06,
         "output_cost_per_token": 5e-06,
-        "cache_read_input_token_cost": "1e-7",
+        "cache_read_input_token_cost": 1e-07,
         "cache_creation_input_token_cost": 1.25e-06,
         "pricing_source": "https://ai-gateway.vercel.sh/v1/models",
         "pricing_checked_at": "2026-10-18",
@@ -3765,20 +3787,16 @@
         "supports_reasoning": true,
         "max_input_tokens": 1048576,
         "max_output_tokens": 1048576,
-        "input_cost_per_token": 2e-06,
-        "output_cost_per_token": 1e-05,
-        "cache_read_input_token_cost": 1e-07,
+        "input_cost_per_token": 4e-06,
+        "output_cost_per_token": 2e-05,
+        "cache_read_input_token_cost": 2e-07,
         "pricing_source": "https://ai.google.dev/gemini-api/docs/pricing",
-        "pricing_checked_at": "2026-10-18",
-        "pricing_valid_until": "2026-11-30",
-        "pricing_next_effective_at": "2026-12-01",
-        "pricing_next_input_cost_per_token": 4e-06,
-        "pricing_next_output_cost_per_token": 2e-05,
-        "pricing_next_cache_read_input_token_cost": 2e-07
+        "pricing_checked_at": "2026-12-29",
+        "pricing_note": "Deprecated 2026-12-15; legacy alias routes to Gemini 4 Carbon. Prefer gemini/gemini-4-carbon."
       },
       "ui": {
         "id": "gemini/gemini-4-argon",
-        "label": "Gemini 4 Argon",
+        "label": "Gemini 4 Argon (legacy)",
         "provider": "google"
       }
     },
@@ -3789,20 +3807,17 @@
       },
       "info": {
         "supports_function_calling": true,
-        "max_input_tokens": 1000000,
-        "input_cost_per_token": 6.8e-07,
-        "output_cost_per_token": 2.09e-06,
+        "max_input_tokens": 1048576,
+        "input_cost_per_token": 7e-07,
+        "output_cost_per_token": 2.1e-06,
         "cache_read_input_token_cost": 7e-08,
-        "pricing_source": "https://docs.mistral.ai/models/mistral-large-4-0",
-        "pricing_checked_at": "2026-10-18",
-        "pricing_promotion": "50% public-preview sale; provider has not published an end date",
-        "pricing_regular_input_cost_per_token": 1.36e-06,
-        "pricing_regular_output_cost_per_token": 4.18e-06,
-        "pricing_regular_cache_read_input_token_cost": 1.4e-07
+        "pricing_source": "https://docs.mistral.ai/inference/pricing",
+        "pricing_checked_at": "2026-12-29",
+        "max_output_tokens": 262144
       },
       "ui": {
         "id": "mistral/mistral-large-4",
-        "label": "Mistral Large 4 (Preview)",
+        "label": "Mistral Large 4",
         "provider": "mistral"
       }
     },
@@ -3868,6 +3883,350 @@
         "id": "anthropic/claude-opus-4-5",
         "label": "Claude Opus 4.5",
         "provider": "anthropic"
+      }
+    },
+    {
+      "id": "gemini/gemini-4-carbon",
+      "params": {
+        "model": "gemini/gemini-4-carbon",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k",
+          "thinking_budget",
+          "candidate_count"
+        ]
+      },
+      "info": {
+        "supports_function_calling": true,
+        "supports_reasoning": true,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "input_cost_per_token": 4e-06,
+        "output_cost_per_token": 2e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "pricing_source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "pricing_checked_at": "2026-12-29"
+      },
+      "ui": {
+        "id": "gemini/gemini-4-carbon",
+        "label": "Gemini 4 Carbon",
+        "provider": "google"
+      }
+    },
+    {
+      "id": "openai/gpt-6.2-sol",
+      "params": {
+        "model": "openai/gpt-6.2-sol",
+        "allowed_openai_params": [
+          "reasoning_effort",
+          "tool_choice"
+        ],
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_logprobs",
+          "logprobs"
+        ]
+      },
+      "info": {
+        "mode": "responses",
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 9.999999999999999e-06,
+        "cache_read_input_token_cost": 1e-07,
+        "cache_creation_input_token_cost": 2.4999999999999998e-06,
+        "input_cost_per_token_above_272k_tokens": 4e-06,
+        "output_cost_per_token_above_272k_tokens": 1.4999999999999999e-05,
+        "cache_read_input_token_cost_above_272k_tokens": 2e-07,
+        "cache_creation_input_token_cost_above_272k_tokens": 4.9999999999999996e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+        "pricing_checked_at": "2026-12-29"
+      },
+      "ui": {
+        "id": "openai/gpt-6.2-sol",
+        "label": "GPT-6.2 Sol",
+        "provider": "openai",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    },
+    {
+      "id": "openai/gpt-6.2-astra",
+      "params": {
+        "model": "openai/gpt-6.2-astra",
+        "allowed_openai_params": [
+          "reasoning_effort",
+          "tool_choice"
+        ],
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_logprobs",
+          "logprobs"
+        ]
+      },
+      "info": {
+        "mode": "responses",
+        "input_cost_per_token": 8e-06,
+        "output_cost_per_token": 3.9999999999999996e-05,
+        "cache_read_input_token_cost": 4e-07,
+        "cache_creation_input_token_cost": 9.999999999999999e-06,
+        "input_cost_per_token_above_272k_tokens": 1.6e-05,
+        "output_cost_per_token_above_272k_tokens": 5.9999999999999995e-05,
+        "cache_read_input_token_cost_above_272k_tokens": 8e-07,
+        "cache_creation_input_token_cost_above_272k_tokens": 1.9999999999999998e-05,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+        "pricing_checked_at": "2026-12-29"
+      },
+      "ui": {
+        "id": "openai/gpt-6.2-astra",
+        "label": "GPT-6.2 Astra",
+        "provider": "openai",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    },
+    {
+      "id": "openai/gpt-6.3-astra",
+      "params": {
+        "model": "openai/gpt-6.3-astra",
+        "allowed_openai_params": [
+          "reasoning_effort",
+          "tool_choice"
+        ],
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_logprobs",
+          "logprobs"
+        ]
+      },
+      "info": {
+        "mode": "responses",
+        "input_cost_per_token": 8e-06,
+        "output_cost_per_token": 3.9999999999999996e-05,
+        "cache_read_input_token_cost": 4e-07,
+        "cache_creation_input_token_cost": 9.999999999999999e-06,
+        "input_cost_per_token_above_272k_tokens": 1.6e-05,
+        "output_cost_per_token_above_272k_tokens": 5.9999999999999995e-05,
+        "cache_read_input_token_cost_above_272k_tokens": 8e-07,
+        "cache_creation_input_token_cost_above_272k_tokens": 1.9999999999999998e-05,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+        "pricing_checked_at": "2026-12-29"
+      },
+      "ui": {
+        "id": "openai/gpt-6.3-astra",
+        "label": "GPT-6.3 Astra",
+        "provider": "openai",
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    },
+    {
+      "id": "anthropic/claude-opus-5-6",
+      "params": {
+        "model": "anthropic/claude-opus-5-6",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k"
+        ]
+      },
+      "info": {
+        "input_cost_per_token": 4e-06,
+        "output_cost_per_token": 1.9999999999999998e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 4.9999999999999996e-06,
+        "supports_prompt_caching": true,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://platform.claude.com/docs/en/models/opus-5-6/overview",
+        "pricing_checked_at": "2026-12-29",
+        "pricing_note": "Adaptive thinking always on; provider migration and data-retention requirements apply."
+      },
+      "ui": {
+        "id": "anthropic/claude-opus-5-6",
+        "label": "Claude Opus 5.6",
+        "provider": "anthropic"
+      }
+    },
+    {
+      "id": "anthropic/claude-sonnet-5-6",
+      "params": {
+        "model": "anthropic/claude-sonnet-5-6",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k"
+        ]
+      },
+      "info": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 9.999999999999999e-06,
+        "cache_read_input_token_cost": 1e-07,
+        "cache_creation_input_token_cost": 2.4999999999999998e-06,
+        "supports_prompt_caching": true,
+        "pricing_source": "https://platform.claude.com/docs/en/models/sonnet-5-6/overview",
+        "pricing_checked_at": "2026-12-29",
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "pricing_note": "Adaptive thinking always on; provider migration and data-retention requirements apply."
+      },
+      "ui": {
+        "id": "anthropic/claude-sonnet-5-6",
+        "label": "Claude Sonnet 5.6",
+        "provider": "anthropic"
+      }
+    },
+    {
+      "id": "gemini/gemini-4-neon",
+      "params": {
+        "model": "gemini/gemini-4-neon",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k",
+          "thinking_budget",
+          "candidate_count"
+        ]
+      },
+      "info": {
+        "supports_function_calling": true,
+        "supports_reasoning": true,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.4999999999999999e-05,
+        "cache_read_input_token_cost": 1.5e-07,
+        "pricing_source": "https://aistudio.google.com/docs/pricing#gemini-4-neon",
+        "pricing_checked_at": "2026-12-29"
+      },
+      "ui": {
+        "id": "gemini/gemini-4-neon",
+        "label": "Gemini 4 Neon",
+        "provider": "google"
+      }
+    },
+    {
+      "id": "gemini/gemini-helium",
+      "params": {
+        "model": "gemini/gemini-helium",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k",
+          "thinking_budget",
+          "candidate_count"
+        ]
+      },
+      "info": {
+        "supports_function_calling": true,
+        "supports_reasoning": true,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.499999999999999e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "pricing_source": "https://aistudio.google.com/docs/pricing#gemini-helium",
+        "pricing_checked_at": "2026-12-29"
+      },
+      "ui": {
+        "id": "gemini/gemini-helium",
+        "label": "Gemini Helium",
+        "provider": "google"
+      }
+    },
+    {
+      "id": "anthropic/claude-fable-5-2",
+      "params": {
+        "model": "anthropic/claude-fable-5-2",
+        "additional_drop_params": [
+          "temperature",
+          "top_p",
+          "top_k"
+        ]
+      },
+      "info": {
+        "input_cost_per_token": 8e-06,
+        "output_cost_per_token": 4e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 1e-05,
+        "supports_prompt_caching": true,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "pricing_source": "https://platform.claude.com/docs/en/models/fable-5-2/overview",
+        "pricing_checked_at": "2026-12-29",
+        "pricing_note": "Provider requires 30-day data retention except expressly authorized accounts; adaptive thinking only."
+      },
+      "ui": {
+        "id": "anthropic/claude-fable-5-2",
+        "label": "Claude Fable 5.2",
+        "provider": "anthropic"
+      }
+    },
+    {
+      "id": "mistral/mistral-5-flash",
+      "params": {
+        "model": "mistral/mistral-5-flash"
+      },
+      "info": {
+        "supports_function_calling": true,
+        "max_input_tokens": 1048576,
+        "input_cost_per_token": 2.0999999999999997e-07,
+        "output_cost_per_token": 6e-07,
+        "cache_read_input_token_cost": 2.5e-08,
+        "pricing_source": "https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview",
+        "pricing_checked_at": "2026-12-29",
+        "max_output_tokens": 256000,
+        "pricing_status": "public_preview"
+      },
+      "ui": {
+        "id": "mistral/mistral-5-flash",
+        "label": "Mistral 5 Flash (Preview)",
+        "provider": "mistral"
+      }
+    },
+    {
+      "id": "mistral/mistral-5-nano",
+      "params": {
+        "model": "mistral/mistral-5-nano"
+      },
+      "info": {
+        "supports_function_calling": true,
+        "max_input_tokens": 1048576,
+        "input_cost_per_token": 1.0499999999999999e-07,
+        "output_cost_per_token": 3e-07,
+        "cache_read_input_token_cost": 1.25e-08,
+        "pricing_source": "https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview",
+        "pricing_checked_at": "2026-12-29",
+        "max_output_tokens": 256000,
+        "pricing_status": "public_preview"
+      },
+      "ui": {
+        "id": "mistral/mistral-5-nano",
+        "label": "Mistral 5 Nano (Preview)",
+        "provider": "mistral"
       }
     }
   ]

@@ -258,7 +258,10 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "anthropic/claude-sonnet-4-6",
     "anthropic/claude-haiku-5-5",
     "anthropic/claude-opus-4-6",
-    "anthropic/claude-opus-4-5"
+    "anthropic/claude-opus-4-5",
+    "anthropic/claude-opus-5-6",
+    "anthropic/claude-sonnet-5-6",
+    "anthropic/claude-fable-5-2"
   ],
   "Shared catalog / bedrock": [
     "bedrock/anthropic.claude-opus-4-7",
@@ -272,11 +275,17 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "openai/gpt-5.3-codex",
     "openai/mimo-vl",
     "openai/mimo-rl",
-    "openai/mimo-7b"
+    "openai/mimo-7b",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.2-astra",
+    "openai/gpt-6.3-astra"
   ],
   "Shared catalog / gemini": [
     "gemini/gemini-3.1-flash-lite",
-    "gemini/gemini-4-argon"
+    "gemini/gemini-4-argon",
+    "gemini/gemini-4-carbon",
+    "gemini/gemini-4-neon",
+    "gemini/gemini-helium"
   ],
   "Shared catalog / cerebras": [
     "cerebras/llama3.1-8b"
@@ -355,7 +364,9 @@ export const CURRENT_PROD_MODELS: Record<string, string[]> = {
     "openrouter/z-ai/glm-5-turbo"
   ],
   "Shared catalog / mistral": [
-    "mistral/mistral-large-4"
+    "mistral/mistral-large-4",
+    "mistral/mistral-5-flash",
+    "mistral/mistral-5-nano"
   ],
   "Shared catalog / moonshot": [
     "moonshot/kimi-k2.7-code-highspeed"

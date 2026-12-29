@@ -3,6 +3,9 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "anthropic/claude-fable-5-1": [
     "ANTHROPIC_API_KEY"
   ],
+  "anthropic/claude-fable-5-2": [
+    "ANTHROPIC_API_KEY"
+  ],
   "anthropic/claude-haiku-4-5": [
     "ANTHROPIC_API_KEY"
   ],
@@ -27,6 +30,9 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "anthropic/claude-opus-5-5": [
     "ANTHROPIC_API_KEY"
   ],
+  "anthropic/claude-opus-5-6": [
+    "ANTHROPIC_API_KEY"
+  ],
   "anthropic/claude-sonnet-4-6": [
     "ANTHROPIC_API_KEY"
   ],
@@ -34,6 +40,9 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
     "ANTHROPIC_API_KEY"
   ],
   "anthropic/claude-sonnet-5-5": [
+    "ANTHROPIC_API_KEY"
+  ],
+  "anthropic/claude-sonnet-5-6": [
     "ANTHROPIC_API_KEY"
   ],
   "auth/claude-haiku-4-5": [],
@@ -162,7 +171,16 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
   "gemini/gemini-4-argon": [
     "GEMINI_API_KEY"
   ],
+  "gemini/gemini-4-carbon": [
+    "GEMINI_API_KEY"
+  ],
+  "gemini/gemini-4-neon": [
+    "GEMINI_API_KEY"
+  ],
   "gemini/gemini-embedding-001": [
+    "GEMINI_API_KEY"
+  ],
+  "gemini/gemini-helium": [
     "GEMINI_API_KEY"
   ],
   "groq/openai/gpt-oss-120b": [
@@ -244,6 +262,12 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
     "MINIMAX_API_KEY"
   ],
   "mistral/codestral-latest": [
+    "MISTRAL_API_KEY"
+  ],
+  "mistral/mistral-5-flash": [
+    "MISTRAL_API_KEY"
+  ],
+  "mistral/mistral-5-nano": [
     "MISTRAL_API_KEY"
   ],
   "mistral/mistral-large-2512": [
@@ -358,6 +382,15 @@ export const CONFIGURED_MODEL_ROUTES: Record<string, readonly string[]> = {
     "OPENAI_API_KEY"
   ],
   "openai/gpt-6.1-terra": [
+    "OPENAI_API_KEY"
+  ],
+  "openai/gpt-6.2-astra": [
+    "OPENAI_API_KEY"
+  ],
+  "openai/gpt-6.2-sol": [
+    "OPENAI_API_KEY"
+  ],
+  "openai/gpt-6.3-astra": [
     "OPENAI_API_KEY"
   ],
   "openai/mimo-7b": [

@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 from typing import Literal
@@ -144,6 +145,15 @@ class PublicModel(Document):
             all(isinstance(v, (str, int, float, bool)) for v in self.info.values()),
             "Invalid capability value",
         )
+        for name, value in self.info.items():
+            if "cost" in name:
+                require(
+                    isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and math.isfinite(value)
+                    and value >= 0,
+                    f"Invalid numeric token cost: {self.id} {name}",
+                )
         base = self.params.get("api_base")
         require(
             base is None

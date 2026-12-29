@@ -5,11 +5,9 @@ model identity, LiteLLM upstream routing, public capabilities/cost metadata and
 optional picker labels/reasoning choices. Add a public model here once. Never
 copy a SaaS model inventory into a product runtime by hand.
 
-The reviewed 2026-10-18 SaaS main refresh contains 202 public records, including
-context-tier rates and their existing source/check-date metadata. It preserves
-explicit product overrides; it does not independently re-audit provider prices
-or publish a package. New metadata fields require local generator review before
-consumers accept the data.
+The 2026-12-29 review contains 220 public records. Provider-specific route and
+price overrides remain explicit. See the dated verification document for the
+sources and measured scope. New metadata fields require local generator review.
 
 Run `uv run model-catalog/generate.py`, then
 `uv run model-catalog/generate.py --check` and
@@ -21,8 +19,8 @@ baseline, and is not a fresh claim about provider availability or current prices
 `overlay.json` holds local credential references, legacy/private local routes,
 settings, provider admission and compatibility patches. It generates:
 
-- `config/litellm.yaml`, retaining baseline routes/settings and now containing 92 routes;
-- `config/litellm_prod_catalog.json`, now containing 136 optional routes,
+- `config/litellm.yaml`, retaining baseline routes/settings;
+- `config/litellm_prod_catalog.json`, containing credential-gated optional routes,
   still enabled by `current_model_routes` only when required credentials exist;
 - the CLI's `currentProdModels.ts` catalog, retaining legacy groups/aliases.
 
@@ -50,6 +48,15 @@ Subscription availability is explicitly separate from public API availability.
 The two LiteLLM instances remain separate: local OSS proxy and SaaS Cloud Run proxy.
 Merging a catalog update does not publish a package or deploy a proxy. An update
 requires normal PR review and each product's established release process.
+
+LiteLLM's proxy fetches its latest cost map at startup, but these explicit OSS
+routes and metadata are a reviewed snapshot. The daily/manual Shared model catalog
+workflow fetches an immutable upstream map revision and opens a review PR only
+when a directly matched route or candidate inventory changes. Its upstream
+review report is not a runtime input. Reseller routes are not matched to a
+different provider's price, and neither new routes nor billing overrides are
+automatically admitted. Review provider docs, lifecycle, proxy compatibility,
+generated routes and exact-head CI before merging a proposed update.
 
 Tests execute the actual generator CLI with synthetic records in temporary trees:
 one admitted-provider addition flows to routes (and SaaS picker), a new provider

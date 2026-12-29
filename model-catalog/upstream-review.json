@@ -1,0 +1,1528 @@
+{
+  "schema_version": 1,
+  "policy": "Review only: upstream data never changes routing or billing automatically.",
+  "catalog_count": 220,
+  "mapped_count": 102,
+  "records": {
+    "anthropic/claude-opus-5": {
+      "upstream_key": "claude-opus-5",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 2.5e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "cache_creation_input_token_cost": 6.25e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-sonnet-5": {
+      "upstream_key": "claude-sonnet-5",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-5.4-mini": {
+      "upstream_key": "gpt-5.4-mini",
+      "fields": {
+        "input_cost_per_token": 7.5e-07,
+        "output_cost_per_token": 4.5e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "max_input_tokens": 272000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-5.6-sol": {
+      "upstream_key": "gpt-5.6-sol",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 3e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "cache_creation_input_token_cost": 6.25e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-5.6-terra": {
+      "upstream_key": "gpt-5.6-terra",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1.2e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-5.6-luna": {
+      "upstream_key": "gpt-5.6-luna",
+      "fields": {
+        "input_cost_per_token": 2e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 2e-08,
+        "cache_creation_input_token_cost": 2.5e-07,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-3.7-flash": {
+      "upstream_key": "gemini/gemini-3.7-flash",
+      "fields": {
+        "input_cost_per_token": 7.5e-07,
+        "output_cost_per_token": 3.75e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-3.6-flash": {
+      "upstream_key": "gemini/gemini-3.6-flash",
+      "fields": {
+        "input_cost_per_token": 7.5e-07,
+        "output_cost_per_token": 3.75e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-3.5-flash-lite": {
+      "upstream_key": "gemini/gemini-3.5-flash-lite",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 2.5e-06,
+        "cache_read_input_token_cost": 3e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      }
+    },
+    "minimax/MiniMax-M2.5": {
+      "upstream_key": "minimax/MiniMax-M2.5",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 3e-08,
+        "cache_creation_input_token_cost": 3.75e-07,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 8192,
+        "mode": "chat"
+      }
+    },
+    "minimax/MiniMax-M2.5-lightning": {
+      "upstream_key": "minimax/MiniMax-M2.5-lightning",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 2.4e-06,
+        "cache_read_input_token_cost": 3e-08,
+        "cache_creation_input_token_cost": 3.75e-07,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 8192,
+        "mode": "chat"
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "upstream_key": "deepseek/deepseek-flash",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 6e-09,
+        "cache_creation_input_token_cost": 0.0,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 393216,
+        "mode": "chat"
+      }
+    },
+    "xai/grok-4.5": {
+      "upstream_key": "xai/grok-4.5",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 6e-06,
+        "cache_read_input_token_cost": 3e-07,
+        "max_input_tokens": 500000,
+        "max_output_tokens": 500000,
+        "mode": "chat"
+      }
+    },
+    "mistral/mistral-medium-3-5": {
+      "upstream_key": "mistral/mistral-medium-3-5",
+      "fields": {
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.5e-06,
+        "cache_read_input_token_cost": 1.5e-07,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 262144,
+        "mode": "chat",
+        "deprecation_date": "2027-04-30"
+      }
+    },
+    "mistral/mistral-large-2512": {
+      "upstream_key": "mistral/mistral-large-2512",
+      "fields": {
+        "input_cost_per_token": 5e-07,
+        "output_cost_per_token": 1.5e-06,
+        "cache_read_input_token_cost": 5e-08,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 262144,
+        "mode": "chat",
+        "deprecation_date": "2027-04-30"
+      }
+    },
+    "mistral/mistral-small-2603": {
+      "upstream_key": "mistral/mistral-small-2603",
+      "fields": {
+        "input_cost_per_token": 1.5e-07,
+        "output_cost_per_token": 6e-07,
+        "cache_read_input_token_cost": 1.5e-08,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 262144,
+        "mode": "chat"
+      }
+    },
+    "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b": {
+      "upstream_key": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+      "fields": {
+        "max_output_tokens": 32768,
+        "mode": "chat"
+      }
+    },
+    "nvidia_nim/nvidia/nemotron-3-super-120b-a12b": {
+      "upstream_key": "nvidia_nim/nvidia/nemotron-3-super-120b-a12b",
+      "fields": {
+        "mode": "chat"
+      }
+    },
+    "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "upstream_key": "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "fields": {
+        "max_output_tokens": 32768,
+        "mode": "chat"
+      }
+    },
+    "moonshot/kimi-k3": {
+      "upstream_key": "moonshot/kimi-k3",
+      "fields": {
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 3e-07,
+        "cache_creation_input_token_cost": 3e-06,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "moonshot/kimi-k2.7-code": {
+      "upstream_key": "moonshot/kimi-k2.7-code",
+      "fields": {
+        "input_cost_per_token": 9.5e-07,
+        "output_cost_per_token": 4e-06,
+        "cache_read_input_token_cost": 1.9e-07,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 262144,
+        "mode": "chat"
+      }
+    },
+    "moonshot/kimi-k2.6": {
+      "upstream_key": "moonshot/kimi-k2.6",
+      "fields": {
+        "input_cost_per_token": 9.5e-07,
+        "output_cost_per_token": 4e-06,
+        "cache_read_input_token_cost": 1.6e-07,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 262144,
+        "mode": "chat"
+      }
+    },
+    "zai/glm-5.3": {
+      "upstream_key": "zai/glm-5.3",
+      "fields": {
+        "input_cost_per_token": 1.4e-06,
+        "output_cost_per_token": 4.4e-06,
+        "cache_read_input_token_cost": 2.6e-07,
+        "cache_creation_input_token_cost": 0,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "zai/glm-5.3-flash": {
+      "upstream_key": "zai/glm-5.3-flash",
+      "fields": {
+        "input_cost_per_token": 1.5e-07,
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 3e-08,
+        "cache_creation_input_token_cost": 0,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "zai/glm-5.2": {
+      "upstream_key": "zai/glm-5.2",
+      "fields": {
+        "input_cost_per_token": 1.4e-06,
+        "output_cost_per_token": 4.4e-06,
+        "cache_read_input_token_cost": 2.6e-07,
+        "cache_creation_input_token_cost": 0,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "groq/openai/gpt-oss-20b": {
+      "upstream_key": "groq/openai/gpt-oss-20b",
+      "fields": {
+        "input_cost_per_token": 1.7e-07,
+        "output_cost_per_token": 3.6e-07,
+        "cache_read_input_token_cost": 9e-08,
+        "max_input_tokens": 131072,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      }
+    },
+    "groq/openai/gpt-oss-120b": {
+      "upstream_key": "groq/openai/gpt-oss-120b",
+      "fields": {
+        "input_cost_per_token": 3.3e-07,
+        "output_cost_per_token": 7.1e-07,
+        "cache_read_input_token_cost": 1.65e-07,
+        "max_input_tokens": 131072,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "cache_read_input_token_cost": {
+          "catalog": 1.7e-07,
+          "upstream": 1.65e-07
+        }
+      }
+    },
+    "cerebras/qwen-3.8-27b": {
+      "upstream_key": "cerebras/qwen-3.8-27b",
+      "fields": {
+        "input_cost_per_token": 9.9e-07,
+        "output_cost_per_token": 1.49e-06,
+        "max_input_tokens": 65536,
+        "max_output_tokens": 32768,
+        "mode": "chat"
+      }
+    },
+    "cerebras/gpt-oss-120b": {
+      "upstream_key": "cerebras/gpt-oss-120b",
+      "fields": {
+        "input_cost_per_token": 3.5e-07,
+        "output_cost_per_token": 7.5e-07,
+        "max_input_tokens": 131072,
+        "max_output_tokens": 32768,
+        "mode": "chat"
+      }
+    },
+    "together_ai/MiniMaxAI/MiniMax-M3": {
+      "upstream_key": "together_ai/MiniMaxAI/MiniMax-M3",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 6e-08,
+        "max_input_tokens": 524288,
+        "max_output_tokens": 524288,
+        "mode": "chat",
+        "deprecation_date": "2026-11-07"
+      }
+    },
+    "together_ai/zai-org/GLM-5.3": {
+      "upstream_key": "together_ai/zai-org/GLM-5.3",
+      "fields": {
+        "input_cost_per_token": 1.26e-06,
+        "output_cost_per_token": 3.96e-06,
+        "cache_read_input_token_cost": 2.34e-07,
+        "max_input_tokens": 1048575,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "together_ai/moonshotai/Kimi-K3": {
+      "upstream_key": "together_ai/moonshotai/Kimi-K3",
+      "fields": {
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 3e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash": {
+      "upstream_key": "fireworks_ai/accounts/fireworks/models/deepseek-v4p1-flash",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 6e-09,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 393216,
+        "mode": "chat"
+      }
+    },
+    "fireworks_ai/accounts/fireworks/models/glm-5p3": {
+      "upstream_key": "fireworks_ai/accounts/fireworks/models/glm-5p3",
+      "fields": {
+        "input_cost_per_token": 1.4e-06,
+        "output_cost_per_token": 4.4e-06,
+        "cache_read_input_token_cost": 2.6e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "fireworks_ai/accounts/fireworks/models/deepseek-v4-flash-0731": {
+      "upstream_key": "fireworks_ai/accounts/fireworks/models/deepseek-v4-flash-0731",
+      "fields": {
+        "input_cost_per_token": 2.2e-07,
+        "output_cost_per_token": 6.6e-07,
+        "cache_read_input_token_cost": 7e-09,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "mode": "chat",
+        "deprecation_date": "2026-09-25"
+      }
+    },
+    "deepinfra/deepseek-ai/DeepSeek-V4.1-Flash": {
+      "upstream_key": "deepinfra/deepseek-ai/DeepSeek-V4.1-Flash",
+      "fields": {
+        "input_cost_per_token": 1.4e-07,
+        "output_cost_per_token": 4.2e-07,
+        "cache_read_input_token_cost": 4.2e-09,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "mode": "chat"
+      }
+    },
+    "deepinfra/zai-org/GLM-5.3-Flash": {
+      "upstream_key": "deepinfra/zai-org/GLM-5.3-Flash",
+      "fields": {
+        "input_cost_per_token": 1.5e-07,
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 3e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "deepinfra/deepseek-ai/DeepSeek-V4-Flash-0731": {
+      "upstream_key": "deepinfra/deepseek-ai/DeepSeek-V4-Flash-0731",
+      "fields": {
+        "input_cost_per_token": 6e-08,
+        "output_cost_per_token": 1.8e-07,
+        "cache_read_input_token_cost": 1.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "sambanova/MiniMax-M2.7": {
+      "upstream_key": "sambanova/MiniMax-M2.7",
+      "fields": {
+        "input_cost_per_token": 6e-07,
+        "output_cost_per_token": 2.4e-06,
+        "max_input_tokens": 196608,
+        "max_output_tokens": 131072,
+        "mode": "chat"
+      }
+    },
+    "dashscope/qwen3.8-max": {
+      "upstream_key": "dashscope/qwen3.8-max",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 6e-06,
+        "cache_read_input_token_cost": 2.5e-07,
+        "max_input_tokens": 991808,
+        "max_output_tokens": 131072,
+        "mode": "chat"
+      }
+    },
+    "dashscope/qwen3.8-flash": {
+      "upstream_key": "dashscope/qwen3.8-flash",
+      "fields": {
+        "input_cost_per_token": 1.5e-07,
+        "output_cost_per_token": 4.7e-07,
+        "cache_read_input_token_cost": 1.6e-08,
+        "cache_creation_input_token_cost": 2e-07,
+        "max_input_tokens": 991808,
+        "max_output_tokens": 131072,
+        "mode": "chat"
+      }
+    },
+    "dashscope/qwen3.7-plus": {
+      "upstream_key": "dashscope/qwen3.7-plus",
+      "fields": {
+        "max_input_tokens": 991808,
+        "max_output_tokens": 131072,
+        "mode": "chat"
+      }
+    },
+    "dashscope/qwen-plus": {
+      "upstream_key": "dashscope/qwen-plus",
+      "fields": {
+        "max_input_tokens": 997952,
+        "max_output_tokens": 32768,
+        "mode": "chat",
+        "deprecation_date": "2027-03-01"
+      }
+    },
+    "nebius/Qwen/Qwen3-235B-A22B-Instruct-2507": {
+      "upstream_key": "nebius/Qwen/Qwen3-235B-A22B-Instruct-2507",
+      "fields": {
+        "input_cost_per_token": 2e-07,
+        "output_cost_per_token": 6e-07,
+        "cache_read_input_token_cost": 5e-08,
+        "max_input_tokens": 262144,
+        "max_output_tokens": 262144,
+        "mode": "chat"
+      }
+    },
+    "opencode_go/kimi-k3": {
+      "upstream_key": "opencode_go/kimi-k3",
+      "fields": {
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 3e-07,
+        "cache_creation_input_token_cost": 3e-06,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "opencode_go/glm-5.3": {
+      "upstream_key": "opencode_go/glm-5.3",
+      "fields": {
+        "input_cost_per_token": 1.4e-06,
+        "output_cost_per_token": 4.4e-06,
+        "cache_read_input_token_cost": 2.6e-07,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 131072,
+        "mode": "chat"
+      }
+    },
+    "opencode_go/deepseek-v4.1-flash": {
+      "upstream_key": "opencode_go/deepseek-v4.1-flash",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 6e-09,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 384000,
+        "mode": "chat"
+      }
+    },
+    "opencode_go/minimax-m3": {
+      "upstream_key": "opencode_go/minimax-m3",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 6e-08,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 131072,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "input_cost_per_token": {
+          "catalog": 6e-07,
+          "upstream": 3e-07
+        },
+        "output_cost_per_token": {
+          "catalog": 2.4e-06,
+          "upstream": 1.2e-06
+        },
+        "cache_read_input_token_cost": {
+          "catalog": 1.2e-07,
+          "upstream": 6e-08
+        }
+      }
+    },
+    "anthropic/claude-fable-5-1": {
+      "upstream_key": "claude-fable-5-1",
+      "fields": {
+        "input_cost_per_token": 1e-05,
+        "output_cost_per_token": 5e-05,
+        "cache_read_input_token_cost": 2.5e-07,
+        "cache_creation_input_token_cost": 1.25e-05,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-opus-5-5": {
+      "upstream_key": "claude-opus-5-5",
+      "fields": {
+        "input_cost_per_token": 4e-06,
+        "output_cost_per_token": 2e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 5e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "upstream_key": "claude-sonnet-5-5",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1e-05,
+        "cache_read_input_token_cost": 1e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-opus-4-8": {
+      "upstream_key": "claude-opus-4-8",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 2.5e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "cache_creation_input_token_cost": 6.25e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-opus-4-7": {
+      "upstream_key": "claude-opus-4-7",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 2.5e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "cache_creation_input_token_cost": 6.25e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-sonnet-4-6": {
+      "upstream_key": "claude-sonnet-4-6",
+      "fields": {
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 3e-07,
+        "cache_creation_input_token_cost": 3.75e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-haiku-4-5": {
+      "upstream_key": "claude-haiku-4-5",
+      "fields": {
+        "input_cost_per_token": 1e-06,
+        "output_cost_per_token": 5e-06,
+        "cache_read_input_token_cost": 1e-07,
+        "cache_creation_input_token_cost": 1.25e-06,
+        "max_input_tokens": 200000,
+        "max_output_tokens": 64000,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-6-astra": {
+      "upstream_key": "gpt-6-astra",
+      "fields": {
+        "input_cost_per_token": 1e-05,
+        "output_cost_per_token": 5e-05,
+        "cache_read_input_token_cost": 1e-06,
+        "cache_creation_input_token_cost": 1.25e-05,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "openai/gpt-6.1-sol": {
+      "upstream_key": "gpt-6.1-sol",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1e-05,
+        "cache_read_input_token_cost": 1e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "openai/gpt-6.1-terra": {
+      "upstream_key": "gpt-6.1-terra",
+      "fields": {
+        "input_cost_per_token": 1e-06,
+        "output_cost_per_token": 5e-06,
+        "cache_read_input_token_cost": 5e-08,
+        "cache_creation_input_token_cost": 1.25e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "openai/gpt-6-sol": {
+      "upstream_key": "gpt-6-sol",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "openai/gpt-6-luna": {
+      "upstream_key": "gpt-6-luna",
+      "fields": {
+        "input_cost_per_token": 1e-07,
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 1e-08,
+        "cache_creation_input_token_cost": 1.25e-07,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "openai/gpt-5.5": {
+      "upstream_key": "gpt-5.5",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 3e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "max_input_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-5.4": {
+      "upstream_key": "gpt-5.4",
+      "fields": {
+        "input_cost_per_token": 2.5e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 2.5e-07,
+        "max_input_tokens": 1050000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-5-nano": {
+      "upstream_key": "gpt-5-nano",
+      "fields": {
+        "input_cost_per_token": 5e-08,
+        "output_cost_per_token": 4e-07,
+        "cache_read_input_token_cost": 5e-09,
+        "max_input_tokens": 272000,
+        "max_output_tokens": 128000,
+        "mode": "chat",
+        "deprecation_date": "2026-12-11"
+      }
+    },
+    "openai/gpt-5.3-codex": {
+      "upstream_key": "gpt-5.3-codex",
+      "fields": {
+        "input_cost_per_token": 1.75e-06,
+        "output_cost_per_token": 1.4e-05,
+        "cache_read_input_token_cost": 1.75e-07,
+        "max_input_tokens": 272000,
+        "max_output_tokens": 128000,
+        "mode": "responses",
+        "deprecation_date": "2027-04-01"
+      }
+    },
+    "openai/text-embedding-3-small": {
+      "upstream_key": "text-embedding-3-small",
+      "fields": {
+        "input_cost_per_token": 2e-08,
+        "output_cost_per_token": 0.0,
+        "max_input_tokens": 8191,
+        "mode": "embedding"
+      }
+    },
+    "voyage/voyage-3": {
+      "upstream_key": "voyage/voyage-3",
+      "fields": {
+        "input_cost_per_token": 6e-08,
+        "output_cost_per_token": 0.0,
+        "max_input_tokens": 32000,
+        "mode": "embedding"
+      }
+    },
+    "gemini/gemini-embedding-001": {
+      "upstream_key": "gemini/gemini-embedding-001",
+      "fields": {
+        "input_cost_per_token": 1.5e-07,
+        "output_cost_per_token": 0,
+        "max_input_tokens": 2048,
+        "mode": "embedding",
+        "deprecation_date": "2028-05-14"
+      }
+    },
+    "gemini/gemini-3.8-flash": {
+      "upstream_key": "gemini/gemini-3.8-flash",
+      "fields": {
+        "input_cost_per_token": 7.5e-07,
+        "output_cost_per_token": 3.75e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-2.5-pro": {
+      "upstream_key": "gemini/gemini-2.5-pro",
+      "fields": {
+        "input_cost_per_token": 1.25e-06,
+        "output_cost_per_token": 1e-05,
+        "cache_read_input_token_cost": 1.25e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat",
+        "deprecation_date": "2026-12-01"
+      }
+    },
+    "gemini/gemini-2.5-flash": {
+      "upstream_key": "gemini/gemini-2.5-flash",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 2.5e-06,
+        "cache_read_input_token_cost": 3e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat",
+        "deprecation_date": "2026-12-01"
+      }
+    },
+    "gemini/gemini-2.5-flash-lite": {
+      "upstream_key": "gemini/gemini-2.5-flash-lite",
+      "fields": {
+        "input_cost_per_token": 1e-07,
+        "output_cost_per_token": 4e-07,
+        "cache_read_input_token_cost": 1e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-3.5-flash": {
+      "upstream_key": "gemini/gemini-3.5-flash",
+      "fields": {
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 9e-06,
+        "cache_read_input_token_cost": 1.5e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-3.1-flash-lite": {
+      "upstream_key": "gemini/gemini-3.1-flash-lite",
+      "fields": {
+        "input_cost_per_token": 2.5e-07,
+        "output_cost_per_token": 1.5e-06,
+        "cache_read_input_token_cost": 2.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 65536,
+        "mode": "chat",
+        "deprecation_date": "2027-05-07"
+      }
+    },
+    "minimax/MiniMax-M3": {
+      "upstream_key": "minimax/MiniMax-M3",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 6e-08,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "deepseek/deepseek-v4-pro": {
+      "upstream_key": "deepseek/deepseek-v4-pro",
+      "fields": {
+        "input_cost_per_token": 1.32e-06,
+        "output_cost_per_token": 3.96e-06,
+        "cache_read_input_token_cost": 4.4e-08,
+        "cache_creation_input_token_cost": 0.0,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 393216,
+        "mode": "chat"
+      }
+    },
+    "deepseek/deepseek-v4-flash": {
+      "upstream_key": "deepseek/deepseek-v4-flash",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 1.2e-06,
+        "cache_read_input_token_cost": 6e-09,
+        "cache_creation_input_token_cost": 0.0,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 393216,
+        "mode": "chat",
+        "deprecation_date": "2026-09-10"
+      }
+    },
+    "deepseek/deepseek-chat": {
+      "upstream_key": "deepseek/deepseek-chat",
+      "fields": {
+        "input_cost_per_token": 2.8e-07,
+        "output_cost_per_token": 4.2e-07,
+        "cache_read_input_token_cost": 2.8e-08,
+        "cache_creation_input_token_cost": 0.0,
+        "max_input_tokens": 131072,
+        "max_output_tokens": 8192,
+        "mode": "chat",
+        "deprecation_date": "2026-07-24"
+      }
+    },
+    "deepseek/deepseek-reasoner": {
+      "upstream_key": "deepseek/deepseek-reasoner",
+      "fields": {
+        "input_cost_per_token": 2.8e-07,
+        "output_cost_per_token": 4.2e-07,
+        "cache_read_input_token_cost": 2.8e-08,
+        "max_input_tokens": 131072,
+        "max_output_tokens": 65536,
+        "mode": "chat",
+        "deprecation_date": "2026-07-24"
+      }
+    },
+    "xai/grok-4.7": {
+      "upstream_key": "xai/grok-4.7",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 6e-06,
+        "cache_read_input_token_cost": 5e-07,
+        "max_input_tokens": 500000,
+        "max_output_tokens": 500000,
+        "mode": "chat"
+      }
+    },
+    "xai/grok-4.3": {
+      "upstream_key": "xai/grok-4.3",
+      "fields": {
+        "input_cost_per_token": 1.25e-06,
+        "output_cost_per_token": 2.5e-06,
+        "cache_read_input_token_cost": 2e-07,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 1000000,
+        "mode": "chat"
+      }
+    },
+    "mistral/mistral-large-latest": {
+      "upstream_key": "mistral/mistral-large-latest",
+      "fields": {
+        "input_cost_per_token": 7e-07,
+        "output_cost_per_token": 2.1e-06,
+        "cache_read_input_token_cost": 7e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 262144,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "input_cost_per_token": {
+          "catalog": 5e-07,
+          "upstream": 7e-07
+        },
+        "output_cost_per_token": {
+          "catalog": 1.5e-06,
+          "upstream": 2.1e-06
+        }
+      }
+    },
+    "mistral/codestral-latest": {
+      "upstream_key": "mistral/codestral-latest",
+      "fields": {
+        "input_cost_per_token": 3e-07,
+        "output_cost_per_token": 9e-07,
+        "cache_read_input_token_cost": 3e-08,
+        "max_input_tokens": 256000,
+        "max_output_tokens": 128000,
+        "mode": "chat",
+        "deprecation_date": "2026-12-31"
+      }
+    },
+    "cerebras/llama3.1-8b": {
+      "upstream_key": "cerebras/llama3.1-8b",
+      "fields": {
+        "input_cost_per_token": 1e-07,
+        "output_cost_per_token": 1e-07,
+        "max_input_tokens": 128000,
+        "max_output_tokens": 128000,
+        "mode": "chat",
+        "deprecation_date": "2026-05-27"
+      }
+    },
+    "nvidia_nim/nvidia/llama-3.1-nemotron-70b-instruct": {
+      "upstream_key": "nvidia_nim/nvidia/llama-3.1-nemotron-70b-instruct",
+      "fields": {}
+    },
+    "opencode/claude-opus-4-6": {
+      "upstream_key": "opencode/claude-opus-4-6",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 2.5e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "cache_creation_input_token_cost": 6.25e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "opencode/gpt-5.4": {
+      "upstream_key": "opencode/gpt-5.4",
+      "fields": {
+        "input_cost_per_token": 2.5e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 2.5e-07,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "responses"
+      }
+    },
+    "anthropic/claude-haiku-5-5": {
+      "upstream_key": "claude-haiku-5-5",
+      "fields": {
+        "input_cost_per_token": 1e-07,
+        "output_cost_per_token": 5e-07,
+        "cache_read_input_token_cost": 1e-08,
+        "cache_creation_input_token_cost": 1.25e-07,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-4-argon": {
+      "upstream_key": "gemini/gemini-4-argon",
+      "fields": {
+        "input_cost_per_token": 4e-06,
+        "output_cost_per_token": 2e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat",
+        "deprecation_date": "2026-12-15"
+      }
+    },
+    "mistral/mistral-large-4": {
+      "upstream_key": "mistral/mistral-large-4",
+      "fields": {
+        "input_cost_per_token": 7e-07,
+        "output_cost_per_token": 2.1e-06,
+        "cache_read_input_token_cost": 7e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 262144,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-opus-4-6": {
+      "upstream_key": "claude-opus-4-6",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 2.5e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "cache_creation_input_token_cost": 6.25e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-opus-4-5": {
+      "upstream_key": "claude-opus-4-5",
+      "fields": {
+        "input_cost_per_token": 5e-06,
+        "output_cost_per_token": 2.5e-05,
+        "cache_read_input_token_cost": 5e-07,
+        "cache_creation_input_token_cost": 6.25e-06,
+        "max_input_tokens": 200000,
+        "max_output_tokens": 64000,
+        "mode": "chat",
+        "deprecation_date": "2027-01-22"
+      }
+    },
+    "gemini/gemini-4-carbon": {
+      "upstream_key": "gemini/gemini-4-carbon",
+      "fields": {
+        "input_cost_per_token": 4e-06,
+        "output_cost_per_token": 2e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "openai/gpt-6.2-sol": {
+      "upstream_key": "gpt-6.2-sol",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1e-05,
+        "cache_read_input_token_cost": 1e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "openai/gpt-6.2-astra": {
+      "upstream_key": "gpt-6.2-astra",
+      "fields": {
+        "input_cost_per_token": 8e-06,
+        "output_cost_per_token": 4e-05,
+        "cache_read_input_token_cost": 4e-07,
+        "cache_creation_input_token_cost": 1e-05,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "openai/gpt-6.3-astra": {
+      "upstream_key": "gpt-6.3-astra",
+      "fields": {
+        "input_cost_per_token": 8e-06,
+        "output_cost_per_token": 4e-05,
+        "cache_read_input_token_cost": 4e-07,
+        "cache_creation_input_token_cost": 1e-05,
+        "max_input_tokens": 922000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      },
+      "review_differences": {
+        "mode": {
+          "catalog": "responses",
+          "upstream": "chat"
+        }
+      }
+    },
+    "anthropic/claude-opus-5-6": {
+      "upstream_key": "claude-opus-5-6",
+      "fields": {
+        "input_cost_per_token": 4e-06,
+        "output_cost_per_token": 2e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 5e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-sonnet-5-6": {
+      "upstream_key": "claude-sonnet-5-6",
+      "fields": {
+        "input_cost_per_token": 2e-06,
+        "output_cost_per_token": 1e-05,
+        "cache_read_input_token_cost": 1e-07,
+        "cache_creation_input_token_cost": 2.5e-06,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-4-neon": {
+      "upstream_key": "gemini/gemini-4-neon",
+      "fields": {
+        "input_cost_per_token": 3e-06,
+        "output_cost_per_token": 1.5e-05,
+        "cache_read_input_token_cost": 1.5e-07,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "gemini/gemini-helium": {
+      "upstream_key": "gemini/gemini-helium",
+      "fields": {
+        "input_cost_per_token": 1.5e-06,
+        "output_cost_per_token": 7.5e-06,
+        "cache_read_input_token_cost": 7.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 1048576,
+        "mode": "chat"
+      }
+    },
+    "anthropic/claude-fable-5-2": {
+      "upstream_key": "claude-fable-5-2",
+      "fields": {
+        "input_cost_per_token": 8e-06,
+        "output_cost_per_token": 4e-05,
+        "cache_read_input_token_cost": 2e-07,
+        "cache_creation_input_token_cost": 1e-05,
+        "max_input_tokens": 1000000,
+        "max_output_tokens": 128000,
+        "mode": "chat"
+      }
+    },
+    "mistral/mistral-5-flash": {
+      "upstream_key": "mistral/mistral-5-flash",
+      "fields": {
+        "input_cost_per_token": 2.1e-07,
+        "output_cost_per_token": 6e-07,
+        "cache_read_input_token_cost": 2.5e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 256000,
+        "mode": "chat"
+      }
+    },
+    "mistral/mistral-5-nano": {
+      "upstream_key": "mistral/mistral-5-nano",
+      "fields": {
+        "input_cost_per_token": 1.05e-07,
+        "output_cost_per_token": 3e-07,
+        "cache_read_input_token_cost": 1.25e-08,
+        "max_input_tokens": 1048576,
+        "max_output_tokens": 256000,
+        "mode": "chat"
+      }
+    }
+  },
+  "unlisted_upstream_keys": [
+    "claude-fable-5",
+    "claude-haiku-4-5-20251001",
+    "claude-mythos-5",
+    "claude-mythos-5-1",
+    "claude-mythos-5-2",
+    "claude-mythos-preview",
+    "claude-opus-4-5-20251101",
+    "claude-opus-4-6-20260205",
+    "claude-opus-4-7-20260416",
+    "claude-sonnet-4-5",
+    "claude-sonnet-4-5-20250929",
+    "gemini/deep-research-max-preview-04-2026",
+    "gemini/deep-research-preview-04-2026",
+    "gemini/deep-research-pro-preview-12-2025",
+    "gemini/gemini-2.5-computer-use-preview-10-2025",
+    "gemini/gemini-2.5-flash-image",
+    "gemini/gemini-2.5-flash-native-audio-latest",
+    "gemini/gemini-2.5-flash-native-audio-preview-09-2025",
+    "gemini/gemini-2.5-flash-native-audio-preview-12-2025",
+    "gemini/gemini-2.5-flash-preview-tts",
+    "gemini/gemini-2.5-pro-preview-tts",
+    "gemini/gemini-3-flash-preview",
+    "gemini/gemini-3-pro-image",
+    "gemini/gemini-3-pro-image-preview",
+    "gemini/gemini-3.1-flash-image",
+    "gemini/gemini-3.1-flash-image-preview",
+    "gemini/gemini-3.1-flash-lite-image",
+    "gemini/gemini-3.1-flash-lite-preview",
+    "gemini/gemini-3.1-flash-live-preview",
+    "gemini/gemini-3.1-flash-tts-preview",
+    "gemini/gemini-3.1-pro-preview",
+    "gemini/gemini-3.1-pro-preview-customtools",
+    "gemini/gemini-3.5-live-translate-preview",
+    "gemini/gemini-3.5-transcribe",
+    "gemini/gemini-3.5-transcribe-live",
+    "gemini/gemini-3.8-flash-lite-tts",
+    "gemini/gemini-3.8-flash-tts",
+    "gemini/gemini-3.8-live",
+    "gemini/gemini-3.8-live-extended-thinking",
+    "gemini/gemini-4-hydrogen",
+    "gemini/gemini-4-live",
+    "gemini/gemini-4-live-translate",
+    "gemini/gemini-decision-1",
+    "gemini/gemini-decision-2",
+    "gemini/gemini-embedding-2",
+    "gemini/gemini-embedding-2-preview",
+    "gemini/gemini-exp-1114",
+    "gemini/gemini-exp-1206",
+    "gemini/gemini-flash-latest",
+    "gemini/gemini-flash-lite-latest",
+    "gemini/gemini-gemma-2-27b-it",
+    "gemini/gemini-gemma-2-9b-it",
+    "gemini/gemini-live-1",
+    "gemini/gemini-live-2.5-flash-preview-native-audio-09-2025",
+    "gemini/gemini-live-duplex-1",
+    "gemini/gemini-nano-banana-2.1",
+    "gemini/gemini-nano-banana-3",
+    "gemini/gemini-omni-1.1-flash",
+    "gemini/gemini-omni-1.2-flash",
+    "gemini/gemini-omni-flash-preview",
+    "gemini/gemini-pro-latest",
+    "gemini/gemini-robotics-er-2-preview",
+    "gemini/gemini-robotics-er-2-streaming-preview",
+    "gemini/gemini-transcribe-1",
+    "gemini/gemini-transcribe-live-1",
+    "gemini/gemma-3-27b-it",
+    "gemini/gemma-4-26b-a4b-it",
+    "gemini/gemma-4-31b-it",
+    "gemini/genie-4",
+    "gemini/learnlm-1.5-pro-experimental",
+    "gemini/lyria-3-clip-preview",
+    "gemini/lyria-3-pro-preview",
+    "gemini/lyria-3.5",
+    "gemini/lyria-3.5-clip-preview",
+    "gemini/lyria-3.5-pro-preview",
+    "gemini/lyria-4",
+    "gemini/lyria-realtime-exp",
+    "gemini/nano-banana-pro-preview",
+    "gemini/veo-3.1-fast-generate-001",
+    "gemini/veo-3.1-fast-generate-preview",
+    "gemini/veo-3.1-generate-001",
+    "gemini/veo-3.1-generate-preview",
+    "gemini/veo-3.1-lite-generate-preview",
+    "gpt-3.5-turbo",
+    "gpt-3.5-turbo-0125",
+    "gpt-3.5-turbo-1106",
+    "gpt-3.5-turbo-16k",
+    "gpt-4",
+    "gpt-4-0613",
+    "gpt-4-1106-preview",
+    "gpt-4-turbo",
+    "gpt-4-turbo-2024-04-09",
+    "gpt-4.1",
+    "gpt-4.1-2025-04-14",
+    "gpt-4.1-mini",
+    "gpt-4.1-mini-2025-04-14",
+    "gpt-4.1-nano",
+    "gpt-4.1-nano-2025-04-14",
+    "gpt-4o",
+    "gpt-4o-2024-05-13",
+    "gpt-4o-2024-08-06",
+    "gpt-4o-2024-11-20",
+    "gpt-4o-audio-preview-2024-12-17",
+    "gpt-4o-audio-preview-2025-06-03",
+    "gpt-4o-mini",
+    "gpt-4o-mini-2024-07-18",
+    "gpt-4o-mini-audio-preview-2024-12-17",
+    "gpt-4o-mini-realtime-preview-2024-12-17",
+    "gpt-4o-mini-search-preview",
+    "gpt-4o-mini-search-preview-2025-03-11",
+    "gpt-4o-mini-transcribe",
+    "gpt-4o-mini-transcribe-2025-03-20",
+    "gpt-4o-mini-transcribe-2025-12-15",
+    "gpt-4o-mini-tts",
+    "gpt-4o-mini-tts-2025-03-20",
+    "gpt-4o-mini-tts-2025-12-15",
+    "gpt-4o-search-preview",
+    "gpt-4o-search-preview-2025-03-11",
+    "gpt-4o-transcribe",
+    "gpt-4o-transcribe-diarize",
+    "gpt-5",
+    "gpt-5-2025-08-07",
+    "gpt-5-chat",
+    "gpt-5-chat-latest",
+    "gpt-5-codex",
+    "gpt-5-mini",
+    "gpt-5-mini-2025-08-07",
+    "gpt-5-nano-2025-08-07",
+    "gpt-5-pro",
+    "gpt-5-pro-2025-10-06",
+    "gpt-5-search-api",
+    "gpt-5-search-api-2025-10-14",
+    "gpt-5.1",
+    "gpt-5.1-2025-11-13",
+    "gpt-5.1-chat-latest",
+    "gpt-5.1-codex",
+    "gpt-5.1-codex-max",
+    "gpt-5.1-codex-mini",
+    "gpt-5.2",
+    "gpt-5.2-2025-12-11",
+    "gpt-5.2-chat-latest",
+    "gpt-5.2-codex",
+    "gpt-5.2-pro",
+    "gpt-5.2-pro-2025-12-11",
+    "gpt-5.3-chat-latest",
+    "gpt-5.4-2026-03-05",
+    "gpt-5.4-mini-2026-03-17",
+    "gpt-5.4-nano",
+    "gpt-5.4-nano-2026-03-17",
+    "gpt-5.4-pro",
+    "gpt-5.4-pro-2026-03-05",
+    "gpt-5.5-2026-04-23",
+    "gpt-5.5-cyber",
+    "gpt-5.5-cyber-preview",
+    "gpt-5.5-pro",
+    "gpt-5.5-pro-2026-04-23",
+    "gpt-5.6",
+    "gpt-5.6-cyber",
+    "gpt-6-astra-healthcare",
+    "gpt-6-astra-law",
+    "gpt-6-cyber",
+    "gpt-6-luna-healthcare",
+    "gpt-6-rosalind",
+    "gpt-6.1-sol-healthcare",
+    "gpt-6.1-terra-healthcare",
+    "gpt-6.2-astra-healthcare",
+    "gpt-6.2-astra-law",
+    "gpt-6.2-cyber",
+    "gpt-6.2-sol-healthcare",
+    "gpt-6.3-astra-healthcare",
+    "gpt-6.3-astra-law",
+    "gpt-audio",
+    "gpt-audio-1.5",
+    "gpt-audio-2025-08-28",
+    "gpt-audio-mini",
+    "gpt-audio-mini-2025-10-06",
+    "gpt-audio-mini-2025-12-15",
+    "gpt-daybreak-blue-latest",
+    "gpt-daybreak-red-latest",
+    "gpt-image-1",
+    "gpt-image-1-mini",
+    "gpt-image-1.5",
+    "gpt-image-1.5-2025-12-16",
+    "gpt-image-2",
+    "gpt-image-2-2026-04-21",
+    "gpt-image-2.5-flare",
+    "gpt-image-2.5-flare-2026-09-08",
+    "gpt-image-2.5-sunburst",
+    "gpt-image-2.5-sunburst-2026-09-08",
+    "gpt-image-2.6-flare",
+    "gpt-image-2.6-sunburst",
+    "gpt-live-1",
+    "gpt-live-1.1",
+    "gpt-live-1.2",
+    "gpt-live-transcribe",
+    "gpt-realtime",
+    "gpt-realtime-1.5",
+    "gpt-realtime-2",
+    "gpt-realtime-2.1",
+    "gpt-realtime-2.1-mini",
+    "gpt-realtime-2025-08-28",
+    "gpt-realtime-mini",
+    "gpt-realtime-mini-2025-12-15",
+    "gpt-realtime-translate",
+    "gpt-realtime-whisper",
+    "gpt-rosalind-discovery",
+    "gpt-rosalind-research",
+    "gpt-transcribe",
+    "mistral/codestral-2508",
+    "mistral/codestral-embed",
+    "mistral/codestral-embed-2505",
+    "mistral/codestral-mamba-latest",
+    "mistral/deepseek-v4-1-flash-1017",
+    "mistral/devstral-latest",
+    "mistral/devstral-medium-latest",
+    "mistral/devstral-small-latest",
+    "mistral/glm-5-2",
+    "mistral/glm-5-latest",
+    "mistral/labs-leanstral-1-5",
+    "mistral/labs-leanstral-1-5-1",
+    "mistral/magistral-medium-latest",
+    "mistral/magistral-small-latest",
+    "mistral/ministral-14b-2512",
+    "mistral/ministral-14b-latest",
+    "mistral/ministral-3-14b-2512",
+    "mistral/ministral-3-3b-2512",
+    "mistral/ministral-3-8b-2512",
+    "mistral/ministral-3b-2512",
+    "mistral/ministral-3b-latest",
+    "mistral/ministral-8b-2512",
+    "mistral/ministral-8b-latest",
+    "mistral/mistral-5-0-flash",
+    "mistral/mistral-5-0-nano",
+    "mistral/mistral-code-agent-latest",
+    "mistral/mistral-code-fim-latest",
+    "mistral/mistral-code-latest",
+    "mistral/mistral-embed",
+    "mistral/mistral-embed-2312",
+    "mistral/mistral-large-3",
+    "mistral/mistral-large-4-0",
+    "mistral/mistral-medium",
+    "mistral/mistral-medium-2604",
+    "mistral/mistral-medium-3",
+    "mistral/mistral-medium-3.5",
+    "mistral/mistral-medium-latest",
+    "mistral/mistral-moderation-2603",
+    "mistral/mistral-ocr-2512",
+    "mistral/mistral-ocr-3",
+    "mistral/mistral-ocr-3-0",
+    "mistral/mistral-ocr-4",
+    "mistral/mistral-ocr-4-0",
+    "mistral/mistral-ocr-4-1",
+    "mistral/mistral-ocr-latest",
+    "mistral/mistral-small",
+    "mistral/mistral-small-latest",
+    "mistral/mistral-tiny",
+    "mistral/mistral-vibe-cli-fast",
+    "mistral/mistral-vibe-cli-latest",
+    "mistral/mistral-vibe-cli-with-tools",
+    "mistral/open-mistral-nemo",
+    "mistral/pixtral-large-latest",
+    "mistral/voxtral-mini-2602",
+    "mistral/voxtral-mini-latest",
+    "mistral/voxtral-mini-realtime-2602",
+    "mistral/voxtral-mini-realtime-latest",
+    "mistral/voxtral-mini-transcribe-3",
+    "mistral/voxtral-mini-transcribe-3-0",
+    "mistral/voxtral-mini-transcribe-3-1",
+    "mistral/voxtral-mini-transcribe-latest",
+    "mistral/voxtral-mini-transcribe-realtime-2602",
+    "mistral/voxtral-mini-transcribe-realtime-3",
+    "mistral/voxtral-mini-transcribe-realtime-3-0",
+    "mistral/voxtral-mini-transcribe-realtime-3-1",
+    "mistral/voxtral-mini-transcribe-realtime-latest",
+    "mistral/voxtral-mini-tts-2603",
+    "mistral/voxtral-mini-tts-3",
+    "mistral/voxtral-mini-tts-3-0",
+    "mistral/voxtral-mini-tts-3-1",
+    "mistral/voxtral-mini-tts-latest",
+    "mistral/voxtral-small-2507",
+    "mistral/voxtral-small-latest",
+    "mistral/voxtral-small-transcribe-3",
+    "mistral/voxtral-small-transcribe-3-0",
+    "mistral/voxtral-small-transcribe-3-1",
+    "mistral/voxtral-small-transcribe-latest",
+    "mistral/zai-glm-5",
+    "mistral/zai-glm-5-2",
+    "mistral/zai-glm-5-3",
+    "mistral/zai-glm-5-3-flash",
+    "mistral/zai-glm-5-4",
+    "mistral/zai-glm-latest"
+  ],
+  "upstream_source": {
+    "repository": "BerriAI/litellm",
+    "commit": "2bf0b12890a7575e12f68eee7929be246f99a05e",
+    "path": "model_prices_and_context_window.json",
+    "sha256": "9ad832f77e94c63de6b776f927f04277b23ea3cb7873d8d0f954b9defd2432af"
+  }
+}
