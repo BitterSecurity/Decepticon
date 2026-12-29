@@ -95,3 +95,14 @@ service starts do not claim a per-session CLI override.
   bridge qualification, not evidence of a deployed LiteLLM route regression;
   the earlier bridge pass above used a different Docker topology and the
   pre-rebase code. No actual LM Studio generation was measured on this head.
+
+## 2026-12-29 current-main integration
+
+The PR branch merged Decepticon `main` at `e67dd21c`, preserving the current
+root changelog and the PR's Proposed entry. In this cloud the updated branch
+passed `go test ./... -count=1` across the launcher packages, the dynamic
+LiteLLM configuration suite (341 Python tests), the proxy qualification tests
+(2 tests, 4 subtests), Ruff check/format and `git diff --check`. These checks
+use synthetic fixtures. The installed release and a real LM Studio generation
+remain unverified; exact-head hosted image and first-response checks are still
+required before merging the PR.
