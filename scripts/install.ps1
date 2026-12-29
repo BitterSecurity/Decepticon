@@ -244,7 +244,11 @@ function Invoke-ComposePullWithRenderOnlySecrets {
             $previous[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
             [Environment]::SetEnvironmentVariable($key, 'decepticon-render-only-placeholder', 'Process')
         }
+        $global:LASTEXITCODE = 0
         docker compose --profile cli pull
+        if ($LASTEXITCODE -ne 0) {
+            throw "Docker image pull failed with exit code $LASTEXITCODE"
+        }
     } finally {
         foreach ($key in $previous.Keys) {
             [Environment]::SetEnvironmentVariable($key, $previous[$key], 'Process')
@@ -327,7 +331,9 @@ function Main {
         try {
             Invoke-ComposePullWithRenderOnlySecrets
         } catch {
-            Write-Warn 'Warning: failed to pull some images - run "decepticon update" later.'
+            Write-Err 'Docker image pull failed; Decepticon installation is incomplete.'
+            Write-Err 'Rerun the installer to fetch the missing versioned images.'
+            throw
         } finally {
             Pop-Location
         }

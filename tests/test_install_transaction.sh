@@ -53,4 +53,44 @@ INSTALLER="$installer" FIXTURE="$fixture" bash -c '
 ' >/dev/null
 [[ "$(cat "$fixture/bin/decepticon")" == candidate-binary ]]
 [[ "$(cat "$fixture/home/.version")" == 3.0.0-rc ]]
-echo 'PASS: shell installer stages binary and marker across download, checksum and marker failures'
+
+if INSTALLER="$installer" FIXTURE="$fixture" bash -c '
+    source <(sed "\$d" "$INSTALLER")
+    DECEPTICON_VERSION="3.0.0-rc"
+    SKIP_PULL=false
+    docker() { return 17; }
+    pull_images "$FIXTURE/home"
+' >"$fixture/pull.out" 2>&1; then
+    echo 'expected image pull failure' >&2
+    exit 1
+fi
+grep -q 'installation is incomplete' "$fixture/pull.out"
+
+if INSTALLER="$installer" FIXTURE="$fixture" bash -c '
+    source <(sed "\$d" "$INSTALLER")
+    HOME="$FIXTURE"
+    DECEPTICON_HOME="$FIXTURE/home"
+    DECEPTICON_VERSION="3.0.0-rc"
+    SKIP_PULL=false
+    preflight() { :; }
+    resolve_version() { :; }
+    download_files() { :; }
+    install_launcher_and_marker() { :; }
+    setup_path() { :; }
+    detect_stale_launcher() { :; }
+    docker() { return 17; }
+    main
+' >"$fixture/main-pull.out" 2>&1; then
+    echo 'expected installer failure after image pull failure' >&2
+    exit 1
+fi
+! grep -q 'Decepticon installed successfully' "$fixture/main-pull.out"
+
+INSTALLER="$installer" FIXTURE="$fixture" bash -c '
+    source <(sed "\$d" "$INSTALLER")
+    SKIP_PULL=true
+    docker() { return 17; }
+    pull_images "$FIXTURE/home"
+' >"$fixture/skip.out" 2>&1
+grep -q 'SKIP_PULL=true' "$fixture/skip.out"
+echo 'PASS: shell installer stages binary and marker and reports image pull failures'

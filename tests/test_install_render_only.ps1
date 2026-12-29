@@ -7,7 +7,9 @@ $source = [regex]::Replace($source, '(?m)^Main\s*$', '')
 $secrets = @('LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY', 'POSTGRES_PASSWORD', 'NEO4J_PASSWORD', 'BHCE_POSTGRES_PASSWORD', 'BHCE_NEO4J_PASSWORD', 'BHCE_DEFAULT_ADMIN_PASSWORD', 'BHCE_JWT_SIGNING_KEY')
 $original = @{}
 foreach ($key in $secrets) { $original[$key] = [Environment]::GetEnvironmentVariable($key, 'Process') }
+$originalExitCode = $global:LASTEXITCODE
 $script:failPull = $false
+$script:exitPull = $false
 function docker {
     if ($args -join ' ' -ne 'compose --profile cli pull') { throw "unexpected Docker invocation: $args" }
     foreach ($key in $secrets) {
@@ -16,16 +18,18 @@ function docker {
         }
     }
     if ($script:failPull) { throw 'simulated pull failure' }
+    if ($script:exitPull) { $global:LASTEXITCODE = 17 }
 }
 
 try {
-    foreach ($fail in @($false, $true)) {
-        $script:failPull = $fail
+    foreach ($mode in @('success', 'throw', 'exit')) {
+        $script:failPull = $mode -eq 'throw'
+        $script:exitPull = $mode -eq 'exit'
         [Environment]::SetEnvironmentVariable($secrets[0], 'existing-installation-secret', 'Process')
         [Environment]::SetEnvironmentVariable($secrets[1], $null, 'Process')
         $threw = $false
         try { Invoke-ComposePullWithRenderOnlySecrets } catch { $threw = $true }
-        if ($threw -ne $fail) { throw "pull failure state = $threw, expected $fail" }
+        if ($threw -ne ($mode -ne 'success')) { throw "pull failure state = $threw, mode = $mode" }
         if ([Environment]::GetEnvironmentVariable($secrets[0], 'Process') -ne 'existing-installation-secret') {
             throw 'existing Process secret was not restored'
         }
@@ -38,7 +42,8 @@ try {
             }
         }
     }
-    Write-Host 'PASS: render-only secrets scoped to successful and failed pulls'
+    Write-Host 'PASS: render-only secrets scoped to success, thrown errors and nonzero Docker exits'
 } finally {
     foreach ($key in $secrets) { [Environment]::SetEnvironmentVariable($key, $original[$key], 'Process') }
+    $global:LASTEXITCODE = $originalExitCode
 }

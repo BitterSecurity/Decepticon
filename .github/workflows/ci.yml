@@ -127,6 +127,11 @@ jobs:
               - '.github/workflows/ci.yml'
             launcher:
               - 'clients/launcher/**'
+              - 'scripts/install.sh'
+              - 'scripts/install.ps1'
+              - 'tests/test_install_transaction.sh'
+              - 'tests/test_install_transaction.ps1'
+              - 'tests/test_install_render_only.ps1'
               - 'skills/**'
               - '.github/workflows/ci.yml'
             compose:
@@ -593,6 +598,15 @@ jobs:
       - name: go test
         working-directory: clients/launcher
         run: go test ./...
+      - name: POSIX installer regression
+        if: runner.os != 'Windows'
+        run: bash tests/test_install_transaction.sh
+      - name: Windows installer regression
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./tests/test_install_transaction.ps1
+          ./tests/test_install_render_only.ps1
 
   docker-build:
     name: Docker build (${{ matrix.image }})

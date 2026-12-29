@@ -654,8 +654,9 @@ pull_images() {
         BHCE_DEFAULT_ADMIN_PASSWORD="decepticon-render-only-placeholder" \
         BHCE_JWT_SIGNING_KEY="decepticon-render-only-placeholder" \
         docker compose --profile cli pull) || {
-        warn "Warning: Failed to pull some images."
-        info "You can pull them manually later: decepticon update"
+        error "Docker image pull failed; Decepticon installation is incomplete."
+        error "Rerun the installer to fetch the missing versioned images."
+        return 1
     }
 }
 
