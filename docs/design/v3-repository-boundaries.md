@@ -12,7 +12,7 @@ source tree or a completed runtime cutover. The v3 parity and upgrade gates in
 | `packages/decepticon-core`, `packages/decepticon-sdk` | Python contracts and plugin author SDK |
 | `runtime/quantum-agent` | One large Decepticon Rust crate: graphs, Work state, adapters, API handlers and multiple binaries; consumes pinned external QuantumAgent crates |
 | `runtime/python-checkpoint-migrate` | Independent stopped v2.2.2 to Quantum converter and receipt verifier |
-| `runtime/sandbox-web`, `runtime/sandbox-scanner` | Sandbox-side Rust tools |
+| `sandbox/tools/web`, `sandbox/tools/scanner` | Sandbox-side Rust tools |
 | `clients/launcher`, `clients/cli`, `clients/desktop` | Go host launcher, TypeScript TUI and desktop client |
 | `containers`, `docker-compose*.yml` | Image builds and service topology |
 

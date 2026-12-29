@@ -90,7 +90,7 @@ class ImagePathTests(unittest.TestCase):
                     self.assertTrue(matches(self.docker[image], changed))
 
     def test_scanner_source_changes_rebuild_the_sandbox_image(self) -> None:
-        scanner = ROOT / "runtime/sandbox-scanner"
+        scanner = ROOT / "sandbox/tools/scanner"
         sources = [scanner / "Cargo.toml", scanner / "Cargo.lock"]
         sources.extend(path for path in (scanner / "src").rglob("*") if path.is_file())
         sources = sorted(path.relative_to(ROOT).as_posix() for path in sources)
@@ -100,7 +100,7 @@ class ImagePathTests(unittest.TestCase):
                 self.assertTrue(matches(self.docker["sandbox"], changed))
 
     def test_web_source_changes_rebuild_the_sandbox_image(self) -> None:
-        web = ROOT / "runtime/sandbox-web"
+        web = ROOT / "sandbox/tools/web"
         sources = sorted(
             path.relative_to(ROOT).as_posix() for path in web.rglob("*") if path.is_file()
         )
@@ -112,18 +112,18 @@ class ImagePathTests(unittest.TestCase):
     def test_scanner_changes_select_standalone_cargo_lane(self) -> None:
         scanner_paths = self.app["scanner"]
         for changed in (
-            "runtime/sandbox-scanner/Cargo.toml",
-            "runtime/sandbox-scanner/Cargo.lock",
-            "runtime/sandbox-scanner/src/lib.rs",
-            "runtime/sandbox-scanner/tests/cli.rs",
-            "runtime/sandbox-scanner/fixtures/legacy_patterns.json",
+            "sandbox/tools/scanner/Cargo.toml",
+            "sandbox/tools/scanner/Cargo.lock",
+            "sandbox/tools/scanner/src/lib.rs",
+            "sandbox/tools/scanner/tests/cli.rs",
+            "sandbox/tools/scanner/fixtures/legacy_patterns.json",
         ):
             with self.subTest(changed=changed):
                 self.assertTrue(matches(scanner_paths, changed))
 
         for image_irrelevant in (
-            "runtime/sandbox-scanner/tests/cli.rs",
-            "runtime/sandbox-scanner/fixtures/legacy_patterns.json",
+            "sandbox/tools/scanner/tests/cli.rs",
+            "sandbox/tools/scanner/fixtures/legacy_patterns.json",
         ):
             with self.subTest(image_irrelevant=image_irrelevant):
                 self.assertFalse(matches(self.docker["sandbox"], image_irrelevant))
