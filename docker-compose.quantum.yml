@@ -125,6 +125,7 @@ services:
       DECEPTICON_OPENSHELL_ROE_BINARIES: ${DECEPTICON_OPENSHELL_ROE_BINARIES:-}
       DECEPTICON_OSINT_EGRESS_HOSTS: ${DECEPTICON_OSINT_EGRESS_HOSTS:-}
       DATABASE_URI: postgresql://decepticon:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required - set it in .env (decepticon onboard generates installation secrets)}@postgres:5432/decepticon_quantum
+      QUANTUM_STORE_JOURNAL_KEY_HEX: ${QUANTUM_STORE_JOURNAL_KEY_HEX:-}
       QUANTUM_AGENT_CLUSTER: "false"
       QUANTUM_AGENT_POSTGRES_POOL_MAX_SIZE: "10"
     secrets:

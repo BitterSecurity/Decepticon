@@ -507,6 +507,23 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
         self.assertIn("custom assistant current version", refused.stderr)
         self.assertEqual(file_hashes(self.source), self.before)
 
+    def test_nonempty_item_import_rejects_same_credential_sql_spoof(self) -> None:
+        fixture = ROOT / "runtime/python-checkpoint-migrate/tests/fixtures/v222_item_store_protocol2.pckl"
+        (self.source / "store.pckl").write_bytes(fixture.read_bytes())
+        before = file_hashes(self.source)
+        create_database(self.dst)
+        self.cli("migrate", str(self.source), db_uri(self.dst))
+        self.cli("verify", str(self.source), db_uri(self.dst))
+        self.assertGreater(int(psql(db_uri(self.dst), "SELECT count(*) FROM store")), 0)
+        psql(
+            db_uri(self.dst),
+            "BEGIN; SET LOCAL quantum.store_mutation_cause = 'api_batch'; "
+            "DELETE FROM store; COMMIT",
+        )
+        refused = self.cli("verify", str(self.source), db_uri(self.dst), status=1)
+        self.assertIn("unsigned mutations", refused.stderr)
+        self.assertEqual(file_hashes(self.source), before)
+
     def test_unmapped_ops_and_auxiliary_data_refused_before_target_writes(self) -> None:
         cases = (
             ("orphan_custom_version", ".langgraph_ops.pckl", "orphan custom assistant version"),
@@ -530,7 +547,7 @@ class PythonCheckpointMigrateTests(unittest.TestCase):
                 "differs from its latest root checkpoint",
             ),
             ("bad_ops_shape", ".langgraph_ops.pckl", "ops assistants"),
-            ("store", "store.pckl", "contains unmapped data"),
+            ("store", "store.pckl", "namespace is not a string tuple"),
             ("vectors", "store.vectors.pckl", "contains unmapped data"),
             ("retry", ".langgraph_retry_counter.pckl", "contains unmapped data"),
         )

@@ -874,6 +874,7 @@ fn migrate(source: &Path, target: &TargetDb) -> io::Result<()> {
         ));
     }
     write_receipt(target, &intent, &decoded.items)?;
+    seal_store_journal(target, &source_manifest_sha256(&store.files)?)?;
     verify(source, target)?;
     let mut readable = 0usize;
     let mut empty = 0usize;
@@ -928,6 +929,7 @@ fn verify(source: &Path, target: &TargetDb) -> io::Result<()> {
     }
     let decoded = decode_copy(&work)?;
     verify_target(target, &decoded, false)?;
+    verify_store_journal(target, &source_manifest_sha256(&store.files)?)?;
     if open_source(&store.dir)?.files != recorded {
         return Err(io::Error::other("SOURCE changed during verification"));
     }
@@ -3515,6 +3517,10 @@ async fn write_target_async(target: &TargetDb, decoded: &DecodedStore) -> io::Re
         .setup(None)
         .await
         .map_err(|error| io::Error::other(error.to_string()))?;
+    store
+        .enable_mutation_journal()
+        .await
+        .map_err(|error| io::Error::other(error.to_string()))?;
     write_items(&target.uri, &decoded.items).await?;
     write_assistants(&target.uri, &decoded.assistants).await?;
 
@@ -3565,6 +3571,10 @@ async fn write_items(uri: &str, items: &[DecodedItem]) -> io::Result<()> {
         let _ = connection.await;
     });
     let transaction = client.transaction().await.map_err(io::Error::other)?;
+    transaction
+        .batch_execute("SET LOCAL quantum.store_mutation_cause = 'migration_import'")
+        .await
+        .map_err(io::Error::other)?;
     for item in items {
         let prefix = item.namespace.join(".");
         transaction.execute(
@@ -3573,6 +3583,36 @@ async fn write_items(uri: &str, items: &[DecodedItem]) -> io::Result<()> {
         ).await.map_err(io::Error::other)?;
     }
     transaction.commit().await.map_err(io::Error::other)
+}
+
+fn seal_store_journal(target: &TargetDb, source_digest: &str) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let store = PostgresStore::connect(&target.uri, 1, None, Default::default(), None)
+            .await
+            .map_err(io::Error::other)?;
+        store
+            .seal_mutation_journal_authenticated(source_digest)
+            .await
+            .map_err(io::Error::other)
+    })
+}
+
+fn verify_store_journal(target: &TargetDb, source_digest: &str) -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    runtime.block_on(async {
+        let store = PostgresStore::connect(&target.uri, 1, None, Default::default(), None)
+            .await
+            .map_err(io::Error::other)?;
+        store
+            .verify_mutation_journal_authenticated(source_digest)
+            .await
+            .map_err(io::Error::other)
+    })
 }
 
 async fn verify_live_items(

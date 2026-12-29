@@ -151,6 +151,31 @@ This local check covers the rebased transaction and source-built CLI. It does
 not establish an installed release migration, real user volume recovery,
 post-start mutation provenance, or complete rollback.
 
+### Authenticated Store continuation (2026-12-29)
+
+The earlier `verify` result was a source-to-import readback, not authentication
+of subsequent live Item changes. QuantumAgent PR #66 adds an HMAC chain over
+Store events with a key outside PostgreSQL. This branch pins the framework's
+immutable implementation commit `e4cf08c32830a0594a8a1d466cbcd7be0f122535`, activates
+the journal before Item import, labels imported rows, seals them against the
+verified source manifest digest, and requires that digest during later live
+verification. The launcher generates and preserves a separate Store key and
+passes it to the server and helper container without putting the key in the
+container command line.
+
+On a disposable PostgreSQL 16 target, the helper compiled against that pin.
+The existing 16 default unit and 12 CLI tests passed. The source-built CLI's
+ten PostgreSQL migration tests passed, including a nonempty published Item
+fixture. In that test, normal `migrate` and independent `verify` succeeded;
+direct SQL with the same DB credential set `api_batch` and deleted the Item,
+then `verify` exited 1 for unsigned mutations. The source bytes were
+unchanged. Go tests for launcher config, commands and migration passed; eight
+Compose tests passed after restoring the checkout's tracked executable bits
+on the PostgreSQL init scripts. This is synthetic source and source-built
+code, not an installed OSS upgrade or whole-volume rollback. The QuantumAgent
+PR and this Decepticon PR require their final exact-head CI checks before
+merge or release.
+
 ### Hosted formatting correction
 
 The first rebased head `7c11add5` failed the hosted Rust job at **Check
