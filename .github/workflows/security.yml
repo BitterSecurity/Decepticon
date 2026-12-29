@@ -143,7 +143,7 @@ jobs:
         uses: trufflesecurity/trufflehog@1aa1871f9ae24a8c8a3a48a9345514acf42beb39 # v3.82.13
         with:
           path: ./
-          base: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          base: ${{ github.event.pull_request.base.sha || github.event.before || (github.event_name == 'workflow_dispatch' && format('{0}^', github.sha)) || '' }}
           head: ${{ github.event.pull_request.head.sha || github.sha }}
           extra_args: --only-verified
 
